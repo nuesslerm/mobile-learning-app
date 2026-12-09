@@ -26,7 +26,7 @@ export function CiTab({ period }: { period: Period }) {
           return <Text variant="muted" marginX="lg" testID="CiTab-Empty">No CI run in this period.</Text>;
         }
         const find = (id: string | null) => runs.find((r) => r.run.run_id === id);
-        const steps = find(stepsPick) ?? runs.find((r) => r.steps.length > 0) ?? runs[0]!;
+        const steps = find(stepsPick) ?? runs.find((r) => r.jobs.some((j) => j.steps.length > 0)) ?? runs[0]!;
         const to = find(toPick) ?? runs[0]!;
         const from = find(fromPick) ?? runs[1] ?? runs[0]!;
         return (

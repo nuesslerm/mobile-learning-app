@@ -8,5 +8,5 @@ export const ciMissReasonFixture: CiMissReason = { run_id: '1001', task: 'backen
 // Rows exported from the sealed CI ledger on the state ref (runs of 2026-12-05 to 2026-12-09), the repo owner written as `owner/repo` in two URL fields; the derived records are projections of the exported task, job and step rows.
 export { default as realCiRows } from './real/ciRows.json';
 
-// `wf ci db report` over the real ledger, trimmed to 3 runs; the only edit is `source`, which held a local path.
+// `wf ci db report` over the real ledger (schema 2), trimmed to the newest 3 runs, at most 2 commands per step and the 5 slowest step aggregates; `period` still counts the whole window, and `source` held a local path.
 export { default as realCiReportDocument } from './real/ciReportDocument.json';

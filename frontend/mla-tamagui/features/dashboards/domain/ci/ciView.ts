@@ -50,10 +50,15 @@ export function runLabel(run: CiReportRun): string {
 export function stepTiming(run: CiReportRun): StepTiming {
   const placeholders = run.jobs.filter((j) => j.ts === 0).length;
   const skipped = run.jobs.filter((j) => j.ts !== 0 && j.conclusion === 'skipped').length;
-  const timed = run.steps.filter((s) => s.secs > 0).slice(0, MAX_STEPS);
+  const timed = run.jobs
+    .filter((j) => j.ts !== 0 && j.conclusion !== 'skipped')
+    .flatMap((j) => j.steps.map((s) => ({ job: j.job, step: s.name, secs: s.durationS ?? 0 })))
+    .filter((s) => s.secs > 0)
+    .sort((a, b) => b.secs - a.secs)
+    .slice(0, MAX_STEPS);
   const top = timed[0]?.secs ?? 0;
   return {
-    bars: timed.map((s) => ({ job: s.job, step: s.step, secs: s.secs, ratio: top === 0 ? 0 : s.secs / top })),
+    bars: timed.map((s) => ({ ...s, ratio: top === 0 ? 0 : s.secs / top })),
     hiddenSkipped: skipped,
     hiddenPlaceholders: placeholders,
   };

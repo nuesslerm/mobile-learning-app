@@ -1,63 +1,18 @@
-//! The document of `wf ci db report`: the newest runs with their jobs and slowest steps, and the cache hit rate of each job, as one static file for the dashboard.
+//! The document of `wf ci db report`: the newest runs with their jobs and every step, a per-step aggregate over them, and the cache hit rate of each job, as one static file for the dashboard.
 use std::collections::BTreeMap;
-
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use super::ports::StoreError;
 use super::store::CiStore;
-use crate::domain::records::{CiJobHitRate, CiRun};
+pub use crate::domain::report::{CiReportCommand, CiReportDocument, CiReportJob, CiReportPeriod, CiReportRun, CiReportStep, CiStepAggregate, CiStepPoint};
+use crate::domain::report::{period, step_aggregates};
 
-pub const SCHEMA: i64 = 1;
-/// Runs kept in the document, newest first.
-pub const NEWEST_RUNS: usize = 100;
-/// Steps kept per run, longest first.
-pub const STEPS_PER_RUN: usize = 25;
+pub const SCHEMA: i64 = 2;
+/// Runs kept in the document, newest first; with every step of 100 real runs the document was 3.9 MB, 70 keep it near 3 MB.
+pub const NEWEST_RUNS: usize = 70;
+/// The newest runs that keep their steps' commands; older runs drop them to keep the document small.
+pub const COMMAND_RUNS: usize = 10;
 /// Runs the per-job hit rate counts.
 pub const HIT_RATE_RUNS: u64 = 40;
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "camelCase")]
-pub struct CiReportJob {
-    pub job: String,
-    pub secs: i64,
-    /// `skipped` jobs and the sampler placeholders (`ts` 0) are kept so the dashboard can count what it hides.
-    pub conclusion: Option<String>,
-    pub ts: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "camelCase")]
-pub struct CiReportStep {
-    pub job: String,
-    pub step: String,
-    pub secs: f64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "camelCase")]
-pub struct CiReportRun {
-    pub run: CiRun,
-    pub sha: String,
-    /// Epoch seconds of the run's newest job; 0 when no job row has a stamp.
-    pub ts: i64,
-    pub jobs: Vec<CiReportJob>,
-    pub steps: Vec<CiReportStep>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "camelCase")]
-pub struct CiReportDocument {
-    pub schema: i64,
-    pub generated_at: i64,
-    pub source: String,
-    pub runs: Vec<CiReportRun>,
-    pub job_hit_rates: Vec<CiJobHitRate>,
-}
 
 /// Reads the report of the store: the newest runs by their newest job stamp, then by run id.
 pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> Result<CiReportDocument, StoreError> {
@@ -70,20 +25,46 @@ pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> R
     runs.sort_by(|a, b| (stamp(&b.run_id), &b.run_id).cmp(&(stamp(&a.run_id), &a.run_id)));
     runs.truncate(NEWEST_RUNS);
     let mut out = Vec::with_capacity(runs.len());
-    for run in runs {
+    for (index, run) in runs.into_iter().enumerate() {
         let jobs = by_run.remove(&run.run_id).unwrap_or_default();
-        let mut steps: Vec<CiReportStep> = store.steps(&run.run_id).await?.into_iter()
-            .filter_map(|s| Some(CiReportStep { job: s.job, step: s.step?, secs: s.duration_s.filter(|d| *d > 0.0)? }))
-            .collect();
-        steps.sort_by(|a, b| b.secs.total_cmp(&a.secs));
-        steps.truncate(STEPS_PER_RUN);
+        let commands_kept = index < COMMAND_RUNS;
+        let mut commands = BTreeMap::<(String, i64), Vec<CiReportCommand>>::new();
+        if commands_kept {
+            for c in store.commands(&run.run_id).await? {
+                commands.entry((c.job, c.step_no)).or_default().push(CiReportCommand { command: c.command, category: c.category, duration_ms: c.duration_ms, outcome: c.outcome });
+            }
+        }
+        let mut steps = BTreeMap::<String, Vec<CiReportStep>>::new();
+        for s in store.steps(&run.run_id).await? {
+            steps.entry(s.job.clone()).or_default().push(CiReportStep {
+                commands: commands.remove(&(s.job, s.step_no)).unwrap_or_default(),
+                name: s.step.unwrap_or_default(),
+                step_no: s.step_no,
+                started: s.started,
+                completed: s.completed,
+                duration_s: s.duration_s,
+                conclusion: s.conclusion,
+                idle_s: s.idle_s,
+                saturated_s: s.saturated_s,
+            });
+        }
+        let mut report_jobs: Vec<CiReportJob> = jobs.iter().map(|j| CiReportJob { steps: steps.remove(&j.job).unwrap_or_default(), job: j.job.clone(), secs: j.secs, conclusion: j.conclusion.clone(), ts: j.ts }).collect();
+        report_jobs.extend(steps.into_iter().map(|(job, steps)| CiReportJob { job, secs: 0, conclusion: None, ts: 0, steps }));
         out.push(CiReportRun {
             ts: jobs.iter().map(|j| j.ts).max().unwrap_or(0),
             sha: jobs.iter().map(|j| j.sha.as_str()).find(|s| !s.is_empty()).unwrap_or_default().to_string(),
-            jobs: jobs.into_iter().map(|j| CiReportJob { job: j.job, secs: j.secs, conclusion: j.conclusion, ts: j.ts }).collect(),
-            steps,
+            jobs: report_jobs,
+            commands_kept,
             run,
         });
     }
-    Ok(CiReportDocument { schema: SCHEMA, generated_at, source: source.to_string(), runs: out, job_hit_rates: store.job_hit_rates(HIT_RATE_RUNS).await? })
+    Ok(CiReportDocument {
+        schema: SCHEMA,
+        generated_at,
+        source: source.to_string(),
+        period: period(&out),
+        step_aggregates: step_aggregates(&out),
+        runs: out,
+        job_hit_rates: store.job_hit_rates(HIT_RATE_RUNS).await?,
+    })
 }

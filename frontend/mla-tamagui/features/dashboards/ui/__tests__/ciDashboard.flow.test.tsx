@@ -16,7 +16,7 @@ function open(doc: CiReportDocument, route = '/dashboards/ci') {
 function withPlaceholder(): CiReportDocument {
   const doc = structuredClone(real);
   const newest = doc.runs[0]!;
-  newest.jobs.push({ job: 'report', secs: 5, conclusion: 'success', ts: 0 });
+  newest.jobs.push({ job: 'report', secs: 5, conclusion: 'success', ts: 0, steps: [] });
   return doc;
 }
 
@@ -48,7 +48,7 @@ describe('CI tab (fixture gateway, no network)', () => {
 
     await waitFor(() => expect(screen.getByTestId('CiStepsCard-Hidden')).toBeTruthy());
 
-    expect(screen.getByTestId('CiStepsCard-Hidden').textContent).toBe('7 jobs hidden: 6 skipped, 1 sampler placeholders without a start time.');
+    expect(screen.getByTestId('CiStepsCard-Hidden').textContent).toBe('13 jobs hidden: 11 skipped, 2 sampler placeholders without a start time.');
     expect(screen.queryByText('Deploy and verify RCA on Azure')).toBeNull();
   });
 

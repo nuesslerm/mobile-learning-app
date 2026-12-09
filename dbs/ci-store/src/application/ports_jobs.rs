@@ -31,6 +31,8 @@ pub trait CiJobReader: Send + Sync {
     async fn group_jobs(&self, since: i64) -> Result<Vec<CiJob>, StoreError>;
     /// The steps of one run by job and number.
     async fn steps(&self, run_id: &str) -> Result<Vec<CiStep>, StoreError>;
+    /// The commands of one run by job, step number and sequence.
+    async fn commands(&self, run_id: &str) -> Result<Vec<CiCommand>, StoreError>;
     /// The stored run profiles, newest run id first.
     async fn runs(&self) -> Result<Vec<CiRun>, StoreError>;
 }

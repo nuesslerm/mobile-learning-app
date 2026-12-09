@@ -1,6 +1,6 @@
 use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, Statement, TransactionTrait, Value};
 
-use super::entities::{ci_job, ci_run, ci_step};
+use super::entities::{ci_command, ci_job, ci_run, ci_step};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
 use crate::application::ports_jobs::{CiJobReader, CiJobWriter};
@@ -157,6 +157,18 @@ impl CiJobReader for SqliteCiStore {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
+    async fn commands(&self, run_id: &str) -> Result<Vec<CiCommand>, StoreError> {
+        let rows = ci_command::Entity::find()
+            .filter(ci_command::Column::RunId.eq(run_id))
+            .order_by_asc(ci_command::Column::Job)
+            .order_by_asc(ci_command::Column::StepNo)
+            .order_by_asc(ci_command::Column::Seq)
+            .all(&self.db)
+            .await
+            .map_err(backend)?;
+        Ok(rows.into_iter().map(Into::into).collect())
+    }
+
     async fn runs(&self) -> Result<Vec<CiRun>, StoreError> {
         Ok(ci_run::Entity::find().order_by_desc(ci_run::Column::RunId).all(&self.db).await.map_err(backend)?.into_iter().map(Into::into).collect())
     }
@@ -239,6 +251,17 @@ mod tests {
         store.record_commands(&[command(8)]).await.unwrap();
         assert_eq!(store.report("1").await.unwrap().commands.iter().map(|c| c.duration_ms).collect::<Vec<_>>(), [8]);
         assert!(store.report("2").await.unwrap().commands.is_empty());
+    }
+
+    #[tokio::test]
+    async fn given_commands_of_two_runs_when_one_run_is_read_then_only_its_commands_come_back_by_job_step_and_sequence() {
+        let store = memory().await;
+        let command = |run: &str, job: &str, step_no: i64, seq: i64| CiCommand { run_id: run.into(), job: job.into(), step_no, seq, parent_step: "s".into(), command: format!("{job}-{step_no}-{seq}"), category: "c".into(), subcategory: "s".into(), source: "log".into(), started_ms: None, ended_ms: None, duration_ms: 1, outcome: None };
+        store.record_commands(&[command("1", "test", 1, 0), command("1", "build", 2, 1), command("1", "build", 2, 0), command("1", "build", 1, 0), command("2", "build", 1, 0)]).await.unwrap();
+
+        let read = store.commands("1").await.unwrap();
+
+        assert_eq!(read.iter().map(|c| c.command.as_str()).collect::<Vec<_>>(), ["build-1-0", "build-2-0", "build-2-1", "test-1-0"]);
     }
 
     #[tokio::test]
