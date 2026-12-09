@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "agent-api-accounts"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-agent"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-attachments"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-attachments",
  "agent-api-proto",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-browser"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "exec-browser",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-catalog"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "exec-fs",
@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-client"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-agent",
  "agent-api-proto",
@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-git"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "exec-git",
@@ -72,7 +72,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-hosted"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "exec-hosted",
@@ -81,7 +81,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-preview"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-browser",
  "agent-api-proto",
@@ -101,7 +101,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-schedules"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-service"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-state"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -128,7 +128,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-terminal"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-workspace"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -241,7 +241,7 @@ dependencies = [
 
 [[package]]
 name = "exec-browser"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exec-proto",
  "serde",
@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "exec-fs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exec-proto",
  "serde",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "exec-git"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exec-proto",
  "serde",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "exec-hosted"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exec-proto",
  "serde",
@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "exec-preview"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exec-proto",
  "serde",
@@ -286,7 +286,7 @@ dependencies = [
 
 [[package]]
 name = "exec-proc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exec-proto",
  "serde",
@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "exec-proto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -304,7 +304,7 @@ dependencies = [
 
 [[package]]
 name = "exec-pty"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exec-proto",
  "serde",

@@ -20,7 +20,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-accounts"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "2016eddeafb6484c1279b7ac68b7868bfb87550591e7931cf1ee4281962fd1e2"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -29,7 +31,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-agent"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "423aed8d607f67e2c120ab15c7f1065a38116f9480fa24a742401edc2d9c03e2"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -38,7 +42,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-attachments"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "333e28edc993408afe136a5ab56f21499cd9515c707bf27889f9cea8e6de2a90"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -47,7 +53,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-browser"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "38b158adeb0984cb26a2ad16ebd32836a8d9250fce4a3dada133bd4a8dd354a7"
 dependencies = [
  "agent-api-proto",
  "exec-browser",
@@ -56,7 +64,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-catalog"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "39d7934773196181c6f67002539b437285d87005137165de24a790dbf1745091"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -65,7 +75,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-client"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "fbc9044fef657f327d85e3d203b380684e8c33b0174ca26f53fb82dcffe6d7f1"
 dependencies = [
  "agent-api-proto",
  "serde_json",
@@ -75,7 +87,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-git"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "7eb6daf484b5925cd88a4ce76f7ff62fec967506200e20979a3b6056d1747d61"
 dependencies = [
  "agent-api-proto",
  "exec-git",
@@ -84,7 +98,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-hosted"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "71cf0d5ac4db142caed22fe8ba574aec7d520888702f84481637a34ee70a359c"
 dependencies = [
  "agent-api-proto",
  "exec-hosted",
@@ -93,7 +109,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-preview"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "b14ea1a2744938c7c8aff4a5d01d9dbb4af6571d85d60207c8d03ec505294dda"
 dependencies = [
  "agent-api-browser",
  "agent-api-proto",
@@ -105,6 +123,8 @@ dependencies = [
 [[package]]
 name = "agent-api-proto"
 version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "8891a7135c600ef55a0a95819a1a3ea5c3e16a466c4a8146a03d50522ee28c6e"
 dependencies = [
  "serde",
  "serde_json",
@@ -112,7 +132,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-schedules"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "afcc0c600f94657e5b9dbd850e121ba5ad8ede1e4f1ace3d80938d44ab6be9d0"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -121,7 +143,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-service"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "ca9a88760d1e4fb2436a31cbf834b028d7699534f4ad0e28db91192b4fe2d370"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -130,7 +154,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-state"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "a8999815eb9afd934ad1b88584514ba5ec10088d5dcb400fab73c42085410baf"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -139,7 +165,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-terminal"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "a1b8320f333b49cff6025bd3fba1a89a7da86ce6aa9741a9e3633e9a8402447c"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -148,7 +176,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-workspace"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "9297ff54377fc981131f132996599432487652d85bc194214df99a07e666f02d"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -1376,7 +1406,9 @@ dependencies = [
 
 [[package]]
 name = "exec-browser"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "461146515fe6030e15d0b0cf210f3b1e6f8d8c15052e02608722f4ba94efbfa2"
 dependencies = [
  "exec-proto",
  "serde",
@@ -1385,7 +1417,9 @@ dependencies = [
 
 [[package]]
 name = "exec-fs"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "3615fcd3951c616f013dd39e95516ecf710df255f39587706446796c2a416fde"
 dependencies = [
  "exec-proto",
  "serde",
@@ -1394,7 +1428,9 @@ dependencies = [
 
 [[package]]
 name = "exec-git"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "3c329978ff5a079c014f30fec7be92d3fe97cc88e6728d16dfa283d0b05c9f86"
 dependencies = [
  "exec-proto",
  "serde",
@@ -1403,7 +1439,9 @@ dependencies = [
 
 [[package]]
 name = "exec-hosted"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "5c8d31a50d19c550dffc3becd5f98e8bc6eb5b760d93fc3550bbb8f2c386e6d2"
 dependencies = [
  "exec-proto",
  "serde",
@@ -1412,7 +1450,9 @@ dependencies = [
 
 [[package]]
 name = "exec-preview"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "72002d700a570aadc3424210cd7c57c2b8a99e0f8ee23035fafff6924d226e0b"
 dependencies = [
  "exec-proto",
  "serde",
@@ -1421,7 +1461,9 @@ dependencies = [
 
 [[package]]
 name = "exec-proc"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "83f8bcb511678477d5de83a37130c527121b23d428d15e72bc9cb6d70ecd4ea0"
 dependencies = [
  "exec-proto",
  "serde",
@@ -1430,7 +1472,9 @@ dependencies = [
 
 [[package]]
 name = "exec-proto"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "3796d549f4f3ed6f9bfd34dd1b0111f1aa55ce92f4a7b69df4797f454e10b451"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -1439,7 +1483,9 @@ dependencies = [
 
 [[package]]
 name = "exec-pty"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "075cd87496c207e57a5e4379c89c261bc54e53970472038cd42ae1189813425a"
 dependencies = [
  "exec-proto",
  "serde",

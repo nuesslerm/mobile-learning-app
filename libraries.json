@@ -17,6 +17,27 @@
     { "name": "perf-store", "kind": "rust", "path": "dbs/perf-store", "registry": "mla" },
     { "name": "ci-store", "kind": "rust", "path": "dbs/ci-store", "registry": "mla" },
     { "name": "agent-api-proto", "kind": "rust", "path": "libraries/agent-api/agent-api-proto", "registry": "mla" },
-    { "name": "agent-api-proto", "kind": "rust", "path": "libraries/agent-api/agent-api-proto", "registry": "mla" }
+    { "name": "exec-proto", "kind": "rust", "path": "libraries/agent-api/exec-proto", "registry": "mla" },
+    { "name": "agent-api-accounts", "kind": "rust", "path": "libraries/agent-api/agent-api-accounts", "registry": "mla" },
+    { "name": "agent-api-agent", "kind": "rust", "path": "libraries/agent-api/agent-api-agent", "registry": "mla" },
+    { "name": "agent-api-attachments", "kind": "rust", "path": "libraries/agent-api/agent-api-attachments", "registry": "mla" },
+    { "name": "agent-api-service", "kind": "rust", "path": "libraries/agent-api/agent-api-service", "registry": "mla" },
+    { "name": "agent-api-state", "kind": "rust", "path": "libraries/agent-api/agent-api-state", "registry": "mla" },
+    { "name": "agent-api-terminal", "kind": "rust", "path": "libraries/agent-api/agent-api-terminal", "registry": "mla" },
+    { "name": "agent-api-workspace", "kind": "rust", "path": "libraries/agent-api/agent-api-workspace", "registry": "mla" },
+    { "name": "agent-api-schedules", "kind": "rust", "path": "libraries/agent-api/agent-api-schedules", "registry": "mla" },
+    { "name": "exec-fs", "kind": "rust", "path": "libraries/agent-api/exec-fs", "registry": "mla" },
+    { "name": "exec-proc", "kind": "rust", "path": "libraries/agent-api/exec-proc", "registry": "mla" },
+    { "name": "exec-git", "kind": "rust", "path": "libraries/agent-api/exec-git", "registry": "mla" },
+    { "name": "exec-pty", "kind": "rust", "path": "libraries/agent-api/exec-pty", "registry": "mla" },
+    { "name": "exec-hosted", "kind": "rust", "path": "libraries/agent-api/exec-hosted", "registry": "mla" },
+    { "name": "exec-preview", "kind": "rust", "path": "libraries/agent-api/exec-preview", "registry": "mla" },
+    { "name": "exec-browser", "kind": "rust", "path": "libraries/agent-api/exec-browser", "registry": "mla" },
+    { "name": "agent-api-catalog", "kind": "rust", "path": "libraries/agent-api/agent-api-catalog", "registry": "mla" },
+    { "name": "agent-api-git", "kind": "rust", "path": "libraries/agent-api/agent-api-git", "registry": "mla" },
+    { "name": "agent-api-hosted", "kind": "rust", "path": "libraries/agent-api/agent-api-hosted", "registry": "mla" },
+    { "name": "agent-api-browser", "kind": "rust", "path": "libraries/agent-api/agent-api-browser", "registry": "mla" },
+    { "name": "agent-api-preview", "kind": "rust", "path": "libraries/agent-api/agent-api-preview", "registry": "mla" },
+    { "name": "agent-api-client", "kind": "rust", "path": "libraries/agent-api/agent-api-client", "registry": "mla" }
   ]
 }

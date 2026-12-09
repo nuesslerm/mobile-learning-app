@@ -1,6 +1,6 @@
 [package]
 name = "exec-proc"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 publish = false
 # What a published crate holds: tests and fixtures stay out unless named here (`wf lib release` refuses a manifest without it).
@@ -14,7 +14,7 @@ doctest = false
 testing = ["exec-proto/testing"]
 
 [dependencies]
-exec-proto = { version = "0.1", registry = "mla" }
+exec-proto = { version = "0.1", registry = "mla", path = "../exec-proto" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
