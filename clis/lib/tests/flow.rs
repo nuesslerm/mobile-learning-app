@@ -3,6 +3,8 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
+#[path = "flow/outdated.rs"]
+mod outdated;
 #[path = "flow/prune.rs"]
 mod prune;
 #[path = "flow/release.rs"]

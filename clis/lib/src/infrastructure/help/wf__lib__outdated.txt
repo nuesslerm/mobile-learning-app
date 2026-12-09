@@ -1,0 +1,24 @@
+Usage: wf lib outdated [options]
+
+Per library: the manifest version, the latest release and which consumers lag.
+Built on `status`: the index is read with a plain GET at the registry's public
+indexUrl, every tracked Cargo.lock is read for the pins and every tracked
+Cargo.toml for the `version` requirements on a registry dependency. Reads only;
+a lagging consumer is a finding in the output, not a failure.
+
+Output: one JSON object on stdout:
+  {ok, error, summary: {libraries, withLaggingConsumers, manifestMismatches},
+   libraries: [{name, manifest, latest, manifestMatchesLatest,
+     pinnedBelowLatest: [{service, pinned, behind}],
+     requirements: [{manifest, req, matchesLatest}], note}],
+   thirdParty: {checked, note}}
+manifestMatchesLatest is false when the crate's manifest is not the latest
+release (a release leaves them equal; see
+docs/solutions/architecture/library-versioning.md). thirdParty.checked is
+always false: a crates.io lookup per dependency is not cheap, so run
+`cargo outdated` in a library's workspace for those. ok is false, with exit 1,
+when the registry's index could not be read.
+
+Options:
+  --json      accepted and ignored: the output is always JSON
+  -h, --help  display help for command

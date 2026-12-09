@@ -50,15 +50,15 @@ pre-commit:
           run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy test run --performance --check-screens
 
         - name: secrets
-          # Registry drift and a scope on every key (the secrets flow tests `secrets::registry_scope_...`), plus guard coverage and no vault key in .env.defaults (the secrets flow test `secrets::the_value_revealing_subcommands_...`); each half runs only when its own files are staged.
+          # Registry drift and a scope on every key (the secrets flow tests `secrets::registry_scope_...`), plus guard coverage and no vault key in .env.defaults (the secrets flow test `secrets::the_value_revealing_subcommands_...`); each half runs only when its own files are staged. Through the lazy launcher, never the `wf` on PATH (a release build nothing rebuilds).
           glob: '{clis/secrets/src/data/registry.json,libraries/hook-runtime/src/deny.json,libraries/hook-runtime/src/guards/block-secret-exposure.mjs,**/.env.defaults,.env.defaults}'
           run: >-
             staged="$(printf '%s\n' {staged_files})" &&
             { ! printf '%s\n' "$staged" | grep -qx 'clis/secrets/src/data/registry.json' ||
-              { wf secret doctor --backend bitwarden --if-available &&
-                WF_BIN="$(command -v wf)" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::registry_scope; }; } &&
+              { ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy secret doctor --backend bitwarden --if-available &&
+                WF_BIN="$PWD/${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::registry_scope; }; } &&
             { ! printf '%s\n' "$staged" | grep -qxE 'libraries/hook-runtime/src/deny\.json|libraries/hook-runtime/src/guards/block-secret-exposure\.mjs|(.*/)?\.env\.defaults' ||
-              WF_BIN="$(command -v wf)" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::the_value_revealing; }
+              WF_BIN="$PWD/${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::the_value_revealing; }
 
         - name: service-architecture
           # Folder layout (ls-lint) and the direction of imports between the layers (ast-grep) of the Rust services, and the purity of the wire-contract
@@ -71,6 +71,18 @@ pre-commit:
           # clis/pipeline/data/layout-known.json fails, and so does a known entry that no longer occurs.
           glob: '{**/Cargo.toml,**/package.json,**/project.json,clis/pipeline/data/*.json,.ls-lint.yml,**/src/*,docs/solutions/architecture/package-shapes.md,backend/arch-rules/*.yml,clis/arch-rules/*.yml,frontend/feature-kit/*.cjs,frontend/mla-tamagui/features/*.cjs}'
           run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --layout --strict
+
+        - name: library-versions
+          # Every library is registered and released one step at a time, or private-internal at 0.0.0 (`wf check --library-versions`); a finding not in
+          # the shrink-only clis/pipeline/data/library-versions-known.json fails. Policy: docs/solutions/architecture/library-versioning.md.
+          glob: '{**/Cargo.toml,frontend/libraries/*/package.json,frontend/feature-kit/package.json,dbs/*/package.json,libraries.json,registry/**,clis/pipeline/data/library-versions-known.json}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --library-versions
+
+        - name: hook-launcher
+          # A hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH (`wf check --hook-launcher`); an exemption is recorded with its reason in
+          # the shrink-only clis/pipeline/data/hook-launcher-known.json.
+          glob: '{lefthook.yml,.lefthook/**,clis/pipeline/data/hook-launcher-known.json}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --hook-launcher
 
 post-land:
   parallel: true

@@ -67,6 +67,14 @@ jobs:
         # Proves shape and edges only; the same verb lefthook runs on a commit that touches a manifest or a package type.
         run: wf check --layout --strict
 
+      - name: Check library versions (registered, monotonic, private-internal TypeScript)
+        # Policy: docs/solutions/architecture/library-versioning.md; the same verb lefthook runs on a manifest or registry change.
+        run: wf check --library-versions
+
+      - name: Check hooks run the checkout's wf-lazy, not the wf on PATH
+        # Policy: docs/solutions/architecture/library-versioning.md (Hook launcher).
+        run: wf check --hook-launcher
+
       - name: Test ESLint plugin (vitest)
         run: pnpm --filter @lib/lint-rules run test
 

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "note": "Hook jobs that run the `wf` on PATH on purpose, each with its reason. The file only shrinks: an entry that no longer occurs must be removed and an entry added since HEAD fails `wf check --hook-launcher`.",
+  "known": [
+    {
+      "key": "hook-launcher|lefthook.yml|rust-clis",
+      "reason": "runs every flow suite a second time against the installed full `wf`, the parity oracle for the thin binaries; it must be the installed one"
+    }
+  ]
+}

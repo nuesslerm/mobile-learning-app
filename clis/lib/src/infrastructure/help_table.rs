@@ -4,6 +4,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("lib", true, include_str!("help/wf__lib.txt")),
     ("lib release", false, include_str!("help/wf__lib__release.txt")),
     ("lib status", false, include_str!("help/wf__lib__status.txt")),
+    ("lib outdated", false, include_str!("help/wf__lib__outdated.txt")),
     ("lib prune", false, include_str!("help/wf__lib__prune.txt")),
     ("lib retarget", false, include_str!("help/wf__lib__retarget.txt")),
 ];

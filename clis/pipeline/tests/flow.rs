@@ -55,8 +55,12 @@ mod e2e_nx_cache;
 mod core_tests_stage_bound;
 #[path = "flow/integration_bundles.rs"]
 mod integration_bundles;
+#[path = "flow/hook_launcher.rs"]
+mod hook_launcher;
 #[path = "flow/layout.rs"]
 mod layout;
+#[path = "flow/library_versions.rs"]
+mod library_versions;
 #[path = "flow/pipeline.rs"]
 mod pipeline;
 #[path = "flow/publish.rs"]

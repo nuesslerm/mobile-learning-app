@@ -46,6 +46,8 @@ Commands:
   release <library> <bump>    Bump the crate, publish it, write its index
   status                      Per library: the latest release and the version
                               each service pins
+  outdated [options]          Per library: manifest, latest release and the
+                              consumers pinned below it
   prune [options]             Delete released versions nothing on dev pins
   retarget <library> <alias>  Point every consumer of a library at a registry
   help [command]              display help for command

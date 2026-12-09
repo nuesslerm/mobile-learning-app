@@ -154,6 +154,14 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &ts_packages {
         wf_kit::wf_err!("wf: ts package rule broken ({found})");
     }
+    let library_versions = crate::library_versions::check(root).findings;
+    for found in &library_versions {
+        wf_kit::wf_err!("wf: library version rule broken ({found})");
+    }
+    let hook_launcher = crate::hook_launcher::check(root).findings;
+    for found in &hook_launcher {
+        wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
+    }
     let cargo_inputs = crate::cargo_inputs::check(root).findings;
     for found in &cargo_inputs {
         wf_kit::wf_err!("wf: cargo task hashes npm packages ({found})");
@@ -203,10 +211,14 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "secrets-inherit", value: inherits.len(), limit: 0, gated: true },
         // A reference is recorded by `wf mimic`: no generate/record script into a fixtures path, no cassette without provenance, no RECORD_* test switch.
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
+        // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
+        Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
         // Nx hashes the installed npm layout into a cargo-only task unless it pins `externalDependencies: []`, and the layout differs by CPU (`cargo_inputs`).
         Budget { name: "cargo-task-npm-inputs", value: cargo_inputs.len(), limit: 0, gated: true },
         // A library is taken from its registry at a pinned version: a path dependency would put its source back into every consumer's inputs.
         Budget { name: "versioned-library-path-deps", value: library_paths.len(), limit: 0, gated: true },
+        // Every library is registered and released one step at a time, or private-internal at 0.0.0; the known list only shrinks (`library_versions`).
+        Budget { name: "library-version-violations", value: library_versions.len(), limit: 0, gated: true },
         // Every wf crate depends on the kit, so a line added there reruns every flow test: an addition needs three dependants.
         Budget { name: "wf-kit-lines", value: rust_lines(&root.join("clis/wf-kit/src")), limit: 1200, gated: true },
         Budget { name: "root-scripts", value: scripts, limit: 15, gated: false },
@@ -739,7 +751,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -767,6 +779,28 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: ts package rule broken ({found})");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("hook-launcher") {
+        if p.flag("write-known") {
+            crate::hook_launcher::write_known(&root);
+        }
+        let report = crate::hook_launcher::check(&root);
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("library-versions") {
+        if p.flag("write-known") {
+            crate::library_versions::write_known(&root);
+        }
+        let report = crate::library_versions::check(&root);
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: library version rule broken ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }

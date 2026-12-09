@@ -1771,6 +1771,22 @@ Options:
   --ts-packages      JSON list of the TypeScript packages outside frontend/;
                      fails on one not in clis/pipeline/data/ts-packages.json or
                      an entry with no package.json (the list only shrinks)
+  --library-versions JSON report of every library's versioning: a Rust library
+                     (libraries.json entry, or a crate under libraries/ or taken
+                     by path from another workspace) must be registered, its
+                     manifest version the latest in registry/index, released one
+                     step at a time; a TypeScript library (frontend/libraries,
+                     feature-kit, dbs) is private at 0.0.0 with workspace:*
+                     siblings. Fails on a finding not in clis/pipeline/data/
+                     library-versions-known.json or an entry that no longer
+                     occurs (the list only shrinks); --write-known rewrites it.
+                     Policy: docs/solutions/architecture/library-versioning.md
+  --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
+                     stale release build) instead of ${CARGO_TARGET_DIR:-clis/
+                     target}/debug/wf-lazy: a bare `wf` command or `command -v
+                     wf` in a lefthook.yml job or an .lefthook script. Fails on
+                     one not in clis/pipeline/data/hook-launcher-known.json
+                     (each entry has a reason; the list only shrinks)
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a
@@ -3376,6 +3392,8 @@ Commands:
   release <library> <bump>    Bump the crate, publish it, write its index
   status                      Per library: the latest release and the version
                               each service pins
+  outdated [options]          Per library: manifest, latest release and the
+                              consumers pinned below it
   prune [options]             Delete released versions nothing on dev pins
   retarget <library> <alias>  Point every consumer of a library at a registry
   help [command]              display help for command
@@ -3463,6 +3481,43 @@ printed. ok is false, with exit 1, when the store could not be read (error says
 why); the pins are still listed.
 
 Options:
+  -h, --help  display help for command
+```
+
+</details>
+
+### `wf lib outdated`
+
+Per library: the manifest version, the latest release and which consumers lag.
+
+Usage: `wf lib outdated [options]`
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf lib outdated [options]
+
+Per library: the manifest version, the latest release and which consumers lag.
+Built on `status`: the index is read with a plain GET at the registry's public
+indexUrl, every tracked Cargo.lock is read for the pins and every tracked
+Cargo.toml for the `version` requirements on a registry dependency. Reads only;
+a lagging consumer is a finding in the output, not a failure.
+
+Output: one JSON object on stdout:
+  {ok, error, summary: {libraries, withLaggingConsumers, manifestMismatches},
+   libraries: [{name, manifest, latest, manifestMatchesLatest,
+     pinnedBelowLatest: [{service, pinned, behind}],
+     requirements: [{manifest, req, matchesLatest}], note}],
+   thirdParty: {checked, note}}
+manifestMatchesLatest is false when the crate's manifest is not the latest
+release (a release leaves them equal; see
+docs/solutions/architecture/library-versioning.md). thirdParty.checked is
+always false: a crates.io lookup per dependency is not cheap, so run
+`cargo outdated` in a library's workspace for those. ok is false, with exit 1,
+when the registry's index could not be read.
+
+Options:
+  --json      accepted and ignored: the output is always JSON
   -h, --help  display help for command
 ```
 

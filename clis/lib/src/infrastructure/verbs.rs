@@ -4,7 +4,7 @@ use crate::infrastructure::git::{GitRef, WorkingTree};
 use crate::domain::libraries::{parse, Catalog};
 use crate::domain::version::Bump;
 use crate::domain::ports::Failure;
-use crate::infrastructure::usecases::{prune, release, retarget, status};
+use crate::infrastructure::usecases::{outdated, prune, release, retarget, status};
 use crate::infrastructure::wiring;
 use crate::infrastructure::wiring::LIBS_BUCKET;
 use blob_cache::infrastructure::OciCli;
@@ -15,6 +15,7 @@ use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
 const RELEASE: Spec = Spec { positional: Positional::Exactly(2), ..Spec::NONE };
 const STATUS: Spec = Spec { positional: Positional::None, ..Spec::NONE };
+const OUTDATED: Spec = Spec { flags: &["json"], positional: Positional::None, ..Spec::NONE };
 const PRUNE: Spec = Spec { values: &["grace-days"], flags: &["dry-run", "no-fetch"], positional: Positional::None, ..Spec::NONE };
 const RETARGET: Spec = Spec { positional: Positional::Exactly(2), ..Spec::NONE };
 
@@ -23,6 +24,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "release" => release_verb(&parse_spec(rest, &RELEASE)?),
         "status" => status_verb(&parse_spec(rest, &STATUS)?),
+        "outdated" => outdated_verb(&parse_spec(rest, &OUTDATED)?),
         "prune" => prune_verb(&parse_spec(rest, &PRUNE)?),
         "retarget" => retarget_verb(&parse_spec(rest, &RETARGET)?),
         _ => None,
@@ -71,6 +73,15 @@ fn status_verb(_: &Parsed) -> Option<i32> {
         status::status(&catalog, &WorkingTree(root.clone()), store.as_deref())
     });
     finish("status", outcome)
+}
+
+fn outdated_verb(_: &Parsed) -> Option<i32> {
+    let root = wf_kit::root::repo_root();
+    let outcome = catalog(&root).and_then(|catalog| {
+        let store = wiring::first_indexed(&catalog).and_then(|r| wiring::index_source(r).ok());
+        outdated::outdated(&catalog, &WorkingTree(root.clone()), store.as_deref())
+    });
+    finish("outdated", outcome)
 }
 
 fn prune_verb(p: &Parsed) -> Option<i32> {

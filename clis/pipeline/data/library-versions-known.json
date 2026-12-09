@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "note": "Findings of `wf check --library-versions` that exist today. The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. `wf check --library-versions --write-known` rewrites it from the current findings; policy: docs/solutions/architecture/library-versioning.md.",
+  "known": [
+    {
+      "key": "rust-unpublished|ci-store",
+      "reason": "registered but not yet released to registry/index (moving to dbs/ in issue #127)"
+    },
+    {
+      "key": "rust-unpublished|perf-store",
+      "reason": "registered but not yet released to registry/index (moving to dbs/ in issue #127)"
+    },
+    {
+      "key": "rust-unregistered|clis/wf-kit",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|clis/wf-login",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-accounts",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-agent",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-attachments",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-browser",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-catalog",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-client",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-git",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-hosted",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-preview",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-proto",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-schedules",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-service",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-state",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-terminal",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/agent-api-workspace",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-browser",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-fs",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-git",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-hosted",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-preview",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-proc",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-proto",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-pty",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|libraries/agent-api/exec-testkit",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-version-skipped|mimic-script-host|0.1.8->0.1.10",
+      "reason": "0.1.9 was never released; versions are never reused, so the gap stays and this entry goes only when the crate is retired"
+    },
+    {
+      "key": "ts-public-no-publishconfig|frontend/libraries/lint-rules",
+      "reason": "neither private nor published; add \"private\": true and version 0.0.0"
+    },
+    {
+      "key": "ts-version|frontend/libraries/app-di",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/code-editor-api",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/device-frame",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/effects",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/gesture-geometry",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/keyboard",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/logging",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/mock-keyboard",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/navigation",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/orca-skin",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/remote-chat-agent-contracts",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/skin",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/tamagui-design-system",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/tamagui-skin",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/tracing",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    },
+    {
+      "key": "ts-version|frontend/libraries/webview-rpc",
+      "reason": "private-internal library at a version other than 0.0.0; set it to 0.0.0 (nothing consumes the number: workspace:*)"
+    }
+  ]
+}

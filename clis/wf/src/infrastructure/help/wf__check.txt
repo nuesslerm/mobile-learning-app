@@ -50,6 +50,22 @@ Options:
   --ts-packages      JSON list of the TypeScript packages outside frontend/;
                      fails on one not in clis/pipeline/data/ts-packages.json or
                      an entry with no package.json (the list only shrinks)
+  --library-versions JSON report of every library's versioning: a Rust library
+                     (libraries.json entry, or a crate under libraries/ or taken
+                     by path from another workspace) must be registered, its
+                     manifest version the latest in registry/index, released one
+                     step at a time; a TypeScript library (frontend/libraries,
+                     feature-kit, dbs) is private at 0.0.0 with workspace:*
+                     siblings. Fails on a finding not in clis/pipeline/data/
+                     library-versions-known.json or an entry that no longer
+                     occurs (the list only shrinks); --write-known rewrites it.
+                     Policy: docs/solutions/architecture/library-versioning.md
+  --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
+                     stale release build) instead of ${CARGO_TARGET_DIR:-clis/
+                     target}/debug/wf-lazy: a bare `wf` command or `command -v
+                     wf` in a lefthook.yml job or an .lefthook script. Fails on
+                     one not in clis/pipeline/data/hook-launcher-known.json
+                     (each entry has a reason; the list only shrinks)
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a
