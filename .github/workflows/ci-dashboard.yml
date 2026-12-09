@@ -63,7 +63,7 @@ jobs:
         continue-on-error: true
         run: |
           wf ci db report --out frontend/ci-dashboard/dist/ci/report.json > /dev/null
-          jq -e '.ok and .schema == 1 and (.runs | length > 0)' frontend/ci-dashboard/dist/ci/report.json
+          jq -e '.ok and .schema == 2 and (.runs | length > 0) and (.stepAggregates | length > 0)' frontend/ci-dashboard/dist/ci/report.json
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         id: azure
         continue-on-error: true

@@ -1,7 +1,7 @@
 //! `wf ci db report --out`: the static document the Pages job publishes for the app's CI dashboard, read through the built binary from a sealed ledger.
 use crate::support::{last_json, run_wf, RunOpts};
 use serde_json::{json, Value};
-use wf_bucket::ci_db::{self, JobRow, StepRow};
+use wf_bucket::ci_db::{self, CommandRow, JobRow, StepResources, StepRow};
 
 const KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
@@ -21,7 +21,10 @@ fn ledger(dir: &std::path::Path) -> String {
         ci_db::record_run_profile_at(&work.path, &ci_db::RunProfile { run: run.into(), workflow: "core".into(), wall_s: 90.0, runner_s: 150.0, peak_jobs: 2, avg_jobs: 1.5, queue_s_total: 1.0, queue_s_max: 1.0, jobs: 2, critical_path_job: "build".into(), critical_path_s: 90.0, parallel_efficiency: 0.6 }).unwrap();
     }
     ci_db::record_jobs_at(&work.path, &[job("1", "build", 100, 60, "success"), job("2", "build", 200, 90, "success"), job("2", "deploy", 200, 0, "skipped"), job("2", "report", 0, 5, "success")]).unwrap();
-    ci_db::record_steps_at(&work.path, &[step("2", "build", 1, "Set up", 4), step("2", "build", 2, "Compile", 70), step("2", "build", 3, "Skipped step", 0)]).unwrap();
+    ci_db::record_steps_at(&work.path, &[step("1", "build", 2, "Compile", 50), step("2", "build", 1, "Set up", 4), step("2", "build", 2, "Compile", 70), StepRow { conclusion: Some("skipped".into()), ..step("2", "build", 3, "Skipped step", 0) }]).unwrap();
+    ci_db::record_step_resources_at(&work.path, &[StepResources { run: "2".into(), job: "build".into(), step_no: 2, step: "Compile".into(), duration_s: 70.0, idle_s: 3.0, saturated_s: 40.0, iowait_avg: 0.5 }]).unwrap();
+    let command = |seq: i64, text: &str| CommandRow { run: "2".into(), job: "build".into(), step_no: 2, seq, parent_step: "Compile".into(), command: text.into(), category: "build".into(), subcategory: "cargo".into(), source: "gh-log-group".into(), started_ms: None, ended_ms: None, duration_ms: 1000, outcome: Some("success".into()) };
+    ci_db::record_commands_at(&work.path, &[command(0, "cargo build"), command(1, "cargo test")]).unwrap();
     drop(conn);
     let sealed = dir.join("ledger.sealed");
     std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
@@ -43,7 +46,7 @@ fn given_a_ledger_when_the_report_is_written_with_out_then_the_file_holds_the_do
     assert_eq!(printed.exit_code, 0, "{}{}", printed.stdout, printed.stderr);
     assert_eq!(last_json(&printed)["runs"], json!(2));
     let doc: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
-    assert_eq!((doc["ok"].clone(), doc["schema"].clone()), (json!(true), json!(1)));
+    assert_eq!((doc["ok"].clone(), doc["schema"].clone()), (json!(true), json!(2)));
     assert_eq!(doc["runs"][0]["run"]["run_id"], "2");
     assert_eq!(doc["runs"][0]["sha"], "sha-2");
     assert_eq!(doc["runs"][0]["ts"], 200);
@@ -51,7 +54,7 @@ fn given_a_ledger_when_the_report_is_written_with_out_then_the_file_holds_the_do
 }
 
 #[test]
-fn given_a_run_with_skipped_and_placeholder_jobs_when_reported_then_they_are_kept_and_only_timed_steps_are_listed_longest_first() {
+fn given_a_run_with_skipped_and_placeholder_jobs_when_reported_then_they_are_kept_and_every_step_is_listed_under_its_job_with_times_resources_and_commands() {
     let dir = tempfile::tempdir().unwrap();
     let sealed = ledger(dir.path());
 
@@ -62,8 +65,31 @@ fn given_a_run_with_skipped_and_placeholder_jobs_when_reported_then_they_are_kep
     let jobs: Vec<(&str, &str)> = run2["jobs"].as_array().unwrap().iter().map(|j| (j["job"].as_str().unwrap(), j["conclusion"].as_str().unwrap())).collect();
     assert_eq!(jobs, [("build", "success"), ("deploy", "skipped"), ("report", "success")]);
     assert_eq!(run2["jobs"][2]["ts"], 0);
-    let steps: Vec<&str> = run2["steps"].as_array().unwrap().iter().map(|s| s["step"].as_str().unwrap()).collect();
-    assert_eq!(steps, ["Compile", "Set up"]);
+    let steps = &run2["jobs"][0]["steps"];
+    let names: Vec<&str> = steps.as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Set up", "Compile", "Skipped step"]);
+    assert_eq!((steps[1]["durationS"].clone(), steps[1]["idleS"].clone(), steps[1]["saturatedS"].clone()), (json!(70.0), json!(3.0), json!(40.0)));
+    assert_eq!((steps[0]["idleS"].clone(), steps[0]["saturatedS"].clone()), (Value::Null, Value::Null));
+    let commands: Vec<&str> = steps[1]["commands"].as_array().unwrap().iter().map(|c| c["command"].as_str().unwrap()).collect();
+    assert_eq!(commands, ["cargo build", "cargo test"]);
+    assert_eq!(run2["commandsKept"], true);
+}
+
+#[test]
+fn given_a_step_in_both_runs_when_reported_then_the_aggregate_compares_the_newer_run_with_the_older_and_leaves_out_the_skipped_step() {
+    let dir = tempfile::tempdir().unwrap();
+    let sealed = ledger(dir.path());
+
+    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed]);
+
+    let doc = last_json(&printed);
+    assert_eq!(doc["period"], json!({ "currentRuns": 1, "previousRuns": 1, "currentFrom": 200 }));
+    let keys: Vec<&str> = doc["stepAggregates"].as_array().unwrap().iter().map(|a| a["key"].as_str().unwrap()).collect();
+    assert_eq!(keys, ["build / Compile", "build / Set up"]);
+    let compile = &doc["stepAggregates"][0];
+    assert_eq!((compile["n"].clone(), compile["currentP50"].clone(), compile["previousP50"].clone(), compile["changePct"].clone()), (json!(2), json!(70.0), json!(50.0), json!(40.0)));
+    let trend: Vec<&str> = compile["trend"].as_array().unwrap().iter().map(|p| p["runId"].as_str().unwrap()).collect();
+    assert_eq!(trend, ["1", "2"]);
 }
 
 #[test]

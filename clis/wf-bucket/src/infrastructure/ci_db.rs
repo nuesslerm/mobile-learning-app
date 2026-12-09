@@ -205,7 +205,7 @@ pub fn tasks_in(path: &Path, run: Option<&str>, outcome: Option<&str>) -> Result
 pub use ci_store::application::ports_insight::CiDashboard;
 pub use ci_store::application::report::CiReportDocument;
 
-/// The report document (newest runs with jobs and slowest steps, per-job hit rate) of the ledger file at `path`.
+/// The report document (newest runs with jobs and every step, the per-step aggregate, per-job hit rate) of the ledger file at `path`.
 pub fn report_at(path: &Path, generated_at: i64, source: &str) -> Result<CiReportDocument, String> {
     ledger_store::with_store(path, async |store| ci_store::application::report::document(store, generated_at, source).await)
 }

@@ -16,10 +16,12 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
   query <sql>              run one statement on an unsealed copy and print its
                            rows as JSON
   dashboard                emit the curated versioned dashboard snapshot
-  report [--out <file>]    emit the report document the app dashboards read (the newest 100 runs with their
-                           jobs and slowest steps, and the cache hit rate of each job; schema in
-                           @db/ci-store); --out writes it to a file, replaced atomically, and prints a
-                           summary (the Pages job publishes it as ci/report.json)
+  report [--out <file>]    emit the report document the app dashboards read (the newest 70 runs with their
+                           jobs and every step, commands for the newest 10 runs, a per-step aggregate
+                           with p50, p95 and the newer half of the runs against the older, and the cache
+                           hit rate of each job; schema 2 in @db/ci-store); --out writes it to a file,
+                           replaced atomically, and prints a summary (the Pages job publishes it as
+                           ci/report.json)
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
