@@ -30,9 +30,7 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 
 # The service itself: its own workspace; the shared libraries (service-kit, telemetry, rca-core, rca-ladder) are registry
 # dependencies, not copied; the files the crates embed (`include_str!`/`include_bytes!`) are copied to the paths they name
-# relative to the sources. The wire contracts (libraries/agent-api, a workspace of their own that the service reaches by path) are
-# copied one crate at a time: `wf` hashes the image from the crates its Dockerfile names, and a whole-directory COPY would be dropped
-# from the hash because that directory holds a workspace manifest. Their tests are not in the context (.dockerignore).
+# relative to the sources. The wire contracts (agent-api, exec) are registry dependencies too.
 FROM chef AS planner
 COPY backend/remote-chat-agent/Cargo.toml backend/remote-chat-agent/Cargo.lock ./backend/remote-chat-agent/
 COPY backend/remote-chat-agent/core ./backend/remote-chat-agent/core
@@ -58,28 +56,6 @@ COPY backend/remote-chat-agent/opencode ./backend/remote-chat-agent/opencode
 COPY backend/remote-chat-agent/speech ./backend/remote-chat-agent/speech
 COPY backend/remote-chat-agent/host ./backend/remote-chat-agent/host
 COPY backend/remote-chat-agent/service ./backend/remote-chat-agent/service
-COPY libraries/agent-api/agent-api-proto ./libraries/agent-api/agent-api-proto
-COPY libraries/agent-api/agent-api-service ./libraries/agent-api/agent-api-service
-COPY libraries/agent-api/agent-api-state ./libraries/agent-api/agent-api-state
-COPY libraries/agent-api/agent-api-workspace ./libraries/agent-api/agent-api-workspace
-COPY libraries/agent-api/agent-api-agent ./libraries/agent-api/agent-api-agent
-COPY libraries/agent-api/agent-api-terminal ./libraries/agent-api/agent-api-terminal
-COPY libraries/agent-api/agent-api-git ./libraries/agent-api/agent-api-git
-COPY libraries/agent-api/agent-api-hosted ./libraries/agent-api/agent-api-hosted
-COPY libraries/agent-api/agent-api-schedules ./libraries/agent-api/agent-api-schedules
-COPY libraries/agent-api/agent-api-attachments ./libraries/agent-api/agent-api-attachments
-COPY libraries/agent-api/agent-api-catalog ./libraries/agent-api/agent-api-catalog
-COPY libraries/agent-api/agent-api-preview ./libraries/agent-api/agent-api-preview
-COPY libraries/agent-api/agent-api-browser ./libraries/agent-api/agent-api-browser
-COPY libraries/agent-api/agent-api-accounts ./libraries/agent-api/agent-api-accounts
-COPY libraries/agent-api/exec-proto ./libraries/agent-api/exec-proto
-COPY libraries/agent-api/exec-fs ./libraries/agent-api/exec-fs
-COPY libraries/agent-api/exec-proc ./libraries/agent-api/exec-proc
-COPY libraries/agent-api/exec-git ./libraries/agent-api/exec-git
-COPY libraries/agent-api/exec-hosted ./libraries/agent-api/exec-hosted
-COPY libraries/agent-api/exec-preview ./libraries/agent-api/exec-preview
-COPY libraries/agent-api/exec-browser ./libraries/agent-api/exec-browser
-COPY libraries/agent-api/exec-pty ./libraries/agent-api/exec-pty
 # The test kit is a dev-dependency of the service, which cargo resolves though it never builds it: its manifest is the whole of it here, so an
 # edit to its code or recordings is in no image. Cargo refuses a path dependency that names no target, so it gets an empty library.
 COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
@@ -89,8 +65,7 @@ WORKDIR /src/backend/remote-chat-agent
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin rca-service
-# The contract crates as the dependency layer sees them: each manifest and an empty library. Cargo needs their paths to exist, but the
-# recipe does not hold them, so an edit to their sources must not reach the layer below.
+# The test kit as the dependency layer sees it: its manifest and an empty library; an edit to its sources must not reach the layer below.
 RUN set -eu; for crate in /src/libraries/agent-api/*/; do \
       name="$(basename "$crate")"; mkdir -p "/skel/$name/src"; cp "$crate/Cargo.toml" "/skel/$name/Cargo.toml"; : > "/skel/$name/src/lib.rs"; \
     done
