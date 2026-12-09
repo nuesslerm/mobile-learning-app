@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { baselineChange, runStatus, waterfallOf, type Waterfall } from '../../domain/ci/ciView';
-import { formatDelta, formatDuration } from '../../domain/period';
+import { formatDelta, formatDuration } from '../../domain/figures';
 import { formatStamp } from '../../domain/timeWindow';
 import { useCiReport } from '../../state/ciQueries';
 import { PageColumn, useWide } from '../shared/layout';

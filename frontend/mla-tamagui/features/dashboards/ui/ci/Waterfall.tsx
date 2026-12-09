@@ -5,7 +5,7 @@ import { PlacedText, Text } from '@lib/skin/ui';
 import { Pressable, View } from 'react-native';
 
 import type { Waterfall, WaterfallJob, WaterfallStep } from '../../domain/ci/ciView';
-import { formatDuration } from '../../domain/period';
+import { formatDuration } from '../../domain/figures';
 import { dotStatusOf, StatusDot } from '../shared/StatusDot';
 
 const LABEL_W = 260;

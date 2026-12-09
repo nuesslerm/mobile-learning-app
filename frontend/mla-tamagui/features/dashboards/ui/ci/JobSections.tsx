@@ -4,7 +4,7 @@ import { Badge, Icon, ListItem, Text } from '@lib/skin/ui';
 import { useState } from 'react';
 
 import { slowestJob, type Waterfall } from '../../domain/ci/ciView';
-import { formatDuration } from '../../domain/period';
+import { formatDuration } from '../../domain/figures';
 import { dotStatusOf, StatusDot } from '../shared/StatusDot';
 
 import { StepPanel } from './StepPanel';

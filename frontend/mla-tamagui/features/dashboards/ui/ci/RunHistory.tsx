@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { historyTiles, runStatus } from '../../domain/ci/ciView';
-import { formatDuration } from '../../domain/period';
+import { formatDuration } from '../../domain/figures';
 import { formatStamp } from '../../domain/timeWindow';
 import { CardTitle } from '../shared/StatusCard';
 import { StatusDot } from '../shared/StatusDot';

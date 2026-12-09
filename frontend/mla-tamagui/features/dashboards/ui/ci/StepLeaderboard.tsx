@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { leaderboard, LOW_SIGNAL_S, type LeaderRow, type LeaderSort } from '../../domain/ci/ciView';
-import { formatDelta, formatDuration } from '../../domain/period';
+import { formatDelta, formatDuration } from '../../domain/figures';
 import { Sparkline } from '../shared/Sparkline';
 import { CardTitle } from '../shared/StatusCard';
 

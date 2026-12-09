@@ -1,6 +1,6 @@
 import type { CiReportCommand, CiReportDocument, CiReportJob, CiReportRun, CiStepAggregate } from '@db/ci-store';
 
-import { mean } from '../period';
+import { mean } from '../figures';
 import { within, type TimeWindow } from '../timeWindow';
 
 /** Under this many seconds of previous p50 a change in percent is noise: 2 s to 4 s reads +100%. */

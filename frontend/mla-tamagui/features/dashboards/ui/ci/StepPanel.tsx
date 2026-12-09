@@ -4,7 +4,7 @@ import { Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 
 import type { WaterfallStep } from '../../domain/ci/ciView';
-import { formatDuration } from '../../domain/period';
+import { formatDuration } from '../../domain/figures';
 import { dotStatusOf, StatusDot } from '../shared/StatusDot';
 
 export const COMMANDS_NOT_KEPT = 'Commands are kept for the newest 10 runs only, so the report stays under 3 MB. This run is older: its steps keep their times, not their commands.';

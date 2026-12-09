@@ -1,28 +1,3 @@
-export type Period = 'W' | 'M' | '6M';
-
-export const PERIODS: readonly { value: Period; label: string; days: number }[] = [
-  { value: 'W', label: 'W', days: 7 },
-  { value: 'M', label: 'M', days: 30 },
-  { value: '6M', label: '6M', days: 180 },
-];
-
-const DAY_S = 86_400;
-
-export interface PeriodWindows {
-  current: { from: number; to: number };
-  prior: { from: number; to: number };
-}
-
-/** The period ends at the newest record, not at the clock, so a stale report still shows its latest week. */
-export function windowsOf(period: Period, anchor: number): PeriodWindows {
-  const span = (PERIODS.find((p) => p.value === period)?.days ?? 7) * DAY_S;
-  return { current: { from: anchor - span, to: anchor }, prior: { from: anchor - 2 * span, to: anchor - span } };
-}
-
-export function within(ts: number, window: { from: number; to: number }): boolean {
-  return ts > window.from && ts <= window.to;
-}
-
 export function mean(values: readonly number[]): number | null {
   return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
 }

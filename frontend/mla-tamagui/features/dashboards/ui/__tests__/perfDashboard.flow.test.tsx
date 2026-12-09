@@ -32,83 +32,98 @@ function open(doc: PerfReportDocument, route = '/dashboards/perf') {
 const STEADY = [30, 32, 28, 31, 30, 29, 31, 30];
 const SLOWER = [10, 10, 30, 30, 30, 30, 30, 30];
 
-describe('Perf tab (fixture gateway, no network)', () => {
-  it('given the real report, when the Perf tab renders, then the figures, the journey and the empty span and resource cards show', async () => {
+const text = (id: string) => screen.getByTestId(id).textContent;
+
+describe('Perf metric rail (fixture gateway, no network)', () => {
+  it('given the real report, when the Perf tab renders, then the strip, the rail tiles, the frame chart and the empty span and resource cards show', async () => {
     await open(real);
 
-    await waitFor(() => expect(screen.getByTestId('PerfFigures')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('PerfRail')).toBeTruthy());
 
-    expect(screen.getByTestId('PerfFigures-p95-Value').textContent).toBe('38.0ms');
-    expect(screen.getByTestId('PerfJourney-android/tamil-review')).toBeTruthy();
-    expect(screen.getByTestId('PerfSpansCard-Reason').textContent).toContain('PerfSpan');
-    expect(screen.getByTestId('PerfResourcesCard-Reason').textContent).toContain('PerfResources');
+    expect(screen.getByTestId('PerfWindow')).toBeTruthy();
+    expect(text('PerfTile-frame-Value')).toMatch(/^\d+\.\d ms$/);
+    expect(text('PerfTile-js-Missing')).toContain('no run writes a JS thread metric');
+    expect(screen.getAllByTestId(/^PerfChart-Plot-Point-\d+$/).length).toBeGreaterThan(0);
+    expect(text('PerfSpansCard-Reason')).toContain('PerfSpan');
+    expect(text('PerfResourcesCard-Reason')).toContain('PerfResources');
   });
 
-  it('given a report whose runs all fall in one week, when the figures render, then each chip says there is no prior period', async () => {
-    await open(real);
-
-    await waitFor(() => expect(screen.getByTestId('PerfFigures-p95-Delta')).toBeTruthy());
-
-    expect(screen.getByTestId('PerfFigures-p95-Delta').textContent).toBe('no prior period');
-  });
-
-  it('given journeys of 120 and 40 frames, when the tab renders, then the short one is listed after the ranked one with a too-short badge', async () => {
-    await open(docOf(journey('short', 40, STEADY, 5), journey('long', 120, STEADY, 5)));
-
-    await waitFor(() => expect(screen.getByTestId('PerfTab-Ranking')).toBeTruthy());
-
-    expect(screen.getByTestId('PerfTab-Ranking').textContent).toBe('1 journeys ranked by p95, 1 too short to rank.');
-    expect(screen.getByTestId('PerfJourney-android/short-Short').textContent).toBe('too short to rank');
-    expect(screen.queryByTestId('PerfJourney-android/long-Short')).toBeNull();
-    const cards = screen.getAllByTestId(/^PerfJourney-android\/(long|short)$/).map((e) => e.getAttribute('data-testid'));
-    expect(cards).toEqual(['PerfJourney-android/long', 'PerfJourney-android/short']);
-  });
-
-  it('given a change that stays inside the run-to-run spread, when the month shows, then the chip is muted and names the spread', async () => {
-    await open(docOf(journey('steady', 120, [31, 29, 33, 27, 30, 32, 28, 34], 5)));
-    await waitFor(() => expect(screen.getByTestId('PerfFigures')).toBeTruthy());
-
-    await userEvent.click(screen.getByTestId('DashboardsPeriod-M'));
-
-    await waitFor(() => expect(screen.getByTestId('PerfFigures-p95-Delta').textContent).toMatch(/^[+-]\d+% · spread ±\d+%$/));
-  });
-
-  it('given a step from 10 to 30 ms, when the month shows, then the chip shows the change as accent, not as a verdict word', async () => {
-    await open(docOf(journey('slower', 120, SLOWER, 5)));
-    await waitFor(() => expect(screen.getByTestId('PerfFigures')).toBeTruthy());
-
-    await userEvent.click(screen.getByTestId('DashboardsPeriod-M'));
-
-    await waitFor(() => expect(screen.getByTestId('PerfFigures-p95-Delta').textContent).toContain('+200%'));
-    expect(screen.getByTestId('PerfFigures').textContent).not.toMatch(/regressed|improved/i);
-  });
-
-  it('given eight runs five days apart, when the week and then the month show, then the bars follow the period and the average and previous window are drawn', async () => {
+  it('given the whole history in the window, when the tiles render, then each chip says there is no prior period', async () => {
     await open(docOf(journey('steady', 120, STEADY, 5)));
-    await waitFor(() => expect(screen.getByTestId('PerfJourney-android/steady-Bars')).toBeTruthy());
-    expect(screen.getAllByTestId(/^PerfJourney-android\/steady-Bars-Bar-/)).toHaveLength(2);
 
-    await userEvent.click(screen.getByTestId('DashboardsPeriod-M'));
+    await waitFor(() => expect(screen.getByTestId('PerfTile-frame-Delta')).toBeTruthy());
 
-    await waitFor(() => expect(screen.getAllByTestId(/^PerfJourney-android\/steady-Bars-Bar-/)).toHaveLength(6));
-    expect(screen.getByTestId('PerfJourney-android/steady-Bars-Average')).toBeTruthy();
-    expect(screen.getByTestId('PerfJourney-android/steady-Bars-Previous')).toBeTruthy();
-    expect(screen.getByTestId('PerfJourney-android/steady-Bars-Band')).toBeTruthy();
-    expect(screen.getByTestId('PerfJourney-android/steady-Legend').textContent).toContain('previous');
+    expect(text('PerfTile-frame-Delta')).toBe('no prior period');
   });
 
-  it('given a journey whose only runs are 40 days older than the newest, when the week shows, then its card says no run is in the period', async () => {
-    const old = journey('old', 120, [30, 31], 1);
-    old.trend = Object.fromEntries(Object.entries(old.trend).map(([k, v]) => [k, v.map((p) => ({ ...p, recorded_at: p.recorded_at - 40 * DAY }))]));
-    await open(docOf(journey('fresh', 120, STEADY, 5), old));
+  it('given a step from 10 to 30 ms, when the newer half is picked with two taps on the strip, then the chip shows the change against the older half as accent, not a verdict word', async () => {
+    await open(docOf(journey('slower', 120, SLOWER, 5)));
+    await waitFor(() => expect(screen.getByTestId('PerfWindow-Bucket-12')).toBeTruthy());
 
-    await waitFor(() => expect(screen.getByTestId('PerfJourney-android/old-NoRuns')).toBeTruthy());
+    await userEvent.click(screen.getByTestId('PerfWindow-Bucket-12'));
+    await userEvent.click(screen.getByTestId('PerfWindow-Bucket-23'));
 
-    expect(screen.queryAllByTestId(/^PerfJourney-android\/old-Bars-Bar-/)).toHaveLength(0);
+    await waitFor(() => expect(text('PerfWindow-Count')).toBe('4 runs'));
+    expect(text('PerfTile-frame-Value')).toBe('30.0 ms');
+    expect(text('PerfTile-frame-Delta')).toMatch(/^\+50% · spread ±\d+%$/);
+    expect(text('PerfRail')).not.toMatch(/regressed|improved|good|poor/i);
   });
 
-  it('given two platforms, when the ios chip is tapped, then only the ios journey shows', async () => {
-    const ios = journey('home', 120, STEADY, 5);
+  it('given the frame chart, when p50 is picked, then the line follows the p50 series and the thresholds stay drawn as labelled rules', async () => {
+    await open(docOf(journey('steady', 120, STEADY, 5)));
+    await waitFor(() => expect(screen.getByTestId('PerfChart-Plot-Summary')).toBeTruthy());
+    expect(text('PerfChart-Plot-Summary')).toContain('latest 30.0 ms');
+    expect(text('PerfChart-Plot-Threshold-0')).toBe('1 frame at 60 Hz · 16.7 ms');
+    expect(text('PerfChart-Plot-Threshold-1')).toBe('2 frames · 33.3 ms');
+    expect(screen.getByTestId('PerfChart-Plot').querySelector('polyline')).toBeTruthy();
+
+    await userEvent.click(screen.getByTestId('PerfChart-Percentile-p50'));
+
+    await waitFor(() => expect(text('PerfChart-Plot-Summary')).toContain('latest 15.0 ms'));
+    expect(screen.queryByTestId('PerfChart-Percentile-p99')).toBeNull();
+  });
+
+  it('given the rail, when the janky frames tile is picked, then the chart shows that metric without a percentile control or thresholds', async () => {
+    await open(docOf(journey('steady', 120, STEADY, 5)));
+    await waitFor(() => expect(screen.getByTestId('PerfTile-jank')).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId('PerfTile-jank'));
+
+    await waitFor(() => expect(text('PerfChart-Caption')).not.toContain('p95'));
+    expect(screen.queryByTestId('PerfChart-Percentile')).toBeNull();
+    expect(screen.queryByTestId('PerfChart-Plot-Threshold-0')).toBeNull();
+    expect(text('PerfChart-Plot-Summary')).toContain('latest 7.5 %');
+  });
+
+  it('given journeys of 120 and 40 frames, when the tab renders, then the short one is listed after the ranked one with a too-short badge and left out of the ranked line', async () => {
+    await open(docOf(journey('short', 40, [100, 100, 100, 100, 100, 100, 100, 100], 5), journey('long', 120, STEADY, 5)));
+
+    await waitFor(() => expect(screen.getByTestId('PerfJourney-short-Short')).toBeTruthy());
+
+    const rows = screen.getAllByTestId(/^PerfJourney-(long|short)$/).map((e) => e.getAttribute('data-testid'));
+    expect(rows).toEqual(['PerfJourney-long', 'PerfJourney-short']);
+    expect(text('PerfChart-Plot-Summary')).toContain('latest 30.0 ms');
+
+    await userEvent.click(screen.getByTestId('PerfChart-Journey-short'));
+
+    await waitFor(() => expect(text('PerfChart-Plot-Summary')).toContain('latest 100.0 ms'));
+  });
+
+  it('given the window strip, when the start handle takes the arrow key, then the window loses the oldest run', async () => {
+    await open(docOf(journey('steady', 120, STEADY, 5)));
+    await waitFor(() => expect(screen.getByTestId('PerfWindow-Start')).toBeTruthy());
+    expect(text('PerfWindow-Count')).toBe('8 runs');
+
+    screen.getByTestId('PerfWindow-Start').focus();
+    await userEvent.keyboard('{ArrowRight}');
+
+    await waitFor(() => expect(text('PerfWindow-Count')).toBe('7 runs'));
+    expect(screen.getByTestId('PerfWindow-Start').getAttribute('aria-valuenow')).toBe('1');
+    expect(screen.getAllByTestId(/^PerfChart-Plot-Point-\d+$/)).toHaveLength(7);
+  });
+
+  it('given two platforms, when the ios chip is tapped, then the rail reads the ios journeys', async () => {
+    const ios = journey('ioshome', 120, STEADY.map((v) => v * 2), 5);
     ios.platform = 'ios';
     ios.trend = Object.fromEntries(Object.entries(ios.trend).map(([k, v]) => [k.replace('android', 'ios'), v]));
     await open(docOf(journey('home', 120, STEADY, 5), ios));
@@ -116,8 +131,8 @@ describe('Perf tab (fixture gateway, no network)', () => {
 
     await userEvent.click(screen.getByTestId('PerfPlatformChip-ios'));
 
-    await waitFor(() => expect(screen.getByTestId('PerfJourney-ios/home')).toBeTruthy());
-    expect(screen.queryByTestId('PerfJourney-android/home')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('PerfJourney-ioshome')).toBeTruthy());
+    expect(screen.queryByTestId('PerfJourney-home')).toBeNull();
   });
 
   it('given a report with no journeys, when the tab renders, then it states that no run has frame data', async () => {
@@ -142,7 +157,7 @@ describe('Perf tab over HTTP', () => {
     });
     await app.render('/dashboards/perf', { overrides: { dashboards: { perfGateway: served } } });
 
-    await waitFor(() => expect(screen.getByTestId('PerfFigures')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('PerfRail')).toBeTruthy());
 
     expect(urls).toEqual(['http://perf.test/perf/report.json']);
   });
