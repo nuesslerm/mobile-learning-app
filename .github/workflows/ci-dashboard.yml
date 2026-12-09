@@ -91,11 +91,22 @@ jobs:
     timeout-minutes: 12
     permissions:
       actions: read
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # Runs finish out of order: an older commit's publish overwrote a newer report with the old schema (9 Dec).
+      - name: Publish only the branch's newest commit
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then go=true; else go=false; echo "$GITHUB_REF_NAME is at $head now; its own run publishes"; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        if: steps.newest.outputs.go == 'true'
         id: deploy
