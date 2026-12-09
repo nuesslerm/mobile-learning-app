@@ -2,9 +2,8 @@
 import type { CiGateway, ReportingResult } from '../domain/ports';
 import { ciReportEnvelopeSchema, type CiReportDocument } from '@db/ci-store';
 
-import { fetchAndParse } from './reportingGateway';
+import { fetchAndParse, type FetchLike } from './reportingGateway';
 
-type FetchLike = (input: string, init?: { method?: string }) => Promise<Response>;
 
 export function createHttpCiGateway(reportUrl: string | undefined, fetchImpl: FetchLike = fetch as FetchLike): CiGateway {
   if (reportUrl === undefined || reportUrl.length === 0) {

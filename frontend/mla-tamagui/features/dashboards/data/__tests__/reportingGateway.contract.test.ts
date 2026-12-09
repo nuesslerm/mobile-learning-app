@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { createHttpCiGateway } from '../ciGateway';
 import { createHttpReportingGateway } from '../reportingGateway';
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -30,7 +31,7 @@ describe('the HTTP reporting gateway against a stand-in reporting service', () =
 
     await createHttpReportingGateway('https://r.example', fetchImpl).getPlanDetail('a/b c');
 
-    expect(fetchImpl).toHaveBeenCalledWith('https://r.example/api/plans/a%2Fb%20c');
+    expect(fetchImpl).toHaveBeenCalledWith('https://r.example/api/plans/a%2Fb%20c', { cache: 'no-store' });
   });
 
   it('given a well-formed answer, when plans are asked for, then they come back ready', async () => {
@@ -48,5 +49,13 @@ describe('the HTTP reporting gateway against a stand-in reporting service', () =
     const gateway = createHttpReportingGateway('https://r.example', answer);
 
     expect(await gateway.getHeadroom()).toEqual({ status: 'unreachable', reason });
+  });
+
+  it('given a report replaced in place, when the CI report is asked for, then the fetch skips the HTTP cache', async () => {
+    const fetchImpl = vi.fn((_url: string, _init?: { cache?: RequestCache }) => json({}));
+
+    await createHttpCiGateway('https://pages.example/ci/report.json', fetchImpl).getCiReport();
+
+    expect(fetchImpl).toHaveBeenCalledWith('https://pages.example/ci/report.json', { cache: 'no-store' });
   });
 });

@@ -2,9 +2,8 @@
 import type { PerfGateway, ReportingResult } from '../domain/ports';
 import { perfReportEnvelopeSchema, type PerfReportDocument } from '@db/perf-store';
 
-import { fetchAndParse } from './reportingGateway';
+import { fetchAndParse, type FetchLike } from './reportingGateway';
 
-type FetchLike = (input: string, init?: { method?: string }) => Promise<Response>;
 
 export function createHttpPerfGateway(reportUrl: string | undefined, fetchImpl: FetchLike = fetch as FetchLike): PerfGateway {
   if (reportUrl === undefined || reportUrl.length === 0) {

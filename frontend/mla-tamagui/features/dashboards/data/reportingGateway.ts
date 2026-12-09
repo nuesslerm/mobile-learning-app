@@ -22,9 +22,9 @@ import {
   runReportSchema,
 } from '../domain/reportingSchema';
 
-type FetchLike = (
+export type FetchLike = (
   input: string,
-  init?: { method?: string },
+  init?: { method?: string; cache?: RequestCache },
 ) => Promise<Response>;
 
 const ENV_BASE_URL_NAME = 'EXPO_PUBLIC_REPORTING_BASE_URL';
@@ -41,7 +41,8 @@ export async function fetchAndParse<T>(
 ): Promise<ReportingResult<T>> {
   let res: Response;
   try {
-    res = await fetchImpl(url);
+    // Reports are replaced in place; iOS's URL cache kept serving a superseded document.
+    res = await fetchImpl(url, { cache: 'no-store' });
   } catch (cause) {
     Logger.withError(cause).withMetadata({ op, url }).warn(
       'dashboards.reporting.fetch_failed',
