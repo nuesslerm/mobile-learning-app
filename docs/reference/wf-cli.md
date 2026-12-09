@@ -2656,7 +2656,11 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            ci/report.json); each step carries the units the shard runner ran inside it
                            (CI_UNIT, joined by WF_CI_JOB_NAME and the step's window) and the document lists
                            the long steps (p50 >= 2 min) with no breakdown (`uncovered`); --baseline <file>
-                           (a JSON array of `job / step` keys) fails when one is not in it (`newUncovered`)
+                           (a JSON array of `job / step` keys) fails when one is not in it (`newUncovered`);
+                           `tests` holds, per kind (flow, integration, e2e), the newest 12 test runs with
+                           their counts and the jobs and steps they ran in, and at most 200 tests with
+                           their time per run, failure, steps, and the slowest, failing, newly failing and
+                           flaky lists
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
@@ -2668,7 +2672,7 @@ and for a task that ran its miss_reason and miss_detail: `wf ci cache-misses --h
 job, workflow, stage, shard, layer, phase, key_requested, key_matched, match_kind, size_bytes, duration_ms, outcome ok|miss|timeout|error|skipped, reason, entries,
 db_rows, wal_bytes; `wf cache event --help`) and
 CI_JOB (one per job: secs, queued, queued_s, runner, and the sampler columns below), CI_METRIC (every gauge reading both transports received) and CI_UNIT (one per test unit of a
-weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TEST (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
+weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TEST (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported, and a failed test's failure, location and stack), CI_TEST_STEP (a test's steps: idx, name, t0_ms, ms, outcome; e2e units), CI_TEST_TOTAL (a test binary's passed, failed, skipped and ms). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
 the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
 
 Options:

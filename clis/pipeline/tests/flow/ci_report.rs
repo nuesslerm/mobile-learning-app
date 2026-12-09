@@ -143,3 +143,35 @@ fn given_a_baseline_that_lists_the_uncovered_step_and_one_now_covered_when_repor
     let summary = last_json(&printed);
     assert_eq!((summary["uncovered"].clone(), summary["newUncovered"].clone(), summary["staleBaseline"].clone()), (json!(["build / Compile"]), json!([]), json!(["ios / Run learner journeys"])));
 }
+
+#[test]
+fn given_a_failed_flow_test_and_its_binarys_counts_when_reported_then_the_tests_section_counts_the_run_and_carries_the_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let conn = work.connect().unwrap();
+    ci_db::ensure_ledger(&conn).unwrap();
+    ci_db::record_run_profile_at(&work.path, &ci_db::RunProfile { run: "3".into(), workflow: "core".into(), wall_s: 120.0, runner_s: 120.0, peak_jobs: 1, avg_jobs: 1.0, queue_s_total: 0.0, queue_s_max: 0.0, jobs: 1, critical_path_job: "core-tests (3/6)".into(), critical_path_s: 120.0, parallel_efficiency: 1.0 }).unwrap();
+    ci_db::record_jobs_at(&work.path, &[job("3", "core-tests (3/6)", 300, 120, "failure")]).unwrap();
+    ci_db::record_steps_at(&work.path, &[step("3", "core-tests (3/6)", 7, "Flow, typecheck, lint and unit tests", 100)]).unwrap();
+    let failed = ci_db::TestRow {
+        run: "3".into(), job: "core-tests (3/6)".into(), stage: "flow-tests".into(), unit: "mla-tamagui".into(), suite: "CI home".into(), test: "given a run, then a chip".into(), ms: 812, outcome: "failed".into(),
+        basis: "reported".into(), failure: Some("expected 1 to be 2".into()), location: Some("ui/a.flow.test.tsx:42".into()), stack: None,
+    };
+    ci_db::record_tests_at(&work.path, &[failed]).unwrap();
+    let total = ci_db::CiTestTotal { run_id: "3".into(), job: "core-tests (3/6)".into(), stage: "flow-tests".into(), unit: "mla-tamagui".into(), suite: "vitest".into(), passed: 412, failed: 1, skipped: 0, ms: Some(80_000) };
+    ci_db::record_test_totals_at(&work.path, &[total]).unwrap();
+    drop(conn);
+    let sealed = dir.path().join("ledger.sealed");
+    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    let out = dir.path().join("report.json");
+
+    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed.display().to_string(), "--out", &out.display().to_string()]);
+
+    assert_eq!(printed.exit_code, 0, "{}{}", printed.stdout, printed.stderr);
+    assert_eq!(last_json(&printed)["tests"]["flow"], json!({ "runs": 1, "tests": 1, "failing": 1, "flaky": 0 }));
+    let doc: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    let flow = &doc["tests"]["kinds"][0];
+    assert_eq!((flow["kind"].clone(), flow["runs"][0]["passed"].clone(), flow["runs"][0]["failed"].clone(), flow["runs"][0]["counted"].clone()), (json!("flow"), json!(412), json!(1), json!("totals")));
+    assert_eq!(flow["tests"][0]["failure"]["message"], "expected 1 to be 2");
+    assert_eq!(flow["newlyFailing"], json!(["mla-tamagui / CI home / given a run, then a chip"]));
+}

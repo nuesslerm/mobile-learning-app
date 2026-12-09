@@ -12,6 +12,7 @@ use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
 use ci_store::domain::metrics::CiMetric;
 use ci_store::domain::rows::{HealthReport, TestResult, WfUsage};
 use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiMissReason, CiTask, CiTaskResources, CiTest, CiUnit};
+pub use ci_store::domain::records::{CiTestStep, CiTestTotal};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -554,16 +555,44 @@ pub struct TestRow {
     pub ms: i64,
     pub outcome: String,
     pub basis: String,
+    /// A failed test's message, `file:line` and first stack lines, as its runner printed them.
+    pub failure: Option<String>,
+    pub location: Option<String>,
+    pub stack: Option<String>,
 }
 
 /// Writes test rows to `CI_TEST` of the job's local database; a test a stage's second Nx call runs again replaces its row. `false`, and nothing written, without one.
 pub fn record_tests_local(rows: &[TestRow]) -> Result<bool, String> {
     let Some(path) = local_path() else { return Ok(false) };
+    record_tests_at(&path, rows).map(|()| true)
+}
+
+/// Writes test rows to `CI_TEST` of the database at `path`, replacing a stored row of the same test.
+pub fn record_tests_at(path: &Path, rows: &[TestRow]) -> Result<(), String> {
     let rows: Vec<CiTest> = rows
         .iter()
-        .map(|t| CiTest { run_id: t.run.clone(), job: t.job.clone(), stage: t.stage.clone(), unit: t.unit.clone(), suite: t.suite.clone(), test: t.test.clone(), ms: t.ms, outcome: t.outcome.clone(), basis: t.basis.clone() })
+        .map(|t| CiTest {
+            run_id: t.run.clone(), job: t.job.clone(), stage: t.stage.clone(), unit: t.unit.clone(), suite: t.suite.clone(), test: t.test.clone(), ms: t.ms, outcome: t.outcome.clone(),
+            basis: t.basis.clone(), failure: t.failure.clone(), location: t.location.clone(), stack: t.stack.clone(),
+        })
         .collect();
-    ledger_store::with_store(&path, async |store| store.replace_tests(&rows).await).map(|()| true)
+    ledger_store::with_store(path, async |store| store.replace_tests(&rows).await)
+}
+
+/// Writes a test's steps (`CI_TEST_STEP`) to the job's local database, replacing the steps a test had. `false`, and nothing written, without one.
+pub fn record_test_steps_local(steps: &[CiTestStep]) -> Result<bool, String> {
+    let Some(path) = local_path() else { return Ok(false) };
+    ledger_store::with_store(&path, async |store| store.replace_test_steps(steps).await).map(|()| true)
+}
+
+/// Writes what each test binary counted (`CI_TEST_TOTAL`) to the job's local database. `false`, and nothing written, without one.
+pub fn record_test_totals_local(totals: &[CiTestTotal]) -> Result<bool, String> {
+    let Some(path) = local_path() else { return Ok(false) };
+    record_test_totals_at(&path, totals).map(|()| true)
+}
+
+pub fn record_test_totals_at(path: &Path, totals: &[CiTestTotal]) -> Result<(), String> {
+    ledger_store::with_store(path, async |store| store.replace_test_totals(totals).await)
 }
 
 /// The `(unit, suite, test)` of each failed test row the job-local database holds for a stage: a retry that passes in under the row threshold replaces it.

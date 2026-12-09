@@ -322,7 +322,13 @@ pub fn run(args: &[String]) -> Option<i32> {
                         println!("{}", json!({ "ok": false, "out": out, "error": format!("{} long step(s) have no breakdown and are not in the baseline", new.len()), "newUncovered": new, "next": "record units for the step (CI_UNIT, joined by WF_CI_JOB_NAME and the step's time window), or add its key to the baseline with a reason in the commit" }));
                         return Some(1);
                     }
-                    println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len), "uncovered": uncovered, "newUncovered": new, "staleBaseline": stale }) } else { document });
+                    let tests: serde_json::Map<String, Value> = document["tests"]["kinds"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|k| (k["kind"].as_str().unwrap_or_default().to_string(), json!({ "runs": k["runs"].as_array().map_or(0, Vec::len), "tests": k["tests"].as_array().map_or(0, Vec::len), "failing": k["failing"].as_array().map_or(0, Vec::len), "flaky": k["flaky"].as_array().map_or(0, Vec::len) })))
+                        .collect();
+                    println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len), "tests": tests, "uncovered": uncovered, "newUncovered": new, "staleBaseline": stale }) } else { document });
                     0
                 }
                 Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),

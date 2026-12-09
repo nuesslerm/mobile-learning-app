@@ -382,6 +382,7 @@ pub fn run(rest: &[String]) -> i32 {
         if u.platform == "ios" {
             crate::infrastructure::ci_units::ios_case(&slug(u), started_ms, wf_kit::time::now_ms() as i64, r["verdict"].as_str().unwrap_or_default());
         }
+        crate::infrastructure::ci_tests::record_e2e(&u.platform, &u.test, &slug(u), &u.script, &r);
         println!("{}", json!({ "unit": slug(u), "verdict": r["verdict"], "durationS": r["durationS"], "bundle": r["bundle"], "note": r["note"] }));
         // a unit that did not pass may leave the app broken: the next one starts it cold again
         warm.ok &= r["verdict"] == "pass";

@@ -140,7 +140,7 @@ fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_d
 }
 
 /// Prints the ledger line of the Nx run that started at `since` (nothing when it left no `run.json`).
-pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &[crate::infrastructure::ci_tests::Seen]) {
+pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) {
     let Some(home) = std::env::var_os("HOME") else {
         crate::infrastructure::ci_tests::persist(stage, target, seen, &[]);
         return;
