@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useResolvedScheme } from './NativeChromeBridge';
 
-const DESTINATIONS = [
+export const DESTINATIONS = [
   { label: 'LeetCode Library', href: '/', icon: 'code', testID: 'DrawerItemHome' },
   {
     label: 'Design system',

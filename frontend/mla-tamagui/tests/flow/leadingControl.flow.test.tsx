@@ -22,6 +22,7 @@ function renderHeader(opts: { drawer: boolean; depth: number; onBack?: () => voi
 afterEach(() => {
   flowRouterState().stackDepth = undefined;
   flowRouterState().outerStackDepth = undefined;
+  flowRouterState().pathname = undefined;
 });
 
 describe('the top-left control of a screen header', () => {
@@ -58,6 +59,21 @@ describe('the top-left control of a screen header', () => {
     expect(screen.queryByLabelText('Open menu')).toBeNull();
     fireEvent.click(screen.getByLabelText('Go back'));
     expect(backs).toBe(1);
+  });
+
+  it('given a pushed page whose stacks all read index 0, as a stale nested state does, when its path is no drawer destination, then the back arrow shows', () => {
+    let backs = 0;
+    flowRouterState().pathname = '/dashboards/ci/run/48278737191';
+    renderHeader({ drawer: true, depth: 0, onBack: () => (backs += 1) });
+    expect(screen.queryByLabelText('Open menu')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Go back'));
+    expect(backs).toBe(1);
+  });
+
+  it('given the dashboards page itself, when it renders under the drawer, then the drawer button shows', () => {
+    flowRouterState().pathname = '/dashboards';
+    renderHeader({ drawer: true, depth: 0 });
+    expect(screen.getByLabelText('Open menu')).toBeTruthy();
   });
 
   it('given a screen with no drawer above it and nothing to go back to, when it renders, then the top left stays empty', () => {
