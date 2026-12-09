@@ -10,25 +10,17 @@ import { formatDuration } from '../../domain/figures';
 import { formatStamp } from '../../domain/timeWindow';
 import { CardTitle } from '../shared/StatusCard';
 import { StatusDot } from '../shared/StatusDot';
+import { Tile } from '../shared/Tile';
 
 const PAGE = 15;
-
-function HistoryTile({ label, value, testID }: { label: string; value: string; testID: string }) {
-  return (
-    <Stack gap="xs" padding="md" radius="md" surface="group" fill testID={testID}>
-      <Text variant="muted" caps>{label}</Text>
-      <Text variant="heading" testID={`${testID}-Value`}>{value}</Text>
-    </Stack>
-  );
-}
 
 export function RunTiles({ runs }: { runs: readonly CiReportRun[] }) {
   const tiles = historyTiles(runs);
   return (
     <Row gap="sm" wrap testID="CiTiles">
-      <HistoryTile label="Runs" value={String(tiles.runs)} testID="CiTiles-runs" />
-      <HistoryTile label="Average runtime" value={tiles.averageWallS === null ? '-' : formatDuration(tiles.averageWallS)} testID="CiTiles-average" />
-      <HistoryTile label="Failed" value={String(tiles.failed)} testID="CiTiles-failed" />
+      <Tile label="Runs" value={String(tiles.runs)} testID="CiTiles-runs" />
+      <Tile label="Average" value={tiles.averageWallS === null ? '-' : formatDuration(tiles.averageWallS)} testID="CiTiles-average" />
+      <Tile label="Failed" value={String(tiles.failed)} testID="CiTiles-failed" />
     </Row>
   );
 }

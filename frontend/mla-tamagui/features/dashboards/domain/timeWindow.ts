@@ -93,3 +93,39 @@ export function formatStamp(ts: number): string {
   const d = new Date(Math.round(ts) * 1000);
   return `${pad(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
+
+export interface Span {
+  id: string;
+  label: string;
+  /** How far back from the newest record, in seconds; null is the whole history. */
+  seconds: number | null;
+}
+
+const HOUR = 3600;
+const SPANS: Span[] = [
+  { id: '1h', label: '1H', seconds: HOUR },
+  { id: '3h', label: '3H', seconds: 3 * HOUR },
+  { id: '6h', label: '6H', seconds: 6 * HOUR },
+  { id: '12h', label: '12H', seconds: 12 * HOUR },
+  { id: '1d', label: '1D', seconds: 24 * HOUR },
+  { id: '1w', label: '1W', seconds: 7 * 24 * HOUR },
+  { id: '1m', label: '1M', seconds: 30 * 24 * HOUR },
+  { id: 'all', label: 'All', seconds: null },
+];
+
+const MOST_SPANS = 4;
+
+/** The longest few spans shorter than the history, then All: a span that reaches back past the first record is the same as All. */
+export function spansFor(strip: Strip): Span[] {
+  const history = strip.end - strip.start;
+  const shorter = SPANS.filter((s) => s.seconds !== null && s.seconds < history);
+  return [...shorter.slice(-MOST_SPANS), ...SPANS.filter((s) => s.seconds === null)];
+}
+
+/** The buckets that reach into the last `seconds` of the history; the whole history for null. */
+export function rangeForSpan(strip: Strip, seconds: number | null): BucketRange | null {
+  if (seconds === null || strip.buckets.length === 0) return null;
+  const from = strip.end - seconds;
+  const start = strip.buckets.findIndex((b) => b.to > from);
+  return { start: Math.max(0, start), end: strip.buckets.length - 1 };
+}

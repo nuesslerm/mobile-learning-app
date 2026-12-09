@@ -1,33 +1,36 @@
-import { Row, Stack } from '@lib/skin/layout';
+import type { Breakpoint } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
 import { ScreenScroll, Text } from '@lib/skin/ui';
 
 import { aggregatesFor, cacheBars, runsIn, runStamps } from '../../domain/ci/ciView';
-import { isWhole, stripOf, windowOf, type BucketRange } from '../../domain/timeWindow';
+import { isWhole, stripOf, windowOf } from '../../domain/timeWindow';
 import { useCiReport } from '../../state/ciQueries';
-import { PageColumn, useWide } from '../shared/layout';
+import { Columns, PageColumn } from '../shared/layout';
 import { ReportState } from '../shared/StatusCard';
-import { WindowStrip } from '../shared/WindowStrip';
+import { WindowControl, type WindowPick } from '../shared/WindowControl';
 
 import { CacheCard } from './CacheCard';
 import { RunHistory, RunTiles } from './RunHistory';
+import { RuntimeChart } from './RuntimeChart';
 import { StepLeaderboard } from './StepLeaderboard';
 
 /** The step leaderboard and the run history of the picked window; a run opens its detail. */
-export function CiTab({ range, onRange }: { range: BucketRange | null; onRange: (range: BucketRange | null) => void }) {
+export function CiTab({ window: pick, onWindow, breakpoint }: { window: WindowPick; onWindow: (pick: WindowPick) => void; breakpoint: Breakpoint }) {
   const result = useCiReport();
-  const wide = useWide();
+  const wide = breakpoint === 'wide';
+  const compact = breakpoint === 'compact';
   return (
     <ReportState result={result} label="CI" testID="CiTab">
       {(doc) => {
         const strip = stripOf(runStamps(doc));
-        const window = windowOf(strip, range);
+        const window = windowOf(strip, pick.range);
         const runs = runsIn(doc, window);
-        const aggregates = aggregatesFor(doc, window, isWhole(strip, range));
+        const aggregates = aggregatesFor(doc, window, isWhole(strip, pick.range));
         return (
           <Stack fill testID="CiTab-Content">
-            <Stack paddingX="lg" paddingBottom="sm">
+            <Stack paddingX="lg" paddingTop="sm" paddingBottom="sm">
               <PageColumn>
-                <WindowStrip strip={strip} range={range} onChange={onRange} noun="runs" testID="CiWindow" />
+                <WindowControl strip={strip} pick={pick} onPick={onWindow} compact={compact} noun="runs" testID="CiWindow" />
               </PageColumn>
             </Stack>
             <ScreenScroll testID="DashboardsTabsScreen-ScrollView">
@@ -38,18 +41,12 @@ export function CiTab({ range, onRange }: { range: BucketRange | null; onRange: 
                   ) : (
                     <Stack gap="md">
                       <RunTiles runs={runs} />
+                      <Columns wide={wide}>
+                        <RuntimeChart runs={runs} compact={compact} />
+                        <CacheCard bars={cacheBars(doc)} />
+                      </Columns>
                       <StepLeaderboard aggregates={aggregates} wide={wide} />
-                      {wide ? (
-                        <Row gap="md" align="start">
-                          <Stack fill><RunHistory runs={runs} /></Stack>
-                          <Stack fill><CacheCard bars={cacheBars(doc)} /></Stack>
-                        </Row>
-                      ) : (
-                        <Stack gap="md">
-                          <RunHistory runs={runs} />
-                          <CacheCard bars={cacheBars(doc)} />
-                        </Stack>
-                      )}
+                      <RunHistory runs={runs} />
                     </Stack>
                   )}
                 </PageColumn>

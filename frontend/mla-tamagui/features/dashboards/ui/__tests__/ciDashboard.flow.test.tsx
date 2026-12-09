@@ -78,7 +78,8 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.getByTestId('CiLeader-0-LowSignal').textContent).toBe('low signal');
   });
 
-  it('given the whole history, when two bars of the strip are tapped on the newest stretch, then the window holds one run and the leaderboard is recomputed from it', async () => {
+  it('given a desktop width and the whole history, when two bars of the strip are tapped on the newest stretch, then the window holds one run and the leaderboard is recomputed from it', async () => {
+    viewport(1280);
     await open(real);
     await waitFor(() => expect(screen.getByTestId('CiWindow-Bucket-23')).toBeTruthy());
 
@@ -91,7 +92,8 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(text('CiLeaderboard-Note')).toMatch(/^\d+ steps with a previous p50 under 5s, or none, are hidden/);
   });
 
-  it('given a narrowed window, when the start handle takes Home and the All chip is pressed, then the whole history is back', async () => {
+  it('given a desktop width and a narrowed window, when the start handle takes Home and the All chip is pressed, then the whole history is back', async () => {
+    viewport(1280);
     await open(real);
     await waitFor(() => expect(screen.getByTestId('CiWindow-End')).toBeTruthy());
 
@@ -105,6 +107,38 @@ describe('CI home (fixture gateway, no network)', () => {
     await userEvent.click(screen.getByTestId('CiWindow-All'));
 
     await waitFor(() => expect(text('CiWindow-Count')).toBe('3 runs'));
+  });
+
+  it('given a phone width, when the CI tab opens, then range pills replace the strip with All picked, and a pill narrows the window', async () => {
+    viewport(390);
+    const doc = structuredClone(real);
+    const oldest = doc.runs.reduce((a, b) => (a.ts < b.ts ? a : b));
+    oldest.ts -= 3 * 86_400;
+    await open(doc);
+    await waitFor(() => expect(screen.getByTestId('CiWindow-Range')).toBeTruthy());
+
+    expect(screen.queryByTestId('CiWindow-Bucket-0')).toBeNull();
+    expect(screen.getByTestId('CiWindow-Range-all').getAttribute('aria-checked')).toBe('true');
+    expect(text('CiWindow-Count')).toBe('3 runs');
+
+    await userEvent.click(screen.getByTestId('CiWindow-Range-12h'));
+
+    await waitFor(() => expect(screen.getByTestId('CiWindow-Range-12h').getAttribute('aria-checked')).toBe('true'));
+    expect(Number(text('CiTiles-runs-Value'))).toBeLessThan(3);
+    expect(text('CiWindow-Count')).toBe(`${text('CiTiles-runs-Value')} runs`);
+  });
+
+  it('given the runtime chart, when a bar is pressed, then the readout names that run and its run detail route is opened', async () => {
+    const router = routerHarness();
+    await open(real);
+    await waitFor(() => expect(screen.getByTestId('CiRuntime-Chart-Bar-2')).toBeTruthy());
+
+    expect(text('CiRuntime-Chart-Summary')).toContain('3 runs, oldest first');
+    await userEvent.click(screen.getByTestId('CiRuntime-Chart-Bar-2'));
+
+    await waitFor(() => expect(screen.getByTestId('CiRuntime-Chart-Readout')).toBeTruthy());
+    expect(text('CiRuntime-Chart-Readout')).toBe('1h 02m');
+    expect(router.lastPush()).toBe(`/dashboards/ci/run/${NEWEST}`);
   });
 
   it('given the run history, when a run is pressed, then its run detail route is opened', async () => {
@@ -123,13 +157,15 @@ describe('CI home (fixture gateway, no network)', () => {
     await waitFor(() => expect(screen.getByTestId('CiTab-Empty')).toBeTruthy());
   });
 
-  it('given the Perf route, when the CI segment is tapped, then the CI leaderboard replaces the perf cards', async () => {
+  it('given the Perf route, when the CI tab of the underline tabs is tapped, then it is the selected tab and the CI leaderboard replaces the perf cards', async () => {
     await app.render('/dashboards/perf', { overrides: { dashboards: { ciGateway: createFixtureCiGateway(real) } } });
     await waitFor(() => expect(screen.getByTestId('DashboardsTabs-ci')).toBeTruthy());
 
     await userEvent.click(screen.getByTestId('DashboardsTabs-ci'));
 
     await waitFor(() => expect(screen.getByTestId('CiLeaderboard')).toBeTruthy());
+    expect(screen.getByTestId('DashboardsTabs-ci').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('DashboardsTabs-perf').getAttribute('aria-selected')).toBe('false');
     expect(screen.queryByTestId('PerfTab-Content')).toBeNull();
   });
 });

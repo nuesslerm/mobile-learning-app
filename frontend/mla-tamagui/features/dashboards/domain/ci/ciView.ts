@@ -261,3 +261,19 @@ export function baselineChange(doc: CiReportDocument, run: CiReportRun): { runId
   if (!baseline || a === null || b === null || a === 0) return null;
   return { runId: baseline.run.run_id, changePct: ((b - a) / a) * 100 };
 }
+
+export interface RuntimeBar {
+  runId: string;
+  label: string;
+  minutes: number;
+  failed: boolean;
+}
+
+/** The window's newest timed runs, oldest first, as wall minutes: the runtime chart's bars. */
+export function runtimeBars(runs: readonly CiReportRun[], most = 30): RuntimeBar[] {
+  return runs
+    .filter((r) => r.run.wall_s !== null)
+    .slice(0, most)
+    .reverse()
+    .map((r) => ({ runId: r.run.run_id, label: r.run.run_id.slice(-6), minutes: (r.run.wall_s ?? 0) / 60, failed: runStatus(r) === 'failure' }));
+}

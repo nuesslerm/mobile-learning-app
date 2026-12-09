@@ -1,4 +1,5 @@
 import { Logger } from '@lib/logging';
+import { useBreakpoint } from '@lib/skin';
 import { backTo } from '@lib/navigation';
 import type { CiReportDocument, CiReportRun } from '@db/ci-store';
 import { Row, Stack } from '@lib/skin/layout';
@@ -10,9 +11,10 @@ import { baselineChange, runStatus, waterfallOf, type Waterfall } from '../../do
 import { formatDelta, formatDuration } from '../../domain/figures';
 import { formatStamp } from '../../domain/timeWindow';
 import { useCiReport } from '../../state/ciQueries';
-import { PageColumn, useWide } from '../shared/layout';
+import { PageColumn } from '../shared/layout';
 import { ReportState } from '../shared/StatusCard';
 import { StatusDot } from '../shared/StatusDot';
+import { Tile } from '../shared/Tile';
 
 import { JobSections } from './JobSections';
 import { StepPanel } from './StepPanel';
@@ -21,14 +23,7 @@ import { WaterfallChart } from './Waterfall';
 const PANEL_W = 340;
 
 function Fact({ label, value, testID }: { label: string; value: string; testID: string }) {
-  return (
-    <View style={{ minWidth: 132, flexGrow: 1 }}>
-      <Stack gap="xs" padding="md" radius="md" surface="group" testID={testID}>
-        <Text variant="muted" caps numberOfLines={1}>{label}</Text>
-        <Text variant="strong" testID={`${testID}-Value`}>{value}</Text>
-      </Stack>
-    </View>
-  );
+  return <Tile label={label} value={value} testID={testID} minWidth={132} strong />;
 }
 
 function RunSummary({ doc, run, waterfall }: { doc: CiReportDocument; run: CiReportRun; waterfall: Waterfall }) {
@@ -63,7 +58,7 @@ function RunSummary({ doc, run, waterfall }: { doc: CiReportDocument; run: CiRep
 }
 
 function RunBody({ doc, run }: { doc: CiReportDocument; run: CiReportRun }) {
-  const wide = useWide();
+  const wide = useBreakpoint() === 'wide';
   const [selected, setSelected] = useState<string | null>(null);
   const waterfall = waterfallOf(run);
   const step = waterfall.jobs.flatMap((j) => j.steps).find((s) => s.key === selected) ?? null;
@@ -85,7 +80,7 @@ function RunBody({ doc, run }: { doc: CiReportDocument; run: CiReportRun }) {
   );
 }
 
-/** One run: its facts, then a waterfall of its steps on a wide screen, collapsible jobs on a phone. */
+/** One run: its facts, then a waterfall of its steps on a desktop, collapsible jobs on a phone or a tablet. */
 export function CiRunScreen({ runId }: { runId: string }) {
   const result = useCiReport();
   return (

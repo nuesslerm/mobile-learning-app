@@ -1,5 +1,5 @@
-import { screen, userEvent, waitFor } from '@lib/flow-test-harness';
-import { describe, expect, it } from 'vitest';
+import { act, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { createFixturePerfGateway, createHttpPerfGateway } from '../../data/perfGateway';
 import { perfReportEnvelopeSchema, type JourneyReport, type PerfReportDocument } from '@db/perf-store';
@@ -34,6 +34,14 @@ const SLOWER = [10, 10, 30, 30, 30, 30, 30, 30];
 
 const text = (id: string) => screen.getByTestId(id).textContent;
 
+/** The viewport react-native-web reads its window width from; jsdom has none of its own. */
+function viewport(width: number) {
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: width });
+  window.dispatchEvent(new Event('resize'));
+}
+
+afterEach(() => act(() => viewport(0)));
+
 describe('Perf metric rail (fixture gateway, no network)', () => {
   it('given the real report, when the Perf tab renders, then the strip, the rail tiles, the frame chart and the empty span and resource cards show', async () => {
     await open(real);
@@ -56,7 +64,8 @@ describe('Perf metric rail (fixture gateway, no network)', () => {
     expect(text('PerfTile-frame-Delta')).toBe('no prior period');
   });
 
-  it('given a step from 10 to 30 ms, when the newer half is picked with two taps on the strip, then the chip shows the change against the older half as accent, not a verdict word', async () => {
+  it('given a desktop width and a step from 10 to 30 ms, when the newer half is picked with two taps on the strip, then the chip shows the change against the older half as accent, not a verdict word', async () => {
+    viewport(1280);
     await open(docOf(journey('slower', 120, SLOWER, 5)));
     await waitFor(() => expect(screen.getByTestId('PerfWindow-Bucket-12')).toBeTruthy());
 
@@ -109,7 +118,8 @@ describe('Perf metric rail (fixture gateway, no network)', () => {
     await waitFor(() => expect(text('PerfChart-Plot-Summary')).toContain('latest 100.0 ms'));
   });
 
-  it('given the window strip, when the start handle takes the arrow key, then the window loses the oldest run', async () => {
+  it('given a desktop width, when the start handle of the strip takes the arrow key, then the window loses the oldest run', async () => {
+    viewport(1280);
     await open(docOf(journey('steady', 120, STEADY, 5)));
     await waitFor(() => expect(screen.getByTestId('PerfWindow-Start')).toBeTruthy());
     expect(text('PerfWindow-Count')).toBe('8 runs');
@@ -120,6 +130,39 @@ describe('Perf metric rail (fixture gateway, no network)', () => {
     await waitFor(() => expect(text('PerfWindow-Count')).toBe('7 runs'));
     expect(screen.getByTestId('PerfWindow-Start').getAttribute('aria-valuenow')).toBe('1');
     expect(screen.getAllByTestId(/^PerfChart-Plot-Point-\d+$/)).toHaveLength(7);
+  });
+
+  it('given a phone width, when the Perf tab opens, then underline tabs and range pills show instead of the strip, and 1W keeps the newest week of runs', async () => {
+    viewport(390);
+    await open(docOf(journey('steady', 120, STEADY, 5)));
+    await waitFor(() => expect(screen.getByTestId('PerfWindow-Range')).toBeTruthy());
+
+    expect(screen.getByTestId('DashboardsTabs-perf').getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByTestId('PerfWindow-Bucket-0')).toBeNull();
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(expect.arrayContaining(['12H', '1D', '1W', '1M', 'All']));
+    expect(text('PerfWindow-Count')).toBe('8 runs');
+
+    await userEvent.click(screen.getByTestId('PerfWindow-Range-1w'));
+
+    await waitFor(() => expect(text('PerfWindow-Count')).toBe('2 runs'));
+    expect(screen.getAllByTestId(/^PerfChart-Plot-Point-\d+$/)).toHaveLength(2);
+    expect(screen.getByTestId('PerfWindow-Range-1w').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('given the frame chart, when a point is pressed and the arrow key moves on, then the header reads that run and then the next one, and Escape gives the mean back', async () => {
+    await open(docOf(journey('slower', 120, SLOWER, 5)));
+    await waitFor(() => expect(screen.getByTestId('PerfChart-Plot-Point-1')).toBeTruthy());
+    expect(text('PerfChart-Plot-Value')).toBe('25.0 ms');
+
+    await userEvent.click(screen.getByTestId('PerfChart-Plot-Point-1'));
+
+    await waitFor(() => expect(text('PerfChart-Plot-Readout')).toBe('10.0 ms'));
+    expect(screen.getByTestId('PerfChart-Plot-Header').textContent).toContain('UTC');
+    act(() => screen.getByTestId('PerfChart-Plot-Plot').focus());
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(text('PerfChart-Plot-Readout')).toBe('30.0 ms'));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(text('PerfChart-Plot-Value')).toBe('25.0 ms'));
   });
 
   it('given two platforms, when the ios chip is tapped, then the rail reads the ios journeys', async () => {

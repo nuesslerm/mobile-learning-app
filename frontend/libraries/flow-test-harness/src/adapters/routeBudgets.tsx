@@ -6,7 +6,16 @@ import type { FlowApp } from './flowApp';
 import { startLeakProbe } from './leakProbe';
 import { createRenderProfile } from './profiler';
 
-export type RouteBudget = { path: string; maxCommits: number; knownLeak?: string; outsideRoot?: string } | { exempt: string };
+export type RouteBudget =
+  | {
+      path: string;
+      maxCommits: number;
+      knownLeak?: string;
+      outsideRoot?: string;
+      /** The testID the route shows once its data is in; without it, any text counts as mounted, so a slow load commits while it should be idle. */
+      ready?: string;
+    }
+  | { exempt: string };
 
 type Config = {
   /** Names the describe blocks. */
@@ -54,10 +63,11 @@ export function defineRouteBudgets({ owner, app, routeFiles, routesRoot, budgets
   });
 
   describe(`${owner}: a route mounts in a bounded number of commits, goes quiet, and unmounts clean`, () => {
-    async function mount(path: string) {
+    async function mount(path: string, ready?: string) {
       const profile = createRenderProfile();
       const session = await app.render(path, { overrides });
       await waitFor(() => expect(document.body.textContent?.length ?? 0).toBeGreaterThan(0));
+      if (ready) await waitFor(() => expect(document.querySelector(`[data-testid="${ready}"]`)).not.toBeNull(), { timeout: 5000 });
       await idle();
       return { profile, session };
     }
@@ -66,13 +76,13 @@ export function defineRouteBudgets({ owner, app, routeFiles, routesRoot, budgets
       const leak = startLeakProbe();
       try {
         // the first mount may start process-wide singletons (a theme registry, a query client); only later mounts must leave nothing
-        const warm = await mount(budget.path);
+        const warm = await mount(budget.path, budget.ready);
         warm.profile.stop();
         warm.session.unmount();
         await idle(50);
 
         const before = leak.outstanding();
-        const { profile, session } = await mount(budget.path);
+        const { profile, session } = await mount(budget.path, budget.ready);
         // a route that reports no mount is not wrapped in profiledRoute
         expect(profile.mounts(idOf(route))).toBeGreaterThanOrEqual(1);
         if (hasRoot && !budget.outsideRoot) expect(profile.mounts(idOf('_layout'))).toBeGreaterThanOrEqual(1);

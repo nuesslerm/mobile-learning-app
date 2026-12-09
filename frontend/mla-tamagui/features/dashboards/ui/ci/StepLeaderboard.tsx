@@ -1,13 +1,12 @@
 import { Logger } from '@lib/logging';
 import type { CiStepAggregate } from '@db/ci-store';
 import { Row, Stack } from '@lib/skin/layout';
-import { Badge, Button, Card, CardContent, Chip, SegmentedControl, Separator, Text } from '@lib/skin/ui';
+import { Badge, Button, Card, CardContent, Chip, SegmentedControl, Separator, Sparkline, Text } from '@lib/skin/ui';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { leaderboard, LOW_SIGNAL_S, type LeaderRow, type LeaderSort } from '../../domain/ci/ciView';
 import { formatDelta, formatDuration } from '../../domain/figures';
-import { Sparkline } from '../shared/Sparkline';
 import { CardTitle } from '../shared/StatusCard';
 
 const PAGE = 20;
@@ -36,7 +35,7 @@ function WideRow({ row, id }: { row: LeaderRow; id: string }) {
       <Cell width={72} end><Text variant="small" testID={`${id}-P95`}>{secs(row.p95)}</Text></Cell>
       <Cell width={150} end><Text variant="small" testID={`${id}-Prev`}>{previousToCurrent(row)}</Text></Cell>
       <Cell width={64} end><Text variant="strong" testID={`${id}-Change`}>{change(row)}</Text></Cell>
-      <Sparkline values={row.trend.map((p) => p.secs)} testID={`${id}-Spark`} />
+      <Sparkline values={row.trend.map((p) => p.secs)} accessibilityLabel={`${row.step} over ${row.trend.length} runs`} testID={`${id}-Spark`} />
     </Row>
   );
 }
@@ -58,7 +57,7 @@ function NarrowRow({ row, id }: { row: LeaderRow; id: string }) {
           </Text>
         </Stack>
         <Stack gap="xs" align="end">
-          <Sparkline values={row.trend.map((p) => p.secs)} testID={`${id}-Spark`} />
+          <Sparkline values={row.trend.map((p) => p.secs)} accessibilityLabel={`${row.step} over ${row.trend.length} runs`} testID={`${id}-Spark`} />
           {row.lowSignal ? <Badge label="low signal" tone="muted" testID={`${id}-LowSignal`} /> : null}
         </Stack>
       </Row>
@@ -82,7 +81,7 @@ export function StepLeaderboard({ aggregates, wide }: { aggregates: readonly CiS
           <SegmentedControl
             options={SORTS}
             value={sort}
-            density="compact"
+            size="compact"
             onChange={(v) => { Logger.info('dashboards.ci.leader_sorted', { sort: v }); setSort(v === 'p95' ? 'p95' : 'change'); }}
             testID="CiLeaderboard-Sort"
           />
