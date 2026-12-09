@@ -59,8 +59,8 @@ sha2 = "0.10"
 libc = "0.2"
 agent-api-client = { workspace = true }
 agent-api-proto = { workspace = true }
-agent-api-service = { path = "../../libraries/agent-api/agent-api-service" }
-agent-api-state = { path = "../../libraries/agent-api/agent-api-state" }
+agent-api-service = { version = "0.1", registry = "mla" }
+agent-api-state = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
@@ -69,7 +69,7 @@ telemetry = { version = "0.1", registry = "mla", features = ["service"] }
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 orca-serve = { path = ".", features = ["testing"] }
-agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal" }
+agent-api-terminal = { version = "0.1", registry = "mla" }
 exec-testkit = { workspace = true }
 mimic-core = { version = "0.1.2", registry = "mla" }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

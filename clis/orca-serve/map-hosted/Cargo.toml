@@ -14,9 +14,9 @@ testing = ["orca-core/testing"]
 [dependencies]
 orca-core = { path = "../core" }
 orca-map-workspace = { path = "../map-workspace" }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-git = { path = "../../../libraries/agent-api/agent-api-git" }
-agent-api-hosted = { path = "../../../libraries/agent-api/agent-api-hosted" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-git = { version = "0.1", registry = "mla" }
+agent-api-hosted = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"
 

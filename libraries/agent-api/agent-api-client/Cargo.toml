@@ -15,14 +15,14 @@ doctest = false
 inputs = ["../agent-api-agent/tests/fixtures/**"]
 
 [dependencies]
-agent-api-proto = { version = "0.1", registry = "mla", path = "../agent-api-proto" }
+agent-api-proto = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 tracing = "0.1"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
 [dev-dependencies]
-agent-api-agent = { version = "0.1", registry = "mla", path = "../agent-api-agent", features = ["testing"] }
-agent-api-proto = { version = "0.1", registry = "mla", path = "../agent-api-proto", features = ["testing"] }
+agent-api-agent = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-lib"

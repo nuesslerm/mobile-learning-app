@@ -15,9 +15,9 @@ testing = ["orca-core/testing"]
 base64 = "0.22"
 orca-core = { path = "../core" }
 orca-map-workspace = { path = "../map-workspace" }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-browser = { path = "../../../libraries/agent-api/agent-api-browser" }
-exec-browser = { path = "../../../libraries/agent-api/exec-browser" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-browser = { version = "0.1", registry = "mla" }
+exec-browser = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]

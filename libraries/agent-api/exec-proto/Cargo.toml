@@ -15,7 +15,7 @@ doctest = false
 testing = ["dep:agent-api-proto", "agent-api-proto/testing"]
 
 [dependencies]
-agent-api-proto = { version = "0.1", registry = "mla", path = "../agent-api-proto", optional = true }
+agent-api-proto = { version = "0.1", registry = "mla", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 

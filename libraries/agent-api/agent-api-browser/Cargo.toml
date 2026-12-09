@@ -14,12 +14,12 @@ doctest = false
 testing = ["agent-api-proto/testing"]
 
 [dependencies]
-agent-api-proto = { version = "0.1", registry = "mla", path = "../agent-api-proto" }
-exec-browser = { version = "0.1", registry = "mla", path = "../exec-browser" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+exec-browser = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
-agent-api-proto = { version = "0.1", registry = "mla", path = "../agent-api-proto", features = ["testing"] }
+agent-api-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-lib"

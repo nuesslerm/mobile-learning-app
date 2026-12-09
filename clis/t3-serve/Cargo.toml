@@ -48,22 +48,22 @@ t3-contracts = { path = "contracts" }
 t3-core = { path = "core" }
 t3-store = { path = "store" }
 t3-http = { path = "http" }
-agent-api-accounts = { path = "../../libraries/agent-api/agent-api-accounts" }
+agent-api-accounts = { version = "0.1", registry = "mla" }
 agent-api-agent = { workspace = true }
-agent-api-catalog = { path = "../../libraries/agent-api/agent-api-catalog" }
+agent-api-catalog = { version = "0.1", registry = "mla" }
 agent-api-client = { workspace = true }
 agent-api-proto = { workspace = true }
-agent-api-service = { path = "../../libraries/agent-api/agent-api-service" }
-agent-api-state = { path = "../../libraries/agent-api/agent-api-state" }
-agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal" }
-agent-api-git = { path = "../../libraries/agent-api/agent-api-git" }
-agent-api-hosted = { path = "../../libraries/agent-api/agent-api-hosted" }
-agent-api-schedules = { path = "../../libraries/agent-api/agent-api-schedules" }
-agent-api-attachments = { path = "../../libraries/agent-api/agent-api-attachments" }
-agent-api-preview = { path = "../../libraries/agent-api/agent-api-preview" }
+agent-api-service = { version = "0.1", registry = "mla" }
+agent-api-state = { version = "0.1", registry = "mla" }
+agent-api-terminal = { version = "0.1", registry = "mla" }
+agent-api-git = { version = "0.1", registry = "mla" }
+agent-api-hosted = { version = "0.1", registry = "mla" }
+agent-api-schedules = { version = "0.1", registry = "mla" }
+agent-api-attachments = { version = "0.1", registry = "mla" }
+agent-api-preview = { version = "0.1", registry = "mla" }
 agent-api-workspace = { workspace = true }
-exec-git = { path = "../../libraries/agent-api/exec-git" }
-exec-fs = { path = "../../libraries/agent-api/exec-fs" }
+exec-git = { version = "0.1", registry = "mla" }
+exec-fs = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 getrandom = "0.3"
 
@@ -71,16 +71,16 @@ getrandom = "0.3"
 telemetry = { version = "0.1", registry = "mla", features = ["service"] }
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 t3-serve = { path = ".", features = ["testing"] }
-agent-api-accounts = { path = "../../libraries/agent-api/agent-api-accounts", features = ["testing"] }
+agent-api-accounts = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-agent = { workspace = true, features = ["testing"] }
-agent-api-service = { path = "../../libraries/agent-api/agent-api-service", features = ["testing"] }
+agent-api-service = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-workspace = { workspace = true, features = ["testing"] }
-agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal", features = ["testing"] }
-agent-api-git = { path = "../../libraries/agent-api/agent-api-git", features = ["testing"] }
-agent-api-hosted = { path = "../../libraries/agent-api/agent-api-hosted", features = ["testing"] }
-agent-api-schedules = { path = "../../libraries/agent-api/agent-api-schedules", features = ["testing"] }
-agent-api-attachments = { path = "../../libraries/agent-api/agent-api-attachments", features = ["testing"] }
-agent-api-preview = { path = "../../libraries/agent-api/agent-api-preview", features = ["testing"] }
+agent-api-terminal = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-git = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-hosted = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-schedules = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-attachments = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-preview = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-testkit = { workspace = true }
 mimic-core = { version = "0.1.2", registry = "mla" }
 mimic-script-core = { version = "0.1.7", registry = "mla" }

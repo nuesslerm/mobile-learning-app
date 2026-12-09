@@ -25,14 +25,14 @@ test = false
 [dependencies]
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
-exec-proto = { path = "../../libraries/agent-api/exec-proto" }
-exec-fs = { path = "../../libraries/agent-api/exec-fs" }
-exec-proc = { path = "../../libraries/agent-api/exec-proc" }
-exec-git = { path = "../../libraries/agent-api/exec-git" }
-exec-pty = { path = "../../libraries/agent-api/exec-pty" }
-exec-hosted = { path = "../../libraries/agent-api/exec-hosted" }
-exec-preview = { path = "../../libraries/agent-api/exec-preview" }
-exec-browser = { path = "../../libraries/agent-api/exec-browser" }
+exec-proto = { version = "0.1", registry = "mla" }
+exec-fs = { version = "0.1", registry = "mla" }
+exec-proc = { version = "0.1", registry = "mla" }
+exec-git = { version = "0.1", registry = "mla" }
+exec-pty = { version = "0.1", registry = "mla" }
+exec-hosted = { version = "0.1", registry = "mla" }
+exec-preview = { version = "0.1", registry = "mla" }
+exec-browser = { version = "0.1", registry = "mla" }
 cdp = { path = "../cdp" }
 serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"
@@ -41,14 +41,14 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 
 [dev-dependencies]
 telemetry = { version = "0.1", registry = "mla", features = ["service"] }
-exec-proto = { path = "../../libraries/agent-api/exec-proto", features = ["testing"] }
-exec-fs = { path = "../../libraries/agent-api/exec-fs", features = ["testing"] }
-exec-proc = { path = "../../libraries/agent-api/exec-proc", features = ["testing"] }
-exec-git = { path = "../../libraries/agent-api/exec-git", features = ["testing"] }
-exec-hosted = { path = "../../libraries/agent-api/exec-hosted", features = ["testing"] }
-exec-preview = { path = "../../libraries/agent-api/exec-preview", features = ["testing"] }
-exec-browser = { path = "../../libraries/agent-api/exec-browser", features = ["testing"] }
-exec-pty = { path = "../../libraries/agent-api/exec-pty", features = ["testing"] }
+exec-proto = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-fs = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-proc = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-git = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-hosted = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-preview = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-browser = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-pty = { version = "0.1", registry = "mla", features = ["testing"] }
 tempfile = "3"
 serde = "1"
 exec-testkit = { path = "../../libraries/agent-api/exec-testkit" }

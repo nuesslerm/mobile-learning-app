@@ -14,8 +14,8 @@ doctest = false
 testing = ["agent-api-proto/testing"]
 
 [dependencies]
-agent-api-proto = { version = "0.1", registry = "mla", path = "../agent-api-proto" }
-exec-git = { version = "0.1", registry = "mla", path = "../exec-git" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+exec-git = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [package.metadata.arch]

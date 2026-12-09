@@ -14,7 +14,7 @@ doctest = false
 testing = ["exec-proto/testing"]
 
 [dependencies]
-exec-proto = { version = "0.1", registry = "mla", path = "../exec-proto" }
+exec-proto = { version = "0.1", registry = "mla" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
