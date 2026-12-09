@@ -13,6 +13,7 @@ import type {
   ChipProps,
   IconButtonProps,
   NoticeProps,
+  RangePillsProps,
   SegmentedControlProps,
   SeparatorProps,
   SpinnerProps,
@@ -52,7 +53,7 @@ import type {
   CollapsingHeaderProps,
   GlassFillProps,
 } from './Chrome';
-import type { BarChartProps, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
+import type { BarChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
 
 export interface OnboardingChoiceProps {
@@ -363,6 +364,7 @@ export interface Skin {
   SegmentedControl: ComponentType<SegmentedControlProps>;
   ToggleGroup: ComponentType<ToggleGroupProps>;
   Tabs: ComponentType<TabsProps>;
+  RangePills: ComponentType<RangePillsProps>;
   Separator: ComponentType<SeparatorProps>;
   Textarea: ComponentType<TextareaProps>;
   Card: ComponentType<CardProps>;
@@ -405,6 +407,7 @@ export interface Skin {
   SearchPill: ComponentType<SearchPillProps>;
   BarChart: ComponentType<BarChartProps>;
   LineChart: ComponentType<LineChartProps>;
+  Sparkline: ComponentType<SparklineProps>;
   PieChart: ComponentType<PieChartProps>;
   StackedBarChart: ComponentType<StackedBarChartProps>;
   TimeSeriesChart: ComponentType<TimeSeriesChartProps>;

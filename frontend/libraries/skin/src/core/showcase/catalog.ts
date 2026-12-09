@@ -6,6 +6,7 @@ export type ShowcaseGroupId =
   | 'surfaces'
   | 'overlays'
   | 'navigation'
+  | 'charts'
   | 'coding-agent';
 
 export type ShowcaseItemMeta = {
@@ -24,6 +25,7 @@ export const SHOWCASE_GROUPS: { id: ShowcaseGroupId; title: string }[] = [
   { id: 'surfaces', title: 'Lists and surfaces' },
   { id: 'overlays', title: 'Overlays' },
   { id: 'navigation', title: 'Navigation' },
+  { id: 'charts', title: 'Charts' },
   { id: 'coding-agent', title: 'Coding agent' },
 ];
 
@@ -39,6 +41,7 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'switch', group: 'inputs', title: 'Switch' },
   { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl' },
   { id: 'chip', group: 'inputs', title: 'Chip' },
+  { id: 'range-pills', group: 'inputs', title: 'RangePills' },
   { id: 'card', group: 'surfaces', title: 'Card' },
   { id: 'list', group: 'surfaces', title: 'Lists' },
   { id: 'stat-tile', group: 'surfaces', title: 'StatTile' },
@@ -48,6 +51,10 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker' },
   { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation' },
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer' },
+  { id: 'tabs', group: 'navigation', title: 'Tabs' },
+  { id: 'line-chart', group: 'charts', title: 'LineChart' },
+  { id: 'bar-chart', group: 'charts', title: 'BarChart' },
+  { id: 'sparkline', group: 'charts', title: 'Sparkline' },
   { id: 'code-block', group: 'coding-agent', title: 'CodeBlock' },
   { id: 'markdown', group: 'coding-agent', title: 'Markdown' },
   { id: 'diff-view', group: 'coding-agent', title: 'DiffView' },

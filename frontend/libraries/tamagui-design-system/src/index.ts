@@ -29,6 +29,8 @@ export {
   type SegmentedControlProps,
 } from './ui/ui/segmented-control';
 export { Switch, type SwitchProps } from './ui/ui/switch';
+export { UnderlineTabs, type UnderlineTabsProps } from './ui/ui/underline-tabs';
+export { RangePills, type RangePillsProps } from './ui/ui/range-pills';
 export {
   Tabs,
   TabsContent,

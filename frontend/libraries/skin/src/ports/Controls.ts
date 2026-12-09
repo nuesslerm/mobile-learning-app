@@ -141,6 +141,8 @@ export interface SegmentedControlProps {
   variant?: 'filled' | 'thumb';
   tone?: 'accent' | 'neutral';
   density?: 'default' | 'compact';
+  /** `compact` is the iOS look at about 28 pt: a grey track and a raised white thumb, never an accent fill, whatever `variant` and `tone` say. `regular` (the default) keeps `variant`, `tone` and `density`. */
+  size?: 'regular' | 'compact';
   /** A screen's own track and thumb, as on a glass it draws itself; a skin whose control has neither ignores them. */
   trackStyle?: ViewStyle;
   thumbStyle?: ViewStyle;
@@ -159,11 +161,24 @@ export interface ToggleGroupProps {
 /** The tabs of a view, one of them open. The view draws the open tab's content itself. */
 export interface TabsProps {
   tabs: readonly Choice[];
+  /** `underline` is the top-level sections of a screen: plain labels on a hairline, the open one bold over a short bar. `track` (the default) puts them on a rounded track. */
+  variant?: 'track' | 'underline';
   value: string;
   onValueChange: (value: string) => void;
   testID?: string;
   /** Each tab's testID is this, a dash and its value; the bar's own testID when left out. */
   itemTestID?: string;
+}
+
+/** A span of time out of a few, as a row of small pills: the picked one is filled, the others are plain labels. */
+export interface RangePillsProps {
+  options: readonly Choice[];
+  /** No pill is picked while the range was set another way. */
+  value: string | null;
+  onChange: (value: string) => void;
+  /** Read aloud for the row, e.g. "Time range". */
+  accessibilityLabel?: string;
+  testID?: string;
 }
 
 /** A hairline between two parts of a screen. */

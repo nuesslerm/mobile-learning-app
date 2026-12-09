@@ -1,18 +1,25 @@
-import type { BarChartProps, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
+import type { BarChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
+import { BarChartView, LineChartView, SparklineView } from '@lib/skin/charts';
 import {
-  BarChart as DesignBarChart,
-  LineChart as DesignLineChart,
   PieChart as DesignPieChart,
   StackedBarChart as DesignStackedBarChart,
   TimeSeriesChart as DesignTimeSeriesChart,
 } from '@lib/tamagui-design-system';
 
+import { PlacedText } from '../layout/layout';
+
+const INK = { Text: PlacedText };
+
 export function BarChart(props: BarChartProps) {
-  return <DesignBarChart data={props.data} height={props.height} variant={props.variant} emptyLabel={props.emptyLabel} testID={props.testID} />;
+  return <BarChartView {...props} ink={INK} />;
 }
 
 export function LineChart(props: LineChartProps) {
-  return <DesignLineChart data={props.data} color={props.color} height={props.height} emptyLabel={props.emptyLabel} testID={props.testID} />;
+  return <LineChartView {...props} ink={INK} />;
+}
+
+export function Sparkline(props: SparklineProps) {
+  return <SparklineView {...props} />;
 }
 
 export function PieChart(props: PieChartProps) {

@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./ui": "./src/ports/ui.ts",
-    "./layout": "./src/ports/layoutUi.ts"
+    "./layout": "./src/ports/layoutUi.ts",
+    "./charts": "./src/core/charts/ChartKit.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -22,7 +23,8 @@
   },
   "peerDependencies": {
     "react": "catalog:",
-    "react-native": "catalog:"
+    "react-native": "catalog:",
+    "react-native-svg": "15.16.0"
   },
   "devDependencies": {
     "@types/react": "catalog:",

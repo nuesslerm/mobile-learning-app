@@ -1,10 +1,14 @@
-import type { BarChartProps, ChartColor, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
+import type { BarChartProps, ChartColor, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
+import { BarChartView, LineChartView, SparklineView } from '@lib/skin/charts';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Polyline } from 'react-native-svg';
+import Svg, { Line, Path, Polyline } from 'react-native-svg';
 
 import { homeRadii, homeSpacing } from '../appearance';
 import { useChatPalette } from '../chatPalette';
+import { PlacedText } from '../layout/layout';
+
+const INK = { Text: PlacedText };
 
 /** A chart's marks in Orca's own colors: the accent for what matters most, the statuses for what they say. */
 function useInk() {
@@ -52,27 +56,11 @@ function Legend({ color, label }: { color: string; label: string }) {
 }
 
 export function BarChart(props: BarChartProps) {
-  const { colors, ink } = useInk();
-  const height = props.height ?? 140;
-  if (props.data.length === 0) return <Empty label={props.emptyLabel} height={height} testID={props.testID} />;
-  const most = Math.max(...props.data.map((bar) => bar.value), 1);
-  const thin = props.variant === 'distribution';
-  return (
-    <View testID={props.testID} style={[styles.bars, { height, gap: thin ? 2 : homeSpacing.sm }]}>
-      {props.data.map((bar, index) => (
-        <Pressable key={bar.label} disabled={!bar.onPress} onPress={bar.onPress} testID={`${props.testID}-Bar-${index}`} style={styles.barColumn}>
-          <View style={styles.barRoom}>
-            <View style={[styles.bar, { height: `${(bar.value / most) * 100}%`, backgroundColor: ink[bar.color ?? 'primary'], borderRadius: thin ? 0 : 6 }]} />
-          </View>
-          {thin ? null : (
-            <Text numberOfLines={1} style={[styles.axis, { color: colors.textSecondary }]}>
-              {bar.label}
-            </Text>
-          )}
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <BarChartView {...props} ink={INK} />;
+}
+
+export function Sparkline(props: SparklineProps) {
+  return <SparklineView {...props} />;
 }
 
 export function StackedBarChart(props: StackedBarChartProps) {
@@ -182,28 +170,7 @@ function scale(values: number[], height: number) {
 }
 
 export function LineChart(props: LineChartProps) {
-  const { colors, ink } = useInk();
-  const height = props.height ?? 100;
-  const { data } = props;
-  if (data.length === 0) return <Empty label={props.emptyLabel} height={height} testID={props.testID} />;
-  const y = scale(data.map((point) => point.value), height);
-  const color = ink[props.color ?? 'primary'];
-  return (
-    <Plot height={height} testID={props.testID}>
-      {(width) => {
-        const x = (index: number) => PAD + (index * (width - 2 * PAD)) / Math.max(data.length - 1, 1);
-        return (
-          <Svg width={width} height={height}>
-            <Polyline points={data.map((point, index) => `${x(index)},${y(point.value)}`).join(' ')} stroke={color} strokeWidth={2} fill="none" />
-            {data.map((point, index) => (
-              <Circle key={index} cx={x(index)} cy={y(point.value)} r={3} fill={color} onPress={point.onPress} />
-            ))}
-            <Line x1={0} y1={height - 1} x2={width} y2={height - 1} stroke={colors.borderSubtle} strokeWidth={1} />
-          </Svg>
-        );
-      }}
-    </Plot>
-  );
+  return <LineChartView {...props} ink={INK} />;
 }
 
 export function TimeSeriesChart(props: TimeSeriesChartProps) {
@@ -255,12 +222,10 @@ const styles = StyleSheet.create({
   chart: { gap: homeSpacing.sm },
   empty: { alignItems: 'center', justifyContent: 'center' },
   small: { fontSize: 12 },
-  axis: { fontSize: 11, textAlign: 'center', marginTop: 4 },
   bars: { flexDirection: 'row', alignItems: 'flex-end' },
   barColumn: { flex: 1, height: '100%' },
   // the bar's share is of the room above its label, not of the column the label is also in
   barRoom: { flex: 1, justifyContent: 'flex-end' },
-  bar: { minHeight: 2 },
   stack: { borderRadius: 6, overflow: 'hidden', flexDirection: 'column-reverse', minHeight: 2 },
   list: { gap: homeSpacing.sm },
   listGroup: { gap: 4 },

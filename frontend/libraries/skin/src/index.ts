@@ -90,6 +90,7 @@ export type {
   Choice,
   IconButtonProps,
   NoticeProps,
+  RangePillsProps,
   SegmentedControlProps,
   SeparatorProps,
   SpinnerProps,
@@ -145,7 +146,10 @@ export type {
   GlassFillProps,
   MarqueeLabelProps,
 } from './ports/Chrome';
-export type { BarChartProps, ChartColor, LineChartProps, PieChartProps, StackedBar, StackedBarChartProps, StackedBarSegment, TimeSeriesChartProps } from './ports/Charts';
+export type { BarChartProps, ChartBand, ChartColor, ChartHeader, ChartRule, LineChartProps, PieChartProps, SparklineProps, StackedBar, StackedBarChartProps, StackedBarSegment, TimeSeriesChartProps } from './ports/Charts';
+export { axisScale, nearestIndex, chartSummary, type AxisScale } from './core/charts/geometry';
+export { BREAKPOINTS, breakpointOf, type Breakpoint } from './core/breakpoints';
+export { useBreakpoint } from './core/breakpoint';
 export type { BoxProps } from './ports/layoutUi';
 export type { SkinId } from './core/skinSelection';
 export {

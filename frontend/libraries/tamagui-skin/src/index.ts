@@ -28,8 +28,8 @@ import { PlacedInput, PlacedText, ProgressBar, Row, Stack, Text } from './adapte
 import { BrandMark } from './adapters/pairing/BrandMark';
 import { NotificationChoices, OnboardingChoice, PairDesktopButton, PairedDesktops, PairingCodeSheet, PairingScreen, UnpairedHome } from './adapters/pairing/pairing';
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
-import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
-import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
+import { Chip, RangePills, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
+import { BarChart, LineChart, PieChart, Sparkline, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
 import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, ScreenHeader, ScreenScroll, SearchPill, CollapsingHeader, GlassFill } from './adapters/chrome/chrome';
 import { AppearanceSettings } from './adapters/chrome/appearanceSettings';
 import { KeyboardToolbarButton, KeyboardToolbarRail, KeyboardToolbarScroll, KeyboardToolbarTarget } from './adapters/chrome/keyboardToolbar';
@@ -101,6 +101,7 @@ export const tamaguiSkin: Skin = {
   Badge,
   Chip,
   SegmentedControl,
+  RangePills,
   ToggleGroup,
   Tabs,
   Separator,
@@ -144,6 +145,7 @@ export const tamaguiSkin: Skin = {
   SearchPill,
   BarChart,
   LineChart,
+  Sparkline,
   PieChart,
   StackedBarChart,
   TimeSeriesChart,

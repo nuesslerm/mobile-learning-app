@@ -15,6 +15,7 @@ import {
   DiffViewItem,
   MarkdownItem,
 } from './codingAgent';
+import { BarChartItem, LineChartItem, RangePillsItem, SparklineItem, TabsItem } from './charts';
 import { CompactNavigationItem } from './compactNavigation';
 import { GlassPickerItem } from './glassPicker';
 import {
@@ -40,6 +41,7 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'switch', group: 'inputs', title: 'Switch', Component: SwitchItem },
   { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl', Component: SegmentedControlItem },
   { id: 'chip', group: 'inputs', title: 'Chip', Component: ChipItem },
+  { id: 'range-pills', group: 'inputs', title: 'RangePills', Component: RangePillsItem },
   { id: 'card', group: 'surfaces', title: 'Card', Component: CardItem },
   { id: 'list', group: 'surfaces', title: 'Lists', Component: ListItemsItem },
   { id: 'stat-tile', group: 'surfaces', title: 'StatTile', Component: StatTileItem },
@@ -49,6 +51,10 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker', Component: GlassPickerItem },
   { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation', Component: CompactNavigationItem },
   { id: 'drawer', group: 'navigation', title: 'Navigation drawer', Component: DrawerItem },
+  { id: 'tabs', group: 'navigation', title: 'Tabs', Component: TabsItem },
+  { id: 'line-chart', group: 'charts', title: 'LineChart', Component: LineChartItem },
+  { id: 'bar-chart', group: 'charts', title: 'BarChart', Component: BarChartItem },
+  { id: 'sparkline', group: 'charts', title: 'Sparkline', Component: SparklineItem },
   { id: 'code-block', group: 'coding-agent', title: 'CodeBlock', Component: CodeBlockItem },
   { id: 'markdown', group: 'coding-agent', title: 'Markdown', Component: MarkdownItem },
   { id: 'diff-view', group: 'coding-agent', title: 'DiffView', Component: DiffViewItem },

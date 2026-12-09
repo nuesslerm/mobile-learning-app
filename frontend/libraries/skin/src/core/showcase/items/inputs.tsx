@@ -53,15 +53,28 @@ export function SegmentedControlItem() {
       itemId="segmented-control"
       testID="ShowcaseSegmented"
       preview={
-        <skin.SegmentedControl
-          options={[
-            { value: 'build', label: 'Build' },
-            { value: 'plan', label: 'Plan' },
-          ]}
-          value={segment}
-          onChange={(value) => setSegment(value as 'build' | 'plan')}
-          testID="Showcase-CodingAgent-Segmented"
-        />
+        <skin.Stack gap="sm">
+          <skin.SegmentedControl
+            options={[
+              { value: 'build', label: 'Build' },
+              { value: 'plan', label: 'Plan' },
+            ]}
+            value={segment}
+            onChange={(value) => setSegment(value as 'build' | 'plan')}
+            testID="Showcase-CodingAgent-Segmented"
+          />
+          <skin.Text variant="muted">size compact (28 pt)</skin.Text>
+          <skin.SegmentedControl
+            size="compact"
+            options={[
+              { value: 'build', label: 'Build' },
+              { value: 'plan', label: 'Plan' },
+            ]}
+            value={segment}
+            onChange={(value) => setSegment(value as 'build' | 'plan')}
+            testID="Showcase-Segmented-Compact"
+          />
+        </skin.Stack>
       }
     />
   );
