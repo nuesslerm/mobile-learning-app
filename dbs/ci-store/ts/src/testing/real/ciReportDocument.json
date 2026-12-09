@@ -1,0 +1,387 @@
+{
+  "generatedAt": 1796800000,
+  "jobHitRates": [
+    {
+      "job": "cli-e2e-tests",
+      "new_hash": 10,
+      "replayed": 8,
+      "seen_before": 0,
+      "tasks": 18
+    },
+    {
+      "job": "e2e-tests",
+      "new_hash": 32,
+      "replayed": 44,
+      "seen_before": 6,
+      "tasks": 82
+    },
+    {
+      "job": "flow-tests",
+      "new_hash": 108,
+      "replayed": 28,
+      "seen_before": 0,
+      "tasks": 136
+    },
+    {
+      "job": "integration-tests",
+      "new_hash": 136,
+      "replayed": 84,
+      "seen_before": 0,
+      "tasks": 220
+    },
+    {
+      "job": "typecheck-lint-unit-tests",
+      "new_hash": 450,
+      "replayed": 174,
+      "seen_before": 1,
+      "tasks": 625
+    }
+  ],
+  "ok": true,
+  "runs": [
+    {
+      "jobs": [
+        {
+          "conclusion": "skipped",
+          "job": "Deploy and verify RCA on Azure",
+          "secs": 0,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "skipped",
+          "job": "Deploy and verify RCA on the Mac",
+          "secs": 0,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "skipped",
+          "job": "Publish Azure RCA bundle",
+          "secs": 0,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "success",
+          "job": "android-e2e-tests (1/2)",
+          "secs": 479,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "success",
+          "job": "android-e2e-tests (2/2)",
+          "secs": 395,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "success",
+          "job": "browser-e2e-tests (1/2)",
+          "secs": 1427,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "success",
+          "job": "browser-e2e-tests (2/2)",
+          "secs": 109,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "skipped",
+          "job": "build (services)",
+          "secs": 0,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "skipped",
+          "job": "cli-e2e-tests",
+          "secs": 0,
+          "ts": 1796790769
+        },
+        {
+          "conclusion": "skipped",
+          "job": "clis",
+          "secs": 0,
+          "ts": 1796790769
+        }
+      ],
+      "run": {
+        "avg_jobs": 2.0156581740976645,
+        "baseline_run_id": "48220845019",
+        "critical_path_job": "trigger > wf-build > plan > eas-update-ios > iOS simulator sample 1",
+        "critical_path_s": 3765.0,
+        "jobs": 13,
+        "parallel_efficiency": 0.33594302901627743,
+        "peak_jobs": 6,
+        "queue_s_max": 24.0,
+        "queue_s_total": 93.0,
+        "run_id": "48221136618",
+        "runner_s": 7595.0,
+        "suggestion": "Wall time rose from 3515s to 3768s and runner time from 6898s to 7595s between runs 48220845019 and 48221136618; compare per-job timings next to locate where the added runtime occurred.",
+        "wall_s": 3768.0,
+        "workflow": "mobile_build+publish+release-testing"
+      },
+      "sha": "635cc386e333b2e07bde48eac8f1fe061c66c576",
+      "steps": [
+        {
+          "job": "iOS simulator sample 1",
+          "secs": 1944.0,
+          "step": "Run learner journeys"
+        },
+        {
+          "job": "browser-e2e-tests (1/2)",
+          "secs": 991.0,
+          "step": "Run the e2e tests"
+        },
+        {
+          "job": "redroid-performance",
+          "secs": 582.0,
+          "step": "Measure app screens"
+        },
+        {
+          "job": "iOS simulator sample 1",
+          "secs": 468.0,
+          "step": "Boot the pinned simulator"
+        },
+        {
+          "job": "iOS simulator sample 1",
+          "secs": 329.0,
+          "step": "Start the LeetCode backend and a desktop to pair with"
+        },
+        {
+          "job": "eas-update",
+          "secs": 265.0,
+          "step": "Publish the EAS Update"
+        }
+      ],
+      "ts": 1796790769
+    },
+    {
+      "jobs": [
+        {
+          "conclusion": "skipped",
+          "job": "Deploy and verify RCA on Azure",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "Deploy and verify RCA on the Mac",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "Publish Azure RCA bundle",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "android-e2e-tests",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "android-performance",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "browser-e2e-tests",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "build (services)",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "cli-e2e-tests",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "clis",
+          "secs": 0,
+          "ts": 1796790702
+        },
+        {
+          "conclusion": "skipped",
+          "job": "codex-session-proof",
+          "secs": 0,
+          "ts": 1796790702
+        }
+      ],
+      "run": {
+        "avg_jobs": 2.9375,
+        "baseline_run_id": null,
+        "critical_path_job": "trigger > wf-build > plan > core-tests (6/6)",
+        "critical_path_s": 414.0,
+        "jobs": 9,
+        "parallel_efficiency": 0.4895833333333333,
+        "peak_jobs": 6,
+        "queue_s_max": 3.0,
+        "queue_s_total": 19.0,
+        "run_id": "48228128453",
+        "runner_s": 1222.0,
+        "suggestion": null,
+        "wall_s": 416.0,
+        "workflow": "cli_core+lint+pre-release-testing"
+      },
+      "sha": "6b53221deb0e33c063d678930b4ca209e169cad6",
+      "steps": [
+        {
+          "job": "core-tests (6/6)",
+          "secs": 84.0,
+          "step": "Run ./.github/actions/install-test-deps"
+        },
+        {
+          "job": "core-tests (6/6)",
+          "secs": 78.0,
+          "step": "Run ./.github/actions/setup-job"
+        },
+        {
+          "job": "wf-build",
+          "secs": 67.0,
+          "step": "This commit's wf"
+        },
+        {
+          "job": "core-tests (4/6)",
+          "secs": 65.0,
+          "step": "Run ./.github/actions/setup-job"
+        },
+        {
+          "job": "core-tests (1/6)",
+          "secs": 64.0,
+          "step": "Run ./.github/actions/setup-job"
+        },
+        {
+          "job": "core-tests (3/6)",
+          "secs": 58.0,
+          "step": "Run ./.github/actions/setup-job"
+        }
+      ],
+      "ts": 1796790702
+    },
+    {
+      "jobs": [
+        {
+          "conclusion": "skipped",
+          "job": "Deploy and verify RCA on Azure",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "Deploy and verify RCA on the Mac",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "Publish Azure RCA bundle",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "android-e2e-tests",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "android-performance",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "browser-e2e-tests",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "build (services)",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "cli-e2e-tests",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "clis",
+          "secs": 0,
+          "ts": 1796790671
+        },
+        {
+          "conclusion": "skipped",
+          "job": "codex-session-proof",
+          "secs": 0,
+          "ts": 1796790671
+        }
+      ],
+      "run": {
+        "avg_jobs": 2.5813333333333333,
+        "baseline_run_id": null,
+        "critical_path_job": "trigger > wf-build > plan > core-tests (1/6)",
+        "critical_path_s": 372.0,
+        "jobs": 9,
+        "parallel_efficiency": 0.43022222222222223,
+        "peak_jobs": 6,
+        "queue_s_max": 3.0,
+        "queue_s_total": 24.0,
+        "run_id": "48228128537",
+        "runner_s": 968.0,
+        "suggestion": null,
+        "wall_s": 375.0,
+        "workflow": "backend_core+lint+pre-release-testing"
+      },
+      "sha": "6b53221deb0e33c063d678930b4ca209e169cad6",
+      "steps": [
+        {
+          "job": "wf-build",
+          "secs": 68.0,
+          "step": "This commit's wf"
+        },
+        {
+          "job": "core-tests (3/6)",
+          "secs": 67.0,
+          "step": "Run ./.github/actions/setup-job"
+        },
+        {
+          "job": "core-tests (1/6)",
+          "secs": 59.0,
+          "step": "Run ./.github/actions/setup-job"
+        },
+        {
+          "job": "core-tests (5/6)",
+          "secs": 59.0,
+          "step": "Run ./.github/actions/setup-job"
+        },
+        {
+          "job": "core-tests (4/6)",
+          "secs": 56.0,
+          "step": "Run ./.github/actions/setup-job"
+        },
+        {
+          "job": "core-tests (6/6)",
+          "secs": 55.0,
+          "step": "Run ./.github/actions/setup-job"
+        }
+      ],
+      "ts": 1796790671
+    }
+  ],
+  "schema": 1,
+  "source": "ci-ledger.sqlite"
+}
