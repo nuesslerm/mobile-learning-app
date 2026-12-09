@@ -3,6 +3,7 @@ import type { CiJobHitRate } from "./CiJobHitRate";
 import type { CiReportPeriod } from "./CiReportPeriod";
 import type { CiReportRun } from "./CiReportRun";
 import type { CiStepAggregate } from "./CiStepAggregate";
+import type { CiTestsReport } from "./CiTestsReport";
 
 export type CiReportDocument = { schema: bigint, generatedAt: bigint, source: string, runs: Array<CiReportRun>, period: CiReportPeriod, 
 /**
@@ -12,4 +13,8 @@ stepAggregates: Array<CiStepAggregate>, jobHitRates: Array<CiJobHitRate>,
 /**
  * The p50 from which a step needs a breakdown, and the keys of those that have none, longest first.
  */
-longStepS?: number, uncovered?: Array<string>, };
+longStepS?: number, uncovered?: Array<string>, 
+/**
+ * Flow, integration and e2e tests of the newest runs; absent from a document made before tests were reported.
+ */
+tests?: CiTestsReport, };

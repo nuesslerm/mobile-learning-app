@@ -7,8 +7,10 @@ pub use crate::domain::breakdown::{CiChildAggregate, CiReportChild};
 pub use crate::domain::report::{CiReportCommand, CiReportDocument, CiReportJob, CiReportPeriod, CiReportRun, CiReportStep, CiStepAggregate, CiStepPoint};
 use crate::domain::breakdown::{attach_units, uncovered, LONG_STEP_S};
 use crate::domain::report::{period, step_aggregates};
+pub use crate::domain::tests_report::{CiTestEntry, CiTestFailure, CiTestFlake, CiTestJobCount, CiTestKindReport, CiTestPlace, CiTestRunSummary, CiTestStepEntry, CiTestsReport};
+use crate::domain::tests_report::tests_report;
 
-/// Schema 2 gained the optional breakdown fields (children, `longStepS`, `uncovered`) without a bump: a reader of 2 without them still parses.
+/// Schema 2 gained the optional breakdown fields (children, `longStepS`, `uncovered`) and `tests` without a bump: a reader of 2 without them still parses.
 pub const SCHEMA: i64 = 2;
 /// Runs kept in the document, newest first; with every step of 100 real runs the document was 3.9 MB, 70 keep it near 3 MB.
 pub const NEWEST_RUNS: usize = 70;
@@ -63,6 +65,8 @@ pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> R
         });
     }
     attach_units(&mut out, &store.units(None).await?);
+    let ids: Vec<String> = out.iter().map(|r| r.run.run_id.clone()).collect();
+    let tests = tests_report(&out, &store.tests_of(&ids).await?, &store.test_steps_of(&ids).await?, &store.test_totals_of(&ids).await?);
     let aggregates = step_aggregates(&out);
     Ok(CiReportDocument {
         schema: SCHEMA,
@@ -74,5 +78,6 @@ pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> R
         step_aggregates: aggregates,
         runs: out,
         job_hit_rates: store.job_hit_rates(HIT_RATE_RUNS).await?,
+        tests: Some(tests),
     })
 }

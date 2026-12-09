@@ -4,6 +4,7 @@ import { ciJobHitRateSchema } from './CiJobHitRate';
 import { ciReportPeriodSchema } from './CiReportPeriod';
 import { ciReportRunSchema } from './CiReportRun';
 import { ciStepAggregateSchema } from './CiStepAggregate';
+import { ciTestsReportSchema } from './CiTestsReport';
 
 export const ciReportDocumentSchema = z.object({
   schema: z.number(),
@@ -15,5 +16,6 @@ export const ciReportDocumentSchema = z.object({
   jobHitRates: z.array(ciJobHitRateSchema),
   longStepS: z.number().optional(),
   uncovered: z.array(z.string()).optional(),
+  tests: ciTestsReportSchema.optional(),
 });
 export type CiReportDocument = z.infer<typeof ciReportDocumentSchema>;

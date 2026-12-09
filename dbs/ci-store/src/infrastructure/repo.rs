@@ -241,7 +241,7 @@ mod tests {
             }],
             cache_events: vec![CiCacheEvent { run_id: r(), ts: 100, attempt: some_str("1"), workflow: some_str("ci"), job: "build".into(), stage: "lint".into(), shard: "0".into(), layer: "nx".into(), phase: "restore".into(), key_requested: some_str("k"), key_matched: some_str("k"), match_kind: "exact".into(), size_bytes: Some(10), duration_ms: Some(3), outcome: "hit".into(), reason: None, entries: Some(2), db_rows: Some(4), wal_bytes: Some(0) }],
             units: vec![CiUnit { run_id: r(), job: "build".into(), stage: "unit".into(), unit: "app".into(), started_ms: 1, ended_ms: Some(5), ms: Some(4), outcome: "passed".into() }],
-            tests: vec![CiTest { run_id: r(), job: "build".into(), stage: "unit".into(), unit: "app".into(), suite: "s".into(), test: "t".into(), ms: 2, outcome: "passed".into(), basis: "junit".into() }],
+            tests: vec![CiTest { run_id: r(), job: "build".into(), stage: "unit".into(), unit: "app".into(), suite: "s".into(), test: "t".into(), ms: 2, outcome: "passed".into(), basis: "junit".into(), failure: None, location: None, stack: None }],
             concurrency: vec![CiConcurrency { run_id: r(), phase: "start".into(), ts: 100, workflow: "ci".into(), busy: 1, queued: 0, runs_active: 1, cap: 20, headroom: 19 }],
         }
     }
@@ -412,6 +412,29 @@ mod tests {
         let metric = reopened.db.query_all_raw(Statement::from_string(DatabaseBackend::Sqlite, "SELECT name FROM sqlite_master WHERE name = 'CI_METRIC'")).await.unwrap();
         assert_eq!((legacy.len(), metric.len()), (0, 1));
         assert_eq!(reopened.report("100").await.unwrap(), full_report("100"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn given_a_database_whose_test_table_predates_the_failure_columns_when_the_store_connects_then_its_rows_stay_and_a_failure_is_stored() {
+        let dir = std::env::temp_dir().join(format!("ci-store-tests-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("rows.sqlite");
+        let store = SqliteCiStore::open(&file).await.unwrap();
+        store.db.execute_unprepared("DROP TABLE CI_TEST").await.unwrap();
+        store.db.execute_unprepared("DROP TABLE CI_TEST_STEP").await.unwrap();
+        store.db.execute_unprepared("CREATE TABLE CI_TEST (run_id TEXT NOT NULL, job TEXT NOT NULL, stage TEXT NOT NULL, unit TEXT NOT NULL, suite TEXT NOT NULL, test TEXT NOT NULL, ms INTEGER NOT NULL, outcome TEXT NOT NULL, basis TEXT NOT NULL, PRIMARY KEY (run_id, job, stage, unit, suite, test))").await.unwrap();
+        store.db.execute_unprepared("INSERT INTO CI_TEST VALUES ('1', 'j', 's', 'u', 'flow', 'old', 300, 'ok', 'gap')").await.unwrap();
+        store.db.execute_unprepared("DELETE FROM ci_seaql_migrations WHERE version = 'm0004_test_detail'").await.unwrap();
+        store.close().await.unwrap();
+
+        let reopened = SqliteCiStore::open(&file).await.unwrap();
+        let failed = CiTest { run_id: "1".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: "new".into(), ms: 9, outcome: "failed".into(), basis: "reported".into(), failure: Some("boom".into()), location: Some("a.rs:3".into()), stack: None };
+        crate::application::ports_units::UnitsWriter::replace_tests(&reopened, std::slice::from_ref(&failed)).await.unwrap();
+
+        let tests = crate::application::ports_units::UnitsReader::tests_of(&reopened, &["1".into()]).await.unwrap();
+        assert_eq!(tests.iter().map(|t| (t.test.as_str(), t.failure.as_deref())).collect::<Vec<_>>(), [("new", Some("boom")), ("old", None)]);
+        assert!(crate::application::ports_units::UnitsReader::test_steps_of(&reopened, &["1".into()]).await.unwrap().is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

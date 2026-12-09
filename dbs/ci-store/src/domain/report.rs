@@ -6,6 +6,7 @@ use ts_rs::TS;
 
 use super::breakdown::{CiChildAggregate, CiReportChild};
 use super::records::{CiJobHitRate, CiRun};
+use super::tests_report::CiTestsReport;
 
 /// Points of a step's trend, the newest kept.
 pub const TREND_POINTS: usize = 50;
@@ -131,6 +132,10 @@ pub struct CiReportDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub uncovered: Option<Vec<String>>,
+    /// Flow, integration and e2e tests of the newest runs; absent from a document made before tests were reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tests: Option<CiTestsReport>,
 }
 
 /// Nearest-rank percentile of sorted values: the smallest value with at least `q` of the values at or below it.

@@ -13,3 +13,6 @@ export { default as realCiReportDocument } from './real/ciReportDocument.json';
 
 // The same report with breakdowns (ci-store 0.3), trimmed to 3 runs whose steps carry units, at most 2 commands per step, the 5 slowest aggregates and every one with children; `period` and `uncovered` cover the whole window.
 export { default as realCiReportBreakdown } from './real/ciReportBreakdown.json';
+
+// The report with its tests section (ci-store 0.4) over the real ledger, trimmed to the 5 newest runs with flow rows, their 60 slowest tests, no commands and the aggregates of their jobs of 30 s or more.
+export { default as realCiReportTests } from './real/ciReportTests.json';

@@ -11,5 +11,8 @@ export const ciTestSchema = z.object({
   ms: z.number(),
   outcome: z.string(),
   basis: z.string(),
+  failure: z.string().optional(),
+  location: z.string().optional(),
+  stack: z.string().optional(),
 });
 export type CiTest = z.infer<typeof ciTestSchema>;

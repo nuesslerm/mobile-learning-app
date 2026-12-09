@@ -361,6 +361,9 @@ impl From<d::CiTest> for e::ci_test::ActiveModel {
             ms: Set(r.ms),
             outcome: Set(r.outcome),
             basis: Set(r.basis),
+            failure: Set(r.failure),
+            location: Set(r.location),
+            stack: Set(r.stack),
         }
     }
 }
@@ -377,6 +380,9 @@ impl From<e::ci_test::Model> for d::CiTest {
             ms: m.ms,
             outcome: m.outcome,
             basis: m.basis,
+            failure: m.failure,
+            location: m.location,
+            stack: m.stack,
         }
     }
 }
@@ -410,5 +416,51 @@ impl From<e::ci_concurrency::Model> for d::CiConcurrency {
             cap: m.cap,
             headroom: m.headroom,
         }
+    }
+}
+
+impl From<d::CiTestStep> for e::ci_test_step::ActiveModel {
+    fn from(r: d::CiTestStep) -> Self {
+        Self {
+            run_id: Set(r.run_id),
+            job: Set(r.job),
+            stage: Set(r.stage),
+            unit: Set(r.unit),
+            suite: Set(r.suite),
+            test: Set(r.test),
+            idx: Set(r.idx),
+            name: Set(r.name),
+            t0_ms: Set(r.t0_ms),
+            ms: Set(r.ms),
+            outcome: Set(r.outcome),
+        }
+    }
+}
+
+impl From<e::ci_test_step::Model> for d::CiTestStep {
+    fn from(m: e::ci_test_step::Model) -> Self {
+        Self { run_id: m.run_id, job: m.job, stage: m.stage, unit: m.unit, suite: m.suite, test: m.test, idx: m.idx, name: m.name, t0_ms: m.t0_ms, ms: m.ms, outcome: m.outcome }
+    }
+}
+
+impl From<d::CiTestTotal> for e::ci_test_total::ActiveModel {
+    fn from(r: d::CiTestTotal) -> Self {
+        Self {
+            run_id: Set(r.run_id),
+            job: Set(r.job),
+            stage: Set(r.stage),
+            unit: Set(r.unit),
+            suite: Set(r.suite),
+            passed: Set(r.passed),
+            failed: Set(r.failed),
+            skipped: Set(r.skipped),
+            ms: Set(r.ms),
+        }
+    }
+}
+
+impl From<e::ci_test_total::Model> for d::CiTestTotal {
+    fn from(m: e::ci_test_total::Model) -> Self {
+        Self { run_id: m.run_id, job: m.job, stage: m.stage, unit: m.unit, suite: m.suite, passed: m.passed, failed: m.failed, skipped: m.skipped, ms: m.ms }
     }
 }

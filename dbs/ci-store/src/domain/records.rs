@@ -174,6 +174,48 @@ pub struct CiTest {
     pub ms: i64,
     pub outcome: String,
     pub basis: String,
+    /// What a failed test's runner printed: the message, where it failed (`file:line`) and the first lines of its stack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub location: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stack: Option<String>,
+}
+
+/// One step of a test (an e2e script's `run_flow` part): when it started after the test did, how long it took and how it ended (`ok` or `error`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiTestStep {
+    pub run_id: String,
+    pub job: String,
+    pub stage: String,
+    pub unit: String,
+    pub suite: String,
+    pub test: String,
+    pub idx: i64,
+    pub name: String,
+    pub t0_ms: i64,
+    pub ms: i64,
+    pub outcome: String,
+}
+
+/// What one test binary or runner counted in one unit of a run, fast tests included (`CI_TEST` keeps only the slow and failed ones); `ms` is the binary's own time when it printed one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiTestTotal {
+    pub run_id: String,
+    pub job: String,
+    pub stage: String,
+    pub unit: String,
+    pub suite: String,
+    pub passed: i64,
+    pub failed: i64,
+    pub skipped: i64,
+    pub ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

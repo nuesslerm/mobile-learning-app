@@ -4,6 +4,7 @@ pub mod metrics;
 pub mod records;
 pub mod report;
 pub mod rows;
+pub mod tests_report;
 
 #[cfg(test)]
 mod tests {

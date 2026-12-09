@@ -1,11 +1,11 @@
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, DbErr, EntityTrait, QueryFilter, QueryOrder, Statement, TransactionTrait};
 
-use super::entities::{ci_concurrency, ci_test, ci_unit, health_report, test_result, wf_usage};
+use super::entities::{ci_concurrency, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
 use crate::application::ports_units::{UnitsReader, UnitsWriter};
-use crate::domain::records::{CiConcurrency, CiTest, CiUnit};
+use crate::domain::records::{CiConcurrency, CiTest, CiTestStep, CiTestTotal, CiUnit};
 use crate::domain::rows::{HealthReport, TestResult, WfUsage};
 
 fn backend(e: DbErr) -> StoreError {
@@ -25,7 +25,12 @@ const UPSERT_UNIT: &str = "INSERT INTO CI_UNIT (run_id, job, stage, unit, starte
                      WHEN 'failed' IN (CI_UNIT.outcome, excluded.outcome) THEN 'failed'
                      WHEN 'ran' IN (CI_UNIT.outcome, excluded.outcome) THEN 'ran' ELSE 'hit' END";
 
-const REPLACE_TEST: &str = "INSERT OR REPLACE INTO CI_TEST (run_id, job, stage, unit, suite, test, ms, outcome, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+const REPLACE_TEST: &str = "INSERT OR REPLACE INTO CI_TEST (run_id, job, stage, unit, suite, test, ms, outcome, basis, failure, location, stack) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+const DELETE_STEPS: &str = "DELETE FROM CI_TEST_STEP WHERE run_id = ? AND job = ? AND stage = ? AND unit = ? AND suite = ? AND test = ?";
+
+/// SQLite caps bound variables per statement, so a list of run ids goes in chunks.
+const IN_CHUNK: usize = 200;
 
 const DELETE_RUNNING: &str = "DELETE FROM CI_UNIT WHERE run_id = ? AND job = ? AND stage = ? AND outcome = 'running'";
 
@@ -98,8 +103,33 @@ impl UnitsWriter for SqliteCiStore {
     async fn replace_tests(&self, tests: &[CiTest]) -> Result<(), StoreError> {
         let tx = self.db.begin().await.map_err(backend)?;
         for t in tests {
-            let values = [t.run_id.clone().into(), t.job.clone().into(), t.stage.clone().into(), t.unit.clone().into(), t.suite.clone().into(), t.test.clone().into(), t.ms.into(), t.outcome.clone().into(), t.basis.clone().into()];
+            let values = [t.run_id.clone().into(), t.job.clone().into(), t.stage.clone().into(), t.unit.clone().into(), t.suite.clone().into(), t.test.clone().into(), t.ms.into(), t.outcome.clone().into(), t.basis.clone().into(), t.failure.clone().into(), t.location.clone().into(), t.stack.clone().into()];
             tx.execute_raw(Statement::from_sql_and_values(DatabaseBackend::Sqlite, REPLACE_TEST, values)).await.map_err(backend)?;
+        }
+        tx.commit().await.map_err(backend)
+    }
+
+    async fn replace_test_steps(&self, steps: &[CiTestStep]) -> Result<(), StoreError> {
+        let tx = self.db.begin().await.map_err(backend)?;
+        let mut cleared = std::collections::BTreeSet::new();
+        for s in steps {
+            let key = (s.run_id.clone(), s.job.clone(), s.stage.clone(), s.unit.clone(), s.suite.clone(), s.test.clone());
+            if cleared.insert(key.clone()) {
+                let (a, b, c, d, e, f) = key;
+                tx.execute_raw(Statement::from_sql_and_values(DatabaseBackend::Sqlite, DELETE_STEPS, [a.into(), b.into(), c.into(), d.into(), e.into(), f.into()])).await.map_err(backend)?;
+            }
+        }
+        for chunk in steps.chunks(CHUNK) {
+            ci_test_step::Entity::insert_many(chunk.iter().cloned().map(ci_test_step::ActiveModel::from)).on_conflict_do_nothing().exec(&tx).await.map_err(backend)?;
+        }
+        tx.commit().await.map_err(backend)
+    }
+
+    async fn replace_test_totals(&self, totals: &[CiTestTotal]) -> Result<(), StoreError> {
+        let tx = self.db.begin().await.map_err(backend)?;
+        for t in totals {
+            ci_test_total::Entity::delete_by_id((t.run_id.clone(), t.job.clone(), t.stage.clone(), t.unit.clone(), t.suite.clone())).exec(&tx).await.map_err(backend)?;
+            ci_test_total::Entity::insert(ci_test_total::ActiveModel::from(t.clone())).exec(&tx).await.map_err(backend)?;
         }
         tx.commit().await.map_err(backend)
     }
@@ -154,6 +184,31 @@ impl UnitsReader for SqliteCiStore {
             .await
             .map_err(backend)?;
         Ok(rows.into_iter().map(Into::into).collect())
+    }
+
+    async fn tests_of(&self, run_ids: &[String]) -> Result<Vec<CiTest>, StoreError> {
+        let mut out = Vec::new();
+        for chunk in run_ids.chunks(IN_CHUNK) {
+            out.extend(ci_test::Entity::find().filter(ci_test::Column::RunId.is_in(chunk.iter().cloned())).all(&self.db).await.map_err(backend)?.into_iter().map(Into::into));
+        }
+        Ok(out)
+    }
+
+    async fn test_steps_of(&self, run_ids: &[String]) -> Result<Vec<CiTestStep>, StoreError> {
+        let mut out = Vec::new();
+        for chunk in run_ids.chunks(IN_CHUNK) {
+            let rows = ci_test_step::Entity::find().filter(ci_test_step::Column::RunId.is_in(chunk.iter().cloned())).order_by_asc(ci_test_step::Column::Idx).all(&self.db).await.map_err(backend)?;
+            out.extend(rows.into_iter().map(Into::into));
+        }
+        Ok(out)
+    }
+
+    async fn test_totals_of(&self, run_ids: &[String]) -> Result<Vec<CiTestTotal>, StoreError> {
+        let mut out = Vec::new();
+        for chunk in run_ids.chunks(IN_CHUNK) {
+            out.extend(ci_test_total::Entity::find().filter(ci_test_total::Column::RunId.is_in(chunk.iter().cloned())).all(&self.db).await.map_err(backend)?.into_iter().map(Into::into));
+        }
+        Ok(out)
     }
 
     async fn concurrency(&self) -> Result<Vec<CiConcurrency>, StoreError> {
@@ -230,7 +285,43 @@ mod tests {
     }
 
     fn test(name: &str, ms: i64, outcome: &str) -> CiTest {
-        CiTest { run_id: "7".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: name.into(), ms, outcome: outcome.into(), basis: "serial".into() }
+        CiTest { run_id: "7".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: name.into(), ms, outcome: outcome.into(), basis: "serial".into(), failure: None, location: None, stack: None }
+    }
+
+    fn step(test: &str, idx: i64, name: &str) -> CiTestStep {
+        CiTestStep { run_id: "7".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: test.into(), idx, name: name.into(), t0_ms: idx * 100, ms: 100, outcome: "ok".into() }
+    }
+
+    #[tokio::test]
+    async fn given_a_failed_test_with_its_failure_when_read_back_then_the_message_location_and_stack_are_kept() {
+        let store = store().await;
+        let failed = CiTest { failure: Some("expected 1 to be 2".into()), location: Some("src/a.test.ts:12".into()), stack: Some("at a (src/a.test.ts:12:5)".into()), ..test("t1", 900, "failed") };
+
+        store.replace_tests(std::slice::from_ref(&failed)).await.unwrap();
+
+        assert_eq!(store.tests_of(&["7".into()]).await.unwrap(), [failed]);
+    }
+
+    #[tokio::test]
+    async fn given_stored_steps_when_a_test_is_recorded_again_then_its_steps_are_the_new_ones_and_another_tests_stay() {
+        let store = store().await;
+        store.replace_test_steps(&[step("t1", 0, "open"), step("t1", 1, "type"), step("t2", 0, "open")]).await.unwrap();
+
+        store.replace_test_steps(&[step("t1", 0, "reopen")]).await.unwrap();
+
+        let steps = store.test_steps_of(&["7".into()]).await.unwrap();
+        assert_eq!(steps.iter().map(|s| (s.test.as_str(), s.name.as_str())).collect::<Vec<_>>(), [("t1", "reopen"), ("t2", "open")]);
+    }
+
+    #[tokio::test]
+    async fn given_a_suite_count_when_a_second_call_counts_it_again_then_one_row_holds_the_newer_count() {
+        let store = store().await;
+        let total = |passed: i64| CiTestTotal { run_id: "7".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), passed, failed: 1, skipped: 0, ms: Some(500) };
+        store.replace_test_totals(&[total(3)]).await.unwrap();
+
+        store.replace_test_totals(&[total(4)]).await.unwrap();
+
+        assert_eq!(store.test_totals_of(&["7".into(), "8".into()]).await.unwrap(), [total(4)]);
     }
 
     #[tokio::test]

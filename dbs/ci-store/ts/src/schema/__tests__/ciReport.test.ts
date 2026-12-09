@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import * as schemas from '../../index';
-import { realCiReportBreakdown, realCiReportDocument } from '../../testing/index';
+import { realCiReportBreakdown, realCiReportDocument, realCiReportTests } from '../../testing/index';
 
 describe('the ci-store report document printed over the real ledger', () => {
   it('given the real document, when it is parsed as an envelope, then it passes and no field is dropped', () => {
@@ -79,5 +79,21 @@ describe('the ci-store report document printed over the real ledger', () => {
     const { uncovered: _u, longStepS: _l, ...older } = realCiReportBreakdown as Record<string, unknown>;
 
     expect(() => schemas.ciReportEnvelopeSchema.parse(older)).not.toThrow();
+  });
+
+  it('given the real document with tests, when the flow kind is read, then each run counts its tests and names the CI job and step of each unit', () => {
+    const doc = schemas.ciReportEnvelopeSchema.parse(realCiReportTests);
+    const flow = doc.tests!.kinds.find((k) => k.kind === 'flow')!;
+
+    expect(doc).toEqual(realCiReportTests);
+    for (const run of flow.runs) {
+      expect(run.passed + run.failed).toBe(run.jobs.reduce((n, j) => n + j.passed + j.failed, 0));
+      expect(run.places.every((p) => p.job.length > 0)).toBe(true);
+    }
+    for (const t of flow.tests) {
+      expect(t.ms.length).toBe(flow.runs.length);
+      expect(t.outcomes.length).toBe(flow.runs.length);
+      expect(t.key).toBe(`${t.unit} / ${t.suite} / ${t.test}`);
+    }
   });
 });

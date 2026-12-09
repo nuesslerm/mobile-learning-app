@@ -18,6 +18,9 @@ pub struct Model {
     pub ms: i64,
     pub outcome: String,
     pub basis: String,
+    pub failure: Option<String>,
+    pub location: Option<String>,
+    pub stack: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
