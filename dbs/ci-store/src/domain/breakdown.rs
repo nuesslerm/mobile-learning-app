@@ -46,7 +46,7 @@ fn base(job: &str) -> &str {
 
 /// The jobs a unit row may belong to: the one it names exactly (rows written with `WF_CI_JOB_NAME`), else every job whose name without its shard
 /// suffix is the row's job or stage.
-fn jobs_of<'a>(jobs: &'a [CiReportJob], unit: &CiUnit) -> Vec<usize> {
+fn jobs_of(jobs: &[CiReportJob], unit: &CiUnit) -> Vec<usize> {
     let exact: Vec<usize> = jobs.iter().enumerate().filter(|(_, j)| j.job == unit.job).map(|(i, _)| i).collect();
     if !exact.is_empty() {
         return exact;
