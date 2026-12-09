@@ -13,19 +13,21 @@ function drawerAbove(start: Nav | undefined): Nav | undefined {
   return undefined;
 }
 
-function stackIndex(start: Nav | undefined): number {
+/** A screen is a root only when every stack between it and the drawer sits at its first screen: a push can open a fresh nested stack at index 0. */
+function everyStackAtRoot(start: Nav | undefined): boolean {
   for (let nav = start; nav; nav = nav.getParent?.()) {
     const state = nav.getState?.();
-    if (state?.type === 'stack') return state.index ?? 0;
+    if (state?.type === 'drawer') return true;
+    if (state?.type === 'stack' && (state.index ?? 0) > 0) return false;
   }
-  return 0;
+  return true;
 }
 
 /** The function that opens the drawer for a root screen under it, and nothing on a pushed screen or outside a drawer. */
 export function useDrawerOpener(): (() => void) | undefined {
   const navigation = useNavigation() as unknown as Nav;
   const drawer = drawerAbove(navigation);
-  const root = drawer !== undefined && stackIndex(navigation) === 0;
+  const root = drawer !== undefined && everyStackAtRoot(navigation);
   return useMemo(() => (root ? () => drawer.dispatch({ type: 'OPEN_DRAWER' }) : undefined), [root, drawer]);
 }
 
@@ -33,7 +35,7 @@ export function useDrawerOpener(): (() => void) | undefined {
 export function useLeadingControl<P extends Pick<ScreenHeaderProps, 'onBack' | 'leading'>>(props: P): P {
   const navigation = useNavigation() as unknown as Nav;
   const drawer = drawerAbove(navigation);
-  const root = drawer !== undefined && stackIndex(navigation) === 0;
+  const root = drawer !== undefined && everyStackAtRoot(navigation);
   const open = useCallback(() => drawer?.dispatch({ type: 'OPEN_DRAWER' }), [drawer]);
   return useMemo(() => (root ? { ...props, leading: 'drawer' as const, onBack: open } : props), [root, props, open]);
 }

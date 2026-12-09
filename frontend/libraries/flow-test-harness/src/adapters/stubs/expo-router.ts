@@ -50,7 +50,9 @@ const ScreenSlot = (p: { children?: ReactNode }) => {
 // A screen inside the expo-router/drawer stub has the drawer as its navigation parent; drawer actions bubble up to it.
 const useNavigation = (): Navigation => {
   const drawer = useContext(drawerNavigationContext);
-  return { setOptions() {}, addListener: () => () => {}, getParent: () => drawer, getState: () => ({ type: 'stack', index: state().stackDepth ?? 0 }), dispatch: (action: { type: string }) => drawer?.dispatch(action) };
+  const outer = state().outerStackDepth;
+  const parent = outer === undefined ? drawer : { getParent: () => drawer, getState: () => ({ type: 'stack', index: outer }), dispatch: (action: { type: string }) => drawer?.dispatch(action) };
+  return { setOptions() {}, addListener: () => () => {}, getParent: () => parent, getState: () => ({ type: 'stack', index: state().stackDepth ?? 0 }), dispatch: (action: { type: string }) => drawer?.dispatch(action) };
 };
 
 // Opt-in (setStackHeadersRendered): the navigator's bar has no DOM, and turning it on for every test would move the editor-route goldens.

@@ -20,6 +20,8 @@ export interface FlowRouterState {
   theme?: NavigationThemeValue;
   screen?: ComponentType;
   stackDepth?: number;
+  /** The index of a stack between the screen's own stack and the drawer, as when a push opened a fresh nested navigator. */
+  outerStackDepth?: number;
 }
 
 /** What a screen inside the drawer stub sees as its navigation parent: drawer actions bubble up to it. */
