@@ -18,9 +18,9 @@ export function RunTiles({ runs }: { runs: readonly CiReportRun[] }) {
   const tiles = historyTiles(runs);
   return (
     <Row gap="sm" wrap testID="CiTiles">
-      <Tile label="Runs" value={String(tiles.runs)} testID="CiTiles-runs" />
-      <Tile label="Average" value={tiles.averageWallS === null ? '-' : formatDuration(tiles.averageWallS)} testID="CiTiles-average" />
-      <Tile label="Failed" value={String(tiles.failed)} testID="CiTiles-failed" />
+      <Tile label="Runs" value={String(tiles.runs)} testID="CiTiles-runs" minWidth={72} />
+      <Tile label="Average" value={tiles.averageWallS === null ? '-' : formatDuration(tiles.averageWallS)} testID="CiTiles-average" grow={2} />
+      <Tile label="Failed" value={String(tiles.failed)} testID="CiTiles-failed" minWidth={72} />
     </Row>
   );
 }
