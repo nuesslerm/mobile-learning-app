@@ -64,7 +64,7 @@ The violations that exist today are recorded in `clis/pipeline/data/library-vers
 
 ## Shrinking the list
 
-Register and release the `agent-api-*` and `exec-*` crates (or fold a crate into its only consumer's workspace), set the 21 TypeScript libraries to `private: true` and `0.0.0`, then delete their entries. The `mimic-script-host` gap is permanent: the entry goes when the crate is retired.
+Register and release the `agent-api-*` and `exec-*` crates (or fold a crate into its only consumer's workspace), the TypeScript libraries are already private at `0.0.0` (issue #127 D6), so only the Rust entries remain. The `mimic-script-host` gap is permanent: the entry goes when the crate is retired.
 
 ## Hook launcher
 
