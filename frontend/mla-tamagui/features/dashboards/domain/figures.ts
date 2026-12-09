@@ -35,7 +35,7 @@ export function spreadOf(values: readonly number[]): number | null {
   const q3 = quantile(values, 0.75);
   const mid = quantile(values, 0.5);
   if (q1 === null || q3 === null || mid === null || mid === 0 || values.length < 3) return null;
-  return ((q3 - q1) / mid) * 100;
+  return ((q3 - q1) / Math.abs(mid)) * 100;
 }
 
 /** A change inside the spread is noise: it stays neutral. No prior period, no chip. */

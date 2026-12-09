@@ -13,7 +13,7 @@ export interface ChartInk {
   Text: ComponentType<TextProps>;
 }
 
-const AXIS_W = 44;
+const AXIS_W = 56;
 const DOTS_UP_TO = 16;
 const DOT = 6;
 
@@ -84,7 +84,7 @@ function Axis({ scale, format, ink }: { scale: AxisScale; format: (v: number) =>
   return (
     <View style={{ width: AXIS_W }} pointerEvents="none">
       {scale.ticks.map((t) => (
-        <ink.Text key={t} numberOfLines={1} style={[type.small, { position: 'absolute', right: 0, bottom: `${heightPct(t, scale)}%`, marginBottom: -7, textAlign: 'right' }]}>{format(t)}</ink.Text>
+        <ink.Text key={t} numberOfLines={1} style={[type.small, { position: 'absolute', left: 6, right: 0, bottom: `${heightPct(t, scale)}%`, marginBottom: -7, textAlign: 'right' }]}>{format(t)}</ink.Text>
       ))}
     </View>
   );
