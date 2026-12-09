@@ -60,10 +60,24 @@ jobs:
           wf perf report --trend 60 --out frontend/ci-dashboard/dist/perf/report.json --json > /dev/null
           jq -e '.ok and .schema == 1' frontend/ci-dashboard/dist/perf/report.json
       - name: Export the CI report
+        id: ci_report
         continue-on-error: true
         run: |
-          wf ci db report --out frontend/ci-dashboard/dist/ci/report.json > /dev/null
+          wf ci db report --out frontend/ci-dashboard/dist/ci/report.json --baseline clis/pipeline/data/ci-uncovered-steps.json > "$RUNNER_TEMP/ci-report-summary.json" || true
+          cat "$RUNNER_TEMP/ci-report-summary.json"
           jq -e '.ok and .schema == 2 and (.runs | length > 0) and (.stepAggregates | length > 0)' frontend/ci-dashboard/dist/ci/report.json
+      # coverage only grows: a long step (p50 >= 2 min) without a breakdown that the baseline does not list fails the build; an unreachable ledger does not
+      - name: Every long step has a breakdown
+        if: ${{ !cancelled() }}
+        run: |
+          f="$RUNNER_TEMP/ci-report-summary.json"
+          [ -s "$f" ] || exit 0
+          if ! jq -e '(.newUncovered // []) | length == 0' "$f" > /dev/null; then
+            jq -r '.newUncovered[] | "::error title=Long step without a breakdown::\(.)"' "$f"
+            jq -r '.next' "$f"
+            exit 1
+          fi
+          jq -r '(.staleBaseline // [])[] | "::notice title=Baseline entry now covered::\(.) (remove it from clis/pipeline/data/ci-uncovered-steps.json)"' "$f"
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         id: azure
         continue-on-error: true

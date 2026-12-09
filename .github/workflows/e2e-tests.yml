@@ -114,6 +114,8 @@ jobs:
       group: e2e-tests-${{ inputs.platform }}-${{ inputs.shard }}-${{ inputs.sample }}-${{ github.sha }}
       cancel-in-progress: false
     env:
+      # the job's display name: its unit rows (CI_UNIT) join this shard's step in the CI report
+      WF_CI_JOB_NAME: ${{ inputs.platform }}-e2e-tests${{ inputs.sample > 1 && format(' sample {0}', inputs.sample) || '' }}${{ inputs.shards > 1 && format(' ({0}/{1})', inputs.shard, inputs.shards) || '' }}
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
       # CACHE_BACKENDS retains the switch for Metro and model downloads.
       CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}

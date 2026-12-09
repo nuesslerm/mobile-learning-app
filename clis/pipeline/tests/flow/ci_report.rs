@@ -99,3 +99,47 @@ fn given_an_unknown_argument_when_reported_then_it_fails_and_names_the_usage() {
     assert_eq!(printed.exit_code, 1);
     assert_eq!(last_json(&printed)["ok"], json!(false));
 }
+
+fn long_step_ledger(dir: &std::path::Path) -> String {
+    let work = ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let conn = work.connect().unwrap();
+    ci_db::ensure_ledger(&conn).unwrap();
+    for run in ["1", "2"] {
+        ci_db::record_run_profile_at(&work.path, &ci_db::RunProfile { run: run.into(), workflow: "core".into(), wall_s: 300.0, runner_s: 300.0, peak_jobs: 1, avg_jobs: 1.0, queue_s_total: 0.0, queue_s_max: 0.0, jobs: 1, critical_path_job: "build".into(), critical_path_s: 300.0, parallel_efficiency: 1.0 }).unwrap();
+    }
+    ci_db::record_jobs_at(&work.path, &[job("1", "build", 100, 300, "success"), job("2", "build", 200, 300, "success")]).unwrap();
+    ci_db::record_steps_at(&work.path, &[step("1", "build", 1, "Compile", 150), step("2", "build", 1, "Compile", 170), step("2", "build", 2, "Lint", 20)]).unwrap();
+    drop(conn);
+    let sealed = dir.join("ledger.sealed");
+    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    sealed.display().to_string()
+}
+
+#[test]
+fn given_a_long_step_without_a_breakdown_that_the_baseline_does_not_list_when_reported_then_it_fails_naming_the_step_and_still_writes_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let sealed = long_step_ledger(dir.path());
+    let (out, baseline) = (dir.path().join("report.json"), dir.path().join("baseline.json"));
+    std::fs::write(&baseline, "[]").unwrap();
+
+    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed, "--out", &out.display().to_string(), "--baseline", &baseline.display().to_string()]);
+
+    assert_eq!(printed.exit_code, 1, "{}{}", printed.stdout, printed.stderr);
+    assert_eq!(last_json(&printed)["newUncovered"], json!(["build / Compile"]));
+    let doc: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    assert_eq!((doc["uncovered"].clone(), doc["longStepS"].clone()), (json!(["build / Compile"]), json!(120.0)));
+}
+
+#[test]
+fn given_a_baseline_that_lists_the_uncovered_step_and_one_now_covered_when_reported_then_it_passes_and_names_the_stale_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let sealed = long_step_ledger(dir.path());
+    let (out, baseline) = (dir.path().join("report.json"), dir.path().join("baseline.json"));
+    std::fs::write(&baseline, r#"["build / Compile", "ios / Run learner journeys"]"#).unwrap();
+
+    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed, "--out", &out.display().to_string(), "--baseline", &baseline.display().to_string()]);
+
+    assert_eq!(printed.exit_code, 0, "{}{}", printed.stdout, printed.stderr);
+    let summary = last_json(&printed);
+    assert_eq!((summary["uncovered"].clone(), summary["newUncovered"].clone(), summary["staleBaseline"].clone()), (json!(["build / Compile"]), json!([]), json!(["ios / Run learner journeys"])));
+}

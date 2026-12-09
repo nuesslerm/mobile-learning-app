@@ -35,6 +35,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 90
     env:
+      # the job's display name: the case rows `wf test run` writes (CI_UNIT) join the Run learner journeys step in the CI report
+      WF_CI_JOB_NAME: iOS simulator sample ${{ inputs.sample }}
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
       WF_NATIVE_RUNTIME: xcode-27-iphone17-ios27.0-expo58.0.7-${{ inputs.driver == 'appium' && 'appium-wda16.17.5-preinstalled' || 'idb' }}
       WF_IOS_DRIVER: ${{ inputs.driver }}
@@ -269,3 +271,12 @@ jobs:
             ${{ runner.temp }}/e2e-runs/**/run.log
             ${{ runner.temp }}/e2e-runs/**/rec/wait-timeout-*.hierarchy.json
           retention-days: 10
+      # the case rows `wf test run` kept for the CI database; the report job merges every ci-db-* artifact
+      - name: Upload the job's CI database rows
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-db-ios-e2e-tests-sample-${{ inputs.sample }}
+          path: ${{ runner.temp }}/wf-ci-db/rows.sqlite
+          retention-days: 1
+          if-no-files-found: ignore

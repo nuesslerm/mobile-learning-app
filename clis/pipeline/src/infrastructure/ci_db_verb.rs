@@ -196,6 +196,12 @@ fn dashboard(work: Working) -> Result<Value, String> {
     }))
 }
 
+/// The long steps known to have no breakdown: a JSON array of `job / step` keys.
+fn read_baseline(path: &str) -> Result<Vec<String>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read the baseline {path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("the baseline {path} is not a JSON array of step keys: {e}"))
+}
+
 /// The static document the Pages job publishes next to `perf/report.json`: `ok` first, then the report; the file is replaced atomically.
 fn report(work: &Working, out: Option<&str>) -> Result<Value, String> {
     let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
@@ -300,12 +306,23 @@ pub fn run(args: &[String]) -> Option<i32> {
                 Ok(v) => v,
                 Err(e) => return Some(fail(e, "wf ci db report --out <file>")),
             };
+            let baseline = match take(&mut rest, "--baseline").and_then(|b| b.map(|path| read_baseline(&path)).transpose()) {
+                Ok(v) => v,
+                Err(e) => return Some(fail(e, "wf ci db report --out <file> --baseline clis/pipeline/data/ci-uncovered-steps.json")),
+            };
             if !rest.is_empty() {
-                return Some(fail("report takes no argument but --out and --sealed-file", "wf ci db report --out <file>"));
+                return Some(fail("report takes no argument but --out, --baseline and --sealed-file", "wf ci db report --out <file>"));
             }
             match working(&sealed_file).and_then(|work| report(&work, out.as_deref())) {
                 Ok(document) => {
-                    println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len) }) } else { document });
+                    let uncovered: Vec<String> = document["uncovered"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(str::to_string)).collect();
+                    let new: Vec<&String> = baseline.as_ref().map(|known| uncovered.iter().filter(|k| !known.contains(*k)).collect()).unwrap_or_default();
+                    let stale: Vec<&String> = baseline.iter().flatten().filter(|k| !uncovered.contains(*k)).collect();
+                    if !new.is_empty() {
+                        println!("{}", json!({ "ok": false, "out": out, "error": format!("{} long step(s) have no breakdown and are not in the baseline", new.len()), "newUncovered": new, "next": "record units for the step (CI_UNIT, joined by WF_CI_JOB_NAME and the step's time window), or add its key to the baseline with a reason in the commit" }));
+                        return Some(1);
+                    }
+                    println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len), "uncovered": uncovered, "newUncovered": new, "staleBaseline": stale }) } else { document });
                     0
                 }
                 Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),

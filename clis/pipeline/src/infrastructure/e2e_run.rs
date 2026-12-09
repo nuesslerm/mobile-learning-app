@@ -377,7 +377,11 @@ pub fn run(rest: &[String]) -> i32 {
             }
         }
         section_start.get_or_insert_with(Instant::now);
+        let started_ms = wf_kit::time::now_ms() as i64;
         let r = run_unit(u, &sha, &root, serial.as_deref(), &flags, target.as_ref());
+        if u.platform == "ios" {
+            crate::infrastructure::ci_units::ios_case(&slug(u), started_ms, wf_kit::time::now_ms() as i64, r["verdict"].as_str().unwrap_or_default());
+        }
         println!("{}", json!({ "unit": slug(u), "verdict": r["verdict"], "durationS": r["durationS"], "bundle": r["bundle"], "note": r["note"] }));
         // a unit that did not pass may leave the app broken: the next one starts it cold again
         warm.ok &= r["verdict"] == "pass";
