@@ -21,6 +21,8 @@ mod ci_cache_misses;
 mod ci_comment;
 #[path = "flow/ci_dashboard_traces.rs"]
 mod ci_dashboard_traces;
+#[path = "flow/ci_report.rs"]
+mod ci_report;
 #[path = "flow/ci_timings.rs"]
 mod ci_timings;
 #[path = "flow/ci_tests.rs"]

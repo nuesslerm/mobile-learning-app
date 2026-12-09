@@ -852,9 +852,9 @@ checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
 
 [[package]]
 name = "ci-store"
-version = "0.1.1"
+version = "0.1.2"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "3046385903bbf7ee10159f9f343397f639865bced48874c049b06abebfc55ce2"
+checksum = "4e8d887b8623dba5e8281a2095873c8737f614d544397387fe6be3a2a14f5c67"
 dependencies = [
  "async-trait",
  "sea-orm",

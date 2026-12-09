@@ -196,6 +196,27 @@ fn dashboard(work: Working) -> Result<Value, String> {
     }))
 }
 
+/// The static document the Pages job publishes next to `perf/report.json`: `ok` first, then the report; the file is replaced atomically.
+fn report(work: &Working, out: Option<&str>) -> Result<Value, String> {
+    let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let document = ci_db::report_at(&work.path, generated_at, "ci/ci.sqlite.sealed")?;
+    let mut value = json!({ "ok": true });
+    if let (Some(into), Value::Object(fields)) = (value.as_object_mut(), serde_json::to_value(&document).map_err(|e| e.to_string())?) {
+        into.extend(fields);
+    }
+    if let Some(out) = out {
+        let path = std::path::Path::new(out);
+        let io = |p: &std::path::Path, e: std::io::Error| format!("cannot write {}: {e}", p.display());
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, value.to_string()).map_err(|e| io(&tmp, e))?;
+        std::fs::rename(&tmp, path).map_err(|e| io(path, e))?;
+    }
+    Ok(value)
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     let mut rest = rest.to_vec();
@@ -269,6 +290,22 @@ pub fn run(args: &[String]) -> Option<i32> {
             match working(&sealed_file).and_then(dashboard) {
                 Ok(snapshot) => {
                     println!("{snapshot}");
+                    0
+                }
+                Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+            }
+        }
+        "report" => {
+            let out = match take(&mut rest, "--out") {
+                Ok(v) => v,
+                Err(e) => return Some(fail(e, "wf ci db report --out <file>")),
+            };
+            if !rest.is_empty() {
+                return Some(fail("report takes no argument but --out and --sealed-file", "wf ci db report --out <file>"));
+            }
+            match working(&sealed_file).and_then(|work| report(&work, out.as_deref())) {
+                Ok(document) => {
+                    println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len) }) } else { document });
                     0
                 }
                 Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
