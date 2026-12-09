@@ -6,6 +6,7 @@ import type {
   PlansResponse,
   RunReport,
 } from './reportingSchema';
+import type { CiReportDocument } from '@db/ci-store';
 import type { PerfReportDocument } from '@db/perf-store';
 
 export type ReportingResult<T> =
@@ -37,7 +38,12 @@ export interface PerfGateway {
   getPerfReport(): Promise<ReportingResult<PerfReportDocument>>;
 }
 
+export interface CiGateway {
+  getCiReport(): Promise<ReportingResult<CiReportDocument>>;
+}
+
 export type DashboardsPorts = {
   reportingGateway: ReportingGateway;
   perfGateway: PerfGateway;
+  ciGateway: CiGateway;
 };

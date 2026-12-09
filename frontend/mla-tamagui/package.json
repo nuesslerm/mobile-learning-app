@@ -51,6 +51,7 @@
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
+    "@db/ci-store": "workspace:*",
     "@db/perf-store": "workspace:*",
     "@expo/ui": "~58.0.29",
     "@feature/coding-agent": "workspace:*",

@@ -1,8 +1,8 @@
 import { profiledRoute } from '@lib/app-platform';
-import { PerfDashboardScreen } from '../ui/PerfDashboardScreen';
+import { DashboardsTabsScreen } from '../ui/DashboardsTabsScreen';
 
 function PerfDashboardRoute() {
-  return <PerfDashboardScreen />;
+  return <DashboardsTabsScreen initialTab="perf" />;
 }
 
 export default profiledRoute('dashboards/perf', PerfDashboardRoute);
