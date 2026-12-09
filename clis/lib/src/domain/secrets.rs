@@ -66,10 +66,8 @@ fn named_literal(line: &str) -> bool {
         let literal = &line[open + 1..open + 1 + len];
         let head = line[..open].trim_end();
         let assigned = head.ends_with(['=', ':', '>']);
-        // only the name the literal is assigned to: a JSON line can say `tokenUsage` long before an id
-        let key = head.trim_end_matches(['=', ':', '>']).trim_end();
-        let start = key.char_indices().rev().find(|(_, c)| !(c.is_ascii_alphanumeric() || "_-.\"'".contains(*c))).map_or(0, |(at, c)| at + c.len_utf8());
-        let before = key[start..].to_lowercase();
+        // only the entry the literal is assigned in: a JSON line can say `tokenUsage` long before an id
+        let before = head[head.rfind([',', '{', '[', '(', ';']).map_or(0, |at| at + 1)..].to_lowercase();
         let lower = literal.to_lowercase();
         assigned
             && NAMES.iter().any(|n| before.contains(n))
@@ -108,6 +106,7 @@ mod tests {
             ("https://objectstorage.eu-frankfurt-1.oraclecloud.com/p/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH/n/ns/b/bucket/o/x", "a pre-authenticated or signed link"),
             ("https://h/x?X-Amz-Signature=0123456789abcdef0123456789abcdef", "a pre-authenticated or signed link"),
             ("let api_token = \"abc123def456ghi789\";", "a secret-named value assigned a literal"),
+            ("pub const API_TOKEN: &str = \"abc123def456ghi789jkl\";", "a secret-named value assigned a literal"),
             ("\"password\": \"Zk3j9xQ2m7Lp0vWb\"", "a secret-named value assigned a literal"),
         ];
         for (text, what) in cases {
