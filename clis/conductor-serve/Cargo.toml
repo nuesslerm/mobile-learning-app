@@ -17,7 +17,7 @@ test = false
 [package.metadata.arch]
 type = "rust-cli"
 [package.metadata.integration]
-uses = ["rca-service", "rca-exec", "exec-testkit"]
+uses = ["rca-service", "rca-exec"]
 sources = ["src/**", "tests/integration.rs"]
 
 [dependencies]

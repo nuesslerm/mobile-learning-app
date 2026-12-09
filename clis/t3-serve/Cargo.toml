@@ -24,12 +24,12 @@ test = false
 uses = ["mimic-core"]
 inputs = ["cassettes/**", "../../docs/plans/rca-parity/coverage/t3-methods.json", "../../libraries/agent-api/agent-api-service/tests/fixtures/**", "../../libraries/agent-api/agent-api-workspace/tests/fixtures/**", "../../libraries/agent-api/agent-api-agent/tests/fixtures/**", "../../libraries/agent-api/agent-api-terminal/tests/fixtures/**", "../../libraries/agent-api/agent-api-git/tests/fixtures/**", "../../libraries/agent-api/agent-api-accounts/tests/fixtures/**", "../../libraries/agent-api/agent-api-hosted/tests/fixtures/**", "../../libraries/agent-api/agent-api-schedules/tests/fixtures/**", "../../libraries/agent-api/agent-api-attachments/tests/fixtures/**", "../../libraries/agent-api/agent-api-preview/tests/fixtures/**", "../../libraries/agent-api/agent-api-catalog/tests/fixtures/**"]
 
-# The integration chain (tests/integration.rs) runs the built binaries t3-serve, rca-service and rca-exec against each other, and the scripted CLI
-# that exec-testkit builds from its own workspace: a change to any of the last three reruns it (`uses`, with their workspaces' manifests and
+# The integration chain (tests/integration.rs) runs the built binaries t3-serve, rca-service and rca-exec against each other, with the scripted CLI
+# of exec-testkit (a registry version) hosted by the test binary: a change to either of the last two reruns it (`uses`, with their workspaces' manifests and
 # lockfile slices), and so does a change to the methods list it names its rows from and to the cassettes its replay reads. The flow task reads
 # neither the crates it uses nor these files.
 [package.metadata.integration]
-uses = ["rca-service", "rca-exec", "exec-testkit", "wf-mimic", "mimic-core"]
+uses = ["rca-service", "rca-exec", "wf-mimic", "mimic-core"]
 # the crate files the chain reads: the binary's sources, its own tests and the client they share with the flow tests; a flow test, the Dockerfile and the compose file are not
 sources = ["src/**", "tests/integration.rs", "tests/integration/**", "tests/flow/support/**"]
 inputs = ["cassettes/**", "../../tooling/t3-conformance/t3-pin.json", "../../docs/plans/rca-parity/coverage/t3-methods.json", "../../docs/plans/orca-mobile-interface/reference/t3/native-open-chat/**"]

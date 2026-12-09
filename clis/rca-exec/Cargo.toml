@@ -6,11 +6,10 @@ publish = false
 description = "`rca-exec` (`wf exec`): the executor that runs at a workspace, connects out to the rca service and performs every action a model takes there"
 
 # The tests are one flow binary (tests/flow.rs): the real adapters on temp directories, real processes and sockets, an in-test WebSocket server as rca.
-# The flow replays the recorded exchanges of the contract crates, so they are its inputs. The hosted tests put the replay double of `gh` and `glab`
-# that exec-testkit builds from its own workspace on the executor's PATH (`uses`). Each crate's directory is named: a wildcard over
+# The flow replays the recorded exchanges of the contract crates, so they are its inputs. The hosted tests put exec-testkit's replay double of `gh` and `glab`
+# (its registry version, hosted by the test binary) on the executor's PATH. Each crate's directory is named: a wildcard over
 # the crates would leave them out of the hash, because Nx drops the crate projects from a glob that spans them.
 [package.metadata.flow]
-uses = ["exec-testkit"]
 inputs = ["../../libraries/agent-api/exec-fs/tests/fixtures/**", "../../libraries/agent-api/exec-proc/tests/fixtures/**", "../../libraries/agent-api/exec-git/tests/fixtures/**", "../../libraries/agent-api/exec-pty/tests/fixtures/**", "../../libraries/agent-api/exec-hosted/tests/cassettes/**", "../../libraries/agent-api/exec-preview/tests/fixtures/**", "../../libraries/agent-api/exec-browser/tests/fixtures/**"]
 
 # The domain's unit tests (`src/domain.rs`) run as `cargo test --lib`.
@@ -51,7 +50,7 @@ exec-browser = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-pty = { version = "0.1", registry = "mla", features = ["testing"] }
 tempfile = "3"
 serde = "1"
-exec-testkit = { path = "../../libraries/agent-api/exec-testkit" }
+exec-testkit = { version = "0.1", registry = "mla" }
 
 [package.metadata.arch]
 type = "rust-cli"

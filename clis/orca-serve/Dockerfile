@@ -21,10 +21,7 @@ FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
 COPY clis/orca-serve ./clis/orca-serve
-# The wire contracts (agent-api, exec) are registry dependencies, not copied; the test kit is the one path crate left under libraries/agent-api.
-# The test kit is a dev-dependency cargo resolves but the build never compiles: its manifest and an empty library are all it needs here.
-COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
-RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
+# The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
 WORKDIR /src/clis
 RUN sed -i 's|^members = .*|members = ["wf-kit", "orca-serve", "orca-serve/crypto", "orca-serve/core", "orca-serve/map-settings", "orca-serve/map-mobile", "orca-serve/map-workspace", "orca-serve/map-agent", "orca-serve/map-terminal", "orca-serve/map-git", "orca-serve/map-accounts", "orca-serve/map-state", "orca-serve/map-hosted", "orca-serve/map-schedules", "orca-serve/map-browser"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.

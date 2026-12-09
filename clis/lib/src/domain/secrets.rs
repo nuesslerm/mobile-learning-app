@@ -64,8 +64,12 @@ fn named_literal(line: &str) -> bool {
     line.match_indices('"').any(|(open, _)| {
         let Some(len) = line[open + 1..].find('"') else { return false };
         let literal = &line[open + 1..open + 1 + len];
-        let before = line[..open].to_lowercase();
-        let assigned = line[..open].trim_end().ends_with(['=', ':', '>']);
+        let head = line[..open].trim_end();
+        let assigned = head.ends_with(['=', ':', '>']);
+        // only the name the literal is assigned to: a JSON line can say `tokenUsage` long before an id
+        let key = head.trim_end_matches(['=', ':', '>']).trim_end();
+        let start = key.char_indices().rev().find(|(_, c)| !(c.is_ascii_alphanumeric() || "_-.\"'".contains(*c))).map_or(0, |(at, c)| at + c.len_utf8());
+        let before = key[start..].to_lowercase();
         let lower = literal.to_lowercase();
         assigned
             && NAMES.iter().any(|n| before.contains(n))
@@ -113,7 +117,7 @@ mod tests {
 
     #[test]
     fn given_ordinary_source_when_scanned_then_nothing_is_found() {
-        for text in ["fn main() { println!(\"hello\"); }", "let ghp = 1; // ghp_ short", "AKIA short", "eyJ not a token", "task-run", "ask-me-anything-about-it-now-please-ok", "let token = \"test-token-not-a-secret\";", "let token = \"short\";", "let name = \"abc123def456ghi789jkl\";", "Bearer {token}", "Bearer token", "\"envVar\": \"SECRET_ENV_VARIABLE_NAME\""] {
+        for text in ["fn main() { println!(\"hello\"); }", "let ghp = 1; // ghp_ short", "AKIA short", "eyJ not a token", "task-run", "ask-me-anything-about-it-now-please-ok", "let token = \"test-token-not-a-secret\";", "let token = \"short\";", "let name = \"abc123def456ghi789jkl\";", "Bearer {token}", "Bearer token", "\"envVar\": \"SECRET_ENV_VARIABLE_NAME\"", "{\"tokenUsage\":{\"total\":1},\"turnId\":\"01a10004-0b1b-78f0-a41c-b253bded078e\"}"] {
             assert_eq!(find(text), None, "{text}");
         }
     }

@@ -134,9 +134,9 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the agent API client, released to the registry, so with no release it is in no image", "libraries/agent-api/agent-api-client/src/infrastructure/client.rs", vec![], false),
         ("the wire crate's integration test, which runs the wf-mimic binary and is no image's input", "libraries/agent-api/agent-api-proto/tests/integration.rs", vec![], false),
         ("the wire crate's example, the driver that test replays", "libraries/agent-api/agent-api-proto/examples/mimic_driver.rs", vec![], false),
-        ("the test kit's code, which the agent service resolves as a dev-dependency and never builds", "libraries/agent-api/exec-testkit/src/testing/cli.rs", vec![], false),
+        ("the test kit's code, released to the registry, so with no release it is in no image", "libraries/agent-api/exec-testkit/src/testing/cli.rs", vec![], false),
         ("the test kit's recordings", "libraries/agent-api/exec-testkit/cassettes/exec-recordings/interactions.jsonl", vec![], false),
-        ("the test kit's manifest, which the images (rca-exec's too) copy to resolve the dev-dependency", "libraries/agent-api/exec-testkit/Cargo.toml", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map", "rca-exec"], false),
+        ("the test kit's manifest, a dev-dependency the images take from the registry, so no image rebuilds", "libraries/agent-api/exec-testkit/Cargo.toml", vec![], false),
         // the shared libraries are registry dependencies: an edit with no released version is in no image, only a service's lockfile moves it
         ("a library the agent service and the desktop's listener take from the registry", "libraries/rca-core/src/file_store.rs", vec![], false),
         ("a service's crate", "backend/reporting-service/service/src/main.rs", vec!["reporting-service"], false),

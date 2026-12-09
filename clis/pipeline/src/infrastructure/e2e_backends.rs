@@ -304,7 +304,7 @@ fn environment(def: &Def, port: u16, home: &Path, peers: &[Value]) -> Result<(En
 }
 
 /// The program of a backend: the prebuilt one its variable names, or the one `cargo build` makes (a build directory of its own, which
-/// `exec_testkit::RcaService` shares for `rca-service`, so the same build serves both).
+/// the chain tests' rigs share for `rca-service`, so the same build serves both).
 fn binary(def: &Def, no_build: bool) -> Result<PathBuf, String> {
     match def.kind {
         Kind::Opencode => return on_path(def, "opencode"),

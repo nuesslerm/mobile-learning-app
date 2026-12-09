@@ -20,7 +20,7 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
-# The wire contracts (agent-api, exec) are registry dependencies, not copied; the test kit is the one path crate left under libraries/agent-api.
+# The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
 COPY clis/conductor-serve ./clis/conductor-serve
 COPY clis/http ./clis/http
 COPY clis/orca-serve ./clis/orca-serve
@@ -42,9 +42,6 @@ COPY clis/t3-serve/contracts ./clis/t3-serve/contracts
 COPY clis/t3-serve/core ./clis/t3-serve/core
 COPY clis/t3-serve/http ./clis/t3-serve/http
 COPY clis/t3-serve/store ./clis/t3-serve/store
-# The test kit is a dev-dependency cargo resolves but the build never compiles: its manifest and an empty library are all it needs here.
-COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
-RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
 WORKDIR /src/clis
 RUN sed -i 's|^members = .*|members = ["wf-kit", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http", "orca-serve", "orca-serve/crypto", "orca-serve/core", "orca-serve/map-settings", "orca-serve/map-mobile", "orca-serve/map-workspace", "orca-serve/map-agent", "orca-serve/map-terminal", "orca-serve/map-git", "orca-serve/map-accounts", "orca-serve/map-state", "orca-serve/map-hosted", "orca-serve/map-schedules", "orca-serve/map-browser", "conductor-serve", "http"]|' Cargo.toml
 # Prunes Cargo.lock to the trimmed members, so the build below can keep --locked.

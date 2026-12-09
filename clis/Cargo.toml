@@ -7,7 +7,7 @@ agent-api-agent = { version = "0.1", registry = "mla" }
 agent-api-client = { version = "0.1", registry = "mla" }
 agent-api-proto = { version = "0.1", registry = "mla" }
 agent-api-workspace = { version = "0.1", registry = "mla" }
-exec-testkit = { path = "../libraries/agent-api/exec-testkit" }
+exec-testkit = { version = "0.1", registry = "mla" }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"] }
 
 # Line tables keep panics and backtraces readable; full debuginfo made the flow test binary 114 MB, and each wf crate adds one.

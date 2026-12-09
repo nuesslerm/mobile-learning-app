@@ -56,10 +56,6 @@ COPY backend/remote-chat-agent/opencode ./backend/remote-chat-agent/opencode
 COPY backend/remote-chat-agent/speech ./backend/remote-chat-agent/speech
 COPY backend/remote-chat-agent/host ./backend/remote-chat-agent/host
 COPY backend/remote-chat-agent/service ./backend/remote-chat-agent/service
-# The test kit is a dev-dependency of the service, which cargo resolves though it never builds it: its manifest is the whole of it here, so an
-# edit to its code or recordings is in no image. Cargo refuses a path dependency that names no target, so it gets an empty library.
-COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
-RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
 COPY frontend/mla-tamagui/assets/fonts/NotoSansTamil-Regular.ttf ./frontend/mla-tamagui/assets/fonts/NotoSansTamil-Regular.ttf
 WORKDIR /src/backend/remote-chat-agent
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.

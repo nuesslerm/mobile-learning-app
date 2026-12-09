@@ -19,10 +19,7 @@ COPY clis/wf-kit ./clis/wf-kit
 COPY clis/rca-exec ./clis/rca-exec
 COPY clis/cdp ./clis/cdp
 COPY clis/http ./clis/http
-# The wire contracts (agent-api, exec) are registry dependencies, not copied; the test kit is the one path crate left under libraries/agent-api.
-# The test kit is a dev-dependency cargo resolves but the build never compiles: its manifest and an empty library are all it needs here.
-COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
-RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
+# The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
 WORKDIR /src/clis
 RUN sed -i 's|^members = .*|members = ["wf-kit", "rca-exec", "cdp", "http"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.

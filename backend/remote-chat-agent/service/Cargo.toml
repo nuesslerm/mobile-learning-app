@@ -8,17 +8,14 @@ publish = false
 # (tests/flow/contracts.rs). Each crate's directory is named: a wildcard over the crates would leave them out of the hash, because Nx
 # drops the crate projects from a glob that spans them. `agent_threads` (tests/flow/agent_threads.rs) runs the real `rca-exec` binary, built from
 # the clis workspace, so a change to it reruns the flow: `uses` declares the edge no `cargo -p` of a package script does.
-# `agent_threads` also builds the scripted CLI of `exec-testkit` in the libraries/agent-api workspace, whose manifest, config and lockfile slice are inputs only through `uses`.
 [package.metadata.flow]
-uses = ["rca-exec", "exec-testkit"]
+uses = ["rca-exec"]
 inputs = [
   "../tests/bench/fixtures/**",
   "../../../libraries/agent-api/agent-api-service/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-state/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-workspace/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-agent/tests/fixtures/**",
-  "../../../libraries/agent-api/exec-testkit/cassettes/**",
-  "../../../libraries/agent-api/exec-testkit/transcripts/**",
   "../../../libraries/agent-api/exec-fs/tests/fixtures/**",
   "../../../libraries/agent-api/exec-proc/tests/fixtures/**",
   "../../../libraries/agent-api/exec-git/tests/fixtures/**",
@@ -102,7 +99,7 @@ agent-api-service = { version = "0.1", registry = "mla", features = ["testing"] 
 agent-api-state = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-workspace = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-agent = { version = "0.1", registry = "mla", features = ["testing"] }
-exec-testkit = { path = "../../../libraries/agent-api/exec-testkit" }
+exec-testkit = { version = "0.1", registry = "mla" }
 exec-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-fs = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-proc = { version = "0.1", registry = "mla", features = ["testing"] }

@@ -1494,7 +1494,9 @@ dependencies = [
 
 [[package]]
 name = "exec-testkit"
-version = "0.1.0"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "ffb8021671c11bd1bdf636e1a8b993167ca91b17580ec61e2a5d1aabaedf3c4d"
 dependencies = [
  "serde",
  "serde_json",
