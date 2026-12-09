@@ -128,6 +128,7 @@ export declare const SearchPill: Skin['SearchPill'];
 export declare const BarChart: Skin['BarChart'];
 export declare const LineChart: Skin['LineChart'];
 export declare const Sparkline: Skin['Sparkline'];
+export declare const LaneChart: Skin['LaneChart'];
 export declare const PieChart: Skin['PieChart'];
 export declare const StackedBarChart: Skin['StackedBarChart'];
 export declare const TimeSeriesChart: Skin['TimeSeriesChart'];

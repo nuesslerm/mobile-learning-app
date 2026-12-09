@@ -340,3 +340,5 @@ export function SparklineView(props: SparklineProps) {
     </View>
   );
 }
+
+export { LaneChartView, plainDuration, type LaneInk } from './LaneChart';

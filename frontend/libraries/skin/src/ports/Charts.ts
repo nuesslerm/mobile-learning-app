@@ -108,3 +108,46 @@ export interface TimeSeriesChartProps {
   emptyLabel?: string;
   testID?: string;
 }
+
+/** One lane of a lane chart; `group` starts a titled section of lanes (e.g. the jobs, then the steps of the opened job). */
+export interface Lane {
+  key: string;
+  label: string;
+  color?: ChartColor;
+  group?: string;
+}
+
+/** A stretch of time in one lane; `start` and `end` in seconds on one shared clock. */
+export interface LaneSegment {
+  key: string;
+  lane: string;
+  start: number;
+  end: number;
+  /** Named in the readout and aloud, e.g. the step's name. */
+  label: string;
+  /** A muted segment draws lighter, e.g. a replayed unit. */
+  muted?: boolean;
+}
+
+/** Lanes on one time axis, each segment a rounded bar joined to the next by a thin connector, as in a sleep-stage chart, with the time in each lane under it.
+ * Zoom with the range pills over it or a pinch, pan a zoomed window with a drag; a press on a segment (`-Segment-` and its key) shows it in the readout
+ * (`-Readout`) and calls `onSegmentPress`. The time in a lane is `-Total-` and the lane's key. */
+export interface LaneChartProps {
+  lanes: readonly Lane[];
+  segments: readonly LaneSegment[];
+  /** An axis label, e.g. a clock time or minutes from the start; minutes from the first segment when left out. */
+  formatTime?: (seconds: number) => string;
+  /** A length of time in the readout and the totals; `1h 02m`, `3m 05s` or `12s` when left out. */
+  formatDuration?: (seconds: number) => string;
+  onSegmentPress?: (segment: LaneSegment) => void;
+  /** The segment shown in the readout from the start, e.g. the step a page is about. */
+  selectedKey?: string;
+  /** Rows of this many points; 28 when left out. */
+  laneHeight?: number;
+  /** Width of the lane names at the left; a fifth of the chart (112 to 200) when left out. */
+  labelWidth?: number;
+  /** Shown under the chart and read aloud (`-Summary`). */
+  summary?: string;
+  emptyLabel?: string;
+  testID?: string;
+}

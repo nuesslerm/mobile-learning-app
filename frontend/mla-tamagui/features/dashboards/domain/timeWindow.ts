@@ -88,6 +88,12 @@ export function tapBucket(anchor: number | null, index: number): { range: Bucket
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** The UTC clock time alone, for an axis inside one run. */
+export function formatClock(ts: number): string {
+  const d = new Date(Math.round(ts) * 1000);
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
 /** Day, month and time in UTC, so a label reads the same wherever it is opened. */
 export function formatStamp(ts: number): string {
   const d = new Date(Math.round(ts) * 1000);

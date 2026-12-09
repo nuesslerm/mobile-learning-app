@@ -120,6 +120,7 @@ export const GALLERY_ENTRIES = {
   BarChart: 'charts',
   LineChart: 'charts',
   Sparkline: 'charts',
+  LaneChart: 'charts',
   PieChart: 'charts',
   StackedBarChart: 'more-charts',
   TimeSeriesChart: 'more-charts',

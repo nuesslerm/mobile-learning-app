@@ -17,6 +17,7 @@ import { StatusDot } from '../shared/StatusDot';
 import { Tile } from '../shared/Tile';
 
 import { JobSections } from './JobSections';
+import { RunTrace } from './RunTrace';
 import { StepPanel } from './StepPanel';
 import { WaterfallChart } from './Waterfall';
 
@@ -65,6 +66,7 @@ function RunBody({ doc, run }: { doc: CiReportDocument; run: CiReportRun }) {
   return (
     <Stack gap="md">
       <RunSummary doc={doc} run={run} waterfall={waterfall} />
+      <RunTrace run={run} onStep={setSelected} />
       {waterfall.jobs.length === 0 ? <Text variant="muted" testID="CiRunScreen-NoSteps">This run has no timed step.</Text> : null}
       {wide ? (
         <Row gap="md" align="start">

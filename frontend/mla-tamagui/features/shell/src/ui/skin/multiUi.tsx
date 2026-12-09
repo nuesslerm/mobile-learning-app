@@ -116,6 +116,7 @@ export const SearchPill = ui.SearchPill;
 export const BarChart = ui.BarChart;
 export const LineChart = ui.LineChart;
 export const Sparkline = ui.Sparkline;
+export const LaneChart = ui.LaneChart;
 export const PieChart = ui.PieChart;
 export const StackedBarChart = ui.StackedBarChart;
 export const TimeSeriesChart = ui.TimeSeriesChart;

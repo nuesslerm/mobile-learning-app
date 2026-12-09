@@ -115,6 +115,7 @@ export const SearchPill = skin.SearchPill;
 export const BarChart = skin.BarChart;
 export const LineChart = skin.LineChart;
 export const Sparkline = skin.Sparkline;
+export const LaneChart = skin.LaneChart;
 export const PieChart = skin.PieChart;
 export const StackedBarChart = skin.StackedBarChart;
 export const TimeSeriesChart = skin.TimeSeriesChart;

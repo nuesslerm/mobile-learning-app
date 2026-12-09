@@ -53,7 +53,7 @@ import type {
   CollapsingHeaderProps,
   GlassFillProps,
 } from './Chrome';
-import type { BarChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
+import type { BarChartProps, LaneChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
 
 export interface OnboardingChoiceProps {
@@ -408,6 +408,7 @@ export interface Skin {
   BarChart: ComponentType<BarChartProps>;
   LineChart: ComponentType<LineChartProps>;
   Sparkline: ComponentType<SparklineProps>;
+  LaneChart: ComponentType<LaneChartProps>;
   PieChart: ComponentType<PieChartProps>;
   StackedBarChart: ComponentType<StackedBarChartProps>;
   TimeSeriesChart: ComponentType<TimeSeriesChartProps>;

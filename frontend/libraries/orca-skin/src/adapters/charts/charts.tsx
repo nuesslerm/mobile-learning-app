@@ -1,14 +1,16 @@
-import type { BarChartProps, ChartColor, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
-import { BarChartView, LineChartView, SparklineView } from '@lib/skin/charts';
+import type { BarChartProps, ChartColor, LaneChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
+import { BarChartView, LaneChartView, LineChartView, SparklineView } from '@lib/skin/charts';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Path, Polyline } from 'react-native-svg';
 
 import { homeRadii, homeSpacing } from '../appearance';
 import { useChatPalette } from '../chatPalette';
+import { RangePills } from '../controls/pickers';
 import { PlacedText } from '../layout/layout';
 
 const INK = { Text: PlacedText };
+const LANE_INK = { Text: PlacedText, RangePills };
 
 /** A chart's marks in Orca's own colors: the accent for what matters most, the statuses for what they say. */
 function useInk() {
@@ -57,6 +59,10 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 export function BarChart(props: BarChartProps) {
   return <BarChartView {...props} ink={INK} />;
+}
+
+export function LaneChart(props: LaneChartProps) {
+  return <LaneChartView {...props} ink={LANE_INK} />;
 }
 
 export function Sparkline(props: SparklineProps) {

@@ -114,3 +114,38 @@ export function SparklineItem() {
     />
   );
 }
+
+const T0 = 1_796_820_000;
+const TRACE_LANES = [
+  { key: 'plan', label: 'plan', group: 'Jobs' },
+  { key: 'build', label: 'build', group: 'Jobs' },
+  { key: 'e2e', label: 'e2e-tests', group: 'Jobs' },
+  { key: 'setup', label: 'Set up', color: 'accent', group: 'Steps of e2e-tests' },
+  { key: 'boot', label: 'Boot the simulator', color: 'accent', group: 'Steps of e2e-tests' },
+  { key: 'run', label: 'Run journeys', color: 'accent', group: 'Steps of e2e-tests' },
+] as const;
+const TRACE = [
+  { key: 'plan', lane: 'plan', start: T0, end: T0 + 60, label: 'plan' },
+  { key: 'build', lane: 'build', start: T0 + 62, end: T0 + 540, label: 'build' },
+  { key: 'e2e', lane: 'e2e', start: T0 + 545, end: T0 + 2400, label: 'e2e-tests' },
+  { key: 'setup', lane: 'setup', start: T0 + 545, end: T0 + 700, label: 'Set up' },
+  { key: 'boot', lane: 'boot', start: T0 + 700, end: T0 + 1100, label: 'Boot the simulator' },
+  { key: 'run', lane: 'run', start: T0 + 1100, end: T0 + 2400, label: 'Run journeys' },
+];
+
+export function LaneChartItem() {
+  const skin = useSkin();
+  const [picked, setPicked] = useState('none');
+  return (
+    <ShowcaseCompare
+      itemId="lane-chart"
+      testID="ShowcaseLaneChart"
+      preview={
+        <skin.Stack gap="sm">
+          <skin.LaneChart lanes={TRACE_LANES} segments={TRACE} onSegmentPress={(s) => setPicked(s.label)} testID="ShowcaseLaneChart-Plot" />
+          <skin.Text variant="muted" testID="ShowcaseLaneChart-Picked">{`Picked: ${picked}`}</skin.Text>
+        </skin.Stack>
+      }
+    />
+  );
+}

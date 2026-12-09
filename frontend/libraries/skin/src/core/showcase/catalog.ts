@@ -55,6 +55,7 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'line-chart', group: 'charts', title: 'LineChart' },
   { id: 'bar-chart', group: 'charts', title: 'BarChart' },
   { id: 'sparkline', group: 'charts', title: 'Sparkline' },
+  { id: 'lane-chart', group: 'charts', title: 'LaneChart' },
   { id: 'code-block', group: 'coding-agent', title: 'CodeBlock' },
   { id: 'markdown', group: 'coding-agent', title: 'Markdown' },
   { id: 'diff-view', group: 'coding-agent', title: 'DiffView' },

@@ -9,4 +9,5 @@ export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'perf': { path: '/dashboards/perf', maxCommits: 6, ready: 'PerfJourneys' },
   'infra': { path: '/dashboards/infra', maxCommits: 4 },
   'ci/run/[id]': { path: '/dashboards/ci/run/48221136618', maxCommits: 6 },
+  'ci/step/[id]': { path: '/dashboards/ci/step/iOS%20simulator%20sample%201%20~%20Run%20learner%20journeys', maxCommits: 6, ready: 'CiStepTrend' },
 };
