@@ -3,9 +3,12 @@ use std::collections::BTreeMap;
 
 use super::ports::StoreError;
 use super::store::CiStore;
+pub use crate::domain::breakdown::{CiChildAggregate, CiReportChild};
 pub use crate::domain::report::{CiReportCommand, CiReportDocument, CiReportJob, CiReportPeriod, CiReportRun, CiReportStep, CiStepAggregate, CiStepPoint};
+use crate::domain::breakdown::{attach_units, uncovered, LONG_STEP_S};
 use crate::domain::report::{period, step_aggregates};
 
+/// Schema 2 gained the optional breakdown fields (children, `longStepS`, `uncovered`) without a bump: a reader of 2 without them still parses.
 pub const SCHEMA: i64 = 2;
 /// Runs kept in the document, newest first; with every step of 100 real runs the document was 3.9 MB, 70 keep it near 3 MB.
 pub const NEWEST_RUNS: usize = 70;
@@ -46,6 +49,7 @@ pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> R
                 conclusion: s.conclusion,
                 idle_s: s.idle_s,
                 saturated_s: s.saturated_s,
+                children: None,
             });
         }
         let mut report_jobs: Vec<CiReportJob> = jobs.iter().map(|j| CiReportJob { steps: steps.remove(&j.job).unwrap_or_default(), job: j.job.clone(), secs: j.secs, conclusion: j.conclusion.clone(), ts: j.ts }).collect();
@@ -58,12 +62,16 @@ pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> R
             run,
         });
     }
+    attach_units(&mut out, &store.units(None).await?);
+    let aggregates = step_aggregates(&out);
     Ok(CiReportDocument {
         schema: SCHEMA,
         generated_at,
         source: source.to_string(),
         period: period(&out),
-        step_aggregates: step_aggregates(&out),
+        uncovered: Some(uncovered(&aggregates)),
+        long_step_s: Some(LONG_STEP_S),
+        step_aggregates: aggregates,
         runs: out,
         job_hit_rates: store.job_hit_rates(HIT_RATE_RUNS).await?,
     })

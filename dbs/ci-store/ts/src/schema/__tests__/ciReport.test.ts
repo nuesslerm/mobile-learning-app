@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import * as schemas from '../../index';
-import { realCiReportDocument } from '../../testing/index';
+import { realCiReportBreakdown, realCiReportDocument } from '../../testing/index';
 
 describe('the ci-store report document printed over the real ledger', () => {
   it('given the real document, when it is parsed as an envelope, then it passes and no field is dropped', () => {
@@ -44,5 +44,40 @@ describe('the ci-store report document printed over the real ledger', () => {
 
     expect(schemas.ciReportEnvelopeSchema.safeParse(document).success).toBe(false);
     expect(schemas.ciReportDocumentSchema.safeParse(document).success).toBe(true);
+  });
+
+  it('given the real document, when the breakdowns are read, then every child sits inside its step and every aggregate ranks its children by p50', () => {
+    const doc = schemas.ciReportEnvelopeSchema.parse(realCiReportBreakdown);
+    const steps = doc.runs.flatMap((r) => r.jobs.flatMap((j) => j.steps)).filter((s) => (s.children ?? []).length > 0);
+
+    expect(steps.length).toBeGreaterThan(0);
+    for (const step of steps) {
+      for (const child of step.children ?? []) {
+        expect(child.startedMs).toBeGreaterThanOrEqual((step.started ?? 0) * 1000 - 5000);
+        expect(child.endedMs).toBeLessThanOrEqual((step.completed ?? 0) * 1000 + 5000);
+      }
+    }
+    for (const a of doc.stepAggregates.filter((x) => x.children)) {
+      expect(a.children!.map((c) => c.p50)).toEqual([...a.children!.map((c) => c.p50)].sort((x, y) => y - x));
+    }
+  });
+
+  it('given the real document, when the uncovered list is read, then it names long steps only, none of which has children', () => {
+    const doc = schemas.ciReportEnvelopeSchema.parse(realCiReportBreakdown);
+
+    expect(doc.longStepS).toBe(120);
+    for (const key of doc.uncovered ?? []) {
+      const a = doc.stepAggregates.find((x) => x.key === key);
+      if (a) {
+        expect(a.p50).toBeGreaterThanOrEqual(120);
+        expect(a.children ?? []).toEqual([]);
+      }
+    }
+  });
+
+  it('given a schema 2 document written before breakdowns, when it is parsed, then it still passes', () => {
+    const { uncovered: _u, longStepS: _l, ...older } = realCiReportBreakdown as Record<string, unknown>;
+
+    expect(() => schemas.ciReportEnvelopeSchema.parse(older)).not.toThrow();
   });
 });

@@ -3,7 +3,7 @@ use ci_store::domain::records::CiRun;
 use ci_store::domain::report::{percentile, period, step_aggregates, CiReportJob, CiReportRun, CiReportStep, TREND_POINTS};
 
 fn step(no: i64, name: &str, secs: Option<f64>, conclusion: &str) -> CiReportStep {
-    CiReportStep { step_no: no, name: name.into(), started: None, completed: None, duration_s: secs, conclusion: Some(conclusion.into()), idle_s: None, saturated_s: None, commands: vec![] }
+    CiReportStep { step_no: no, name: name.into(), started: None, completed: None, duration_s: secs, conclusion: Some(conclusion.into()), idle_s: None, saturated_s: None, commands: vec![], children: None }
 }
 
 fn job(name: &str, ts: i64, conclusion: &str, steps: Vec<CiReportStep>) -> CiReportJob {

@@ -10,3 +10,6 @@ export { default as realCiRows } from './real/ciRows.json';
 
 // `wf ci db report` over the real ledger (schema 2), trimmed to the newest 3 runs, at most 2 commands per step and the 5 slowest step aggregates; `period` still counts the whole window, and `source` held a local path.
 export { default as realCiReportDocument } from './real/ciReportDocument.json';
+
+// The same report with breakdowns (ci-store 0.3), trimmed to 3 runs whose steps carry units, at most 2 commands per step, the 5 slowest aggregates and every one with children; `period` and `uncovered` cover the whole window.
+export { default as realCiReportBreakdown } from './real/ciReportBreakdown.json';

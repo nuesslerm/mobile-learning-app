@@ -8,4 +8,8 @@ export type CiReportDocument = { schema: bigint, generatedAt: bigint, source: st
 /**
  * Sorted by p95, longest first.
  */
-stepAggregates: Array<CiStepAggregate>, jobHitRates: Array<CiJobHitRate>, };
+stepAggregates: Array<CiStepAggregate>, jobHitRates: Array<CiJobHitRate>, 
+/**
+ * The p50 from which a step needs a breakdown, and the keys of those that have none, longest first.
+ */
+longStepS?: number, uncovered?: Array<string>, };

@@ -13,5 +13,7 @@ export const ciReportDocumentSchema = z.object({
   period: ciReportPeriodSchema,
   stepAggregates: z.array(ciStepAggregateSchema),
   jobHitRates: z.array(ciJobHitRateSchema),
+  longStepS: z.number().optional(),
+  uncovered: z.array(z.string()).optional(),
 });
 export type CiReportDocument = z.infer<typeof ciReportDocumentSchema>;
