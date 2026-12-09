@@ -1,43 +1,60 @@
-import { Stack } from '@lib/skin/layout';
-import { Text } from '@lib/skin/ui';
-import { useState } from 'react';
+import { Row, Stack } from '@lib/skin/layout';
+import { ScreenScroll, Text } from '@lib/skin/ui';
 
-import { cacheBars, ciFigures, runsIn } from '../../domain/ci/ciView';
-import type { Period } from '../../domain/period';
+import { aggregatesFor, cacheBars, runsIn, runStamps } from '../../domain/ci/ciView';
+import { isWhole, stripOf, windowOf, type BucketRange } from '../../domain/timeWindow';
 import { useCiReport } from '../../state/ciQueries';
-import { FigureRow } from '../shared/FigureRow';
+import { PageColumn, useWide } from '../shared/layout';
 import { ReportState } from '../shared/StatusCard';
+import { WindowStrip } from '../shared/WindowStrip';
 
 import { CacheCard } from './CacheCard';
-import { CompareCard } from './CompareCard';
-import { RunPicker } from './RunPicker';
-import { StepTimingCard } from './StepTimingCard';
+import { RunHistory, RunTiles } from './RunHistory';
+import { StepLeaderboard } from './StepLeaderboard';
 
-export function CiTab({ period }: { period: Period }) {
+/** The step leaderboard and the run history of the picked window; a run opens its detail. */
+export function CiTab({ range, onRange }: { range: BucketRange | null; onRange: (range: BucketRange | null) => void }) {
   const result = useCiReport();
-  const [stepsPick, setSteps] = useState<string | null>(null);
-  const [fromPick, setFrom] = useState<string | null>(null);
-  const [toPick, setTo] = useState<string | null>(null);
+  const wide = useWide();
   return (
     <ReportState result={result} label="CI" testID="CiTab">
       {(doc) => {
-        const runs = runsIn(doc, period);
-        if (runs.length === 0) {
-          return <Text variant="muted" marginX="lg" testID="CiTab-Empty">No CI run in this period.</Text>;
-        }
-        const find = (id: string | null) => runs.find((r) => r.run.run_id === id);
-        const steps = find(stepsPick) ?? runs.find((r) => r.jobs.some((j) => j.steps.length > 0)) ?? runs[0]!;
-        const to = find(toPick) ?? runs[0]!;
-        const from = find(fromPick) ?? runs[1] ?? runs[0]!;
+        const strip = stripOf(runStamps(doc));
+        const window = windowOf(strip, range);
+        const runs = runsIn(doc, window);
+        const aggregates = aggregatesFor(doc, window, isWhole(strip, range));
         return (
-          <Stack gap="md" paddingX="lg" paddingBottom="lg" testID="CiTab-Content">
-            <FigureRow figures={ciFigures(doc, period)} testID="CiFigures" digits={0} />
-            <RunPicker title="Run" runs={runs} value={steps.run.run_id} onPick={setSteps} testID="CiStepsPicker" />
-            <StepTimingCard run={steps} />
-            <CacheCard bars={cacheBars(doc)} />
-            <RunPicker title="From" runs={runs} value={from.run.run_id} onPick={setFrom} testID="CiFromPicker" />
-            <RunPicker title="To" runs={runs} value={to.run.run_id} onPick={setTo} testID="CiToPicker" />
-            <CompareCard a={from} b={to} />
+          <Stack fill testID="CiTab-Content">
+            <Stack paddingX="lg" paddingBottom="sm">
+              <PageColumn>
+                <WindowStrip strip={strip} range={range} onChange={onRange} noun="runs" testID="CiWindow" />
+              </PageColumn>
+            </Stack>
+            <ScreenScroll testID="DashboardsTabsScreen-ScrollView">
+              <Stack gap="md" paddingX="lg" paddingBottom="lg">
+                <PageColumn>
+                  {runs.length === 0 ? (
+                    <Text variant="muted" testID="CiTab-Empty">No CI run in this window.</Text>
+                  ) : (
+                    <Stack gap="md">
+                      <RunTiles runs={runs} />
+                      <StepLeaderboard aggregates={aggregates} wide={wide} />
+                      {wide ? (
+                        <Row gap="md" align="start">
+                          <Stack fill><RunHistory runs={runs} /></Stack>
+                          <Stack fill><CacheCard bars={cacheBars(doc)} /></Stack>
+                        </Row>
+                      ) : (
+                        <Stack gap="md">
+                          <RunHistory runs={runs} />
+                          <CacheCard bars={cacheBars(doc)} />
+                        </Stack>
+                      )}
+                    </Stack>
+                  )}
+                </PageColumn>
+              </Stack>
+            </ScreenScroll>
           </Stack>
         );
       }}

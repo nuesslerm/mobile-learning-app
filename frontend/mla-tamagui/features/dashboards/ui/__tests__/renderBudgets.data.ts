@@ -8,4 +8,5 @@ export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'ci': { path: '/dashboards/ci', maxCommits: 6 },
   'perf': { path: '/dashboards/perf', maxCommits: 6 },
   'infra': { path: '/dashboards/infra', maxCommits: 4 },
+  'ci/run/[id]': { path: '/dashboards/ci/run/48221136618', maxCommits: 6 },
 };
