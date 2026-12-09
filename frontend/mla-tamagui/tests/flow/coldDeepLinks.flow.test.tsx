@@ -8,6 +8,7 @@ const COLD_PATHS: Record<string, string> = {
   '/coding-agent/[threadId]': '/coding-agent/thread-1',
   '/coding-agent/[threadId]/settings': '/coding-agent/thread-1/settings',
   '/coding-agent/runs/[runId]': '/coding-agent/runs/run-1',
+  '/dashboards/ci/run/[id]': '/dashboards/ci/run/48263295634',
   '/leetcode/[id]': '/leetcode/two-sum',
   '/leetcode/[id]/history': '/leetcode/two-sum/history',
   '/leetcode/[id]/problem': '/leetcode/two-sum/problem',
