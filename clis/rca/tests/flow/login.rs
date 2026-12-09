@@ -16,9 +16,9 @@ fn a_login_started_with_wf_rca_login_alone_leaves_the_cli_signed_in_at_the_execu
     // Given the rca service, an executor with its own home, and a scripted codex that prints a device address and code and then writes its token
     let cli = ScriptedCli::install();
     cli.script("codex", &Script::of(vec![Turn::default().then_line("Open https://login.example.test/device to sign in.").then_line("Enter the code ABCD-1234 there.").then_sleeping(400).then_writing_credential("HOME", ".codex/auth.json", "{\"access_token\":\"t\"}")]).printing_version("0.0.0-flow"));
-    let service = RcaService::start(SECRET, &cli.path());
+    let service = RcaService::start(crate::support::binaries::rca_service(), SECRET, &cli.path());
     let (repo, home) = (TempRepo::new(), tempfile::tempdir().unwrap());
-    let _executor = RcaExec::serve_with_home(&service.url(), "w1", &repo, SECRET, &[], &cli.path(), Some(home.path()));
+    let _executor = RcaExec::serve_with_home(crate::support::binaries::rca_exec(), &service.url(), "w1", &repo, SECRET, &[], &cli.path(), Some(home.path()));
     let port = service.addr().port().to_string();
     let run = |args: &[&str]| run_wf(&[&["rca", "login"], args].concat(), &RunOpts::default().env("CHAT_AGENT_API_SECRET", SECRET).env("RCA_HOST", "127.0.0.1").env("RCA_PORT", &port).env("WF_TAILNET_SOCKS", ""));
 
@@ -61,9 +61,9 @@ struct Rig {
 impl Rig {
     fn new() -> Rig {
         let cli = ScriptedCli::install();
-        let service = RcaService::start(SECRET, &cli.path());
+        let service = RcaService::start(crate::support::binaries::rca_service(), SECRET, &cli.path());
         let (repo, home) = (TempRepo::new(), tempfile::tempdir().unwrap());
-        let _executor = RcaExec::serve_with_home(&service.url(), "w1", &repo, SECRET, &[], &cli.path(), Some(home.path()));
+        let _executor = RcaExec::serve_with_home(crate::support::binaries::rca_exec(), &service.url(), "w1", &repo, SECRET, &[], &cli.path(), Some(home.path()));
         Rig { cli, service, home, _executor, _repo: repo }
     }
 

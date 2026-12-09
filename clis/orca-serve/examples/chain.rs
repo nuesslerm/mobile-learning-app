@@ -1,6 +1,7 @@
 //! The chain the integration tests replay against (`orca-serve serve` over the real rca-service and rca-exec, a scripted model CLI), as one program for
 //! the launch of a mimic candidate: it prints one JSON line with the pairing link when the chain listens and serves until its stdin closes.
-//! Flags name the binaries a runner built (`--orca-serve`, `--rca-service`, `--rca-exec`, `--scripted-cli`); without them the test kit builds what it needs.
+//! Flags name the binaries a runner built (`--orca-serve`, `--rca-service`, `--rca-exec`, `--scripted-cli`); without them the rig builds the service and the executor, and
+//! this program hosts the scripted CLI itself (`exec_testkit::fake_host`).
 #[allow(dead_code, unused_imports)]
 #[path = "../tests/integration/rig.rs"]
 mod rig;
@@ -8,6 +9,7 @@ mod rig;
 use std::io::Read;
 
 fn main() {
+    exec_testkit::fake_host();
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let var = match flag.as_str() {

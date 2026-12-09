@@ -69,7 +69,7 @@ async fn chain_in(env: &Env, options: Options, exec_env: &[(String, String)]) ->
     let port = svc.listen().await;
     let host_home = env.home.join("host");
     std::fs::create_dir_all(&host_home).expect("the host's home is made");
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_with_env(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path(), Some(&host_home), exec_env));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_with_env(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path(), Some(&host_home), exec_env));
     let token = svc.mint("flow mapper").await;
     Chain { _svc: svc, port, cli, repo, exec: Some(exec), host_home, token }
 }
@@ -406,7 +406,7 @@ async fn restarted(old: Chain, env: &Env, options: Options) -> Chain {
     drop(_svc);
     let svc = service_spawning(env, Options { at_workspace: true, ..options });
     let port = svc.listen().await;
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
     Chain { _svc: svc, port, cli, repo, exec: Some(exec), host_home, token }
 }
 
@@ -597,7 +597,7 @@ async fn restarted_with_a_late_executor(old: Chain, env: &Env, options: Options,
     let svc = service_spawning(env, Options { at_workspace: true, ..options });
     let port = svc.listen().await;
     tokio::time::sleep(delay).await;
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
     Chain { _svc: svc, port, cli, repo, exec: Some(exec), host_home, token }
 }
 
@@ -643,7 +643,7 @@ async fn given_an_executor_that_dies_during_a_tool_call_when_it_is_served_again_
     drop(chain.exec.take());
     let end = agent.events_through("turn.finished").await;
     let port = chain.port;
-    chain.exec = Some(tokio::task::block_in_place(|| RcaExec::serve_on(&format!("http://127.0.0.1:{port}"), "w1", &chain.repo, SECRET, &[], &chain.cli.path())));
+    chain.exec = Some(tokio::task::block_in_place(|| RcaExec::serve_on(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &chain.repo, SECRET, &[], &chain.cli.path())));
     // Then the turn ended failed with the executor gone
     let error = end.iter().find(|e| e.kind == "error").unwrap_or_else(|| panic!("no error event in {:?}", kinds(&end)));
     assert_eq!(error.data["code"], json!("EXECUTOR_GONE"));

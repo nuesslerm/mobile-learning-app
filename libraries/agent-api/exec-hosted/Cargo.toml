@@ -22,3 +22,6 @@ serde = { version = "1", features = ["derive"], optional = true }
 type = "rust-lib"
 kernel = true
 pure = true
+
+[dev-dependencies]
+exec-testkit = { version = "0.1", registry = "mla", path = "../exec-testkit" }

@@ -2,15 +2,16 @@
 name = "exec-testkit"
 version = "0.1.0"
 edition = "2021"
-publish = false
-description = "The test kit for what the rca service and rca-exec run against: a scripted program that stands in for the claude, codex and opencode CLIs and replays recorded stream-json, and a temporary git repository. A dev-dependency only"
+# What a published crate holds: the fakes read the cassettes and transcripts beside their source.
+include = ["src/**", "cassettes/**", "transcripts/**", "Cargo.toml"]
+description = "The test kit for what the rca service and rca-exec run against: a scripted program that stands in for the claude, codex and opencode CLIs and replays recorded stream-json, and a temporary git repository. A dev-dependency only; it builds nothing: the test process hosts the fakes and the caller names the binaries under test"
 
 [lib]
 doctest = false
 
 # The flow tests run the scripted program as the process it is, and read the cassette set of the recordings.
 [package.metadata.flow]
-inputs = ["cassettes/**", "transcripts/**", "../../../docs/gaps/exec-testkit-recordings-not-from-real-clis.md"]
+inputs = ["cassettes/**", "transcripts/**"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -230,7 +230,8 @@ fn expected_tests() -> Option<usize> {
     *EXPECTED.get_or_init(|| {
         let args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--list").collect();
         let out = Command::new(std::env::current_exe().ok()?).args(args).arg("--list").env_clear().output().ok()?;
-        let n = String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.ends_with(": test")).count();
+        let entry = format!("{}: test", crate::testing::fakes::ENTRY);
+        let n = String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.ends_with(": test") && !l.ends_with(&entry)).count();
         (out.status.success() && n > 0).then_some(n)
     })
 }
@@ -238,7 +239,8 @@ fn expected_tests() -> Option<usize> {
 fn git_head() -> Option<String> {
     static HEAD: OnceLock<Option<String>> = OnceLock::new();
     HEAD.get_or_init(|| {
-        let out = Command::new("git").args(["rev-parse", "HEAD"]).current_dir(env!("CARGO_MANIFEST_DIR")).output().ok()?;
+        // the test's own directory: the kit's comes from the registry, outside any repository
+        let out = Command::new("git").args(["rev-parse", "HEAD"]).output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
     })
     .clone()

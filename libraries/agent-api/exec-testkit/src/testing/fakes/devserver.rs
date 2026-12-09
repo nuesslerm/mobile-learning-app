@@ -1,4 +1,4 @@
-//! The program that stands in for a workspace's dev server (see `exec_testkit::devserver`): it listens on `$PORT` of 127.0.0.1 and answers every
+//! The fake that stands in for a workspace's dev server (see `crate::devserver`): it listens on `$PORT` of 127.0.0.1 and answers every
 //! request with the names of the environment variables it was started with, its directory and its pid, so a test reads what the executor gave it.
 //! Flags script its life: `--exit-now CODE` prints to stderr and exits before it listens, `--no-listen` stays up without listening,
 //! `--delay-listen-ms N` listens after N ms, `--exit-after-ms N` exits with code 3 after N ms of listening, `--child` also starts a `sleep`
@@ -7,8 +7,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::time::Duration;
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub(crate) fn main(args: &[String]) {
     let flag = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).and_then(|v| v.parse::<u64>().ok());
     if let Some(code) = flag("--exit-now") {
         eprintln!("fake-devserver: refusing to start");

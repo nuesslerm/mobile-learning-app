@@ -1,4 +1,4 @@
-//! The program that stands in for the model API (see `exec_testkit::model`): an OpenAI-compatible `POST /v1/chat/completions` on `$PORT` of
+//! The fake that stands in for the model API (see `crate::model`): an OpenAI-compatible `POST /v1/chat/completions` on `$PORT` of
 //! 127.0.0.1 that answers the prompts the rca e2e asks from a script, as a stream (what opencode asks for) or as one JSON body.
 //! `GET /v1/requests` returns the request bodies it has seen, so a test pins the shape opencode sends.
 use serde_json::{json, Value};
@@ -129,7 +129,7 @@ fn serve(mut stream: TcpStream, seen: Arc<Mutex<Vec<Value>>>) {
     let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncache-control: no-cache\r\nconnection: close\r\n\r\n{out}");
 }
 
-fn main() {
+pub(crate) fn main() {
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).expect("PORT is set");
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("the port is free");
     println!("listening {port}");

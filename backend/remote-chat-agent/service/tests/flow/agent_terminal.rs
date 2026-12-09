@@ -65,7 +65,7 @@ async fn rig(env: &Env) -> Rig {
     let proxy = Proxy::to(port).await;
     let flags = ["--worktree-base", base.to_str().unwrap(), "--reconnect"];
     let url = format!("http://127.0.0.1:{}", proxy.port);
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(&url, "w1", &repo, SECRET, &flags));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(crate::binaries::rca_exec(), &url, "w1", &repo, SECRET, &flags));
     let token = svc.mint("terminal flow").await;
     Rig { _svc: svc, _exec: exec, proxy, port, token, _repo: repo, _dir: dir }
 }

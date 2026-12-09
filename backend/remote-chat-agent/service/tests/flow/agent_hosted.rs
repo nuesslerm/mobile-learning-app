@@ -27,7 +27,7 @@ async fn rig(env: &Env) -> Rig {
     let port = svc.listen().await;
     let url = format!("http://127.0.0.1:{port}");
     let path = clis.path();
-    let exec = tokio::task::block_in_place(|| exec_testkit::RcaExec::serve_on(&url, "w1", &repo, SECRET, &[], &path));
+    let exec = tokio::task::block_in_place(|| exec_testkit::RcaExec::serve_on(crate::binaries::rca_exec(), &url, "w1", &repo, SECRET, &[], &path));
     let token = svc.mint("hosted flow").await;
     Rig { _svc: svc, _exec: exec, port, token, repo, clis }
 }

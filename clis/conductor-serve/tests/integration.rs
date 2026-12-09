@@ -1,3 +1,8 @@
+exec_testkit::fake_entry!();
+
+#[path = "integration/binaries.rs"]
+mod binaries;
+
 use agent_api_agent::{
     HistoryParams, HistoryResult, SubscribeParams, THREAD_HISTORY, THREAD_SUBSCRIBE,
 };
@@ -32,8 +37,8 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
     let worktrees = dirs.path().join("worktrees");
     std::fs::create_dir(&worktrees).unwrap();
     let secret = "conductor-fixture-only";
-    let service = RcaService::start(secret, &cli.path());
-    let _executor = RcaExec::serve_on(
+    let service = RcaService::start(binaries::rca_service(), secret, &cli.path());
+    let _executor = RcaExec::serve_on(binaries::rca_exec(), 
         &service.url(),
         "fixture-repo",
         &repo,
@@ -303,8 +308,8 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let worktrees = dirs.path().join("worktrees");
     std::fs::create_dir(&worktrees).unwrap();
     let secret = "conductor-fixture-only";
-    let service = RcaService::start(secret, &cli.path());
-    let _executor = RcaExec::serve_on(
+    let service = RcaService::start(binaries::rca_service(), secret, &cli.path());
+    let _executor = RcaExec::serve_on(binaries::rca_exec(), 
         &service.url(),
         "fixture-repo",
         &repo,

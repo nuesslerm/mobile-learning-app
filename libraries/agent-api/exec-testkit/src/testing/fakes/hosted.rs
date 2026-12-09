@@ -1,15 +1,13 @@
-//! The program that stands in for `gh` and `glab` (see `exec_testkit::hosted`): started under either name, it answers by the first rule of its
+//! The fake that stands in for `gh` and `glab` (see `crate::hosted`): started under either name, it answers by the first rule of its
 //! rules file whose arguments (and stdin) equal the start's, and logs every start.
-use exec_testkit::hosted::{log_file, rules_file, Rules, Start};
+use crate::hosted::{log_file, rules_file, Rules, Start};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Duration;
 
-fn main() {
-    let exe = std::env::current_exe().expect("a path of its own");
+pub(crate) fn main(exe: &Path, args: Vec<String>) -> ! {
     let (dir, program) = (exe.parent().unwrap_or(Path::new(".")).to_path_buf(), exe.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string());
-    let args: Vec<String> = std::env::args().skip(1).collect();
     let mut stdin = String::new();
     let _ = std::io::stdin().read_to_string(&mut stdin);
     let rules: Rules = std::fs::read_to_string(dir.join(rules_file(&program))).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -49,7 +47,7 @@ fn main() {
         std::thread::sleep(Duration::from_millis(rule.sleep_ms));
     }
     if rule.hang {
-        exec_testkit::hang_until_orphaned();
+        crate::hang_until_orphaned();
     }
     std::process::exit(rule.exit_code);
 }

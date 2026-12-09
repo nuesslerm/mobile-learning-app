@@ -83,7 +83,7 @@ async fn real_turn(driver: &str, model: Option<&str>, follow_up: bool) {
     let repo = TempRepo::new();
     let svc = service_spawning(&env, Options { at_workspace: true, ..Options::default() });
     let port = svc.listen().await;
-    let _exec = tokio::task::block_in_place(|| RcaExec::serve_with_env(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &path, Some(home.path()), &creds));
+    let _exec = tokio::task::block_in_place(|| RcaExec::serve_with_env(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &path, Some(home.path()), &creds));
     let token = svc.mint("real backend").await;
     // one frame may take as long as the turn: the 20 s of the doubles ended the opencode turn while its server was starting
     let mut agent = Agent::open(port, &token).await.waiting(Duration::from_secs(420));

@@ -26,7 +26,7 @@ async fn given_a_worktree_workspace_made_through_the_service_when_the_service_re
     let flags = ["--worktree-base", base.to_str().unwrap()];
     let first = service(&env, options());
     let port = first.listen().await;
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &flags));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &flags));
     let token = first.mint("workspaces flow").await;
     let mut agent = Agent::open(port, &token).await;
     ok(&mut agent, "worktree.create", json!({"workspace": "w1", "worktree": "wt", "branch": "feature/x", "base": "HEAD"})).await;
@@ -37,7 +37,7 @@ async fn given_a_worktree_workspace_made_through_the_service_when_the_service_re
     drop(first);
     let second = service(&env, options());
     let port = second.listen().await;
-    let _exec = tokio::task::block_in_place(|| RcaExec::serve_with(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &flags));
+    let _exec = tokio::task::block_in_place(|| RcaExec::serve_with(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &flags));
     let mut agent = Agent::open(port, &token).await;
     // Then the worktree workspace answers in its own directory, and its place is the worktree's
     ok(&mut agent, "file.write", json!({"workspace": "wt", "path": "b.txt", "content": "two"})).await;

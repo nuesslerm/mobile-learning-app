@@ -1,9 +1,9 @@
-//! The program that stands in for `claude`, `codex` and `opencode`. It is started under one of those names from a directory that also holds
-//! `<name>.script.json` (what to do, `exec_testkit::script`) and `<name>.invocations.jsonl` (the log it appends to). It never reads its
+//! The fake that stands in for `claude`, `codex` and `opencode`. It is started under one of those names from a directory that also holds
+//! `<name>.script.json` (what to do, `crate::script`) and `<name>.invocations.jsonl` (the log it appends to). It never reads its
 //! arguments for anything but the MCP server's address and the log: the script decides what it prints and how it ends.
-use exec_testkit::app_server::{Output, Player};
-use exec_testkit::claude;
-use exec_testkit::script::{app_server_log_file, claude_log_file, claude_turns_file, log_file, script_file, Invocation, Received, Script, Step, Turn};
+use crate::app_server::{Output, Player};
+use crate::claude;
+use crate::script::{app_server_log_file, claude_log_file, claude_turns_file, log_file, script_file, Invocation, Received, Script, Step, Turn};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -191,7 +191,7 @@ fn play(turn: &Turn, program: &str, args: &[String]) -> ! {
         eprintln!("{}", turn.stderr);
     }
     if turn.hang {
-        exec_testkit::hang_until_orphaned();
+        crate::hang_until_orphaned();
     }
     std::process::exit(turn.exit_code);
 }
@@ -520,10 +520,8 @@ fn serve_claude(script: &Script, dir: &Path, program: &str, args: &[String], sta
     Live { script, dir, program, args, session, start, input, queued: VecDeque::new(), answers: VecDeque::new() }.run()
 }
 
-fn main() {
-    let exe = std::env::current_exe().unwrap_or_else(|e| fail(1, &format!("no path of its own: {e}")));
+pub(crate) fn main(exe: &Path, args: Vec<String>) -> ! {
     let (dir, program) = (exe.parent().unwrap_or(Path::new(".")).to_path_buf(), exe.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string());
-    let args: Vec<String> = std::env::args().skip(1).collect();
     let written = std::fs::read_to_string(dir.join(script_file(&program))).ok();
     // A program nobody scripted answers a version query like the recording host's stub does, so a recorded server and a replayed chain see the same CLIs.
     let unscripted = Script { version: Some(format!("{program} {DEFAULT_VERSION}")), ..Script::default() };
@@ -563,8 +561,8 @@ fn main() {
     if args.first().map(String::as_str) == Some("app-server") && script.turns.is_empty() {
         serve_unscripted_app_server();
     }
-    if program == "opencode" && exec_testkit::opencode_live::is_serve(&args) {
-        exec_testkit::opencode_live::serve(script, &dir, &program, starts + 1);
+    if program == "opencode" && crate::opencode_live::is_serve(&args) {
+        crate::opencode_live::serve(script, &dir, &program, starts + 1);
     }
     if program == "claude" && claude::is_live(&args) {
         serve_claude(&script, &dir, &program, &args, starts + 1);

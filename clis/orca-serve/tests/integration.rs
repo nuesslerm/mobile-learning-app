@@ -4,6 +4,8 @@
 //! reference recorded) and records what each call did on the way (a method-hit trace, `trace.json` beside the run record in
 //! `$WF_TEST_OUTPUT_DIR/orca-serve-integration`): `wf mimic coverage --app orca --traces` marks a row served only for a passing test whose trace
 //! shows the call was answered and not merely refused.
+exec_testkit::fake_entry!();
+
 #[path = "integration/agent_sessions.rs"]
 mod agent_sessions;
 #[path = "integration/agent_catalog.rs"]

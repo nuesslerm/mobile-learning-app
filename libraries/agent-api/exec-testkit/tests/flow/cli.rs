@@ -248,3 +248,16 @@ fn a_program_nobody_scripted_answers_a_version_query_like_the_recording_hosts_st
     assert_eq!(asked.iter().map(|r| (r.stdout.clone(), r.code)).collect::<Vec<_>>(), [(vec!["claude 0.0.0-mimic".to_string()], Some(0)), (vec!["codex 0.0.0-mimic".to_string()], Some(0)), (vec!["opencode 0.0.0-mimic".to_string()], Some(0))]);
     assert!(cli.invocations("claude").is_empty());
 }
+
+#[test]
+fn given_a_symlink_to_an_installed_program_when_it_is_started_then_it_plays_the_script_beside_the_install_and_prints_only_what_the_script_says() {
+    // Given a scripted claude with a version, and a link to it in a directory of its own
+    let cli = ScriptedCli::install();
+    cli.script("claude", &Script::of(vec![Turn::default()]).printing_version("2.1.7 (Claude Code)"));
+    let other = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(cli.dir().join("claude"), other.path().join("claude")).unwrap();
+    // When the link is asked its version
+    let out = Command::new(other.path().join("claude")).arg("--version").output().unwrap();
+    // Then the stdout is exactly the scripted version: the host test binary printed nothing of its own
+    assert_eq!((out.status.code(), String::from_utf8_lossy(&out.stdout).into_owned()), (Some(0), "2.1.7 (Claude Code)\n".to_string()));
+}

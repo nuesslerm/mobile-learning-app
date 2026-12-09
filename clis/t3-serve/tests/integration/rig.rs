@@ -1,7 +1,10 @@
 //! The chain's processes and the phone that drives them. The service, the executor and the mapper are real processes; the executor and the mapper
 //! reach the service through a `Tap`, so every agent API call the mapper makes and every tool the service asks the executor is seen.
+#[path = "binaries.rs"]
+mod binaries;
 use crate::support::*;
 use exec_testkit::{Case, RcaExec, RcaService, ScriptedCli, Suite, Tap, TempRepo};
+use binaries::{rca_exec, rca_service};
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader};
 use std::net::SocketAddr;
@@ -138,7 +141,7 @@ impl Chain {
         let real = real_from_env().unwrap_or_else(|e| panic!("the real CLIs of this chain: {e}"));
         let cli = ScriptedCli::install();
         let repo = TempRepo::new();
-        let service = RcaService::start_with_env(SECRET, &cli.path(), env);
+        let service = RcaService::start_with_env(rca_service(), SECRET, &cli.path(), env);
         let tap = Tap::to(service.addr());
         let dirs = tempfile::Builder::new().prefix("t3-serve-dirs-").tempdir().unwrap();
         let root = std::fs::canonicalize(dirs.path()).unwrap();
@@ -150,7 +153,7 @@ impl Chain {
         let flags = ["--worktree-base", base.to_str().unwrap(), "--browse-allow", shared.to_str().unwrap()];
         let executor_env: Vec<_> = env.iter().filter(|(k,_)| k.starts_with("RCA_EXEC_") || *k=="PLAYWRIGHT_BROWSERS_PATH").map(|(k,v)|(k.to_string(),v.to_string())).collect();
         let exec = match &real {
-            None => RcaExec::serve_with_env(&tap.url(), "w1", &repo, SECRET, &flags, &cli.path(), None, &executor_env),
+            None => RcaExec::serve_with_env(rca_exec(), &tap.url(), "w1", &repo, SECRET, &flags, &cli.path(), None, &executor_env),
             Some(real) => {
                 // the real binaries come first on the executor's PATH and the scripted ones stay behind them for the names not run for real
                 let path = std::env::join_paths(std::iter::once(real.bin.clone()).chain(std::env::split_paths(&cli.path()))).expect("a PATH of two directories");
@@ -160,7 +163,7 @@ impl Chain {
                 if std::process::Command::new("id").arg("-u").output().is_ok_and(|o| o.stdout.starts_with(b"0\n")) {
                     env.push(("IS_SANDBOX".into(), "1".into()));
                 }
-                RcaExec::serve_with_env(&tap.url(), "w1", &repo, SECRET, &flags, &path, Some(&real.home), &env)
+                RcaExec::serve_with_env(rca_exec(), &tap.url(), "w1", &repo, SECRET, &flags, &path, Some(&real.home), &env)
             }
         };
         let bearer = service.mint("t3 chain");

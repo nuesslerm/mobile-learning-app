@@ -26,7 +26,7 @@ async fn rig(env: &Env) -> Rig {
     let svc = service(env, Options::default());
     let port = svc.listen().await;
     let url = format!("http://127.0.0.1:{port}");
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(&url, "w1", &repo, SECRET, &["--worktree-base", base.to_str().unwrap()]));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(crate::binaries::rca_exec(), &url, "w1", &repo, SECRET, &["--worktree-base", base.to_str().unwrap()]));
     let token = svc.mint("git flow").await;
     Rig { _svc: svc, _exec: exec, port, token, repo, _dir: dir }
 }
