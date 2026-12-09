@@ -40,6 +40,7 @@ impl RcaExec {
     }
 
     /// Like `serve_on`, with the executor's `HOME` set to `home` (whose skills directories `skill_scan` then reads).
+    #[allow(clippy::too_many_arguments)]
     pub fn serve_with_home(bin: &Path, rca_url: &str, workspace: &str, repo: &TempRepo, bearer: &str, flags: &[&str], path: &std::ffi::OsStr, home: Option<&Path>) -> RcaExec {
         RcaExec::serve_with_env(bin, rca_url, workspace, repo, bearer, flags, path, home, &[])
     }
