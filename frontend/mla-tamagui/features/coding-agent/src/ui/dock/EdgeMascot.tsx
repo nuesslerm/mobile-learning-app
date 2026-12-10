@@ -138,12 +138,12 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
     ];
   }, [handX, handY, mirror]);
 
-  // The landing pose ends on the clock, not on the glide's callback: an interrupted glide never calls it back.
+  // An interrupted glide never calls back, but only a lift or another drop interrupts it, and each sets its own phase.
   const land = (next: DockPlacement) => {
     setPhase('landing');
     dockPlacement.save(next);
-    setTimeout(() => setPhase((now) => (now === 'landing' ? 'resting' : now)), GLIDE.duration + 2 * SETTLE.duration);
   };
+  const settled = () => setPhase((now) => (now === 'landing' ? 'resting' : now));
 
   const lift = () => {
     'worklet';
@@ -157,15 +157,20 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
     const to = restPoint(next, screen, band);
     landX.value = to.x;
     landY.value = to.y;
+    runOnJS(land)(next);
     swing.value = withTiming(0, GLIDE);
     legs.value = withTiming(0, GLIDE);
     y.value = withTiming(to.y, GLIDE);
     x.value = withTiming(to.x, GLIDE, (done) => {
       if (!done) return;
       squishX.value = withSequence(withTiming(1.1, SETTLE), withTiming(1, SETTLE));
-      squishY.value = withSequence(withTiming(0.9, SETTLE), withTiming(1, SETTLE));
+      squishY.value = withSequence(
+        withTiming(0.9, SETTLE),
+        withTiming(1, SETTLE, (finished) => {
+          if (finished) runOnJS(settled)();
+        }),
+      );
     });
-    runOnJS(land)(next);
   };
 
   const pan = Gesture.Pan()

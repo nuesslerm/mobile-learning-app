@@ -7,6 +7,11 @@ const noop = () => {};
 const val = <T,>(v: T) => ({ value: v });
 const identity = <T,>(c: T) => c;
 const chain = { duration() { return this; } };
+// An animation has no frames here: it ends as soon as the current task does, and calls its completion back as finished.
+const animate = <T,>(to: T, _config?: unknown, done?: (finished: boolean) => void) => {
+  if (done) queueMicrotask(() => done(true));
+  return to;
+};
 
 const AnimatedNS = { View, Text, ScrollView, Image, FlatList, createAnimatedComponent: identity };
 
@@ -20,8 +25,8 @@ const mod = {
   useAnimatedReaction: noop,
   useFrameCallback: noop,
   useAnimatedRef: () => ({ current: null }),
-  withTiming: identity,
-  withSpring: identity,
+  withTiming: animate,
+  withSpring: animate,
   withDelay: (_d: number, v: unknown) => v,
   withSequence: (...a: unknown[]) => a[a.length - 1],
   withRepeat: identity,
