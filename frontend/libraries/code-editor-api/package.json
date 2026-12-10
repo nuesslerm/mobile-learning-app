@@ -1,6 +1,8 @@
 {
   "name": "@lib/code-editor-api",
-  "arch": { "type": "ts-lib" },
+  "arch": {
+    "type": "ts-lib"
+  },
   "version": "0.0.0",
   "private": true,
   "description": "One typed, revision-stamped editing contract for the code editor: a pure core, rpc adapters over @lib/webview-rpc, a fake editor and the contract suite.",
@@ -21,6 +23,7 @@
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known"
   },
   "dependencies": {
+    "@lib/waits": "workspace:*",
     "@lib/webview-rpc": "workspace:*"
   },
   "peerDependencies": {

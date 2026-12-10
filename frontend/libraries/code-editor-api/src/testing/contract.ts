@@ -1,3 +1,4 @@
+import { waitUntil } from '@lib/waits';
 import { afterAll, afterEach, beforeAll, describe, expect, it, type TestContext } from 'vitest';
 
 import { createEditorClient, unwrap, type EditorClient } from '../core/client';
@@ -28,11 +29,7 @@ const TEN = '0123456789';
 const replace = (from: number, to: number, text: string, expect?: string): Step => ({ op: 'replace', range: { from, to }, text, ...(expect === undefined ? {} : { expect }) });
 /** The real editor opens its completion a moment after the keystroke, so shared cases poll for what they expect instead of assuming it is synchronous. */
 export async function eventually(check: () => boolean, message: string, timeoutMs = 2_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(message);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  await waitUntil(message, { deadlineMs: timeoutMs }, () => (check() ? true : undefined));
 }
 const failed = (reply: Reply<unknown>): EditorError => {
   if (reply.ok) throw new Error('the call was expected to fail');
@@ -446,9 +443,13 @@ export function editorContract(name: string, make: MakeSubject, options: Contrac
         const seen = record('completion');
 
         await typed('qu');
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        const typedAt = (await snapshot()).revision;
+        // the barrier: completion back on, one more key opens it; any open event for the keys typed while off would come first
+        await configureCompletion(true);
+        await typed('o');
+        await eventually(() => opened(seen, true).length > 0, 'the completion never opened once switched back on');
 
-        expect(seen).toEqual([]);
+        expect(opened(seen, true).every((event) => event.type === 'completion' && event.revision > typedAt)).toBe(true);
       });
 
       it('given an entry label with a space, when completion is configured, then the call is invalid and names the entry', async (ctx) => {
@@ -830,11 +831,7 @@ export function editorContract(name: string, make: MakeSubject, options: Contrac
         hooks().swallowNextEvent?.();
         unwrap(await client.insertAt(0, 'a'));
         unwrap(await client.insertAt(0, 'b'));
-        await new Promise<void>((resolve, reject) => {
-          const deadline = Date.now() + 2000;
-          const check = () => (mirror.text() === `ba${TEN}` ? resolve() : Date.now() > deadline ? reject(new Error(`the mirror stayed at ${mirror.text()}`)) : setTimeout(check, 10));
-          check();
-        });
+        await eventually(() => mirror.text() === `ba${TEN}`, 'the mirror never resynced to the read text');
         expect(mirror.revision()).toBe((await snapshot()).revision);
       });
     });
@@ -979,11 +976,7 @@ export function editorContract(name: string, make: MakeSubject, options: Contrac
         const mirror = await mirrorOf();
         const tracked = mirror.track({ from: 1, to: 2 });
         await hooks().restart?.();
-        await new Promise<void>((resolve, reject) => {
-          const deadline = Date.now() + 2000;
-          const check = () => (tracked.get() === null ? resolve() : Date.now() > deadline ? reject(new Error('the tracked range survived a new instance')) : setTimeout(check, 10));
-          check();
-        });
+        await eventually(() => tracked.get() === null, 'the tracked range survived a new instance');
         expect(tracked.get()).toBeNull();
       });
     });

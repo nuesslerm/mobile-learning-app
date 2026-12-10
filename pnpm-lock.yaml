@@ -441,6 +441,9 @@ importers:
 
   frontend/libraries/code-editor-api:
     dependencies:
+      '@lib/waits':
+        specifier: workspace:*
+        version: link:../waits
       '@lib/webview-rpc':
         specifier: workspace:*
         version: link:../webview-rpc

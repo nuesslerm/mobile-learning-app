@@ -1619,22 +1619,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|timer-promise#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|test-timer#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/libraries/flow-test-harness/src/adapters/__tests__/leakProbe.flow.test.tsx|test-timer#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
