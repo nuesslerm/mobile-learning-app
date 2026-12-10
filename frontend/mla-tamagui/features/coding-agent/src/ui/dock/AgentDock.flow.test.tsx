@@ -1,7 +1,8 @@
-import { act, createFlowApp, fireEvent, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { act, createFlowApp, fireEvent, screen, userEvent, waitFor, within } from '@lib/flow-test-harness';
+import { useNativeHeaderStore } from '@lib/tamagui-design-system';
 import { resetMascotChoice, setMascotChoice } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
@@ -107,6 +108,29 @@ describe('The agent dock', () => {
     fireEvent.pointerMove(handle, { clientX: 100, clientY: 160, pointerId: 1 });
     fireEvent.pointerUp(handle, { clientX: 100, clientY: 160, pointerId: 1 });
     await waitFor(() => expect(agentDock.getState().open).toBe(false));
+  });
+
+  it('Given iOS with native headers on and the open layer, when Chat UI settings open in it, then its own Back control shows and goes back', async () => {
+    // Given iOS with the system header setting on, which the layer has no native stack to draw
+    const realOS = Platform.OS;
+    (Platform as { OS: string }).OS = 'ios';
+    useNativeHeaderStore.setState({ enabled: true });
+    try {
+      await render();
+      await userEvent.click(screen.getByTestId('AgentMascot'));
+      const layer = within(await screen.findByTestId('AgentLayer'));
+      // When Settings and then Chat UI open inside the layer
+      await userEvent.click(await layer.findByRole('button', { name: 'Settings' }));
+      await userEvent.click(await layer.findByRole('button', { name: 'Chat UI' }));
+      // Then the screen draws its own Back control, and it returns to the settings list
+      await userEvent.click(await layer.findByRole('button', { name: 'Back' }));
+      expect(await layer.findByRole('button', { name: 'Chat UI' })).toBeTruthy();
+    } finally {
+      act(() => {
+        (Platform as { OS: string }).OS = realOS;
+        useNativeHeaderStore.setState({ enabled: false });
+      });
+    }
   });
 
   it('Given no running work, when the dock shows, then the mascot rests on the right edge, reads idle and no glow is drawn', async () => {

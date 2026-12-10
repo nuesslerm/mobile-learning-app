@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
+import { InNativeStack } from '@lib/navigation';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
@@ -84,7 +85,9 @@ export function AgentDock({
         >
           <Container>
             <MemoryAgentNavProvider focused={open}>
-              <AgentRoutes />
+              <InNativeStack.Provider value={false}>
+                <AgentRoutes />
+              </InNativeStack.Provider>
             </MemoryAgentNavProvider>
           </Container>
           <GestureDetector gesture={push}>
