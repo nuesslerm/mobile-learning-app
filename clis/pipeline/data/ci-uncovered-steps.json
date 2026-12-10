@@ -10,5 +10,6 @@
   "browser-e2e-tests (1/2) / Export the web app",
   "eas-update-ios / Publish this revision for the iOS simulator",
   "build (orca-serve) / Build and push the images",
-  "build (t3-serve) / Build and push the images"
+  "build (t3-serve) / Build and push the images",
+  "iOS simulator sample 1 / Build Darwin wf"
 ]
