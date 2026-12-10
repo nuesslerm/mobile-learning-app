@@ -28,7 +28,10 @@ runs:
       continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
-      run: gh api rate_limit -q .resources.core > "${{ runner.temp }}/runner-stats/api-start.json" 2>/dev/null || true
+      run: |
+        gh api rate_limit -q .resources.core > "${{ runner.temp }}/runner-stats/api-start.json" 2>/dev/null || true
+        # every wf GitHub call of the job appends its command and path here
+        echo "WF_GITHUB_API_LOG=${{ runner.temp }}/runner-stats/api-calls.tsv" >> "$GITHUB_ENV"
     # a job that went red says so at once (`wf ci failed --notify`): the failed step as a Better Stack log line (ci.job.failed), a refreshed run comment and the
     # failure hook, while the rest of the run still goes; best effort, never a second failure (the Actions API shows a step's result at once, a job's log only when it ends)
     - name: Report the failure now
@@ -62,6 +65,10 @@ runs:
         end=$(gh api rate_limit -q .resources.core 2>/dev/null) || exit 0
         line=$(jq -rn --argjson a "$(cat "$start")" --argjson b "$end" --arg job "${{ inputs.job }}" \
           '"\($job) used=\(if $a.reset == $b.reset then $b.used - $a.used else "window-reset" end) remaining_before=\($a.remaining) remaining_after=\($b.remaining) limit=\($b.limit)"')
+        calls="${{ runner.temp }}/runner-stats/api-calls.tsv"
+        if [ -s "$calls" ]; then
+          line="$line wf=$(wc -l < "$calls") by_command=$(cut -f1 "$calls" | sort | uniq -c | sort -rn | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s%s:%d", (NR>1?",":""), $0, n}')"
+        fi
         echo "::notice title=ci.api.budget::$line"
         echo "API budget: $line" >> "$GITHUB_STEP_SUMMARY"
     - name: Upload the runner samples

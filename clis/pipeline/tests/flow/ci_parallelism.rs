@@ -278,3 +278,19 @@ fn given_a_job_with_no_kept_steps_or_no_samples_when_the_resources_are_read_then
     assert_eq!((r.exit_code, line(&r)["steps"].clone(), line(&r)["jobs"][0]["job"].clone()), (0, json!(0), json!("core-tests-1")), "{}{}", r.stdout, r.stderr);
     assert_eq!(query(&local, "SELECT COUNT(*) AS n FROM CI_STEP WHERE IDLE_S IS NOT NULL"), json!([{"n": 0}]));
 }
+
+#[test]
+fn given_an_api_call_log_when_a_ci_command_reads_the_api_then_each_call_is_a_line_with_its_command_and_path() {
+    // Given an API that refuses the run listing, and a log for the job's GitHub calls
+    let server = MockServer::start(None);
+    server.routes(&[("GET /repos/o/r/actions/runs?status=in_progress&per_page=100", MockReply::json(403, json!({"message": "forbidden"})))]);
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("api-calls.tsv");
+
+    // When the concurrency is read
+    let r = wf(&server, &["concurrency", "--run", "7"], &[("WF_GITHUB_API_LOG", &log.display().to_string())]);
+
+    // Then the log has the call: the wf command, the method and the path without its query
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "wf ci concurrency\tGET\t/repos/o/r/actions/runs\n");
+}

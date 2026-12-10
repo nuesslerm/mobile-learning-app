@@ -166,7 +166,24 @@ pub(crate) fn send(env: &Env, method: &str, url: &str, body: Option<&Value>) -> 
     if let Some(body) = body {
         request = request.json(body);
     }
+    note_api_call(method, url);
     request.send().map_err(|e| format!("{method} {url}: {e}"))
+}
+
+/// One line per GitHub API call in `WF_GITHUB_API_LOG` (the hosted job's own file): the wf command that made it, the method and the path with its
+/// numbers and query dropped, so the job can say which command spends the installation's hourly budget.
+fn note_api_call(method: &str, url: &str) {
+    let Some(log) = var("WF_GITHUB_API_LOG") else { return };
+    let command: Vec<String> = std::env::args().skip(1).take_while(|a| !a.starts_with('-')).take(3).collect();
+    let line = format!("wf {}\t{method}\t{}\n", command.join(" "), api_path(url));
+    let _ = std::fs::OpenOptions::new().create(true).append(true).open(log).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+}
+
+/// `https://api.github.com/repos/o/r/actions/runs/123/jobs?page=2` reads `/repos/o/r/actions/runs/{n}/jobs`.
+pub(crate) fn api_path(url: &str) -> String {
+    let path = url.split('?').next().unwrap_or(url);
+    let path = path.find("://").map_or(path, |i| path[i + 3..].find('/').map_or("", |j| &path[i + 3 + j..]));
+    path.split('/').map(|part| if !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) { "{n}" } else { part }).collect::<Vec<_>>().join("/")
 }
 
 pub(crate) fn json_of(reply: Response, what: &str) -> Result<Value, String> {
@@ -1428,6 +1445,13 @@ pub fn run(args: &[String]) -> Option<i32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_api_path_drops_the_host_the_query_and_the_numbers() {
+        // Given a jobs URL with a run id and a page, when its path is taken, then the numbers read {n} and the query is gone
+        assert_eq!(super::api_path("https://api.github.com/repos/o/r/actions/runs/123/jobs?per_page=100&page=2"), "/repos/o/r/actions/runs/{n}/jobs");
+        assert_eq!(super::api_path("http://127.0.0.1:8080/rate_limit"), "/rate_limit");
+    }
+
     use super::*;
 
     #[test]
