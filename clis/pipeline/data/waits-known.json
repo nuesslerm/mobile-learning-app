@@ -79,14 +79,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#6",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#7",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "backend/remote-chat-agent/cli-driver/src/application/codex_sessions.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },

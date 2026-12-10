@@ -24,3 +24,5 @@ uuid.workspace = true
 [package.metadata.arch]
 type = "rust-service"
 pure = true
+[dev-dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }

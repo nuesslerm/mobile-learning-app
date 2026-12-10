@@ -739,13 +739,7 @@ mod tests {
     }
 
     async fn until(what: &str, mut ok: impl FnMut() -> bool) {
-        for _ in 0..400 {
-            if ok() {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        panic!("timed out waiting for {what}");
+        waits::wait_until_async(what, Duration::from_secs(4), async || ok().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
     }
 
     fn subtypes(linker: &ScriptedLinker) -> Vec<(usize, String)> {
@@ -1082,7 +1076,7 @@ mod tests {
             }
         });
         let dies = async {
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            until("the handshake was asked", || broken.received().iter().any(|(_, m)| m["request"]["subtype"] == "initialize")).await;
             broken.die("exited with 1");
         };
         let resumed = request("t2", "hello", Some("gone"));
