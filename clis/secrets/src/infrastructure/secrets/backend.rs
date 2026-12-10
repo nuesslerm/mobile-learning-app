@@ -74,10 +74,11 @@ pub fn keychain_names<'a>(service: &'a str, env_var: &'a str) -> Vec<&'a str> {
     if service == env_var || env_var.is_empty() { vec![service] } else { vec![service, env_var] }
 }
 
-/// The first Keychain item found under any of `keychain_names`.
+/// The first Keychain item found under any of `keychain_names`; the env var name matches any account (hand-added items carry
+/// whatever account the person typed, e.g. their GitHub login).
 pub fn keychain_lookup_any(service: &str, env_var: &str) -> Result<Option<String>, String> {
-    for name in keychain_names(service, env_var) {
-        if let Some(found) = keychain_lookup(name)? {
+    for (i, name) in keychain_names(service, env_var).into_iter().enumerate() {
+        if let Some(found) = keychain_lookup_as(name, (i == 0).then(account).as_deref())? {
             return Ok(Some(found));
         }
     }
@@ -86,19 +87,21 @@ pub fn keychain_lookup_any(service: &str, env_var: &str) -> Result<Option<String
 
 /// macOS Keychain lookup through the `security` CLI; a no-op off darwin.
 pub fn keychain_lookup(service: &str) -> Result<Option<String>, String> {
+    keychain_lookup_as(service, Some(&account()))
+}
+
+fn keychain_lookup_as(service: &str, account: Option<&str>) -> Result<Option<String>, String> {
     if !cfg!(target_os = "macos") {
         return Ok(None);
     }
+    let mut args = vec!["find-generic-password"];
+    if let Some(a) = account {
+        args.extend(["-a", a]);
+    }
+    args.extend(["-s", service, "-w"]);
     match run_cli(
         "security",
-        &[
-            "find-generic-password",
-            "-a",
-            &account(),
-            "-s",
-            service,
-            "-w",
-        ],
+        &args,
         &[],
         false,
     ) {
