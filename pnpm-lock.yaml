@@ -1469,6 +1469,9 @@ importers:
       '@lib/lint-rules':
         specifier: workspace:*
         version: link:../libraries/lint-rules
+      '@lib/waits':
+        specifier: workspace:*
+        version: link:../libraries/waits
       '@tamagui/cli':
         specifier: 3.3.3
         version: 3.3.3(c13a45b78d5ffa0698c3e1cc2490c2bf)

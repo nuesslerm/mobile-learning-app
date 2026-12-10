@@ -1739,19 +1739,11 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/mla-tamagui/features/leetcode/data/runner/__tests__/pageRunner.test.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/mla-tamagui/features/leetcode/data/voiceEditTransport.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
       "key": "frontend/mla-tamagui/features/leetcode/domain/editor/__tests__/editorForwarding.test.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/leetcode/testing/fakePageHost.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

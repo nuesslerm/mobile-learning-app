@@ -1,6 +1,8 @@
 {
   "name": "mla-tamagui",
-  "arch": { "type": "ts-app" },
+  "arch": {
+    "type": "ts-app"
+  },
   "description": "Mobile app, shipped as EAS Updates and a web export",
   "version": "1.0.0",
   "private": true,
@@ -140,6 +142,7 @@
     "@lib/browser-client": "workspace:*",
     "@lib/flow-test-harness": "workspace:*",
     "@lib/lint-rules": "workspace:*",
+    "@lib/waits": "workspace:*",
     "@tamagui/cli": "3.3.3",
     "@tamagui/metro-plugin": "^3.3.3",
     "@types/react": "catalog:",
@@ -157,11 +160,19 @@
     "targets": {
       "lint:affected": {
         "cache": true,
-        "inputs": ["default", "archRules", "{projectRoot}/features/*/project.json"]
+        "inputs": [
+          "default",
+          "archRules",
+          "{projectRoot}/features/*/project.json"
+        ]
       },
       "test:layer-coverage": {
         "cache": true,
-        "inputs": ["default", "{workspaceRoot}/frontend/mla-tamagui/features/**/*", "^production"]
+        "inputs": [
+          "default",
+          "{workspaceRoot}/frontend/mla-tamagui/features/**/*",
+          "^production"
+        ]
       },
       "test:unit": {
         "inputs": [

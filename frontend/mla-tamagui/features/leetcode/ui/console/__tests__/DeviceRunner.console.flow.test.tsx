@@ -16,7 +16,7 @@ const LIMITS: Partial<RunnerLimits> = { readyMs: 2000, pullMs: 2000, bootMs: 200
 
 function setup(script: FakePageScript = {}) {
   const gateway = fakeGateway();
-  const host: FakePageHost = createFakePageHost({ readyAfterMs: 5, ...script });
+  const host: FakePageHost = createFakePageHost(script);
   const runner: PyodideRunner = createPyodideRunner({ host, limits: LIMITS });
   return { gateway, host, runner };
 }
