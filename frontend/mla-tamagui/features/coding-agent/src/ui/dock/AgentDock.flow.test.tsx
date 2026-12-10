@@ -166,13 +166,13 @@ describe('The agent dock', () => {
     setThreads([running]);
     setThreads([{ ...running, latestTurn: { state: 'completed' }, session: { status: 'ready' } }]);
     expect(pose()).toBe('celebrating');
-    await waitFor(() => expect(pose()).toBe('docked'));
+    await waitFor(() => expect(pose()).toBe('peeking'));
   });
 
   it('Given an idle dock, when nothing runs for a long while, then the mascot falls asleep and a new run wakes it', async () => {
     setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 300 });
     await render();
-    expect(pose()).toBe('docked');
+    expect(pose()).toBe('peeking');
     await waitFor(() => expect(pose()).toBe('sleepy'));
     setThreads([running]);
     expect(pose()).toBe('thinking');
@@ -193,7 +193,7 @@ describe('The agent dock', () => {
     expect(screen.queryByTestId('AgentLayer')).toBeNull();
   });
 
-  it('Given the mascot on the right edge, when it is dragged near the bottom and let go, then it lands arms out and then peeks over the bottom edge', async () => {
+  it('Given the mascot on the right edge, when it is dragged near the bottom and let go, then it lands arms out and then leans on the bottom edge', async () => {
     await render();
     dragMascot({ x: 200, y: 830 });
     await waitFor(() => expect(edge()).toBe('bottom'));
@@ -205,7 +205,7 @@ describe('The agent dock', () => {
     await render();
     dragMascot({ x: 80, y: 420 });
     expect(pose()).toBe('landing');
-    await waitFor(() => expect(pose()).toBe('docked'));
+    await waitFor(() => expect(pose()).toBe('peeking'));
   });
 
   it('Given the mascot moved to the left edge, when the app starts again, then it rests where it was left', async () => {

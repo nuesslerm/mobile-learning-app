@@ -34,7 +34,7 @@ import {
 import { dockPlacement, useDockPlacement } from '../../state/dockPlacement';
 import { useDockPose } from '../../state/useDockPose';
 
-const TILT = 14;
+const TILT = 24;
 const BOTTOM_LEAN = 9;
 const PAD = MASCOT_SIZE / 2;
 const DEG = Math.PI / 180;
@@ -79,7 +79,7 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
   const handX = ((mirror === 1 ? hand.x : 100 - hand.x) * MASCOT_SIZE) / 100;
   const handY = (hand.y * MASCOT_SIZE) / 100;
   const kind = status.kind;
-  const pose: MascotPose = edgePose(useDockPose(status), side, phase);
+  const pose: MascotPose = edgePose(useDockPose(status), phase);
   const asleep = pose === 'sleepy';
 
   const x = useSharedValue(restX);

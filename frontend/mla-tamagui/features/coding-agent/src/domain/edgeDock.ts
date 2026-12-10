@@ -13,7 +13,7 @@ export const DEFAULT_PLACEMENT: DockPlacement = { side: 'right', at: 0.3 };
 
 /** The mascot's box in points; it rests with this share of it on screen. */
 export const MASCOT_SIZE = 60;
-export const VISIBLE_SHARE = 0.58;
+export const VISIBLE_SHARE = 0.64;
 /** On the bottom edge more shows, so the face clears the edge while the hands rest on it. */
 export const BOTTOM_VISIBLE_SHARE = 0.7;
 /** Kept clear above the band, so the mascot never sits on the header and its title. */
@@ -98,9 +98,9 @@ export function mascotLabel(status: DockStatus, open: boolean): string {
 /** Where a drag is: held by the hand, flying to an edge after the release, or at rest there. */
 export type DockPhase = 'lifted' | 'landing' | 'resting';
 
-/** The figure's pose: a held mascot dangles, a released one lands arms out, and at rest on the bottom edge it peeks over it. */
-export function edgePose(pose: DockPose, side: DockSide, phase: DockPhase): DockPose | 'dangling' | 'landing' | 'peeking' {
+/** The figure's pose: a held mascot dangles, a released one lands arms out, and an idle one rests an arm on the frame and waves. */
+export function edgePose(pose: DockPose, phase: DockPhase): DockPose | 'dangling' | 'landing' | 'peeking' {
   if (phase === 'lifted') return 'dangling';
   if (phase === 'landing') return 'landing';
-  return side === 'bottom' && pose === 'docked' ? 'peeking' : pose;
+  return pose === 'docked' ? 'peeking' : pose;
 }
