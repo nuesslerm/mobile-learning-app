@@ -566,6 +566,9 @@ importers:
       '@lib/tamagui-design-system':
         specifier: workspace:*
         version: link:../tamagui-design-system
+      '@lib/waits':
+        specifier: workspace:*
+        version: link:../waits
       '@testing-library/dom':
         specifier: ^10.4.1
         version: 10.4.1
