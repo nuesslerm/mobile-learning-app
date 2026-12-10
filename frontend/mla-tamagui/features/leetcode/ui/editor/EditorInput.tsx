@@ -580,7 +580,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
           const reply = await apiBridge.client.load(value);
           if (appliedDocumentKey.current !== documentKey) return;
           if (!reply.ok) {
-            Logger.warn('editor.document.load_failed', { code: reply.error.code });
+            Logger.warn('editor.document.load_failed', { code: reply.error.code, cause: reply.error.code === 'transport' ? reply.error.cause : undefined });
             return;
           }
           holdText(normalizeText(value));

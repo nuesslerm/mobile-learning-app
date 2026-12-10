@@ -43,7 +43,7 @@ export function createForwardingPost(
     if (reply.ok) return;
     const { error } = reply;
     if (error.code === 'transport' && error.cause === 'closed' && options.isDisposing?.()) return;
-    Logger.warn('editor.port.forward_failed', { type, code: error.code });
+    Logger.warn('editor.port.forward_failed', { type, code: error.code, cause: error.code === 'transport' ? error.cause : undefined });
   };
 
   return (msg) => {

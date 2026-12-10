@@ -1,5 +1,6 @@
 import { handPoint, mascotRig, MascotFigure, useMascotChoice, type MascotMotion, type MascotPose } from '@lib/skin/mascot';
-import { useState } from 'react';
+import { useLifetime } from '@lib/effects';
+import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -10,7 +11,6 @@ import Animated, {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
   withSequence,
   withSpring,
@@ -42,7 +42,8 @@ const PENDULUM = { damping: 11, stiffness: 90, mass: 0.6 };
 // The glide to the edge decelerates into place; the arrival is a short squash and a lean against the edge, never a spring.
 const GLIDE = { duration: 420, easing: Easing.out(Easing.cubic) };
 const SETTLE = { duration: 170, easing: Easing.inOut(Easing.quad) };
-const IDLE_WAVE_EVERY_MS = 9000;
+const IDLE_WAVE_EVERY_MS = 9900;
+const BLINK_EVERY_MS = 3380;
 
 function waveOnce() {
   'worklet';
@@ -105,14 +106,24 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
     [restX, restY],
   );
 
-  const wave = useDerivedValue<number>(
-    () => (reduceMotion || asleep ? 0 : withSequence(waveOnce(), withRepeat(withDelay(IDLE_WAVE_EVERY_MS, waveOnce()), -1))),
-    [reduceMotion, kind, asleep],
-  );
-  const blink = useDerivedValue<number>(
-    () => (reduceMotion ? 1 : withRepeat(withSequence(withDelay(3200, withTiming(0.1, { duration: 70 })), withTiming(1, { duration: 110 })), -1)),
-    [reduceMotion],
-  );
+  // Idle gestures start one at a time from a JS interval: an endless withRepeat/withDelay writes its value every frame, which
+  // redrew the canvas at 60 fps on every screen (25-35 % CPU idle on the emulator, the editor's 5 s RPC timed out).
+  const wave = useSharedValue(0);
+  const blink = useSharedValue(1);
+  const still = useRef({ blink: reduceMotion, wave: reduceMotion || asleep });
+  still.current = { blink: reduceMotion, wave: reduceMotion || asleep };
+  useLifetime(() => {
+    const blinking = setInterval(() => {
+      if (!still.current.blink) blink.value = withSequence(withTiming(0.1, { duration: 70 }), withTiming(1, { duration: 110 }));
+    }, BLINK_EVERY_MS);
+    const waving = setInterval(() => {
+      if (!still.current.wave) wave.value = waveOnce();
+    }, IDLE_WAVE_EVERY_MS);
+    return () => {
+      clearInterval(blinking);
+      clearInterval(waving);
+    };
+  });
   const bob = useDerivedValue<number>(
     () => (!reduceMotion && kind === 'working' ? withRepeat(withTiming(1, { duration: 650 }), -1, true) : withTiming(0)),
     [reduceMotion, kind],
