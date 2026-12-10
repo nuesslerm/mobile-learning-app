@@ -192,7 +192,7 @@ fn every_verb_of_the_table_is_served_by_its_crate_and_its_binary_exists_there() 
         .filter(|p| p.len() == 3)
         .map(|p| (p[0].clone(), p[1].clone(), p[2].clone()))
         .collect();
-    assert!(rows.len() >= 9, "{rows:?}");
+    assert!(rows.len() >= 14, "{rows:?}");
 
     for (verb, package, bin) in rows {
         // When the crate's manifest and command table are read
@@ -200,6 +200,7 @@ fn every_verb_of_the_table_is_served_by_its_crate_and_its_binary_exists_there() 
             .unwrap()
             .flatten()
             .map(|e| e.path())
+            .flat_map(|d| std::iter::once(d.clone()).chain(std::fs::read_dir(&d).into_iter().flatten().flatten().map(|e| e.path())))
             .find(|d| std::fs::read_to_string(d.join("Cargo.toml")).is_ok_and(|m| m.contains(&format!("name = \"{package}\"\n"))))
             .unwrap_or_else(|| panic!("no crate named {package}"));
         let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap();
@@ -207,7 +208,7 @@ fn every_verb_of_the_table_is_served_by_its_crate_and_its_binary_exists_there() 
 
         // Then it names the binary and serves the verb
         assert!(manifest.contains(&format!("name = \"{bin}\"")), "{package} has no binary {bin}");
-        assert!(commands.contains(&format!("(\"{verb}\", ")), "{package} does not serve {verb}");
+        assert!(commands.contains(&format!("(\"{verb}\", ")) || commands.contains(&format!("== \"{verb}\"")), "{package} does not serve {verb}");
     }
 }
 

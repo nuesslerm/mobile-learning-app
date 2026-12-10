@@ -17,6 +17,11 @@ pub const TABLE: &[(&str, &str, &str)] = &[
     ("secret", "secrets", "secrets"),
     ("agent-config", "agent-config-sync", "agent-config"),
     ("flow", "harness-flow", "harness-flow"),
+    ("rca-serve", "rca-serve", "rca-serve"),
+    ("conductor-serve", "conductor-serve", "conductor-serve"),
+    ("t3", "t3-serve", "t3-serve"),
+    ("exec", "rca-exec", "rca-exec"),
+    ("mimic", "wf-mimic", "wf-mimic"),
 ];
 
 /// Shapes of a tabled verb that only the router serves: `secret login` (the login capture) and `flow --publish` (the bucket client).
