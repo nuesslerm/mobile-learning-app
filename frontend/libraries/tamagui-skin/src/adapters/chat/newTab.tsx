@@ -25,7 +25,7 @@ export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate,
   };
   const openBrowser = then(() => onCreate('browser', url.trim() || undefined));
   return (
-    <ScreenSheet onClose={onClose} snapPoints={[60]} handleLabel="Close" testID="skin-new-tab">
+    <ScreenSheet onClose={onClose} snapPoints={[60]} handleLabel="Close" disableContentPanningGesture={browser} testID="skin-new-tab">
       {browser ? (
         <YStack gap="3" px="4" pb={Math.max(16, bottomInset)}>
           <YStack gap="1">
