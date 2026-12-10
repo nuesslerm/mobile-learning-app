@@ -1,4 +1,5 @@
 import {
+  act,
   routerHarness,
   screen,
   userEvent,
@@ -7,13 +8,15 @@ import {
   useNativeHeaderStore,
   usePresetThemeStore,
 } from '@lib/tamagui-design-system';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { getMascotChoice, resetMascotChoice } from '@lib/skin/mascot';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from './app';
 
 const ROWS: { label: string; href: string }[] = [
   { label: 'Profile', href: '/settings/profile' },
   { label: 'Appearance', href: '/settings/appearance' },
+  { label: 'Mascot', href: '/settings/mascot' },
   { label: 'Notifications', href: '/settings/notifications' },
   { label: 'Storage', href: '/settings/storage' },
   { label: 'About', href: '/settings/about' },
@@ -29,8 +32,24 @@ describe('Settings flow (index and appearance screens)', () => {
   beforeEach(() => {
     usePresetThemeStore.setState({ themeMode: 'system', activeThemeId: null });
   });
+  afterEach(() => act(() => resetMascotChoice()));
 
-  it('given the settings index renders, when it mounts, then all five rows are present and each carries the href the contract names', async () => {
+  it('given the Mascot screen with Pip chosen, when Bolt is tapped, then Bolt carries the check and the index row names it', async () => {
+    await app.render('/settings/mascot');
+    expect(screen.getByTestId('MascotSettingsScreen-Check-pip')).toBeTruthy();
+    expect(screen.getAllByTestId(/^MascotSettingsScreen-Choice-[a-z]+$/)).toHaveLength(5);
+
+    await userEvent.click(screen.getByTestId('MascotSettingsScreen-Choice-bolt'));
+
+    await waitFor(() => expect(screen.getByTestId('MascotSettingsScreen-Check-bolt')).toBeTruthy());
+    expect(screen.queryByTestId('MascotSettingsScreen-Check-pip')).toBeNull();
+    expect(getMascotChoice()).toEqual({ style: 'vector', id: 'bolt' });
+
+    await app.render('/settings');
+    expect(screen.getByTestId('SettingsRow-MascotValue').textContent).toBe('Bolt');
+  });
+
+  it('given the settings index renders, when it mounts, then all six rows are present and each carries the href the contract names', async () => {
     await app.render('/settings');
     const router = routerHarness();
 

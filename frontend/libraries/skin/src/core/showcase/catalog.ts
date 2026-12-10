@@ -7,7 +7,8 @@ export type ShowcaseGroupId =
   | 'overlays'
   | 'navigation'
   | 'charts'
-  | 'coding-agent';
+  | 'coding-agent'
+  | 'mascots';
 
 export type ShowcaseItemMeta = {
   id: string;
@@ -27,6 +28,7 @@ export const SHOWCASE_GROUPS: { id: ShowcaseGroupId; title: string }[] = [
   { id: 'navigation', title: 'Navigation' },
   { id: 'charts', title: 'Charts' },
   { id: 'coding-agent', title: 'Coding agent' },
+  { id: 'mascots', title: 'Mascots' },
 ];
 
 export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
@@ -60,4 +62,10 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'markdown', group: 'coding-agent', title: 'Markdown' },
   { id: 'diff-view', group: 'coding-agent', title: 'DiffView' },
   { id: 'composer', group: 'coding-agent', title: 'Composer' },
+  { id: 'mascots', group: 'mascots', title: 'All mascots' },
+  { id: 'mascot-pip', group: 'mascots', title: 'Pip' },
+  { id: 'mascot-bolt', group: 'mascots', title: 'Bolt' },
+  { id: 'mascot-wisp', group: 'mascots', title: 'Wisp' },
+  { id: 'mascot-brew', group: 'mascots', title: 'Brew' },
+  { id: 'mascot-sprout', group: 'mascots', title: 'Sprout' },
 ];

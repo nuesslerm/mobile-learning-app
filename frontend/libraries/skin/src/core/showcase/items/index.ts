@@ -18,6 +18,7 @@ import {
 import { BarChartItem, LaneChartItem, LineChartItem, RangePillsItem, SparklineItem, TabsItem } from './charts';
 import { CompactNavigationItem } from './compactNavigation';
 import { GlassPickerItem } from './glassPicker';
+import { MASCOT_POSE_ITEMS, MascotLineupItem } from './mascots';
 import {
   ChipItem,
   SegmentedControlItem,
@@ -60,4 +61,6 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
   { id: 'markdown', group: 'coding-agent', title: 'Markdown', Component: MarkdownItem },
   { id: 'diff-view', group: 'coding-agent', title: 'DiffView', Component: DiffViewItem },
   { id: 'composer', group: 'coding-agent', title: 'Composer', Component: ComposerItem },
+  { id: 'mascots', group: 'mascots', title: 'All mascots', Component: MascotLineupItem },
+  ...MASCOT_POSE_ITEMS.map((item) => ({ ...item, group: 'mascots' as const })),
 ];

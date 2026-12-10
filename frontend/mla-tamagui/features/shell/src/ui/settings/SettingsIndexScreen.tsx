@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { useSkinTheme } from '@lib/skin';
+import { availableMascotStyles, mascotRig, useMascotChoice } from '@lib/skin/mascot';
 import { Stack } from '@lib/skin/layout';
 import { InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
@@ -9,6 +10,8 @@ import { SettingsRow } from './SettingsRow';
 
 export function SettingsIndexScreen() {
   const { appearanceName } = useSkinTheme();
+  const choice = useMascotChoice();
+  const mascotName = `${mascotRig(choice.id).name}${availableMascotStyles().length > 1 ? ` · ${choice.style === 'rendered' ? 'Rendered' : 'Vector'}` : ''}`;
 
   return (
     <Stack fill surface="base" testID="SettingsIndexScreen">
@@ -48,6 +51,13 @@ export function SettingsIndexScreen() {
             value={appearanceName}
             href="/settings/appearance"
             testID="SettingsRow-Appearance"
+          />
+          <SettingsRow
+            icon="bot"
+            label="Mascot"
+            value={mascotName}
+            href="/settings/mascot"
+            testID="SettingsRow-Mascot"
           />
           <SettingsRow
             icon="bell"

@@ -1,4 +1,3 @@
-import { useSkin } from '@lib/skin';
 import type { ComponentType, ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -8,13 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { agentDock, useAgentDock } from '../../state/agentDock';
 import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { useDockStatus } from '../../state/useDockStatus';
-import { pillShift } from '../../state/pillShift';
 import { usePillVisible } from '../../state/usePillVisible';
 import { AgentRoutes } from './AgentRoutes';
+import { EdgeMascot } from './EdgeMascot';
 
 const OPEN_MS = 320;
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const PILL_HEIGHT = 20;
+const PULL_ZONE_WIDTH = 180;
 
 /**
  * The whole agent UI, one pull from any screen. The app is its child: it scales back and dims while the layer is up, and
@@ -22,7 +20,6 @@ const PILL_HEIGHT = 20;
  */
 export function AgentDock({ children, Container }: { children: ReactNode; Container: ComponentType<{ children: ReactNode }> }) {
   const { open, opened } = useAgentDock();
-  const { Text } = useSkin();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const progress = useDerivedValue(() => withTiming(open ? 1 : 0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
@@ -31,9 +28,7 @@ export function AgentDock({ children, Container }: { children: ReactNode; Contai
   const pillVisible = usePillVisible() || open;
   const working = status.kind === 'working';
   const pulse = useDerivedValue(() => (working ? withRepeat(withTiming(1, { duration: 900 }), -1, true) : withTiming(0, { duration: 200 })));
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pillShift.value }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: 0.15 + 0.5 * pulse.value }));
-  const label = status.kind === 'working' ? (status.count > 1 ? `${status.count} running` : status.title) : status.kind === 'needs-you' ? 'Needs you' : 'Agent';
 
   const appStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - 0.06 * progress.value }],
@@ -89,18 +84,12 @@ export function AgentDock({ children, Container }: { children: ReactNode; Contai
       {status.kind === 'working' ? (
         <Animated.View testID="AgentGlow" pointerEvents="none" style={[styles.glow, glowStyle]} />
       ) : null}
-      {pillVisible ? <GestureDetector gesture={pull}>
-        <AnimatedPressable
-          testID="AgentPill"
-          accessibilityRole="button"
-          accessibilityLabel={open ? 'Close the agent' : 'Open the agent'}
-          onPress={agentDock.toggle}
-          style={[styles.pill, { top: Math.max(insets.top - 14, 2) }, pillStyle]}
-        >
-          <View style={[styles.dot, status.kind === 'needs-you' && styles.dotAlert]} />
-          <Text variant="small" tone="onAccent" numberOfLines={1}>{label}</Text>
-        </AnimatedPressable>
-      </GestureDetector> : null}
+      {pillVisible && !open ? (
+        <GestureDetector gesture={pull}>
+          <View testID="AgentPullZone" style={[styles.pullZone, { height: Math.max(insets.top, 12) }]} />
+        </GestureDetector>
+      ) : null}
+      {pillVisible ? <EdgeMascot status={status} open={open} onToggle={agentDock.toggle} /> : null}
     </View>
   );
 }
@@ -121,20 +110,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0f1115',
   },
   handleArea: { position: 'absolute', top: 0, left: 0, right: 0 },
-  pill: {
-    position: 'absolute',
-    alignSelf: 'center',
-    height: PILL_HEIGHT,
-    minWidth: 72,
-    maxWidth: 220,
-    paddingHorizontal: 12,
-    borderRadius: PILL_HEIGHT / 2,
-    backgroundColor: '#000',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
+  pullZone: { position: 'absolute', top: 0, left: '50%', width: PULL_ZONE_WIDTH, marginLeft: -PULL_ZONE_WIDTH / 2 },
   glow: {
     ...StyleSheet.absoluteFill,
     borderWidth: 3,
@@ -145,6 +121,4 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 0 },
   },
-  dotAlert: { backgroundColor: '#ff6b5e' },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#7c8cff' },
 });

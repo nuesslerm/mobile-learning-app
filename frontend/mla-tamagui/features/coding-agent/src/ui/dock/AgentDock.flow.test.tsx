@@ -1,9 +1,12 @@
 import { act, createFlowApp, fireEvent, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { resetMascotChoice, setMascotChoice } from '@lib/skin/mascot';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from 'react-native';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
 import { agentDock } from '../../state/agentDock';
+import { DOCK_PLACEMENT_KEY, dockPlacement } from '../../state/dockPlacement';
 import { reportChatActivity } from '../../state/dockActivity';
 import { useThreadShellStore } from '../../state/threadShellStore';
 import { SkinHarness } from '../../testing/SkinHarness';
@@ -28,38 +31,65 @@ const app = createFlowApp({
 
 const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OVERRIDES.name]: createFixturePorts() } });
 
+// jsdom lays nothing out, so the window react-native-web reports is 0 x 0: give it a phone's size, as the device would.
+const setWindow = (width?: number, height?: number) => {
+  for (const [key, value] of [['clientWidth', width], ['clientHeight', height]] as const) {
+    if (value === undefined) delete (document.documentElement as unknown as Record<string, unknown>)[key];
+    else Object.defineProperty(document.documentElement, key, { configurable: true, value });
+  }
+  act(() => void window.dispatchEvent(new Event('resize')));
+};
+beforeEach(() => setWindow(393, 852));
+
+afterEach(async () => {
+  setWindow();
+  await AsyncStorage.removeItem(DOCK_PLACEMENT_KEY);
+});
+
 afterEach(() =>
   act(() => {
     agentDock.reset();
+    dockPlacement.reset();
+    resetMascotChoice();
     reportChatActivity('chat-1', null);
     useThreadShellStore.setState({ threads: [] });
   })
 );
 
+const mascot = () => screen.getByTestId('AgentMascot');
+const edge = () => (screen.queryByTestId('AgentMascot-edge-left') ? 'left' : screen.queryByTestId('AgentMascot-edge-right') ? 'right' : null);
+const label = () => mascot().getAttribute('aria-label') ?? '';
+const dragMascot = (to: { x: number; y: number }) => {
+  fireEvent.pointerDown(mascot(), { clientX: 380, clientY: 300, pointerId: 1 });
+  fireEvent.pointerMove(mascot(), { clientX: (380 + to.x) / 2, clientY: (300 + to.y) / 2, pointerId: 1 });
+  fireEvent.pointerMove(mascot(), { clientX: to.x, clientY: to.y, pointerId: 1 });
+  fireEvent.pointerUp(mascot(), { clientX: to.x, clientY: to.y, pointerId: 1 });
+};
+
 const setThreads = (threads: unknown[]) => act(() => useThreadShellStore.setState({ threads: threads as never }));
 
 describe('The agent dock', () => {
-  it('Given a screen with the pill, when the pill is tapped, then the agent layer opens over the app', async () => {
+  it('Given a screen with the mascot at the edge, when the mascot is tapped, then the agent layer opens over the app', async () => {
     await render();
     expect(screen.queryByTestId('AgentLayer')).toBeNull();
-    await userEvent.click(screen.getByTestId('AgentPill'));
+    await userEvent.click(screen.getByTestId('AgentMascot'));
     expect(await screen.findByTestId('AgentLayer')).toBeTruthy();
     expect(screen.getByText('The app underneath')).toBeTruthy();
   });
 
-  it('Given the open layer, when the pill is tapped again, then the dock reports closed', async () => {
+  it('Given the open layer, when the mascot is tapped again, then the dock reports closed', async () => {
     await render();
-    await userEvent.click(screen.getByTestId('AgentPill'));
+    await userEvent.click(screen.getByTestId('AgentMascot'));
     await screen.findByTestId('AgentLayer');
-    await userEvent.click(screen.getByTestId('AgentPill'));
+    await userEvent.click(screen.getByTestId('AgentMascot'));
     await waitFor(() => expect(agentDock.getState().open).toBe(false));
   });
 
   it('Given the open layer, when the scrim is tapped, then the dock closes but the layer stays mounted to keep its state', async () => {
     await render();
-    await userEvent.click(screen.getByTestId('AgentPill'));
+    await userEvent.click(screen.getByTestId('AgentMascot'));
     await screen.findByTestId('AgentLayer');
-    const scrim = screen.getAllByLabelText('Close the agent').find((el) => el.getAttribute('data-testid') !== 'AgentPill')!;
+    const scrim = screen.getAllByLabelText(/Close the agent/).find((el) => el.getAttribute('data-testid') !== 'AgentMascot')!;
     await userEvent.click(scrim);
     await waitFor(() => expect(agentDock.getState().open).toBe(false));
     expect(screen.getByTestId('AgentLayer')).toBeTruthy();
@@ -67,7 +97,7 @@ describe('The agent dock', () => {
 
   it('Given the open layer, when the handle is pulled down far enough, then the dock closes', async () => {
     await render();
-    await userEvent.click(screen.getByTestId('AgentPill'));
+    await userEvent.click(screen.getByTestId('AgentMascot'));
     const handle = await screen.findByTestId('AgentLayerHandle');
     fireEvent.pointerDown(handle, { clientX: 100, clientY: 10, pointerId: 1 });
     fireEvent.pointerMove(handle, { clientX: 100, clientY: 160, pointerId: 1 });
@@ -75,37 +105,85 @@ describe('The agent dock', () => {
     await waitFor(() => expect(agentDock.getState().open).toBe(false));
   });
 
-  it('Given no running work, when the dock shows, then the pill says Agent and no glow is drawn', async () => {
+  it('Given no running work, when the dock shows, then the mascot rests on the right edge, reads idle and no glow is drawn', async () => {
     await render();
-    expect(screen.getByTestId('AgentPill').textContent).toContain('Agent');
+    expect(label()).toBe('Open the agent. Agent idle');
+    expect(edge()).toBe('right');
+    expect(screen.getByTestId('AgentMascot-pip')).toBeTruthy();
     expect(screen.queryByTestId('AgentGlow')).toBeNull();
   });
 
-  it('Given a running thread, when the dock shows, then the pill carries its title and the glow is drawn', async () => {
+  it('Given a running thread, when the dock shows, then the mascot reads its title and the glow is drawn', async () => {
     await render();
     setThreads([{ title: 'Fix login', latestTurn: { state: 'running' }, session: { status: 'running' } }]);
-    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('Fix login'));
+    await waitFor(() => expect(label()).toBe('Open the agent. Working on Fix login'));
     expect(screen.getByTestId('AgentGlow')).toBeTruthy();
   });
 
-  it('Given a failed thread, when the dock shows, then the pill says Needs you and no glow is drawn', async () => {
+  it('Given a failed thread, when the dock shows, then the mascot reads Needs you and no glow is drawn', async () => {
     await render();
     setThreads([{ title: 'Broke', latestTurn: null, session: { status: 'error' } }]);
-    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('Needs you'));
+    await waitFor(() => expect(label()).toBe('Open the agent. Needs you: Broke'));
     expect(screen.queryByTestId('AgentGlow')).toBeNull();
   });
 
-  it('Given a desktop chat that waits on an approval, when the dock shows, then the pill says Needs you with no glow', async () => {
+  it('Given a desktop chat that waits on an approval, when the dock shows, then the mascot reads Needs you with no glow', async () => {
     await render();
     act(() => reportChatActivity('chat-1', { title: 'Deploy', needsYou: true }));
-    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('Needs you'));
+    await waitFor(() => expect(label()).toBe('Open the agent. Needs you: Deploy'));
     expect(screen.queryByTestId('AgentGlow')).toBeNull();
   });
 
-  it('Given a desktop chat that is mid-turn, when the dock shows, then the pill carries its title and the glow is drawn', async () => {
+  it('Given a desktop chat that is mid-turn, when the dock shows, then the mascot reads its title and the glow is drawn', async () => {
     await render();
     act(() => reportChatActivity('chat-1', { title: 'New thread', needsYou: false }));
-    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('New thread'));
+    await waitFor(() => expect(label()).toBe('Open the agent. Working on New thread'));
     expect(screen.getByTestId('AgentGlow')).toBeTruthy();
+  });
+
+  it('Given the open layer, when the dock shows, then the mascot offers to close it', async () => {
+    await render();
+    await userEvent.click(mascot());
+    await screen.findByTestId('AgentLayer');
+    expect(label()).toBe('Close the agent. Agent idle');
+  });
+
+  it('Given the mascot on the right edge, when it is dragged to the left half and let go, then it docks on the left edge without opening the layer', async () => {
+    await render();
+    dragMascot({ x: 80, y: 420 });
+    await waitFor(() => expect(edge()).toBe('left'));
+    expect(agentDock.getState().open).toBe(false);
+    expect(screen.queryByTestId('AgentLayer')).toBeNull();
+  });
+
+  it('Given the mascot moved to the left edge, when the app starts again, then it rests where it was left', async () => {
+    const first = await render();
+    dragMascot({ x: 80, y: 420 });
+    await waitFor(() => expect(edge()).toBe('left'));
+    const movedTo = mascot().style.transform;
+    expect(dockPlacement.get().side).toBe('left');
+    first.unmount();
+    act(() => dockPlacement.reset());
+
+    await render();
+    await waitFor(() => expect(edge()).toBe('left'));
+    expect(mascot().style.transform).toBe(movedTo);
+  });
+
+  it('Given the dock, when another mascot is picked in Settings, then the dock draws that one at once', async () => {
+    await render();
+    expect(screen.getByTestId('AgentMascot-pip')).toBeTruthy();
+    act(() => setMascotChoice({ style: 'vector', id: 'bolt' }));
+    expect(await screen.findByTestId('AgentMascot-bolt')).toBeTruthy();
+    expect(screen.queryByTestId('AgentMascot-pip')).toBeNull();
+  });
+
+  it('Given the top of the screen, when it is pulled down, then the agent layer opens', async () => {
+    await render();
+    const zone = screen.getByTestId('AgentPullZone');
+    fireEvent.pointerDown(zone, { clientX: 196, clientY: 2, pointerId: 1 });
+    fireEvent.pointerMove(zone, { clientX: 196, clientY: 60, pointerId: 1 });
+    fireEvent.pointerUp(zone, { clientX: 196, clientY: 60, pointerId: 1 });
+    await waitFor(() => expect(agentDock.getState().open).toBe(true));
   });
 });

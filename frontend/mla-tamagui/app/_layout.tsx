@@ -11,6 +11,8 @@ import { useLifetime } from '@lib/effects';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
 import { RootProvider, skinName } from '@lib/skin/ui';
+import { configureMascotStorage } from '@lib/skin/mascot';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
 import { useRef } from 'react';
@@ -70,6 +72,8 @@ function observeAppChrome() {
     subscribe: usePresetThemeStore.subscribe,
   });
 }
+
+void configureMascotStorage(AsyncStorage);
 
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled

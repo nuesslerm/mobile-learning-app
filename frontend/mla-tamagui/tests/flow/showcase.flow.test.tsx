@@ -91,6 +91,24 @@ describe(`Design system showcase (${flowSkin})`, () => {
     expect(await screen.findByTestId('Showcase-CodingAgent-DiffView')).toBeTruthy();
   });
 
+  it('given a link to the mascots, when the route renders, then all five are drawn, each in every pose on one canvas', async () => {
+    await app.render('/showcase', { search: { item: 'mascots' } });
+
+    for (const id of ['pip', 'bolt', 'wisp', 'brew', 'sprout']) {
+      const strip = await screen.findByTestId(`ShowcaseMascots-${id}-Strip`);
+      expect(strip.querySelectorAll('[data-skia="Group"] > [data-skia="Group"]').length).toBeGreaterThan(0);
+    }
+    expect(screen.getByText('Sprout')).toBeTruthy();
+  });
+
+  it('given a link to one mascot, when the route renders, then its six poses are labelled', async () => {
+    await app.render('/showcase', { search: { item: 'mascot-bolt' } });
+
+    for (const label of ['Docked', 'Waving', 'Dangling', 'Needs you', 'Working', 'Idle']) {
+      expect(await screen.findByText(label)).toBeTruthy();
+    }
+  });
+
   it('given the navigation drawer example, when the drawer is opened and dismissed, then the example stays selected', async () => {
     const session = await app.render('/showcase', { search: { item: 'drawer' } });
     await session.tap('ShowcaseOpenDrawer');

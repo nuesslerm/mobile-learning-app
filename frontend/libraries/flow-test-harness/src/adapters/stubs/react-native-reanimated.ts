@@ -33,6 +33,7 @@ const mod = {
   createAnimatedComponent: identity,
   cancelAnimation: noop,
   useAnimatedProps: (fn: unknown) => (typeof fn === 'function' ? fn() : {}),
+  useReducedMotion: () => false,
   Keyframe: class { duration() { return this; } },
   FadeIn: chain,
   FadeOut: chain,
@@ -47,5 +48,5 @@ export const {
   useSharedValue, makeMutable, useTimestamp, useAnimatedStyle, useDerivedValue, useAnimatedScrollHandler,
   useAnimatedReaction, useFrameCallback, useAnimatedRef, withTiming, withSpring, withDelay, withSequence,
   withRepeat, runOnJS, runOnUI, interpolate, Extrapolation, Easing, createAnimatedComponent, cancelAnimation,
-  useAnimatedProps, Keyframe, FadeIn, FadeOut, Layout, LinearTransition,
+  useAnimatedProps, useReducedMotion, Keyframe, FadeIn, FadeOut, Layout, LinearTransition,
 } = mod;

@@ -5,4 +5,5 @@ import type { RouteBudget } from '@lib/flow-test-harness';
 export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'showcase': { path: '/showcase', maxCommits: 5 },
   'settings/index': { path: '/settings', maxCommits: 5 },
+  'settings/mascot': { path: '/settings/mascot', maxCommits: 5 },
 };

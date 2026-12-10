@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./ui": "./src/ports/ui.ts",
     "./layout": "./src/ports/layoutUi.ts",
-    "./charts": "./src/core/charts/ChartKit.tsx"
+    "./charts": "./src/core/charts/ChartKit.tsx",
+    "./mascot": "./src/core/mascot/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -24,7 +25,9 @@
   "peerDependencies": {
     "react": "catalog:",
     "react-native": "catalog:",
-    "react-native-svg": "15.16.0"
+    "react-native-svg": "15.16.0",
+    "@shopify/react-native-skia": "2.14.0",
+    "react-native-reanimated": "4.7.1"
   },
   "devDependencies": {
     "@types/react": "catalog:",
