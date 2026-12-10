@@ -1,11 +1,13 @@
 //! `wf wait`: the shell's event waits (issue 128). `until` runs a probe command until it succeeds, `retry` runs an operation until it
 //! succeeds with a named backoff; both name what they wait for, and a miss says what never happened. The command's own output passes through.
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const UNTIL: Spec = Spec { values: &["within"], required: &["within"], positional: Positional::Exactly(1), ..Spec::NONE };
+const UNTIL: Spec = Spec { values: &["within", "every"], required: &["within"], positional: Positional::Exactly(1), ..Spec::NONE };
 const RETRY: Spec = Spec { values: &["attempts", "first", "longest"], required: &["attempts", "first"], positional: Positional::Exactly(1), ..Spec::NONE };
+
+const DEFAULT_EVERY: Duration = Duration::from_secs(1);
 
 /// `500ms`, `30s`, `2m`.
 fn duration(text: &str) -> Option<Duration> {
@@ -48,8 +50,18 @@ pub fn run(args: &[String]) -> Option<i32> {
         "until" => {
             let p = parse_spec(options, &UNTIL)?;
             let Some(within) = p.val("within").and_then(duration) else { return usage("--within takes 500ms, 30s or 2m") };
+            // a probe is a process, often a remote call: it runs at most once per --every, never at the helper's polling pace
+            let Some(every) = p.val("every").map_or(Some(DEFAULT_EVERY), duration) else { return usage("--every takes 500ms, 30s or 2m") };
             let what = p.positional.first()?.clone();
-            match waits::wait_until(&what, within, || runs(command).ok()) {
+            let mut last: Option<Instant> = None;
+            let probe = || {
+                if last.is_some_and(|at| at.elapsed() < every) {
+                    return None;
+                }
+                last = Some(Instant::now());
+                runs(command).ok()
+            };
+            match waits::wait_until(&what, within, probe) {
                 Ok(()) => Some(0),
                 Err(missed) => {
                     wf_kit::wf_err!("wf wait: {missed}");

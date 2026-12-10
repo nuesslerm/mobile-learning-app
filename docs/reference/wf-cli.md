@@ -3813,6 +3813,7 @@ Usage: `wf wait [options] [command]`
 Examples:
 
 ```sh
+wf wait until "the CI run finished" --within 60m --every 60s -- sh -c 'gh run view "$RUN" --json status -q .status | grep -qx completed'
 wf wait until "appium is ready" --within 30s -- sh -c 'curl -fs http://127.0.0.1:4723/status | jq -e .value.ready'
 wf wait retry "the speech model download" --attempts 3 --first 20s --longest 60s -- python -c 'download_model("tiny.en")'
 ```
@@ -3830,10 +3831,12 @@ Options:
   -h, --help                       display help for command
 
 Commands:
-  until <what> --within <d> -- <command...>
-                                   Run the probe command until it exits 0;
-                                   exits 1 naming <what> when it has not by
-                                   <d> (500ms, 30s, 2m).
+  until <what> --within <d> [--every <d>] -- <command...>
+                                   Run the probe command until it exits 0, at
+                                   most once per --every (default 1s; a probe
+                                   is a process, often a remote call); exits
+                                   1 naming <what> when it has not by <d>
+                                   (500ms, 30s, 2m).
   retry <what> --attempts <n> --first <d> [--longest <d>] -- <command...>
                                    Run the operation until it exits 0, the
                                    pause doubling from --first up to
