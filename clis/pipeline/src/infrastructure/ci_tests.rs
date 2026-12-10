@@ -272,7 +272,7 @@ impl Capture {
             if vitest_open {
                 self.end_failure(&project, true);
             }
-            let header = header.trim().trim_start_matches(|c: char| c == '|').split_once("| ").map_or(header.trim(), |(_, h)| h);
+            let header = header.trim().trim_start_matches('|').split_once("| ").map_or(header.trim(), |(_, h)| h);
             let mut parts: Vec<&str> = header.split(" > ").collect();
             if parts.len() > 1 && (parts[0].contains('/') || parts[0].contains(".test.") || parts[0].ends_with(".ts") || parts[0].ends_with(".tsx")) {
                 parts.remove(0);
