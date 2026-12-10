@@ -1679,42 +1679,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#5",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#6",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#7",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#8",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#9",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/mla-tamagui/features/coding-agent/src/ui/__tests__/DispatchRunScreen.flow.test.tsx|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },

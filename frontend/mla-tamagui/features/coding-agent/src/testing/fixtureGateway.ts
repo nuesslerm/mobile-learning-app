@@ -50,7 +50,8 @@ import type {
   OrchestrationThreadListener,
 } from '../domain/ports';
 
-const STREAMING_TICK_MS = 400;
+// Scripted replies land in order, each once the command that caused it has returned: queued, never timed.
+const later = (deliver: () => void): void => queueMicrotask(deliver);
 const FX_THREAD_PREFIX = 'fx-thread-';
 const FX_STREAMING_ID = ThreadId.parse(FX_THREAD_PREFIX + 'fx-streaming');
 const FX_ASSISTANT_MESSAGE_ID = MessageId.parse('fx-streaming-assistant-1');
@@ -290,8 +291,8 @@ export function createFixtureGateway(): FixtureGateway {
     if (state.scriptedCancelled) return;
     const threadId = state.thread.id;
     const assistantId = FX_ASSISTANT_MESSAGE_ID;
-    for (const [index, delta] of STREAMING_DELTAS.entries()) {
-      setTimeout(() => {
+    for (const delta of STREAMING_DELTAS) {
+      later(() => {
         if (state.scriptedCancelled) return;
         const createdAt = new Date().toISOString();
         const event: OrchestrationEvent = {
@@ -314,12 +315,12 @@ export function createFixtureGateway(): FixtureGateway {
         };
         state.thread = applyThreadDetailEvent(state.thread, event);
         emitToThreadListeners(threadId, { kind: 'event', event });
-      }, STREAMING_TICK_MS * (index + 1));
+      });
     }
   };
 
   const scheduleToolReply = (state: FixtureState): void => {
-    setTimeout(() => {
+    later(() => {
       if (state.scriptedCancelled) return;
       applyActivity(state, {
         id: nextActivityId(state),
@@ -337,8 +338,8 @@ export function createFixtureGateway(): FixtureGateway {
         sequence: nextSequence(state),
         createdAt: new Date().toISOString(),
       });
-    }, STREAMING_TICK_MS);
-    setTimeout(() => {
+    });
+    later(() => {
       if (state.scriptedCancelled) return;
       applyActivity(state, {
         id: nextActivityId(state),
@@ -357,7 +358,7 @@ export function createFixtureGateway(): FixtureGateway {
         createdAt: new Date().toISOString(),
       });
       emitAssistantFinalMessage(state, 'Patched src/foo.ts and re-ran the suite.');
-    }, STREAMING_TICK_MS * 2);
+    });
   };
 
   const scheduleDiffReply = (state: FixtureState): void => {
@@ -369,7 +370,7 @@ export function createFixtureGateway(): FixtureGateway {
       '@@ -1,1 +1,1 @@\n' +
       '-export const a = 1;\n' +
       '+export const a = 2;\n';
-    setTimeout(() => {
+    later(() => {
       if (state.scriptedCancelled) return;
       const turnId =
         state.scriptedTurnId ??
@@ -387,11 +388,11 @@ export function createFixtureGateway(): FixtureGateway {
       state.thread = applyThreadDetailEvent(state.thread, event);
       emitToThreadListeners(threadId, { kind: 'event', event });
       emitAssistantFinalMessage(state, 'Updated the constant. Diff is shown above.');
-    }, STREAMING_TICK_MS);
+    });
   };
 
   const scheduleApprovalRequest = (state: FixtureState): void => {
-    setTimeout(() => {
+    later(() => {
       if (state.scriptedCancelled) return;
       const requestId = ApprovalRequestId.parse(
         `fx-req-${state.thread.id}-approval`,
@@ -423,11 +424,11 @@ export function createFixtureGateway(): FixtureGateway {
         activityId,
         turnId,
       });
-    }, STREAMING_TICK_MS);
+    });
   };
 
   const scheduleUserInputRequest = (state: FixtureState): void => {
-    setTimeout(() => {
+    later(() => {
       if (state.scriptedCancelled) return;
       const requestId = ApprovalRequestId.parse(
         `fx-req-${state.thread.id}-user-input`,
@@ -469,11 +470,11 @@ export function createFixtureGateway(): FixtureGateway {
         activityId,
         turnId,
       });
-    }, STREAMING_TICK_MS);
+    });
   };
 
   const schedulePlanReply = (state: FixtureState): void => {
-    setTimeout(() => {
+    later(() => {
       if (state.scriptedCancelled) return;
       const createdAt = new Date().toISOString();
       const plan: OrchestrationProposedPlan = {
@@ -501,11 +502,11 @@ export function createFixtureGateway(): FixtureGateway {
       state.thread = applyThreadDetailEvent(state.thread, event);
       emitToThreadListeners(state.thread.id, { kind: 'event', event });
       emitAssistantFinalMessage(state, 'Here is the plan — review and approve.');
-    }, STREAMING_TICK_MS);
+    });
   };
 
   const scheduleFailReply = (state: FixtureState): void => {
-    setTimeout(() => {
+    later(() => {
       if (state.scriptedCancelled) return;
       const createdAt = new Date().toISOString();
       const activity: OrchestrationThreadActivity = {
@@ -524,7 +525,7 @@ export function createFixtureGateway(): FixtureGateway {
         createdAt,
       };
       applyActivity(state, activity);
-    }, STREAMING_TICK_MS);
+    });
   };
 
   const runScriptedReply = (state: FixtureState): void => {
@@ -786,11 +787,10 @@ export function createFixtureGateway(): FixtureGateway {
       }
     });
 
-    const timers: ReturnType<typeof setTimeout>[] = [];
     if (isStreaming) {
       const assistantId = FX_ASSISTANT_MESSAGE_ID;
-      for (const [index, delta] of STREAMING_DELTAS.entries()) {
-        const timer = setTimeout(() => {
+      for (const delta of STREAMING_DELTAS) {
+        later(() => {
           if (!listeners.has(cb)) return;
           const createdAt = new Date().toISOString();
           const event: OrchestrationEvent = {
@@ -819,15 +819,11 @@ export function createFixtureGateway(): FixtureGateway {
               'coding-agent.fixture.thread_listener_error',
             );
           }
-        }, STREAMING_TICK_MS * (index + 1));
-        timers.push(timer);
+        });
       }
     }
 
     return () => {
-      for (const timer of timers) {
-        clearTimeout(timer);
-      }
       if (listeners.delete(cb) && listeners.size === 0) {
         threadSubscribers.delete(threadId);
       }
