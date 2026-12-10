@@ -85,11 +85,7 @@ pub fn keychain_lookup_any(service: &str, env_var: &str) -> Result<Option<String
     Ok(None)
 }
 
-/// macOS Keychain lookup through the `security` CLI; a no-op off darwin.
-pub fn keychain_lookup(service: &str) -> Result<Option<String>, String> {
-    keychain_lookup_as(service, Some(&account()))
-}
-
+/// macOS Keychain lookup through the `security` CLI, under `account` when given; a no-op off darwin.
 fn keychain_lookup_as(service: &str, account: Option<&str>) -> Result<Option<String>, String> {
     if !cfg!(target_os = "macos") {
         return Ok(None);
