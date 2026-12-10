@@ -67,7 +67,7 @@ function LayerImage({ source, tint }: { source: LayerSource; tint?: string }) {
   if (!image) return null;
   return (
     <Image image={image} x={0} y={0} width={100} height={100} fit="fill">
-      {tint ? <BlendColor color={tint} mode="multiply" /> : null}
+      {tint ? <BlendColor color={tint} mode="modulate" /> : null}
     </Image>
   );
 }
