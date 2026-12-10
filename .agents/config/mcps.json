@@ -83,8 +83,7 @@
         "type": "local",
         "enabled": false,
         "command": [
-          "uvx",
-          "basic-memory==1.0.0",
+          "basic-memory",
           "mcp"
         ]
       },
@@ -92,8 +91,7 @@
         "type": "local",
         "enabled": false,
         "command": [
-          "uvx",
-          "basic-memory==1.0.0",
+          "basic-memory",
           "mcp"
         ],
         "environment": {
@@ -104,9 +102,8 @@
       },
       "claude": {
         "type": "stdio",
-        "command": "uvx",
+        "command": "basic-memory",
         "args": [
-          "basic-memory==1.0.0",
           "mcp"
         ],
         "env": {
@@ -116,9 +113,8 @@
         }
       },
       "codex": {
-        "command": "uvx",
+        "command": "basic-memory",
         "args": [
-          "basic-memory==1.0.0",
           "mcp"
         ],
         "env": {
