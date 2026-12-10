@@ -28,15 +28,10 @@ RUN sed -i 's|^members = .*|members = ["wf-kit", "t3-serve", "t3-serve/contracts
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin t3-serve
-# The test kit as the dependency layer sees it: its manifest and an empty library; an edit to its sources must not reach the layer below.
-RUN set -eu; for crate in /src/libraries/agent-api/*/; do \
-      name="$(basename "$crate")"; mkdir -p "/skel/$name/src"; cp "$crate/Cargo.toml" "/skel/$name/Cargo.toml"; : > "/skel/$name/src/lib.rs"; \
-    done
 
 FROM chef AS builder
 WORKDIR /src/clis
 COPY --from=planner /recipe.json /recipe.json
-COPY --from=planner /skel /src/libraries/agent-api
 # No --locked: the recipe's lockfile is cut to this binary's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
@@ -55,7 +50,7 @@ RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
     --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
     --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
-    find /src/clis /src/libraries -not -path '/src/clis/target*' -name '*.rs' -exec touch {} + \
+    find /src/clis -not -path '/src/clis/target*' -name '*.rs' -exec touch {} + \
     && cargo-sccache build --release --locked -p t3-serve --bin t3-serve \
     && cp target/release/t3-serve /t3-serve
 
