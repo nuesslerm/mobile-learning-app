@@ -26,7 +26,8 @@ end
 local start_edge
 
 run_flow("given the app opens, the mascot is docked at an edge", function()
-  device:open_link(base)
+  -- A relaunch: the same link on a running Expo Go only brings back the screen it was on.
+  device:open_link(base, {relaunch=true})
   device:assert_visible({text='Category'}, {timeout=120000})
   start_edge = edge(mascot())
   device:take_screenshot(out .. "/docked-" .. start_edge .. ".png")
