@@ -1671,18 +1671,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Host.flow.test.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Host.flow.test.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Host.flow.test.ts|timer-promise#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/support/nodePageHost.ts|test-timer#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },

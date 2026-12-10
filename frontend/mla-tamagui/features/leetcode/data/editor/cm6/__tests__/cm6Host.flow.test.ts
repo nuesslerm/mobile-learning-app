@@ -6,6 +6,7 @@ import { indentUnit } from '@codemirror/language';
 import { EditorState, StateEffect } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { classify, createDocumentMirror, createEditorClient, createEditorEngine, enclosingBlock, unwrap, type ApplyParams, type CompletionEntry, type EditorEvent, type EngineCore, type EngineOptions, type Language } from '@lib/code-editor-api';
+import { waitUntil } from '@lib/waits';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createCm6Host, revisionField, setRevisionBase, typingCalls } from '../cm6Host';
@@ -104,11 +105,7 @@ describe('the CodeMirror host', () => {
 
     // Then the first delivered event does not follow the mirror's revision, and the mirror catches up by reading
     expect(events[0]).toMatchObject({ from: 6, to: 7 });
-    await new Promise<void>((resolve, reject) => {
-      const deadline = Date.now() + HANG_MS;
-      const check = () => (mirror.text() === view.state.doc.toString() ? resolve() : Date.now() > deadline ? reject(new Error('the mirror did not resync')) : setTimeout(check, 10));
-      check();
-    });
+    await waitUntil('the mirror resyncs to the view', { deadlineMs: HANG_MS }, () => (mirror.text() === view.state.doc.toString() ? true : undefined));
     expect(mirror.revision()).toBe(70);
   });
 
@@ -309,7 +306,7 @@ describe('the CodeMirror host answering tree', () => {
     const { core, view } = mount(doc, { engine: { treeSliceMs: 1, yieldToEvents: () => new Promise<void>((resolve) => release.push(resolve)) } });
 
     const pending = core.request('tree', { budgetMs: 1_000 });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await waitUntil('the parse waits for a turn', { deadlineMs: HANG_MS }, () => (release.length > 0 ? true : undefined));
     view.dispatch({ changes: { from: 0, insert: 'y = 0\n' } });
     // a request made while the tree waits delivers the edit to the engine: the queue is not held behind the parse
     await core.request('read', {});
@@ -489,14 +486,7 @@ describe('the CodeMirror host with completion', () => {
     proto.getBoundingClientRect ??= () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
   });
   const entries: CompletionEntry[] = [{ label: 'nums', type: 'variable', detail: 'List[int]' }];
-  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  const eventually = async (check: () => boolean, message: string) => {
-    const deadline = Date.now() + HANG_MS;
-    while (!check()) {
-      if (Date.now() > deadline) throw new Error(message);
-      await wait(20);
-    }
-  };
+  const eventually = (check: () => boolean, message: string) => waitUntil(message, { deadlineMs: HANG_MS }, () => (check() ? true : undefined));
   const labelsOf = (): string[] => Array.from(document.querySelectorAll('.cm-tooltip-autocomplete li[role=option]'), (option) => option.textContent ?? '');
   const key = (view: EditorView, name: string, keyCode: number) => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: name, keyCode, bubbles: true, cancelable: true }));
   async function typed(core: EngineCore, text: string) {
@@ -604,8 +594,14 @@ describe('the CodeMirror host with completion', () => {
     const { core, view } = mount('', { completion: { enabled: false, entries }, brokenListener: false });
     view.focus();
 
-    await typed(core, 'ret');
-    await wait(400);
+    // the page's completion delay runs on a clock the test moves: 400 ms pass because the test says so
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await typed(core, 'ret');
+      vi.advanceTimersByTime(400);
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(document.querySelector('.cm-tooltip-autocomplete')).toBeNull();
     expect(view.contentDOM.getAttribute('aria-autocomplete')).toBeNull();
