@@ -89,10 +89,7 @@ pub fn retry<T, E>(what: &str, policy: Backoff, mut attempt: impl FnMut() -> Res
 
 /// `wait_until` for async probes on tokio.
 #[cfg(feature = "tokio")]
-pub async fn wait_until_async<T, F>(what: &str, within: Duration, mut probe: impl FnMut() -> F) -> Result<T, Missed>
-where
-    F: std::future::Future<Output = Option<T>>,
-{
+pub async fn wait_until_async<T>(what: &str, within: Duration, mut probe: impl AsyncFnMut() -> Option<T>) -> Result<T, Missed> {
     let start = Instant::now();
     let mut poll = FIRST_POLL;
     loop {
@@ -110,10 +107,7 @@ where
 
 /// `retry` for async operations on tokio.
 #[cfg(feature = "tokio")]
-pub async fn retry_async<T, E, F>(what: &str, policy: Backoff, mut attempt: impl FnMut() -> F) -> Result<T, Exhausted<E>>
-where
-    F: std::future::Future<Output = Result<T, E>>,
-{
+pub async fn retry_async<T, E>(what: &str, policy: Backoff, mut attempt: impl AsyncFnMut() -> Result<T, E>) -> Result<T, Exhausted<E>> {
     let mut pause = policy.first;
     let mut tried = 0;
     loop {

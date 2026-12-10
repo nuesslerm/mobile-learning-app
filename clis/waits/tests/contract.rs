@@ -68,9 +68,29 @@ async fn the_async_waits_behave_like_the_blocking_ones() {
         async move { seen.then_some(()) }
     })
     .await;
-    let never = retry_async::<(), _, _>("broken", POLICY, || async { Err("down") }).await.unwrap_err();
+    let never = retry_async::<(), _>("broken", POLICY, || async { Err("down") }).await.unwrap_err();
 
     // Then the wait ends on the event and the retry names its attempts
     assert!(found.is_ok());
     assert_eq!(never.attempts, 3);
+}
+
+#[tokio::test]
+async fn an_async_probe_may_borrow_its_client_mutably_across_an_await() {
+    // Given a client whose reads need it mutably and await, which sees the event on its third read
+    struct Client(u32);
+    impl Client {
+        async fn read(&mut self) -> u32 {
+            tokio::task::yield_now().await;
+            self.0 += 1;
+            self.0
+        }
+    }
+    let mut client = Client(0);
+
+    // When the wait reads through it
+    let seen = wait_until_async("the third read", Duration::from_secs(5), async || Some(client.read().await).filter(|n| *n == 3)).await;
+
+    // Then it ends on that read
+    assert_eq!(seen.ok(), Some(3));
 }
