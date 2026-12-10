@@ -97,6 +97,37 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
 }
 
 #[test]
+fn appium_finds_sized_views_that_xcuitest_marks_hidden() {
+    // Given an Expo Go tree on Xcode 27, where XCUITest reports labelled views hidden, one of them half off screen.
+    let sandbox = SlotSandbox::new("wf-ios-appium-hidden-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    let xml = r#"<AppiumAUT><XCUIElementTypeApplication name="Expo Go" label="Expo Go" visible="true" x="0" y="0" width="100" height="200"/><XCUIElementTypeOther name="" label="" visible="true" x="0" y="0" width="100" height="200"/><XCUIElementTypeButton name="" label="Open the agent. Agent idle" visible="false" x="-20" y="100" width="40" height="40"/><XCUIElementTypeOther name="" label="Gone" visible="false" x="0" y="0" width="0" height="0"/></AppiumAUT>"#;
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"fixture"}}))),
+        ("GET /session/fixture/source", MockReply::json(200, json!({"value":xml}))),
+        ("GET /session/fixture/window/rect", MockReply::json(200, json!({"value":{"width":100,"height":200}}))),
+        ("POST /session/fixture/execute/sync", MockReply::json(200, json!({"value":{"scale":3}}))),
+    ]);
+    let options = ["--device", "fixture-sim", "--driver", "appium"];
+    let element = |text: &str| {
+        let run = sandbox.run(&[["ios", "get-element", "--text", text].as_slice(), &options].concat(), &[("WF_IOS_APPIUM_URL", url.as_str())]);
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+        serde_json::from_str::<Value>(run.stdout.trim()).unwrap()["result"].clone()
+    };
+
+    // When the CLI looks the sized button and the empty view up by their labels.
+    let mascot = element("Open the agent.*");
+    let gone = element("Gone");
+
+    // Then the sized button is found with its on-screen part, and the empty view is not.
+    assert_eq!(mascot["bounds"]["left"], json!(0));
+    assert_eq!(mascot["bounds"]["right"], json!(20));
+    assert_eq!(gone, Value::Null);
+}
+
+#[test]
 fn appium_taps_an_observed_button_without_another_accessibility_tree() {
     // Given Appium can find the one visible and enabled button by exact name and label.
     let sandbox = SlotSandbox::new("wf-ios-appium-observed-");

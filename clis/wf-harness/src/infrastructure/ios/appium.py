@@ -112,14 +112,20 @@ class Appium:
                 return self.dispatch(command)
 
     def tree(self):
-        root = ET.fromstring(self.driver("GET", "/source"))
-        return [
-            {"AXUniqueId": row.get("name") or "", "AXLabel": row.get("label") or "",
-             "AXValue": row.get("value") or "", "type": row.tag,
-             "visible": row.get("visible") == "true", "enabled": row.get("enabled") == "true",
-             "frame": {key: float(row.get(key, "0")) for key in ("x", "y", "width", "height")}}
-            for row in root.iter() if row.tag.startswith("XCUIElementType")
-        ]
+        # The first snapshot after the app relaunches waits for XCTest to attach to the new process: 24-60 s in Expo Go.
+        root = ET.fromstring(self.driver("GET", "/source", timeout=150))
+        rows = []
+        for row in root.iter():
+            if not row.tag.startswith("XCUIElementType"):
+                continue
+            frame = {key: float(row.get(key, "0")) for key in ("x", "y", "width", "height")}
+            # XCUITest's visible flag is false for every labelled React Native view in Expo Go on Xcode 27, so a view with
+            # a size counts as shown, as idb's rows do; the caller clips it to the screen.
+            rows.append({"AXUniqueId": row.get("name") or "", "AXLabel": row.get("label") or "",
+                         "AXValue": row.get("value") or "", "type": row.tag,
+                         "visible": frame["width"] > 0 and frame["height"] > 0,
+                         "enabled": row.get("enabled") == "true", "frame": frame})
+        return rows
 
     def gesture(self, points, durations, hold=0):
         def move(point, ms):
