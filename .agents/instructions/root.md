@@ -14,7 +14,7 @@ Every URL or deep link shared with the user is a markdown link with a short labe
 
 ## Act, don't ask
 
-Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`bws secret list`, `env`, `~/.oci`, `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
+Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`wf secret get`; on the Mac the vault tokens are Keychain items named `BWS_*_ACCESS_TOKEN`, not shell env vars; `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
 
 ## Code architecture
 

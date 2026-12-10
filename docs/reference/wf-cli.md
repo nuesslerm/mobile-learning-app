@@ -8120,13 +8120,13 @@ Actions:
                          pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
                          .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
                          declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; the weekly audit runs it
-  publish <dir>          upload one run as a run bundle to the verification-artifacts bucket under
-                         verification/test-runs/<runId>/ and post its test_runs row with the bundle's report as report_path:
+  publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
+                         CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir
-                         (result.json). bundle.json (schema 1) lists every file's public URL, report {html,json},
+                         (result.json). bundle.json (schema 1) lists every file's path in the bundle, report {html,json},
                          screenshots[], recordings[], debug, timing, traces[] (the method-hit traces, trace.json, of an
                          integration chain: `wf mimic coverage --traces` reads them), metrics, and the run's screen, warning
-                         count and timingSummary; every recording and the report page are read back from the bucket (readBack). `cache`
+                         count and timingSummary. `cache`
                          is what the build-cache shim did in the runs that stopped in the last 15 minutes and no bundle carried yet:
                          {runs, hits, misses, puts, skipped, requests, bytes, degraded, latencyMs: {get, put, exists: {n, sumMs, avgMs, maxMs}}}, null when none did.
                          verification/test-runs/index.json lists the newest 500 runs (read through the public URL and merged,

@@ -68,6 +68,22 @@ fn account() -> String {
         .unwrap_or_else(|_| "user".into())
 }
 
+/// The Keychain names a secret may sit under: the registry's service, then its env var name (how a hand-added item is usually named,
+/// e.g. `BWS_ADMIN_ACCESS_TOKEN`); missing that second name made every session report the vault token absent.
+pub fn keychain_names<'a>(service: &'a str, env_var: &'a str) -> Vec<&'a str> {
+    if service == env_var || env_var.is_empty() { vec![service] } else { vec![service, env_var] }
+}
+
+/// The first Keychain item found under any of `keychain_names`.
+pub fn keychain_lookup_any(service: &str, env_var: &str) -> Result<Option<String>, String> {
+    for name in keychain_names(service, env_var) {
+        if let Some(found) = keychain_lookup(name)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
 /// macOS Keychain lookup through the `security` CLI; a no-op off darwin.
 pub fn keychain_lookup(service: &str) -> Result<Option<String>, String> {
     if !cfg!(target_os = "macos") {
@@ -106,7 +122,7 @@ pub fn resolve_backend_config(
             return Ok(Some(v));
         }
     }
-    keychain_lookup(keychain_service)
+    keychain_lookup_any(keychain_service, env_var)
 }
 
 pub trait Backend {
@@ -136,7 +152,7 @@ impl Backend for Macos {
         "macos"
     }
     fn resolve(&mut self, entry: &Entry) -> Result<Option<String>, String> {
-        if let Some(found) = keychain_lookup(&entry.service)? {
+        if let Some(found) = keychain_lookup_any(&entry.service, &entry.env_var)? {
             return Ok(Some(found));
         }
         if !cfg!(target_os = "macos") {
@@ -428,4 +444,17 @@ pub fn backend_name(flag: Option<&str>) -> String {
     flag.map(str::to_string)
         .or_else(|| std::env::var("SECRETS_BACKEND").ok())
         .unwrap_or_else(|| default_backend_name().to_string())
+}
+
+#[cfg(test)]
+mod keychain_name_tests {
+    use super::keychain_names;
+
+    #[test]
+    fn given_a_registry_service_and_its_env_var_when_looking_up_the_keychain_then_both_names_are_tried_service_first() {
+        // Given the vault token's registry service and env var name; When the names are listed; Then the service comes first, the env var name second
+        assert_eq!(keychain_names("bws-admin-access-token", "BWS_ADMIN_ACCESS_TOKEN"), vec!["bws-admin-access-token", "BWS_ADMIN_ACCESS_TOKEN"]);
+        // And a service that equals its env var is tried once
+        assert_eq!(keychain_names("X", "X"), vec!["X"]);
+    }
 }
