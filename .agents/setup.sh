@@ -96,8 +96,8 @@ step_apt() {
   apt-get install -y -qq "${pkgs[@]}" >/dev/null 2>&1 || warn "apt-get install ${pkgs[*]} failed"
 }
 
-# Build wf and its sibling binaries in the checkout. Bootstrap the user bin directory with copies of missing tools.
-# A fresh session cannot build wf (its private crate registry is tailnet-only and joining the tailnet needs wf): install the build CI publishes as the `wf-latest` release.
+# `wf` lives only in this checkout: `.agents/tmp/bin/wf` is the `wf-lazy` launcher, which rebuilds the verb's binary from this checkout on each call (cargo's freshness check), so it never goes stale and never serves another workspace.
+# A fresh Linux session cannot build (its private crate registry is tailnet-only and joining the tailnet needs wf): it gets the build CI publishes as the `wf-latest` release, still inside the checkout.
 install_published_wf() {
   [ "$(os)" = linux ] || return 1
   local base="https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-latest" a tmp b
@@ -105,34 +105,26 @@ install_published_wf() {
   curl -fsSL -o "$tmp/wf.tgz" "$base/wf-linux-$a.tar.gz" && curl -fsSL -o "$tmp/wf.sha256" "$base/wf-linux-$a.tar.gz.sha256" || { rm -rf "$tmp"; return 1; }
   if [ "$(sha256sum "$tmp/wf.tgz" | cut -d' ' -f1)" != "$(cut -d' ' -f1 "$tmp/wf.sha256")" ]; then warn "published wf: checksum mismatch"; rm -rf "$tmp"; return 1; fi
   tar -xzf "$tmp/wf.tgz" -C "$tmp" || { rm -rf "$tmp"; return 1; }
-  for b in wf t3-serve rca-exec wf-mimic; do [ -f "$tmp/$b" ] && install -m 0755 "$tmp/$b" "$BIN/$b"; done
+  for b in wf t3-serve rca-exec wf-mimic; do [ -f "$tmp/$b" ] && install -m 0755 "$tmp/$b" "$1/$b"; done
   rm -rf "$tmp"
-  "$BIN/wf" --version >/dev/null 2>&1
+  "$1/wf" --version >/dev/null 2>&1
 }
 
 step_wf() {
-  if [ "${1:-}" = --session-start ] && [ "${CONDUCTOR_IS_LOCAL:-}" = 1 ] &&
-     command -v wf >/dev/null && command -v t3-serve >/dev/null &&
-     command -v rca-exec >/dev/null && command -v wf-mimic >/dev/null; then
-    log "using installed wf tools"
-    return
+  local dir="$REPO_ROOT/.agents/tmp/bin" b lazy
+  mkdir -p "$dir"
+  # Earlier setups put copies in the user bin, which served whichever workspace built them last.
+  for b in wf t3-serve rca-exec wf-mimic; do rm -f "$BIN/$b"; done
+  lazy="${CARGO_TARGET_DIR:-$REPO_ROOT/clis/target}/debug/wf-lazy"
+  if command -v cargo >/dev/null 2>&1 && cargo build -q --locked --manifest-path clis/Cargo.toml -p wf-lazy; then
+    cmp -s "$lazy" "$dir/wf" || install -m 0755 "$lazy" "$dir/wf" || warn "could not install the wf launcher"
+  elif [ ! -x "$dir/wf" ]; then
+    install_published_wf "$dir" || warn "no wf: neither built nor published"
   fi
-  if ! command -v wf >/dev/null 2>&1; then
-    install_published_wf && return
-    warn "published wf unavailable: building it"
+  export PATH="$dir:$PATH"
+  if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+    grep -qsF "# wf checkout launcher" "$CLAUDE_ENV_FILE" || printf '# wf checkout launcher\nexport PATH="%s:$PATH"\n' "$dir" >>"$CLAUDE_ENV_FILE"
   fi
-  command -v cargo >/dev/null 2>&1 || { warn "cargo missing: wf not built"; return; }
-  cargo build --release --quiet --manifest-path clis/Cargo.toml -p wf -p t3-serve -p rca-exec -p wf-mimic || { warn "building wf failed"; return; }
-  local builds="$REPO_ROOT/clis/target/release" b staged
-  for b in wf t3-serve rca-exec wf-mimic; do
-    [ -x "$BIN/$b" ] && continue
-    staged=$(mktemp "$BIN/.$b.XXXXXX")
-    if ! install -m 0755 "$builds/$b" "$staged" || ! mv -f "$staged" "$BIN/$b"; then
-      rm -f "$staged"
-      warn "could not install $b"
-    fi
-  done
-  export PATH="$builds:$PATH"
 }
 
 # Never `cargo install rtk` (an unrelated crate) or `rtk init -g` (writes ~/.claude).
@@ -211,9 +203,8 @@ step_lefthook() {
 }
 
 step_agent_config() {
-  local wf=clis/target/release/wf
-  if [ ! -x "$wf" ]; then wf=$(command -v wf) || { warn "cannot sync agent config without the wf executable"; return; }; fi
-  "$wf" agent-config sync >/dev/null || warn "agent-config-sync failed"
+  command -v wf >/dev/null 2>&1 || { warn "cannot sync agent config without the wf executable"; return; }
+  wf agent-config sync >/dev/null || warn "agent-config-sync failed"
 }
 
 if [ "${DOCKER_BUILD:-}" != true ]; then
@@ -223,7 +214,7 @@ if [ "${DOCKER_BUILD:-}" != true ]; then
     { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then
     export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0
   fi
-  step_wf "${1:-}"; step_rtk; step_opencode; step_cua_driver
+  step_wf; step_rtk; step_opencode; step_cua_driver
 fi
 step_pnpm
 step_lefthook

@@ -9,8 +9,8 @@
 # the root `packageManager` is not the pin below.
 
 [env]
-# Use this checkout's build for wf and its sibling commands.
-_.path = ["{{config_root}}/clis/target/release"]
+# `wf` is this checkout's launcher (`.agents/setup.sh` installs it), which rebuilds from this checkout on each call.
+_.path = ["{{config_root}}/.agents/tmp/bin"]
 
 [tools]
 # Nx hashes `node --version` and `pnpm --version` into every task, and the shared build cache

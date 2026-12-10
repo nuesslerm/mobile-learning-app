@@ -12,7 +12,7 @@ impl Bench {
         let p = dir.path();
         std::fs::create_dir_all(p.join("target/debug")).unwrap();
         let script = format!(
-            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nbin=\"\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --bin ]; then bin=$2; fi; shift; done\nprintf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\nchmod +x \"{target}/debug/$bin\"\n",
+            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\necho cargo-progress >&2\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nbin=\"\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --bin ]; then bin=$2; fi; shift; done\nprintf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\nchmod +x \"{target}/debug/$bin\"\n",
             log = p.join("cargo.log").display(),
             exit = cargo_exit,
             target = p.join("target").display(),
@@ -153,6 +153,19 @@ fn a_verb_no_thin_binary_serves_and_help_run_the_full_router() {
 }
 
 #[test]
+fn a_build_that_succeeds_shows_none_of_cargos_output() {
+    // Given a cargo that reports progress on stderr
+    let b = Bench::new(0);
+
+    // When a verb runs
+    let out = b.run(&["knowledge", "search", "x"]);
+
+    // Then only the verb's own output reaches the caller
+    assert_eq!(String::from_utf8_lossy(&out.stderr), "");
+    assert_eq!(stdout(&out), "ran:knowledge knowledge search x");
+}
+
+#[test]
 fn a_failed_build_exits_with_cargos_code_names_the_command_and_runs_no_verb() {
     // Given a cargo that fails with 101
     let b = Bench::new(101);
@@ -162,7 +175,8 @@ fn a_failed_build_exits_with_cargos_code_names_the_command_and_runs_no_verb() {
 
     // Then the launcher exits 101, prints the command to rerun and ran nothing
     assert_eq!(out.status.code(), Some(101));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("rerun it with:"), "{}", String::from_utf8_lossy(&out.stderr));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("rerun it with:") && err.contains("cargo-progress"), "{err}");
     assert_eq!(stdout(&out), "");
 }
 

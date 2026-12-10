@@ -120,9 +120,15 @@ fn main() {
     if disk_sccache() {
         command.env("RUSTC_WRAPPER", "sccache");
     }
+    // Cargo's progress and replayed warnings would precede every verb's own output; they are shown only when the build fails.
+    let log_path = target.join(".wf-lazy-build.log");
+    if let Ok(log) = std::fs::File::create(&log_path) {
+        command.stdout(Stdio::null()).stderr(log);
+    }
     match command.status() {
         Ok(s) if s.success() => {}
         Ok(s) => {
+            eprint!("{}", std::fs::read_to_string(&log_path).unwrap_or_default());
             eprintln!("wf-lazy: the build failed; rerun it with: {cargo} {}", build.join(" "));
             exit(s.code().unwrap_or(1));
         }
