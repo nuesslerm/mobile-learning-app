@@ -43,9 +43,9 @@ describe('The mascot rigs', () => {
     expect(MASCOT_POSES.slice(6, 10)).toEqual(['celebrating', 'thinking', 'sleepy', 'oops']);
   });
 
-  it('Given the two edge poses, when listed, then peeking and landing come last', () => {
-    expect(MASCOT_POSES).toHaveLength(12);
-    expect(MASCOT_POSES.slice(10)).toEqual(['peeking', 'landing']);
+  it('Given the three edge poses, when listed, then peeking, landing and leaning come last', () => {
+    expect(MASCOT_POSES).toHaveLength(13);
+    expect(MASCOT_POSES.slice(10)).toEqual(['peeking', 'landing', 'leaning']);
   });
 
   it('Given the peeking pose, when composed, then one forearm rests level on the bottom edge, the other is raised to wave, and the legs hang straight', () => {
@@ -55,6 +55,13 @@ describe('The mascot rigs', () => {
     expect(-turn('armR')).toBeGreaterThan(80);
     expect(-turn('armR')).toBeLessThan(100);
     expect(Math.abs(turn('legL')) + Math.abs(turn('legR'))).toBe(0);
+  });
+
+  it('Given the leaning pose, when composed, then the room arm is raised past upright to wave once the body tilts, and the wall arm reaches up to grip the frame', () => {
+    const layers = composeMascot(mascotRig('pip'), 'leaning', 'idle');
+    const turn = (part: string) => layers.find((layer) => layer.part === part)!.rotate;
+    expect(turn('armL')).toBeGreaterThan(170);
+    expect(-turn('armR')).toBeGreaterThan(120);
   });
 
   it('Given the landing pose, when composed, then the arms are out to catch the edge and the legs are spread', () => {

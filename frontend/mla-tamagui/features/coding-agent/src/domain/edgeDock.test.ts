@@ -38,11 +38,11 @@ describe('The edge dock geometry', () => {
   });
 
   it('Given a drag, when the pose is picked, then a held mascot dangles and a released one lands before it rests', () => {
-    expect([edgePose('thinking', 'lifted'), edgePose('thinking', 'landing'), edgePose('thinking', 'resting')]).toEqual(['dangling', 'landing', 'thinking']);
+    expect([edgePose('thinking', 'right', 'lifted'), edgePose('thinking', 'right', 'landing'), edgePose('thinking', 'right', 'resting')]).toEqual(['dangling', 'landing', 'thinking']);
   });
 
-  it('Given an idle mascot at rest, when the pose is picked, then it rests an arm on the frame and waves; a status pose still shows as itself', () => {
-    expect([edgePose('docked', 'resting'), edgePose('oops', 'resting')]).toEqual(['peeking', 'oops']);
+  it('Given an idle mascot at rest, when the pose is picked, then it leans on a side edge and peeks over the bottom one; a status pose still shows as itself', () => {
+    expect([edgePose('docked', 'left', 'resting'), edgePose('docked', 'bottom', 'resting'), edgePose('oops', 'bottom', 'resting')]).toEqual(['leaning', 'peeking', 'oops']);
   });
 
   it('Given stored values, when read, then only a side and a finite height make a placement', () => {

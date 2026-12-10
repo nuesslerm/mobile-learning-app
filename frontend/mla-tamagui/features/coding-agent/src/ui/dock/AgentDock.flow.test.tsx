@@ -166,13 +166,13 @@ describe('The agent dock', () => {
     setThreads([running]);
     setThreads([{ ...running, latestTurn: { state: 'completed' }, session: { status: 'ready' } }]);
     expect(pose()).toBe('celebrating');
-    await waitFor(() => expect(pose()).toBe('peeking'));
+    await waitFor(() => expect(pose()).toBe('leaning'));
   });
 
   it('Given an idle dock, when nothing runs for a long while, then the mascot falls asleep and a new run wakes it', async () => {
     setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 300 });
     await render();
-    expect(pose()).toBe('peeking');
+    expect(pose()).toBe('leaning');
     await waitFor(() => expect(pose()).toBe('sleepy'));
     setThreads([running]);
     expect(pose()).toBe('thinking');
@@ -205,7 +205,7 @@ describe('The agent dock', () => {
     await render();
     dragMascot({ x: 80, y: 420 });
     expect(pose()).toBe('landing');
-    await waitFor(() => expect(pose()).toBe('peeking'));
+    await waitFor(() => expect(pose()).toBe('leaning'));
   });
 
   it('Given the mascot moved to the left edge, when the app starts again, then it rests where it was left', async () => {

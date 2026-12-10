@@ -79,7 +79,7 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
   const handX = ((mirror === 1 ? hand.x : 100 - hand.x) * MASCOT_SIZE) / 100;
   const handY = (hand.y * MASCOT_SIZE) / 100;
   const kind = status.kind;
-  const pose: MascotPose = edgePose(useDockPose(status), phase);
+  const pose: MascotPose = edgePose(useDockPose(status), side, phase);
   const asleep = pose === 'sleepy';
 
   const x = useSharedValue(restX);

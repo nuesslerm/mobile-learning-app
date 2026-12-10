@@ -98,9 +98,10 @@ export function mascotLabel(status: DockStatus, open: boolean): string {
 /** Where a drag is: held by the hand, flying to an edge after the release, or at rest there. */
 export type DockPhase = 'lifted' | 'landing' | 'resting';
 
-/** The figure's pose: a held mascot dangles, a released one lands arms out, and an idle one rests an arm on the frame and waves. */
-export function edgePose(pose: DockPose, phase: DockPhase): DockPose | 'dangling' | 'landing' | 'peeking' {
+/** The figure's pose: a held mascot dangles, a released one lands arms out, and an idle one holds the frame with one arm and waves the other. */
+export function edgePose(pose: DockPose, side: DockSide, phase: DockPhase): DockPose | 'dangling' | 'landing' | 'peeking' | 'leaning' {
   if (phase === 'lifted') return 'dangling';
   if (phase === 'landing') return 'landing';
-  return pose === 'docked' ? 'peeking' : pose;
+  if (pose !== 'docked') return pose;
+  return side === 'bottom' ? 'peeking' : 'leaning';
 }
