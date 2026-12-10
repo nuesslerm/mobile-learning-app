@@ -18,25 +18,18 @@ const MINIMAL_RUN: RunResponse = {
   total_testcases: 0,
 };
 
-// The gateway port is resolved asynchronously (macrotask) so the screen's
-// async effects settle inside act, not in the microtask queue that fires the
-// moment app.render resumes.
-function resolveNextTick<T>(value: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), 0));
-}
-
 function fakeGateway(): LeetCodeGatewayPort {
   return {
     userStatus: vi.fn(() =>
-      resolveNextTick({ isSignedIn: true, username: 'fixture-user' })
+      Promise.resolve({ isSignedIn: true, username: 'fixture-user' })
     ),
-    test: vi.fn(() => resolveNextTick(MINIMAL_RUN)),
-    submit: vi.fn(() => resolveNextTick(MINIMAL_RUN)),
-    poll: vi.fn(() => resolveNextTick(MINIMAL_RUN)),
-    runLocal: vi.fn(() => resolveNextTick(MINIMAL_RUN)),
+    test: vi.fn(() => Promise.resolve(MINIMAL_RUN)),
+    submit: vi.fn(() => Promise.resolve(MINIMAL_RUN)),
+    poll: vi.fn(() => Promise.resolve(MINIMAL_RUN)),
+    runLocal: vi.fn(() => Promise.resolve(MINIMAL_RUN)),
     format: vi.fn(async (p: { lang: string; code: string }) => p.code),
     loginCaptureStatus: vi.fn(() =>
-      resolveNextTick({ active: false, expiresAt: null })
+      Promise.resolve({ active: false, expiresAt: null })
     ),
   };
 }
@@ -45,10 +38,6 @@ describe('LoginScreen flow (gateway status)', () => {
   it('given a fake gateway signed in as fixture-user, when the login route renders, then the status shows that user', async () => {
     const gateway = fakeGateway();
     await app.render('/leetcode/login', { overrides: { leetcode: { gateway } } });
-    await act(async () => {
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    });
-
     await waitFor(() => {
       expect(screen.getByTestId('LoginScreenMessage').textContent).toBe(
         'Signed in as fixture-user'

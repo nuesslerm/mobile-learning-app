@@ -1,6 +1,8 @@
 {
   "name": "@lib/webview-rpc",
-  "arch": { "type": "ts-lib" },
+  "arch": {
+    "type": "ts-lib"
+  },
   "version": "0.0.0",
   "private": true,
   "description": "A typed request/response and event protocol over a WebView's message channel: ids, results, typed errors, timeouts, a protocol version. A pure core, host and page transports for react-native-webview and its web twin, and a loopback double.",
@@ -32,6 +34,7 @@
     }
   },
   "devDependencies": {
+    "@lib/waits": "workspace:*",
     "@typescript/native": "catalog:",
     "dependency-cruiser": "^17.4.3"
   }
