@@ -352,67 +352,11 @@
     },
     {
       "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+      "reason": "the per-turn wall-clock budget is what this test checks (two 700 ms turns under a 1 s deadline); one deadline gives no event inside (0, 1) s, so W4 needs a per-thread deadline option or a service clock to replace it"
     },
     {
       "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#5",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#6",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#7",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#8",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#9",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#10",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#11",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#12",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#13",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#14",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#15",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#16",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+      "reason": "the per-turn wall-clock budget is what this test checks (two 700 ms turns under a 1 s deadline); one deadline gives no event inside (0, 1) s, so W4 needs a per-thread deadline option or a service clock to replace it"
     },
     {
       "key": "backend/remote-chat-agent/speech/src/infrastructure/speech.rs|sleep#1",

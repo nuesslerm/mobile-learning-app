@@ -83,6 +83,7 @@ agent-api-accounts = { version = "0.1", registry = "mla" }
 agent-api-proto = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 remote-chat-agent-opencode = { path = "../opencode", features = ["testing"] }
 rca-service-core = { path = "../service-core", features = ["testing"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
