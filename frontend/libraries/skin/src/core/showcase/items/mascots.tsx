@@ -39,6 +39,8 @@ const POSE_LABELS: Record<MascotPose, string> = {
   thinking: 'Thinking',
   sleepy: 'Sleepy',
   oops: 'Oops',
+  peeking: 'Peeking',
+  landing: 'Landing',
 };
 
 const STYLE_LABELS: Record<MascotStyle, string> = { vector: 'Vector', rendered: 'Rendered' };

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { agentDock, useAgentDock } from '../../state/agentDock';
 import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { useDockStatus } from '../../state/useDockStatus';
-import { usePillVisible } from '../../state/usePillVisible';
+import { useDockToggle } from '../../state/useDockToggle';
 import { AgentRoutes } from './AgentRoutes';
 import { EdgeMascot } from './EdgeMascot';
 
@@ -18,14 +18,25 @@ const PULL_ZONE_WIDTH = 180;
  * The whole agent UI, one pull from any screen. The app is its child: it scales back and dims while the layer is up, and
  * the layer stays mounted after its first opening so threads, tabs and the browser keep their state.
  */
-export function AgentDock({ children, Container }: { children: ReactNode; Container: ComponentType<{ children: ReactNode }> }) {
+const InPlace = ({ children }: { children: ReactNode }) => children;
+
+/** `Overlay` lifts the mascot above everything, native modals included (a full-window overlay on iOS); it defaults to in place. */
+export function AgentDock({
+  children,
+  Container,
+  Overlay = InPlace,
+}: {
+  children: ReactNode;
+  Container: ComponentType<{ children: ReactNode }>;
+  Overlay?: ComponentType<{ children: ReactNode }>;
+}) {
   const { open, opened } = useAgentDock();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const progress = useDerivedValue(() => withTiming(open ? 1 : 0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
   const drag = useSharedValue(0);
   const status = useDockStatus();
-  const pillVisible = usePillVisible() || open;
+  const toggle = useDockToggle(open);
   const working = status.kind === 'working';
   const pulse = useDerivedValue(() => (working ? withRepeat(withTiming(1, { duration: 900 }), -1, true) : withTiming(0, { duration: 200 })));
   const glowStyle = useAnimatedStyle(() => ({ opacity: 0.15 + 0.5 * pulse.value }));
@@ -84,12 +95,14 @@ export function AgentDock({ children, Container }: { children: ReactNode; Contai
       {status.kind === 'working' ? (
         <Animated.View testID="AgentGlow" pointerEvents="none" style={[styles.glow, glowStyle]} />
       ) : null}
-      {pillVisible && !open ? (
+      {!open ? (
         <GestureDetector gesture={pull}>
           <View testID="AgentPullZone" style={[styles.pullZone, { height: Math.max(insets.top, 12) }]} />
         </GestureDetector>
       ) : null}
-      {pillVisible ? <EdgeMascot status={status} open={open} onToggle={agentDock.toggle} /> : null}
+      <Overlay>
+        <EdgeMascot status={status} open={open} onToggle={toggle} />
+      </Overlay>
     </View>
   );
 }

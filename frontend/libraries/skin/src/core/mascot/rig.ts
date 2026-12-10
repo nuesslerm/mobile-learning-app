@@ -1,6 +1,6 @@
 /** What the mascot is doing; the dock picks one, the showcase draws all of them. */
-export type MascotPose = 'docked' | 'waving' | 'dangling' | 'needs-you' | 'working' | 'idle' | 'celebrating' | 'thinking' | 'sleepy' | 'oops';
-export const MASCOT_POSES: readonly MascotPose[] = ['docked', 'waving', 'dangling', 'needs-you', 'working', 'idle', 'celebrating', 'thinking', 'sleepy', 'oops'];
+export type MascotPose = 'docked' | 'waving' | 'dangling' | 'needs-you' | 'working' | 'idle' | 'celebrating' | 'thinking' | 'sleepy' | 'oops' | 'peeking' | 'landing';
+export const MASCOT_POSES: readonly MascotPose[] = ['docked', 'waving', 'dangling', 'needs-you', 'working', 'idle', 'celebrating', 'thinking', 'sleepy', 'oops', 'peeking', 'landing'];
 
 /** How a mascot is drawn: the vector rig, or image layers rendered offline over the same pivots. */
 export type MascotStyle = 'vector' | 'rendered';
@@ -63,6 +63,8 @@ export const POSES: Record<MascotPose, MascotPoseSpec> = {
   thinking: { armL: 6, armR: 150, legL: 3, legR: -3, eyes: 'open', mouth: 'flat' },
   sleepy: { armL: 4, armR: 4, legL: 2, legR: 2, eyes: 'sleepy', mouth: 'flat' },
   oops: { armL: 115, armR: 115, legL: 14, legR: -10, eyes: 'wide', mouth: 'o' },
+  peeking: { armL: 92, armR: 92, legL: 0, legR: 0, eyes: 'open', mouth: 'smile' },
+  landing: { armL: 70, armR: 70, legL: 22, legR: 22, eyes: 'wide', mouth: 'grin' },
 };
 
 /** The on-screen rotation of a limb: an outward turn is clockwise on the left side and anticlockwise on the right. */

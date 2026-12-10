@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -20,26 +21,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { DockStatus } from '../../domain/dockStatus';
 import {
   dockBand,
-  dockedX,
+  edgePose,
   MASCOT_SIZE,
   mascotLabel,
-  nearestSide,
-  placementFrom,
-  placementY,
+  nearestEdge,
+  placementAt,
+  restPoint,
   swingFor,
-  type DockSide,
+  type DockPhase,
+  type DockPlacement,
 } from '../../domain/edgeDock';
 import { dockPlacement, useDockPlacement } from '../../state/dockPlacement';
-import { pillShift } from '../../state/pillShift';
 import { useDockPose } from '../../state/useDockPose';
 
 const TILT = 14;
 const PAD = MASCOT_SIZE / 2;
 const DEG = Math.PI / 180;
-const LIMB_SPRING = { damping: 12, stiffness: 180 };
-const PENDULUM = { damping: 4, stiffness: 70, mass: 0.6 };
-const FLIGHT = { damping: 16, stiffness: 150 };
-const BOUNCE = { damping: 6, stiffness: 260 };
+const PENDULUM = { damping: 11, stiffness: 90, mass: 0.6 };
+// The glide to the edge decelerates into place; the arrival is a short squash and a lean against the edge, never a spring.
+const GLIDE = { duration: 420, easing: Easing.out(Easing.cubic) };
+const SETTLE = { duration: 170, easing: Easing.inOut(Easing.quad) };
 const IDLE_WAVE_EVERY_MS = 9000;
 
 function waveOnce() {
@@ -55,7 +56,8 @@ function waveOnce() {
 
 /**
  * The agent's way in: a mascot half out of view at a screen edge. A tap toggles the layer; a hold or a drag lifts it by
- * its hand, it swings under the finger, and on release it flies to the nearer edge and stays at that height.
+ * its hand, it swings under the finger, and on release it glides arms out to the nearest edge (left, right or bottom) and
+ * settles there half out of view.
  */
 export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; open: boolean; onToggle: () => void }) {
   const { id: mascot, style: look } = useMascotChoice();
@@ -63,19 +65,19 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const [lifted, setLifted] = useState(false);
+  const [phase, setPhase] = useState<DockPhase>('resting');
 
   const band = dockBand(height, insets.top, insets.bottom);
+  const screen = { width, height };
   const side = placement.side;
-  const restX = dockedX(side, width);
-  const restY = placementY(placement, band);
+  const { x: restX, y: restY } = restPoint(placement, screen, band);
   const mirror = side === 'left' ? -1 : 1;
+  const lean = side === 'bottom' ? 0 : TILT * -mirror;
   const hand = handPoint(mascotRig(mascot), 'dangling');
-  const handX = ((side === 'right' ? hand.x : 100 - hand.x) * MASCOT_SIZE) / 100;
+  const handX = ((mirror === 1 ? hand.x : 100 - hand.x) * MASCOT_SIZE) / 100;
   const handY = (hand.y * MASCOT_SIZE) / 100;
   const kind = status.kind;
-  const dockPose = useDockPose(status);
-  const pose: MascotPose = lifted ? 'dangling' : dockPose;
+  const pose: MascotPose = edgePose(useDockPose(status), side, phase);
   const asleep = pose === 'sleepy';
 
   const x = useSharedValue(restX);
@@ -95,8 +97,8 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
       if (dragging.value || (Math.abs(toX! - landX.value) < 0.5 && Math.abs(toY! - landY.value) < 0.5)) return;
       landX.value = toX!;
       landY.value = toY!;
-      x.value = withSpring(toX!, FLIGHT);
-      y.value = withSpring(toY!, FLIGHT);
+      x.value = withTiming(toX!, GLIDE);
+      y.value = withTiming(toY!, GLIDE);
     },
     [restX, restY],
   );
@@ -113,7 +115,7 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
     () => (!reduceMotion && kind === 'working' ? withRepeat(withTiming(1, { duration: 650 }), -1, true) : withTiming(0)),
     [reduceMotion, kind],
   );
-  const tilt = useDerivedValue(() => withSpring(dragging.value ? 0 : TILT * -mirror, LIMB_SPRING), [mirror]);
+  const tilt = useDerivedValue(() => withTiming(dragging.value ? 0 : lean, SETTLE), [lean]);
   const motion: MascotMotion = { wave, blink, legs };
 
   // Hang from the hand (the swing), then lean on the wall, squish and face the room about the figure's centre.
@@ -134,33 +136,34 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
     ];
   }, [handX, handY, mirror]);
 
-  const settle = (nextSide: DockSide, nextY: number) => {
-    setLifted(false);
-    dockPlacement.save(placementFrom(nextSide, nextY, band));
+  // The landing pose ends on the clock, not on the glide's callback: an interrupted glide never calls it back.
+  const land = (next: DockPlacement) => {
+    setPhase('landing');
+    dockPlacement.save(next);
+    setTimeout(() => setPhase((now) => (now === 'landing' ? 'resting' : now)), GLIDE.duration + 2 * SETTLE.duration);
   };
 
   const lift = () => {
     'worklet';
     dragging.value = true;
-    runOnJS(setLifted)(true);
+    runOnJS(setPhase)('lifted');
   };
-  const drop = (fingerX: number, fingerY: number, velocityX: number, velocityY: number) => {
+  const drop = (fingerX: number, fingerY: number) => {
     'worklet';
     dragging.value = false;
-    const to = nearestSide(fingerX, width);
-    const toX = dockedX(to, width);
-    const toY = Math.min(band.bottom, Math.max(band.top, fingerY - handY));
-    landX.value = toX;
-    landY.value = toY;
-    swing.value = withSpring(0, PENDULUM);
-    legs.value = withSpring(0, PENDULUM);
-    x.value = withSpring(toX, { ...FLIGHT, velocity: velocityX }, (done) => {
+    const next = placementAt(nearestEdge(fingerX, fingerY, screen), fingerX - handX, fingerY - handY, screen, band);
+    const to = restPoint(next, screen, band);
+    landX.value = to.x;
+    landY.value = to.y;
+    swing.value = withTiming(0, GLIDE);
+    legs.value = withTiming(0, GLIDE);
+    y.value = withTiming(to.y, GLIDE);
+    x.value = withTiming(to.x, GLIDE, (done) => {
       if (!done) return;
-      squishX.value = withSequence(withTiming(0.8, { duration: 90 }), withSpring(1, BOUNCE));
-      squishY.value = withSequence(withTiming(1.18, { duration: 90 }), withSpring(1, BOUNCE));
+      squishX.value = withSequence(withTiming(1.1, SETTLE), withTiming(1, SETTLE));
+      squishY.value = withSequence(withTiming(0.9, SETTLE), withTiming(1, SETTLE));
     });
-    y.value = withSpring(toY, { ...FLIGHT, velocity: velocityY });
-    runOnJS(settle)(to, toY);
+    runOnJS(land)(next);
   };
 
   const pan = Gesture.Pan()
@@ -175,17 +178,17 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
       swing.value = withSpring(target, PENDULUM);
       legs.value = withSpring(-target * 0.6, PENDULUM);
     })
-    .onEnd((event) => drop(event.absoluteX, event.absoluteY, event.velocityX, event.velocityY));
+    .onEnd((event) => drop(event.absoluteX, event.absoluteY));
   const hold = Gesture.LongPress()
     .minDuration(320)
     .onStart(() => lift())
     .onEnd((event, success) => {
-      if (success && dragging.value) drop(event.absoluteX, event.absoluteY, 0, 0);
+      if (success && dragging.value) drop(event.absoluteX, event.absoluteY);
     });
   const tap = Gesture.Tap().onEnd(() => runOnJS(onToggle)());
   const gesture = Gesture.Exclusive(Gesture.Simultaneous(pan, hold), tap);
 
-  const boxStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value + pillShift.value }, { translateY: y.value }] }));
+  const boxStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
 
   return (
     <GestureDetector gesture={gesture}>

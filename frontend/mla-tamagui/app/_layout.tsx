@@ -15,8 +15,9 @@ import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
-import { useRef } from 'react';
-import { Platform } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { Platform, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
@@ -87,6 +88,18 @@ function BuoyDevTools() {
   return Platform.OS === 'ios' ? <FullWindowOverlay>{tools}</FullWindowOverlay> : tools;
 }
 
+/** The mascot rides above every screen, native modals included: on iOS those live in a window of their own. */
+function MascotOverlay({ children }: { children: ReactNode }) {
+  if (Platform.OS !== 'ios') return children;
+  return (
+    <FullWindowOverlay>
+      <GestureHandlerRootView style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {children}
+      </GestureHandlerRootView>
+    </FullWindowOverlay>
+  );
+}
+
 function HeaderClearToaster() {
   const headerHeight = useHeaderHeightStore((state) => state.height);
   return (
@@ -151,7 +164,7 @@ export default function RootLayout() {
             <DeviceRunnerRoot>
             <PreparedEditorPages getSource={editorPageSource}>
             <ThemeProvider value={navigationTheme}>
-            <AgentDock Container={CodingAgentContainer}>
+            <AgentDock Container={CodingAgentContainer} Overlay={MascotOverlay}>
             <Stack screenOptions={{ orientation: 'portrait' }}>
               {/* `title` even though the header is hidden: a child route's
                   back button labels itself from its PARENT's title, so without

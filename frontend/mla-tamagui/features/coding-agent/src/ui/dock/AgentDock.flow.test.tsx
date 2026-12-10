@@ -59,7 +59,7 @@ afterEach(() =>
 );
 
 const mascot = () => screen.getByTestId('AgentMascot');
-const edge = () => (screen.queryByTestId('AgentMascot-edge-left') ? 'left' : screen.queryByTestId('AgentMascot-edge-right') ? 'right' : null);
+const edge = () => (['left', 'right', 'bottom'] as const).find((side) => screen.queryByTestId(`AgentMascot-edge-${side}`)) ?? null;
 const label = () => mascot().getAttribute('aria-label') ?? '';
 const dragMascot = (to: { x: number; y: number }) => {
   fireEvent.pointerDown(mascot(), { clientX: 380, clientY: 300, pointerId: 1 });
@@ -191,6 +191,21 @@ describe('The agent dock', () => {
     await waitFor(() => expect(edge()).toBe('left'));
     expect(agentDock.getState().open).toBe(false);
     expect(screen.queryByTestId('AgentLayer')).toBeNull();
+  });
+
+  it('Given the mascot on the right edge, when it is dragged near the bottom and let go, then it lands arms out and then peeks over the bottom edge', async () => {
+    await render();
+    dragMascot({ x: 200, y: 830 });
+    await waitFor(() => expect(edge()).toBe('bottom'));
+    await waitFor(() => expect(pose()).toBe('peeking'));
+    expect(screen.queryByTestId('AgentLayer')).toBeNull();
+  });
+
+  it('Given the mascot on the right edge, when it is dragged and let go, then it shows the landing pose on its way to the edge', async () => {
+    await render();
+    dragMascot({ x: 80, y: 420 });
+    expect(pose()).toBe('landing');
+    await waitFor(() => expect(pose()).toBe('docked'));
   });
 
   it('Given the mascot moved to the left edge, when the app starts again, then it rests where it was left', async () => {

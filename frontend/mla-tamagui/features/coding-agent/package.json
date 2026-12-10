@@ -13,8 +13,7 @@
     "./routes/*": "./src/routes/*.tsx",
     "./testing": "./src/testing/index.ts",
     "./AgentDock": "./src/ui/dock/AgentDock.tsx",
-    "./CodingAgentContainer": "./src/di/CodingAgentContainer.tsx",
-    "./pillShift": "./src/state/pillShift.ts"
+    "./CodingAgentContainer": "./src/di/CodingAgentContainer.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

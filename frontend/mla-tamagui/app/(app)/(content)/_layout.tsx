@@ -2,8 +2,7 @@ import { useResolvedScheme } from '@feature/shell';
 import { SkinThemeBoundary } from '@lib/skin';
 import { Stack } from 'expo-router';
 import { useDrawerProgress } from 'expo-router/drawer';
-import { useReportPageShift } from '@feature/coding-agent/pillShift';
-import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 /**
@@ -14,8 +13,6 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
  */
 export default function ContentLayout() {
   const drawerProgress = useDrawerProgress();
-  const { width } = useWindowDimensions();
-  useReportPageShift(drawerProgress, Math.min(width * 0.75, 360));
   const scheme = useResolvedScheme();
   const ios = Platform.OS === 'ios';
   const dark = scheme === 'dark';
