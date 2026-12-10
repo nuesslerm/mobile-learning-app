@@ -266,7 +266,9 @@ jobs:
           else
             echo 'run=true' >> "$GITHUB_OUTPUT"
           fi
+      # the six pipelines of a push start together and would read the same slots six times (about 21 API calls each): one of them reads it
       - name: Mark the start of the run for the concurrency record
+        if: startsWith(github.workflow, 'backend_core')
         continue-on-error: true
         timeout-minutes: 2
         env:

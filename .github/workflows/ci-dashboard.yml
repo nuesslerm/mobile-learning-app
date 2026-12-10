@@ -118,7 +118,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          # git, not the REST API: the installation's hourly API budget runs out in push bursts and failed this step (b32d97de1)
+          head=$(git ls-remote "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          [ -n "$head" ] || { echo "::error::could not read the head of $GITHUB_REF_NAME"; exit 1; }
           if [ "$head" = "$GITHUB_SHA" ]; then go=true; else go=false; echo "$GITHUB_REF_NAME is at $head now; its own run publishes"; fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
