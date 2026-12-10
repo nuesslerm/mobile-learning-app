@@ -34,6 +34,7 @@ pub struct Device {
     keyboard_mock: bool,
     auto_visible: bool,
     blur_at: Option<Instant>,
+    focus_checked: Instant,
     polling: bool,
     last_poll: Instant,
     pub opened_urls: Vec<Value>,
@@ -213,6 +214,7 @@ pub fn open(args: &Value) -> Res<Session> {
         keyboard_mock,
         auto_visible: false,
         blur_at: None,
+        focus_checked: Instant::now(),
         polling: false,
         last_poll: Instant::now(),
         opened_urls: Vec::new(),
@@ -374,24 +376,39 @@ impl Session {
         self.device.polling = visible;
     }
 
+    /// The mock keyboard follows the focus: up while an editable element is focused, down 150 ms after none is.
+    fn reconcile_keyboard(&mut self) {
+        match self.page.eval_page(FOCUSED_EDITABLE).ok().and_then(|v| v.as_bool()) {
+            Some(true) => {
+                self.device.blur_at = None;
+                if !self.device.auto_visible {
+                    self.device.auto_visible = true;
+                    self.apply_keyboard(true);
+                }
+            }
+            Some(false) if self.device.auto_visible => match self.device.blur_at {
+                None => self.device.blur_at = Some(Instant::now() + Duration::from_millis(150)),
+                Some(t) if Instant::now() >= t => {
+                    self.device.blur_at = None;
+                    self.device.auto_visible = false;
+                    self.apply_keyboard(false);
+                }
+                Some(_) => {}
+            },
+            _ => {}
+        }
+    }
+
     /// Everything the page asked of the daemon since the last tick: focus changes (the mock keyboard), colour-scheme
     /// changes from the harness picker, opened URLs; the keyboard's blur debounce and key forwarding.
     pub fn tick(&mut self) {
+        let mut focus_changed = false;
         for call in self.page.take_binding_calls() {
             let payload = call["payload"].as_str().unwrap_or("");
             match call["name"].as_str() {
-                Some("__mcpFocusChange") => {
-                    let p: Value = serde_json::from_str(payload).unwrap_or(Value::Null);
-                    if p["type"] == "in" && p["editable"] == true {
-                        self.device.blur_at = None;
-                        if !self.device.auto_visible {
-                            self.device.auto_visible = true;
-                            self.apply_keyboard(true);
-                        }
-                    } else if p["type"] == "out" {
-                        self.device.blur_at = Some(Instant::now() + Duration::from_millis(150));
-                    }
-                }
+                // a report only asks for a check now: frames report on their own and a report can be lost or land out
+                // of order (an outer frame's focusout after the editor's focusin), so what is focused decides
+                Some("__mcpFocusChange") => focus_changed = true,
                 Some("__mcpSetColorScheme") => {
                     let scheme = serde_json::from_str::<Value>(payload).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| payload.to_string());
                     if ["light", "dark", "system"].contains(&scheme.as_str()) {
@@ -409,14 +426,9 @@ impl Session {
                 _ => {}
             }
         }
-        if self.device.blur_at.is_some_and(|t| Instant::now() >= t) {
-            self.device.blur_at = None;
-            // every frame reports its own focus changes and their order across frames is not kept: an outer frame's
-            // focusout can land after the editor's focusin, so what is focused now decides, not the last report
-            if self.page.eval_page(FOCUSED_EDITABLE).ok().and_then(|v| v.as_bool()) != Some(true) {
-                self.device.auto_visible = false;
-                self.apply_keyboard(false);
-            }
+        if self.device.keyboard_mock && (focus_changed || self.device.focus_checked.elapsed() >= Duration::from_millis(100)) {
+            self.device.focus_checked = Instant::now();
+            self.reconcile_keyboard();
         }
         if self.device.polling && self.device.last_poll.elapsed() >= Duration::from_millis(100) {
             self.device.last_poll = Instant::now();
