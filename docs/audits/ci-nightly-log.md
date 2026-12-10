@@ -206,3 +206,13 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48069487247 (2026-12-08 13:22 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-10
+
+- Verdict: run 48332713516 (scheduled 2026-12-09 15:09 UTC, about 13 h old), `ok: false`, 255 findings, 110 hard: 90 `should-have-hit`, 20 `group-overlap`, 2 `cancelled-while-running`, 143 `replayed-nothing`. The clean night of 2026-12-09 (0 hard) did not hold: it was one night with few overlapping runs. Largest waste: `e2e-skin-gallery:e2e-browser` (1084 s, 826 s; sixth night in the top 3) and `crate-t3-serve:replay-t3-core-core` (688 s).
+- Reading the findings of `e2e-skin-gallery:e2e-browser`: each says the job ran (13 to 18 min) in `browser-e2e-tests (1/2)` "although run 48277995238 (and 48277799854) already produced its result for the same inputs". The inputs in the project graph are fixed files (`e2e/skin-gallery.lua`, the browser goldens, a list of `clis/harness-core/src` files), so a moving key is unlikely; the pattern fits runs that overlap in time (20 `group-overlap` findings, runs of two consecutive pushes within minutes of each other, a 14 to 18 min job): the second run starts before the first has stored its result. Candidate fix, not applied (not measurable from the next runs without the ledger): serialize the push runs with a `concurrency` group so a newer push waits instead of re-running the job, or let the second run skip a job that a live run of the same hash is executing.
+- Fixes landed: none. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48330693860 (2026-12-09 14:59 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; the overlapping push runs (concurrency) behind the `should-have-hit` and `group-overlap` findings.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
