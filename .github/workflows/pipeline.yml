@@ -586,7 +586,7 @@ jobs:
           MEMGUARD_FLOOR_MB: '1200'
           # the two stages share one cgroup limited to this share of the machine's memory: a test that allocates without end is killed inside it, named in the log, instead of starving the runner agent with it
           STAGE_MEMORY_PCT: '80'
-          # the guard (only) posts the machine's state to a check run of the commit every 30 s; the token leaves the environment before any stage starts
+          # the guard (only) posts the machine's state to a check run of the commit every 60 s; the token leaves the environment before any stage starts
           HEARTBEAT_TOKEN: ${{ github.token }}
           HEARTBEAT_NAME: ${{ github.workflow }} core-tests ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}
         # two tasks at a time per stage, two stages: four tasks on the 4 vCPUs

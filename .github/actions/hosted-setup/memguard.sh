@@ -2,7 +2,7 @@
 # Keeps a test step from freezing the runner (usage: memguard.sh <floor_mb> <log>). Every 2 s it reads MemAvailable; under the floor it logs the 15 largest processes and
 # kills the largest one that runs from the checkout or the runner's temp directory, so the step fails fast with the culprit named in a log that uploads, instead of the
 # whole machine thrashing until the job's time is out with none. Every minute it logs one heartbeat line, which shows a log that ends because the machine stopped.
-# With GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA and HEARTBEAT_NAME set it also keeps one check run of the commit up to date every 30 s with the machine's state and the
+# With GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA and HEARTBEAT_NAME set it also keeps one check run of the commit up to date every 60 s (one API call a minute per shard) with the machine's state and the
 # tail of each stage log: a job whose machine froze never uploads its log, and the check run is what is left of it (the API shows it; the log is a 404).
 floor="${1:?floor in MB}"
 log="${2:?log file}"
@@ -53,16 +53,6 @@ state_text() {
     fi
   } 2> /dev/null
 }
-# an earlier version of this text quoted stage log lines, among them masked values: blank every heartbeat of the last commits that still holds one
-redact_old() {
-  [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || return 0
-  local sha id
-  for sha in $(timeout 20 gh api "repos/$GITHUB_REPOSITORY/commits?sha=dev&per_page=4" --jq '.[].sha' 2> /dev/null); do
-    for id in $(timeout 30 gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | select((.name | startswith("heartbeat")) and ((.output.summary // "") | test("add-mask|ords/health"))) | .id' 2> /dev/null); do
-      timeout 20 gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$id" -f "output[title]=redacted" -f "output[summary]=redacted: an earlier version of this heartbeat quoted stage log lines" > /dev/null 2>&1 || true
-    done
-  done
-}
 finish() {
   post completed "ended with its job: $(state_text)"
   exit 0
@@ -78,18 +68,14 @@ roots=()
 [ -z "${RUNNER_TEMP:-}" ] || roots+=("$RUNNER_TEMP")
 beat=0
 cloud=0
-sweeps=0
 post in_progress "started: $(state_text)"
-redact_old &
 while nap 2; do
   avail=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
   beat=$((beat + 2))
   cloud=$((cloud + 2))
-  if [ "$cloud" -ge "${HEARTBEAT_EVERY_S:-30}" ]; then
+  if [ "$cloud" -ge "${HEARTBEAT_EVERY_S:-60}" ]; then
     cloud=0
     post in_progress "$(state_text)"
-    sweeps=$((sweeps + 1))
-    [ $((sweeps % 4)) -ne 0 ] || redact_old &
   fi
   if [ "$beat" -ge 60 ]; then
     beat=0

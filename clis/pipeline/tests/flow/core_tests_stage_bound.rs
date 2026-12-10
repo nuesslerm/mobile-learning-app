@@ -210,6 +210,10 @@ fn a_guard_with_a_token_keeps_one_check_run_with_the_machines_state_and_complete
     // And it was completed when the job ended, never left running: by an update, or as it was created when the job ended before the first post went out
     let completed = |l: &str| l.contains("status=completed") && l.contains("conclusion=neutral") && (l.contains("POST") || l.contains("PATCH") && l.contains("check-runs/77"));
     assert!(text.lines().any(completed), "{text}");
+
+    // And it spends the API budget only on its own check run: it reads no other commit's check runs
+    let calls: Vec<&str> = text.lines().filter(|l| l.starts_with("api ")).collect();
+    assert!(calls.iter().all(|l| l.contains("repos/owner/repo/check-runs") && !l.contains("commits")), "{calls:?}");
 }
 
 #[test]
