@@ -14,6 +14,8 @@ export const DEFAULT_PLACEMENT: DockPlacement = { side: 'right', at: 0.3 };
 /** The mascot's box in points; it rests with this share of it on screen. */
 export const MASCOT_SIZE = 60;
 export const VISIBLE_SHARE = 0.58;
+/** On the bottom edge more shows, so the face clears the edge while the hands rest on it. */
+export const BOTTOM_VISIBLE_SHARE = 0.7;
 /** Kept clear above the band, so the mascot never sits on the header and its title. */
 export const HEADER_CLEARANCE = 76;
 const FOOTER_CLEARANCE = 96;
@@ -51,7 +53,7 @@ export function restPoint(placement: DockPlacement, screen: Screen, band: DockBa
   const { from, to } = along(placement.side, screen, band);
   const run = from + clamp01(placement.at) * (to - from);
   const hidden = MASCOT_SIZE * (1 - VISIBLE_SHARE);
-  if (placement.side === 'bottom') return { x: run, y: screen.height - MASCOT_SIZE + hidden };
+  if (placement.side === 'bottom') return { x: run, y: screen.height - MASCOT_SIZE * BOTTOM_VISIBLE_SHARE };
   return { x: placement.side === 'right' ? screen.width - MASCOT_SIZE + hidden : -hidden, y: run };
 }
 

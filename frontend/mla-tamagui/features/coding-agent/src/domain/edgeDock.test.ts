@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dockBand, edgePose, HEADER_CLEARANCE, MASCOT_SIZE, mascotLabel, nearestEdge, placementAt, placementOf, restPoint, VISIBLE_SHARE } from './edgeDock';
+import { BOTTOM_VISIBLE_SHARE, dockBand, edgePose, HEADER_CLEARANCE, MASCOT_SIZE, mascotLabel, nearestEdge, placementAt, placementOf, restPoint, VISIBLE_SHARE } from './edgeDock';
 
 describe('The edge dock geometry', () => {
   const band = dockBand(852, 59, 34);
@@ -21,11 +21,11 @@ describe('The edge dock geometry', () => {
     expect(placementAt('right', 300, 0, screen, band).at).toBe(0);
   });
 
-  it('Given every edge, when docked, then the same share of the mascot shows on screen', () => {
+  it('Given every edge, when docked, then the sides show the same share of the mascot and the bottom shows the face above the edge', () => {
     const shown = MASCOT_SIZE * VISIBLE_SHARE;
     expect(screen.width - restPoint({ side: 'right', at: 0.5 }, screen, band).x).toBeCloseTo(shown);
     expect(restPoint({ side: 'left', at: 0.5 }, screen, band).x + MASCOT_SIZE).toBeCloseTo(shown);
-    expect(screen.height - restPoint({ side: 'bottom', at: 0.5 }, screen, band).y).toBeCloseTo(shown);
+    expect(screen.height - restPoint({ side: 'bottom', at: 0.5 }, screen, band).y).toBeCloseTo(MASCOT_SIZE * BOTTOM_VISIBLE_SHARE);
   });
 
   it('Given a release point, when the nearer edge is picked, then the halves go to their sides and a point close to the bottom goes to the bottom', () => {
