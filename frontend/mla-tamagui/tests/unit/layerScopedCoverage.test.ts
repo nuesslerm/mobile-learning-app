@@ -48,4 +48,5 @@ it('covers every unit test in each layer-scoped feature exactly once', async () 
     expect(full.length, `${feature} must have unit tests`).toBeGreaterThan(0);
     expect(scoped.sort(), feature).toEqual(full.sort());
   }
-}, 20_000);
+  // A `vitest list` process per target, feature after feature: about 12 s alone, past 20 s beside the pre-commit hook's other jobs.
+}, 90_000);

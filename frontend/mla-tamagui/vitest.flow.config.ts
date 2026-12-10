@@ -15,6 +15,7 @@ export default flowTestConfig({
     test: {
       // Also the in-app features' own flow tests; the package features run theirs from their own config.
       include: ['features/*/**/*.flow.test.{ts,tsx}'],
+      setupFiles: ['./tests/flow/mascotRenderer.setup.ts'],
       exclude: [
         ...configDefaults.exclude,
         ...featurePackages().map((dir) => `${dir}/**`),
