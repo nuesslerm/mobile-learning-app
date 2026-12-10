@@ -173,12 +173,7 @@ fn given_a_launched_browser_when_its_page_is_attached_and_driven_then_each_comma
     page.add_binding("reportLoad").unwrap();
     page.add_init_script("window.reportLoad('x')").unwrap();
     browser.emit(json!({ "method": "Runtime.bindingCalled", "params": { "name": "reportLoad", "payload": "{\"title\":\"bound\"}", "executionContextId": 1 }, "sessionId": "S1" }));
-    let mut calls = Vec::new();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while calls.is_empty() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-        calls.extend(page.take_binding_calls());
-    }
+    let calls = waits::wait_until("the binding call", Duration::from_secs(5), || Some(page.take_binding_calls()).filter(|c| !c.is_empty())).unwrap_or_default();
     // Then both reach the page and the call arrives once
     assert_eq!(page_calls(&browser, "Runtime.addBinding"), [json!({ "name": "reportLoad" })]);
     assert_eq!(page_calls(&browser, "Page.addScriptToEvaluateOnNewDocument"), [json!({ "source": "window.reportLoad('x')" })]);
@@ -274,7 +269,7 @@ fn given_a_browser_that_never_answers_the_first_capture_when_the_page_is_recorde
 
     // When the page is recorded past the time a capture is given up
     let recording = page.start_recording(dir.0.join("run.mp4"), 390, 844).unwrap();
-    std::thread::sleep(Duration::from_secs(6));
+    let _ = waits::wait_until("a dozen captures past the unanswered one", Duration::from_secs(30), || (browser.calls_to("Page.captureScreenshot").len() > 12).then_some(()));
     let asked = Instant::now();
     let size = page.stop_recording(recording);
 
@@ -310,8 +305,8 @@ fn given_captures_that_take_300_ms_when_an_input_is_logged_then_it_returns_at_on
     let log = dir.0.join("run.inputs.jsonl");
     recording.log_inputs_to(log.clone()).unwrap();
 
-    // When the page changes while a capture is under way, and an input is logged at that moment
-    std::thread::sleep(Duration::from_millis(400));
+    // When the page changes while a capture is under way (the second, asked for and taking its 300 ms), and an input is logged at that moment
+    let _ = waits::wait_until("the second capture is under way", Duration::from_secs(5), || (browser.calls_to("Page.captureScreenshot").len() >= 2).then_some(()));
     let at = recording.elapsed_ms();
     changed.store(true, Ordering::SeqCst);
     let asked = Instant::now();
@@ -354,9 +349,7 @@ fn given_a_recording_whose_captures_stall_when_an_input_is_logged_then_stopping_
     recording.log_inputs_to(log.clone()).unwrap();
 
     // When an input is logged once no frame comes any more, and the recording is stopped
-    while answered.load(Ordering::SeqCst) < 4 {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    waits::wait_until("four answered captures", Duration::from_secs(10), || (answered.load(Ordering::SeqCst) >= 4).then_some(())).unwrap_or_else(|m| panic!("{m}"));
     let at = recording.elapsed_ms();
     let asked = Instant::now();
     recording.log_input(asked, json!({ "t": null, "kind": "press" }));
@@ -511,11 +504,7 @@ fn given_a_device_frame_page_with_nested_frames_when_frames_are_listed_searched_
 
 /// Waits until an event sent after the ones under test has been read, so they have been read too.
 fn wait_for_binding(page: &mut Attached) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while page.take_binding_calls().is_empty() {
-        assert!(Instant::now() < deadline, "the browser's events never arrived");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    waits::wait_until("the browser's events arrived", Duration::from_secs(5), || (!page.take_binding_calls().is_empty()).then_some(())).unwrap_or_else(|m| panic!("{m}"));
 }
 
 #[test]
@@ -599,14 +588,7 @@ fn given_a_paused_upload_whose_body_holds_lone_surrogate_escapes_when_a_stub_mat
     assert_eq!(answer.params["responseCode"], 200);
     assert_eq!(STANDARD.decode(answer.params["body"].as_str().unwrap()).unwrap(), br#"{"transcript":"hi"}"#);
     // (the hit is recorded just after the answer is sent)
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let hits = loop {
-        let hits = page.network_stub_hits(false);
-        if !hits.is_empty() || Instant::now() > deadline {
-            break hits;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    };
+    let hits = waits::wait_until("the stub hit is recorded", Duration::from_secs(5), || Some(page.network_stub_hits(false)).filter(|h| !h.is_empty())).unwrap_or_else(|_| page.network_stub_hits(false));
     assert_eq!(hits.len(), 1, "{hits:?}");
     assert_eq!(hits[0]["url"], "http://127.0.0.1:8787/api/voice-transcribe");
 }
@@ -639,12 +621,7 @@ fn given_devtools_endpoints_when_the_raw_client_connects_and_calls_then_results_
     let product = cdp.call("Browser.getVersion", json!({})).unwrap();
     let unknown = cdp.call_on("Nope.nothing", json!({}), Some("S9")).unwrap_err();
     browser.emit(json!({ "method": "Page.loadEventFired", "params": { "timestamp": 1.5 } }));
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let mut events = Vec::new();
-    while events.is_empty() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-        events.extend(cdp.take_events());
-    }
+    let events = waits::wait_until("the load event is queued", Duration::from_secs(5), || Some(cdp.take_events()).filter(|e| !e.is_empty())).unwrap_or_default();
     // Then the result and the browser's error come back, the call carried its session, and the event was queued
     assert_eq!(product["product"], "HeadlessChrome/141.0.7390.37");
     assert_eq!(unknown, "Nope.nothing failed: 'Nope.nothing' wasn't found");
