@@ -352,16 +352,8 @@ impl Attached {
     }
 
     fn wait_for_new_document(&mut self, what: &str) -> Result<(), String> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
-            if self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)) {
-                return Ok(());
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(format!("page.{what}: the page did not finish loading within 30 s"));
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        waits::wait_until("the new document loaded", Duration::from_secs(30), || self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)).then_some(()))
+            .map_err(|_| format!("page.{what}: the page did not finish loading within 30 s"))
     }
 
     /// One raw pointer event (`Input.dispatchMouseEvent` params), for callers that track the pointer themselves.
@@ -404,18 +396,13 @@ impl Attached {
         if reply["loaderId"].as_str().is_none_or(str::is_empty) {
             return Ok(());
         }
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
-            if self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)) {
-                return Ok(());
-            }
-            if std::time::Instant::now() >= deadline {
-                // what the page was doing when the wait ended: still the old document (the navigation never committed) or a new one that never loaded
-                let state = self.eval_page("JSON.stringify({ href: location.href, readyState: document.readyState, leaving: !!window.__wfLeaving })").ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| "the page did not answer".to_string());
-                return Err(format!("page.goto: {url} did not finish loading within 30 s (page state: {state})"));
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        let loaded = waits::wait_until("the new document loaded", Duration::from_secs(30), || self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)).then_some(()));
+        if loaded.is_err() {
+            // what the page was doing when the wait ended: still the old document (the navigation never committed) or a new one that never loaded
+            let state = self.eval_page("JSON.stringify({ href: location.href, readyState: document.readyState, leaving: !!window.__wfLeaving })").ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| "the page did not answer".to_string());
+            return Err(format!("page.goto: {url} did not finish loading within 30 s (page state: {state})"));
         }
+        Ok(())
     }
 
     /// Makes `eval` run in `frame` (or back in the main frame with `None`).
@@ -463,18 +450,25 @@ impl Attached {
             params["clip"] = json!({ "x": 0, "y": 0, "width": size["width"], "height": size["height"], "scale": 1 });
         }
         // a capture that comes back tiled (the gap in tiled.rs) is taken again, a little later, up to five times
-        let mut png = Vec::new();
-        for attempt in 0..5 {
-            if attempt > 0 {
-                std::thread::sleep(Duration::from_millis(150));
+        let mut failed = None;
+        let policy = waits::Backoff { first: Duration::from_millis(150), longest: Duration::from_millis(150), attempts: 5 };
+        let taken = waits::retry("an untiled capture", policy, || {
+            let png = self.page_call("Page.captureScreenshot", params.clone()).and_then(|reply| {
+                crate::BASE64.decode(reply["data"].as_str().ok_or("Page.captureScreenshot returned no data")?).map_err(|e| e.to_string())
+            });
+            match png {
+                Err(e) => {
+                    failed = Some(e);
+                    Ok(Vec::new())
+                }
+                Ok(png) if crate::infrastructure::tiled::png_is_tiled(&png) => Err(png),
+                Ok(png) => Ok(png),
             }
-            let reply = self.page_call("Page.captureScreenshot", params.clone())?;
-            png = crate::BASE64.decode(reply["data"].as_str().ok_or("Page.captureScreenshot returned no data")?).map_err(|e| e.to_string())?;
-            if !crate::infrastructure::tiled::png_is_tiled(&png) {
-                break;
-            }
+        });
+        if let Some(e) = failed {
+            return Err(e);
         }
-        Ok(png)
+        Ok(taken.unwrap_or_else(|tiled| tiled.last))
     }
 
     /// The viewport as a JPEG: what a remote viewer polls, far smaller than a PNG of the same pixels.
@@ -1013,11 +1007,10 @@ impl Attached {
         if self.armed_files.is_none() {
             return;
         }
-        let deadline = std::time::Instant::now() + Duration::from_millis(ms);
-        while std::time::Instant::now() < deadline && self.armed_files.is_some() {
+        let _ = waits::wait_until("the file chooser was answered", Duration::from_millis(ms), || {
             self.track_contexts();
-            std::thread::sleep(Duration::from_millis(10));
-        }
+            self.armed_files.is_none().then_some(())
+        });
     }
 
     /// Arms `paths` for the next file chooser, answers one that is already open, or clears the arming. Returns what is
@@ -1073,15 +1066,17 @@ impl Attached {
     /// The frame named `name`, waiting up to `timeout` for it to appear (the harness names its app frame
     /// `device-frame-app`).
     pub fn find_frame_named(&mut self, name: &str, timeout: Duration) -> Result<Option<Frame>, String> {
-        let deadline = std::time::Instant::now() + timeout;
-        loop {
-            if let Some(f) = self.frames()?.into_iter().find(|f| f.name == name) {
-                return Ok(Some(f));
+        let mut failed = None;
+        let found = waits::wait_until(&format!("the frame {name}"), timeout, || match self.frames() {
+            Ok(frames) => frames.into_iter().find(|f| f.name == name).map(Some),
+            Err(e) => {
+                failed = Some(e);
+                Some(None)
             }
-            if std::time::Instant::now() >= deadline {
-                return Ok(None);
-            }
-            std::thread::sleep(Duration::from_millis(50));
+        });
+        match failed {
+            Some(e) => Err(e),
+            None => Ok(found.ok().flatten()),
         }
     }
 

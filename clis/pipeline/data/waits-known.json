@@ -499,26 +499,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#9",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#10",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#11",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#12",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#13",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/cdp/src/infrastructure/record.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },

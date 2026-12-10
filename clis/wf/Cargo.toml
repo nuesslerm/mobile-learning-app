@@ -33,7 +33,7 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 agent-config-sync = { path = "../agent-config-sync" }
 cli-http = { path = "../http" }
 telemetry = { version = "0.1", registry = "mla", features = ["cli"] }
-waits = { version = "0.1", registry = "mla" }
+waits = { version = "0.2", registry = "mla" }
 tempfile = "3"
 
 [dev-dependencies]
