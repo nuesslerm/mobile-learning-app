@@ -211,19 +211,27 @@ pub fn run_wf(args: &[&str], opts: &RunOpts) -> RunResult {
         let _ = stdin.write_all(input.as_bytes());
     }
     let (stdout, stderr) = (drain(child.stdout.take().expect("piped")), drain(child.stderr.take().expect("piped")));
-    let deadline = Instant::now() + opts.timeout.unwrap_or(Duration::from_secs(15));
+    let timeout = opts.timeout.unwrap_or(Duration::from_secs(15));
+    let deadline = Instant::now() + timeout;
+    let mut killed = false;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
             Ok(None) if Instant::now() >= deadline => {
                 let _ = child.kill();
+                killed = true;
                 break child.wait().ok();
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(2)),
             Err(_) => break None,
         }
     };
-    RunResult { stdout: stdout.join().unwrap_or_default(), stderr: stderr.join().unwrap_or_default(), exit_code: status.and_then(|s| s.code()).unwrap_or(1) }
+    let mut stderr = stderr.join().unwrap_or_default();
+    // a killed run reads as exit 1; say why, or it looks like a silent failure of wf itself
+    if killed {
+        stderr.push_str(&format!("\nwf-testkit: killed after the run's {timeout:?} timeout\n"));
+    }
+    RunResult { stdout: stdout.join().unwrap_or_default(), stderr, exit_code: status.and_then(|s| s.code()).unwrap_or(1) }
 }
 
 /// A `wf` started and left running: its output (both streams) accumulates, and the test signals or waits for it.
