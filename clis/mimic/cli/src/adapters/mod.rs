@@ -28,3 +28,5 @@ pub use proxy::{Event as ProxyEvent, Failure as ProxyFailure, Proxy};
 pub use script_driver::open_driver;
 pub use stdio::{serve, StdioDriver, StdioSpec};
 pub use tap::{Carry, Tap};
+
+pub(crate) mod status;

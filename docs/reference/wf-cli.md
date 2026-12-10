@@ -5036,6 +5036,7 @@ Commands:
   electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
   electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
+  status [--state-dir <dir>]     Show running jobs, listeners, connections, recent traffic, and saved gateways
   setup [--service <name>]        Install both macOS proxy helpers with one administrator authorization
   proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
@@ -5048,6 +5049,30 @@ Commands:
 ```
 
 </details>
+
+### `wf mimic status`
+
+```text
+Usage: wf mimic status [--state-dir <dir>]
+
+Report live Mimic jobs, their process owner, listen addresses, open TCP sockets,
+and last event on their readable activity traces. A listening proxy is ready
+to accept traffic; a connected proxy has an open TCP socket. Trace activity
+is independent and may be absent, even while a proxy is running.
+
+Include saved phone gateways even when stopped, and effective macOS system
+proxy settings when available. This reads the Mac or Linux host only; it does
+not inspect a phone's Wi-Fi settings or change any routes. Install lsof to
+include socket evidence.
+
+Options:
+  --state-dir <dir>  look here for saved gateways (default: wf-mimic under XDG_STATE_HOME or ~/.local/state)
+
+Output (schema mimic-status/1):
+  {schema, ok, checkedAtMs, jobs, savedGateways, macSystemProxy, warnings, next}
+Exit 0 report read, including when no jobs are running. Exit 2 if the OS process
+table cannot be read.
+```
 
 ### `wf mimic record`
 

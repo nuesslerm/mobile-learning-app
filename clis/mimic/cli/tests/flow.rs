@@ -69,3 +69,6 @@ mod tap;
 mod verify;
 #[path = "flow/scan_release.rs"]
 mod scan_release;
+
+#[path = "flow/status.rs"]
+mod status;

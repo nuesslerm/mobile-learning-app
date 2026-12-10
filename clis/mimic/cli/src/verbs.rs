@@ -56,6 +56,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
+const STATUS: Spec = Spec { values: &["state-dir"], positional: Positional::None, ..Spec::NONE };
 const RECORD: Spec = Spec { values: &["target", "seed", "recorded-on", "source", "stand-in", "chunk", "batch", "write-chunk", "stability", "max-minutes"], flags: &["keep-raw", "allow-nondeterministic", "resume", "fresh"], positional: Positional::Exactly(1), ..Spec::NONE };
 const REPLAY: Spec = Spec { values: &["target", "candidate", "only", "rows", "gaps", "allowlist", "suite", "addr", "workspace", "mint", "cli-dir", "work-root", "root"], positional: Positional::Exactly(1), ..Spec::NONE };
 const DIFF: Spec = Spec { values: &["allowlist"], positional: Positional::Exactly(2), ..Spec::NONE };
@@ -124,6 +125,12 @@ pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
         "setup" => setup(rest, true),
+        "status" => {
+            let parsed = parse_spec(rest, &STATUS)?;
+            let report = crate::adapters::status::report(parsed.val("state-dir"))
+                .map(|value| (value, 0)).map_err(|error| fail(error, "wf mimic status --help"));
+            finish("mimic-status/1", report)
+        }
         "coverage" => coverage_verb::coverage(rest),
         "scan-release" => release_scan::run(rest),
         "track" => coverage_verb::track(rest),
