@@ -23,7 +23,7 @@ describe('deriveDockStatus', () => {
       thread({ title: 'Run', session: { status: 'running' } }),
       thread({ title: 'Broke', session: { status: 'error' } }),
     ]);
-    expect(status).toEqual({ kind: 'needs-you', title: 'Broke' });
+    expect(status).toEqual({ kind: 'needs-you', title: 'Broke', failed: true });
   });
 
   it('Given an archived running thread, when deriving, then it is ignored', () => {
@@ -39,7 +39,7 @@ describe('withChatActivity', () => {
   });
 
   it('Given a run that needs you, when a chat is mid-turn, then the pill keeps asking for you', () => {
-    expect(withChatActivity({ kind: 'needs-you', title: 'Fix' }, [chat('New thread')])).toEqual({ kind: 'needs-you', title: 'Fix' });
+    expect(withChatActivity({ kind: 'needs-you', title: 'Fix', failed: true }, [chat('New thread')])).toEqual({ kind: 'needs-you', title: 'Fix', failed: true });
   });
 
   it('Given a working run and a chat mid-turn, when counted in, then the count adds up', () => {
@@ -47,6 +47,6 @@ describe('withChatActivity', () => {
   });
 
   it('Given a working run and a desktop chat that waits on an approval, when counted in, then the pill asks for you with that chat', () => {
-    expect(withChatActivity({ kind: 'working', count: 1, title: 'A' }, [chat('B'), chat('Deploy', true)])).toEqual({ kind: 'needs-you', title: 'Deploy' });
+    expect(withChatActivity({ kind: 'working', count: 1, title: 'A' }, [chat('B'), chat('Deploy', true)])).toEqual({ kind: 'needs-you', title: 'Deploy', failed: false });
   });
 });

@@ -31,6 +31,7 @@ import {
 } from '../../domain/edgeDock';
 import { dockPlacement, useDockPlacement } from '../../state/dockPlacement';
 import { pillShift } from '../../state/pillShift';
+import { useDockPose } from '../../state/useDockPose';
 
 const TILT = 14;
 const PAD = MASCOT_SIZE / 2;
@@ -50,13 +51,6 @@ function waveOnce() {
     withTiming(-1, { duration: 200 }),
     withTiming(0, { duration: 160 }),
   );
-}
-
-function poseFor(status: DockStatus, lifted: boolean): MascotPose {
-  if (lifted) return 'dangling';
-  if (status.kind === 'needs-you') return 'needs-you';
-  if (status.kind === 'working') return 'working';
-  return 'docked';
 }
 
 /**
@@ -80,6 +74,9 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
   const handX = ((side === 'right' ? hand.x : 100 - hand.x) * MASCOT_SIZE) / 100;
   const handY = (hand.y * MASCOT_SIZE) / 100;
   const kind = status.kind;
+  const dockPose = useDockPose(status);
+  const pose: MascotPose = lifted ? 'dangling' : dockPose;
+  const asleep = pose === 'sleepy';
 
   const x = useSharedValue(restX);
   const y = useSharedValue(restY);
@@ -105,8 +102,8 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
   );
 
   const wave = useDerivedValue<number>(
-    () => (reduceMotion ? 0 : withSequence(waveOnce(), withRepeat(withDelay(IDLE_WAVE_EVERY_MS, waveOnce()), -1))),
-    [reduceMotion, kind],
+    () => (reduceMotion || asleep ? 0 : withSequence(waveOnce(), withRepeat(withDelay(IDLE_WAVE_EVERY_MS, waveOnce()), -1))),
+    [reduceMotion, kind, asleep],
   );
   const blink = useDerivedValue<number>(
     () => (reduceMotion ? 1 : withRepeat(withSequence(withDelay(3200, withTiming(0.1, { duration: 70 })), withTiming(1, { duration: 110 })), -1)),
@@ -202,10 +199,11 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
         style={[styles.box, boxStyle]}
       >
         <View pointerEvents="none" style={styles.canvas} testID={`AgentMascot-edge-${side}`}>
+          <View testID={`AgentMascot-pose-${pose}`}>
           <MascotFigure
             mascot={mascot}
             look={look}
-            pose={poseFor(status, lifted)}
+            pose={pose}
             status={kind}
             size={MASCOT_SIZE}
             pad={PAD}
@@ -213,6 +211,7 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
             motion={motion}
             testID={`AgentMascot-${mascot}`}
           />
+          </View>
         </View>
       </Animated.View>
     </GestureDetector>

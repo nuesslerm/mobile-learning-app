@@ -9,6 +9,7 @@ import { agentDock } from '../../state/agentDock';
 import { DOCK_PLACEMENT_KEY, dockPlacement } from '../../state/dockPlacement';
 import { reportChatActivity } from '../../state/dockActivity';
 import { useThreadShellStore } from '../../state/threadShellStore';
+import { setDockPoseTiming } from '../../state/useDockPose';
 import { SkinHarness } from '../../testing/SkinHarness';
 import { createFixturePorts } from '../../testing/fixturePorts';
 import { CodingAgentContainer } from '../../di/CodingAgentContainer';
@@ -53,6 +54,7 @@ afterEach(() =>
     resetMascotChoice();
     reportChatActivity('chat-1', null);
     useThreadShellStore.setState({ threads: [] });
+    setDockPoseTiming();
   })
 );
 
@@ -66,6 +68,8 @@ const dragMascot = (to: { x: number; y: number }) => {
   fireEvent.pointerUp(mascot(), { clientX: to.x, clientY: to.y, pointerId: 1 });
 };
 
+const pose = () => screen.queryByTestId(/^AgentMascot-pose-/)?.getAttribute('data-testid')?.replace('AgentMascot-pose-', '');
+const running = { title: 'Fix login', latestTurn: { state: 'running' }, session: { status: 'running' } };
 const setThreads = (threads: unknown[]) => act(() => useThreadShellStore.setState({ threads: threads as never }));
 
 describe('The agent dock', () => {
@@ -139,6 +143,39 @@ describe('The agent dock', () => {
     act(() => reportChatActivity('chat-1', { title: 'New thread', needsYou: false }));
     await waitFor(() => expect(label()).toBe('Open the agent. Working on New thread'));
     expect(screen.getByTestId('AgentGlow')).toBeTruthy();
+  });
+
+  it('Given a running thread, when the dock shows, then the mascot is thinking', async () => {
+    await render();
+    setThreads([running]);
+    await waitFor(() => expect(pose()).toBe('thinking'));
+  });
+
+  it('Given a running thread, when it fails, then the mascot says oops; a stopped one asks for you', async () => {
+    await render();
+    setThreads([running]);
+    setThreads([{ title: 'Broke', latestTurn: { state: 'error' }, session: { status: 'error' } }]);
+    await waitFor(() => expect(pose()).toBe('oops'));
+    setThreads([{ title: 'Paused', latestTurn: null, session: { status: 'interrupted' } }]);
+    await waitFor(() => expect(pose()).toBe('needs-you'));
+  });
+
+  it('Given a running thread, when it finishes, then the mascot celebrates and then rests', async () => {
+    setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 60_000 });
+    await render();
+    setThreads([running]);
+    setThreads([{ ...running, latestTurn: { state: 'completed' }, session: { status: 'ready' } }]);
+    expect(pose()).toBe('celebrating');
+    await waitFor(() => expect(pose()).toBe('docked'));
+  });
+
+  it('Given an idle dock, when nothing runs for a long while, then the mascot falls asleep and a new run wakes it', async () => {
+    setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 300 });
+    await render();
+    expect(pose()).toBe('docked');
+    await waitFor(() => expect(pose()).toBe('sleepy'));
+    setThreads([running]);
+    expect(pose()).toBe('thinking');
   });
 
   it('Given the open layer, when the dock shows, then the mascot offers to close it', async () => {
