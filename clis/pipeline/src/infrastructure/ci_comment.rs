@@ -1400,6 +1400,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "cache-misses" => return crate::infrastructure::ci_cache_misses::run(rest),
         "prune" => return crate::infrastructure::ci_prune::run(rest),
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),
+        "cargo-timings" => return crate::infrastructure::ci_cargo_timings::run(rest),
         "db" => return crate::infrastructure::ci_db_verb::run(rest),
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),

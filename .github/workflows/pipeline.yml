@@ -94,6 +94,9 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && fromJSON(inputs.deploy_runner) || fromJSON(inputs.runner) }}
     # a cold cache builds wf here (up to an hour)
     timeout-minutes: 70
+    env:
+      # the build's crate units name the job as the report sees it
+      WF_CI_JOB_NAME: wf-build${{ matrix.arch == 'arm64' && ' (arm64)' || '' }}
     strategy:
       fail-fast: false
       matrix:

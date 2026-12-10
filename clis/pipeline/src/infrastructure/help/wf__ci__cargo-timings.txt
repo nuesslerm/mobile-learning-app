@@ -1,0 +1,17 @@
+Usage: wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
+
+The crates a `cargo build --timings` compiled, as one CI_UNIT span each in the
+job-local database, so the report breaks a long build step down by crate.
+Every target of a crate (lib, build script, its run) is one span, from its
+first start to its last end; a crate shorter than --min-s seconds is left out.
+
+<cargo-timing.html> is cargo's page under <target-dir>/cargo-timings/.
+--started-ms is the epoch milliseconds the build began (`date +%s%3N` just
+before cargo). The row's job is WF_CI_JOB_NAME (else GITHUB_JOB), its stage
+--stage (default wf-build). Without GITHUB_RUN_ID nothing is recorded.
+
+Output: one JSON line {ok, stage, job, crates, recorded, slowest: [{crate, s}]};
+exit 1 with {ok:false, error, next} when the page cannot be read.
+
+Example:
+  wf ci cargo-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"

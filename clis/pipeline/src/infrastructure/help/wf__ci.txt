@@ -37,6 +37,9 @@ Commands:
   cache-misses [options]
                        Why each task of this run ran instead of replaying, and
                        the replay rate per stage.
+  cargo-timings <cargo-timing.html> --started-ms <ms>
+                       The crates a cargo build compiled, one CI unit each, so
+                       the report breaks the build step down.
   compiler-output <export-dir|bundle.js>
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.

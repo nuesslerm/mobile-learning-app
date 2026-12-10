@@ -59,7 +59,8 @@ runs:
           # the clis/ tree, not the commit, so a commit that leaves clis/ alone neither rebuilds nor reinstalls
           export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
           packages=(); for bin in $bins; do packages+=(-p "$bin"); done
-          (cd clis && cargo build --profile deploy "${packages[@]}" --target "$target")
+          started_ms=$(date +%s%3N)
+          (cd clis && cargo build --profile deploy --timings "${packages[@]}" --target "$target")
           mkdir -p "$root" && tmp=$(mktemp -d "$root/.new-XXXXXX")
           for bin in $bins; do cp "$CARGO_TARGET_DIR/$target/deploy/$bin" "$tmp/$bin" && chmod 755 "$tmp/$bin"; done
           chmod 755 "$tmp"
@@ -67,6 +68,9 @@ runs:
           rm -rf "$dir"
           mv -T "$tmp" "$dir" 2>/dev/null || rm -rf "$tmp"
         fi
+        # the crates this build compiled, one CI unit each, so the report breaks the step down (U5e); best effort
+        page="$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html"
+        if [ -n "${started_ms:-}" ] && [ -f "$page" ]; then "$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms" || true; fi
         echo "$dir" >> "$GITHUB_PATH"
         echo "wf $tree at $dir"
     - if: ${{ steps.bins.outputs.cache-hit != 'true' }}

@@ -6,6 +6,7 @@ pub mod ci_cost;
 pub mod ci_cache_misses;
 pub mod ci_comment;
 mod ci_frame_history;
+pub mod ci_cargo_timings;
 pub mod ci_compiler;
 pub mod ci_concurrency;
 pub mod ci_db_verb;

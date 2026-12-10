@@ -113,3 +113,23 @@ fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() 
     let elsewhere = wf(&[("WF_CI_DB", "off")]);
     assert_eq!(last_json(&elsewhere)["progress"]["running_units"], json!([]), "{}", elsewhere.stdout);
 }
+
+#[test]
+fn a_cargo_timing_page_becomes_one_unit_per_crate_under_the_build_job() {
+    // Given cargo's timing page of a build that began at 1 000 000 ms, with a crate of 30 s and one of a tenth of a second, and a job-local database
+    let w = Workspace::new("wf-flow-cargo-timings-");
+    let dir = tempfile::tempdir().unwrap();
+    let local = dir.path().join("rows.sqlite");
+    let page = dir.path().join("cargo-timing.html");
+    std::fs::write(&page, "<script>const UNIT_DATA = [{\"name\":\"pipeline\",\"start\":2.0,\"duration\":30.0},{\"name\":\"tiny\",\"start\":0.0,\"duration\":0.1}];</script>").unwrap();
+    let env = vec![("WF_CI_DB", local.display().to_string()), ("GITHUB_RUN_ID", "778".to_string()), ("WF_CI_JOB_NAME", "wf-build (arm64)".to_string())];
+
+    // When the page is recorded
+    let r = w.wf(&["ci", "cargo-timings", &page.display().to_string(), "--started-ms", "1000000"], &env);
+
+    // Then the 30 s crate is one span of the build job and stage at its place in time, and the tiny crate is left out
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert_eq!(last_json(&r)["slowest"], json!([{"crate": "pipeline", "s": 30.0}]));
+    let units = rows(&local, "SELECT RUN_ID, JOB, STAGE, UNIT, STARTED_MS, ENDED_MS, MS, OUTCOME FROM CI_UNIT");
+    assert_eq!(units, vec![json!({"run_id": "778", "job": "wf-build (arm64)", "stage": "wf-build", "unit": "crate-pipeline", "started_ms": 1002000, "ended_ms": 1032000, "ms": 30000, "outcome": "ran"})]);
+}
