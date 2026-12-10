@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 
 import type { MascotStripProps } from '../../mascot/MascotCanvas';
-import { MASCOT_POSES, type MascotPose } from '../../mascot/rig';
+import { MASCOT_POSES, MASCOT_STYLES, type MascotPose, type MascotStyle } from '../../mascot/rig';
 import { MASCOTS } from '../../mascot/rigs';
 import { useSkin } from '../../SkinContext';
 import { ShowcaseCompare } from '../showcaseEnv';
@@ -41,6 +41,8 @@ const POSE_LABELS: Record<MascotPose, string> = {
   oops: 'Oops',
 };
 
+const STYLE_LABELS: Record<MascotStyle, string> = { vector: 'Vector', rendered: 'Rendered' };
+
 /** The poses in rows that fit a phone: five a row in the lineup, three a row at the large size. */
 const rows = (size: number) => Array.from({ length: Math.ceil(MASCOT_POSES.length / size) }, (_, i) => MASCOT_POSES.slice(i * size, i * size + size));
 
@@ -77,16 +79,21 @@ function MascotPosesItem({ id }: { id: string }) {
       preview={
         <skin.Stack gap="sm">
           <skin.Text variant="muted">{rig.blurb}</skin.Text>
-          {rows(3).map((row) => (
-            <skin.Stack key={row[0]} gap="xs">
-              <MascotStrip mascot={id} poses={row} size={96} gap={12} testID={`ShowcaseMascot-${id}-${row[0]}`} />
-              <skin.Row gap="sm">
-                {row.map((pose) => (
-                  <View key={pose} style={{ width: 96, alignItems: 'center' }}>
-                    <skin.Text variant="small">{POSE_LABELS[pose]}</skin.Text>
-                  </View>
-                ))}
-              </skin.Row>
+          {MASCOT_STYLES.map((look) => (
+            <skin.Stack key={look} gap="xs">
+              <skin.Text variant="strong">{STYLE_LABELS[look]}</skin.Text>
+              {rows(3).map((row) => (
+                <skin.Stack key={row[0]} gap="xs">
+                  <MascotStrip mascot={id} poses={row} look={look} size={96} gap={12} testID={`ShowcaseMascot-${id}-${look}-${row[0]}`} />
+                  <skin.Row gap="sm">
+                    {row.map((pose) => (
+                      <View key={pose} style={{ width: 96, alignItems: 'center' }}>
+                        <skin.Text variant="small">{POSE_LABELS[pose]}</skin.Text>
+                      </View>
+                    ))}
+                  </skin.Row>
+                </skin.Stack>
+              ))}
             </skin.Stack>
           ))}
         </skin.Stack>

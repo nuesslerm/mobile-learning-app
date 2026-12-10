@@ -105,12 +105,23 @@ describe(`Design system showcase (${flowSkin})`, () => {
     expect(screen.getByText('Sprout')).toBeTruthy();
   });
 
-  it('given a link to one mascot, when the route renders, then its ten poses are labelled', async () => {
+  it('given a link to one mascot, when the route renders, then its ten poses are labelled in each of the two sets', async () => {
     await app.render('/showcase', { search: { item: 'mascot-bolt' } });
 
     for (const label of ['Docked', 'Waving', 'Dangling', 'Needs you', 'Working', 'Idle', 'Celebrating', 'Thinking', 'Sleepy', 'Oops']) {
-      expect(await screen.findByText(label)).toBeTruthy();
+      expect(await screen.findAllByText(label)).toHaveLength(2);
     }
+  });
+
+  it('given a link to one mascot, when the route renders, then it draws the ten poses once in each set, Vector and Rendered', async () => {
+    await app.render('/showcase', { search: { item: 'mascot-bolt' } });
+
+    for (const look of ['vector', 'rendered']) {
+      for (const first of ['docked', 'needs-you', 'celebrating', 'oops']) {
+        expect(await screen.findByTestId(`ShowcaseMascot-bolt-${look}-${first}`)).toBeTruthy();
+      }
+    }
+    expect(screen.getByText('Rendered')).toBeTruthy();
   });
 
   it('given the navigation drawer example, when the drawer is opened and dismissed, then the example stays selected', async () => {
