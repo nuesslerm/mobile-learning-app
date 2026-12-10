@@ -1615,10 +1615,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/Autocomplete.flow.test.tsx|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/mla-tamagui/scripts/preview-tamil-glyphs.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },

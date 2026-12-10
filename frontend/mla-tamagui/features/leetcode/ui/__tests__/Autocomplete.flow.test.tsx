@@ -113,11 +113,16 @@ describe('suggestions on the problem editor', () => {
   it('given suggestions off, when ret is typed and 600 ms pass, then no list shows', async () => {
     const { editor } = await openEditor(false);
 
-    await typing(editor, '', 'ret');
-    // the editor's messages keep arriving while we wait: inside act, as every other wait of a flow test is
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-    });
+    // the page's completion delay runs on a clock the test moves (the clock still ticks on its own, so the editor's own messages flow)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      await typing(editor, '', 'ret');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(editor.completions()).toEqual([]);
   });
