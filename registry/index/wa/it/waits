@@ -1,0 +1,1 @@
+{"name":"waits","vers":"0.1.1","deps":[{"name":"tokio","req":"^1","features":["time"],"optional":true,"default_features":false,"target":null,"kind":"normal","registry":"https://github.com/rust-lang/crates.io-index","package":null}],"cksum":"08cd9d0ea5503ec176cc1061d9d1d4b31bbc1053966e2c7d88ed1b39b01996a8","features":{},"yanked":false,"features2":{"tokio":["dep:tokio"]},"v":2}
