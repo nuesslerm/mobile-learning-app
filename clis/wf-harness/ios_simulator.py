@@ -123,6 +123,8 @@ def prepare(udid):
             "com.apple.CoreSimulator.CoreSimulatorBridge-->exp", "-string", EXPO)
         quiet_dev_menu(udid)
         sim("launch", udid, EXPO)
+    else:
+        boot(udid)
     manifest = simulator_manifest(udid)
     if os.getenv("WF_IOS_XCTEST_DRIVER") == "1":
         import xcui

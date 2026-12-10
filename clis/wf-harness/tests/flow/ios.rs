@@ -156,6 +156,41 @@ fn appium_taps_an_observed_button_without_another_accessibility_tree() {
 }
 
 #[test]
+fn appium_starts_a_new_session_when_the_saved_one_lost_its_simulator() {
+    // Given a saved Appium session whose WebDriverAgent died when the simulator rebooted.
+    let sandbox = SlotSandbox::new("wf-ios-appium-rebooted-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    let temp = sandbox.file("runner-temp/.keep", "");
+    let temp = std::path::Path::new(&temp).parent().unwrap().display().to_string();
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("RUNNER_TEMP", temp.as_str())];
+    let press = ["ios", "press-key", "Ctrl+End", "--device", "rebooted-sim", "--driver", "appium"];
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"before"}}))),
+        ("POST /session/before/execute/sync", MockReply::json(200, json!({"value":true}))),
+    ]);
+    assert_eq!(sandbox.run(&press, &env).exit_code, 0);
+    service.clear();
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"after"}}))),
+        ("POST /session/before/execute/sync", MockReply::json(500, json!({"value":{"error":"unknown error",
+            "message":"Could not proxy command to the remote server. Original error: connect ECONNREFUSED 127.0.0.1:8100"}}))),
+        ("POST /session/after/execute/sync", MockReply::json(200, json!({"value":true}))),
+    ]);
+
+    // When the next command runs.
+    let run = sandbox.run(&press, &env);
+
+    // Then it starts a new session and the command goes through on it.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let calls = service.requests();
+    let urls: Vec<&str> = calls.iter().map(|call| call.url.as_str()).collect();
+    assert_eq!(urls[..2], ["/session/before/execute/sync", "/session"]);
+    assert!(urls[2..].iter().all(|url| *url == "/session/after/execute/sync"), "{urls:?}");
+}
+
+#[test]
 fn appium_sends_ios_shortcuts_as_keyboard_events() {
     // Given a focused field and a visible keyboard on a selected Appium simulator.
     let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
@@ -241,6 +276,40 @@ error("recorder never started")"#,
     assert!(report["message"].as_str().unwrap().contains("SIGTERM received"));
     assert_eq!(std::fs::read(result.join("run.mp4")).unwrap(), b"saved recording");
     assert_eq!(report["recordings"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn prepare_ios_boots_a_named_simulator_that_is_shut_down() {
+    // Given a local iPhone 17 simulator with Expo Go that is shut down, as after `--stop-automation --shutdown`.
+    let sandbox = SlotSandbox::new("wf-ios-prepare-boot-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    let app = sandbox.file(
+        "Exponent.app/Info.plist",
+        r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>58.0.7</string></dict></plist>"#,
+    );
+    let app = std::path::Path::new(&app).parent().unwrap().display().to_string();
+    sandbox.stub(
+        "xcrun",
+        &format!(
+            r#"echo "$*" >> "$(dirname "$0")/xcrun.log"
+state=Shutdown; [ -f "$(dirname "$0")/booted" ] && state=Booted
+case "$2" in
+  list) printf '{{"devices":{{"com.apple.CoreSimulator.SimRuntime.iOS-27-0":[{{"udid":"local-sim","name":"agent","state":"%s","deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17"}}]}}}}' "$state" ;;
+  boot) touch "$(dirname "$0")/booted" ;;
+  get_app_container) echo "{app}" ;;
+esac"#
+        ),
+    );
+    sandbox.stub("xcodebuild", "echo 'Xcode 27.0'");
+
+    // When the simulator is prepared by its UDID.
+    let run = sandbox.run(&["test", "prepare-ios", "--device", "local-sim"], &[("WF_USAGE", "off")]);
+
+    // Then it is booted once and its manifest is printed.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(sandbox.calls("xcrun").iter().filter(|c| c.starts_with("simctl boot ")).count(), 1);
+    assert!(run.stdout.contains(r#""udid": "local-sim""#), "{}", run.stdout);
 }
 
 #[test]

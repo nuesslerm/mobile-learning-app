@@ -105,7 +105,9 @@ class Appium:
             try:
                 return self.dispatch(command)
             except AppiumError as error:
-                if error.code != "invalid session id":
+                # A simulator reboot kills WebDriverAgent while Appium keeps the session: its commands cannot be proxied.
+                gone = error.code == "invalid session id" or "Could not proxy command to the remote server" in str(error)
+                if not gone:
                     raise
                 self.record.unlink(missing_ok=True)
                 self.connect(None)
