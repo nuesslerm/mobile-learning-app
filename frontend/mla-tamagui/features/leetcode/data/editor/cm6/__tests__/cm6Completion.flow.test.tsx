@@ -54,10 +54,18 @@ describe('the completion of the real CodeMirror page', () => {
     const { page, client } = await readyPage();
     unwrap(await client.load(''));
 
-    await typed(client, 'ret');
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    const opens: number[] = [];
+    client.on('completion', (event) => void (event.open && opens.push(event.revision)));
 
+    await typed(client, 'ret');
+    const typedAt = (await client.getText()).revision as number;
     expect(popupLabels(page)).toEqual([]);
     expect(unwrap(await client.setConfig({})).completion).toEqual({ enabled: false, entries: [] });
+    // the barrier: completion switched on, one more key opens it; an open for the keys typed while off would have come first
+    unwrap(await client.setConfig({ completion: { enabled: true, entries: [{ label: 'retry_count', type: 'variable', detail: 'int' }] } }));
+    await typed(client, 'r');
+    await waitFor(() => expect(opens.length).toBeGreaterThan(0), { timeout: 5_000 });
+
+    expect(opens.every((revision) => revision > typedAt)).toBe(true);
   });
 });

@@ -423,46 +423,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "backend/remote-chat-agent/tests/blackbox/fakeOpencode.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/blackbox/fakeOpencode.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/blackbox/fakeOpencode.ts|test-timer#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/blackbox/harness.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/blackbox/wsClient.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/blackbox/wsClient.ts|timer-promise#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/blackbox/wsClient.ts|timer-promise#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/e2e/globalSetup.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/helpers/serviceTarget.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/remote-chat-agent/tests/helpers/serviceTarget.ts|timer-promise#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "backend/reporting-service/core/src/application/sampler.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
@@ -1647,23 +1607,11 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/mla-tamagui/features/coding-agent/src/ui/__tests__/DispatchRunScreen.flow.test.tsx|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Completion.flow.test.tsx|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/support/nodePageHost.ts|test-timer#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
       "key": "frontend/mla-tamagui/features/leetcode/data/voiceEditTransport.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/leetcode/domain/editor/__tests__/editorForwarding.test.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

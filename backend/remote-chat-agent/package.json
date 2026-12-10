@@ -50,9 +50,10 @@
     }
   },
   "devDependencies": {
-    "@typescript/native": "catalog:",
+    "@lib/waits": "workspace:*",
     "@types/node": "^22.13.1",
     "@types/ws": "^8.18.1",
+    "@typescript/native": "catalog:",
     "jszip": "^3.10.1",
     "oxlint": "catalog:",
     "ws": "^8.21.3"

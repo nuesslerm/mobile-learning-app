@@ -26,6 +26,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { retry, waitUntil } from '@lib/waits';
 
 export type TargetKind = 'existing' | 'process' | 'compose';
 
@@ -123,18 +124,15 @@ export async function waitForHealth(
   baseUrl: string,
   poll: PollConfig = DEFAULT_POLL
 ): Promise<void> {
-  let last = 'no probe ran';
-  for (let i = 0; i < poll.maxAttempts; i++) {
+  await retry(`the service at ${baseUrl} answers /health`, { firstMs: poll.delayMs, longestMs: poll.delayMs, attempts: poll.maxAttempts }, async () => {
+    let res: Response;
     try {
-      const res = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(5000) });
-      if (res.ok) return;
-      last = `HTTP ${res.status}`;
+      res = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(5000) });
     } catch (error) {
-      last = describeFailure(error);
+      throw new Error(describeFailure(error));
     }
-    await new Promise((r) => setTimeout(r, poll.delayMs));
-  }
-  throw new Error(`service at ${baseUrl} did not become healthy in ${poll.maxAttempts} probes (last: ${last})`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  });
 }
 
 /** Handle returned by `startTarget`, passed back to `stopTarget`. */
@@ -215,7 +213,7 @@ export async function stopTarget(running: RunningTarget): Promise<void> {
 
   if (child && !child.killed) {
     child.kill('SIGTERM');
-    await new Promise((r) => setTimeout(r, 200));
-    if (!child.killed) child.kill('SIGKILL');
+    const exited = () => (child.exitCode !== null || child.signalCode !== null ? true : undefined);
+    await waitUntil('the service exits on SIGTERM', { deadlineMs: 5_000 }, exited).catch(() => child.kill('SIGKILL'));
   }
 }
