@@ -8,6 +8,8 @@ import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
 
 const run = promisify(execFile);
+// Each listing is bounded on its own, so a hung one names its target; the test's own timeout is only the backstop above them.
+const LIST_TIMEOUT_MS = 60_000;
 const app = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
 const vitest = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
@@ -25,6 +27,9 @@ async function filesIn(command: string | undefined): Promise<string[]> {
   const { stdout } = await run(process.execPath, [vitest, 'list', ...args.slice(2), '--filesOnly', '--json'], {
     cwd: app,
     maxBuffer: 64 * 1024 * 1024,
+    timeout: LIST_TIMEOUT_MS,
+  }).catch((error: { killed?: boolean }) => {
+    throw error.killed ? new Error(`vitest list for "${command}" did not finish in ${LIST_TIMEOUT_MS} ms and was killed`) : error;
   });
   return (JSON.parse(stdout) as { file: string }[]).map(({ file }) => file);
 }
@@ -48,5 +53,4 @@ it('covers every unit test in each layer-scoped feature exactly once', async () 
     expect(full.length, `${feature} must have unit tests`).toBeGreaterThan(0);
     expect(scoped.sort(), feature).toEqual(full.sort());
   }
-  // A `vitest list` process per target, feature after feature: about 12 s alone, past 20 s beside the pre-commit hook's other jobs.
-}, 90_000);
+}, 10 * LIST_TIMEOUT_MS);
