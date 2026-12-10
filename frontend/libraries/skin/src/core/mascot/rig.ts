@@ -1,6 +1,6 @@
 /** What the mascot is doing; the dock picks one, the showcase draws all of them. */
-export type MascotPose = 'docked' | 'waving' | 'dangling' | 'needs-you' | 'working' | 'idle';
-export const MASCOT_POSES: readonly MascotPose[] = ['docked', 'waving', 'dangling', 'needs-you', 'working', 'idle'];
+export type MascotPose = 'docked' | 'waving' | 'dangling' | 'needs-you' | 'working' | 'idle' | 'celebrating' | 'thinking' | 'sleepy' | 'oops';
+export const MASCOT_POSES: readonly MascotPose[] = ['docked', 'waving', 'dangling', 'needs-you', 'working', 'idle', 'celebrating', 'thinking', 'sleepy', 'oops'];
 
 /** How a mascot is drawn: the vector rig, or image layers rendered offline over the same pivots. */
 export type MascotStyle = 'vector' | 'rendered';
@@ -9,7 +9,7 @@ export const MASCOT_STYLES: readonly MascotStyle[] = ['vector', 'rendered'];
 /** The agent's state as the mascot shows it: a badge, a glow or a coloured bulb. */
 export type MascotStatus = 'idle' | 'working' | 'needs-you';
 
-export type MascotEyes = 'open' | 'happy' | 'wide' | 'focus';
+export type MascotEyes = 'open' | 'happy' | 'wide' | 'focus' | 'sleepy';
 export type MascotMouth = 'smile' | 'grin' | 'o' | 'flat';
 
 /** A colour, or `$status` for the rig's status-coloured part (Bolt's bulb). */
@@ -59,6 +59,10 @@ export const POSES: Record<MascotPose, MascotPoseSpec> = {
   'needs-you': { armL: 170, armR: 18, legL: 4, legR: 4, eyes: 'wide', mouth: 'smile' },
   working: { armL: 52, armR: 52, legL: 4, legR: 4, eyes: 'focus', mouth: 'flat' },
   idle: { armL: 10, armR: 10, legL: 3, legR: 3, eyes: 'open', mouth: 'smile' },
+  celebrating: { armL: 135, armR: 135, legL: 12, legR: 12, eyes: 'happy', mouth: 'grin' },
+  thinking: { armL: 6, armR: 150, legL: 3, legR: -3, eyes: 'open', mouth: 'flat' },
+  sleepy: { armL: 4, armR: 4, legL: 2, legR: 2, eyes: 'sleepy', mouth: 'flat' },
+  oops: { armL: 115, armR: 115, legL: 14, legR: -10, eyes: 'wide', mouth: 'o' },
 };
 
 /** The on-screen rotation of a limb: an outward turn is clockwise on the left side and anticlockwise on the right. */

@@ -229,6 +229,12 @@ def arc_eyes(cx, y, dx, color, up, part, emit=0.0, half=4.0):
         surface_tube(pts, 1.25, m, part)
 
 
+def lid_eyes(cx, y, dx, color, part='eyes-sleepy', emit=0.0, half=3.6):
+    m = mat(color, rough=0.3, coat=0.6, emit=emit)
+    for x in (cx - dx, cx + dx):
+        surface_tube(quad((x - half, y + 1), (x, y + 2.8), (x + half, y + 1)), 1.1, m, part)
+
+
 def bead_eyes(cx, y, dx, ink, rx=3.2, ry=4.2):
     dark = mat(ink, rough=0.12, coat=1.0)
     glint = mat('#FFFFFF', emit=4.0)
@@ -238,6 +244,7 @@ def bead_eyes(cx, y, dx, ink, rx=3.2, ry=4.2):
             decal(x + 1.1, y - 1.6, 1.2 + grow * 0.3, 1.2 + grow * 0.3, 0.6, glint, part, lift=1.6)
     arc_eyes(cx, y, dx, ink, True, 'eyes-happy')
     arc_eyes(cx, y + 1, dx, ink, False, 'eyes-focus')
+    lid_eyes(cx, y + 1, dx, ink)
 
 
 def toon_eyes(cx, y, dx, ink):
@@ -252,6 +259,7 @@ def toon_eyes(cx, y, dx, ink):
             decal(x + side * look + 1.2, y - 0.6, pupil * 0.38, pupil * 0.38, 0.4, glint, part, lift=2.0)
     arc_eyes(cx, y, dx, ink, True, 'eyes-happy')
     arc_eyes(cx, y + 1, dx, ink, False, 'eyes-focus')
+    lid_eyes(cx, y + 1, dx, ink)
 
 
 def mouths(cx, y, ink, tongue='#FF7A93', emit=0.0):
@@ -337,6 +345,7 @@ def bolt():
         ellipsoid(x, 49, 1.8, 1.8, 0.6, glow, 'eyes-wide', depth=22)
         rounded_box(x - 4.5, 48, 9, 3, 1.4, 1.2, glow, 'eyes-focus', depth=22)
         tube([W(px, py, 22) for px, py in quad((x - 4, 51), (x, 44), (x + 4, 51))], 1.3, glow, 'eyes-happy')
+        tube([W(px, py, 22) for px, py in quad((x - 3.6, 51), (x, 52.8), (x + 3.6, 51))], 1.2, glow, 'eyes-sleepy')
     tube([W(px, py, 22) for px, py in quad((45.5, 57), (50, 61.5), (54.5, 57))], 1.1, glow, 'mouth-smile')
     ellipsoid(50, 59, 4.8, 3.0, 0.6, glow, 'mouth-grin', depth=22)
     ellipsoid(50, 58.5, 2.6, 3.2, 0.6, glow, 'mouth-o', depth=22)
@@ -446,6 +455,10 @@ POSES = {
     'needs-you': dict(armL=170, armR=18, legL=4, legR=4, eyes='wide', mouth='smile'),
     'working': dict(armL=52, armR=52, legL=4, legR=4, eyes='focus', mouth='flat'),
     'idle': dict(armL=10, armR=10, legL=3, legR=3, eyes='open', mouth='smile'),
+    'celebrating': dict(armL=135, armR=135, legL=12, legR=12, eyes='happy', mouth='grin'),
+    'thinking': dict(armL=6, armR=150, legL=3, legR=-3, eyes='open', mouth='flat'),
+    'sleepy': dict(armL=4, armR=4, legL=2, legR=2, eyes='sleepy', mouth='flat'),
+    'oops': dict(armL=115, armR=115, legL=14, legR=-10, eyes='wide', mouth='o'),
 }
 
 

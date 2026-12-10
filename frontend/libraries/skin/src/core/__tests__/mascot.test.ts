@@ -39,6 +39,33 @@ describe('The mascot rigs', () => {
     expect(Math.abs(layers.find((layer) => layer.part === 'armR')!.rotate)).toBeLessThan(30);
   });
 
+  it('Given the four added poses, when listed, then celebrating, thinking, sleepy and oops follow the first six', () => {
+    expect(MASCOT_POSES).toHaveLength(10);
+    expect(MASCOT_POSES.slice(6)).toEqual(['celebrating', 'thinking', 'sleepy', 'oops']);
+  });
+
+  it('Given the celebrating pose, when composed, then both arms are raised above the shoulders', () => {
+    const layers = composeMascot(mascotRig('pip'), 'celebrating', 'idle');
+    expect(layers.find((layer) => layer.part === 'armL')!.rotate).toBeGreaterThan(110);
+    expect(layers.find((layer) => layer.part === 'armR')!.rotate).toBeLessThan(-110);
+  });
+
+  it('Given the thinking pose, when composed, then the right hand is raised beside the head, the left hangs, and the face is open-eyed and flat', () => {
+    const layers = composeMascot(mascotRig('pip'), 'thinking', 'idle');
+    expect(layers.find((layer) => layer.part === 'armR')!.rotate).toBeLessThan(-120);
+    expect(Math.abs(layers.find((layer) => layer.part === 'armL')!.rotate)).toBeLessThan(30);
+    expect(layers.find((layer) => layer.part === 'eyes')!.shapes).toEqual(mascotRig('pip').eyes.open);
+  });
+
+  it('Given every rig, when it is sleepy, then its eyes are closed lids, drawn as strokes with no fill', () => {
+    for (const rig of MASCOTS) {
+      const eyes = composeMascot(rig, 'sleepy', 'idle').find((layer) => layer.part === 'eyes')!.shapes;
+      expect(eyes.length).toBeGreaterThan(0);
+      expect(eyes).toEqual(rig.eyes.sleepy);
+      expect(eyes.every((shape) => shape.stroke !== undefined && shape.fill === undefined)).toBe(true);
+    }
+  });
+
   it('Given a status, when composed, then only needs-you and working draw a badge', () => {
     const badge = (status: 'idle' | 'working' | 'needs-you') =>
       composeMascot(mascotRig('bolt'), 'idle', status).find((layer) => layer.part === 'badge')!.shapes;

@@ -31,6 +31,10 @@ const arcs = (cx: number, y: number, dx: number, ink: string, up: boolean, half 
     { kind: 'path', d: `M${x - half} ${y + (up ? 1.5 : -1)} Q${x} ${y + (up ? -4 : 3)} ${x + half} ${y + (up ? 1.5 : -1)}`, stroke: ink, width: 2.4 },
   ]);
 
+/** Closed eyes: a shallow lid line, lower than the open eye, for the sleepy pose. */
+export const lids = (cx: number, y: number, dx: number, ink: string, half = 3.6): Shape[] =>
+  pair(cx, dx, (x) => [{ kind: 'path', d: `M${x - half} ${y + 1} Q${x} ${y + 2.8} ${x + half} ${y + 1}`, stroke: ink, width: 2.2 }]);
+
 /** Cartoon eyes: a white with an outlined edge, a pupil and a glint. */
 export function toonEyes(cx: number, y: number, dx: number, ink: string): Record<MascotEyes, Shape[]> {
   const white = (rx: number, ry: number, pupil: number, look: number): Shape[] =>
@@ -39,7 +43,7 @@ export function toonEyes(cx: number, y: number, dx: number, ink: string): Record
       { kind: 'circle', cx: x + side * look, cy: y + 0.8, r: pupil, fill: ink },
       { kind: 'circle', cx: x + side * look + 1.2, cy: y - 0.6, r: pupil * 0.38, fill: '#FFFFFF' },
     ]);
-  return { open: white(4.6, 5.4, 2.8, 0.6), wide: white(5.4, 6.2, 2, 0), happy: arcs(cx, y, dx, ink, true), focus: arcs(cx, y + 1, dx, ink, false) };
+  return { open: white(4.6, 5.4, 2.8, 0.6), wide: white(5.4, 6.2, 2, 0), happy: arcs(cx, y, dx, ink, true), focus: arcs(cx, y + 1, dx, ink, false), sleepy: lids(cx, y + 1, dx, ink) };
 }
 
 /** Solid eyes with no white: an oval with a glint, as on a plush toy. */
@@ -50,7 +54,7 @@ export function beadEyes(cx: number, y: number, dx: number, ink: string, rx = 3.
       { kind: 'circle', cx: x + 1.1, cy: y - 1.6, r: 1.3 + grow * 0.3, fill: '#FFFFFF' },
       { kind: 'circle', cx: x - 1, cy: y + 1.6, r: 0.6, fill: '#FFFFFF', opacity: 0.8 },
     ]);
-  return { open: bead(0), wide: bead(1.2), happy: arcs(cx, y, dx, ink, true), focus: arcs(cx, y + 1, dx, ink, false) };
+  return { open: bead(0), wide: bead(1.2), happy: arcs(cx, y, dx, ink, true), focus: arcs(cx, y + 1, dx, ink, false), sleepy: lids(cx, y + 1, dx, ink) };
 }
 
 export function mouths(cx: number, y: number, ink: string, tongue = '#FF7A93'): Record<MascotMouth, Shape[]> {

@@ -1,4 +1,4 @@
-import { beadEyes, cheeks, limb, mouths, OUTLINE, toonEyes } from './draw';
+import { beadEyes, cheeks, lids, limb, mouths, OUTLINE, toonEyes } from './draw';
 import type { MascotRig, Point } from './rig';
 
 const limbs = (
@@ -82,6 +82,7 @@ const bolt: MascotRig = {
       { kind: 'rect', x: 35.5, y: 48, w: 9, h: 3, r: 1.5, fill: '#6EF2FF' },
       { kind: 'rect', x: 55.5, y: 48, w: 9, h: 3, r: 1.5, fill: '#6EF2FF' },
     ],
+    sleepy: lids(50, 50, 10, '#6EF2FF'),
   },
   mouth: mouths(50, 57, '#6EF2FF', '#10233A'),
   pivots: { armL: { x: 22, y: 60 }, armR: { x: 78, y: 60 }, legL: { x: 39, y: 78 }, legR: { x: 61, y: 78 }, eyes: { x: 50, y: 49 } },

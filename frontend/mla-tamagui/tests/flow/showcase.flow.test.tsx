@@ -105,10 +105,10 @@ describe(`Design system showcase (${flowSkin})`, () => {
     expect(screen.getByText('Sprout')).toBeTruthy();
   });
 
-  it('given a link to one mascot, when the route renders, then its six poses are labelled', async () => {
+  it('given a link to one mascot, when the route renders, then its ten poses are labelled', async () => {
     await app.render('/showcase', { search: { item: 'mascot-bolt' } });
 
-    for (const label of ['Docked', 'Waving', 'Dangling', 'Needs you', 'Working', 'Idle']) {
+    for (const label of ['Docked', 'Waving', 'Dangling', 'Needs you', 'Working', 'Idle', 'Celebrating', 'Thinking', 'Sleepy', 'Oops']) {
       expect(await screen.findByText(label)).toBeTruthy();
     }
   });
