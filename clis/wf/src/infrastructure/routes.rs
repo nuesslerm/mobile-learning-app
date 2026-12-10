@@ -67,6 +67,21 @@ fn fuzzer(args: &[String]) -> Option<i32> {
 }
 
 fn content(args: &[String]) -> Option<i32> {
+    if args.first().is_some_and(|verb| verb == "render-mascots") {
+        let root = wf_kit::root::repo_root();
+        let status = std::process::Command::new("python3")
+            .arg(root.join("clis/mascot-render/render_mascots.py"))
+            .arg(&root)
+            .args(&args[1..])
+            .status();
+        return Some(match status {
+            Ok(status) => status.code().unwrap_or(1),
+            Err(error) => {
+                eprintln!("{}", serde_json::json!({ "error": error.to_string() }));
+                1
+            }
+        });
+    }
     let [verb, deck, options @ ..] = args else { return None; };
     if verb != "import-tamil" || options.iter().any(|option| option != "--check") {
         return None;
