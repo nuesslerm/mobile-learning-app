@@ -203,6 +203,10 @@ pub struct Tool {
 }
 
 impl Tool {
+    pub fn pid(&self) -> u32 {
+        self.child.as_ref().expect("the verb runs").id()
+    }
+
     pub fn start(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Tool {
         let ready = dir.join(format!("ready-{}.json", args[0]));
         let _ = std::fs::remove_file(&ready);

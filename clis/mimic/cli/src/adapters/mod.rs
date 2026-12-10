@@ -30,3 +30,4 @@ pub use stdio::{serve, StdioDriver, StdioSpec};
 pub use tap::{Carry, Tap};
 
 pub(crate) mod status;
+pub(crate) mod stop;

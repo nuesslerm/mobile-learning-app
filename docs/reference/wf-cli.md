@@ -5037,6 +5037,7 @@ Commands:
   electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   status [--state-dir <dir>]     Show running jobs, listeners, connections, recent traffic, and saved gateways
+  stop [--pid <pid>]             Shut down Mimic proxies for the current account
   setup [--service <name>]        Install both macOS proxy helpers with one administrator authorization
   proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
@@ -5072,6 +5073,29 @@ Output (schema mimic-status/1):
   {schema, ok, checkedAtMs, jobs, savedGateways, macSystemProxy, warnings, next}
 Exit 0 report read, including when no jobs are running. Exit 2 if the OS process
 table cannot be read.
+```
+
+### `wf mimic stop`
+
+```text
+Usage: wf mimic stop [--pid <pid>]
+
+Stop the current account's Mimic gateway, recorder, replay and observer
+processes. Stop gateways first, unload loaded Mimic macOS launch agents,
+and let each proxy finish its own cleanup. Wait up to 30 seconds per phase
+for process exit. Report jobs that remain. Safe to repeat on an idle host.
+
+On a physical phone using a fixed gateway, turn off its manual Wi-Fi proxy
+to resume direct access after shutdown. Saved recordings and manually
+installed phone certificates remain available.
+
+Options:
+  --pid <pid>  stop just this Mimic proxy and its launch agent, if any
+
+Output (schema mimic-stop/1):
+  {schema, ok, stopped, unloadedServices, remaining, remainingServices, errors, warnings, next}
+Exit 0 when selected proxies are down. Exit 1 for an incomplete shutdown.
+Exit 2 if the command cannot read the process or service table.
 ```
 
 ### `wf mimic record`

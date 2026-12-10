@@ -3,6 +3,7 @@
 pub const HELP: &[(&str, bool, &str)] = &[
     ("mimic", true, include_str!("help/wf__mimic.txt")),
     ("mimic status", false, include_str!("help/wf__mimic__status.txt")),
+    ("mimic stop", false, include_str!("help/wf__mimic__stop.txt")),
     ("mimic setup", false, include_str!("help/wf__mimic__setup.txt")),
     ("mimic record", false, include_str!("help/wf__mimic__record.txt")),
     ("mimic replay", false, include_str!("help/wf__mimic__replay.txt")),

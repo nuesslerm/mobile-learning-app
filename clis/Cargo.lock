@@ -5423,6 +5423,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "toml",
+ "waits",
  "webpki-roots",
  "wf-bucket",
  "wf-kit",

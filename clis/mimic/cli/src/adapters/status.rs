@@ -1,29 +1,44 @@
+use crate::child_env::command;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const TRACE_TAIL: u64 = 256 * 1024;
 
-struct Job<'a> {
-    pid: u32,
+pub(super) struct Job<'a> {
+    pub(super) pid: u32,
     parent: u32,
+    pub(super) uid: u32,
     tty: &'a str,
     process_state: &'a str,
-    kind: &'a str,
+    pub(super) started: &'a str,
+    pub(super) kind: &'a str,
     args: &'a str,
 }
 
 impl<'a> Job<'a> {
-    fn parse(line: &'a str) -> Option<Self> {
+    pub(super) fn parse(line: &'a str) -> Option<Self> {
         let (pid, rest) = word(line)?;
         let (parent, rest) = word(rest)?;
+        let (uid, rest) = word(rest)?;
         let (tty, rest) = word(rest)?;
-        let (process_state, command) = word(rest)?;
+        let (process_state, started) = word(rest)?;
+        if process_state.contains('Z') {
+            return None;
+        }
+        let mut rest = started;
+        for _ in 0..5 {
+            (_, rest) = word(rest)?;
+        }
+        let started = started[..started.len() - rest.len()].trim_end();
+        let (name, command) = word(rest)?;
+        if !matches!(name, "wf" | "wf-mimic") {
+            return None;
+        }
         let (program, args) = command.split_once(" mimic ")?;
         if !matches!(Path::new(program).file_name()?.to_str()?, "wf" | "wf-mimic") {
             return None;
@@ -42,8 +57,10 @@ impl<'a> Job<'a> {
         Some(Self {
             pid: pid.parse().ok()?,
             parent: parent.parse().ok()?,
+            uid: uid.parse().ok()?,
             tty,
             process_state,
+            started,
             kind,
             args,
         })
@@ -186,7 +203,7 @@ fn process_cwd(pid: u32) -> Option<PathBuf> {
     if cfg!(target_os = "linux") {
         return fs::read_link(format!("/proc/{pid}/cwd")).ok();
     }
-    let output = Command::new("lsof")
+    let output = command("lsof")
         .args(["-a", "-p", &pid.to_string(), "-d", "cwd", "-Fn"])
         .output()
         .ok()?;
@@ -236,7 +253,7 @@ fn sockets(jobs: &[Job<'_>]) -> Option<BTreeMap<u32, Tcp>> {
         .map(|job| job.pid.to_string())
         .collect::<Vec<_>>()
         .join(",");
-    let result = Command::new("lsof")
+    let result = command("lsof")
         .args(["-nP", "-a", "-p", &ids, "-iTCP", "-FpnT"])
         .output()
         .ok()?;
@@ -272,25 +289,29 @@ fn sockets(jobs: &[Job<'_>]) -> Option<BTreeMap<u32, Tcp>> {
     Some(found)
 }
 
-fn services() -> BTreeMap<u32, String> {
+pub(super) fn services() -> Result<BTreeMap<String, Option<u32>>, &'static str> {
     if !cfg!(target_os = "macos") {
-        return BTreeMap::new();
+        return Ok(BTreeMap::new());
     }
-    let Ok(result) = Command::new("launchctl").arg("list").output() else {
-        return BTreeMap::new();
-    };
-    String::from_utf8_lossy(&result.stdout)
+    let result = command("/bin/launchctl")
+        .arg("list")
+        .output()
+        .map_err(|_| "Could not list Mimic launch agents")?;
+    if !result.status.success() {
+        return Err("launchctl failed while listing Mimic launch agents");
+    }
+    Ok(String::from_utf8_lossy(&result.stdout)
         .lines()
         .filter_map(|line| {
             let mut fields = line.split_whitespace();
-            let pid = fields.next()?.parse().ok()?;
+            let pid = fields.next()?.parse().ok();
             fields.next()?;
             let label = fields.next()?;
             label
                 .starts_with("build.wf.mimic.")
-                .then(|| (pid, label.to_owned()))
+                .then(|| (label.to_owned(), pid))
         })
-        .collect()
+        .collect())
 }
 
 fn trace_activity(path: &Path, now: u64) -> Value {
@@ -373,7 +394,7 @@ fn mac_proxy() -> Option<Value> {
     if !cfg!(target_os = "macos") {
         return None;
     }
-    let result = Command::new("scutil").arg("--proxy").output().ok()?;
+    let result = command("scutil").arg("--proxy").output().ok()?;
     if !result.status.success() {
         return None;
     }
@@ -393,19 +414,32 @@ fn mac_proxy() -> Option<Value> {
     }))
 }
 
-pub(crate) fn report(root: Option<&str>) -> Result<Value, &'static str> {
-    let result = Command::new("ps")
-        .args(["-axww", "-o", "pid=,ppid=,tty=,stat=,command="])
+pub(super) fn processes() -> Result<String, &'static str> {
+    let result = command("/bin/ps")
+        .args([
+            "-axww",
+            "-o",
+            "pid=,ppid=,uid=,tty=,stat=,lstart=,ucomm=,command=",
+        ])
+        .env("LC_ALL", "C")
         .output()
         .map_err(|_| "Could not read the OS process table with ps")?;
     if !result.status.success() {
         return Err("ps failed while reading the OS process table");
     }
-    let processes = String::from_utf8_lossy(&result.stdout);
+    Ok(String::from_utf8_lossy(&result.stdout).into_owned())
+}
+
+pub(crate) fn report(root: Option<&str>) -> Result<Value, &'static str> {
+    let processes = processes()?;
     let mut jobs: Vec<_> = processes.lines().filter_map(Job::parse).collect();
     jobs.sort_by_key(|job| job.pid);
     let tcp = sockets(&jobs);
-    let services = services();
+    let services = services().unwrap_or_default();
+    let services: BTreeMap<_, _> = services
+        .into_iter()
+        .filter_map(|(label, pid)| Some((pid?, label)))
+        .collect();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()

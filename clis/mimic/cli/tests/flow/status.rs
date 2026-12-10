@@ -128,3 +128,41 @@ fn status_reports_recent_recording_activity_without_dumping_captured_values() {
     assert!(!observed.json.to_string().contains(TOKEN));
     let _ = recorder.stop();
 }
+
+#[test]
+fn stop_finalizes_the_recording_and_waits_for_the_listener_to_close() {
+    // Given a recorder that has captured traffic and an unrelated listener
+    let root = tempfile::tempdir().unwrap();
+    let upstream = Upstream::start();
+    let set = root.path().join("cassette");
+    let mut recorder = Tool::start(
+        root.path(),
+        &[
+            "record",
+            "--upstream",
+            &format!("http://{}", upstream.addr),
+            "--set",
+            set.to_str().unwrap(),
+        ],
+        &[],
+    );
+    assert_eq!(http(recorder.addr, "GET", "/api/extra", &[], "").0, 200);
+    let pid = recorder.pid().to_string();
+
+    // When the recorder is stopped through the CLI
+    let stop = || mimic(&["stop", "--pid", &pid], &[]);
+    let stopped = stop();
+
+    // Then the cassette is finalized, the port is closed, and another stop is safe
+    assert_eq!(stopped.code, 0, "{} {}", stopped.json, stopped.stderr);
+    assert_eq!(stopped.json["schema"], "mimic-stop/1");
+    assert_eq!(stopped.json["stopped"][0]["pid"], recorder.pid());
+    assert!(TcpStream::connect(recorder.addr).is_err());
+    let recorded = recorder.wait();
+    assert_eq!(recorded.code, 0, "{} {}", recorded.stdout, recorded.stderr);
+    assert!(set.join("cassette.json").is_file());
+    assert_eq!(http(upstream.addr, "GET", "/api/extra", &[], "").0, 200);
+    let idle = stop();
+    assert_eq!(idle.code, 0, "{} {}", idle.json, idle.stderr);
+    assert_eq!(idle.json["stopped"], serde_json::json!([]));
+}

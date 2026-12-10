@@ -1,0 +1,18 @@
+Usage: wf mimic stop [--pid <pid>]
+
+Stop the current account's Mimic gateway, recorder, replay and observer
+processes. Stop gateways first, unload loaded Mimic macOS launch agents,
+and let each proxy finish its own cleanup. Wait up to 30 seconds per phase
+for process exit. Report jobs that remain. Safe to repeat on an idle host.
+
+On a physical phone using a fixed gateway, turn off its manual Wi-Fi proxy
+to resume direct access after shutdown. Saved recordings and manually
+installed phone certificates remain available.
+
+Options:
+  --pid <pid>  stop just this Mimic proxy and its launch agent, if any
+
+Output (schema mimic-stop/1):
+  {schema, ok, stopped, unloadedServices, remaining, remainingServices, errors, warnings, next}
+Exit 0 when selected proxies are down. Exit 1 for an incomplete shutdown.
+Exit 2 if the command cannot read the process or service table.

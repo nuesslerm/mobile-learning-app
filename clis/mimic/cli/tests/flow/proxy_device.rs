@@ -1,4 +1,5 @@
 use crate::proxy_support::Tool;
+use crate::support::mimic;
 use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -99,7 +100,9 @@ fn exercise(crash: bool) {
         assert_eq!(state(&config), during);
         assert_eq!(restore()["restored"], true);
     } else {
-        let result = proxy.stop();
+        let stopped = mimic(&["stop", "--pid", &proxy.pid().to_string()], &[]);
+        assert_eq!(stopped.code, 0, "{} {}", stopped.json, stopped.stderr);
+        let result = proxy.wait();
         assert_eq!(result.code, 0, "{}", result.stdout);
         assert_eq!(result.json["device_session"]["restored"], true);
         assert_eq!(state(&config), before);
@@ -126,6 +129,6 @@ fn given_a_managed_proxy_when_killed_then_a_new_process_restores_the_device_from
 }
 
 #[test]
-fn given_a_managed_proxy_when_sent_sigterm_then_it_restores_the_device_automatically() {
+fn given_a_managed_proxy_when_stopped_then_it_restores_the_device_automatically() {
     exercise(false);
 }
