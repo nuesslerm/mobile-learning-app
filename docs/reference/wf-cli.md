@@ -2123,6 +2123,10 @@ this run's is edited in place and made when the run has none. Every job of the C
 calls it when it starts, the wf-build job first (`start` is the same, spelled for
 that job), and the report job ends the run with `wf ci comment`.
 
+With WF_CI_DASHBOARD_URL set the comment is the dashboard link with the
+counts of the commit's runs, which change only when a run starts or ends: then
+only `start` posts, and `wf ci live` without it makes no API call.
+
 Nothing is posted when the branch has no open pull request. A failure to comment
 is reported on stderr and never fails the step: exit 0 either way.
 

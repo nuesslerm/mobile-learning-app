@@ -1195,13 +1195,27 @@ fn given_a_new_pull_request_link_when_ci_reports_then_it_updates_the_link_and_re
         ("DELETE /repos/o/r/issues/comments/8000", MockReply::json(204, json!({}))),
     ]);
 
-    let r = github.ci_wf_with(&["live"], &[("WF_CI_DASHBOARD_URL", "https://nuesslerm.github.io/mobile-learning-app/")]);
+    let r = github.ci_wf_with(&["live", "start"], &[("WF_CI_DASHBOARD_URL", "https://nuesslerm.github.io/mobile-learning-app/")]);
 
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert_eq!((github.sent("PATCH").len(), github.sent("POST").len(), github.sent("DELETE").len()), (1, 0, 1));
     let body = posted_body(&github.sent("PATCH")[0]);
     assert!(body.starts_with("<!-- ci-live:ci-observatory run:77 -->"));
     assert!(body.contains("1 active") && body.contains(&format!("#/commit/{SHA}")));
+}
+
+#[test]
+fn given_the_dashboard_comment_when_a_job_of_a_running_run_starts_then_it_spends_no_api_call() {
+    // Given a run whose pull request carries the dashboard comment (its counts change only when a run starts or ends)
+    let github = Github::start();
+
+    // When a job in the middle of the run refreshes the live comment
+    let r = github.ci_wf_with(&["live"], &[("WF_CI_DASHBOARD_URL", "https://nuesslerm.github.io/mobile-learning-app/")]);
+
+    // Then it exits 0, says why it skipped, and GitHub got no request
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("\"posted\":false") && r.stdout.contains("dashboard"), "{}", r.stdout);
+    assert!(github.server.requests().is_empty(), "{:?}", github.server.requests());
 }
 
 #[test]

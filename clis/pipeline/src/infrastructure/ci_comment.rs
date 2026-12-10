@@ -1330,7 +1330,7 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
     Ok(result)
 }
 
-fn dashboard_url() -> Option<String> {
+pub(crate) fn dashboard_url() -> Option<String> {
     let url = var("WF_CI_DASHBOARD_URL")?;
     (url == "https://nuesslerm.github.io/mobile-learning-app/").then_some(url)
 }
