@@ -418,7 +418,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
-          for _ in $(seq 1 300); do [ -f "$RUNNER_TEMP/preflight.rc" ] && break; sleep 1; done
+          wf wait until "the preflight wrote its exit code" --within 5m -- test -f "$RUNNER_TEMP/preflight.rc" || true
           [ ! -f "$RUNNER_TEMP/preflight.out" ] || cat "$RUNNER_TEMP/preflight.out"
           rc=$(cat "$RUNNER_TEMP/preflight.rc" 2>/dev/null || echo missing)
           if [ "$rc" != 0 ]; then echo "::error title=preflight::wf ci preflight exited $rc"; exit 1; fi
@@ -594,7 +594,7 @@ jobs:
           fresh=()
           [ "${FRESH:-}" != true ] || fresh=(--fresh)
           logs="$RUNNER_TEMP/stages"; mkdir -p "$logs"
-          pids=(); names=(); tails=(); snaps=()
+          pids=(); names=(); tails=(); stage_tails=(); snaps=()
           cgroot="${CGROUP_ROOT:-/sys/fs/cgroup}"
           sudo=""; [ "$(id -u)" = 0 ] || [ -w "$cgroot" ] || sudo="sudo -n"
           export SUDO_FOR_CGROUP="$sudo"
@@ -614,10 +614,11 @@ jobs:
           guard="${GITHUB_WORKSPACE:-.}/.github/actions/hosted-setup/memguard.sh"; guardpid=""
           if [ -f "$guard" ]; then
             : > "$logs/memguard.log"
-            tail -n +1 -f -s 0.2 "$logs/memguard.log" 2>/dev/null &
-            tails+=("$!")
             GH_TOKEN="${HEARTBEAT_TOKEN:-}" setsid bash "$guard" "$MEMGUARD_FLOOR_MB" "$logs/memguard.log" "$logs" > /dev/null 2>&1 &
             guardpid=$!
+            # --pid: the tail prints the last lines and exits once its writer has, the event the steps below wait for
+            tail -n +1 -f -s 0.2 --pid="$guardpid" "$logs/memguard.log" 2>/dev/null &
+            tails+=("$!")
           fi
           unset HEARTBEAT_TOKEN
           # a stage gets its own session (setsid) under timeout, its output goes to a file that tail streams into the log, and 10 seconds before the limit a snapshot of its process tree is taken, which is gone once the stage is killed
@@ -625,11 +626,11 @@ jobs:
             local name=$1 pid d
             shift
             : > "$logs/$name.log"
-            tail -n +1 -f -s 0.2 "$logs/$name.log" 2>/dev/null &
-            tails+=("$!")
             # shellcheck disable=SC2016
             setsid timeout -k "$STAGE_KILL_S" "$STAGE_LIMIT_S" bash -c 'if [ -n "$STAGE_CGROUP" ]; then echo $$ | $SUDO_FOR_CGROUP tee "$STAGE_CGROUP/cgroup.procs" > /dev/null 2>&1 || true; fi; exec "$@"' stage "$@" > "$logs/$name.log" 2>&1 &
             pid=$!; pids+=("$pid"); names+=("$name")
+            tail -n +1 -f -s 0.2 --pid="$pid" "$logs/$name.log" 2>/dev/null &
+            tails+=("$!"); stage_tails+=("$!")
             d=$((STAGE_LIMIT_S / 2 < 10 ? STAGE_LIMIT_S / 2 : 10))
             ( sleep "$((STAGE_LIMIT_S - d))"; ps --sid "$pid" -o pid=,ppid=,etime=,args= > "$logs/$name.flat" 2>&1; ps --sid "$pid" -o pid,ppid,pgid,stat,etime,wchan:20,cmd --forest > "$logs/$name.snapshot" 2>&1 ) > /dev/null 2>&1 &
             snaps+=("$!")
@@ -646,8 +647,9 @@ jobs:
             stage_rc=0
             wait "${pids[$i]}" || stage_rc=$?
             pkill -P "${snaps[$i]}" 2>/dev/null || true; kill "${snaps[$i]}" 2>/dev/null || true
+            wait "${snaps[$i]}" 2>/dev/null || true
             if [ "$stage_rc" = 124 ] || { [ "$stage_rc" = 137 ] && [ -s "$logs/$name.snapshot" ]; }; then
-              sleep 1
+              wait "${stage_tails[$i]}" 2>/dev/null || true
               echo "::error title=stage timed out::$name did not finish in ${STAGE_LIMIT_S} s and was killed"
               echo "--- $name: its process tree shortly before the limit (pid ppid pgid stat etime wchan cmd)"
               cat "$logs/$name.snapshot" 2>/dev/null || echo "(no snapshot)"
@@ -667,7 +669,7 @@ jobs:
             kill "$guardpid" 2>/dev/null || true
             wait "$guardpid" 2>/dev/null || true
           fi
-          sleep 1
+          wait "${tails[@]}" 2>/dev/null || true
           if [ -n "$cg" ]; then
             oom=$(awk '$1 == "oom_kill" { print $2 }' "$cg/memory.events" 2> /dev/null || echo 0)
             peak=$(( $(cat "$cg/memory.peak" 2> /dev/null || echo 0) / 1048576 ))
@@ -696,8 +698,11 @@ jobs:
               echo "::warning title=left behind::pid $pid held this step's output open: $cmd"
             fi
           done
-          [ "${#holders[@]}" -eq 0 ] || kill -KILL "${holders[@]}" 2>/dev/null || true
-          sleep 1
+          if [ "${#holders[@]}" -gt 0 ]; then
+            kill -KILL "${holders[@]}" 2>/dev/null || true
+            # shellcheck disable=SC2016
+            wf wait until "the processes left behind exited" --within 10s -- sh -c 'for p in "$@"; do kill -0 "$p" 2>/dev/null && exit 1; done; exit 0' _ "${holders[@]}" || true
+          fi
           exit $rc
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5

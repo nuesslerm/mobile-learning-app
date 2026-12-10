@@ -103,15 +103,7 @@ jobs:
             --default-capabilities "$caps" --log-level error > "$RUNNER_TEMP/native-t3-appium.log" 2>&1 &
           appium_pid=$!
           trap 'kill -TERM "$appium_pid" 2>/dev/null || true; wait "$appium_pid" 2>/dev/null || true' EXIT
-          ready=false
-          for _ in {1..30}; do
-            if curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e '.value.ready' >/dev/null; then
-              ready=true
-              break
-            fi
-            sleep 1
-          done
-          test "$ready" = true
+          wf wait until "Appium answers ready" --within 30s -- sh -c 'curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e .value.ready >/dev/null'
           python3 clis/mimic/cli/tests/fixtures/native-t3/record_and_replay.py \
             "$(command -v wf)" "$NATIVE_T3_REFERENCE" "$RUNNER_TEMP/native-t3-bundles"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

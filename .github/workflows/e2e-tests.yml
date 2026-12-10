@@ -230,11 +230,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/stt-venv"
           "$RUNNER_TEMP/stt-venv/bin/pip" install --quiet -r backend/remote-chat-agent/stt/requirements.txt
           # a download is a network call: asked three times here, so the sidecar's start never is one
-          for attempt in 1 2 3; do
-            "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; download_model("tiny.en")' && break
-            [ "$attempt" = 3 ] && { echo "::error::the Hub gave no speech model in three tries"; exit 1; }
-            sleep $((attempt * 20))
-          done
+          wf wait retry "the speech model download from the Hub" --attempts 3 --first 20s --longest 40s -- \
+            "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; download_model("tiny.en")' \
+            || { echo "::error::the Hub gave no speech model in three tries"; exit 1; }
       - name: The backends on this runner
         if: steps.pick.outputs.any == 'true'
         timeout-minutes: 25
@@ -331,7 +329,7 @@ jobs:
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
         timeout-minutes: 10
         run: |
-          until [ -f "$RUNNER_TEMP/chromium.rc" ]; do sleep 2; done
+          wf wait until "the Chromium install wrote its exit code" --within 9m -- test -f "$RUNNER_TEMP/chromium.rc"
           cat "$RUNNER_TEMP/chromium.log"
           [ "$(cat "$RUNNER_TEMP/chromium.rc")" = 0 ] || { echo "::error::the Chromium install failed"; exit 1; }
           # the device-frame page every browser run opens; a fresh runner has none

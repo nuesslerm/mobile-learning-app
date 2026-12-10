@@ -222,7 +222,7 @@ jobs:
           rm -rf "references/$ref"; mkdir -p "references/$ref"
           git -C "references/$ref" init -q
           git -C "references/$ref" remote add origin "$url"
-          for try in 1 2 3; do git -C "references/$ref" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$pin" && break; sleep 5; done
+          wf wait retry "the fetch of references/$ref at $pin" --attempts 3 --first 5s -- git -C "references/$ref" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$pin"
           git -C "references/$ref" checkout -q FETCH_HEAD
           pnpm install --frozen-lockfile --filter mimic-drivers
           wf mimic coverage --app "$app"
@@ -388,7 +388,7 @@ jobs:
             git -C "$dir" init -q
             git -C "$dir" remote add origin "$url"
             # a submodule update races git's background maintenance on a shallow clone ("shallow file has changed")
-            for try in 1 2 3; do git -C "$dir" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$commit" && break; sleep 5; done
+            wf wait retry "the fetch of $dir at $commit" --attempts 3 --first 5s -- git -C "$dir" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$commit"
             git -C "$dir" checkout -q --detach "$commit"
             set +e
             wf mimic coverage --app "$app" > "$RUNNER_TEMP/inputs/coverage-$app.json"

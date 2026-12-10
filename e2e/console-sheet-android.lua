@@ -40,17 +40,12 @@ run_flow("focused editor gets its keyboard back", function()
   device:tap_on({text='Close console'})
   device:assert_not_visible({id='ConsoleSheet'}, {timeout=10000})
   device:tap_on({id='ProblemEditorInput'})
-  assert_true(device:get_device_state('keyboard').visible, "no keyboard with the editor focused")
-  os.execute("sleep 2")
+  device:extended_wait_until{condition=function() return device:get_device_state('keyboard').visible end, timeout=10000, label='the keyboard opened for the focused editor'}
   device:tap_on({id='ConsoleBarOpen'})
   device:assert_visible({id='ConsoleFooterReset'}, {timeout=10000})
   device:tap_on({text='Close console'})
   device:assert_not_visible({id='ConsoleSheet'}, {timeout=10000})
   device:take_screenshot(out .. "/after-close.png")
-  local back = false
-  for _ = 1, 8 do
-    if device:get_device_state('keyboard').visible then back = true break end
-    os.execute("sleep 0.5")
-  end
+  local back = device:extended_wait_until{condition=function() return device:get_device_state('keyboard').visible end, timeout=4000, optional=true, label='the keyboard came back'} ~= nil
   assert_true(back, "the keyboard did not come back after the sheet closed")
 end)

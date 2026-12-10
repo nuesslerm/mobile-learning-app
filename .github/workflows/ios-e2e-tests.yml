@@ -170,12 +170,7 @@ jobs:
             --default-capabilities "$caps" --log-no-colors --log-level warn \
             > "$RUNNER_TEMP/test-runs/appium.log" 2>&1 < /dev/null &
           echo "$!" > "$appium_dir/server.pid"
-          for _ in {1..30}; do
-            if curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e '.value.ready' >/dev/null; then
-              exit 0
-            fi
-            sleep 1
-          done
+          wf wait until "Appium answers ready" --within 30s -- sh -c 'curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e .value.ready >/dev/null' && exit 0
           tail -40 "$RUNNER_TEMP/test-runs/appium.log" >&2
           exit 1
       - name: Install idb simulator harness

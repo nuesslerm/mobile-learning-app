@@ -53,6 +53,9 @@ flow                         The flow harness: vitest over the app's *.flow.test
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
 fuzzer                       Observe and exercise a fixture using its platform harness
   probe                      Read the hierarchy before and after an optional tap
+wait                         Wait for an event from a shell script: until (a probe), retry (an operation with a backoff)
+  until                      Run a probe command until it exits 0, within a named deadline
+  retry                      Run an operation until it exits 0, with a named backoff
 log                          Emit structured log lines to BetterStack (`wf log emit`, also shipped as the sta
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
 agent-config                 The .agents/ contract rendered into every tool's config
@@ -3797,6 +3800,46 @@ Options:
                      (default: "6000")
   --timeout-ms <ms>  how long to wait for the answer (default: "120000")
   -h, --help         display help for command
+```
+
+</details>
+
+### `wf wait`
+
+Wait for an event from a shell script, never for a guessed duration (issue 128). Each wait names what it waits for; a miss says what never happened. The command's own output passes through.
+
+Usage: `wf wait [options] [command]`
+
+Examples:
+
+```sh
+wf wait until "appium is ready" --within 30s -- sh -c 'curl -fs http://127.0.0.1:4723/status | jq -e .value.ready'
+wf wait retry "the speech model download" --attempts 3 --first 20s --longest 60s -- python -c 'download_model("tiny.en")'
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf wait [options] [command]
+
+Wait for an event from a shell script, never for a guessed duration (issue 128).
+Each wait names what it waits for; a miss says what never happened. The
+command's own output passes through.
+
+Options:
+  -h, --help                       display help for command
+
+Commands:
+  until <what> --within <d> -- <command...>
+                                   Run the probe command until it exits 0;
+                                   exits 1 naming <what> when it has not by
+                                   <d> (500ms, 30s, 2m).
+  retry <what> --attempts <n> --first <d> [--longest <d>] -- <command...>
+                                   Run the operation until it exits 0, the
+                                   pause doubling from --first up to
+                                   --longest; after <n> failures exits with
+                                   the last exit code, naming <what>.
+  help [command]                   display help for command
 ```
 
 </details>

@@ -50,8 +50,10 @@ run_flow("when the mascot is dragged across, then it docks at the other edge at 
   local to_x = start_edge == 'right' and 60 or width - 60
   dropped_y = start_edge == 'right' and 600 or 420
   device:swipe(string.format('%d,%d', box.cx, box.cy), string.format('%d,%d', to_x, dropped_y), {duration=1500})
-  os.execute("sleep 2")
-  local after = mascot()
+  local after = device:extended_wait_until{condition=function()
+    local found = device:get_element({text='Open the agent.*'})
+    return found and edge(found.bounds) ~= start_edge and math.abs(found.bounds.cy - dropped_y) < 60 and found.bounds
+  end, timeout=5000, optional=true, label='the mascot settled at the other edge'} or mascot()
   assert_true(edge(after) ~= start_edge, "the mascot stayed at the " .. start_edge .. " edge")
   assert_true(math.abs(after.cy - dropped_y) < 60, "docked at y " .. after.cy .. ", dropped at " .. dropped_y)
   device:take_screenshot(out .. "/dragged.png")

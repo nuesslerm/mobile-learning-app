@@ -48,6 +48,8 @@ Commands:
                               sandbox and CI: status, gc, purge, restore, save
   lib                         Versioned shared libraries and their registries:
                               release, status, outdated, prune, retarget
+  wait                        Wait for an event from a shell script: until (a
+                              probe), retry (an operation with a backoff)
   rca-serve                   Pair devices and serve the RCA mobile API
   conductor-serve             Serve the Conductor desktop protocol over RCA
   t3                          The T3-compatible server and its pairing codes:

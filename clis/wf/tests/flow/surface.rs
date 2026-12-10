@@ -194,7 +194,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert_eq!(top.exit_code, 0);
     assert!(top.stdout.contains("Usage: wf") && top.stdout.contains("Dev workflow CLI"), "{}", top.stdout);
     let names: Vec<&str> = top.stdout.lines().skip_while(|l| *l != "Commands:").skip(1).filter_map(|l| l.strip_prefix("  ")).filter(|l| !l.starts_with(' ')).filter_map(|l| l.split_whitespace().next()).collect();
-    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "fuzzer", "ci", "ios", "android", "browser", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic", "help"]);
+    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "fuzzer", "ci", "ios", "android", "browser", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "wait", "rca-serve", "conductor-serve", "t3", "exec", "mimic", "help"]);
 
     // When every command of the table is asked for its help
     for entry in &table {

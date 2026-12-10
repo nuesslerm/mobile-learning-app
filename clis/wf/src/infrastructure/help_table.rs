@@ -22,4 +22,5 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("buoy doctor", false, include_str!("help/wf__buoy__doctor.txt")),
     ("log", true, include_str!("help/wf__log.txt")),
     ("log emit", false, include_str!("help/wf__log__emit.txt")),
+    ("wait", true, include_str!("help/wf__wait.txt")),
 ];

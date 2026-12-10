@@ -5127,6 +5127,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64"
 
 [[package]]
+name = "waits"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "08cd9d0ea5503ec176cc1061d9d1d4b31bbc1053966e2c7d88ed1b39b01996a8"
+
+[[package]]
 name = "walkdir"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5251,6 +5257,7 @@ dependencies = [
  "serde_json",
  "telemetry",
  "tempfile",
+ "waits",
  "wf-bench",
  "wf-bucket",
  "wf-harness",
