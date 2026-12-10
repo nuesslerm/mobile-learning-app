@@ -7,6 +7,7 @@
   "libraries": [
     { "name": "service-kit", "kind": "rust", "path": "backend/service-kit", "registry": "mla" },
     { "name": "telemetry", "kind": "rust", "path": "clis/telemetry", "registry": "mla" },
+    { "name": "waits", "kind": "rust", "path": "clis/waits", "registry": "mla" },
     { "name": "mimic-core", "kind": "rust", "path": "clis/mimic/core", "registry": "mla" },
     { "name": "mimic-script-core", "kind": "rust", "path": "clis/mimic/script/core", "registry": "mla" },
     { "name": "mimic-script-net", "kind": "rust", "path": "clis/mimic/script/net", "registry": "mla" },

@@ -1,6 +1,6 @@
 [package]
 name = "waits"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 publish = false
 description = "Waiting for an event with a named deadline, never for a guessed duration (issue 128)"
