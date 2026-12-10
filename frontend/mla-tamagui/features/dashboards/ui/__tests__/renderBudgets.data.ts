@@ -8,6 +8,8 @@ export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'ci': { path: '/dashboards/ci', maxCommits: 6, ready: 'CiRunHistory' },
   'perf': { path: '/dashboards/perf', maxCommits: 6, ready: 'PerfJourneys' },
   'infra': { path: '/dashboards/infra', maxCommits: 4 },
-  'ci/run/[id]': { path: '/dashboards/ci/run/48221136618', maxCommits: 6 },
-  'ci/step/[id]': { path: '/dashboards/ci/step/iOS%20simulator%20sample%201%20~%20Run%20learner%20journeys', maxCommits: 6, ready: 'CiStepTrend' },
+  'ci/run/[id]': { path: '/dashboards/ci/run/48382571873', maxCommits: 6, ready: 'CiRunSummary' },
+  'tests': { path: '/dashboards/tests', maxCommits: 6, ready: 'TestsTab-Content' },
+  'tests/[id]': { path: '/dashboards/tests/crate-wf%20~%20flow%20~%20pipeline%3A%3Apublished_runs_are_found_by_a_query_over_the_index_and_the_table', maxCommits: 6, ready: 'TestTrend' },
+  'ci/step/[id]': { path: '/dashboards/ci/step/core-tests%20(4~6)%20~%20Flow%2C%20typecheck%2C%20lint%20and%20unit%20tests', maxCommits: 6, ready: 'CiStepTrend' },
 };

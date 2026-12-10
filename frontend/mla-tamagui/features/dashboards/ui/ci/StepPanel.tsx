@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
 import { Row, Stack } from '@lib/skin/layout';
-import { Text } from '@lib/skin/ui';
+import { ListItem, Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 
 import type { WaterfallStep } from '../../domain/ci/ciView';
@@ -31,7 +31,7 @@ function IdleBusy({ step, testID }: { step: WaterfallStep; testID: string }) {
 }
 
 /** What a picked step did: its place on the run's clock, idle against busy time, and the commands it ran. */
-export function StepPanel({ step, commandsKept, testID }: { step: WaterfallStep | null; commandsKept: boolean; testID: string }) {
+export function StepPanel({ step, commandsKept, tests = null, testID }: { step: WaterfallStep | null; commandsKept: boolean; tests?: { label: string; onPress: () => void } | null; testID: string }) {
   if (step === null) {
     return (
       <Stack gap="sm" padding="md" radius="md" surface="group" testID={testID}>
@@ -48,6 +48,11 @@ export function StepPanel({ step, commandsKept, testID }: { step: WaterfallStep 
       <Text variant="muted">{step.job}</Text>
       <Text variant="small" testID={`${testID}-Timing`}>{`Starts at +${formatDuration(step.startS)}, takes ${formatDuration(step.durationS)}`}</Text>
       <IdleBusy step={step} testID={testID} />
+      {tests ? (
+        <ListItem variant="grouped" showChevron accessibilityLabel={tests.label} onPress={tests.onPress} testID={`${testID}-Tests`}>
+          <Text variant="small">{tests.label}</Text>
+        </ListItem>
+      ) : null}
       <Text variant="muted" caps>Commands</Text>
       {!commandsKept ? (
         <Text variant="muted" testID={`${testID}-NotKept`}>{COMMANDS_NOT_KEPT}</Text>

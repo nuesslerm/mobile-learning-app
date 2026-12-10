@@ -3,9 +3,10 @@ import { backTo } from '@lib/navigation';
 import type { CiReportDocument } from '@db/ci-store';
 import { Row, Stack } from '@lib/skin/layout';
 import { Card, CardContent, LaneChart, LineChart, ListItem, ScreenHeader, ScreenScroll, Separator, Text } from '@lib/skin/ui';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 
 import { stepKeyOf, stepPageOf, stepTrace, traceRunOf, type StepPage } from '../../domain/ci/stepView';
+import { newestTestRunOfStep, testsHref } from '../../domain/ci/testView';
 import { formatDelta, formatDuration } from '../../domain/figures';
 import { formatClock, formatStamp } from '../../domain/timeWindow';
 import { useCiReport } from '../../state/ciQueries';
@@ -66,11 +67,11 @@ function Children({ page }: { page: StepPage }) {
             <Row gap="sm" align="center" paddingY="xs" testID={`CiStepChild-${i}`}>
               <Stack fill gap="none">
                 <Text variant="strong" numberOfLines={1} testID={`CiStepChild-${i}-Name`}>{c.name}</Text>
-                <Text variant="muted">{`${secs(c.previousP50)} → ${secs(c.currentP50)} · n ${c.n}`}</Text>
+                <Text variant="muted" testID={`CiStepChild-${i}-Periods`}>{c.previousP50 === null ? `new · ${secs(c.currentP50 ?? c.p50)} · n ${c.n}` : `${secs(c.previousP50)} → ${secs(c.currentP50)} · n ${c.n}`}</Text>
               </Stack>
               <Stack gap="none" align="end">
                 <Text variant="strong" testID={`CiStepChild-${i}-P50`}>{secs(c.p50)}</Text>
-                <Text variant="small" testID={`CiStepChild-${i}-Change`}>{c.changePct === null ? '-' : formatDelta(c.changePct)}</Text>
+                <Text variant="small" testID={`CiStepChild-${i}-Change`}>{c.changePct !== null ? formatDelta(c.changePct) : c.previousP50 === null ? 'new' : '-'}</Text>
               </Stack>
             </Row>
           </Stack>
@@ -138,6 +139,26 @@ function Commands({ page }: { page: StepPage }) {
   );
 }
 
+/** When the step ran tests, a row that opens the Tests tab on the newest run that ran them, in this job. */
+function StepTests({ doc, page }: { doc: CiReportDocument; page: StepPage }) {
+  const found = newestTestRunOfStep(doc, page.aggregate.job, page.aggregate.step);
+  if (!found) return null;
+  return (
+    <ListItem
+      variant="standalone"
+      showChevron
+      accessibilityLabel={`The ${found.kind} tests of run ${found.runId}`}
+      onPress={() => {
+        Logger.info('dashboards.ci_step.tests_opened', { runId: found.runId });
+        router.push(testsHref({ kind: found.kind, runId: found.runId, job: page.aggregate.job }) as Href);
+      }}
+      testID="CiStepTests"
+    >
+      <Text variant="small">{`The ${found.kind} tests of run ${found.runId}`}</Text>
+    </ListItem>
+  );
+}
+
 function StepBody({ doc, stepKey }: { doc: CiReportDocument; stepKey: string }) {
   const page = stepPageOf(doc, stepKey);
   if (!page) return <Text variant="muted" testID="CiStepScreen-Missing">{`No step ${stepKey} in the report.`}</Text>;
@@ -154,6 +175,7 @@ function StepBody({ doc, stepKey }: { doc: CiReportDocument; stepKey: string }) 
         <Tile label="Change" value={aggregate.changePct === null ? '-' : formatDelta(aggregate.changePct)} testID="CiStepFact-change" minWidth={132} strong />
         <Tile label="Runs" value={String(aggregate.n)} testID="CiStepFact-n" minWidth={132} strong />
       </Row>
+      <StepTests doc={doc} page={page} />
       <Trend page={page} />
       <Children page={page} />
       <StepTraceCard page={page} />

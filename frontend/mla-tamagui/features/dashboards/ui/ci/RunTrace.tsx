@@ -11,8 +11,8 @@ import { CardTitle } from '../shared/StatusCard';
 
 
 /** The run as lanes on its clock: every job, then the steps of the opened job; a job bar opens that job, a step bar picks the step. */
-export function RunTrace({ run, onStep }: { run: CiReportRun; onStep: (stepKey: string) => void }) {
-  const [opened, setOpened] = useState<string | null>(() => slowestJob(waterfallOf(run)));
+export function RunTrace({ run, onStep, openedJob = null, selectedStep = null }: { run: CiReportRun; onStep: (stepKey: string) => void; openedJob?: string | null; selectedStep?: string | null }) {
+  const [opened, setOpened] = useState<string | null>(() => openedJob ?? slowestJob(waterfallOf(run)));
   const trace = runTrace(run, opened);
   if (trace.segments.length === 0) return null;
   return (
@@ -27,6 +27,7 @@ export function RunTrace({ run, onStep }: { run: CiReportRun; onStep: (stepKey: 
           formatTime={formatClock}
           formatDuration={formatDuration}
           laneHeight={22}
+          selectedKey={selectedStep && selectedStep.startsWith(`${opened ?? ''}#`) ? `step:${selectedStep}` : undefined}
           onSegmentPress={(s) => {
             if (s.key.startsWith('job:')) {
               const job = s.key.slice(4);

@@ -3,15 +3,22 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Badge, Icon, ListItem, Text } from '@lib/skin/ui';
 import { useState } from 'react';
 
-import { slowestJob, type Waterfall } from '../../domain/ci/ciView';
+import { slowestJob, type Waterfall, type WaterfallStep } from '../../domain/ci/ciView';
 import { formatDuration } from '../../domain/figures';
 import { dotStatusOf, StatusDot } from '../shared/StatusDot';
 
 import { StepPanel } from './StepPanel';
 
 /** On a phone: each job a section that opens to its steps, the slowest one open; a picked step shows its detail under it. */
-export function JobSections({ waterfall, commandsKept, selected, onSelect }: { waterfall: Waterfall; commandsKept: boolean; selected: string | null; onSelect: (key: string | null) => void }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([slowestJob(waterfall) ?? '']));
+export function JobSections({ waterfall, commandsKept, selected, onSelect, testsOf, openedJob = null }: {
+  waterfall: Waterfall;
+  commandsKept: boolean;
+  selected: string | null;
+  onSelect: (key: string | null) => void;
+  testsOf?: (step: WaterfallStep) => { label: string; onPress: () => void } | null;
+  openedJob?: string | null;
+}) {
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([openedJob ?? slowestJob(waterfall) ?? '']));
   const toggle = (job: string) => {
     const next = new Set(open);
     if (next.has(job)) next.delete(job);
@@ -54,7 +61,7 @@ export function JobSections({ waterfall, commandsKept, selected, onSelect }: { w
                         <Text variant="small" testID={`CiStep-${step.key}-Duration`}>{formatDuration(step.durationS)}</Text>
                       </Row>
                     </ListItem>
-                    {step.key === selected ? <Stack paddingX="sm" paddingBottom="sm"><StepPanel step={step} commandsKept={commandsKept} testID="CiStepPanel" /></Stack> : null}
+                    {step.key === selected ? <Stack paddingX="sm" paddingBottom="sm"><StepPanel step={step} commandsKept={commandsKept} tests={testsOf?.(step) ?? null} testID="CiStepPanel" /></Stack> : null}
                   </Stack>
                 ))}
               </Stack>

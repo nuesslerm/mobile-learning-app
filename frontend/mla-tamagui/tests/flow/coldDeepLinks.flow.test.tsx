@@ -10,6 +10,7 @@ const COLD_PATHS: Record<string, string> = {
   '/coding-agent/runs/[runId]': '/coding-agent/runs/run-1',
   '/dashboards/ci/run/[id]': '/dashboards/ci/run/48263295634',
   '/dashboards/ci/step/[id]': '/dashboards/ci/step/iOS%20simulator%20sample%201%20~%20Run%20learner%20journeys',
+  '/dashboards/tests/[id]': '/dashboards/tests/crate-wf%20~%20flow%20~%20pipeline%3A%3Apublished_runs_are_found_by_a_query_over_the_index_and_the_table',
   '/leetcode/[id]': '/leetcode/two-sum',
   '/leetcode/[id]/history': '/leetcode/two-sum/history',
   '/leetcode/[id]/problem': '/leetcode/two-sum/problem',
