@@ -75,6 +75,10 @@ jobs:
         # The bindings against the Rust types need cargo: lefthook runs `wf check --db-drift --bindings` on a change under dbs/.
         run: wf check --db-drift
 
+      - name: Check no arbitrary waits (sleeps, timer promises, literal test timeouts) outside the helpers
+        # Issue 128; the same scan gates every commit through `wf check --budget` (arbitrary-waits), against the shrink-only waits-known.json.
+        run: wf check --waits
+
       - name: Check hooks run the checkout's wf-lazy, not the wf on PATH
         # Policy: docs/solutions/architecture/library-versioning.md (Hook launcher).
         run: wf check --hook-launcher

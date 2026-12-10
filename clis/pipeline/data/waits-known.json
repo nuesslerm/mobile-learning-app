@@ -1,0 +1,2194 @@
+{
+  "version": 1,
+  "note": "Arbitrary waits that exist today (`wf check --waits`, issue 128). The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. A key is file|kind#ordinal, so a file may lose sites but never gain one. `wf check --waits --write-known` rewrites it from the current findings.",
+  "known": [
+    {
+      "key": ".github/actions/bench-setup/action.yml|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/actions/hosted-apt/action.yml|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/e2e-tests.yml|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/e2e-tests.yml|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/ios-e2e-tests.yml|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/native-t3-recordings.yml|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/pipeline.yml|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/pipeline.yml|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/pipeline.yml|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/pipeline.yml|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/pipeline.yml|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/track-contracts.yml|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": ".github/workflows/track-contracts.yml|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-auth-cookie-capture/service/src/infrastructure/display_stack.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-auth-cookie-capture/service/src/infrastructure/system_clock.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow/upstream.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-backend/service/tests/flow/upstream.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-backend/tests/bench/harness.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-backend/tests/bench/service.benchmark.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-backend/tests/bench/service.benchmark.test.ts|timer-promise#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-backend/tests/bench/service.benchmark.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-backend/vitest.bench.config.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/leetcode-backend/vitest.bench.config.ts|test-timeout#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/codex_sessions.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/codex_sessions.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/codex_sessions.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/codex_sessions.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/opencode_sessions.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/opencode_sessions.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/cli-driver/src/application/opencode_sessions.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/core/src/application/ingestion.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/core/src/application/ingestion.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/core/src/testing/doubles.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/core/src/testing/doubles.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/exec-channel/src/domain/remote.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-accounts/src/application/accounts.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-accounts/src/application/host.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-agent/src/application/group.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-agent/src/application/group.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-agent/src/application/group.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-agent/src/application/group.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-agent/src/application/runner.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-agent/src/application/runner.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-agent/src/application/runner.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-git/src/application/tests.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-hosted/src/application/tests.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-schedules/src/application/tests.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-schedules/src/testing.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-terminal/src/application/terminal.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-terminal/src/application/terminal.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-terminal/src/application/terminal.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-terminal/src/application/tests.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-terminal/src/application/tests.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-terminal/src/application/tests.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-workspace/src/application/tests.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/group-workspace/src/application/tests.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/host/src/infrastructure/tests.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/host/src/infrastructure/tests.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/host/src/infrastructure/tests.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/host/src/infrastructure/tests.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service-core/src/application/agent_groups/engine_groups.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service-core/src/application/agent_groups/engine_groups.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service-core/src/application/agent_groups/engine_groups.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service-core/src/application/agent_groups/schedule_trigger.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service-core/src/application/edit_stats.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service-core/src/application/voice_planner.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/src/infrastructure/agent_socket.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/src/infrastructure/agent_socket.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/src/infrastructure/gateway_upstream.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_codex.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_codex.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_hosted.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_hosted.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_lifecycle.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_lifecycle.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_preview.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_queue.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_queue.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_terminal.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_threads.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_threads.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_threads.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_threads.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_workspace.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/agent_workspace.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/exec_remote.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/exec_remote.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/harness.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/harness.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#8",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#9",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#10",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#11",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#12",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#13",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#14",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#15",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/service/tests/flow/websocket.rs|sleep#16",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/speech/src/infrastructure/speech.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/bench/service.benchmark.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/blackbox/fakeOpencode.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/blackbox/fakeOpencode.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/blackbox/fakeOpencode.ts|test-timer#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/blackbox/harness.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/blackbox/wsClient.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/blackbox/wsClient.ts|timer-promise#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/blackbox/wsClient.ts|timer-promise#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/e2e/convert.e2e.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/e2e/convert.e2e.test.ts|test-timeout#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/e2e/globalSetup.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/e2e/health.e2e.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/e2e/health.e2e.test.ts|test-timeout#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/helpers/serviceTarget.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/tests/helpers/serviceTarget.ts|timer-promise#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/vitest.bench.config.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/vitest.bench.config.ts|test-timeout#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/vitest.e2e.config.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/remote-chat-agent/vitest.e2e.config.ts|test-timeout#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/core/src/application/sampler.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#8",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#9",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#10",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow.rs|sleep#11",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/flow/harness.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/reporting-service/service/tests/integration.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/service-kit/src/infrastructure/blackbox.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/service-kit/src/infrastructure/e2e.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "backend/service-kit/src/infrastructure/rate_limit.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/src/infrastructure/cache.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/src/infrastructure/http.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/src/infrastructure/oci_cli.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/src/infrastructure/sccache_server.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/tests/flow.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/tests/flow.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/blob-cache/tests/nx_server.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#8",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#9",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#10",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#11",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#12",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/attached.rs|sleep#13",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/record.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/src/infrastructure/record.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow.rs|sleep#8",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/cdp/tests/flow/fake_browser.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-closed-transcript.js|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-composer-ready.js|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-file-tree.mjs|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-message-menus.js|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-renderer.mjs|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-task-list.js|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-workspace-fork.js|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-workspace-fork.js|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timer#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timeout#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/conductor-serve/tests/integration.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/deploy/src/infrastructure/ci_build.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/deploy/src/infrastructure/tailscale_up.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/electron-run/src/run.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/android_input.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/android_input.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/android_input.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/android_input.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/android_u2.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/android_u2.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/android_u2.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-android/src/infrastructure/stub_server.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/plugins/device-frame-ui/src/adapters/tests/App.contract.test.tsx|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_daemon.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_daemon.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_daemon.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_daemon.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_daemon.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_launch.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_launch.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_launch.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/browser_tunnel.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/driver.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/driver.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/driver.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-browser/src/infrastructure/slot.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-core/src/infrastructure/android_logs.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-core/src/infrastructure/browser_debug.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-core/src/infrastructure/device/commands.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-core/src/infrastructure/device/commands.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-core/src/infrastructure/device/lua.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-core/src/infrastructure/device/lua.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-core/src/infrastructure/device/mod.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-flow/src/infrastructure/browser.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-flow/src/infrastructure/flow_goldens.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/harness-flow/src/infrastructure/flow_goldens.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/coverage.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/forward.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/forward.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/proxy.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/replay_server.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/stdio.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/stdio.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/adapters/tap.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/bin/mimic-toy.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/chain_launch.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/provision_phase.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/proxy_verb.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/src/proxy_verb.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/tests/flow/proxy.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/tests/flow/proxy.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/tests/flow/proxy.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/tests/flow/proxy.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/tests/flow/proxy_support/mod.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/cli/tests/flow/proxy_tls.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/script/host/src/infrastructure/target.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/mimic/script/net/src/infrastructure/clock.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-accounts/src/infrastructure/signin.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-accounts/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-accounts/tests/flow.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-accounts/tests/flow.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/map-terminal/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/src/infrastructure/rca.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/src/infrastructure/transport.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/src/infrastructure/transport.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/flow/follow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/flow/transport.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/flow/transport.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/browser.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/interrupted.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/interrupted.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/orca-serve/tests/integration/rig.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/ci_cost.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/device_run.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/device_run.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/e2e_backends.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/e2e_backends.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/e2e_backends.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/e2e_run.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/eas.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/nx.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/src/infrastructure/visual.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/tests/flow/core_tests_stage_bound.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/tests/flow/core_tests_stage_bound.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/pipeline/tests/flow/workflow_steps.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/browser.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/git.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/git.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/hosted.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/local_executor.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/local_executor.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/logins.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/logins.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/opencode_bridge.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/preview.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/provider_account.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/src/infrastructure/verbs.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/browser.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/browser.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/catalog.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/catalog.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/git.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/hosted.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/mcp_secret_sampling.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/preview.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/sessions.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/sessions.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-exec/tests/flow/workspace.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca-serve/tests/flow.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca/src/infrastructure/worker_run.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca/src/infrastructure/worker_run.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca/src/infrastructure/worker_run.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca/tests/e2e/compare_features.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca/tests/flow/worker.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/rca/tests/flow/worker.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/secrets/src/infrastructure/secrets/backend.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/secrets/tests/flow/secrets.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/application/usecases/pr_guide.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/application/usecases/runner.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/application/usecases/settings.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/application/usecases/settings.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/application/usecases/terminal.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/application/usecases/terminal.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/application/usecases/workspace.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/testing.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/testing.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/testing.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/testing.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/core/src/testing.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/http/src/lib.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/http/src/lib.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/agent_threads.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/binary.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/launch.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/lifecycle.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/lifecycle.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/pull_requests.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/pull_requests.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/rpc.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/flow/support/mod.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#8",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#9",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#10",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#11",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#12",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#13",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#14",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#15",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#16",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/t3-serve/tests/integration/thread_surface.rs|sleep#17",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-bench/src/infrastructure/agent_proof.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-bench/src/infrastructure/app_bench/frames.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-bench/src/infrastructure/app_bench/lab.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-bench/src/infrastructure/app_bench/lab.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-bucket/src/infrastructure/state.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-bucket/src/infrastructure/state.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/src/infrastructure/ios.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#8",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#9",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#10",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-kit/src/infrastructure/proc.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/auth.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/link.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/link.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/vnc/desktop.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/vnc/desktop.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/vnc/desktop.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/vnc/desktop.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/vnc/engine.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/src/infrastructure/vnc/js/mock_keyboard.js|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/tests/flow/link.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/tests/rig/mod.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-login/tests/rig/mod.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-testkit/src/testing/mock_server.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-testkit/src/testing/mock_server.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-testkit/src/testing/run.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-testkit/src/testing/run.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-testkit/src/testing/run.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf-testkit/src/testing/run.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf/src/infrastructure/buoy.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf/tests/flow/report.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf/tests/flow/report.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "clis/wf/tests/flow/report.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/agent-dock-android.lua|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/agent-dock-android.lua|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/agent-mascot-ios.lua|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/console-sheet-android.lua|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/console-sheet-android.lua|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/console-sheet-ios.lua|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/console-sheet-ios.lua|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "e2e/console-sheet-ios.lua|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/adapters/__tests__/conformance.cm.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/adapters/__tests__/differential.cm.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/core/__tests__/engine.tree.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/core/__tests__/semantic/engine.semantic.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/core/engine.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|timer-promise#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/code-editor-api/src/testing/contract.ts|test-timer#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/flow-test-harness/src/adapters/__tests__/leakProbe.flow.test.tsx|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/flow-test-harness/src/adapters/render.tsx|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/flow-test-harness/src/adapters/routeBudgets.tsx|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/flow-test-harness/src/adapters/vitest/flowTestConfig.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/flow-test-harness/src/adapters/vitest/frames.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/flow-test-harness/src/adapters/vitest/goldens.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/lint-rules/src/core/__tests__/no-hermes-unsupported-api.test.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/lint-rules/vitest.config.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/logging/src/core/primitives/bufferedSink.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/webview-rpc/src/adapters/__tests__/contract.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/webview-rpc/src/adapters/__tests__/contract.ts|timer-promise#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/webview-rpc/src/adapters/__tests__/stall.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/libraries/webview-rpc/src/core/__tests__/server.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#8",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/testing/fixtureGateway.ts|test-timer#9",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/ui/__tests__/DispatchRunScreen.flow.test.tsx|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/coding-agent/src/ui/__tests__/ThreadSettingsKeyboard.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Completion.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Completion.flow.test.tsx|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Engine.contract.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Host.flow.test.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Host.flow.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Host.flow.test.ts|timer-promise#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Language.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/__tests__/cm6Marks.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/editor/cm6/cm6Bundle.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/javascriptRunner.contract.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.cases.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.differential.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.divergences.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.goldens.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.hostile.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/pageHandlers.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/support/nodePageHost.ts|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/consoleVerdicts.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.customCase.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.design.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.differential.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.divergences.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.goldens.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.hostile.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.nodes.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/judge.roundTrip.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/pageHandlers.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/pyodide/__tests__/pyodideRunner.contract.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/runner/__tests__/pageRunner.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/data/voiceEditTransport.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/domain/editor/__tests__/editorForwarding.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/state/__tests__/runnerSettingStore.test.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/testing/fakePageHost.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/Autocomplete.flow.test.tsx|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/LoginStatus.flow.test.tsx|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/LoginStatus.flow.test.tsx|timer-promise#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/ReviewSheetKeyboard.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/VoiceEditFlow.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/VoiceEditFlow.flow.test.tsx|test-timeout#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/VoiceEditFlow.flow.test.tsx|test-timeout#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/VoiceEditFlow.flow.test.tsx|test-timeout#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/VoiceEditFlow.flow.test.tsx|test-timeout#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/VoiceEditFlow.flow.test.tsx|test-timeout#6",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/__tests__/VoiceEditFlow.flow.test.tsx|test-timeout#7",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/features/leetcode/ui/console/__tests__/VoiceEditReset.console.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/scripts/preview-tamil-glyphs.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/tests/flow/planTab.flow.test.tsx|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/tests/flow/screenTiming.flow.test.tsx|test-timer#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "frontend/mla-tamagui/tests/flow/support/rpcPage.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "infra/oracle-cloud/scripts/test-quota-block.sh|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "infra/oracle-cloud/scripts/test-security-alert.sh|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/agent-api-client/src/infrastructure/client.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/lib.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/lib.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/devserver.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/devserver.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/devserver.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/hosted.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/scripted_cli.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/scripted_cli.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/scripted_cli.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/scripted_cli.rs|sleep#4",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/fakes/scripted_cli.rs|sleep#5",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/model.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/opencode.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/opencode.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/opencode.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/opencode_live.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/opencode_live.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/service.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/service.rs|sleep#2",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/service.rs|sleep#3",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/src/testing/tap.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/tests/flow/cli.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/tests/flow/hosted.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/tests/flow/model.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/agent-api/exec-testkit/tests/flow/tap.rs|sleep#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "libraries/hook-runtime/vitest.config.ts|test-timeout#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "tooling/mimic-drivers/src/adapters/__tests__/session.test.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "tooling/mimic-drivers/src/adapters/crawl/runtime.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    },
+    {
+      "key": "tooling/mimic-drivers/src/adapters/orca/sidecar.ts|timer-promise#1",
+      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
+    }
+  ]
+}

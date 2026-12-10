@@ -8,5 +8,6 @@ pub mod layout;
 pub mod library_paths;
 pub mod library_versions;
 pub mod ts_packages;
+pub mod waits;
 pub mod workspace_crossings;
 pub mod workspace_deps;
