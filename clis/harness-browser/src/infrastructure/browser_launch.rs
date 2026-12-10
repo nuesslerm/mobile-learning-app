@@ -14,8 +14,8 @@ const NAVIGATION_WAIT: Duration = Duration::from_secs(30);
 /// How long a navigation waits for an arrived app document to finish loading; one still loading then is left to load.
 const LOAD_WAIT: Duration = Duration::from_secs(10);
 const BINDING_WRAPPER: &str = "(() => { for (const n of ['__mcpOpenedUrl', '__mcpFocusChange']) { const raw = window[n]; if (typeof raw !== 'function') continue; window[n] = (p) => raw(typeof p === 'string' ? p : JSON.stringify(p)); } })();";
-const FOCUSED_EDITABLE: &str = "(() => { let el = document.activeElement; for (let depth = 0; el && el.tagName === 'IFRAME' && depth < 4; depth += 1) { let inner = null; try { inner = el.contentDocument; } catch { return null; } if (!inner) return null; el = inner.activeElement; } if (!el) return false; const tag = (el.tagName || '').toLowerCase(); return tag === 'input' || tag === 'textarea' || el.getAttribute('contenteditable') === 'true' || el.getAttribute('role') === 'textbox'; })()";
-const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) return false; const tag = (el.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return true; if (el.getAttribute('contenteditable') === 'true') return true; return el.getAttribute('role') === 'textbox'; }; const report = (p) => { const fn = window.__mcpFocusChange; if (typeof fn === 'function') fn(p); }; document.addEventListener('focusin', (e) => report({ type: 'in', editable: isEditable(e.target) }), true); document.addEventListener('focusout', () => report({ type: 'out' }), true); document.addEventListener('mousedown', (e) => { const t = e.target; if (t && t.closest && !t.closest('input, textarea, select, [contenteditable=\"true\"], [role=textbox]')) e.preventDefault(); }, true); })();";
+const KEYBOARD_SHOWN: &str = "(() => { const st = window.__shell && typeof window.__shell.getStatus === 'function' ? window.__shell.getStatus() : null; return st ? !!st.keyboardVisible : null; })()";
+const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) return false; const tag = (el.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return true; if (el.getAttribute('contenteditable') === 'true') return true; return el.getAttribute('role') === 'textbox'; }; const id = Math.random().toString(36).slice(2); const report = (focused) => { const fn = window.__mcpFocusChange; if (typeof fn === 'function') fn({ id, focused }); }; const now = () => queueMicrotask(() => report(document.hasFocus() && isEditable(document.activeElement))); document.addEventListener('focusin', now, true); document.addEventListener('focusout', now, true); window.addEventListener('pagehide', () => report(false)); document.addEventListener('mousedown', (e) => { const t = e.target; if (t && t.closest && !t.closest('input, textarea, select, [contenteditable=\"true\"], [role=textbox]')) e.preventDefault(); }, true); })();";
 const FAKE_MIC: &str = include_str!("../../../cdp/src/infrastructure/js/fake_mic.js");
 const FAKE_CAMERA: &str = include_str!("../../../cdp/src/infrastructure/js/fake_camera.js");
 const OPENED_URLS: &str = include_str!("../../../cdp/src/infrastructure/js/opened_urls.js");
@@ -32,7 +32,8 @@ pub struct Device {
     shell_ready: bool,
     plain: bool,
     keyboard_mock: bool,
-    auto_visible: bool,
+    /// The documents (any frame, any origin) that last reported an editable element focused.
+    focused_frames: std::collections::HashSet<String>,
     blur_at: Option<Instant>,
     focus_checked: Instant,
     polling: bool,
@@ -212,7 +213,7 @@ pub fn open(args: &Value) -> Res<Session> {
         shell_ready: false,
         plain,
         keyboard_mock,
-        auto_visible: false,
+        focused_frames: std::collections::HashSet::new(),
         blur_at: None,
         focus_checked: Instant::now(),
         polling: false,
@@ -376,26 +377,25 @@ impl Session {
         self.device.polling = visible;
     }
 
-    /// The mock keyboard follows the focus: up while an editable element is focused, down 150 ms after none is.
+    /// The mock keyboard follows the focus: up while some document has an editable element focused, down 150 ms after
+    /// none has. The shell's keyboard is read back, so one that reset (a reload) is raised again.
     fn reconcile_keyboard(&mut self) {
-        match self.page.eval_page(FOCUSED_EDITABLE).ok().and_then(|v| v.as_bool()) {
-            Some(true) => {
-                self.device.blur_at = None;
-                if !self.device.auto_visible {
-                    self.device.auto_visible = true;
-                    self.apply_keyboard(true);
-                }
+        let wanted = !self.device.focused_frames.is_empty();
+        let Some(shown) = self.page.eval_page(KEYBOARD_SHOWN).ok().and_then(|v| v.as_bool()) else { return };
+        if wanted || !shown {
+            self.device.blur_at = None;
+            if wanted && !shown {
+                self.apply_keyboard(true);
             }
-            Some(false) if self.device.auto_visible => match self.device.blur_at {
-                None => self.device.blur_at = Some(Instant::now() + Duration::from_millis(150)),
-                Some(t) if Instant::now() >= t => {
-                    self.device.blur_at = None;
-                    self.device.auto_visible = false;
-                    self.apply_keyboard(false);
-                }
-                Some(_) => {}
-            },
-            _ => {}
+            return;
+        }
+        match self.device.blur_at {
+            None => self.device.blur_at = Some(Instant::now() + Duration::from_millis(150)),
+            Some(t) if Instant::now() >= t => {
+                self.device.blur_at = None;
+                self.apply_keyboard(false);
+            }
+            Some(_) => {}
         }
     }
 
@@ -406,9 +406,19 @@ impl Session {
         for call in self.page.take_binding_calls() {
             let payload = call["payload"].as_str().unwrap_or("");
             match call["name"].as_str() {
-                // a report only asks for a check now: frames report on their own and a report can be lost or land out
-                // of order (an outer frame's focusout after the editor's focusin), so what is focused decides
-                Some("__mcpFocusChange") => focus_changed = true,
+                // each document reports its own state: the order of reports across frames is not kept (an outer
+                // frame's focusout can land after the editor's focusin), within one document it is
+                Some("__mcpFocusChange") => {
+                    let p: Value = serde_json::from_str(payload).unwrap_or(Value::Null);
+                    if let Some(id) = p["id"].as_str() {
+                        if p["focused"] == true {
+                            self.device.focused_frames.insert(id.to_string());
+                        } else {
+                            self.device.focused_frames.remove(id);
+                        }
+                        focus_changed = true;
+                    }
+                }
                 Some("__mcpSetColorScheme") => {
                     let scheme = serde_json::from_str::<Value>(payload).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| payload.to_string());
                     if ["light", "dark", "system"].contains(&scheme.as_str()) {
