@@ -6,9 +6,10 @@ import {
   userEvent,
   waitFor, flowSkin } from '@lib/flow-test-harness';
 import { DESIGN_LABELS, resetSkinSelection } from '@lib/skin';
+import { preloadMascotRenderer } from '@lib/skin/mascot';
 import { useKeyboardStore } from '@lib/tamagui-design-system';
 import { Platform } from 'react-native';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 const app = createFlowApp({
   routes: import.meta.glob<{ default: ComponentType }>('../../app/**/*.tsx'),
@@ -22,6 +23,8 @@ const pick = async (id: string) => {
 };
 
 describe(`Design system showcase (${flowSkin})`, () => {
+  // The mascot renderer loads on its own clock; load it up front so a test waits for drawing, not for a module.
+  beforeAll(() => preloadMascotRenderer());
   afterEach(() => {
     resetSkinSelection(flowSkin === 'orca' ? 'orca' : 'tamagui');
   });

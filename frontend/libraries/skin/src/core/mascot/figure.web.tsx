@@ -26,6 +26,9 @@ function load() {
   return loading;
 }
 
+/** Loads CanvasKit and the renderer now rather than on the first figure; resolves when figures can draw. */
+export const preloadMascotRenderer = (): Promise<void> => load();
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   if (!renderer) void load();

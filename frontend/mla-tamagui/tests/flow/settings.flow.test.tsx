@@ -8,8 +8,8 @@ import {
   useNativeHeaderStore,
   usePresetThemeStore,
 } from '@lib/tamagui-design-system';
-import { getMascotChoice, resetMascotChoice } from '@lib/skin/mascot';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { getMascotChoice, preloadMascotRenderer, resetMascotChoice } from '@lib/skin/mascot';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from './app';
 
@@ -29,6 +29,8 @@ const opaqueBackground = (testID: string): boolean => {
 };
 
 describe('Settings flow (index and appearance screens)', () => {
+  // The mascot renderer loads on its own clock; load it up front so a test waits for drawing, not for a module.
+  beforeAll(() => preloadMascotRenderer());
   beforeEach(() => {
     usePresetThemeStore.setState({ themeMode: 'system', activeThemeId: null });
   });
