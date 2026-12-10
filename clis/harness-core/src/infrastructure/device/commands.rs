@@ -206,8 +206,26 @@ impl Run<'_> {
                     dev.tap_at(x, y)?;
                     return Ok(json!({ "x": x, "y": y, "bounds": null }));
                 }
-                let el = self.implicit(&sel)?;
-                let (x, y) = dev.tap_element(&el, &sel)?;
+                // a covered target (a sheet still sliding over it) is found again and tapped once it can take the tap
+                let mut covered = None;
+                let tapped = waits::wait_until(&format!("{} can receive the tap", sel.show()), Duration::from_millis(super::wait_budget_ms()), || {
+                    let el = match self.implicit(&sel) {
+                        Ok(el) => el,
+                        Err(e) => return Some(Err(e)),
+                    };
+                    match dev.tap_element(&el, &sel) {
+                        Ok(at) => Some(Ok((el, at))),
+                        Err(e) if e.contains("cannot receive the tap") => {
+                            covered = Some(e);
+                            None
+                        }
+                        Err(e) => Some(Err(Failure::from(e))),
+                    }
+                });
+                let (el, (x, y)) = match tapped {
+                    Ok(done) => done?,
+                    Err(missed) => return Err(Failure::from(covered.unwrap_or_else(|| missed.to_string()))),
+                };
                 Ok(json!({ "x": x, "y": y, "bounds": el.bounds.json() }))
             }
             "swipe" => {
@@ -692,6 +710,8 @@ mod tests {
         looks: Cell<u64>,
         calls: RefCell<Vec<String>>,
         keyboard: Cell<bool>,
+        /// taps refused as covered before one lands
+        covered: Cell<u64>,
     }
 
     impl Fake {
@@ -723,6 +743,10 @@ mod tests {
             Ok(())
         }
         fn tap_element(&self, el: &Element, sel: &Sel) -> Result<(f64, f64), String> {
+            if self.covered.get() > 0 {
+                self.covered.set(self.covered.get() - 1);
+                return Err(format!("tap-on: {} cannot receive the tap at (60, 40): Sheet", Fake::id_of(sel)));
+            }
             self.note(&format!("tap {}", Fake::id_of(sel)));
             let b = el.bounds;
             Ok(((b.left + b.right) as f64 / 2.0, (b.top + b.bottom) as f64 / 2.0))
@@ -922,6 +946,18 @@ mod tests {
         assert!(call(&dev, &ctx, "get_element", &args(json!({ "sel": { "point": "1,2" } })), None).unwrap_err().error.contains("tap_on's only"));
         assert!(call(&dev, &ctx, "get_element", &args(json!({ "sel": { "css": ".x" } })), None).unwrap_err().error.contains("not on android"));
         assert!(call(&dev, &ctx, "tap_on", &args(json!({ "sel": "Go", "bogus": 1 })), None).unwrap_err().usage);
+    }
+
+    #[test]
+    fn given_a_covered_target_when_it_is_tapped_then_the_tap_lands_once_it_is_uncovered() {
+        // Given a target a sheet covers for the first two taps
+        let (dev, ctx) = (Fake::with("Go", 0), Ctx::default());
+        dev.covered.set(2);
+        // When it is tapped
+        let tapped = call(&dev, &ctx, "tap_on", &args(json!({ "sel": { "id": "Go" } })), None).unwrap();
+        // Then the third tap landed, and only that one reached the device
+        assert_eq!((tapped["x"].clone(), dev.covered.get()), (json!(60.0), 0));
+        assert_eq!(dev.calls.borrow().iter().filter(|c| *c == "tap Go").count(), 1);
     }
 
     #[test]

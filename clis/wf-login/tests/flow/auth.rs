@@ -582,6 +582,7 @@ fn a_gcloud_login_mirrors_its_credential_into_the_vault_and_clear_empties_that_s
     // Given a vault that holds the gcloud secret, and a listener that finishes the login with its credential file
     let d = Desk::new();
     d.stub("bws", VAULT_STUB);
+    d.stub("gcloud", "exit 0");
     let content = base64::engine::general_purpose::STANDARD.encode("sqlite-bytes");
     let edit = [("BWS_ADMIN_ACCESS_TOKEN", Some("edit".to_string()))];
     d.server.routes(&[
@@ -604,7 +605,7 @@ fn a_gcloud_login_mirrors_its_credential_into_the_vault_and_clear_empties_that_s
     std::fs::remove_file(d.home.join("bws.log")).unwrap();
     let cleared = d.login(&["gcloud", "--clear"], &edit);
     // Then the secret is first emptied (a value no restore can use as a login), then set again by the new login
-    assert_eq!(cleared.exit_code, 0, "{}", cleared.stderr);
+    assert_eq!(cleared.exit_code, 0, "stdout: {}\nstderr: {}", cleared.stdout, cleared.stderr);
     assert!(cleared.stdout.contains("gcloud: vault secret GCLOUD_DRIVE_CREDENTIALS_DB_B64 cleared"), "{}", cleared.stdout);
     let log = std::fs::read_to_string(d.home.join("bws.log")).unwrap();
     let edits: Vec<&str> = log.lines().filter(|l| l.contains("secret edit")).collect();

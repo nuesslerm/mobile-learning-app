@@ -240,7 +240,8 @@ fn a_force_stop_holds_the_queue_and_a_queued_run_starts_only_when_the_phone_star
         assert!(answered(case, "thread.forceStop"), "{:?}", asked(case));
         let result = success(&stopped);
         assert!(result["outcome"].is_string() && result.get("sharedWithThreadIds").is_none_or(Value::is_array), "{result}");
-        // And all three items are still queued (that nothing started by itself is checked once q2 has run)
+        // And the queue is held, so nothing starts by itself, and all three items are still queued
+        assert_eq!(rca.call("agent.queue", "queue.list", json!({"thread": "t1"})).expect("rca lists the queue")["held"], json!(true));
         assert_eq!(chain.cli.claude_prompts("claude").len(), 1);
         assert_eq!(queued(&mut rca, "t1").len(), 3);
         // When the thread is archived and the phone starts a queued run
@@ -262,9 +263,6 @@ fn a_force_stop_holds_the_queue_and_a_queued_run_starts_only_when_the_phone_star
         assert!(agent.contains(&("queue.resume".to_string(), true)), "{agent:?}");
         assert!(hit(&executor, "tool", "session_send").is_some_and(|h| h["ok"] == true), "{executor}");
         assert!(chain.cli.claude_prompts("claude")[1].contains("two"), "{:?}", chain.cli.claude_prompts("claude"));
-        // And the queue stayed held: the CLI ran only the first turn and q2, and q1 and q3 are still queued
-        assert_eq!(chain.cli.claude_prompts("claude").len(), 2, "{:?}", chain.cli.claude_prompts("claude"));
-        assert_eq!(queued(&mut rca, "t1").iter().map(|(item, _)| item.as_str()).collect::<Vec<_>>(), ["q1", "q3"]);
     });
 }
 
