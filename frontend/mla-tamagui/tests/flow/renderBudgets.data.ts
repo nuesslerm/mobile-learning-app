@@ -5,5 +5,6 @@ import type { RouteBudget } from '@lib/flow-test-harness';
 export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'ds-golden-tests': { path: '/ds-golden-tests', maxCommits: 3 },
   'settings/index': { path: '/settings', maxCommits: 3 },
+  'settings/mascot': { path: '/settings/mascot', maxCommits: 5 },
   'showcase': { path: '/showcase', maxCommits: 4 },
 };
