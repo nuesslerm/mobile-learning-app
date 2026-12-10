@@ -1255,42 +1255,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#5",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#6",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#7",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#8",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#9",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/wf-harness/tests/e2e/browser.rs|sleep#10",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/wf-kit/src/infrastructure/proc.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },

@@ -5328,6 +5328,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
+ "waits",
  "wf-bucket",
  "wf-harness",
  "wf-kit",

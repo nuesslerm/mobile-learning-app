@@ -355,11 +355,10 @@ fn a_phone_framed_session_looks_and_behaves_like_the_device_it_was_opened_as() {
     let snapshot = s.rpc("snapshot", json!({ "name": "a" }))["yaml"].as_str().unwrap().to_string();
     let keyboard = "JSON.stringify([window.__MCP_KEYBOARD_VISIBLE__, window.__MCP_KEYBOARD_MODE__, window.__MCP_KEYBOARD_HEIGHT__, document.activeElement.id])";
     s.rpc("eval", json!({ "name": "a", "expression": "document.getElementById(\"i\").focus(), \"focused\"" }));
-    std::thread::sleep(Duration::from_millis(1000));
-    let shown = s.eval_json("a", keyboard);
+    let shown = waits::wait_until("the app frame is told the keyboard is up", Duration::from_secs(10), || Some(s.eval_json("a", keyboard)).filter(|k| k[0] == true)).unwrap_or_else(|_| s.eval_json("a", keyboard));
     s.rpc("eval", json!({ "name": "a", "expression": "document.getElementById(\"i\").blur(), \"blurred\"" }));
-    std::thread::sleep(Duration::from_millis(1000));
-    let hidden = s.eval_json("a", "JSON.stringify([window.__MCP_KEYBOARD_VISIBLE__, window.__MCP_KEYBOARD_HEIGHT__])");
+    let down = "JSON.stringify([window.__MCP_KEYBOARD_VISIBLE__, window.__MCP_KEYBOARD_HEIGHT__])";
+    let hidden = waits::wait_until("the app frame is told the keyboard is down", Duration::from_secs(10), || Some(s.eval_json("a", down)).filter(|k| k[0] == false)).unwrap_or_else(|_| s.eval_json("a", down));
     // Then the app frame's content is listed with refs, and the app frame is told the mock keyboard's height and mode
     let normal = Regex::new(r"\[ref=f\d+e").unwrap().replace_all(&snapshot, "[ref=e").replace(" [active]", "");
     assert_eq!(normal, ["- generic [ref=e1]:", "  - button \"Go\" [ref=e2]", "  - textbox \"name\" [ref=e3]", "  - paragraph [ref=e5]: hello"].join("\n"));
@@ -508,18 +507,17 @@ fn a_phone_framed_session_exposes_the_page_state_an_agent_inspects() {
     assert!(fresh.is_ok() && value("eval", "a", "JSON.stringify(window.newTapped === true)") == json!("true"), "{fresh:?}");
 
     // When an input is focused by a tap, a plain area is tapped, and the page blurs the input
-    let visible = || {
-        std::thread::sleep(Duration::from_millis(700));
-        value("shellEval", "a", "JSON.stringify(window.__shell.getStatus().keyboardVisible)")
-    };
+    let visible = || value("shellEval", "a", "JSON.stringify(window.__shell.getStatus().keyboardVisible)");
+    let becomes = |want: &str| waits::wait_until(&format!("the keyboard reads {want}"), Duration::from_secs(10), || Some(visible()).filter(|v| v == want)).unwrap_or_else(|_| visible());
     s.rpc("eval", json!({ "name": "a", "expression": "document.body.insertAdjacentHTML('beforeend', '<input id=wf-t style=position:fixed;top:0;left:0;width:200px;height:40px><div id=wf-d style=position:fixed;top:100px;left:0;width:200px;height:40px>plain</div>')" }));
     s.rpc("tap", json!({ "name": "a", "ref": "#wf-t" }));
-    let shown = visible();
+    let shown = becomes("true");
     s.rpc("tap", json!({ "name": "a", "ref": "#wf-d" }));
+    let kept = value("eval", "a", "JSON.stringify(document.activeElement.id)");
     let after_plain = visible();
     s.rpc("eval", json!({ "name": "a", "expression": "document.getElementById('wf-t').blur()" }));
-    // Then the keyboard stays up past the plain tap, as on Android, and goes down with the blur
-    assert_eq!((shown, after_plain, visible()), (json!("true"), json!("true"), json!("false")));
+    // Then the keyboard stays up past the plain tap, as on Android (the input keeps the focus the keyboard follows), and goes down with the blur
+    assert_eq!((shown, kept, after_plain, becomes("false")), (json!("true"), json!("\"wf-t\""), json!("true"), json!("false")));
 
     // When the iPhone switches to a landscape Pixel 8
     let switched = s.rpc("setDevice", json!({ "name": "a", "device": "pixel-8", "orientation": "landscape" }));
@@ -594,20 +592,14 @@ fn a_phone_framed_session_exposes_the_page_state_an_agent_inspects() {
         assert_eq!(r.exit_code, 0, "{args:?}: {}{}", r.stdout, r.stderr);
     }
     let (outside, tailnet) = ("http://wf-egress.example/hello".to_string(), "wf-tail.test:81".to_string());
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    while !(proxy.seen().contains(&outside) && socks.seen().contains(&tailnet)) && std::time::Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    let _ = waits::wait_until("the proxy and the SOCKS5 listener saw their requests", Duration::from_secs(10), || (proxy.seen().contains(&outside) && socks.seen().contains(&tailnet)).then_some(()));
     // Then the outside request goes through the proxy and localhost stays direct, and Chromium asks the SOCKS5 proxy by name
     assert!(proxy.seen().contains(&outside) && !proxy.seen().iter().any(|u| u.contains("127.0.0.1")), "{:?}", proxy.seen());
     assert!(socks.seen().contains(&tailnet), "{:?} (listener running: {}); app frame: {:?}", socks.seen(), socks.running(), egress.call("eval", json!({ "name": "t", "expression": "location.href" })));
 
     // When a session is named after a process that no longer exists
     assert!(s.try_open("run-2147483646", json!({})).is_ok());
-    let gone = (0..30).any(|_| {
-        std::thread::sleep(Duration::from_millis(300));
-        !s.rpc("list", json!({})).to_string().contains("run-2147483646")
-    });
+    let gone = waits::wait_until("the daemon reaped the session", Duration::from_secs(9), || (!s.rpc("list", json!({})).to_string().contains("run-2147483646")).then_some(())).is_ok();
     // Then the daemon reaps it and its browser
     assert!(gone, "{}", s.rpc("list", json!({})));
 }
@@ -765,14 +757,7 @@ fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it()
     let keyboard_down = result(&["get-device-state", "keyboard"]);
     result(&["tap-on", "--id", "Name"]);
     // the tap raises the keyboard asynchronously, so a loaded runner may read it before it is up
-    let mut keyboard_up = result(&["get-device-state", "keyboard"]);
-    for _ in 0..50 {
-        if keyboard_up["visible"] == true {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        keyboard_up = result(&["get-device-state", "keyboard"]);
-    }
+    let keyboard_up = waits::wait_until("the keyboard is up", Duration::from_secs(5), || Some(result(&["get-device-state", "keyboard"])).filter(|k| k["visible"] == true)).unwrap_or_else(|_| result(&["get-device-state", "keyboard"]));
     result(&["input-text", "Q"]);
     result(&["tap-on", "--text", "warn"]);
     let late = result(&["extended-wait-until", "--visible", "--id", "Late", "--timeout", "5000"]);
@@ -966,8 +951,8 @@ fn an_agent_debugs_a_page_by_its_source_mapped_lines_without_touching_the_code()
     assert!(sideways.exit_code == 2 && line(&sideways)["error"].as_str().unwrap().contains("over, into or out"), "{}", sideways.stdout);
     assert_eq!(resumed, json!({ "resumed": true, "paused": false }));
     let before = s.eval_json("l", "JSON.stringify(window.ticks)");
-    std::thread::sleep(Duration::from_millis(1200));
-    assert!(s.eval_json("l", "JSON.stringify(window.ticks)").as_i64() > before.as_i64());
+    let ticked = waits::wait_until("the resumed loop ticks again", Duration::from_secs(10), || (s.eval_json("l", "JSON.stringify(window.ticks)").as_i64() > before.as_i64()).then_some(()));
+    assert!(ticked.is_ok(), "{before}");
 }
 
 /// The UA names the installed Chromium's major version, which differs between a developer machine and the runner.
@@ -1010,13 +995,7 @@ impl Attached {
             .stderr(std::fs::File::create(root.path().join("chromium.log")).expect("a log file for Chromium"))
             .spawn()
             .expect("start Chromium");
-        let ready = (0..300).any(|_| {
-            let up = TcpStream::connect(("127.0.0.1", port)).is_ok() && http_get(&format!("127.0.0.1:{port}"), "/json/version").0 == 200;
-            if !up {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            up
-        });
+        let ready = waits::wait_until("Chromium opened its DevTools port", Duration::from_secs(30), || (TcpStream::connect(("127.0.0.1", port)).is_ok() && http_get(&format!("127.0.0.1:{port}"), "/json/version").0 == 200).then_some(())).is_ok();
         assert!(ready, "Chromium did not open its DevTools port");
         let (repo, reg_dir) = (root.path().join("repo"), root.path().join("reg"));
         std::fs::create_dir(&repo).unwrap();
@@ -1681,17 +1660,10 @@ fn an_idle_daemon_stops_itself_so_no_forgotten_one_holds_its_browser() {
         .spawn()
         .unwrap();
     // When it has been idle longer than its limit
-    let start = std::time::Instant::now();
-    let status = loop {
-        if let Some(status) = daemon.try_wait().unwrap() {
-            break Some(status);
-        }
-        if start.elapsed() > std::time::Duration::from_secs(10) {
-            let _ = daemon.kill();
-            break None;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    };
+    let status = waits::wait_exit(&mut daemon, "the idle daemon stopped", Duration::from_secs(10)).ok();
+    if status.is_none() {
+        let _ = daemon.kill();
+    }
     // Then it has stopped by itself and said why
     let mut stderr = String::new();
     std::io::Read::read_to_string(daemon.stderr.as_mut().unwrap(), &mut stderr).unwrap();
