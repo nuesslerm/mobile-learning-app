@@ -10,5 +10,7 @@
   "browser-e2e-tests (1/2) / Export the web app",
   "eas-update-ios / Publish this revision for the iOS simulator",
   "wf-build (arm64) / This commit's wf",
-  "wf-build / This commit's wf"
+  "wf-build / This commit's wf",
+  "build (orca-serve) / Build and push the images",
+  "build (t3-serve) / Build and push the images"
 ]
