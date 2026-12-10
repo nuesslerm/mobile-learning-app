@@ -1,0 +1,130 @@
+use std::fmt;
+use std::process::{Child, ExitStatus};
+use std::time::{Duration, Instant};
+
+const FIRST_POLL: Duration = Duration::from_millis(1);
+const LONGEST_POLL: Duration = Duration::from_millis(50);
+
+/// An event that did not happen by its deadline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Missed {
+    pub what: String,
+    pub within: Duration,
+}
+
+impl fmt::Display for Missed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} did not happen within {} ms", self.what, self.within.as_millis())
+    }
+}
+
+impl std::error::Error for Missed {}
+
+fn next_poll(poll: Duration) -> Duration {
+    (poll * 2).min(LONGEST_POLL)
+}
+
+/// Blocks until `probe` reports the event (`Some`) or `within` has passed.
+pub fn wait_until<T>(what: &str, within: Duration, mut probe: impl FnMut() -> Option<T>) -> Result<T, Missed> {
+    let start = Instant::now();
+    let mut poll = FIRST_POLL;
+    loop {
+        if let Some(found) = probe() {
+            return Ok(found);
+        }
+        let left = within.saturating_sub(start.elapsed());
+        if left.is_zero() {
+            return Err(Missed { what: what.to_string(), within });
+        }
+        std::thread::sleep(poll.min(left));
+        poll = next_poll(poll);
+    }
+}
+
+/// Blocks until the child exits or `within` has passed; the child is left running on a miss, for the caller to kill.
+pub fn wait_exit(child: &mut Child, what: &str, within: Duration) -> Result<ExitStatus, Missed> {
+    wait_until(what, within, || child.try_wait().ok().flatten())
+}
+
+/// How a retried operation spaces its attempts: the pause doubles from `first` up to `longest`, for at most `attempts`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Backoff {
+    pub first: Duration,
+    pub longest: Duration,
+    pub attempts: u32,
+}
+
+/// The last error of an operation that failed on every attempt.
+#[derive(Debug)]
+pub struct Exhausted<E> {
+    pub what: String,
+    pub attempts: u32,
+    pub last: E,
+}
+
+impl<E: fmt::Display> fmt::Display for Exhausted<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} failed {} times, last: {}", self.what, self.attempts, self.last)
+    }
+}
+
+impl<E: fmt::Debug + fmt::Display> std::error::Error for Exhausted<E> {}
+
+/// Runs `attempt` until it succeeds or the policy's attempts are spent.
+pub fn retry<T, E>(what: &str, policy: Backoff, mut attempt: impl FnMut() -> Result<T, E>) -> Result<T, Exhausted<E>> {
+    let mut pause = policy.first;
+    let mut tried = 0;
+    loop {
+        tried += 1;
+        match attempt() {
+            Ok(value) => return Ok(value),
+            Err(last) if tried >= policy.attempts.max(1) => return Err(Exhausted { what: what.to_string(), attempts: tried, last }),
+            Err(_) => {
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(policy.longest);
+            }
+        }
+    }
+}
+
+/// `wait_until` for async probes on tokio.
+#[cfg(feature = "tokio")]
+pub async fn wait_until_async<T, F>(what: &str, within: Duration, mut probe: impl FnMut() -> F) -> Result<T, Missed>
+where
+    F: std::future::Future<Output = Option<T>>,
+{
+    let start = Instant::now();
+    let mut poll = FIRST_POLL;
+    loop {
+        if let Some(found) = probe().await {
+            return Ok(found);
+        }
+        let left = within.saturating_sub(start.elapsed());
+        if left.is_zero() {
+            return Err(Missed { what: what.to_string(), within });
+        }
+        tokio::time::sleep(poll.min(left)).await;
+        poll = next_poll(poll);
+    }
+}
+
+/// `retry` for async operations on tokio.
+#[cfg(feature = "tokio")]
+pub async fn retry_async<T, E, F>(what: &str, policy: Backoff, mut attempt: impl FnMut() -> F) -> Result<T, Exhausted<E>>
+where
+    F: std::future::Future<Output = Result<T, E>>,
+{
+    let mut pause = policy.first;
+    let mut tried = 0;
+    loop {
+        tried += 1;
+        match attempt().await {
+            Ok(value) => return Ok(value),
+            Err(last) if tried >= policy.attempts.max(1) => return Err(Exhausted { what: what.to_string(), attempts: tried, last }),
+            Err(_) => {
+                tokio::time::sleep(pause).await;
+                pause = (pause * 2).min(policy.longest);
+            }
+        }
+    }
+}

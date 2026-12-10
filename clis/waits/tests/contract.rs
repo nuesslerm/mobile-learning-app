@@ -1,0 +1,76 @@
+//! The waits against real time and a real child process; every bound below is the deadline under test, not a pause.
+use std::process::Command;
+use std::time::Duration;
+
+use waits::{retry, retry_async, wait_exit, wait_until, wait_until_async, Backoff};
+
+const POLICY: Backoff = Backoff { first: Duration::from_millis(1), longest: Duration::from_millis(4), attempts: 3 };
+
+#[test]
+fn an_event_that_happens_ends_the_wait_with_its_value() {
+    // Given a probe that sees the event on its third look
+    let mut looks = 0;
+
+    // When the wait runs
+    let found = wait_until("the third look", Duration::from_secs(5), || {
+        looks += 1;
+        (looks == 3).then_some(looks)
+    });
+
+    // Then it returns what the probe saw, after exactly three looks
+    assert_eq!(found, Ok(3));
+}
+
+#[test]
+fn an_event_that_never_happens_fails_naming_it_and_its_deadline() {
+    // Given a probe that never sees the event
+    // When the wait runs with a short deadline
+    let missed = wait_until::<()>("the port to open", Duration::from_millis(20), || None).unwrap_err();
+
+    // Then the error names what never happened and the deadline
+    assert_eq!(missed.to_string(), "the port to open did not happen within 20 ms");
+}
+
+#[test]
+fn a_child_that_exits_is_waited_for_and_its_status_returned() {
+    // Given a child that exits on its own
+    let mut child = Command::new("true").spawn().unwrap();
+
+    // When its exit is waited for
+    let status = wait_exit(&mut child, "true to exit", Duration::from_secs(10)).unwrap();
+
+    // Then the status is its own
+    assert!(status.success());
+}
+
+#[test]
+fn a_retried_operation_returns_its_first_success_and_gives_up_after_its_attempts() {
+    // Given an operation that fails once, and one that always fails
+    let mut calls = 0;
+    let once = retry("flaky", POLICY, || {
+        calls += 1;
+        if calls < 2 { Err("not yet") } else { Ok(calls) }
+    });
+    let never = retry::<(), _>("broken", POLICY, || Err("down")).unwrap_err();
+
+    // Then the first succeeds on its second attempt and the second names its attempts and last error
+    assert_eq!(once.unwrap(), 2);
+    assert_eq!(never.to_string(), "broken failed 3 times, last: down");
+}
+
+#[tokio::test]
+async fn the_async_waits_behave_like_the_blocking_ones() {
+    // Given an async probe that sees the event on its second look, and an async operation that always fails
+    let mut looks = 0;
+    let found = wait_until_async("the second look", Duration::from_secs(5), || {
+        looks += 1;
+        let seen = looks == 2;
+        async move { seen.then_some(()) }
+    })
+    .await;
+    let never = retry_async::<(), _, _>("broken", POLICY, || async { Err("down") }).await.unwrap_err();
+
+    // Then the wait ends on the event and the retry names its attempts
+    assert!(found.is_ok());
+    assert_eq!(never.attempts, 3);
+}

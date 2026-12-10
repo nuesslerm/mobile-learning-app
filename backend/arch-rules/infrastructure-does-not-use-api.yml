@@ -38,6 +38,7 @@ files:
   - "**/clis/t3-serve/http/src/infrastructure/**/*.rs"
   - "**/clis/t3-serve/src/infrastructure/**/*.rs"
   - "**/clis/telemetry/src/infrastructure/**/*.rs"
+  - "**/clis/waits/src/infrastructure/**/*.rs"
   - "**/clis/wf-bench/src/infrastructure/**/*.rs"
   - "**/clis/wf-bucket/src/infrastructure/**/*.rs"
   - "**/clis/wf-harness/src/infrastructure/**/*.rs"

@@ -295,6 +295,12 @@ ls:
   clis/telemetry/src/bin:
     .dir: kebab-case
     .rs: kebab-case
+  clis/waits/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  clis/waits/src/*:
+    .dir: snake_case
+    .rs: snake_case
   clis/wf-kit/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)

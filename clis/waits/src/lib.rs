@@ -1,0 +1,10 @@
+//! Waiting for an event, never for a guessed duration. Every wait names what it waits for and the deadline by which it
+//! must have happened; when it does not, the error says what never happened. These functions are the only place in the
+//! repository allowed to sleep (`wf check --waits`): a call site waits on an event, the polling an event without a
+//! notification needs stays in here.
+
+mod infrastructure;
+
+pub use infrastructure::waits::{retry, wait_exit, wait_until, Backoff, Exhausted, Missed};
+#[cfg(feature = "tokio")]
+pub use infrastructure::waits::{retry_async, wait_until_async};

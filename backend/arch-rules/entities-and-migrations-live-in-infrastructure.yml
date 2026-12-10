@@ -56,6 +56,7 @@ files:
   - "**/clis/t3-serve/store/src/**/*.rs"
   - "**/clis/telemetry/src/**/*.rs"
   - "**/clis/vnc-auth-capture/listener/src/**/*.rs"
+  - "**/clis/waits/src/**/*.rs"
   - "**/clis/wf-bench/src/**/*.rs"
   - "**/clis/wf-bucket/src/**/*.rs"
   - "**/clis/wf-harness/src/**/*.rs"

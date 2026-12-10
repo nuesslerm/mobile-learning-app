@@ -1,0 +1,62 @@
+// Waiting for an event, never for a guessed duration (issue 128). Every wait names what it waits for and the deadline
+// by which it must have happened; the polling an event without a notification needs stays in here, the only place
+// `wf check --waits` lets a timer stand in for an event.
+
+const FIRST_POLL_MS = 1;
+const LONGEST_POLL_MS = 50;
+
+/** An event that did not happen by its deadline. */
+export class Missed extends Error {
+  constructor(
+    readonly what: string,
+    readonly deadlineMs: number,
+  ) {
+    super(`${what} did not happen within ${deadlineMs} ms`);
+    this.name = 'Missed';
+  }
+}
+
+/** The last error of an operation that failed on every attempt. */
+export class Exhausted extends Error {
+  constructor(
+    readonly what: string,
+    readonly attempts: number,
+    readonly last: unknown,
+  ) {
+    super(`${what} failed ${attempts} times, last: ${last instanceof Error ? last.message : String(last)}`);
+    this.name = 'Exhausted';
+  }
+}
+
+/** How a retried operation spaces its attempts: the pause doubles from `firstMs` up to `longestMs`, for at most `attempts`. */
+export type Backoff = { firstMs: number; longestMs: number; attempts: number };
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Resolves with what `probe` reports (anything but `undefined`) once it happens, or rejects with `Missed` at the deadline. */
+export async function waitUntil<T>(what: string, { deadlineMs }: { deadlineMs: number }, probe: () => T | undefined | Promise<T | undefined>): Promise<T> {
+  const start = Date.now();
+  let poll = FIRST_POLL_MS;
+  for (;;) {
+    const found = await probe();
+    if (found !== undefined) return found;
+    const left = deadlineMs - (Date.now() - start);
+    if (left <= 0) throw new Missed(what, deadlineMs);
+    await pause(Math.min(poll, left));
+    poll = Math.min(poll * 2, LONGEST_POLL_MS);
+  }
+}
+
+/** Runs `attempt` until it resolves or the policy's attempts are spent. */
+export async function retry<T>(what: string, policy: Backoff, attempt: () => Promise<T>): Promise<T> {
+  let wait = policy.firstMs;
+  for (let tried = 1; ; tried++) {
+    try {
+      return await attempt();
+    } catch (last) {
+      if (tried >= Math.max(1, policy.attempts)) throw new Exhausted(what, tried, last);
+      await pause(wait);
+      wait = Math.min(wait * 2, policy.longestMs);
+    }
+  }
+}
