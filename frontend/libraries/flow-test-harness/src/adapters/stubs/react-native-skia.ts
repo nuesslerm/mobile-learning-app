@@ -21,7 +21,7 @@ const svgString = (path: unknown) =>
 
 // Each primitive is also drawn as SVG (path, circle, text, group), so a golden of a flow test shows what the canvas holds:
 // the guide letter and any stroke the test drew.
-const SVG_TAG: Record<string, string> = { Path: 'path', Circle: 'circle', Text: 'text', Group: 'g', Rect: 'rect', LinearGradient: 'linearGradient', RadialGradient: 'radialGradient', Shadow: 'filter' };
+const SVG_TAG: Record<string, string> = { Image: 'image', Path: 'path', Circle: 'circle', Text: 'text', Group: 'g', Rect: 'rect', LinearGradient: 'linearGradient', RadialGradient: 'radialGradient', Shadow: 'filter' };
 const primitive = (name: string) => {
   const Comp = ({ children, testID, path, color, strokeWidth, style, opacity, strokeCap, strokeJoin, ...rest }: PrimitiveProps) => {
     const attrs: Attrs = { 'data-skia': name };
@@ -61,6 +61,8 @@ const primitive = (name: string) => {
       Object.assign(attrs, { cx: rest.cx, cy: rest.cy, r: rest.r, fill: paint });
     } else if (tag === 'rect') {
       Object.assign(attrs, { x: rest.x, y: rest.y, width: rest.width, height: rest.height, fill: paint });
+    } else if (tag === 'image') {
+      Object.assign(attrs, { x: rest.x, y: rest.y, width: rest.width, height: rest.height, href: (rest.image as { src?: unknown } | null)?.src });
     } else if (tag === 'text') {
       Object.assign(attrs, { x: rest.x, y: rest.y, fill: paint });
     }
@@ -134,10 +136,14 @@ const LinearGradient = primitive('LinearGradient');
 const RadialGradient = primitive('RadialGradient');
 const Shadow = primitive('Shadow');
 const vec = (x = 0, y?: number) => ({ x, y: y ?? x });
+const Image = primitive('Image');
+const BlendColor = primitive('BlendColor');
+// The loaded image is the source itself, so a test reads which layer a part drew.
+const useImage = (source: unknown) => (source == null ? null : { src: source });
 
 // LoadSkiaWeb and WithSkiaWeb live on the package's /lib/module/web subpath, not its root, so only the root names are checked.
-const root = { Canvas, Path, Circle, Group, Rect, Line, Text, LinearGradient, RadialGradient, Shadow, vec, Skia } satisfies StubOf<typeof import('@shopify/react-native-skia')>;
+const root = { Canvas, Path, Circle, Group, Rect, Line, Text, LinearGradient, RadialGradient, Shadow, vec, Skia, Image, BlendColor, useImage } satisfies StubOf<typeof import('@shopify/react-native-skia')>;
 const mod = { ...root, LoadSkiaWeb, WithSkiaWeb };
 
 export default mod;
-export { Canvas, Path, Circle, Group, Rect, Line, Text, LinearGradient, RadialGradient, Shadow, vec, Skia, LoadSkiaWeb, WithSkiaWeb };
+export { Canvas, Path, Circle, Group, Rect, Line, Text, LinearGradient, RadialGradient, Shadow, vec, Skia, Image, BlendColor, useImage, LoadSkiaWeb, WithSkiaWeb };

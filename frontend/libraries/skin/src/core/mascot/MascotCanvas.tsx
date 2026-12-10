@@ -1,12 +1,13 @@
-import { Canvas, Group, Path, RadialGradient, Shadow, Skia, vec, type SkPath } from '@shopify/react-native-skia';
+import { BlendColor, Canvas, Group, Image, Path, RadialGradient, Shadow, Skia, useImage, vec, type SkPath } from '@shopify/react-native-skia';
 import type { ComponentProps, ReactNode } from 'react';
 import { useDerivedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 
 import { mascotArt, type MascotLayerArt } from './arts';
 
 import { composeMascot, resolvePaint, shapePath, type MascotLayer } from './compose';
-import { statusOfPose, type MascotPose, type MascotStatus, type MascotStyle, type Point, type Shape } from './rig';
+import { STATUS_COLORS, statusOfPose, type MascotPose, type MascotStatus, type MascotStyle, type Point, type Shape } from './rig';
 import { mascotRig } from './rigs';
+import { RENDERED_LAYERS, type LayerSource } from './renderedLayers';
 
 type GroupProps = ComponentProps<typeof Group>;
 export type MascotTransform = GroupProps['transform'];
@@ -61,6 +62,39 @@ function ShapeView({ shape, status }: { shape: Shape; status: MascotStatus }) {
 
 const vectorArt: MascotLayerArt = ({ layer, status }) => layer.shapes.map((shape, at) => <ShapeView key={at} shape={shape} status={status} />);
 
+function LayerImage({ source, tint }: { source: LayerSource; tint?: string }) {
+  const image = useImage(source);
+  if (!image) return null;
+  return (
+    <Image image={image} x={0} y={0} width={100} height={100} fit="fill">
+      {tint ? <BlendColor color={tint} mode="multiply" /> : null}
+    </Image>
+  );
+}
+
+/** Which Blender layer a part draws; the accent (antenna, steam, leaves) is baked into the body but Bolt's bulb, tinted by status. */
+function renderedLayer(layer: MascotLayer): string | null {
+  switch (layer.part) {
+    case 'eyes':
+    case 'mouth':
+      return `${layer.part}-${layer.variant}`;
+    case 'accent':
+      return 'bulb';
+    case 'badge':
+      return null;
+    default:
+      return layer.part;
+  }
+}
+
+// The Blender set (blender/mascots.py): each part a pre-lit image of the full box. The badge stays vector.
+const renderedArt: MascotLayerArt = ({ rig, layer, status }) => {
+  const name = renderedLayer(layer);
+  const source = name ? RENDERED_LAYERS[rig.id]?.[name] : undefined;
+  if (source === undefined) return name === null ? vectorArt({ rig, layer, status }) : null;
+  return <LayerImage source={source} tint={name === 'bulb' ? STATUS_COLORS[status] : undefined} />;
+};
+
 /** The pose's motion, as UI-thread values: the wave turns the left arm, `legs` swings both legs, `blink` squashes the eyes. */
 export interface MascotMotion {
   wave: Readonly<SharedValue<number>>;
@@ -109,7 +143,7 @@ export interface MascotDrawingProps {
 export function MascotDrawing({ mascot, look = 'vector', pose, status, motion, renderPart = motion ? (slot) => <MovingPart slot={slot} motion={motion} /> : stillPart }: MascotDrawingProps) {
   const shown = status ?? statusOfPose(pose);
   const rig = mascotRig(mascot);
-  const art = mascotArt(look) ?? vectorArt;
+  const art = mascotArt(look) ?? (look === 'rendered' ? renderedArt : vectorArt);
   return composeMascot(rig, pose, shown)
     .filter((layer) => layer.shapes.length > 0)
     .map((layer, index) => (

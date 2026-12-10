@@ -46,7 +46,23 @@ describe('Settings flow (index and appearance screens)', () => {
     expect(getMascotChoice()).toEqual({ style: 'vector', id: 'bolt' });
 
     await app.render('/settings');
-    expect(screen.getByTestId('SettingsRow-MascotValue').textContent).toBe('Bolt');
+    expect(screen.getByTestId('SettingsRow-MascotValue').textContent).toBe('Bolt · Vector');
+  });
+
+  it('given the Mascot screen, when Brew from the Rendered set is tapped, then the choice is the rendered Brew and its figure draws the Blender layers', async () => {
+    await app.render('/settings/mascot');
+    expect(screen.getAllByTestId(/^MascotSettingsScreen-Choice-[a-z]+-rendered$/)).toHaveLength(5);
+
+    await userEvent.click(screen.getByTestId('MascotSettingsScreen-Choice-brew-rendered'));
+
+    await waitFor(() => expect(screen.getByTestId('MascotSettingsScreen-Check-brew-rendered')).toBeTruthy());
+    expect(getMascotChoice()).toEqual({ style: 'rendered', id: 'brew' });
+    const layers = () => [...screen.getByTestId('MascotSettingsScreen-Choice-brew-rendered-Content').querySelectorAll('image')].map((node) => String(node.getAttribute('href')));
+    await waitFor(() => expect(layers().some((href) => href.includes('brew/body'))).toBe(true));
+    expect(layers().some((href) => href.includes('brew/mouth-grin'))).toBe(true);
+
+    await app.render('/settings');
+    expect(screen.getByTestId('SettingsRow-MascotValue').textContent).toBe('Brew · Rendered');
   });
 
   it('given the settings index renders, when it mounts, then all six rows are present and each carries the href the contract names', async () => {

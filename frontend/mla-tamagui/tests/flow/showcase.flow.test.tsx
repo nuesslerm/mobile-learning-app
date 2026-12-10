@@ -96,7 +96,8 @@ describe(`Design system showcase (${flowSkin})`, () => {
 
     for (const id of ['pip', 'bolt', 'wisp', 'brew', 'sprout']) {
       const strip = await screen.findByTestId(`ShowcaseMascots-${id}-Strip`);
-      expect(strip.querySelectorAll('[data-skia="Group"] > [data-skia="Group"]').length).toBeGreaterThan(0);
+      // The strip holds its place until the renderer module loads, so wait for the drawing, not the placeholder.
+      await waitFor(() => expect(strip.querySelectorAll('[data-skia="Group"] > [data-skia="Group"]').length).toBeGreaterThan(0));
     }
     expect(screen.getByText('Sprout')).toBeTruthy();
   });

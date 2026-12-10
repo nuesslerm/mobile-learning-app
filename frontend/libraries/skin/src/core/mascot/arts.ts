@@ -7,8 +7,11 @@ import type { MascotRig, MascotStatus, MascotStyle } from './rig';
 export type MascotLayerArt = (args: { rig: MascotRig; layer: MascotLayer; status: MascotStatus }) => ReactNode;
 
 // The seam for a second look of the same five: register its layer art under its style; pivots, poses and motion stay
-// shared. The vector rig is built in and drawn by the Skia renderer itself.
-const arts = new Map<MascotStyle, MascotLayerArt | 'built-in'>([['vector', 'built-in']]);
+// shared. The vector rig and the Blender set are built in and drawn by the Skia renderer itself.
+const arts = new Map<MascotStyle, MascotLayerArt | 'built-in'>([
+  ['vector', 'built-in'],
+  ['rendered', 'built-in'],
+]);
 
 export function registerMascotArt(style: MascotStyle, art: MascotLayerArt): void {
   arts.set(style, art);
