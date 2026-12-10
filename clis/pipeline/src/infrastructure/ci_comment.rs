@@ -173,7 +173,8 @@ pub(crate) fn send(env: &Env, method: &str, url: &str, body: Option<&Value>) -> 
 /// One line per GitHub API call in `WF_GITHUB_API_LOG` (the hosted job's own file): the wf command that made it, the method and the path with its
 /// numbers and query dropped, so the job can say which command spends the installation's hourly budget.
 fn note_api_call(method: &str, url: &str) {
-    let Some(log) = var("WF_GITHUB_API_LOG") else { return };
+    // only the real API: a job's flow tests run wf against stand-in servers with the same variable set
+    let Some(log) = var("WF_GITHUB_API_LOG").filter(|_| url.starts_with("https://api.github.com/")) else { return };
     let command: Vec<String> = std::env::args().skip(1).take_while(|a| !a.starts_with('-')).take(3).collect();
     let line = format!("wf {}\t{method}\t{}\n", command.join(" "), api_path(url));
     let _ = std::fs::OpenOptions::new().create(true).append(true).open(log).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));

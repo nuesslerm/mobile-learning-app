@@ -280,17 +280,17 @@ fn given_a_job_with_no_kept_steps_or_no_samples_when_the_resources_are_read_then
 }
 
 #[test]
-fn given_an_api_call_log_when_a_ci_command_reads_the_api_then_each_call_is_a_line_with_its_command_and_path() {
-    // Given an API that refuses the run listing, and a log for the job's GitHub calls
+fn given_an_api_call_log_when_a_ci_command_reads_a_stand_in_server_then_the_log_stays_empty() {
+    // Given a stand-in API that refuses the run listing (as a job's flow tests run it), and the job's log for GitHub calls
     let server = MockServer::start(None);
     server.routes(&[("GET /repos/o/r/actions/runs?status=in_progress&per_page=100", MockReply::json(403, json!({"message": "forbidden"})))]);
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("api-calls.tsv");
 
-    // When the concurrency is read
+    // When the concurrency is read from it
     let r = wf(&server, &["concurrency", "--run", "7"], &[("WF_GITHUB_API_LOG", &log.display().to_string())]);
 
-    // Then the log has the call: the wf command, the method and the path without its query
+    // Then no line is written: only calls to the real API spend the installation's budget
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    assert_eq!(std::fs::read_to_string(&log).unwrap(), "wf ci concurrency\tGET\t/repos/o/r/actions/runs\n");
+    assert!(!log.exists(), "{}", std::fs::read_to_string(&log).unwrap_or_default());
 }
