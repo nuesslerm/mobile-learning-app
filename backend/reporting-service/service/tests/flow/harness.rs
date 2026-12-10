@@ -350,12 +350,8 @@ pub async fn get(app: &App, path: &str) -> Value {
 
 /// Polls `path` until `done` holds or five seconds pass, and returns the last body either way.
 pub async fn eventually(app: &App, path: &str, done: impl Fn(&Value) -> bool) -> Value {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-    loop {
-        let body = get(app, path).await;
-        if done(&body) || tokio::time::Instant::now() > deadline {
-            return body;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    match waits::wait_until_async(path, Duration::from_secs(5), async || Some(get(app, path).await).filter(|body| done(body))).await {
+        Ok(body) => body,
+        Err(_) => get(app, path).await,
     }
 }

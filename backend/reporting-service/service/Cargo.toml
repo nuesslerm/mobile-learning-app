@@ -28,6 +28,7 @@ tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt-m
 tracing.workspace = true
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 telemetry = { version = "0.1", registry = "mla", features = ["metrics", "testing"] }
 service-kit = { version = "0.1", registry = "mla", features = ["e2e", "blackbox"] }
 http-body-util.workspace = true
