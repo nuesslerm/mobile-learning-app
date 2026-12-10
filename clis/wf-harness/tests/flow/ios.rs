@@ -313,6 +313,24 @@ esac"#
 }
 
 #[test]
+fn prepare_ios_switches_reduce_motion_on_a_named_simulator() {
+    // Given a local simulator.
+    let sandbox = SlotSandbox::new("wf-ios-reduce-motion-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    sandbox.stub("xcrun", r#"echo "$*" >> "$(dirname "$0")/xcrun.log""#);
+
+    // When Reduce Motion is switched on.
+    let run = sandbox.run(&["test", "prepare-ios", "--device", "local-sim", "--reduce-motion", "on"], &[("WF_USAGE", "off")]);
+
+    // Then the simulator's accessibility setting is written and the answer says so.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(sandbox.calls("xcrun"), ["simctl spawn local-sim defaults write com.apple.Accessibility ReduceMotionEnabled -bool true"]);
+    let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
+    assert_eq!(reply, json!({"device": "local-sim", "reduceMotion": true}));
+}
+
+#[test]
 fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_exists_in_the_crate() {
     // Given the Python entry the CI step `wf test prepare-ios --stop-automation` runs, which adds crate folders to its import path
     let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
