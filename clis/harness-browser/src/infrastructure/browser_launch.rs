@@ -14,6 +14,7 @@ const NAVIGATION_WAIT: Duration = Duration::from_secs(30);
 /// How long a navigation waits for an arrived app document to finish loading; one still loading then is left to load.
 const LOAD_WAIT: Duration = Duration::from_secs(10);
 const BINDING_WRAPPER: &str = "(() => { for (const n of ['__mcpOpenedUrl', '__mcpFocusChange']) { const raw = window[n]; if (typeof raw !== 'function') continue; window[n] = (p) => raw(typeof p === 'string' ? p : JSON.stringify(p)); } })();";
+const FOCUSED_EDITABLE: &str = "(() => { let el = document.activeElement; for (let depth = 0; el && el.tagName === 'IFRAME' && depth < 4; depth += 1) { let inner = null; try { inner = el.contentDocument; } catch { return null; } if (!inner) return null; el = inner.activeElement; } if (!el) return false; const tag = (el.tagName || '').toLowerCase(); return tag === 'input' || tag === 'textarea' || el.getAttribute('contenteditable') === 'true' || el.getAttribute('role') === 'textbox'; })()";
 const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) return false; const tag = (el.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return true; if (el.getAttribute('contenteditable') === 'true') return true; return el.getAttribute('role') === 'textbox'; }; const report = (p) => { const fn = window.__mcpFocusChange; if (typeof fn === 'function') fn(p); }; document.addEventListener('focusin', (e) => report({ type: 'in', editable: isEditable(e.target) }), true); document.addEventListener('focusout', () => report({ type: 'out' }), true); document.addEventListener('mousedown', (e) => { const t = e.target; if (t && t.closest && !t.closest('input, textarea, select, [contenteditable=\"true\"], [role=textbox]')) e.preventDefault(); }, true); })();";
 const FAKE_MIC: &str = include_str!("../../../cdp/src/infrastructure/js/fake_mic.js");
 const FAKE_CAMERA: &str = include_str!("../../../cdp/src/infrastructure/js/fake_camera.js");
@@ -410,8 +411,12 @@ impl Session {
         }
         if self.device.blur_at.is_some_and(|t| Instant::now() >= t) {
             self.device.blur_at = None;
-            self.device.auto_visible = false;
-            self.apply_keyboard(false);
+            // every frame reports its own focus changes and their order across frames is not kept: an outer frame's
+            // focusout can land after the editor's focusin, so what is focused now decides, not the last report
+            if self.page.eval_page(FOCUSED_EDITABLE).ok().and_then(|v| v.as_bool()) != Some(true) {
+                self.device.auto_visible = false;
+                self.apply_keyboard(false);
+            }
         }
         if self.device.polling && self.device.last_poll.elapsed() >= Duration::from_millis(100) {
             self.device.last_poll = Instant::now();
