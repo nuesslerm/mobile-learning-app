@@ -35,6 +35,7 @@ import { dockPlacement, useDockPlacement } from '../../state/dockPlacement';
 import { useDockPose } from '../../state/useDockPose';
 
 const TILT = 14;
+const BOTTOM_LEAN = 9;
 const PAD = MASCOT_SIZE / 2;
 const DEG = Math.PI / 180;
 const PENDULUM = { damping: 11, stiffness: 90, mass: 0.6 };
@@ -72,7 +73,8 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
   const side = placement.side;
   const { x: restX, y: restY } = restPoint(placement, screen, band);
   const mirror = side === 'left' ? -1 : 1;
-  const lean = side === 'bottom' ? 0 : TILT * -mirror;
+  // On the bottom edge the body leans onto the forearm that rests on the edge.
+  const lean = side === 'bottom' ? BOTTOM_LEAN : TILT * -mirror;
   const hand = handPoint(mascotRig(mascot), 'dangling');
   const handX = ((mirror === 1 ? hand.x : 100 - hand.x) * MASCOT_SIZE) / 100;
   const handY = (hand.y * MASCOT_SIZE) / 100;

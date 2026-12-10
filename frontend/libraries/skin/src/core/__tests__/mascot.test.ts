@@ -48,10 +48,12 @@ describe('The mascot rigs', () => {
     expect(MASCOT_POSES.slice(10)).toEqual(['peeking', 'landing']);
   });
 
-  it('Given the peeking pose, when composed, then both arms reach out level to rest on the bottom edge and the legs hang straight', () => {
+  it('Given the peeking pose, when composed, then one forearm rests level on the bottom edge, the other is raised to wave, and the legs hang straight', () => {
     const layers = composeMascot(mascotRig('pip'), 'peeking', 'idle');
     const turn = (part: string) => layers.find((layer) => layer.part === part)!.rotate;
-    expect([turn('armL'), -turn('armR')].every((angle) => angle > 80 && angle < 105)).toBe(true);
+    expect(turn('armL')).toBeGreaterThan(140);
+    expect(-turn('armR')).toBeGreaterThan(80);
+    expect(-turn('armR')).toBeLessThan(100);
     expect(Math.abs(turn('legL')) + Math.abs(turn('legR'))).toBe(0);
   });
 

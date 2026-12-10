@@ -459,7 +459,7 @@ POSES = {
     'thinking': dict(armL=6, armR=150, legL=3, legR=-3, eyes='open', mouth='flat'),
     'sleepy': dict(armL=4, armR=4, legL=2, legR=2, eyes='sleepy', mouth='flat'),
     'oops': dict(armL=115, armR=115, legL=14, legR=-10, eyes='wide', mouth='o'),
-    'peeking': dict(armL=92, armR=92, legL=0, legR=0, eyes='open', mouth='smile'),
+    'peeking': dict(armL=150, armR=88, legL=0, legR=0, eyes='happy', mouth='grin'),
     'landing': dict(armL=70, armR=70, legL=22, legR=22, eyes='wide', mouth='grin'),
 }
 
