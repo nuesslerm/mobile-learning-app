@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { runParamsFor } from '../../../domain/run/runParams';
@@ -9,7 +9,6 @@ import type { JudgePayload } from '../../runner/judgeProtocol';
 import { judge } from './support/judgeRun';
 import { loadReferenceCorpus } from './support/referenceCorpus';
 
-vi.setConfig({ testTimeout: 120_000 });
 
 /** group-anagrams: the standard solution fails one case whose outer order the catalog fixed, so the named test below pins it instead of a reference. */
 const NO_REFERENCE = ['group-anagrams'];

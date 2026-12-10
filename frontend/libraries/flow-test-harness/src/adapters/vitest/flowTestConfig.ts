@@ -285,6 +285,7 @@ export async function flowTestConfig(
       exclude: ['@rn-primitives/slot'],
     },
     test: {
+      hookTimeout: 0,
       include: [FLOW_TEST_GLOB],
       environment: 'jsdom',
       setupFiles: [
@@ -297,7 +298,7 @@ export async function flowTestConfig(
       env: { FLOW_DEBUG_OUT: debugOut },
       provide: { flowAppRoot: options.packageDir },
       // A file's first test compiles its lazily loaded route (12-15 s alone), over 20 s under the parallel pre-commit run.
-      testTimeout: 60_000,
+      testTimeout: 0,
       // Every dependency goes through vite so the react-native alias applies to
       // CommonJS requires too (an externalized dep would load the Flow-syntax entry).
       // @rn-primitives ships JSX in .mjs, which import-analysis cannot parse; the

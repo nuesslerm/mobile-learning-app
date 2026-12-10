@@ -68,7 +68,7 @@ describe('the pure mapping against CodeMirror ChangeSet and SelectionRange', () 
       }
     }
     expect(checks).toBeGreaterThan(30_000);
-  }, 60_000);
+  });
 
   it('given a merged change list, when positions map through it, then some boundaries disagree with CodeMirror, which is why every list stays individual', () => {
     const next = lcg(3);

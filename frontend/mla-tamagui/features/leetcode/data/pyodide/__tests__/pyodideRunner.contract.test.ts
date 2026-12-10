@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { runParamsFor } from '../../../domain/run/runParams';
@@ -8,7 +8,6 @@ import { createPyodideRunner } from '../pyodideRunner';
 import { createNodePageHost } from './support/nodePageHost';
 import { loadReferenceCorpus, referenceFor } from './support/referenceCorpus';
 
-vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const corpus = loadReferenceCorpus();
 const named = JSON.parse(readFileSync(join(__dirname, 'fixtures/named.json'), 'utf8')) as Record<string, string>;

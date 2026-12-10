@@ -4,11 +4,11 @@ import { startServices, stopServices, baseUrl } from './helpers/docker-lifecycle
 describe('Feature: Health Check Endpoint', () => {
   beforeAll(async () => {
     await startServices();
-  }, 30000);
+  });
 
   afterAll(async () => {
     await stopServices();
-  }, 30000);
+  });
 
   it('Given the server is running When I GET /health Then I receive status ok', async () => {
     const response = await fetch(`${baseUrl()}/health`);

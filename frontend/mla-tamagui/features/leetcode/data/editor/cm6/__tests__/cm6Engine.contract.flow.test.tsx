@@ -1,7 +1,7 @@
 import { LANGUAGE_NAMES } from '@lib/code-editor-api';
 import { editorContract, semanticContract, syntaxTreeContract, type MakeSubject } from '@lib/code-editor-api/testing';
 import { waitFor } from '@lib/flow-test-harness';
-import { vi } from 'vitest';
+import {  } from 'vitest';
 
 import { mountPage } from './support/mountEditorPage';
 
@@ -9,7 +9,6 @@ import { mountPage } from './support/mountEditorPage';
  * The typed editor API on the real committed CodeMirror bundle, through the app's WebView twin: the same suite the fake passes over rpc.
  * Not provable here: typing through the DOM and IME (the Chromium editor-typing e2e), soft-keyboard focus, layout, and Android bridge timing.
  */
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const makeSubject: MakeSubject = async ({ bound }) => {
   const page = await mountPage({ init: bound });

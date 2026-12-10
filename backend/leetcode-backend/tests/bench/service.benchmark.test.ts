@@ -138,5 +138,5 @@ describe('leetcode-backend service benchmark', () => {
       writeFileSync(OUT, `${JSON.stringify(record, null, 2)}\n`);
     }
     expect(medians['healthMs']).toBeGreaterThan(0);
-  }, 120_000);
+  });
 });

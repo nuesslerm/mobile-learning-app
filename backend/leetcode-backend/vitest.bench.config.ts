@@ -7,7 +7,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/bench/**/*.benchmark.test.ts'],
     globalSetup: ['tests/bench/global-setup.ts'],
-    testTimeout: 120_000,
-    hookTimeout: 30_000,
+    testTimeout: 0,
+    hookTimeout: 0,
   },
 });

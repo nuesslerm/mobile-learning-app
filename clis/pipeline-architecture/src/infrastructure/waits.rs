@@ -11,6 +11,8 @@ pub const KNOWN: &str = "clis/pipeline/data/waits-known.json";
 
 /// The helpers, the only files where a timer may stand in for an event, and this check with its own patterns.
 const HELPERS: [&str; 4] = ["clis/waits/src/", "frontend/libraries/waits/src/", "clis/pipeline-architecture/src/infrastructure/waits.rs", "clis/pipeline/tests/flow/waits.rs"];
+/// A generated or minified bundle's line, not code anyone writes.
+const MINIFIED_LINE: usize = 1000;
 const SKIP_DIRS: [&str; 4] = ["references/", "registry/", ".context/", "node_modules/"];
 
 pub struct Report {
@@ -40,7 +42,7 @@ fn rules() -> Vec<Rule> {
         rule("sleep", &[Lang::Rust], false, r"\b(thread|time)::sleep(_until)?\s*\(|\bsleep(_until)?\s*\(\s*(std::time::)?Duration::", "wait for the event: waits::wait_until, waits::wait_exit or waits::retry"),
         rule("timer-promise", &[Lang::Ts], false, r"new Promise\b.*\bsetTimeout\s*\(|\bsetTimeout\s*\(\s*(resolve|r|res|done)\b|\bwaitForTimeout\s*\(", "wait for the event: waitUntil or retry from @lib/waits"),
         rule("test-timer", &[Lang::Ts], true, r"\bsetTimeout\s*\(|\bsetInterval\s*\(|\bsleep\s*\(", "wait for the event: waitUntil from @lib/waits, or a gate the test opens"),
-        rule("test-timeout", &[Lang::Ts], true, r"^\s*\}\s*,\s*[0-9][0-9_]*\s*\)\s*;?\s*$|\b(testTimeout|hookTimeout|teardownTimeout)\s*:\s*[0-9]|\{\s*timeout\s*:\s*[0-9][0-9_]*\s*\}\s*,", "drop the timeout: each wait inside the test bounds itself"),
+        rule("test-timeout", &[Lang::Ts], true, r"^\s*\}\s*,\s*[0-9][0-9_]*\s*\)\s*;?\s*$|\b(testTimeout|hookTimeout|teardownTimeout)\s*:\s*[1-9]|\{\s*timeout\s*:\s*[0-9][0-9_]*\s*\}\s*,", "drop the timeout: each wait inside the test bounds itself"),
         rule("sleep", &[Lang::Lua], false, r#"os\.execute\s*\(\s*["']sleep\b|\bsleep\s*\(\s*[0-9]"#, "wait for the element or event the pause stood for (assert_visible, a wait verb with a deadline)"),
         rule("sleep", &[Lang::Shell], false, r"(^\s*|[;&|(]\s*|\bthen\s+|\bdo\s+|run:\s*)sleep\s+[0-9$]", "wait for the event: a readiness probe, the process exit, or `wf` waiting for it"),
     ]
@@ -59,6 +61,11 @@ fn lang_of(path: &str) -> Option<Lang> {
 
 fn is_test(path: &str) -> bool {
     path.contains("/tests/") || path.starts_with("tests/") || path.contains("/__tests__/") || path.contains("/testing/") || path.contains(".test.") || path.contains(".spec.") || path.contains("vitest") || path.contains("playwright.config") || path.contains("/e2e/")
+}
+
+fn is_vitest_config(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    (name.starts_with("vitest") && name.contains(".config.")) || name.starts_with("vitest.feature.") || name == "flowTestConfig.ts"
 }
 
 fn is_comment(line: &str, lang: Lang) -> bool {
@@ -81,6 +88,7 @@ fn files(root: &Path) -> Vec<String> {
 
 fn gather(root: &Path) -> (Vec<Finding>, usize) {
     let rules = rules();
+    let test_block = Regex::new(r"\btest\s*:\s*\{").expect("vitest test block");
     let mut found = Vec::new();
     let paths = files(root);
     for path in &paths {
@@ -90,9 +98,12 @@ fn gather(root: &Path) -> (Vec<Finding>, usize) {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(root.join(path)) else { continue };
+        if is_vitest_config(path) && test_block.is_match(&text) && !(text.contains("testTimeout: 0") && text.contains("hookTimeout: 0")) {
+            found.push(find(format!("{path}|vitest-config#1"), format!("{path}: a vitest config without `testTimeout: 0, hookTimeout: 0` keeps vitest's own wall-clock timeouts; set both to 0, each wait inside a test bounds itself")));
+        }
         let mut ordinal: std::collections::BTreeMap<&str, usize> = Default::default();
         for (n, line) in text.lines().enumerate() {
-            if is_comment(line, lang) {
+            if is_comment(line, lang) || line.len() > MINIFIED_LINE {
                 continue;
             }
             if let Some(rule) = applicable.iter().find(|r| r.pattern.is_match(line)) {

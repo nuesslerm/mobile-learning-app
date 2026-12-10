@@ -9,6 +9,7 @@ const alias = [{ find: /^react-native$/, replacement: path.join(kit, 'vitest.rea
 export default defineConfig({
   resolve: { alias },
   test: {
+    testTimeout: 0, hookTimeout: 0,
     alias,
     environment: 'node',
   },

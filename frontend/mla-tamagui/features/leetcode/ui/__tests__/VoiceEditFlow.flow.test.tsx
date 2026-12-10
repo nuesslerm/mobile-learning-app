@@ -197,7 +197,7 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
     await waitFor(() => {
       expect(editor.text()).toBe(`${starter}seen = {}\n        return []`);
     });
-  }, 60_000);
+  });
 
   it('given the problem editor with a failing voice transport, when the user records and sends, then the compact error is shown', async () => {
     const audio = createFakeAudioRecorder();
@@ -225,7 +225,7 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
 
     // Then: left alone, the error leaves by itself
     await waitFor(() => expect(screen.queryByTestId('ProblemEditorVoiceErrorBanner')).toBeNull(), { timeout: 10_000 });
-  }, 60_000);
+  });
 
   it("given a keystroke typed in the editor, when Send is pressed, then the planner is asked with the editor's text including it", async () => {
     // Given a keystroke in the editor and a plan that is held once asked
@@ -240,7 +240,7 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
 
     // Then the planner saw the editor's own text
     await waitFor(() => expect(held.asked).toEqual([typed]));
-  }, 60_000);
+  });
 
   it('given a plan held in flight, when the person types in the editor and the plan then returns, then the edit is refused with the banner text, the typed text is in the buffer, the plan text is not, and history has no voice-edit snapshot', async () => {
     // Given an instruction sent and its plan not yet returned
@@ -263,7 +263,7 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
     expect(await editor.marks()).toEqual([]);
     expect(screen.queryByTestId('ProblemEditorDiffToggle')).toBeNull();
     expect(voiceEditSnapshots()).toEqual([]);
-  }, 60_000);
+  });
 
   it('given an applied voice edit, when Undo is pressed once, then the text is exactly the text before the edit', async () => {
     // Given a voice edit that landed
@@ -282,7 +282,7 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
 
     // Then the whole edit is gone in that one step
     await waitFor(() => expect(editor.text()).toBe(starter));
-  }, 60_000);
+  });
 
   it('given the picker open and the editor changed meanwhile, when a row is picked, then the pick is refused and the buffer is untouched', async () => {
     // Given two alternatives to choose from
@@ -306,7 +306,7 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
     expect(editor.text()).toBe(typed);
     expect(await editor.marks()).toEqual([]);
     expect(voiceEditSnapshots()).toEqual([]);
-  }, 60_000);
+  });
 
   it('given an applied voice edit, when the toggle is turned off, the person types before the edit and the toggle is turned on, then the highlight is the same text at its moved place', async () => {
     // Given a voice edit that landed and is highlighted
@@ -330,5 +330,5 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
     // Then the same text is highlighted where the typing moved it
     await waitFor(() => expect(editor.diffRanges()).toEqual(['seen = {}']));
     expect(await editor.marks()).toEqual([{ id: 'edit', kind: 'edit', range: { from: starter.length + 2, to: starter.length + 2 + 'seen = {}'.length } }]);
-  }, 60_000);
+  });
 });

@@ -1,10 +1,9 @@
 import { createEditorClient, unwrap } from '@lib/code-editor-api';
 import { waitFor } from '@lib/flow-test-harness';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { mountPage } from './support/mountEditorPage';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const ENTRIES = [{ label: 'quokka_total', type: 'variable', detail: 'int' }];
 

@@ -1,6 +1,6 @@
 import { createEditorClient, unwrap, type EditorClient, type MarkKind, type MarkSpec, type Range } from '@lib/code-editor-api';
 import { mountedCodeEditor, waitFor, type FlowCodeEditor } from '@lib/flow-test-harness';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { mountPage } from './support/mountEditorPage';
 
@@ -9,7 +9,6 @@ import { mountPage } from './support/mountEditorPage';
  * marks and reveal rules on this same page (cm6Engine.contract.flow.test.tsx); this file proves what is drawn.
  * Not provable here: the scroll position (jsdom has no layout) and the tint's contrast (the browser e2e's golden).
  */
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const CODE = ['def solve(xs):', '    total = 0', '    for x in xs:', '        total += x', '    return total', ''].join('\n');
 

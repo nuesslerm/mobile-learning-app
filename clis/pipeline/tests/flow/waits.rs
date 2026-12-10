@@ -78,3 +78,19 @@ fn a_recorded_site_passes_and_one_more_in_the_same_file_fails() {
     assert!(!r.stderr.contains("clis/a/src/lib.rs:1"), "{}", r.stderr);
     assert!(std::fs::read_to_string(dir.path().join(KNOWN)).unwrap().contains("clis/a/src/lib.rs|sleep#1"));
 }
+
+#[test]
+fn a_vitest_config_must_turn_off_the_wall_clock_timeouts_and_a_minified_bundle_is_not_read() {
+    // Given a vitest config that keeps vitest's timeouts, one that turns them off, and a generated bundle holding a timer promise on one long line
+    let dir = repo();
+    put(dir.path(), "frontend/a/vitest.config.ts", "export default defineConfig({ test: { environment: 'node' } });\n");
+    put(dir.path(), "frontend/b/vitest.config.ts", "export default defineConfig({ test: { testTimeout: 0, hookTimeout: 0 } });\n");
+    put(dir.path(), "frontend/c/src/bundle.ts", &format!("export const JS = \"{}new Promise((r) => setTimeout(r, 5))\";\n", "x".repeat(1200)));
+    // When the check runs
+    let r = run(dir.path(), &[]);
+    // Then only the config that keeps the timeouts fails
+    assert_eq!(r.exit_code, 1, "{}", r.stdout);
+    assert!(r.stderr.contains("frontend/a/vitest.config.ts: a vitest config without `testTimeout: 0, hookTimeout: 0`"), "{}", r.stderr);
+    assert!(!r.stderr.contains("frontend/b/"), "{}", r.stderr);
+    assert!(!r.stderr.contains("bundle.ts"), "{}", r.stderr);
+}

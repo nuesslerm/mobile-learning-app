@@ -4,14 +4,13 @@ import { dirname, join } from 'node:path';
 import { createRpcClient, createRpcServer } from '@lib/webview-rpc';
 import { createLoopbackPair } from '@lib/webview-rpc/testing';
 import { loadPyodide, type PyodideInterface } from 'pyodide';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { rawRunSchema } from '../../../domain/run/verdict';
 import type { JudgeParams } from '../../runner/judgeProtocol';
 import { createPageHandlers, type PageDeps } from '../pageHandlers';
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 const harnessSource = readFileSync(join(__dirname, '../harness/judge.py'), 'utf8');
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');

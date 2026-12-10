@@ -109,6 +109,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    testTimeout: 0, hookTimeout: 0,
     // feature packages nested in features/ run their own tests
     exclude: [
       ...configDefaults.exclude,

@@ -52,5 +52,5 @@ describe('useRunnerSettingStore', () => {
 
     expect(fresh.useRunnerSettingStore.getState().runner).toBe(fresh.DEFAULT_RUNNER);
     vi.doUnmock('@react-native-async-storage/async-storage');
-  }, 10_000);
+  });
 });

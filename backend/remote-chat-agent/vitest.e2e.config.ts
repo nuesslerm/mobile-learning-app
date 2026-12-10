@@ -9,8 +9,8 @@ export default defineConfig({
     // tests/e2e/globalSetup.ts — an e2e suite whose dependency is mocked cannot
     // fail on the integration defects it exists to catch.
     globalSetup: ['./tests/e2e/globalSetup.ts'],
-    testTimeout: 60000,
-    hookTimeout: 30000,
+    testTimeout: 0,
+    hookTimeout: 0,
     fileParallelism: false,
     pool: 'forks',
     poolOptions: {

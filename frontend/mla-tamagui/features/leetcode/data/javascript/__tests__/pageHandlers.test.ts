@@ -1,6 +1,6 @@
 import { createRpcClient, createRpcServer } from '@lib/webview-rpc';
 import { createLoopbackPair } from '@lib/webview-rpc/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { rawRunSchema } from '../../../domain/run/verdict';
@@ -12,7 +12,6 @@ import { shippedPrelude } from './support/buildPrelude';
 import { spawnNodeWorker } from './support/nodeWorkerSpawn';
 import { signal } from './support/signal';
 
-vi.setConfig({ testTimeout: 60_000 });
 
 async function mount(overrides: Partial<JsPageDeps> = {}) {
   const events: { topic: string; data: unknown }[] = [];
