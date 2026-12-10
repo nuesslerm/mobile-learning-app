@@ -377,10 +377,11 @@ impl Session {
         self.device.polling = visible;
     }
 
-    /// The mock keyboard follows the focus: up while some document has an editable element focused, down 150 ms after
-    /// none has. The shell's keyboard is read back, so one that reset (a reload) is raised again.
+    /// The mock keyboard follows the focus: up while the page's focus ends on an editable element, down 150 ms after it
+    /// does not. Focus is asked of the page each time (reports only trigger the ask; they are the fallback when it
+    /// fails). The shell's keyboard is read back, so one that reset (a reload) is raised again.
     fn reconcile_keyboard(&mut self) {
-        let wanted = !self.device.focused_frames.is_empty();
+        let wanted = self.page.focused_editable().unwrap_or(!self.device.focused_frames.is_empty());
         let Some(shown) = self.page.eval_page(KEYBOARD_SHOWN).ok().and_then(|v| v.as_bool()) else { return };
         if wanted || !shown {
             self.device.blur_at = None;

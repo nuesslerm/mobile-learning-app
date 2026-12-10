@@ -1682,10 +1682,6 @@ impl Attached {
 
     /// Whether the focused control requests a software keyboard, including editors in child frames.
     pub fn software_keyboard_focus(&mut self) -> Result<bool, String> {
-        self.software_keyboard_focus_in(&self.session, None)
-    }
-
-    fn software_keyboard_focus_in(&self, session: &str, context: Option<i64>) -> Result<bool, String> {
         const CHECK: &str = r#"(() => {
             let el = document.activeElement;
             while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
@@ -1695,7 +1691,32 @@ impl Attached {
             return !el.disabled && !el.readOnly && (el.tagName === 'TEXTAREA' ||
                 (el.tagName === 'INPUT' && ['text','email','number','password','search','tel','url'].includes(el.type)));
         })()"#;
-        let mut params = json!({ "expression": CHECK });
+        self.focus_in(&self.session, None, CHECK)
+    }
+
+    /// Whether the element the page's focus ends on, followed through frames, is an input, textarea, contenteditable or
+    /// textbox. A frame's own `hasFocus()` is not asked: it reads false for a focused editor frame a script put in.
+    pub fn focused_editable(&mut self) -> Result<bool, String> {
+        const CHECK: &str = r#"(() => {
+            let el = document.activeElement;
+            for (;;) {
+                while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+                if (!el) return false;
+                if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') break;
+                let doc = null;
+                try { doc = el.contentDocument; } catch {}
+                if (!doc) return el;
+                el = doc.activeElement;
+            }
+            const tag = el.tagName.toLowerCase();
+            return tag === 'input' || tag === 'textarea' || el.isContentEditable || el.getAttribute('role') === 'textbox';
+        })()"#;
+        self.focus_in(&self.session, None, CHECK)
+    }
+
+    /// Runs `check` in a document; one that returns a frame element (a cross-origin frame) is asked again inside it.
+    fn focus_in(&self, session: &str, context: Option<i64>, check: &str) -> Result<bool, String> {
+        let mut params = json!({ "expression": check });
         if let Some(context) = context {
             params["contextId"] = json!(context);
         }
@@ -1712,7 +1733,7 @@ impl Attached {
         };
         let world = self.cdp.call_on("Page.createIsolatedWorld", json!({ "frameId": frame, "worldName": "wf-keyboard-focus" }), Some(session));
         if let Some(context) = world.ok().and_then(|world| world["executionContextId"].as_i64()) {
-            return self.software_keyboard_focus_in(session, Some(context));
+            return self.focus_in(session, Some(context), check);
         }
         // Out-of-process frames have their own target and are absent from this session’s frame tree.
         let targets = self.cdp.call("Target.getTargets", json!({ "filter": [{ "type": "iframe" }] }))?;
@@ -1726,7 +1747,7 @@ impl Attached {
         let Some(child_session) = child["sessionId"].as_str() else {
             return Err("Target.attachToTarget returned no sessionId".to_string());
         };
-        let focused = self.software_keyboard_focus_in(child_session, None);
+        let focused = self.focus_in(child_session, None, check);
         let _ = self.cdp.call("Target.detachFromTarget", json!({ "sessionId": child_session }));
         focused
     }

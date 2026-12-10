@@ -72,7 +72,7 @@ fn status_reports_recent_recording_activity_without_dumping_captured_values() {
     let set = root.path().join("cassette");
     let trace = root.path().join("trace.jsonl");
     let mut recorder = Tool::start(
-        &root.path(),
+        root.path(),
         &[
             "record",
             "--upstream",

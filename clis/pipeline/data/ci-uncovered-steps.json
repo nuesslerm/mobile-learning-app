@@ -11,5 +11,8 @@
   "eas-update-ios / Publish this revision for the iOS simulator",
   "build (orca-serve) / Build and push the images",
   "build (t3-serve) / Build and push the images",
-  "iOS simulator sample 1 / Build Darwin wf"
+  "iOS simulator sample 1 / Build Darwin wf",
+  "native T3 recordings / Build the pinned T3 simulator app",
+  "native T3 recordings / Record and replay on fresh iOS simulators",
+  "native T3 recordings / Build wf and Mimic"
 ]
