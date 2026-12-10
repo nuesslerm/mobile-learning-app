@@ -10,6 +10,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@lib/waits": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@typescript/native": "catalog:",

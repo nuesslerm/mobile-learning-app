@@ -201,7 +201,7 @@ fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_i
     let start_block = &text[start..export];
     assert!(start_block.contains("setsid nohup") && start_block.contains("chromium.rc") && start_block.contains("env -u RUNNER_TRACKING_ID"));
     let join_block = &text[join..run];
-    assert!(join_block.contains("until [ -f \"$RUNNER_TEMP/chromium.rc\" ]") && !join_block.contains("pnpm --filter @lib/browser-client exec playwright install"));
+    assert!(join_block.contains("wf wait until \"the Chromium install wrote its exit code\"") && !join_block.contains("pnpm --filter @lib/browser-client exec playwright install"));
     assert!(join_block.contains("@tooling/browser-harness run build") && join_block.contains("wf browser stop"));
     // And the install is the cached one: the cache restores before the detached start, the browser harness job saves after the join (shard 1 only), and no copy of the install is left
     let restore = text.find("name: Start the Chromium install").and_then(|at| text[..at].rfind("playwright-cache")).expect("a restore before the start");

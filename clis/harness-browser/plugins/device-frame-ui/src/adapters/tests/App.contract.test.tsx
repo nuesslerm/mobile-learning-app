@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+import { waitUntil } from '@lib/waits';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+type Shell = { sendKey?: unknown };
+const frame = () => document.querySelector<HTMLIFrameElement>('iframe[title="App Frame"]');
+const shell = () => (window as unknown as { __shell?: Shell }).__shell;
 
 describe('the shell page', () => {
   afterEach(() => {
@@ -15,11 +18,11 @@ describe('the shell page', () => {
     window.history.replaceState({}, '', '/?device=iphone-15&target=http%3A%2F%2Flocalhost%3A8081');
     document.body.innerHTML = '<div id="root"></div>';
 
-    await import('../App');
-    await settle();
+    const { mounted } = await import('../App');
+    const shown = await waitUntil('the shell shows its frame and registers for the daemon', { deadlineMs: 5000 }, () => (frame() && shell() ? frame() : undefined));
+    mounted?.unmount();
 
-    const frame = document.querySelector<HTMLIFrameElement>('iframe[title="App Frame"]');
-    expect(frame?.getAttribute('src')).toBe('http://localhost:8081');
-    expect(typeof (window as unknown as { __shell?: { sendKey?: unknown } }).__shell?.sendKey).toBe('function');
+    expect(shown?.getAttribute('src')).toBe('http://localhost:8081');
+    expect(typeof shell()?.sendKey).toBe('function');
   });
 });

@@ -115,5 +115,7 @@ function App() {
   );
 }
 
-const root = document.getElementById('root');
-if (root) createRoot(root).render(<App />);
+const host = document.getElementById('root');
+/** The mounted shell, so a test can unmount it once it has seen what it waits for. */
+export const mounted = host ? createRoot(host) : undefined;
+mounted?.render(<App />);
