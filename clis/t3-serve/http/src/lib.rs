@@ -24,6 +24,10 @@ impl Running {
         self.addr
     }
 
+    pub fn shutdown_flag(&self) -> &Arc<AtomicBool> {
+        &self.stop
+    }
+
     /// Blocks while the server runs (until `stop` from another thread).
     pub fn wait(mut self) {
         if let Some(handle) = self.accept.take() {

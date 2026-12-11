@@ -1,0 +1,10 @@
+Usage: wf orca-serve <command>
+
+Serve the Orca mobile protocol over RCA.
+
+Commands:
+  serve   Run the Orca-compatible server
+  pair    Mint a device pairing link
+  api     Print the method table
+  status  List running local servers
+  stop    Gracefully stop running local servers

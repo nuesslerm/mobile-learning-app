@@ -35,6 +35,7 @@ files:
   - "**/clis/rca-serve/src/infrastructure/**/*.rs"
   - "**/clis/rca/src/infrastructure/**/*.rs"
   - "**/clis/secrets/src/infrastructure/**/*.rs"
+  - "**/clis/serve-lifecycle/src/infrastructure/**/*.rs"
   - "**/clis/t3-serve/http/src/infrastructure/**/*.rs"
   - "**/clis/t3-serve/src/infrastructure/**/*.rs"
   - "**/clis/telemetry/src/infrastructure/**/*.rs"

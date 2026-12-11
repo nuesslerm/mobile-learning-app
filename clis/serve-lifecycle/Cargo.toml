@@ -1,0 +1,17 @@
+[package]
+name = "serve-lifecycle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Local process status and graceful stop shared by the RCA protocol mappers"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+signal-hook = "0.4"
+waits = { version = "0.2", registry = "mla" }
+wf-kit = { path = "../wf-kit" }
+
+[package.metadata.arch]
+type = "rust-lib"
+io = true

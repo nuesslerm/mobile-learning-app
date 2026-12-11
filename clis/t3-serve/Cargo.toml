@@ -44,6 +44,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync",
 tracing = "0.1"
 base64 = "0.22"
 wf-kit = { path = "../wf-kit" }
+serve-lifecycle = { path = "../serve-lifecycle" }
 t3-contracts = { path = "contracts" }
 t3-core = { path = "core" }
 t3-store = { path = "store" }

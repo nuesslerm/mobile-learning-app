@@ -49,6 +49,9 @@ pub fn rca(rest: &[String]) -> Option<i32> {
         (verb, tail) if verb == "bearers" => bearers::run(tail),
         (verb, tail) if verb == "login" => login::run(tail),
         (verb, tail) if verb == "mcp" => mcp::run(tail),
+        (verb, [action, args @ ..]) if verb == "service" && matches!(action.as_str(), "status" | "stop") => {
+            serve_lifecycle::LocalService::RCA_SERVICE.control(action, args)
+        }
         _ => None,
     }
 }

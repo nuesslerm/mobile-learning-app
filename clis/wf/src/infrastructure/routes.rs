@@ -38,6 +38,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("lib", wf_lib::run),
     ("rca-serve", external::mobile),
     ("conductor-serve", external::conductor),
+    ("orca-serve", external::orca),
     ("t3", external::t3),
     ("exec", external::exec),
     ("mimic", external::mimic),

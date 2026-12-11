@@ -4,4 +4,8 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("t3", true, include_str!("help/wf__t3.txt")),
     ("t3 serve", false, include_str!("help/wf__t3__serve.txt")),
     ("t3 pair", false, include_str!("help/wf__t3__pair.txt")),
+    ("t3 status", false, include_str!("help/wf__t3__status.txt")),
+    ("t3 stop", false, include_str!("help/wf__t3__stop.txt")),
+    ("status", false, include_str!("help/wf__t3__status.txt")),
+    ("stop", false, include_str!("help/wf__t3__stop.txt")),
 ];

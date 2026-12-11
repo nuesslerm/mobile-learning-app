@@ -1,0 +1,7 @@
+Usage: wf conductor-serve stop [--pid <pid>]
+
+Request graceful shutdown of local conductor-serve processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.

@@ -443,6 +443,42 @@ fn json_lines(child: std::process::Child) -> (i32, Vec<Value>) {
 }
 
 #[test]
+fn lifecycle_reports_and_gracefully_stops_the_executor_without_reconnecting() {
+    // Given a reconnecting executor attached to a fixture RCA service
+    let dir = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let child = serve_reconnecting(&format!("http://{}", listener.local_addr().unwrap()), dir.path(), 60);
+    let mut ws = accept(&listener, &Arc::default());
+    let peer = std::thread::spawn(move || {
+        let close = ws.read().unwrap();
+        let _ = ws.flush();
+        close
+    });
+    let pid = child.id().to_string();
+    let command = |verb| std::process::Command::new(BIN).args([verb, "--pid", &pid]).output().unwrap();
+
+    // When the executor is inspected and stopped
+    let checked = command("status");
+    let stopped = checked.status.success().then(|| command("stop"));
+
+    // Then the executor reports its PID, sends a normal WebSocket close and exits
+    if stopped.as_ref().is_none_or(|out| !out.status.success()) {
+        let mut child = child;
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!("status: {}; stop: {stopped:?}", String::from_utf8_lossy(&checked.stdout));
+    }
+    let checked: Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert_eq!(checked["instances"][0]["pid"], child.id());
+    let stopped: Value = serde_json::from_slice(&stopped.unwrap().stdout).unwrap();
+    assert_eq!(stopped["stopped"][0], child.id());
+    assert!(matches!(peer.join().unwrap(), Message::Close(Some(frame)) if u16::from(frame.code) == 1000));
+    let (code, lines) = json_lines(child);
+    assert_eq!(code, 0);
+    assert_eq!(lines.last().unwrap()["event"], "closed");
+}
+
+#[test]
 fn the_serve_verb_attaches_to_rca_for_its_workspace_executes_a_request_and_ends_with_the_close_code() {
     // Given an in-test rca and a served directory
     let dir = tempfile::tempdir().unwrap();

@@ -69,6 +69,7 @@ files:
   - "**/clis/rca/src/domain/**/*.rs"
   - "**/clis/rca/src/infrastructure/**/*.rs"
   - "**/clis/secrets/src/infrastructure/**/*.rs"
+  - "**/clis/serve-lifecycle/src/infrastructure/**/*.rs"
   - "**/clis/t3-serve/contracts/src/domain/**/*.rs"
   - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/clis/t3-serve/core/src/domain/**/*.rs"

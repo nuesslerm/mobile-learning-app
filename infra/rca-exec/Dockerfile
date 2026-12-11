@@ -16,12 +16,13 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
+COPY clis/serve-lifecycle ./clis/serve-lifecycle
 COPY clis/rca-exec ./clis/rca-exec
 COPY clis/cdp ./clis/cdp
 COPY clis/http ./clis/http
 # The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
 WORKDIR /src/clis
-RUN sed -i 's|^members = .*|members = ["wf-kit", "rca-exec", "cdp", "http"]|' Cargo.toml
+RUN sed -i 's|^members = .*|members = ["wf-kit", "serve-lifecycle", "rca-exec", "cdp", "http"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-rca-exec,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin rca-exec

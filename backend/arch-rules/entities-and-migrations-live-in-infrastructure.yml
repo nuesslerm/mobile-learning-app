@@ -49,6 +49,7 @@ files:
   - "**/clis/rca-serve/src/**/*.rs"
   - "**/clis/rca/src/**/*.rs"
   - "**/clis/secrets/src/**/*.rs"
+  - "**/clis/serve-lifecycle/src/**/*.rs"
   - "**/clis/t3-serve/contracts/src/**/*.rs"
   - "**/clis/t3-serve/core/src/**/*.rs"
   - "**/clis/t3-serve/http/src/**/*.rs"

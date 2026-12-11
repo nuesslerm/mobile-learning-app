@@ -31,10 +31,11 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 sqlx = { workspace = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time", "signal"] }
 tokio-tungstenite = "0.29"
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
+serve-lifecycle = { path = "../serve-lifecycle" }
 
 [dev-dependencies]
 exec-testkit = { workspace = true }

@@ -1,0 +1,3 @@
+Usage: wf rca service <status|stop> [--pid <pid>]
+
+Inspect or stop the RCA service on this host.

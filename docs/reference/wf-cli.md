@@ -3011,10 +3011,35 @@ Options:
 Commands:
   serve [options]             Attach to rca and serve a workspace until the
                               channel closes
+  status [--pid <pid>]        List running local executors
+  stop [--pid <pid>]          Gracefully stop running local executors
   help [command]              display help for command
 ```
 
 </details>
+
+### `wf exec status`
+
+```text
+Usage: wf exec status [--pid <pid>]
+
+Report local rca-exec processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf exec stop`
+
+```text
+Usage: wf exec stop [--pid <pid>]
+
+Request graceful shutdown of local rca-exec processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
 
 ### `wf exec serve`
 
@@ -4321,12 +4346,44 @@ Commands:
                            sync-pricing
   sessions                 The sessions the rca service keeps: rm
   bearers                  The rca service's device bearers: mint, list, revoke
+  service                  Inspect or stop the local RCA service
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
 ```
 
 </details>
+
+### `wf rca service`
+
+```text
+Usage: wf rca service <status|stop> [--pid <pid>]
+
+Inspect or stop the RCA service on this host.
+```
+
+### `wf rca service status`
+
+```text
+Usage: wf rca service status [--pid <pid>]
+
+Report local rca-service processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf rca service stop`
+
+```text
+Usage: wf rca service stop [--pid <pid>]
+
+Request graceful shutdown of local rca-service processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
 
 ### `wf rca ask`
 
@@ -7923,10 +7980,81 @@ Options:
 Commands:
   serve [options]             Run the server (default 127.0.0.1:3774)
   pair [options]              Mint a one-time pairing code and its URL
+  status [--pid <pid>]        List running local T3 servers
+  stop [--pid <pid>]          Gracefully stop running local T3 servers
   help [command]              display help for command
 ```
 
 </details>
+
+### `wf t3 status`
+
+```text
+Usage: wf t3 status [--pid <pid>]
+
+Report local t3-serve processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf t3 stop`
+
+```text
+Usage: wf t3 stop [--pid <pid>]
+
+Request graceful shutdown of local t3-serve processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
+
+### `wf orca-serve status`
+
+```text
+Usage: wf orca-serve status [--pid <pid>]
+
+Report local orca-serve processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf orca-serve stop`
+
+```text
+Usage: wf orca-serve stop [--pid <pid>]
+
+Request graceful shutdown of local orca-serve processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
+
+### `wf conductor-serve status`
+
+```text
+Usage: wf conductor-serve status [--pid <pid>]
+
+Report local conductor-serve processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf conductor-serve stop`
+
+```text
+Usage: wf conductor-serve stop [--pid <pid>]
+
+Request graceful shutdown of local conductor-serve processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
 
 ### `wf t3 serve`
 

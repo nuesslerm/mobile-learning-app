@@ -15,8 +15,18 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "serve" => serve_verb(&parse_spec(rest, &SERVE)?),
         "pair" => pair_verb(&parse_spec(rest, &PAIR)?),
+        "status" => status(rest),
+        "stop" => stop(rest),
         _ => None,
     }
+}
+
+pub fn status(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::T3.control("status", args)
+}
+
+pub fn stop(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::T3.control("stop", args)
 }
 
 fn failure(verb: &str, error: impl Into<String>, next: &str) -> Option<i32> {
@@ -64,6 +74,10 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
     match started {
         Err(error) => failure("serve", error, "free the port or pick another with --port, and check --state-dir is writable"),
         Ok((running, environment_id)) => {
+            if let Err(error) = serve_lifecycle::stop_on_signal(running.shutdown_flag()) {
+                running.stop();
+                return failure("serve", error.to_string(), "check signal handler availability");
+            }
             let addr = running.addr();
             println!("{}", json!({"ok": true, "event": "listening", "address": addr.to_string(), "port": addr.port(), "environmentId": environment_id, "stateDir": settings.state_dir.display().to_string(), "orchestrationProtocolVersion": 2}));
             running.wait();

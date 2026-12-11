@@ -21,6 +21,7 @@ FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
 # The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
+COPY clis/serve-lifecycle ./clis/serve-lifecycle
 COPY clis/conductor-serve ./clis/conductor-serve
 COPY clis/http ./clis/http
 COPY clis/orca-serve ./clis/orca-serve
@@ -43,7 +44,7 @@ COPY clis/t3-serve/core ./clis/t3-serve/core
 COPY clis/t3-serve/http ./clis/t3-serve/http
 COPY clis/t3-serve/store ./clis/t3-serve/store
 WORKDIR /src/clis
-RUN sed -i 's|^members = .*|members = ["wf-kit", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http", "orca-serve", "orca-serve/crypto", "orca-serve/core", "orca-serve/map-settings", "orca-serve/map-mobile", "orca-serve/map-workspace", "orca-serve/map-agent", "orca-serve/map-terminal", "orca-serve/map-git", "orca-serve/map-accounts", "orca-serve/map-state", "orca-serve/map-hosted", "orca-serve/map-schedules", "orca-serve/map-browser", "conductor-serve", "http"]|' Cargo.toml
+RUN sed -i 's|^members = .*|members = ["wf-kit", "serve-lifecycle", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http", "orca-serve", "orca-serve/crypto", "orca-serve/core", "orca-serve/map-settings", "orca-serve/map-mobile", "orca-serve/map-workspace", "orca-serve/map-agent", "orca-serve/map-terminal", "orca-serve/map-git", "orca-serve/map-accounts", "orca-serve/map-state", "orca-serve/map-hosted", "orca-serve/map-schedules", "orca-serve/map-browser", "conductor-serve", "http"]|' Cargo.toml
 # Prunes Cargo.lock to the trimmed members, so the build below can keep --locked.
 RUN --mount=type=cache,id=cargo-registry-mla-map,target=/usr/local/cargo/registry \
     cargo metadata --format-version 1 >/dev/null

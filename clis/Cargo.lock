@@ -944,6 +944,7 @@ dependencies = [
  "exec-testkit",
  "futures-util",
  "serde_json",
+ "serve-lifecycle",
  "sha2 0.10.9",
  "sqlx",
  "tempfile",
@@ -2950,6 +2951,7 @@ dependencies = [
  "orca-map-workspace",
  "orca-serve",
  "serde_json",
+ "serve-lifecycle",
  "sha2 0.10.9",
  "telemetry",
  "tempfile",
@@ -3366,6 +3368,7 @@ dependencies = [
  "regex",
  "secrets",
  "serde_json",
+ "serve-lifecycle",
  "signal-hook",
  "tempfile",
  "tracing",
@@ -3405,6 +3408,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "serve-lifecycle",
  "telemetry",
  "tempfile",
  "tracing",
@@ -3996,6 +4000,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "serve-lifecycle"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "signal-hook",
+ "waits",
+ "wf-kit",
+]
+
+[[package]]
 name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4510,6 +4525,7 @@ dependencies = [
  "mimic-script-core",
  "mimic-script-host",
  "serde_json",
+ "serve-lifecycle",
  "t3-contracts",
  "t3-core",
  "t3-http",
@@ -4683,6 +4699,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",

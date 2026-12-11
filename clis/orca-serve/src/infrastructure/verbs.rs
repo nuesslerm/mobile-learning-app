@@ -15,6 +15,19 @@ const SERVE: Spec = Spec { values: &["state-dir", "bind", "port", "label", "rca-
 const PAIR: Spec = Spec { values: &["state-dir", "endpoint"], positional: Positional::None, ..Spec::NONE };
 const API: Spec = Spec { positional: Positional::None, ..Spec::NONE };
 
+pub fn status(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::ORCA.control("status", args)
+}
+
+pub fn stop(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::ORCA.control("stop", args)
+}
+
+pub fn run(args: &[String]) -> Option<i32> {
+    let (verb, rest) = args.split_first()?;
+    crate::COMMANDS.iter().find(|(name, _)| *name == verb && *name != "orca-serve")?.1(rest)
+}
+
 fn failure(verb: &str, error: impl Into<String>, next: &str) -> Option<i32> {
     let error = error.into();
     wf_kit::logfmt::mcp("error", "orca-serve", &format!("orca-serve {verb} failed"), &[("error", error.clone())]);
@@ -62,6 +75,10 @@ pub fn serve(args: &[String]) -> Option<i32> {
     match started {
         Err(error) => failure("serve", error, "check --rca-url and ORCA_RCA_BEARER, free the port or pick another with --port, and check --state-dir is writable"),
         Ok((running, runtime_id)) => {
+            if let Err(error) = serve_lifecycle::stop_on_signal(running.shutdown_flag()) {
+                running.stop();
+                return failure("serve", error.to_string(), "check signal handler availability");
+            }
             let addr = running.addr();
             println!("{}", json!({"ok": true, "event": "listening", "address": addr.to_string(), "port": addr.port(), "runtimeId": runtime_id, "stateDir": settings.state_dir.display().to_string()}));
             running.wait();

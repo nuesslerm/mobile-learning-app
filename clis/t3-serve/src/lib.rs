@@ -11,7 +11,11 @@ pub mod testing;
 pub use infrastructure::help_table::HELP;
 
 /// What the thin binary mounts.
-pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("t3", verbs::run)];
+pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
+    ("t3", verbs::run),
+    ("status", verbs::status),
+    ("stop", verbs::stop),
+];
 
 pub use infrastructure::verbs::run;
 

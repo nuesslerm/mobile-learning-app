@@ -271,6 +271,12 @@ ls:
   clis/orca-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
+  clis/serve-lifecycle/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  clis/serve-lifecycle/src/*:
+    .dir: snake_case
+    .rs: snake_case
   clis/t3-serve/contracts/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)

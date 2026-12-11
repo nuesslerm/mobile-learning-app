@@ -7,6 +7,7 @@ use crate::infrastructure::local_executor::LocalExecutor;
 use crate::domain::ToolExecutor;
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
@@ -23,8 +24,18 @@ pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
         "serve" => serve_verb(&parse_spec(rest, &SERVE)?),
+        "status" => status(rest),
+        "stop" => stop(rest),
         _ => None,
     }
+}
+
+pub fn status(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::RCA_EXEC.control("status", args)
+}
+
+pub fn stop(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::RCA_EXEC.control("stop", args)
 }
 
 /// `rca-exec serve ...`: the binary's own spelling of `exec serve`.
@@ -38,12 +49,15 @@ pub fn serve_alone(args: &[String]) -> Option<i32> {
 
 /// Opens the channel again after it dropped, for the same executor: its ptys and processes go on. Tries with a pause that doubles from 200 ms to 5 s,
 /// for `window`; None when rca did not come back in that time.
-fn reattach(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: &Arc<dyn ToolExecutor>, window: std::time::Duration) -> Option<ExecChannel> {
+fn reattach(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: &Arc<dyn ToolExecutor>, window: std::time::Duration, shutdown: &Arc<AtomicBool>) -> Option<ExecChannel> {
     let deadline = std::time::Instant::now() + window;
     let mut pause = std::time::Duration::from_millis(200);
-    loop {
+    while !shutdown.load(Ordering::SeqCst) {
         std::thread::sleep(pause);
-        if let Ok(channel) = ExecChannel::open_as(url, id, workspace, bearer, executor.clone()) {
+        if shutdown.load(Ordering::SeqCst) {
+            return None;
+        }
+        if let Ok(channel) = ExecChannel::open_until(url, id, workspace, bearer, executor.clone(), shutdown.clone()) {
             return Some(channel);
         }
         if std::time::Instant::now() >= deadline {
@@ -51,6 +65,7 @@ fn reattach(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor
         }
         pause = (pause * 2).min(std::time::Duration::from_secs(5));
     }
+    None
 }
 
 fn failure(error: impl Into<String>, next: &str, extra: Value) -> i32 {
@@ -91,7 +106,11 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
         Ok(executor) => Arc::new(executor.with_git_hooks(p.flag("git-hooks")).with_skill_home(std::env::var_os("HOME").map(PathBuf::from).as_deref()).with_browser(policy, std::time::Duration::from_millis(exec_browser::IDLE_MS), exec_browser::MAX_PAGES, None)),
         Err(error) => return Some(failure(error, "pass an existing directory as --root; --worktree-base must be a directory outside it and --browse-allow and RCA_EXEC_ARTIFACT_ALLOW existing directories", json!({}))),
     };
-    let channel = match ExecChannel::open_as(url, p.val("executor"), workspace, &bearer, executor.clone()) {
+    let shutdown = Arc::new(AtomicBool::new(false));
+    if let Err(error) = serve_lifecycle::stop_on_signal(&shutdown) {
+        return Some(failure(error.to_string(), "check signal handler availability", json!({})));
+    }
+    let channel = match ExecChannel::open_until(url, p.val("executor"), workspace, &bearer, executor.clone(), shutdown.clone()) {
         Ok(channel) => channel,
         Err(error) => return Some(failure(error, "check --rca-url (http://host:port) and that the bearer is the rca service's", json!({}))),
     };
@@ -104,8 +123,8 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
     let window = std::time::Duration::from_secs(p.val("reconnect-for").and_then(|s| s.parse().ok()).unwrap_or(DEFAULT_RECONNECT_SECS));
     let mut outcome = channel.wait();
     let mut gave_up = false;
-    while reconnect && !matches!(outcome, Ok(Some(exec_proto::REPLACED))) {
-        match reattach(url, p.val("executor"), workspace, &bearer, &executor, window) {
+    while reconnect && !shutdown.load(Ordering::SeqCst) && !matches!(outcome, Ok(Some(exec_proto::REPLACED))) {
+        match reattach(url, p.val("executor"), workspace, &bearer, &executor, window, &shutdown) {
             Some(again) => {
                 println!("{}", json!({"ok": true, "event": "reattached", "workspace": workspace}));
                 outcome = again.wait();
@@ -115,6 +134,10 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
                 break;
             }
         }
+    }
+    if shutdown.load(Ordering::SeqCst) {
+        println!("{}", json!({"ok": true, "event": "closed", "closeCode": outcome.ok().flatten()}));
+        return Some(0);
     }
     if gave_up {
         return Some(failure(format!("could not reconnect to rca within {}s", window.as_secs()), "restart rca-exec serve once rca is back; its ptys and processes did not survive", json!({"event": "gave_up"})));

@@ -52,6 +52,7 @@ Commands:
                               probe), retry (an operation with a backoff)
   rca-serve                   Pair devices and serve the RCA mobile API
   conductor-serve             Serve the Conductor desktop protocol over RCA
+  orca-serve                  Serve the Orca mobile protocol over RCA
   t3                          The T3-compatible server and its pairing codes:
                               serve, pair (the separate binary t3-serve)
   exec                        The executor of an rca workspace: serve (the

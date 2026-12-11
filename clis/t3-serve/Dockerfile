@@ -20,11 +20,12 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
+COPY clis/serve-lifecycle ./clis/serve-lifecycle
 
 COPY clis/t3-serve ./clis/t3-serve
 # The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
 WORKDIR /src/clis
-RUN sed -i 's|^members = .*|members = ["wf-kit", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http"]|' Cargo.toml
+RUN sed -i 's|^members = .*|members = ["wf-kit", "serve-lifecycle", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin t3-serve

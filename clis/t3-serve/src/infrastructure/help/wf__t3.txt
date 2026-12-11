@@ -26,4 +26,6 @@ Options:
 Commands:
   serve [options]             Run the server (default 127.0.0.1:3774)
   pair [options]              Mint a one-time pairing code and its URL
+  status [--pid <pid>]        List running local T3 servers
+  stop [--pid <pid>]          Gracefully stop running local T3 servers
   help [command]              display help for command

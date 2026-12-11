@@ -24,6 +24,7 @@ test = false
 [dependencies]
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
+serve-lifecycle = { path = "../serve-lifecycle" }
 exec-proto = { version = "0.1", registry = "mla" }
 exec-fs = { version = "0.1", registry = "mla" }
 exec-proc = { version = "0.1", registry = "mla" }

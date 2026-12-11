@@ -43,7 +43,7 @@ runs:
         root=$RUNNER_TOOL_CACHE/clis; sudo=$([ "$(id -u)" = 0 ] || echo sudo)
         dir=$root/$tree
         # External commands use the binaries beside wf.
-        bins="t3-serve conductor-serve rca-serve rca-exec wf-mimic wf"
+        bins="t3-serve conductor-serve orca-serve rca-serve rca-exec wf-mimic wf"
         complete=true; for bin in $bins; do [ -x "$dir/$bin" ] || complete=false; done
         if [ "$complete" = false ]; then
           target=$(uname -m)-unknown-linux-musl

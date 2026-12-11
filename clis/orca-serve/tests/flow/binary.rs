@@ -115,6 +115,29 @@ fn pair(dir: &std::path::Path) -> PairingOffer {
 }
 
 #[test]
+fn lifecycle_reports_and_gracefully_stops_the_orca_server() {
+    // Given a server listening on an OS-selected port
+    let dir = tempfile::tempdir().unwrap();
+    let rca = FakeRca::start(recorded_status_result());
+    let mut server = serve(dir.path(), &rca);
+    let pid = server.child.id().to_string();
+    let check = |verb| {
+        let (out, code) = output_json(orca_serve().args([verb, "--pid", &pid]));
+        assert_eq!(code, 0, "{out}");
+        out
+    };
+
+    // When the server is inspected and stopped
+    assert_eq!(check("status")["instances"][0]["pid"], server.child.id());
+    assert_eq!(check("stop")["stopped"][0], server.child.id());
+
+    // Then it exits normally and releases its port
+    assert!(server.child.wait().unwrap().success());
+    assert!(TcpStream::connect(server.addr).is_err());
+    assert_eq!(check("status")["active"], false);
+}
+
+#[test]
 fn given_a_pairing_link_when_the_server_runs_then_the_phone_connects_authenticates_and_status_comes_from_the_service() {
     // Given a state directory paired once and a server in front of a fake rca
     let dir = tempfile::tempdir().unwrap();

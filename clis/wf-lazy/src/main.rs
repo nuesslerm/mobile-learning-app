@@ -19,6 +19,7 @@ pub const TABLE: &[(&str, &str, &str)] = &[
     ("flow", "harness-flow", "harness-flow"),
     ("rca-serve", "rca-serve", "rca-serve"),
     ("conductor-serve", "conductor-serve", "conductor-serve"),
+    ("orca-serve", "orca-serve", "orca-serve"),
     ("t3", "t3-serve", "t3-serve"),
     ("exec", "rca-exec", "rca-exec"),
     ("mimic", "wf-mimic", "wf-mimic"),

@@ -59,6 +59,10 @@ impl ExecChannel {
 
     /// Opens the channel of the executor `id` (or of the one a workspace names, with none), whose root workspace is `workspace`.
     pub fn open_as(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: Arc<dyn ToolExecutor>) -> Result<ExecChannel, String> {
+        Self::open_until(url, id, workspace, bearer, executor, Arc::default())
+    }
+
+    pub(super) fn open_until(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: Arc<dyn ToolExecutor>, shutdown: Arc<AtomicBool>) -> Result<ExecChannel, String> {
         let _span = tracing::info_span!("rca.executor.connect").entered();
         let (authority, ws) = ws_url(url, id, workspace)?;
         let stream = TcpStream::connect(&authority).map_err(|e| format!("channel connect {authority}: {e}"))?;
@@ -70,7 +74,7 @@ impl ExecChannel {
         let live = Arc::new(AtomicBool::new(true));
         let (stop2, live2) = (stop.clone(), live.clone());
         let io = std::thread::spawn(move || {
-            let r = serve(socket, executor, &stop2);
+            let r = serve(socket, executor, &stop2, &shutdown);
             live2.store(false, Ordering::SeqCst);
             r
         });
@@ -135,7 +139,7 @@ fn worker(jobs: Arc<Mutex<Receiver<Job>>>, ex: Arc<dyn ToolExecutor>, out: Sende
     }
 }
 
-fn serve(mut socket: WebSocket<TcpStream>, ex: Arc<dyn ToolExecutor>, stop: &AtomicBool) -> Result<Option<u16>, String> {
+fn serve(mut socket: WebSocket<TcpStream>, ex: Arc<dyn ToolExecutor>, stop: &AtomicBool, shutdown: &AtomicBool) -> Result<Option<u16>, String> {
     let (job_tx, job_rx) = mpsc::channel::<Job>();
     let (out_tx, out_rx) = mpsc::channel::<Out>();
     let mut longs: Vec<JoinHandle<()>> = Vec::new();
@@ -157,7 +161,7 @@ fn serve(mut socket: WebSocket<TcpStream>, ex: Arc<dyn ToolExecutor>, stop: &Ato
                 }
             }
         }
-        if stop.load(Ordering::SeqCst) {
+        if stop.load(Ordering::SeqCst) || shutdown.load(Ordering::SeqCst) {
             if !closing {
                 closing = true;
                 closing_since = Instant::now();

@@ -1402,3 +1402,6 @@ fn discovery_continues_after_a_rejected_input_on_a_restored_screen() {
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
+
+#[path = "flow/process_lifecycle.rs"]
+mod process_lifecycle;

@@ -49,7 +49,7 @@ pub fn run_test(rest: &[String]) -> Option<i32> {
 
 /// Every first word the router of `wf` routes, for the dead-reference scan in the thin binary (a flow test of `wf` keeps it equal to its table).
 pub const ROUTER_WORDS: &[&str] = &[
-    "check", "ship", "ask", "plan", "run", "flow", "fuzzer", "test", "ci", "android", "ios", "browser", "vm", "secret", "repo", "perf", "buoy", "bench", "knowledge", "content", "agent-config", "rca", "cache", "bucket", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic",
+    "check", "ship", "ask", "plan", "run", "flow", "fuzzer", "test", "ci", "android", "ios", "browser", "vm", "secret", "repo", "perf", "buoy", "bench", "knowledge", "content", "agent-config", "rca", "cache", "bucket", "lib", "rca-serve", "conductor-serve", "orca-serve", "t3", "exec", "mimic",
     "help", "log", "wait", "worker", "browser-daemon", "mcp-guard", "build-sha",
 ];
 
