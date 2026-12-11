@@ -123,13 +123,19 @@ runs:
       shell: bash
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)
-        $sudo dpkg --configure -a; timeout 240 $sudo apt-get update -qq && timeout 300 $sudo apt-get install -y -qq ffmpeg
+        # An unrelated third-party source that fails to update (packages.microsoft.com answered 403, run 48798675346) must not fail an install from the Ubuntu mirror
+        $sudo dpkg --configure -a; timeout 240 $sudo apt-get update -qq || echo "::warning::apt update reported errors; installing from the lists that did update"
+        timeout 300 $sudo apt-get install -y -qq ffmpeg
     - name: restic and sqlite3
       if: ${{ inputs.restic-sqlite == 'true' }}
       shell: bash
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)
-        command -v restic >/dev/null && command -v sqlite3 >/dev/null || { $sudo dpkg --configure -a; $sudo apt-get update -qq && $sudo apt-get install -y -qq restic sqlite3; }
+        command -v restic >/dev/null && command -v sqlite3 >/dev/null && exit 0
+        # An unrelated third-party source that fails to update (packages.microsoft.com answered 403, run 48798675346) must not fail an install from the Ubuntu mirror
+        $sudo dpkg --configure -a
+        $sudo apt-get update -qq || echo "::warning::apt update reported errors; installing from the lists that did update"
+        $sudo apt-get install -y -qq restic sqlite3
     - name: opencode
       if: ${{ inputs.opencode == 'true' }}
       shell: bash
