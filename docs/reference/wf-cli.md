@@ -3214,6 +3214,7 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
@@ -3233,6 +3234,13 @@ the destination differs. An approved recovery can save a separate candidate.
 Completion plans can combine current UI landmarks, Mimic HTTP evidence,
 fixture mock calls, named Orca spans and state projections with all or any. Record indexes
 validated command names, and replay can search by command.
+
+Crawl expands the shortest reachable frontier in a resettable fixture. The
+catalog contains fixtures with an id, a reset URL, and safe actions. Supply
+tap-on actions with strategy id or text and an exact selector. Supported
+gestures are back, dismiss, and scroll. Scroll takes from and to coordinate
+pairs in the viewport. The crawl resumes from the graph for the supplied
+build and fixture, and reports blocked and pending actions.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths

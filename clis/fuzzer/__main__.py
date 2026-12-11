@@ -9,7 +9,7 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import feature_test, path_flow, prompt_queue, replay as replay_flow
+from . import crawl, feature_test, path_flow, prompt_queue, replay as replay_flow
 from .paths import PathStore
 from .validators import Validation
 
@@ -59,6 +59,10 @@ def _parse():
     test.add_argument("--store", required=True, type=Path)
     test.add_argument("--find-cmds", action="append", default=[], metavar="COMMAND")
     test.add_argument("--command-trace", type=Path)
+    crawl_parser = verbs.add_parser("crawl", parents=[common, path])
+    crawl_parser.add_argument("--catalog", type=Path, required=True)
+    crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
+    crawl_parser.add_argument("--max-actions", type=int, default=25)
     queue = verbs.add_parser("queue").add_subparsers(dest="queue_op", required=True)
     socket = Parser(add_help=False)
     socket.add_argument("--socket", type=Path, required=True)
@@ -82,6 +86,8 @@ def _parse():
     queue.add_parser("steer", parents=[socket]).add_argument("note")
     queue.add_parser("stop", parents=[socket])
     args = parser.parse_args()
+    if args.verb == "crawl" and (args.validate or args.open):
+        parser.error("crawl reads the fixture reset and action policy from --catalog")
     if args.verb == "test" and args.validate is not None:
         parser.error("test reads each completion plan from the feature catalog")
     if args.verb == "queue" and args.queue_op == "run" and args.validate is not None:
@@ -180,6 +186,12 @@ def main():
                 elif args.queue_op == "steer":
                     message["note"] = args.note
                 report.update(prompt_queue.request(args.socket, message))
+        elif args.verb == "crawl":
+            fixture = crawl.catalog_fixture(args.catalog, args.fixture)
+            with open_driver() as driver:
+                report.update(crawl.run(driver, PathStore(args.store), fixture, platform=args.platform,
+                                        build=args.build, budget=args.max_actions))
+            report["ok"] = True
         elif args.verb == "test":
             report.update(feature_test.run_cases(
                 open_driver, PathStore(args.store), catalog=args.catalog,

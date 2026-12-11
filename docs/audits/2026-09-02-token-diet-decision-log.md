@@ -5425,3 +5425,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Local RCA traffic monitoring
 
 - Extend the private socket monitor to Orca, Conductor, the mobile gateway, the executor and the RCA service. A disposable gateway answered 30 measured loopback requests per mode after five warmups. Median / p95 latency was 0.325 / 0.483 ms with monitoring disabled and 0.283 / 0.411 ms with the CLI reader attached. The reader received all 105 traffic records with zero gaps, and graceful shutdown removed the socket. Keep monitoring opt-in and bound the queue so that serving does not wait on the reader.
+
+## 2026-12-11 · Fuzzer crawl frontier
+
+- Reuse the frontier search and restore paths from fixture checkpoints. The 20-case Python suite ran in 0.95 seconds. A disposable browser fixture stopped after one action and resumed in a new browser session, finishing with four visited states, three attempted actions, zero pending, zero blocked, and zero model calls. The browser requested the second root branch before replaying the first branch to visit its child.

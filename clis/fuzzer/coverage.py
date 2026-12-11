@@ -11,20 +11,30 @@ def observe(screens, state, controls):
     return actions
 
 
-def route_to_frontier(screens, state, repeats):
-    queue = [(state, None)]
+def frontier(screens, state, repeats):
+    queue = [(state, [])]
     seen = {state}
-    for current, first in queue:
+    for current, route in queue:
         for name, outcomes in screens.get(current, {}).items():
             if repeats.get((current, name), 0) >= 2:
                 continue
             if not outcomes:
-                return first or name
+                return current, name, route
             for target in outcomes:
                 if target not in seen:
-                    queue.append((target, first or name))
                     seen.add(target)
+                    queue.append((target, [*route, {
+                        "screen": current, "target": name, "nextScreen": target,
+                    }]))
     return None
+
+
+def route_to_frontier(screens, state, repeats):
+    next_action = frontier(screens, state, repeats)
+    if next_action is None:
+        return None
+    _, name, route = next_action
+    return route[0]["target"] if route else name
 
 
 def merge_coverage(screens, other):

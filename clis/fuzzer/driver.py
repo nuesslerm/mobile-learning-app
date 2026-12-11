@@ -133,6 +133,23 @@ class HarnessDriver:
         self.tap("text", selector)
         return "selector"
 
+    def gesture(self, action, observation):
+        verb = action["verb"]
+        if verb == "back":
+            self._run("back")
+        elif verb == "dismiss":
+            if self.platform == "ios":
+                self.dismiss_sheet(observation)
+            elif self.platform == "browser":
+                self._run("press-key", "Escape")
+            else:
+                self._run("back")
+        elif verb == "scroll":
+            point = lambda pair: f"{pair[0]},{pair[1]}"
+            self._run("swipe", point(action["from"]), point(action["to"]), "--duration", "300")
+        else:
+            raise DriverError("gesture", f"Unsupported gesture {verb!r}")
+
     def open(self, url):
         self._run("open-link", url)
 
