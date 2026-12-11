@@ -2,7 +2,7 @@
   "method": "runs.ask",
   "exchanges": [
     {
-      "name": "answers one prompt down the ladder and reports the run whole",
+      "name": "answers one prompt down the ladder and reports the run whole: its text, the attempt that passed and the attempts made",
       "request": {
         "id": 1,
         "method": "runs.ask",
@@ -16,9 +16,34 @@
         "id": 1,
         "result": {
           "run": {
-            "text": "cli_core failed in setup-job on a Tailscale download reset.",
-            "model": "claude-haiku-5-5",
-            "attempts": 1
+            "ok": true,
+            "output": {
+              "text": "hello there",
+              "toolEvents": [],
+              "structured": true
+            },
+            "attempt": {
+              "index": 0,
+              "choice": {
+                "model": "opencode-go/deepseek-v4.1-flash",
+                "pool": "opencode-go"
+              },
+              "verdict": {
+                "ok": true
+              }
+            },
+            "attempts": [
+              {
+                "index": 0,
+                "choice": {
+                  "model": "opencode-go/deepseek-v4.1-flash",
+                  "pool": "opencode-go"
+                },
+                "verdict": {
+                  "ok": true
+                }
+              }
+            ]
           }
         }
       },
@@ -68,7 +93,7 @@
       "actions": []
     },
     {
-      "name": "reports a ledger the ladder cannot read",
+      "name": "reports a ledger the ladder cannot read (a service started with no cooldown store)",
       "request": {
         "id": 4,
         "method": "runs.ask",
@@ -80,7 +105,7 @@
         "id": 4,
         "error": {
           "code": "LEDGER_UNAVAILABLE",
-          "message": "the pool cooldown ledger is unavailable"
+          "message": "POOL_COOLDOWNS_ORDS_BASE_URL and HEALTH_REPORTS_ORDS_PASSWORD must be set: the pool cooldowns live in the shared database"
         }
       },
       "actions": []
