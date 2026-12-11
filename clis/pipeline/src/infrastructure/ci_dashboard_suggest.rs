@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use std::time::Duration;
 use wf_bucket::ci_db::{self, Working};
 
 fn meaningful(before: &Value, after: &Value) -> bool {
@@ -41,21 +42,40 @@ pub fn record(work: Working, model: &str) -> Result<Value, String> {
     Ok(json!({ "ok": true, "recorded": true, "runId": run, "baselineRunId": baseline_id }))
 }
 
+const ANSWER_DEADLINE: Duration = Duration::from_secs(90);
+
 fn opencode(model: &str, prompt: &str) -> Result<String, String> {
     let key = "OPENCODE_GO_API_KEY";
     let token = secrets::load_values(&[key]).remove(key).flatten().ok_or("OpenCode provider key is unavailable")?;
     let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
-    let output = std::process::Command::new("opencode")
+    let mut child = std::process::Command::new("opencode")
         .current_dir(temp.path()).env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", temp.path()).env("OPENCODE_API_KEY", token)
         .env("OPENCODE_CONFIG_CONTENT", r#"{"permission":{"*":"deny"},"autoupdate":false,"share":"disabled"}"#)
         .args(["run", "--model", model, "--format", "json", prompt])
-        .output().map_err(|error| error.to_string())?;
-    if !output.status.success() {
+        .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())
+        .spawn().map_err(|error| error.to_string())?;
+    let mut stdout = child.stdout.take().ok_or("OpenCode has no output")?;
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut stdout, &mut text);
+        text
+    });
+    // A provider that stalls must not hold the report step: the child is killed at the deadline (the step's own timeout never reached it, run 48811557991)
+    let status = match waits::wait_until("OpenCode answers", ANSWER_DEADLINE, || child.try_wait().ok().flatten()) {
+        Ok(status) => status,
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("OpenCode did not answer in time".into());
+        }
+    };
+    let events = reader.join().map_err(|_| "OpenCode output was unreadable".to_string())?;
+    if !status.success() {
         return Err("OpenCode did not return a suggestion".into());
     }
-    suggestion_text(&String::from_utf8_lossy(&output.stdout))
+    suggestion_text(&events)
 }
 
 fn suggestion_text(events: &str) -> Result<String, String> {
