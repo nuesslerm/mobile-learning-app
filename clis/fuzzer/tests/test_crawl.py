@@ -143,6 +143,42 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(driver.actions, ["^fixture-a$"])
         self.assertEqual(result["coverage"]["attempted"], 1)
 
+    def test_given_browser_discovery_when_controls_are_visible_then_only_unique_tap_targets_are_offered(self):
+        observation = {
+            "dom": [{"id": "open-menu"}, {"text": "Show projects"}, {"text": "Delete"},
+                    {"text": "Duplicate"}, {"text": "Duplicate"}, {"label": "Search"}],
+            "accessibility": [{"role": "button", "id": "open-menu", "name": "Menu"},
+                              {"role": "link", "name": "Show projects"},
+                              {"role": "button", "name": "Delete"},
+                              {"role": "button", "name": "Duplicate"},
+                              {"role": "button", "name": "Below fold"},
+                              {"role": "textbox", "name": "Search"}],
+        }
+        actions = crawl.controls(observation, [], (), "browser", discover_visible=True, exclude_labels=("Delete",))
+        self.assertEqual({(action["strategy"], action["selector"]) for action in actions.values()},
+                         {("id", "open-menu"), ("text", "Show projects")})
+
+    def test_given_a_fixture_with_screenshots_when_crawled_then_root_and_reached_screens_have_evidence(self):
+        import json
+
+        class Capture(Fixture):
+            def screenshot(self, path):
+                path.write_bytes(b"fixture screenshot")
+
+        fixture = {"id": "test", "reset": "http://localhost/", "screenshots": True,
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": "a"}]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(Capture(), store, fixture, platform="browser", build="a", budget=10)
+            graph = json.loads(Path(result["graph"]).read_text())
+            root_evidence = graph["startEvidence"]
+            destinations = graph["screens"][graph["start"]][crawl.action_key(fixture["actions"][0])]
+            evidence = [root_evidence, *destinations.values()]
+            self.assertEqual(len({entry["screenshot"] for entry in evidence}), 2)
+            for entry in evidence:
+                self.assertTrue((store.directory / entry["screenshot"]).is_file())
+                self.assertTrue((store.directory / "observations" / (entry["observation"] + ".json")).is_file())
+
     def test_given_platform_back_capabilities_when_crawling_then_each_uses_a_supported_action(self):
         from fuzzer.driver import HarnessDriver
 

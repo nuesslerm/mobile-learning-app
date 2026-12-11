@@ -13,6 +13,8 @@ from .validators import Cursor
 
 SCHEMA = "fuzzer-crawl-graph/2"
 GESTURES = {"back", "dismiss", "scroll"}
+BROWSER_TAP_ROLES = {"button", "checkbox", "link", "menuitem", "menuitemcheckbox",
+                     "menuitemradio", "option", "radio", "switch", "tab", "treeitem"}
 
 
 def catalog_fixture(path, name):
@@ -43,10 +45,16 @@ def validate_fixture(fixture):
         raise ValueError("terminalLandmarks must list screen names")
     actions = fixture.get("actions", [])
     prefixes = fixture.get("discover", [])
+    visible = fixture.get("discoverVisible", False)
+    excluded = fixture.get("excludeLabels", [])
+    if type(visible) is not bool:
+        raise ValueError("discoverVisible must be a boolean")
+    if not isinstance(excluded, list) or not all(isinstance(item, str) and item for item in excluded):
+        raise ValueError("excludeLabels must list exact labels")
     if not isinstance(prefixes, list) or not all(isinstance(prefix, str) and prefix for prefix in prefixes):
         raise ValueError("discover requires a list of safe test-ID prefixes")
-    if not isinstance(actions, list) or not (actions or prefixes):
-        raise ValueError("Declare the actions or test-ID prefixes safe in this resettable fixture")
+    if not isinstance(actions, list) or not (actions or prefixes or visible):
+        raise ValueError("Declare actions, safe test-ID prefixes, or visible discovery in this fixture")
     for action in actions:
         if not isinstance(action, dict):
             raise ValueError("Every crawl action must be an object")
@@ -96,7 +104,21 @@ def is_control(row):
     )
 
 
-def controls(observation, actions, prefixes, platform):
+def browser_actions(observation, selectable, excluded):
+    for row in observation.get("accessibility", []):
+        label = row.get("name")
+        if row.get("role") not in BROWSER_TAP_ROLES or label in excluded:
+            continue
+        for strategy, selector in (("id", row.get("id")), ("text", label)):
+            if not identity.stable_selector(selector):
+                continue
+            action = {"verb": "tap-on", "strategy": strategy, "selector": selector}
+            if len(matching(selectable, action)) == 1:
+                yield action
+                break
+
+
+def controls(observation, actions, prefixes, platform, *, discover_visible=False, exclude_labels=()):
     visible = visible_rows(observation)
     selectable = visible_rows(observation, selectors=True)
     found = {}
@@ -128,6 +150,9 @@ def controls(observation, actions, prefixes, platform):
             if len(matching(selectable, action)) != 1:
                 continue
         found.setdefault(action_key(action), action)
+    if discover_visible:
+        for action in browser_actions(observation, selectable, exclude_labels):
+            found.setdefault(action_key(action), action)
     return dict(sorted(found.items()))
 
 
@@ -160,6 +185,10 @@ class Crawl:
             raise ValueError("Fixture landmarks must map screen names to visible labels")
         self.declared = {action_key(action): action for action in fixture.get("actions", [])}
         self.prefixes = tuple(fixture.get("discover", []))
+        self.discover_visible = fixture.get("discoverVisible", False)
+        self.exclude_labels = tuple(fixture.get("excludeLabels", []))
+        if self.discover_visible and platform != "browser":
+            raise ValueError("discoverVisible requires the browser harness")
         self.path = path
         self.previous = previous
         self.choose = choose
@@ -171,11 +200,17 @@ class Crawl:
         if self.graph.get("schema") != SCHEMA:
             raise ValueError("Unsupported crawl graph schema")
         if self.graph.get("declaredActions", self.graph["actions"]) != self.declared or (
-            self.graph.get("discover", []) != list(self.prefixes) and self.graph["start"] is not None
+            self.graph["start"] is not None and (
+                self.graph.get("discover", []) != list(self.prefixes)
+                or self.graph.get("discoverVisible", False) != self.discover_visible
+                or self.graph.get("excludeLabels", []) != list(self.exclude_labels)
+            )
         ):
             raise ValueError("This build already has a graph with a different action policy")
         self.graph["declaredActions"] = self.declared
         self.graph["discover"] = list(self.prefixes)
+        self.graph["discoverVisible"] = self.discover_visible
+        self.graph["excludeLabels"] = list(self.exclude_labels)
 
     def read(self):
         deadline = monotonic() + 5
@@ -184,7 +219,8 @@ class Crawl:
         settle = self.fixture.get("settleMs", 0) / 1000
         while monotonic() < deadline:
             observation = self.driver.observe_for_path()
-            actions = controls(observation, self.declared.values(), self.prefixes, self.platform)
+            actions = controls(observation, self.declared.values(), self.prefixes, self.platform,
+                               discover_visible=self.discover_visible, exclude_labels=self.exclude_labels)
             offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
                 self.platform, observation, offered, self.landmarks, self.projection.read()
@@ -192,6 +228,7 @@ class Crawl:
             now = monotonic()
             if state == last and now - stable_since >= settle:
                 self.live = observation
+                self.checkpoint = (state, offered)
                 self.graph["actions"].update(actions)
                 coverage.observe(self.graph["screens"], state, offered)
                 digest = self.store.observe(self.platform, observation)
@@ -212,8 +249,8 @@ class Crawl:
         if self.fixture.get("startLandmark"):
             self.driver.assert_visible("text", literal_selector(self.fixture["startLandmark"]))
 
-    def evidence(self, route, target, cursor):
-        record = {"observation": self.graph["observations"][target], "route": route,
+    def screen_evidence(self, target):
+        record = {"observation": self.graph["observations"][target],
                   "state": self.graph["identities"][target]["state"]}
         if self.fixture.get("screenshots"):
             directory = self.store.directory / "crawl-screenshots" / self.path.stem
@@ -225,6 +262,10 @@ class Crawl:
                 record["screenshot"] = str(file.relative_to(self.store.directory))
             except DriverError as error:
                 record["screenshotError"] = str(error)
+        return record
+
+    def evidence(self, route, target, cursor):
+        record = {**self.screen_evidence(target), "route": route}
         if cursor:
             record["mimic"] = [
                 {field: event[field] for field in ("kind", "method", "route", "exchange", "status", "seq")
@@ -281,6 +322,7 @@ class Crawl:
         if self.graph["start"] not in (None, root):
             raise DriverError("crawl", "Fixture reset produced a different starting checkpoint")
         self.graph["start"] = root
+        self.graph["startEvidence"] = self.screen_evidence(root)
         _write(self.path, self.graph)
 
         for _ in range(budget):
@@ -293,7 +335,9 @@ class Crawl:
                 self.reset()
                 if route:
                     checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
-                current, offered = self.read()
+                    current, offered = self.checkpoint
+                else:
+                    current, offered = self.read()
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
                 trace = self.fixture.get("mimicTrace")

@@ -5440,3 +5440,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Coding Agent onboarding retry
 
 - Retry a pasted invite in the code sheet. The pilot reached entry in one tap after a malformed code, down from two. The refreshed crawl completed eight actions with zero blocked and zero pending. Both skin suites passed all 38 T3 Mobile flows.
+
+## 2026-12-11 · Broad browser crawl
+
+- Keep browser control discovery opt-in for resettable fixtures. A single accessibility hierarchy read during the crawl took 1.52 s through the lazy launcher and 0.15 s through the same pinned compiled wf binary (n=1 per variant, with 56 controls in both responses). The budgeted browser sweep reused the compiled binary for repeated harness calls.

@@ -47,3 +47,24 @@ Add `--populated` to run the one-workspace fixture with a separate graph. The gr
 After a malformed paste, **Try Again** opens the code field directly. The previous path returned to pairing and required another **Paste code instead** tap. **Scan QR code** remains available from the error screen. While the code sheet is open, its background controls are hidden from accessibility and cannot receive input. The empty workspace list explains how to open a project on the desktop and offers **Refresh workspaces**.
 
 The updated browser fixture visited six states, attempted eight actions, and finished with zero blocked or pending actions. It verified that the error's primary action reaches the code field and replayed the four-action path to the empty workspace list. The local recording and screenshots are in verification bundle `run-91344e15f305e97e`. All 38 T3 Mobile flow tests passed in each skin. The refresh test verified that a workspace added at the mock backend appeared after one tap.
+
+## App-wide browser crawl
+
+The onboarding fixture above covers the pairing journey. The broader browser sweep starts independently in Library, Tamil, Settings, Coding Agent and Dashboards. Browser discovery matches accessibility controls to unique, visible DOM selectors, then adds a separate action for each screen fingerprint on which a control is reachable. Each fingerprint preserves its route, normalized DOM and accessibility hierarchy, and offered actions. The crawl takes a screenshot of the root and every reached destination. Replay restores the shortest path and checks each fingerprint before proceeding.
+
+Build a local web export, then run each seed in its own fixture store. The port baked into the export should match the fixture server port when the journey exercises a backend.
+
+```sh
+EXPO_PUBLIC_AGENT_BASE_URL=http://127.0.0.1:18131 \
+EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL=http://127.0.0.1:18131 \
+  wf test prepare --web
+
+PYTHONPATH=clis python3 -m fuzzer.tests.fixtures.mobile_app \
+  --wf "$(command -v wf)" --export frontend/mla-tamagui/dist \
+  --seed library --store /tmp/mobile-crawl-library --port 18131 \
+  --build "$(git rev-parse --short HEAD)" --max-actions 80
+```
+
+Use the same build, store, seed, color scheme and port to continue the pending frontier. The fixture resets browser storage before each restored path. The graph records outgoing actions, blocked attempts, observation hashes and screenshot paths. The recording includes both the crawl and a replay to a deepest reached checkpoint.
+
+The browser sweep uses local fixture data. Physical camera capture, seeded signed-in accounts and workers, rich editor gestures and synthetic text beyond declared fixture inputs need their own fixtures or actions. A stopped branch, page with no new actions, or positive budget remainder does not establish app-wide exhaustion.

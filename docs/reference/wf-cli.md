@@ -3241,14 +3241,19 @@ tap-on actions with strategy id or text and an exact selector. Use input-text
 with a selector and a synthetic text value. The optional discover list names
 safe test-ID prefixes for automatic tap discovery. Generated IDs use a unique
 stable label when available. Gestures are back, dismiss, and
-scroll. Back uses system Back on Android and a visible Back control on
+scroll. Browser fixtures can opt into discoverVisible to discover named,
+uniquely selectable controls in the viewport. excludeLabels lists exact
+labels to skip during visible-control discovery. Use an isolated fixture
+with resettable data and mocked side effects for broad discovery.
+Back uses system Back on Android and a visible Back control on
 browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
 --recover offers available fixture actions to the planner after a rejection.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
-projection, screenshots, and a sanitized Mimic trace.
+projection, screenshots, and a sanitized Mimic trace. Screenshots include
+the starting checkpoint and each reached screen.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths
