@@ -549,11 +549,7 @@ fn a_worktree_setup_cancelled_while_a_command_runs_stops_it_and_runs_nothing_aft
         std::thread::spawn(move || execute(&r.ex, "setup-1", "worktree_setup", &json!({"name": "wt", "commands": ["sleep 30", "touch after.txt"]}), &mut |_, _| {}, &mut |_| {}))
     };
     // When it is cancelled by its id once it runs
-    let until = Instant::now() + Duration::from_secs(10);
-    while !call(&r.ex, "cancel", json!({"id": "setup-1"})).unwrap()["cancelled"].as_bool().unwrap() {
-        assert!(Instant::now() < until, "the setup never started");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    waits::wait_until("the setup starts and takes the cancel", Duration::from_secs(10), || call(&r.ex, "cancel", json!({"id": "setup-1"})).unwrap()["cancelled"].as_bool().unwrap().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
     let result = worker.join().unwrap().unwrap();
     // Then it ended at once, reports the cancel, and the second command did not run
     assert!(started.elapsed() < Duration::from_secs(20));

@@ -64,11 +64,7 @@ fn gone(pid: i32) -> bool {
 }
 
 fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
-    let until = Instant::now() + Duration::from_secs(10);
-    while !ok() {
-        assert!(Instant::now() < until, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    waits::wait_until(what, Duration::from_secs(10), || ok().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 #[test]

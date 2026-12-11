@@ -511,10 +511,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/conductor-serve/tests/integration.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/deploy/src/infrastructure/ci_build.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
@@ -799,47 +795,7 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/orca-serve/tests/flow/follow.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/orca-serve/tests/flow/transport.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/flow/transport.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/agent_sessions.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/browser.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/interrupted.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/interrupted.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/tests/integration/rig.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
@@ -947,51 +903,11 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/rca-exec/tests/flow.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/rca-exec/tests/flow/browser.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/rca-exec/tests/flow/browser.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/catalog.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/catalog.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/rca-exec/tests/flow/git.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/hosted.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/mcp_secret_sampling.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/preview.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/sessions.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/sessions.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/rca-exec/tests/flow/workspace.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
@@ -1084,106 +1000,6 @@
     },
     {
       "key": "clis/t3-serve/http/src/lib.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/agent_threads.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/binary.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/launch.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/lifecycle.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/lifecycle.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/orchestration.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/pull_requests.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/pull_requests.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/rpc.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/flow/support/mod.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#5",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#6",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/chain.rs|sleep#7",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/t3-serve/tests/integration/rig.rs|sleep#5",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

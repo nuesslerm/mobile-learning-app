@@ -366,15 +366,7 @@ impl Direct {
 
     /// The first event of `kind` once rca has logged `count` of them.
     pub fn wait_events(&mut self, thread: &str, kind: &str, count: usize) -> Vec<Value> {
-        let deadline = std::time::Instant::now() + SETTLE;
-        loop {
-            let found = self.events(thread, kind);
-            if found.len() >= count {
-                return found;
-            }
-            assert!(std::time::Instant::now() < deadline, "rca never logged {count} {kind} on {thread}");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        waits::wait_until(&format!("rca logs {count} {kind} on {thread}"), SETTLE, || Some(self.events(thread, kind)).filter(|found| found.len() >= count)).unwrap_or_else(|missed| panic!("{missed}"))
     }
 }
 

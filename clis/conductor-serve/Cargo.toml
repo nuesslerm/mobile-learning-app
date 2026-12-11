@@ -41,3 +41,4 @@ serve-lifecycle = { path = "../serve-lifecycle" }
 exec-testkit = { workspace = true }
 tempfile = "3"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+waits = { version = "0.2", registry = "mla" }

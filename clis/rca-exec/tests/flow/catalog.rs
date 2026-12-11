@@ -234,14 +234,7 @@ esac
 
 /// The login's status once it has ended, polled for at most five seconds.
 fn ended(ex: &LocalExecutor, flow: &str) -> Value {
-    for _ in 0..250 {
-        let state = call(ex, "login_status", json!({"flow": flow})).unwrap();
-        if state["ended"] == true {
-            return state;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    panic!("the login {flow} did not end");
+    waits::wait_until(&format!("the login {flow} ends"), std::time::Duration::from_secs(5), || Some(call(ex, "login_status", json!({"flow": flow})).unwrap()).filter(|state| state["ended"] == true)).unwrap_or_else(|missed| panic!("{missed}"))
 }
 
 #[test]
@@ -253,14 +246,11 @@ fn given_an_agent_cli_with_a_login_when_it_is_started_answered_and_ended_then_th
     // When a login is started and its output read
     let flow = call(&ex, "login_start", json!({"program": "claude"})).unwrap()["flow"].as_str().unwrap().to_string();
     let mut printed = String::new();
-    for _ in 0..250 {
+    let _ = waits::wait_until("the login prints its prompt", std::time::Duration::from_secs(5), || {
         let state = call(&ex, "login_status", json!({"flow": flow, "after": printed.len()})).unwrap();
         printed.push_str(state["output"].as_str().unwrap());
-        if printed.contains("Paste code:") {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+        printed.contains("Paste code:").then_some(())
+    });
     // Then the address and the prompt are in it and the CLI holds no login yet
     assert!(printed.contains("https://example.test/oauth") && printed.contains("Paste code:"), "{printed}");
     assert_eq!(call(&ex, "login_status", json!({"flow": flow})).unwrap()["signed_in"], false);

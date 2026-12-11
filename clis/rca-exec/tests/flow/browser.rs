@@ -8,7 +8,7 @@ use exec_testkit::devserver::{command, free_port};
 use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The tests share one process, and each counts the browsers it started: one at a time.
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -26,11 +26,7 @@ fn eval(ex: &LocalExecutor, key: &str, expression: &str) -> Value {
 }
 
 fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(15);
-    while !done() {
-        assert!(Instant::now() < end, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    waits::wait_until(what, Duration::from_secs(15), || done().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 /// Chromium processes this test process started (their profile directory carries its pid).

@@ -76,6 +76,7 @@ mimic-core = { version = "0.1.2", registry = "mla" }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tempfile = "3"
 base64 = "0.22"
+waits = { version = "0.2", registry = "mla" }
 
 [package.metadata.arch]
 type = "rust-cli"

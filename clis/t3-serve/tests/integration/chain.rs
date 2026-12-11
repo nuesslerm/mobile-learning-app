@@ -56,11 +56,10 @@ fn a_message_runs_a_turn_whose_file_is_written_by_rca_exec_and_the_phone_sees_th
         assert_eq!((shell[0]["snapshot"]["projects"][0]["id"].as_str(), shell[0]["snapshot"]["threads"][0]["id"].as_str()), (Some("p1"), Some("t1")));
         let before_watch = chain.tap.mark();
         let (thread_stream, _) = phone.stream(case, &chain, &["rpc:orchestration.subscribeThread"], "orchestration.subscribeThread", json!({"threadId": "t1"}));
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !chain.tap.since(before_watch).iter().any(|hit| matches!(hit, Seen::Agent { method, ok: true, .. } if method == "thread.subscribe")) {
-            assert!(Instant::now() < deadline, "thread event watcher did not subscribe: {}", chain.evidence());
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        waits::wait_until("the thread event watcher subscribes", Duration::from_secs(5), || {
+            chain.tap.since(before_watch).iter().any(|hit| matches!(hit, Seen::Agent { method, ok: true, .. } if method == "thread.subscribe")).then_some(())
+        })
+        .unwrap_or_else(|missed| panic!("{missed}: {}", chain.evidence()));
         // When the phone sends a message and the run it starts ends
         let projection = phone.message(case, &chain, "t1", "c-m1", "make a note");
         // Then the file is in the repository, written by the CLI running at the workspace host, and not in the directory the service runs from
@@ -194,11 +193,8 @@ fn an_interrupt_and_a_stop_each_end_the_turn_the_cli_is_running_by_telling_rca_t
             // When a message starts a turn, the CLI is running, and the phone sends the command
             let message = json!({"type": "message.dispatch", "createdBy": "user", "creationSource": "web", "commandId": format!("c-m{n}"), "threadId": "t1", "messageId": format!("m{n}"), "text": "work"});
             success(&phone.call(case, &chain, &["rpc:orchestration.dispatchCommand", "command:message.dispatch"], "orchestration.dispatchCommand", message));
-            let started = std::time::Instant::now();
-            while chain.cli.claude_prompts("claude").len() < n + 1 {
-                assert!(started.elapsed() < std::time::Duration::from_secs(30), "the CLI never started: {}", chain.evidence());
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
+            waits::wait_until("the CLI starts the turn", Duration::from_secs(30), || (chain.cli.claude_prompts("claude").len() > n).then_some(()))
+                .unwrap_or_else(|missed| panic!("{missed}: {}", chain.evidence()));
             let stop = json!({"type": command, "commandId": format!("c-s{n}"), "threadId": "t1", "runId": "r1"});
             let projection = case.call(&chain.tap, &rows(&["rpc:orchestration.dispatchCommand", row]), || {
                 let exit = phone.calls.call("orchestration.dispatchCommand", stop);
@@ -275,38 +271,32 @@ fn native_startup_queue_fixture() {
         let mut direct = chain.direct();
         let until = Instant::now() + Duration::from_secs(900);
         let mut queued_before_first_finished = false;
-        while Instant::now() < until {
+        waits::wait_until("both fixture runs complete", until.saturating_duration_since(Instant::now()), || {
             let projection = success(&probe.calls.call("orchestration.getThreadProjection", json!({"threadId": "t1"}))).clone();
             let runs = projection["runs"].as_array().unwrap();
             if runs.len() == 2 && runs[0]["status"] == "running" && runs[1]["status"] == "queued" {
                 queued_before_first_finished = true;
             }
-            if runs.len() > 2 {
-                panic!("duplicate runs: {runs:?}");
-            }
-            if runs.len() == 2 && runs.iter().all(|run| run["status"] == "completed") {
-                assert!(queued_before_first_finished, "did not observe a queued follow-up during the first run");
-                let listed = direct.call("agent.threads", "thread.list", json!({})).expect("RCA lists the fixture thread");
-                let threads = listed["threads"].as_array().expect("thread array");
-                assert_eq!(threads.len(), 1);
-                let thread = threads[0]["id"].as_str().expect("RCA thread ID");
-                let starts = direct.events(thread, "turn.started");
-                let finishes = direct.events(thread, "turn.finished");
-                assert_eq!((starts.len(), finishes.len()), (2, 2));
-                let turns = starts.iter().map(|event| event["turn"].clone()).collect::<Vec<_>>();
-                let finished_turns = finishes.iter().map(|event| event["turn"].clone()).collect::<Vec<_>>();
-                assert_eq!(turns, finished_turns);
-                assert_ne!(turns[0], turns[1]);
-                let receipt = json!({"queuedDuringFirstRun": queued_before_first_finished, "turns": turns, "completedTurns": finished_turns});
-                std::fs::write(output.join("queue-receipt.json"), receipt.to_string()).unwrap();
-                while Instant::now() < until && !output.join("close-fixture").exists() {
-                    std::thread::sleep(Duration::from_millis(200));
-                }
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(200));
-        }
-        panic!("native fixture timed out: {}", chain.evidence());
+            assert!(runs.len() <= 2, "duplicate runs: {runs:?}");
+            (runs.len() == 2 && runs.iter().all(|run| run["status"] == "completed")).then_some(())
+        })
+        .unwrap_or_else(|missed| panic!("{missed}: {}", chain.evidence()));
+        assert!(queued_before_first_finished, "did not observe a queued follow-up during the first run");
+        let listed = direct.call("agent.threads", "thread.list", json!({})).expect("RCA lists the fixture thread");
+        let threads = listed["threads"].as_array().expect("thread array");
+        assert_eq!(threads.len(), 1);
+        let thread = threads[0]["id"].as_str().expect("RCA thread ID");
+        let starts = direct.events(thread, "turn.started");
+        let finishes = direct.events(thread, "turn.finished");
+        assert_eq!((starts.len(), finishes.len()), (2, 2));
+        let turns = starts.iter().map(|event| event["turn"].clone()).collect::<Vec<_>>();
+        let finished_turns = finishes.iter().map(|event| event["turn"].clone()).collect::<Vec<_>>();
+        assert_eq!(turns, finished_turns);
+        assert_ne!(turns[0], turns[1]);
+        let receipt = json!({"queuedDuringFirstRun": queued_before_first_finished, "turns": turns, "completedTurns": finished_turns});
+        std::fs::write(output.join("queue-receipt.json"), receipt.to_string()).unwrap();
+        // the native client closes the fixture when its own checks are done; past the deadline the fixture just ends
+        let _ = waits::wait_until("the native client closes the fixture", until.saturating_duration_since(Instant::now()), || output.join("close-fixture").exists().then_some(()));
     });
 }
 
@@ -333,14 +323,11 @@ fn native_held_queue_reorder_fixture() {
         let deadline = Instant::now() + Duration::from_secs(15);
         for (index, (id, prompt)) in [("a", "RCAFIXTURE_MOVE_ALPHA"), ("b", "RCAFIXTURE_MOVE_BRAVO")].into_iter().enumerate() {
             success(&probe.calls.call("orchestration.dispatchCommand", dispatch(id, prompt, "queue_after_active")));
-            loop {
+            waits::wait_until(&format!("the fixture queue loads item {id}"), deadline.saturating_duration_since(Instant::now()), || {
                 let queue = direct.call("agent.queue", "queue.list", json!({"thread": "t1"})).unwrap();
-                if queue["items"].as_array().unwrap().len() > index {
-                    break;
-                }
-                assert!(Instant::now() < deadline, "fixture queue did not load item {id}");
-                std::thread::sleep(Duration::from_millis(50));
-            }
+                (queue["items"].as_array().unwrap().len() > index).then_some(())
+            })
+            .unwrap_or_else(|missed| panic!("{missed}"));
         }
         let queue = direct.call("agent.queue", "queue.list", json!({"thread": "t1"})).unwrap();
         let initial = queue["items"].as_array().unwrap().iter().map(|item| item["item"].clone()).collect::<Vec<_>>();
@@ -350,8 +337,7 @@ fn native_held_queue_reorder_fixture() {
         std::fs::write(output.join("session.local"), config.to_string()).unwrap();
         let deadline = Instant::now() + Duration::from_secs(480);
         let mut held_order = Vec::new();
-        loop {
-            assert!(Instant::now() < deadline, "native reorder fixture timed out");
+        let finished = waits::wait_until("the held queue resumes and three turns finish", deadline.saturating_duration_since(Instant::now()), || {
             if held_order.is_empty() {
                 let rows = direct.call("agent.queue", "queue.list", json!({"thread": "t1"})).unwrap();
                 let items = rows["items"].as_array().unwrap().iter().map(|item| item["item"].clone()).collect::<Vec<_>>();
@@ -362,23 +348,19 @@ fn native_held_queue_reorder_fixture() {
                 }
             }
             let finished = direct.events("t1", "turn.finished");
-            if finished.len() >= 3 {
-                assert_eq!(held_order.len(), 2);
-                let starts = direct.events("t1", "turn.started");
-                let turn_ids = |events: Vec<Value>| events.into_iter().map(|event| event["turn"].clone()).collect::<Vec<_>>();
-                let started = turn_ids(starts);
-                let finished = turn_ids(finished);
-                assert_eq!(started.len(), 3);
-                assert_eq!(started, finished);
-                assert_eq!(started[1..], held_order);
-                let receipt = json!({"originalOrder": initial, "orderWhileHeld": held_order, "started": started, "finished": finished});
-                std::fs::write(output.join("reorder-resume-receipt.json"), receipt.to_string()).unwrap();
-                while Instant::now() < deadline && !output.join("close-fixture").exists() {
-                    std::thread::sleep(Duration::from_millis(100));
-                }
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+            (finished.len() >= 3).then_some(finished)
+        })
+        .unwrap_or_else(|missed| panic!("{missed}"));
+        assert_eq!(held_order.len(), 2);
+        let starts = direct.events("t1", "turn.started");
+        let turn_ids = |events: Vec<Value>| events.into_iter().map(|event| event["turn"].clone()).collect::<Vec<_>>();
+        let started = turn_ids(starts);
+        let finished = turn_ids(finished);
+        assert_eq!(started.len(), 3);
+        assert_eq!(started, finished);
+        assert_eq!(started[1..], held_order);
+        let receipt = json!({"originalOrder": initial, "orderWhileHeld": held_order, "started": started, "finished": finished});
+        std::fs::write(output.join("reorder-resume-receipt.json"), receipt.to_string()).unwrap();
+        let _ = waits::wait_until("the native client closes the fixture", deadline.saturating_duration_since(Instant::now()), || output.join("close-fixture").exists().then_some(()));
     });
 }

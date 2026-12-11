@@ -106,12 +106,15 @@ fn a_code_minted_while_serve_runs_pairs_a_client_once_and_a_wrong_or_expired_cod
     let minted = pair(dir.path(), &["--label", "phone"]);
     let code = minted["code"].as_str().unwrap();
     let short = pair(dir.path(), &["--ttl", "1"]);
+    // minted before this instant, so it has expired once a second has passed from here
+    let short_expires = std::time::Instant::now() + std::time::Duration::from_secs(short["ttlSeconds"].as_u64().unwrap());
 
     // When the code is exchanged, the same code again, a wrong code, and the one-second code after it ran out
     let first = exchange(server.addr(), code);
     let reused = exchange(server.addr(), code);
     let wrong = exchange(server.addr(), "ZZZZZZZZZZZZ");
-    std::thread::sleep(std::time::Duration::from_millis(1300));
+    waits::wait_until("the one-second code expires", std::time::Duration::from_secs(5), || (std::time::Instant::now() > short_expires).then_some(()))
+        .unwrap_or_else(|missed| panic!("{missed}"));
     let expired = exchange(server.addr(), short["code"].as_str().unwrap());
 
     // Then the first pairs, the others are 401, and the server's own log shows each attempt arrived with its reason

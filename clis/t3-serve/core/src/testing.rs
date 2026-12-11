@@ -87,6 +87,7 @@ struct Data {
     tokens: HashMap<String, TokenRecord>,
     tickets: HashMap<String, (TicketRecord, Millis, bool)>,
     meta: HashMap<String, String>,
+    missed: std::collections::HashSet<String>,
 }
 
 #[derive(Default)]
@@ -104,6 +105,11 @@ impl StorageProbe for FixedStorage {
 impl MemStore {
     pub fn history_reads(&self) -> u64 {
         self.1.load(Ordering::SeqCst)
+    }
+
+    /// Whether a meta key was read while it had no value: a test that writes a value late waits for this.
+    pub fn was_missed(&self, key: &str) -> bool {
+        self.data().missed.contains(key)
     }
 
     fn data(&self) -> std::sync::MutexGuard<'_, Data> {
@@ -222,7 +228,12 @@ impl AuthStore for MemStore {
 
 impl MetaStore for MemStore {
     fn get(&self, key: &str) -> StoreResult<Option<String>> {
-        Ok(self.data().meta.get(key).cloned())
+        let mut data = self.data();
+        let value = data.meta.get(key).cloned();
+        if value.is_none() {
+            data.missed.insert(key.into());
+        }
+        Ok(value)
     }
 
     fn set(&self, key: &str, value: &str) -> StoreResult<()> {

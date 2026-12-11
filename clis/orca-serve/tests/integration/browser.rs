@@ -70,11 +70,7 @@ fn the_phone_opens_a_tab_on_a_dev_server_and_navigates_clicks_scrolls_and_types_
         assert_eq!(clicked["result"]["clicked"]["button"], json!("left"));
         assert_eq!((scrolled["result"]["deltaY"].clone(), typed["result"].clone(), key["result"].clone()), (json!(300.0), json!({"inserted": true}), json!({"pressed": "!"})));
         assert_eq!(eval(&mut rca, &page, "window.log"), json!(["mousedown", "mouseup", "click", "mousedown", "mouseup", "click"]));
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        while eval(&mut rca, &page, "window.scrollY").as_f64().unwrap() <= 0.0 {
-            assert!(std::time::Instant::now() < until, "the page did not scroll");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        waits::wait_until("the page scrolls", std::time::Duration::from_secs(10), || (eval(&mut rca, &page, "window.scrollY").as_f64().unwrap() > 0.0).then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
         assert_eq!(eval(&mut rca, &page, "document.getElementById('f').value"), json!("hello!"));
         // When a second viewport subscribes to this page, then the executor captures JPEG pixels at the new CSS dimensions.
         for width in [390, 520] {

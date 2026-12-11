@@ -952,6 +952,7 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "tungstenite 0.30.0",
+ "waits",
  "wf-kit",
 ]
 
@@ -2958,6 +2959,7 @@ dependencies = [
  "toml",
  "tracing",
  "tungstenite 0.30.0",
+ "waits",
  "wf-kit",
 ]
 
@@ -3413,6 +3415,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tungstenite 0.30.0",
+ "waits",
  "wf-kit",
 ]
 

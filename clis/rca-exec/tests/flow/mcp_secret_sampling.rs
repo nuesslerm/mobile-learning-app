@@ -110,11 +110,10 @@ fn given_a_server_that_never_answers_when_asked_then_the_request_fails_in_time_a
     assert!(started.elapsed() < std::time::Duration::from_secs(10));
     // And the server's process is gone
     let pid = std::fs::read_to_string(root.join("pid")).unwrap().trim().to_string();
-    let gone = (0..50).any(|_| {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        !Path::new("/proc").join(&pid).exists() || std::fs::read_to_string(Path::new("/proc").join(&pid).join("stat")).is_ok_and(|s| s.contains(") Z "))
-    });
-    assert!(gone, "the server {pid} still runs");
+    waits::wait_until(&format!("the server {pid} is gone"), std::time::Duration::from_secs(5), || {
+        (!Path::new("/proc").join(&pid).exists() || std::fs::read_to_string(Path::new("/proc").join(&pid).join("stat")).is_ok_and(|s| s.contains(") Z "))).then_some(())
+    })
+    .unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 #[test]

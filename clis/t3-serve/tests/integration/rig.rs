@@ -11,7 +11,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub static SUITE: Suite = Suite::new("t3-serve-integration", "t3");
 
@@ -70,14 +70,7 @@ impl Direct {
 
     /// The first event of `kind` once rca has logged one.
     pub fn wait_event(&mut self, thread: &str, kind: &str) -> Value {
-        let deadline = Instant::now() + SETTLE;
-        loop {
-            if let Some(event) = self.events(thread, kind).into_iter().next() {
-                return event;
-            }
-            assert!(Instant::now() < deadline, "rca never logged {kind} on {thread}");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        waits::wait_until(&format!("rca logs {kind} on {thread}"), SETTLE, || self.events(thread, kind).into_iter().next()).unwrap_or_else(|missed| panic!("{missed}"))
     }
 }
 
@@ -319,28 +312,22 @@ impl Phone {
 
     /// The thread's projection once none of its runs is running.
     pub fn settled(&mut self, thread: &str) -> Value {
-        let deadline = Instant::now() + SETTLE;
-        loop {
-            let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-            let running = projection["runs"].as_array().is_some_and(|runs| runs.iter().any(|r| r["status"] == "running"));
-            if !running || Instant::now() > deadline {
-                return projection;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        let mut last = Value::Null;
+        let settled = waits::wait_until(&format!("{thread} has no running run"), SETTLE, || {
+            last = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
+            (!last["runs"].as_array().is_some_and(|runs| runs.iter().any(|r| r["status"] == "running"))).then(|| last.clone())
+        });
+        // the caller's assertion names what is still running
+        settled.unwrap_or(last)
     }
 
     /// Waits until the provider's turn has shown something on the thread's rows: a steer is refused before that, as T3 refuses it.
     pub fn begun(&mut self, thread: &str) {
-        let deadline = Instant::now() + SETTLE;
-        loop {
+        waits::wait_until(&format!("{thread}'s turn shows output"), SETTLE, || {
             let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-            if projection["turnItems"].as_array().is_some_and(|items| items.iter().any(|i| i["type"] == "assistant_message")) {
-                return;
-            }
-            assert!(Instant::now() < deadline, "{thread}'s turn never showed output");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+            projection["turnItems"].as_array().is_some_and(|items| items.iter().any(|i| i["type"] == "assistant_message")).then_some(())
+        })
+        .unwrap_or_else(|missed| panic!("{missed}"));
     }
 
     /// A message to `thread` as one call of the trace, which ends when the run it started has: served when the command was accepted and the
@@ -372,14 +359,12 @@ impl Phone {
         let row = format!("command:{kind}");
         case.call(&chain.tap, &rows(&["rpc:orchestration.dispatchCommand", &row]), || {
             let exit = self.calls.call("orchestration.dispatchCommand", command);
-            let deadline = Instant::now() + SETTLE;
-            loop {
-                let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-                if expect(&projection) || Instant::now() > deadline {
-                    return (exit["_tag"] == "Success" && expect(&projection), projection);
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
+            let mut last = Value::Null;
+            let reached = waits::wait_until(&format!("{thread} reaches the expected state after {kind}"), SETTLE, || {
+                last = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
+                expect(&last).then_some(())
+            });
+            (exit["_tag"] == "Success" && reached.is_ok(), last)
         })
     }
 
@@ -397,15 +382,11 @@ impl Phone {
 
     /// The thread's newest run id, once it has one.
     pub fn run_of(&mut self, thread: &str) -> String {
-        let deadline = Instant::now() + SETTLE;
-        loop {
+        waits::wait_until(&format!("{thread} gets a run"), SETTLE, || {
             let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-            if let Some(id) = projection["runs"].as_array().and_then(|r| r.last()).and_then(|r| r["id"].as_str()) {
-                return id.to_string();
-            }
-            assert!(Instant::now() < deadline, "{thread} never got a run");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+            projection["runs"].as_array().and_then(|r| r.last()).and_then(|r| r["id"].as_str()).map(str::to_string)
+        })
+        .unwrap_or_else(|missed| panic!("{missed}"))
     }
 
     /// A project on the repository the executor serves, and a thread on it that runs Claude Code (the scripted `claude`).

@@ -551,14 +551,10 @@ CONDUCTOR_EOF_fixture",
         .parse()
         .unwrap();
     let storage = Store::open(&state).unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(1);
-    while storage.cursor("c-chat").unwrap() < delivered {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "gateway did not persist its delivery cursor"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    waits::wait_until("the gateway persists its delivery cursor", Duration::from_secs(1), || {
+        (storage.cursor("c-chat").unwrap() >= delivered).then_some(())
+    })
+    .unwrap_or_else(|missed| panic!("{missed}"));
     drop(socket);
     drop(first);
 

@@ -221,11 +221,7 @@ fn given_a_session_cli_that_exits_leaving_a_process_that_holds_its_output_when_i
     assert_eq!((said.as_str(), ended.unwrap().exit_code), ("ready\n", 0));
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     let pid: i32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(pid) {
-        assert!(Instant::now() < until, "the background process is still running");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    waits::wait_until("the background process is gone", Duration::from_secs(10), || gone(pid).then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
     // And a line for the ended session is refused
     assert_eq!(send(&ex, "s-1", "late").unwrap_err().code, Code::NotFound);
 }
@@ -293,11 +289,7 @@ fn given_a_claude_session_that_exits_leaving_a_process_that_holds_its_output_whe
     assert_eq!((said.as_str(), ended.unwrap().exit_code), ("ready\n", 0));
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     let pid: i32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(pid) {
-        assert!(Instant::now() < until, "the background process is still running");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    waits::wait_until("the background process is gone", Duration::from_secs(10), || gone(pid).then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 /// What an opencode session said, as the lines of its output, read until `want` of them match or it ends.

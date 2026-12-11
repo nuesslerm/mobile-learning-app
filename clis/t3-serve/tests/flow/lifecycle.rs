@@ -350,10 +350,8 @@ fn a_force_stop_and_a_workflow_stop_name_the_turn_of_the_run_and_a_workflow_that
     success(&dispatch(&mut rpc, json!({"type": "message.dispatch", "createdBy": "user", "creationSource": "web", "commandId": "c-m", "threadId": "t1", "messageId": "m1", "text": "go"})));
     let run = h.service.engine().active_run("t1").unwrap();
     // The turn the run is gets recorded once the agent has started it, so wait for that before naming it
-    let recorded = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while std::time::Instant::now() < recorded && !h.store.get(&format!("agent-run:{run}")).unwrap().is_some_and(|t| t == "u1") {
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    waits::wait_until("the run's turn is recorded", std::time::Duration::from_secs(5), || h.store.get(&format!("agent-run:{run}")).unwrap().is_some_and(|t| t == "u1").then_some(()))
+        .unwrap_or_else(|missed| panic!("{missed}"));
     h.agent.replies.lock().unwrap().insert("thread.forceStop", Ok(json!({"thread": "t1", "turn": "u1", "outcome": "shared", "shared_with": ["t2"], "seq": 4})));
     // When the workflow is stopped and the thread is force stopped for its run
     success(&rpc.call("orchestration.stopWorkflow", json!({"threadId": "t1", "subagentId": "n1"})));
@@ -435,7 +433,8 @@ fn a_rollback_that_arrives_before_the_run_is_linked_to_its_turn_waits_for_the_li
     let (h, mut rpc) = started();
     let store = h.store.clone();
     let writer = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(150));
+        waits::wait_until("the server looks for the run's link and misses it", std::time::Duration::from_secs(5), || store.was_missed("agent-run:r7").then_some(()))
+            .unwrap_or_else(|missed| panic!("{missed}"));
         store.set("agent-run:r7", "turn-7").unwrap();
     });
 
