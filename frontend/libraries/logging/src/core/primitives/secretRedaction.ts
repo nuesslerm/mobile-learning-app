@@ -135,7 +135,7 @@ export type ScrubberOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   /** Minimum env-var value length to redact (guards against nuking short common strings). Default 8. */
   envValueMinLength?: number;
-  /** Extra literal values to redact wherever they appear (e.g. a token you hold in hand). */
+  /** Extra literal values to redact wherever they appear (e.g. a token you hold in hand); values under `envValueMinLength` are ignored. */
   extraSecretValues?: readonly string[];
   /** Redact PII patterns (email/JWT/card) from strings. Default true. */
   scrubPii?: boolean;
@@ -156,13 +156,12 @@ export function createScrubber(opts: ScrubberOptions = {}): <T>(value: T) => T {
   const scrubPii = opts.scrubPii ?? true;
   const scrubEnv = opts.scrubEnvValues ?? true;
 
+  const minLength = opts.envValueMinLength ?? 8;
   const secretValues = [
     ...(opts.extraSecretValues ?? []),
-    ...(scrubEnv
-      ? collectSensitiveEnvValues(opts.env ?? {}, opts.envValueMinLength ?? 8, keyPatterns)
-      : []),
+    ...(scrubEnv ? collectSensitiveEnvValues(opts.env ?? {}, minLength, keyPatterns) : []),
   ]
-    .filter((v) => v.length > 0)
+    .filter((v) => v.length >= minLength)
     .sort((a, b) => b.length - a.length);
 
   function scrubString(s: string): string {
