@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-runs"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "agent-api-proto 0.1.1 (sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/)",
  "serde",
