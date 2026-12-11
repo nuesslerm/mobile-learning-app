@@ -94,13 +94,7 @@ impl Executor {
     }
 
     async fn closed_with(&self) -> Option<u16> {
-        for _ in 0..100 {
-            if let Some(code) = *self.close_code.lock().unwrap() {
-                return Some(code);
-            }
-            tokio::time::sleep(Duration::from_millis(30)).await;
-        }
-        None
+        waits::poll_until_async("the executor's socket closes", Duration::from_secs(3), || *self.close_code.lock().unwrap()).await.ok()
     }
 }
 
@@ -143,13 +137,8 @@ async fn running_turn(svc: &Service, port: u16, driver: &str, thread: &str, read
     followed(&mut agent, thread, "w1", driver).await;
     let started = agent.ask("turn.start", turn(thread, "w1", driver)).await;
     assert!(started.get("result").is_some(), "{started}");
-    for _ in 0..200 {
-        if ready() {
-            return agent;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    panic!("the turn's CLI never started");
+    waits::poll_until_async("the turn's CLI starts", Duration::from_secs(5), || ready().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
+    agent
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

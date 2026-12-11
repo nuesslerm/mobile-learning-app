@@ -170,11 +170,7 @@ async fn given_a_server_that_stays_without_a_turn_when_the_idle_time_passes_then
     turn(&mut agent, "t1", "one", "full-access").await;
     let one = agent.events_through("turn.finished").await;
     let before = chain.cli.app_server_log("codex")[0].pid;
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(before) {
-        assert!(Instant::now() < until, "the idle server was not closed");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
+    waits::poll_until_async("the idle server is closed", Duration::from_secs(10), || gone(before).then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
     // Then the next turn is answered by a second process that resumed the thread by the id the first named
     turn(&mut agent, "t1", "two", "full-access").await;
     let two = agent.events_through("turn.finished").await;
@@ -236,11 +232,7 @@ async fn given_a_server_that_exits_leaving_a_process_holding_its_output_when_a_t
     assert_eq!(reason(&events), json!("failed"));
     assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
     let pid: u32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(pid) {
-        assert!(Instant::now() < until, "the process the server left is still running");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
+    waits::poll_until_async("the process the server left is gone", Duration::from_secs(10), || gone(pid).then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]

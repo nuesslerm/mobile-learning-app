@@ -113,13 +113,7 @@ fn assert_contiguous(events: &[Event]) {
 }
 
 async fn eventually_ok(what: &str, mut attempt: impl AsyncFnMut() -> bool) {
-    for _ in 0..300 {
-        if attempt().await {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("{what}");
+    waits::wait_until_async(what, Duration::from_secs(15), async || attempt().await.then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]

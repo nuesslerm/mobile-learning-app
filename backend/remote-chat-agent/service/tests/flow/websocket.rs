@@ -652,9 +652,9 @@ async fn given_a_second_turn_queued_behind_the_first_when_together_they_outlast_
     eventually("both prompts reached opencode", || oc.find("POST", "*/prompt_async").len() == 2).await;
     let session = oc.find("POST", "*/prompt_async")[0].path.replace("/prompt_async", "");
     let id = session.rsplit('/').next().unwrap().to_string();
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    waits::pace_async("the first queued turn takes 700 ms", Duration::from_millis(700)).await;
     oc.emit(idle(&id));
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    waits::pace_async("the second queued turn takes 700 ms", Duration::from_millis(700)).await;
     oc.emit(idle(&id));
     let read = thread_when(&mut ws, "ws-queued", "the session reached the awaited status", |read| read["session"]["status"] == "ready").await;
     assert_eq!(read["session"]["status"], "ready", "{read}");

@@ -407,13 +407,7 @@ impl Form {
 
 /// Waits until `done` holds, polling; fails the flow with `what` when it does not within five seconds.
 pub async fn eventually(what: &str, mut done: impl FnMut() -> bool) {
-    for _ in 0..500 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("never happened: {what}");
+    waits::poll_until_async(what, Duration::from_secs(5), || done().then_some(())).await.unwrap_or_else(|m| panic!("never happened: {m}"));
 }
 
 pub fn fixture(name: &str) -> Vec<u8> {
@@ -558,7 +552,7 @@ impl Socket {
 
     /// What arrives within `ms` besides what is unread already.
     pub async fn quiet(&mut self, ms: u64) -> Vec<Value> {
-        tokio::time::sleep(Duration::from_millis(ms)).await;
+        waits::pace_async("a quiet window in which no frame may arrive", Duration::from_millis(ms)).await;
         let mut out = std::mem::take(&mut self.unread);
         while let Ok(frame) = self.frames.try_recv() {
             out.push(frame);

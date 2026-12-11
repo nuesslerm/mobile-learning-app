@@ -10,13 +10,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 async fn until_idle(agent: &mut crate::mapper::Agent, thread: &str) {
-    for _ in 0..300 {
-        if agent.ask("thread.get", json!({"thread": thread})).await["result"]["thread"]["status"] == json!("idle") {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("{thread} never became idle");
+    waits::wait_until_async(thread, Duration::from_secs(15), async || (agent.ask("thread.get", json!({"thread": thread})).await["result"]["thread"]["status"] == json!("idle")).then_some(())).await.unwrap_or_else(|m| panic!("{m}: never became idle"));
 }
 
 fn write(path: &str, content: &str) -> Value {
@@ -134,9 +128,7 @@ async fn given_a_failed_turn_a_workflow_and_a_conversation_when_retried_stopped_
     assert_eq!(agent.ask("turn.retry", json!({"thread": "t1", "turn": failed})).await["error"]["code"], json!("NOT_RETRYABLE"));
     // When the next turn runs, a workflow of another turn is stopped, then the running turn's
     let next = start_turn(&mut agent, "t1").await["result"]["turn"].as_str().unwrap().to_string();
-    while chain.cli.claude_prompts("claude").len() < 3 {
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
+    waits::poll_until_async("the third prompt reached the CLI", std::time::Duration::from_secs(10), || (chain.cli.claude_prompts("claude").len() >= 3).then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
     let wrong = agent.ask("workflow.stop", json!({"thread": "t1", "turn": "turn-0"})).await;
     let stopped = agent.ask("workflow.stop", json!({"thread": "t1", "turn": next, "workflow": "agent-1"})).await;
     until_idle(&mut agent, "t1").await;

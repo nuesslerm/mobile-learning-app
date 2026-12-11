@@ -18,6 +18,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pace } from '@lib/waits';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -208,7 +209,7 @@ async function oneRun(): Promise<RunResult> {
     const first = await rfetch(`${svc.base}/health`);
     expect(first.status).toBe(200);
     const coldStartMs = performance.now() - started;
-    await new Promise((r) => setTimeout(r, 1500));
+    await pace('the idle memory is read once startup work has settled', 1500);
     const idle = memory(svc.pid);
 
     const health: number[] = [];
