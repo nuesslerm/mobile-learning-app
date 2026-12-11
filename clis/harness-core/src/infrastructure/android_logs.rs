@@ -171,7 +171,7 @@ pub fn collect(run_id: &str, group: Option<&str>, platform: &str) -> Value {
             break (rows, stable);
         }
         last = Some(rows.len());
-        std::thread::sleep(POLL);
+        waits::pace("the next log read", POLL);
     };
     let mut lines: Vec<Value> = rows.iter().map(|r| line_of(r)).collect();
     let map_note = map_logged_stacks(&mut lines, group, platform);

@@ -283,7 +283,7 @@ pub fn settle_by_looks<D: Device + ?Sized>(dev: &D, sel: &Sel, seen: Option<Elem
     let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
     while std::time::Instant::now() < end {
         crate::infrastructure::run_stop::check()?;
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        waits::pace("the next settle look", std::time::Duration::from_millis(100));
         match dev.get_element(sel)? {
             Some(next) if next.bounds == el.bounds && next.full == el.full => return Ok(Some(next)),
             Some(next) => el = next,
