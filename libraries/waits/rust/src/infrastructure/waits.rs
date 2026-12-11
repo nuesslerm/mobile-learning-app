@@ -40,6 +40,47 @@ pub fn wait_until<T>(what: &str, within: Duration, mut probe: impl FnMut() -> Op
     }
 }
 
+/// Runs `command` to completion like `Command::output` (stdin closed, stdout and stderr always captured), but kills the child and fails with `TimedOut` once `within` has passed.
+pub fn output(command: &mut std::process::Command, within: Duration) -> std::io::Result<std::process::Output> {
+    use std::io::{Error, ErrorKind, Read};
+    use std::process::Stdio;
+    let spawned = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    let mut child = spawned?;
+    fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut bytes);
+            }
+            bytes
+        })
+    }
+    let (out, err) = (drain(child.stdout.take()), drain(child.stderr.take()));
+    let waited = wait_until("the child to exit", within, || child.try_wait().transpose());
+    let status = match waited {
+        Ok(status) => status?,
+        Err(missed) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(Error::new(ErrorKind::TimedOut, missed));
+        }
+    };
+    Ok(std::process::Output { status, stdout: out.join().unwrap_or_default(), stderr: err.join().unwrap_or_default() })
+}
+
+/// Runs `command` with inherited stdio like `Command::status`, but kills the child and fails with `TimedOut` after `within`.
+pub fn status(command: &mut std::process::Command, within: Duration) -> std::io::Result<std::process::ExitStatus> {
+    let mut child = command.spawn()?;
+    match wait_until("the child to exit", within, || child.try_wait().transpose()) {
+        Ok(status) => status,
+        Err(missed) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(std::io::Error::new(std::io::ErrorKind::TimedOut, missed))
+        }
+    }
+}
+
 /// Lets `duration` pass on purpose because the duration is the behaviour itself: how long a synthetic touch is held, the
 /// spacing of gesture frames, a frame-rate cap, a simulated latency. Never a stand-in for an event: what is waited *for* uses
 /// `wait_until`. `what` names the pacing, so a reader sees why the time passes.

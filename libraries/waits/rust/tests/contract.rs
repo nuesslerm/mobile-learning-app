@@ -136,3 +136,22 @@ async fn a_sync_probe_waits_on_tokio_until_the_event_or_the_deadline() {
     assert_eq!(found.unwrap(), 3);
     assert_eq!(missed.what, "never");
 }
+
+#[test]
+fn a_child_that_finishes_returns_its_output_and_one_that_hangs_is_killed_at_the_deadline() {
+    // Given a child that prints and one that sleeps far past the deadline
+    let mut quick = Command::new("echo");
+    let mut hung = Command::new("sleep");
+
+    // When each runs under a deadline
+    let done = waits::output(quick.arg("hi"), Duration::from_secs(10)).unwrap();
+    let started = std::time::Instant::now();
+    let late = waits::output(hung.arg("30"), Duration::from_millis(100)).unwrap_err();
+    let unfinished = waits::status(Command::new("sleep").arg("30"), Duration::from_millis(100)).unwrap_err();
+
+    // Then the first returns its stdout, the others time out quickly
+    assert_eq!(String::from_utf8_lossy(&done.stdout).trim(), "hi");
+    assert_eq!(late.kind(), std::io::ErrorKind::TimedOut);
+    assert_eq!(unfinished.kind(), std::io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(10));
+}
