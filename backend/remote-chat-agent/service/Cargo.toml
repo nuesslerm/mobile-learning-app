@@ -28,6 +28,7 @@ inputs = [
   "../../../libraries/agent-api/agent-api-schedules/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-attachments/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-catalog/tests/fixtures/**",
+  "../../../libraries/agent-api/agent-api-runs/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-preview/tests/fixtures/**",
   "../../../libraries/agent-api/exec-preview/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-browser/tests/fixtures/**",

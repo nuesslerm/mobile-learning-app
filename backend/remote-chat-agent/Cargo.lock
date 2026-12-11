@@ -109,6 +109,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-api-runs"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "ebff9f8b5828ae4d2ba3b364284a78b1b23717b13c30207e1191ef5ddddba950"
+dependencies = [
+ "agent-api-proto",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "agent-api-schedules"
 version = "0.1.1"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
@@ -121,9 +132,9 @@ dependencies = [
 
 [[package]]
 name = "agent-api-service"
-version = "0.1.1"
+version = "0.1.2"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "ca9a88760d1e4fb2436a31cbf834b028d7699534f4ad0e28db91192b4fe2d370"
+checksum = "f1cf0c746be1e11b9d3f1ef9bdc00fc0df35b121a549a5aad6b649889ac45a0e"
 dependencies = [
  "agent-api-proto",
  "serde",
@@ -2153,6 +2164,7 @@ dependencies = [
  "agent-api-hosted",
  "agent-api-preview",
  "agent-api-proto",
+ "agent-api-runs",
  "agent-api-service",
  "agent-api-state",
  "agent-api-terminal",

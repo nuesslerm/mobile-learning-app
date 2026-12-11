@@ -52,6 +52,7 @@ agent-api-attachments = { version = "0.1", registry = "mla" }
 # The groups the use cases serve answer in the words of their contract crates, through the executor actions of the families they call
 agent-api-proto = { version = "0.1", registry = "mla" }
 agent-api-service = { version = "0.1", registry = "mla" }
+agent-api-runs = { version = "0.1", registry = "mla" }
 agent-api-state = { version = "0.1", registry = "mla" }
 agent-api-agent = { version = "0.1", registry = "mla" }
 agent-api-workspace = { version = "0.1", registry = "mla" }
@@ -68,6 +69,7 @@ agent-api-preview = { version = "0.1", registry = "mla" }
 agent-api-browser = { version = "0.1", registry = "mla" }
 agent-api-attachments = { version = "0.1", registry = "mla" }
 agent-api-catalog = { version = "0.1", registry = "mla" }
+agent-api-runs = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-hosted = { version = "0.1", registry = "mla" }
 rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
 rca-cli-driver = { path = "../cli-driver", features = ["testing"] }

@@ -10,6 +10,7 @@ mod engine_groups;
 pub mod activity;
 pub mod notifications;
 pub mod panes;
+pub mod runs;
 mod engine_lifecycle;
 pub mod engine_threads;
 pub mod attachment_staging;
@@ -20,6 +21,7 @@ pub use engine_threads::EngineThreads;
 
 pub use activity::{ActivityClock, ActivityGroup};
 pub use notifications::{Notifications, NotificationsGroup};
+pub use runs::{RunsGroup, RunsPort};
 pub use panes::{MemoryPanes, PaneRecord, PaneStore, Panes, PanesGroup};
 pub use attachment_staging::StagesAttachments;
 pub use rca_group_attachments::{Attachments, AttachmentsGroup, BlobStore, Clock as AttachmentClock, Ids as AttachmentIds, Put as BlobPut};
