@@ -1,4 +1,4 @@
-//! The black-box check of the call-site contract (`contract/callsite.json`): given an implementation's source file, whose logging
+//! The black-box check of the call-site contract (`libraries/logging/callsite.json`): given an implementation's source file, whose logging
 //! calls carry `@site <case> fn=<name>` markers, and the records that implementation emitted, it says whether each record names
 //! the file, line and function the markers promise. Rust's tests and the TypeScript logger's tests both run it.
 

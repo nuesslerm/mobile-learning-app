@@ -4,7 +4,7 @@ version = "0.1.6"
 edition = "2021"
 publish = false
 # What a published crate holds: fixtures, cassettes and tests stay out unless named here (`wf lib release` refuses a manifest without it).
-include = ["src/**", "contract/**", "Cargo.toml"]
+include = ["src/**", "Cargo.toml"]
 
 # Its own workspace and lockfile: every consumer takes it from the mla registry, so a clis member of the same name would make `-p telemetry` ambiguous.
 [workspace]
@@ -17,7 +17,7 @@ oneshot = ["dep:ureq"]
 # `logger emit`, the shell scripts' logger, as a library (`wf log emit`) and as the static `logger` binary.
 cli = ["oneshot"]
 
-# The black-box check of the call-site contract (`contract/callsite.json`), for the Rust logger's tests.
+# The black-box check of the call-site contract (`libraries/logging/callsite.json`), for the Rust logger's tests.
 callsite = []
 
 # Gauges to an OTLP/HTTP metrics source, one request per batch (`OtlpMetricsSink`).

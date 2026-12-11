@@ -11,7 +11,7 @@ fn repo_root() -> PathBuf {
 }
 
 fn contract() -> Value {
-    serde_json::from_str(&std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("contract/callsite.json")).unwrap()).unwrap()
+    serde_json::from_str(&std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libraries/logging/callsite.json")).unwrap()).unwrap()
 }
 
 fn records() -> Vec<Value> {

@@ -1,4 +1,4 @@
-//! Span names and attribute keys of `contract/spans.json`, the contract shared with the TypeScript tracing library.
+//! Span names and attribute keys of `libraries/logging/spans.json`, the contract shared with the TypeScript tracing library.
 
 pub const UI_FCP: &str = "ui.fcp";
 pub const UI_LCP: &str = "ui.lcp";

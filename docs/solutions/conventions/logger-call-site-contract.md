@@ -15,7 +15,7 @@ exception stacks with source maps. See [Logging](logging.md).
 
 ## The rule
 
-`clis/telemetry/contract/callsite.json` is the contract, and the Rust package owns it. A record carries:
+`libraries/logging/callsite.json` is the contract (beside the spec and the shared redaction cases). A record carries:
 
 - `file`: the source path relative to the cargo workspace, such as `telemetry/src/x.rs`.
 - `line`: the 1-based line of the logging call.

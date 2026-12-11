@@ -1,10 +1,10 @@
-//! Given the shared span contract, when Rust builds names and lists attribute keys, then they match `contract/spans.json`.
+//! Given the shared span contract, when Rust builds names and lists attribute keys, then they match `libraries/logging/spans.json`.
 use serde_json::Value;
 use std::collections::BTreeSet;
 use telemetry::spans;
 
 fn contract() -> Value {
-    serde_json::from_str(include_str!("../contract/spans.json")).expect("the span contract is JSON")
+    serde_json::from_str(include_str!("../../../libraries/logging/spans.json")).expect("the span contract is JSON")
 }
 
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {
