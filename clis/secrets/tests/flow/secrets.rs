@@ -418,6 +418,7 @@ fn the_doctor_reports_drift_between_the_registry_and_the_vault_and_registry_sync
     // Given a repository whose cargo and rebuilt wf are stubs
     let repo = v.dir.path().join("repo");
     std::fs::create_dir_all(repo.join("clis/target/release")).unwrap();
+    std::fs::create_dir_all(repo.join("backend/service-kit/data")).unwrap();
     assert!(Command::new("git").args(["init", "-q", "-b", "main"]).current_dir(&repo).status().unwrap().success());
     std::fs::write(repo.join("clis/Cargo.toml"), "[workspace]\n").unwrap();
     let log = v.dir.path().join("sync.log");

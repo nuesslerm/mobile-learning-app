@@ -18,7 +18,7 @@ tags: [libraries, waits, conformance, polyglot, shell, rust, typescript, issue-1
 ## Context
 
 Issue 128 replaced every arbitrary sleep with a wait for the event. The helper existed three times: the Rust crate `waits` under
-the CLIs folder, `@lib/waits` under the frontend libraries, and a shell front, the `wf wait` subcommand. Nothing tied them together
+the CLIs folder, `@lib/waits` under the frontend libraries, and a shell front, a `wait` subcommand of the `wf` CLI. Nothing tied them together
 except matching names, and the shell front had two faults: it was a whole CLI for one helper, and it could not run where `wf`
 does not exist yet (the apt step, the benchmark setup). Those sites kept their sleeps.
 
