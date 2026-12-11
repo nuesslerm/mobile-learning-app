@@ -63,7 +63,16 @@ impl LocalService {
                 return Some(2);
             }
         };
-        let report = self.report(verb, pid);
+        Some(self.control_for(verb, pid, &next))
+    }
+
+    pub fn control_for(&self, verb: &str, pid: Option<i32>, next: &str) -> i32 {
+        let schema = format!("{}-{verb}/1", self.binary);
+        let report = if verb == "status" {
+            self.inspect(pid).map(|body| (body, true))
+        } else {
+            self.shutdown(pid)
+        };
         let (body, code) = match report {
             Ok((body, clean)) => (body, i32::from(!clean)),
             Err(error) => (json!({"ok": false, "error": error.to_string()}), 1),
@@ -72,22 +81,22 @@ impl LocalService {
         body["schema"] = json!(schema);
         body["next"] = json!(next);
         println!("{body}");
-        Some(code)
+        code
     }
 
-    fn report(&self, verb: &str, pid: Option<i32>) -> io::Result<(Value, bool)> {
+    pub fn inspect(&self, pid: Option<i32>) -> io::Result<Value> {
+        let active = processes::scan(self.binary, pid)?;
+        let agent = launch_agent::find(self.launch_label, pid)?;
+        Ok(json!({
+            "ok": true, "active": !active.is_empty(), "instances": processes::describe(&active),
+            "launchAgent": agent.as_ref().map(launch_agent::Agent::describe)
+        }))
+    }
+
+    fn shutdown(&self, pid: Option<i32>) -> io::Result<(Value, bool)> {
         let scan = || processes::scan(self.binary, pid);
         let before = scan()?;
         let agent = launch_agent::find(self.launch_label, pid)?;
-        if verb == "status" {
-            return Ok((
-                json!({
-                    "ok": true, "active": !before.is_empty(), "instances": processes::describe(&before),
-                    "launchAgent": agent.as_ref().map(launch_agent::Agent::describe)
-                }),
-                true,
-            ));
-        }
         let mut errors = Vec::new();
         let mut unloaded = None;
         if let Some(agent) = &agent {

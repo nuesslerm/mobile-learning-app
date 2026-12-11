@@ -145,7 +145,13 @@ fn main() {
     }
     let run = private_copy(&target, bin).unwrap_or_else(|_| target.join("debug").join(bin));
     drop(lock);
-    let err = Command::new(run).args(&args).exec();
+    let mut command = Command::new(run);
+    if bin == "rca" {
+        if let Ok(launcher) = std::env::current_exe() {
+            command.env("WF_RCA_LOCAL_LAUNCHER", launcher);
+        }
+    }
+    let err = command.args(&args).exec();
     eprintln!("wf-lazy: cannot run {bin}: {err}");
     exit(2);
 }

@@ -16,3 +16,6 @@ mod login;
 
 #[path = "flow/mcp.rs"]
 mod mcp;
+
+#[path = "flow/local_services.rs"]
+mod local_services;

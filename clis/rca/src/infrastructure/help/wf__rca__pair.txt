@@ -1,0 +1,4 @@
+Usage: wf rca pair --serve <t3|orca> [options]
+
+Mint a pairing link through the selected T3 or Orca mapper. Put the selector
+first, followed by that program's pairing options.
