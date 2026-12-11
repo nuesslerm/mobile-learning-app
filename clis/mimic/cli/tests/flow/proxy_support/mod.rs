@@ -223,8 +223,8 @@ impl Tool {
         }
         let mut child = command.spawn().expect("the verb starts");
         let came_up = waits::wait_until("the verb writes its ready file or ends", Duration::from_secs(20), || match std::fs::read_to_string(&ready) {
-            Ok(text) => Some(Some(text)),
-            Err(_) => matches!(child.try_wait(), Ok(Some(_))).then_some(None),
+            Ok(text) if serde_json::from_str::<Value>(&text).is_ok() => Some(Some(text)),
+            _ => matches!(child.try_wait(), Ok(Some(_))).then_some(None),
         });
         let Some(text) = came_up.unwrap_or_else(|missed| panic!("{missed}")) else {
             let out = child.wait_with_output().expect("the verb ended");

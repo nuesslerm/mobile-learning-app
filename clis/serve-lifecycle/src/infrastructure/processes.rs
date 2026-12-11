@@ -164,6 +164,43 @@ fn word(line: &str) -> Option<(&str, &str)> {
         .map(|(word, rest)| (word, rest.trim_start()))
 }
 
+pub(super) fn describe(instances: &[Instance]) -> Vec<Value> {
+    if instances.is_empty() {
+        return Vec::new();
+    }
+    let ids = instances
+        .iter()
+        .map(|instance| instance.pid.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    let out = Command::new("lsof")
+        .args(["-nP", "-a", "-p", &ids, "-iTCP", "-sTCP:LISTEN", "-Fpn"])
+        .output()
+        .ok();
+    let listeners = out
+        .as_ref()
+        .filter(|out| {
+            out.status.success() || (out.status.code() == Some(1) && out.stderr.is_empty())
+        })
+        .map(|out| String::from_utf8_lossy(&out.stdout));
+    instances
+        .iter()
+        .map(|instance| {
+            let prefix = format!("p{}", instance.pid);
+            let addresses = listeners.as_ref().map(|output| {
+                output
+                    .lines()
+                    .skip_while(|line| *line != prefix)
+                    .skip(1)
+                    .take_while(|line| !line.starts_with('p'))
+                    .filter_map(|line| line.strip_prefix('n'))
+                    .collect::<Vec<_>>()
+            });
+            json!({"pid": instance.pid, "listeners": addresses})
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{binary_matches, serving};
@@ -205,41 +242,4 @@ mod tests {
             assert_eq!(serving(binary, line.split_whitespace()), expected, "{line}");
         }
     }
-}
-
-pub(super) fn describe(instances: &[Instance]) -> Vec<Value> {
-    if instances.is_empty() {
-        return Vec::new();
-    }
-    let ids = instances
-        .iter()
-        .map(|instance| instance.pid.to_string())
-        .collect::<Vec<_>>()
-        .join(",");
-    let out = Command::new("lsof")
-        .args(["-nP", "-a", "-p", &ids, "-iTCP", "-sTCP:LISTEN", "-Fpn"])
-        .output()
-        .ok();
-    let listeners = out
-        .as_ref()
-        .filter(|out| {
-            out.status.success() || (out.status.code() == Some(1) && out.stderr.is_empty())
-        })
-        .map(|out| String::from_utf8_lossy(&out.stdout));
-    instances
-        .iter()
-        .map(|instance| {
-            let prefix = format!("p{}", instance.pid);
-            let addresses = listeners.as_ref().map(|output| {
-                output
-                    .lines()
-                    .skip_while(|line| *line != prefix)
-                    .skip(1)
-                    .take_while(|line| !line.starts_with('p'))
-                    .filter_map(|line| line.strip_prefix('n'))
-                    .collect::<Vec<_>>()
-            });
-            json!({"pid": instance.pid, "listeners": addresses})
-        })
-        .collect()
 }

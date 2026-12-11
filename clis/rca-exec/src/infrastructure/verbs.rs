@@ -49,7 +49,7 @@ pub fn serve_alone(args: &[String]) -> Option<i32> {
 
 /// Opens the channel again after it dropped, for the same executor: its ptys and processes go on. Tries with a pause that doubles from 200 ms to 5 s,
 /// for `window`; None when rca did not come back in that time.
-fn reattach(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: &Arc<dyn ToolExecutor>, window: std::time::Duration, shutdown: &Arc<AtomicBool>, traffic: &Option<Arc<serve_lifecycle::traffic::Traffic>>) -> Option<ExecChannel> {
+fn reattach((url, id, workspace, bearer): (&str, Option<&str>, &str, &str), executor: &Arc<dyn ToolExecutor>, window: std::time::Duration, shutdown: &Arc<AtomicBool>, traffic: &Option<Arc<serve_lifecycle::traffic::Traffic>>) -> Option<ExecChannel> {
     let policy = waits::Backoff { first: std::time::Duration::from_millis(200), longest: std::time::Duration::from_secs(5), attempts: attempts_within(window) };
     waits::retry("rca takes the executor back", policy, || {
         if shutdown.load(Ordering::SeqCst) {
@@ -136,7 +136,7 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
     let mut outcome = channel.wait();
     let mut gave_up = false;
     while reconnect && !shutdown.load(Ordering::SeqCst) && !matches!(outcome, Ok(Some(exec_proto::REPLACED))) {
-        match reattach(url, p.val("executor"), workspace, &bearer, &executor, window, &shutdown, &traffic) {
+        match reattach((url, p.val("executor"), workspace, &bearer), &executor, window, &shutdown, &traffic) {
             Some(again) => {
                 println!("{}", json!({"ok": true, "event": "reattached", "workspace": workspace}));
                 outcome = again.wait();

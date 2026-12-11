@@ -59,7 +59,16 @@ fn started() -> (Harness, Rpc, Value) {
 }
 
 fn projection(rpc: &mut Rpc) -> Value {
-    success(&rpc.call("orchestration.getThreadProjection", json!({"threadId": "t1"}))).clone()
+    let id = rpc.send("orchestration.getThreadProjection", json!({"threadId": "t1"}));
+    loop {
+        let frame = rpc.recv();
+        if frame["_tag"] == "Chunk" {
+            rpc.ack(&frame["requestId"]);
+            KEPT.with(|k| k.borrow_mut().push(frame));
+        } else if frame["requestId"] == id {
+            return success(&frame["exit"]).clone();
+        }
+    }
 }
 
 #[test]
