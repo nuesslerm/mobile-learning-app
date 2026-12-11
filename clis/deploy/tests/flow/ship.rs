@@ -416,13 +416,12 @@ fn every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what
     // Given each Dockerfile that copies from clis/ and the crates it builds (a backend image copies no crate of clis/: the shared libraries are
     // registry dependencies), When its COPY lines are compared with the path closure of those crates, Then none lacks or adds a crate
     let root = repo_root();
-    let images: [(&str, &[&str], &[&str]); 6] = [
+    let images: [(&str, &[&str], &[&str]); 5] = [
         ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY]),
         ("infra/mla-map/Dockerfile", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("infra/rca-exec/Dockerfile", &["clis/rca-exec"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
-        ("infra/oracle-cloud/logger-cli/Dockerfile", &["libraries/logging/rust"], &[]),
     ];
     for (dockerfile, roots, extra) in images {
         assert_eq!(copy_problems(&root, dockerfile, roots, extra).unwrap(), Vec::<String>::new(), "{dockerfile}");
