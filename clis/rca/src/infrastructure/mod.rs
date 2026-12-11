@@ -4,6 +4,7 @@ pub mod dispatch_batch;
 pub mod dispatch_run;
 pub mod help_table;
 pub mod login;
+pub mod local_services;
 pub mod mcp;
 pub mod pricing_sync;
 pub mod rca_client;

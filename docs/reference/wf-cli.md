@@ -4346,13 +4346,56 @@ Commands:
                            sync-pricing
   sessions                 The sessions the rca service keeps: rm
   bearers                  The rca service's device bearers: mint, list, revoke
-  service                  Inspect or stop the local RCA service
+  status                   Inspect the local service, executor, and mappers
+  start                    Start a local executor or mapper
+  stop                     Stop the selected local service, executor, or mapper
+  pair                     Mint a T3 or Orca pairing link
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
 ```
 
 </details>
+
+### `wf rca status`
+
+```text
+Usage: wf rca status [--service | --exec | --serve <t3|orca|conductor>] [--pid <pid>]
+
+Report local RCA processes for the current account. With no selector, report
+the service, executor, and all three mappers under targets in one JSON object.
+Select a target to filter the report by PID. Listening addresses appear when
+lsof is available. The report also shows loaded RCA Local macOS launch agents.
+```
+
+### `wf rca stop`
+
+```text
+Usage: wf rca stop <--service | --exec | --serve <t3|orca|conductor>> [--pid <pid>]
+
+Gracefully stop the selected local service, executor, or mapper. The command
+requires exactly one target. Add --pid to stop a single instance. A selected
+RCA Local macOS launch agent is unloaded to prevent an immediate restart.
+```
+
+### `wf rca start`
+
+```text
+Usage: wf rca start <--exec | --serve <t3|orca|conductor>> [options]
+
+Start the selected executor or mapper in the foreground. Put the selector
+first, followed by that program's serve options. Add --help after the selector
+to see those options.
+```
+
+### `wf rca pair`
+
+```text
+Usage: wf rca pair --serve <t3|orca> [options]
+
+Mint a pairing link through the selected T3 or Orca mapper. Put the selector
+first, followed by that program's pairing options.
+```
 
 ### `wf rca service`
 

@@ -1,0 +1,6 @@
+Usage: wf rca status [--service | --exec | --serve <t3|orca|conductor>] [--pid <pid>]
+
+Report local RCA processes for the current account. With no selector, report
+the service, executor, and all three mappers under targets in one JSON object.
+Select a target to filter the report by PID. Listening addresses appear when
+lsof is available. The report also shows loaded RCA Local macOS launch agents.
