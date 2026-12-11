@@ -2,7 +2,7 @@
 use crate::infrastructure::http::{respond, Request};
 use serde_json::json;
 use std::io::{ErrorKind, Write};
-use std::net::TcpStream;
+use crate::infrastructure::traffic::Stream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use t3_core::rpc::Connection;
@@ -11,7 +11,7 @@ use tungstenite::protocol::{Role, WebSocketConfig};
 use tungstenite::{Error, Message, WebSocket};
 
 pub fn upgrade(
-    stream: TcpStream,
+    stream: Stream,
     request: &Request,
     mut connection: Connection,
     stop: &AtomicBool,
@@ -20,13 +20,13 @@ pub fn upgrade(
     let Some(mut ws) = accept(stream, request, span) else {
         return;
     };
-    let send = |ws: &mut WebSocket<TcpStream>, frames: Vec<String>| {
+    let send = |ws: &mut WebSocket<Stream>, frames: Vec<String>| {
         frames
             .into_iter()
-            .all(|f| ws.send(Message::text(f)).is_ok())
+            .all(|f| send_message(ws, Message::text(f)).is_ok())
     };
     while !stop.load(Ordering::SeqCst) {
-        let frames = match ws.read() {
+        let frames = match receive_message(&mut ws) {
             Ok(Message::Text(text)) => connection.on_message(text.as_str()),
             Ok(Message::Close(_)) => break,
             Ok(_) => vec![],
@@ -46,10 +46,10 @@ pub fn upgrade(
 }
 
 fn accept(
-    mut stream: TcpStream,
+    mut stream: Stream,
     request: &Request,
     span: tracing::span::EnteredSpan,
-) -> Option<WebSocket<TcpStream>> {
+) -> Option<WebSocket<Stream>> {
     let upgrading = request
         .header("upgrade")
         .is_some_and(|v| v.eq_ignore_ascii_case("websocket"));
@@ -74,6 +74,7 @@ fn accept(
     drop(span);
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_millis(20)));
+    stream.upgraded();
     let config = WebSocketConfig::default().max_message_size(Some(1 << 20));
     Some(WebSocket::from_raw_socket(
         stream,
@@ -83,7 +84,7 @@ fn accept(
 }
 
 pub fn preview(
-    stream: TcpStream,
+    stream: Stream,
     request: &Request,
     mut viewer: t3_core::usecases::preview_viewer::Viewer,
     stop: &AtomicBool,
@@ -94,7 +95,7 @@ pub fn preview(
     };
     let _ = ws.get_mut().set_write_timeout(Some(Duration::from_secs(5)));
     for event in [viewer.control(), viewer.viewport()] {
-        if ws.send(Message::text(event.to_string())).is_err() {
+        if send_message(&mut ws, Message::text(event.to_string())).is_err() {
             return;
         }
     }
@@ -104,8 +105,8 @@ pub fn preview(
         if !pending && std::time::Instant::now() >= next {
             match viewer.frame() {
                 Ok((jpeg, navigation)) => {
-                    if navigation.is_some_and(|nav| ws.send(Message::text(nav.to_string())).is_err()) { break; }
-                    if ws.send(Message::binary(jpeg)).is_err() {
+                    if navigation.is_some_and(|nav| send_message(&mut ws, Message::text(nav.to_string())).is_err()) { break; }
+                    if send_message(&mut ws, Message::binary(jpeg)).is_err() {
                         break;
                     }
                     pending = true;
@@ -114,7 +115,7 @@ pub fn preview(
                 _ => break,
             }
         }
-        match ws.read() {
+        match receive_message(&mut ws) {
             Ok(Message::Text(raw)) => {
                 let Ok(msg) = serde_json::from_str::<serde_json::Value>(&raw) else {
                     continue;
@@ -128,7 +129,7 @@ pub fn preview(
                     Err(e) => Some(json!({"type":"error","message":e.message()})),
                 };
                 if let Some(event) = event {
-                    if ws.send(Message::text(event.to_string())).is_err() {
+                    if send_message(&mut ws, Message::text(event.to_string())).is_err() {
                         break;
                     }
                 }
@@ -141,4 +142,19 @@ pub fn preview(
         }
     }
     let _ = ws.close(None);
+}
+
+fn send_message(ws: &mut WebSocket<Stream>, message: Message) -> Result<(), Error> {
+    let observed = ws.get_ref().attached().then(|| message.clone());
+    ws.send(message)?;
+    if let Some(message) = observed {
+        ws.get_ref().message("response", &message);
+    }
+    Ok(())
+}
+
+fn receive_message(ws: &mut WebSocket<Stream>) -> Result<Message, Error> {
+    let message = ws.read()?;
+    ws.get_ref().message("request", &message);
+    Ok(message)
 }

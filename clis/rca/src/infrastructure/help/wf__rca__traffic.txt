@@ -1,0 +1,13 @@
+Usage: wf rca traffic --serve t3 --traffic-dir <dir>
+
+Follow live traffic from a local T3 server started with the same --traffic-dir.
+The monitor uses a Unix socket in an owner-only directory and writes JSON lines
+to stdout. T3 stores no capture, and the monitor receives new traffic only.
+
+Rows use schema t3-traffic/1. After ready, traffic rows contain atMs, connection,
+local and peer addresses, protocol, direction, bytes, part, last, and either text
+or base64. HTTP rows
+contain the actual bytes read or written, in chunks. WebSocket rows contain
+application message payloads, with server pushes marked response. A gap row
+reports dropped records if the monitor falls behind. Payloads may contain
+credentials or private content. One monitor follows a socket at a time.

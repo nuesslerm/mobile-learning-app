@@ -4350,6 +4350,7 @@ Commands:
   start                    Start a local executor or mapper
   stop                     Stop the selected local service, executor, or mapper
   pair                     Mint a T3 or Orca pairing link
+  traffic                  Follow live HTTP and WebSocket traffic from T3
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
@@ -4395,6 +4396,24 @@ Usage: wf rca pair --serve <t3|orca> [options]
 
 Mint a pairing link through the selected T3 or Orca mapper. Put the selector
 first, followed by that program's pairing options.
+```
+
+### `wf rca traffic`
+
+```text
+Usage: wf rca traffic --serve t3 --traffic-dir <dir>
+
+Follow live traffic from a local T3 server started with the same --traffic-dir.
+The monitor uses a Unix socket in an owner-only directory and writes JSON lines
+to stdout. T3 stores no capture, and the monitor receives new traffic only.
+
+Rows use schema t3-traffic/1. After ready, traffic rows contain atMs, connection,
+local and peer addresses, protocol, direction, bytes, part, last, and either text
+or base64. HTTP rows
+contain the actual bytes read or written, in chunks. WebSocket rows contain
+application message payloads, with server pushes marked response. A gap row
+reports dropped records if the monitor falls behind. Payloads may contain
+credentials or private content. One monitor follows a socket at a time.
 ```
 
 ### `wf rca service`
@@ -8191,6 +8210,9 @@ Output: one JSON line when it listens:
    orchestrationProtocolVersion}
 then it runs. ok is false, with exit 1, when it cannot listen or open the store.
 
+With --traffic-dir, the listening line includes trafficSocket. Follow it with
+wf rca traffic --serve t3 using the same directory.
+
 Options:
   --bind <address>     interface to listen on (T3_BIND; default 127.0.0.1)
   --port <n>           port (T3_PORT; default 3774; 0 picks a free one)
@@ -8199,6 +8221,7 @@ Options:
   --catalog <file>     model catalog JSON (T3_CATALOG_FILE)
   --rca-url <url>      the rca service, http://host:port (T3_RCA_URL)
   --rca-workspace <id> the rca workspace turns and files act in (T3_RCA_WORKSPACE)
+  --traffic-dir <dir>  create a new private directory for the optional traffic socket
   -h, --help           display help for command
 
 Environment only (no option):

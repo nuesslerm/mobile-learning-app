@@ -2,7 +2,7 @@
 use crate::infrastructure::socket;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use crate::infrastructure::traffic::Stream;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 use t3_contracts::environment::ORCHESTRATION_PROTOCOL_HEADER;
@@ -60,7 +60,7 @@ fn pairs(text: &str) -> Vec<(String, String)> {
     text.split('&').filter(|p| !p.is_empty()).map(|p| p.split_once('=').map_or((percent_decode(p), String::new()), |(k, v)| (percent_decode(k), percent_decode(v)))).collect()
 }
 
-fn read_request(stream: &mut TcpStream) -> Result<Request, &'static str> {
+fn read_request(stream: &mut Stream) -> Result<Request, &'static str> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 2048];
     let head_end = loop {
@@ -127,26 +127,26 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
-pub fn respond(stream: &mut TcpStream, status: u16, body: &Value) {
+pub fn respond(stream: &mut Stream, status: u16, body: &Value) {
     respond_with(stream, status, body, "")
 }
 
 /// A plain text answer, as the pin's attachment and asset routes give.
-fn respond_text(stream: &mut TcpStream, status: u16, text: &str) {
+fn respond_text(stream: &mut Stream, status: u16, text: &str) {
     record_status(status);
     let head = format!("HTTP/1.1 {status} {}\r\n{COMMON}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", reason(status), text.len());
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(text.as_bytes())).and_then(|()| stream.flush());
 }
 
 /// What the pin answers a request its schema refuses: the status and the CORS header, nothing else.
-fn respond_bare(stream: &mut TcpStream, status: u16) {
+fn respond_bare(stream: &mut Stream, status: u16) {
     record_status(status);
     let head = format!("HTTP/1.1 {status} {}\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", reason(status));
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.flush());
 }
 
 /// A JSON route given a body that does not say it is JSON.
-fn respond_unsupported(stream: &mut TcpStream) {
+fn respond_unsupported(stream: &mut Stream) {
     record_status(415);
     const TEXT: &str = "Unsupported content-type: text/plain";
     let head = format!("HTTP/1.1 415 {}\r\n{COMMON}Content-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", reason(415), TEXT.len());
@@ -162,7 +162,7 @@ fn is_json(request: &Request) -> bool {
 }
 
 /// The JSON object a POST route takes, or the answer already sent: 415 for a body that is not declared JSON, a bare 400 for one that is not an object.
-fn json_object(stream: &mut TcpStream, request: &Request) -> Option<Value> {
+fn json_object(stream: &mut Stream, request: &Request) -> Option<Value> {
     if !is_json(request) {
         respond_unsupported(stream);
         return None;
@@ -174,14 +174,14 @@ fn json_object(stream: &mut TcpStream, request: &Request) -> Option<Value> {
     body
 }
 
-fn respond_empty(stream: &mut TcpStream, status: u16) {
+fn respond_empty(stream: &mut Stream, status: u16) {
     record_status(status);
     let head = format!("HTTP/1.1 {status} {}\r\n{COMMON}Content-Length: 0\r\nConnection: close\r\n\r\n", reason(status));
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.flush());
 }
 
 /// `GET /api/assets/<token>/<name>`: the headers from what the attachment is, then its bytes chunk by chunk as the agent API gives them.
-fn send_asset(stream: &mut TcpStream, svc: &Service, token: &str) {
+fn send_asset(stream: &mut Stream, svc: &Service, token: &str) {
     let asset = match svc.asset_open(token) {
         Ok(asset) => asset,
         Err(failure) => return respond_text(stream, failure.status, &failure.text),
@@ -210,19 +210,19 @@ fn send_asset(stream: &mut TcpStream, svc: &Service, token: &str) {
     let _ = stream.flush();
 }
 
-fn respond_with(stream: &mut TcpStream, status: u16, body: &Value, extra: &str) {
+fn respond_with(stream: &mut Stream, status: u16, body: &Value, extra: &str) {
     let text = if status == 204 { String::new() } else { body.to_string() };
     respond_json_bytes(stream, status, text.as_bytes(), extra);
 }
 
-fn respond_json_bytes(stream: &mut TcpStream, status: u16, bytes: &[u8], extra: &str) {
+fn respond_json_bytes(stream: &mut Stream, status: u16, bytes: &[u8], extra: &str) {
     record_status(status);
     let cors = if status == 204 { CORS_PREFLIGHT } else { COMMON };
     let head = format!("HTTP/1.1 {status} {}\r\n{cors}{extra}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", reason(status), bytes.len());
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(bytes)).and_then(|()| stream.flush());
 }
 
-fn source_control_response(stream: &mut TcpStream, request: &Request, body: Value) {
+fn source_control_response(stream: &mut Stream, request: &Request, body: Value) {
     let json = body.to_string();
     let extra = format!("{NO_STORE}Vary: Accept-Encoding\r\n");
     let gzip = request.header("accept-encoding").is_some_and(|list| list.split(',').any(|coding| coding.trim().eq_ignore_ascii_case("gzip")));
@@ -236,21 +236,21 @@ fn source_control_response(stream: &mut TcpStream, request: &Request, body: Valu
     respond_json_bytes(stream, 200, json.as_bytes(), &extra);
 }
 
-fn refused(stream: &mut TcpStream, r: Refusal, extra: &str) {
+fn refused(stream: &mut Stream, r: Refusal, extra: &str) {
     if r.body.is_null() {
         return respond_bare(stream, r.status);
     }
     respond_with(stream, r.status, &r.body, extra);
 }
 
-fn voice_answer(stream: &mut TcpStream, answer: Result<Value, Refusal>) {
+fn voice_answer(stream: &mut Stream, answer: Result<Value, Refusal>) {
     match answer {
         Ok(body) => respond(stream, 200, &body),
         Err(r) => refused(stream, r, ""),
     }
 }
 
-fn guest_error(stream: &mut TcpStream, r: t3_core::usecases::guest::GuestRefusal) {
+fn guest_error(stream: &mut Stream, r: t3_core::usecases::guest::GuestRefusal) {
     respond_with(stream, r.status, &json!({"reason": r.reason, "message": r.message}), NO_STORE);
 }
 
@@ -260,7 +260,7 @@ fn cookie<'a>(request: &'a Request, name: &str) -> Option<&'a str> {
 }
 
 /// `204` with the guest's session cookie: one per share, readable by no script, sent only to the guest routes.
-fn respond_joined(stream: &mut TcpStream, share: &str, token: &str) {
+fn respond_joined(stream: &mut Stream, share: &str, token: &str) {
     record_status(204);
     let head = format!("HTTP/1.1 204 No Content\r\n{COMMON}{NO_STORE}Set-Cookie: t3_guest_{share}={token}; HttpOnly; Secure; SameSite=Strict; Path=/api/guest; Max-Age={}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", t3_core::usecases::guest::TTL_MS / 1000);
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.flush());
@@ -306,7 +306,7 @@ fn route_name(path: &str) -> &str {
     }
 }
 
-pub fn handle(mut stream: TcpStream, svc: &Service, stop: &AtomicBool) {
+pub fn handle(mut stream: Stream, svc: &Service, stop: &AtomicBool) {
     // Accepted sockets can inherit the listener's nonblocking mode on macOS.
     if stream.set_nonblocking(false).is_err() {
         return;

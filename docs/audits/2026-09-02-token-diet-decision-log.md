@@ -5417,3 +5417,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Local RCA stack status
 
 - A single `wf rca status` reported all five local process types in 0.70 seconds on macOS with a warm binary (one sample, zero model calls). Keep one inspection command and require a target for shutdown.
+
+## 2026-12-11 · Local T3 traffic monitoring
+
+- Tap the existing T3 transport only when requested. A disposable T3 server handled twelve measured loopback health requests per mode. Median latency was 10.78 ms with monitoring disabled and 12.41 ms with a reader attached. The reader received the HTTP status line and body bytes and exited after the server stopped. Keep the queue bounded so a slow reader cannot delay requests.

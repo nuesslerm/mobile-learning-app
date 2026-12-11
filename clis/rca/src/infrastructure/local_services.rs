@@ -21,6 +21,9 @@ const SELECT: Spec = Spec {
 };
 
 pub fn run(action: &str, args: &[String]) -> Option<i32> {
+    if action == "traffic" {
+        return traffic(args);
+    }
     if matches!(action, "start" | "pair") {
         return Some(launch(action, args));
     }
@@ -63,6 +66,50 @@ pub fn run(action: &str, args: &[String]) -> Option<i32> {
         ));
     }
     Some(status_all())
+}
+
+fn traffic(args: &[String]) -> Option<i32> {
+    use std::io::{self, BufRead, Write};
+    use std::os::unix::net::UnixStream;
+    use std::path::Path;
+
+    let spec = Spec {
+        values: &["serve", "traffic-dir"],
+        required: &["serve", "traffic-dir"],
+        positional: Positional::None,
+        ..Spec::NONE
+    };
+    let parsed = parse_spec(args, &spec)?;
+    if parsed.values("serve") != ["t3"] || parsed.values("traffic-dir").len() != 1 {
+        return Some(usage("traffic", "Supply --serve t3 and one --traffic-dir."));
+    }
+    let socket = Path::new(parsed.val("traffic-dir")?).join("traffic.sock");
+    let follow = || -> io::Result<()> {
+        let mut reader = io::BufReader::new(UnixStream::connect(&socket)?);
+        let mut output = io::stdout().lock();
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            if reader.read_until(b'\n', &mut line)? == 0 {
+                return Ok(());
+            }
+            if line.last() != Some(&b'\n') {
+                return Err(io::Error::other(
+                    "Traffic stream ended in the middle of a record",
+                ));
+            }
+            output.write_all(&line)?;
+            output.flush()?;
+        }
+    };
+    Some(match follow() {
+        Ok(()) => 0,
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => 0,
+        Err(error) => {
+            eprintln!("wf rca traffic: {}: {error}", socket.display());
+            1
+        }
+    })
 }
 
 fn status_all() -> i32 {

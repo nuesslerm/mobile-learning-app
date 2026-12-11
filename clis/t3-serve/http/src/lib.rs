@@ -5,8 +5,10 @@
 mod infrastructure;
 
 use infrastructure::http;
+use infrastructure::traffic::{Stream, Tap};
 use std::io;
 use std::net::{SocketAddr, TcpListener, ToSocketAddrs};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -17,6 +19,7 @@ pub struct Running {
     addr: SocketAddr,
     stop: Arc<AtomicBool>,
     accept: Option<JoinHandle<()>>,
+    tap: Option<Tap>,
 }
 
 impl Running {
@@ -26,6 +29,10 @@ impl Running {
 
     pub fn shutdown_flag(&self) -> &Arc<AtomicBool> {
         &self.stop
+    }
+
+    pub fn traffic_socket(&self) -> Option<&Path> {
+        self.tap.as_ref().map(|tap| tap.socket.as_path())
     }
 
     /// Blocks while the server runs (until `stop` from another thread).
@@ -44,15 +51,22 @@ impl Running {
 }
 
 pub fn serve(bind: impl ToSocketAddrs, svc: Service) -> io::Result<Running> {
+    serve_with_traffic(bind, svc, None)
+}
+
+pub fn serve_with_traffic(bind: impl ToSocketAddrs, svc: Service, traffic_dir: Option<&Path>) -> io::Result<Running> {
     let listener = TcpListener::bind(bind)?;
     listener.set_nonblocking(true)?;
     let addr = listener.local_addr()?;
+    let tap = traffic_dir.map(Tap::open).transpose()?;
+    let traffic = tap.as_ref().map(|tap| Arc::clone(&tap.traffic));
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
     let accept = std::thread::spawn(move || {
         while !flag.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((stream, _)) => {
+                    let stream = Stream::new(stream, traffic.clone());
                     let (svc, stop) = (svc.clone(), flag.clone());
                     std::thread::spawn(move || http::handle(stream, &svc, &stop));
                 }
@@ -61,5 +75,5 @@ pub fn serve(bind: impl ToSocketAddrs, svc: Service) -> io::Result<Running> {
             }
         }
     });
-    Ok(Running { addr, stop, accept: Some(accept) })
+    Ok(Running { addr, stop, accept: Some(accept), tap })
 }
