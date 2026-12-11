@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use telemetry::spans;
 
 fn contract() -> Value {
-    serde_json::from_str(include_str!("../../../libraries/logging/spans.json")).expect("the span contract is JSON")
+    serde_json::from_str(include_str!("../../spans.json")).expect("the span contract is JSON")
 }
 
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {

@@ -1,6 +1,6 @@
 //! The CI's structured events, gauges and error lines. An event is one logfmt line on stderr (stdout carries a verb's JSON); the
 //! gauges go to every `MetricsSink` there is (the job's CI database, `LocalDbSink`, and the Better Stack source `vm-health-metrics` over the
-//! OTLP sink of `clis/telemetry`), the error lines (`log`) to the OTLP logs ingest. All are best effort: a missing key, a refusing
+//! OTLP sink of `libraries/logging/rust`), the error lines (`log`) to the OTLP logs ingest. All are best effort: a missing key, a refusing
 //! source or a slow one costs at most `BUDGET` (6 s) and never fails a run. A gauge's name must be in `ci_metric_catalog`.
 //!
 //! A `Reading` has two labels, `scope` and `name`, so a metric's two labels are those two in the order its name documents

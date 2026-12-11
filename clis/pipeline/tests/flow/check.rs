@@ -884,13 +884,13 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     std::fs::remove_dir_all(root.join("backend")).unwrap();
 
     // Given libraries.json naming service-kit, a service that depends on it by path and a library manifest that does so beside a version and registry
-    put(root, "libraries.json", &json!({ "libraries": [{ "name": "service-kit", "path": "backend/service-kit" }, { "name": "telemetry", "path": "clis/telemetry" }] }).to_string());
+    put(root, "libraries.json", &json!({ "libraries": [{ "name": "service-kit", "path": "backend/service-kit" }, { "name": "telemetry", "path": "libraries/logging/rust" }] }).to_string());
     put(root, "backend/svc/Cargo.toml", "[dependencies]\nservice-kit = { version = \"0.1\", registry = \"mla\" }\n");
-    put(root, "backend/service-kit/Cargo.toml", "[dependencies]\ntelemetry = { version = \"0.1\", registry = \"mla\", path = \"../../clis/telemetry\" }\n");
+    put(root, "backend/service-kit/Cargo.toml", "[dependencies]\ntelemetry = { version = \"0.1\", registry = \"mla\", path = \"../../libraries/logging/rust\" }\n");
     // Then registry dependencies and a library's own sibling path pass
     assert!(on(&budget(&[]), r#"msg="versioned-library-path-deps" value=0 "#));
     // And a path dependency on the library, under its own key or a renamed one, fails the budget naming the manifest
-    put(root, "backend/svc/Cargo.toml", "[dependencies]\nservice-kit = { path = \"../service-kit\" }\nkit = { package = \"telemetry\", path = \"../../clis/telemetry\" }\n");
+    put(root, "backend/svc/Cargo.toml", "[dependencies]\nservice-kit = { path = \"../service-kit\" }\nkit = { package = \"telemetry\", path = \"../../libraries/logging/rust\" }\n");
     let r = budget(&[]);
     assert!(r.exit_code == 1 && on(&r, r#"msg="versioned-library-path-deps over budget" value=2 limit=0 gated=true"#), "{}", r.stderr);
     assert!(r.stderr.contains("backend/svc/Cargo.toml: service-kit") && r.stderr.contains("backend/svc/Cargo.toml: telemetry"), "{}", r.stderr);

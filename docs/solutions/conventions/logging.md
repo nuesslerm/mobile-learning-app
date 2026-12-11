@@ -123,9 +123,9 @@ configureLogger({ root: () => layer, scrub: {               // customized
 > read-only batch contract (it can't mutate entries) — the plugin is the thing
 > that actually redacts. Prefer `scrubberPlugin` / `createScrubber`.
 
-## Rust services, `wf` and shell scripts → BetterStack (`clis/telemetry`)
+## Rust services, `wf` and shell scripts → BetterStack (`libraries/logging/rust`)
 
-Every Rust process logs through one crate, `clis/telemetry`, built by both cargo
+Every Rust process logs through one crate, `libraries/logging/rust`, built by both cargo
 workspaces. A caller states its service name once; everything else a record
 carries is inferred:
 
@@ -164,7 +164,7 @@ carries is inferred:
   that request's `http.request` line arrives, carrying the inferred attributes
   above (`service_kit::e2e`).
 - **Shell scripts** (cloud-init, heartbeat, vm-ops-api) call the static `logger`
-  binary (`clis/telemetry`'s `logger` bin), or `wf log emit` where wf is
+  binary (`libraries/logging/rust`'s `logger` bin), or `wf log emit` where wf is
   installed: `logger emit --service <name> --message <event.name>
   [--level info|debug|warn|error] [--host-label light|heavy] [--attr key=value ...]`.
   Both transports run at once: the scrubbed record is printed as a JSON line

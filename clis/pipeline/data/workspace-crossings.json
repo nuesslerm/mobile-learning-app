@@ -1,7 +1,7 @@
 {
   "_why": "Path dependencies that cross a Cargo workspace boundary, each `<manifest dir> -> <dependency dir>`. It only shrinks: a crossing not listed fails `wf check --workspace-crossings`, and an entry that no longer crosses fails too. Remove an entry when its dependency moves to a registry version; never add one. Worklist: docs/plans/versioned-libraries/crossings.md.",
   "allowed": [
-    "backend/service-kit -> clis/telemetry",
+    "backend/service-kit -> libraries/logging/rust",
     "clis/vnc-auth-capture/listener -> clis/wf-kit",
     "clis/vnc-auth-capture/listener -> clis/wf-login"
   ]

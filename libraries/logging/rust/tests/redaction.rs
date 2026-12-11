@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use telemetry::redact::{key_is_sensitive, Redactor};
 
 fn cases() -> Value {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libraries/logging/cases.json");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../cases.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

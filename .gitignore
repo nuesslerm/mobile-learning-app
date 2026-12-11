@@ -63,7 +63,7 @@ frontend/libraries/*/dist/**
 frontend/*/dist/
 backend/*/target*/
 /target/*-build/
-clis/telemetry/target/
+libraries/logging/rust/target/
 libraries/waits/rust/target/
 clis/mimic/script/target/
 clis/mimic/core/target/

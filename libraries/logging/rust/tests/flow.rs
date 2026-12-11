@@ -7,11 +7,11 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
 fn contract() -> Value {
-    serde_json::from_str(&std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libraries/logging/callsite.json")).unwrap()).unwrap()
+    serde_json::from_str(&std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../callsite.json")).unwrap()).unwrap()
 }
 
 fn records() -> Vec<Value> {
@@ -20,7 +20,7 @@ fn records() -> Vec<Value> {
 
 fn verdict(source: &str, records: &[Value]) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/callsite.rs");
-    let file = telemetry::callsite::file_of(&repo_root(), "clis/telemetry", &path).unwrap();
+    let file = telemetry::callsite::file_of(&repo_root(), "libraries/logging/rust", &path).unwrap();
     telemetry::callsite::check(&contract(), "rust", source, &file, records).unwrap()
 }
 

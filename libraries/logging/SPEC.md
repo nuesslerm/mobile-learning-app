@@ -1,8 +1,8 @@
 # Logging: shared redaction
 
-One behaviour, two implementations: `clis/telemetry/src/infrastructure/redact.rs` (Rust) and
+One behaviour, two implementations: `libraries/logging/rust/src/infrastructure/redact.rs` (Rust) and
 `frontend/libraries/logging/src/core/primitives/secretRedaction.ts` (TypeScript). `cases.json` is the contract; both
-run it (`clis/telemetry/tests/redaction.rs`, `frontend/libraries/logging/src/core/__tests__/redactionCases.test.ts`).
+run it (`libraries/logging/rust/tests/redaction.rs`, `frontend/libraries/logging/src/core/__tests__/redactionCases.test.ts`).
 
 - **Placeholder:** `[REDACTED]`.
 - **Sensitive name:** a field name that, lower-cased, contains `token`, `secret`, `password`, `passwd`, `cookie`,

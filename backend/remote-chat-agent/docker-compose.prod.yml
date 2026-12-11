@@ -277,7 +277,7 @@ services:
       SECRETS_LOG_BETTERSTACK: ${SECRETS_LOG_BETTERSTACK:-}
       EXPO_PUBLIC_BETTERSTACK_TOKEN: ${EXPO_PUBLIC_BETTERSTACK_TOKEN:-}
       EXPO_PUBLIC_BETTERSTACK_HOST: ${EXPO_PUBLIC_BETTERSTACK_HOST:-}
-      # This is the pair clis/telemetry's Destination::from_env actually
+      # This is the pair libraries/logging/rust's Destination::from_env actually
       # reads for backend services (KTD9: deliberately separate from the
       # mobile app's EXPO_PUBLIC_BETTERSTACK_* pair above, which this
       # service doesn't consume) -- was missing here, so BetterStack

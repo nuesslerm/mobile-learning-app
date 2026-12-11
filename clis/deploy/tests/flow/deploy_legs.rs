@@ -150,7 +150,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the kit every Rust service takes from the registry", "backend/service-kit/src/lib.rs", vec![], false),
         // the image hash reads the part of the workspace manifest a service's crates use, not the file: a blank line moves nothing
         ("a blank line in the shared backend workspace manifest", "backend/Cargo.toml", vec![], false),
-        ("the telemetry crate every Rust image takes from the registry", "clis/telemetry/src/infrastructure/oneshot.rs", vec![], false),
+        ("the telemetry crate every Rust image takes from the registry", "libraries/logging/rust/src/infrastructure/oneshot.rs", vec![], false),
         ("the browser driver the desktop's listener compiles", "clis/cdp/src/lib.rs", vec!["rca-exec", "vnc-auth-session"], false),
         ("the kit the desktop's listener builds on", "clis/wf-kit/src/infrastructure/time.rs", vec!["t3-serve", "orca-serve", "mla-map", "rca-exec", "vnc-auth-session"], false),
         ("the secrets crate the desktop's listener builds on", "clis/secrets/src/infrastructure/secrets/mod.rs", vec!["vnc-auth-session"], false),

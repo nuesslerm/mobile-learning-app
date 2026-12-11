@@ -12,7 +12,7 @@ governor = { version = "0.8", optional = true }
 memory-stats = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 waits = { version = "0.2", registry = "mla", features = ["tokio"] }
-telemetry = { version = "0.1", registry = "mla", path = "../../clis/telemetry", features = ["service"] }
+telemetry = { version = "0.1", registry = "mla", path = "../../libraries/logging/rust", features = ["service"] }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time", "fs", "io-util", "net", "process", "rt-multi-thread", "signal"] }
 tower-http = { version = "0.6", features = ["catch-panic", "cors", "limit", "trace"] }
 tower_governor = { version = "0.7", optional = true }

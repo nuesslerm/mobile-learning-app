@@ -16,6 +16,6 @@
     "async-function": { "in": ["rust"] }
   },
   "implementations": {
-    "rust": { "root": "clis/telemetry", "record": { "case": "msg", "file": "filename", "line": "line_number", "fn": "function" } }
+    "rust": { "root": "libraries/logging/rust", "record": { "case": "msg", "file": "filename", "line": "line_number", "fn": "function" } }
   }
 }
