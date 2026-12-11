@@ -3450,6 +3450,7 @@ dependencies = [
  "rca-mobile-core",
  "serde",
  "serde_json",
+ "serve-lifecycle",
  "sha2 0.10.9",
  "sqlx",
  "t3-serve",
@@ -4007,9 +4008,13 @@ dependencies = [
 name = "serve-lifecycle"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "base64 0.22.1",
  "libc",
  "serde_json",
  "signal-hook",
+ "tokio",
+ "tungstenite 0.30.0",
  "waits",
  "wf-kit",
 ]
@@ -4494,6 +4499,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "serde_json",
+ "serve-lifecycle",
  "t3-contracts",
  "t3-core",
  "tracing",

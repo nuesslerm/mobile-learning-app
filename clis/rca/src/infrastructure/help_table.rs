@@ -8,6 +8,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("rca start", false, include_str!("help/wf__rca__start.txt")),
     ("rca stop", false, include_str!("help/wf__rca__stop.txt")),
     ("rca pair", false, include_str!("help/wf__rca__pair.txt")),
+    ("rca traffic", false, include_str!("help/wf__rca__traffic.txt")),
     ("rca service", true, include_str!("help/wf__rca__service.txt")),
     ("rca service status", false, include_str!("help/wf__rca__service__status.txt")),
     ("rca service stop", false, include_str!("help/wf__rca__service__stop.txt")),

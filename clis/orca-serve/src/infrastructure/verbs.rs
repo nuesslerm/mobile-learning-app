@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
-const SERVE: Spec = Spec { values: &["state-dir", "bind", "port", "label", "rca-url", "mobile-web-dir"], flags: &["healthcheck"], positional: Positional::None, ..Spec::NONE };
+const SERVE: Spec = Spec { values: &["state-dir", "bind", "port", "label", "rca-url", "mobile-web-dir", "traffic-dir"], flags: &["healthcheck"], positional: Positional::None, ..Spec::NONE };
 const PAIR: Spec = Spec { values: &["state-dir", "endpoint"], positional: Positional::None, ..Spec::NONE };
 const API: Spec = Spec { positional: Positional::None, ..Spec::NONE };
 
@@ -69,7 +69,7 @@ pub fn serve(args: &[String]) -> Option<i32> {
     };
     let started = wiring::wire(&settings).and_then(|wired| {
         let runtime_id = wired.shared.host.runtime_id.clone();
-        let running = transport::serve((bind.as_str(), port), wired.shared).map_err(|e| format!("cannot listen on {bind}:{port}: {e}"))?;
+        let running = transport::serve((bind.as_str(), port), wired.shared, p.val("traffic-dir").map(std::path::Path::new)).map_err(|e| format!("cannot listen on {bind}:{port}: {e}"))?;
         Ok((running, runtime_id))
     });
     match started {
@@ -80,7 +80,11 @@ pub fn serve(args: &[String]) -> Option<i32> {
                 return failure("serve", error.to_string(), "check signal handler availability");
             }
             let addr = running.addr();
-            println!("{}", json!({"ok": true, "event": "listening", "address": addr.to_string(), "port": addr.port(), "runtimeId": runtime_id, "stateDir": settings.state_dir.display().to_string()}));
+            let mut receipt = json!({"ok": true, "event": "listening", "address": addr.to_string(), "port": addr.port(), "runtimeId": runtime_id, "stateDir": settings.state_dir.display().to_string()});
+            if let Some(socket) = running.traffic_socket() {
+                receipt["trafficSocket"] = json!(socket);
+            }
+            println!("{receipt}");
             running.wait();
             Some(0)
         }

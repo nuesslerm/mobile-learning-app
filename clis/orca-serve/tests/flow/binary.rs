@@ -115,6 +115,52 @@ fn pair(dir: &std::path::Path) -> PairingOffer {
 }
 
 #[test]
+fn traffic_monitor_reports_the_actual_http_exchange() {
+    // Given a server with monitoring enabled and a reader attached
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
+    let traffic = dir.path().join("traffic");
+    let rca = FakeRca::start(recorded_status_result());
+    let mut child = orca_serve().args(["serve", "--port", "0", "--state-dir"]).arg(dir.path())
+        .arg("--traffic-dir").arg(&traffic).args(["--rca-url", &rca.url]).env("ORCA_RCA_BEARER", BEARER).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let startup: Value = serde_json::from_str(&line).unwrap_or_else(|_| panic!("missing startup receipt: {line:?}"));
+    let mut server = Server { child, addr: startup["address"].as_str().unwrap().parse().unwrap() };
+    let socket = std::os::unix::net::UnixStream::connect(traffic.join("traffic.sock")).unwrap();
+    socket.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+    let mut rows = BufReader::new(socket).lines().map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap());
+    assert_eq!(rows.next().unwrap()["event"], "ready");
+
+    // When the client sends a health request
+    let request = "GET /health HTTP/1.1\r\nHost: localhost\r\nX-Marker: original\r\n\r\n";
+    let mut client = TcpStream::connect(server.addr).unwrap();
+    client.write_all(request.as_bytes()).unwrap();
+    let mut response = String::new();
+    client.read_to_string(&mut response).unwrap();
+
+    // Then both directions preserve the original bytes and the socket closes with the server
+    let mut captured_request = String::new();
+    let mut captured_response = String::new();
+    for row in rows.by_ref() {
+        assert_eq!(row["schema"], "orca-traffic/1");
+        assert_eq!(row["protocol"], "http");
+        match row["direction"].as_str().unwrap() {
+            "request" => captured_request.push_str(row["text"].as_str().unwrap()),
+            "response" => captured_response.push_str(row["text"].as_str().unwrap()),
+            direction => panic!("unexpected direction: {direction}"),
+        }
+        if captured_response.len() >= response.len() { break; }
+    }
+    assert_eq!(captured_request, request);
+    assert_eq!(captured_response, response);
+    assert!(response.starts_with("HTTP/1.1 200"));
+    let (_, code) = output_json(orca_serve().args(["stop", "--pid", &server.child.id().to_string()]));
+    assert_eq!(code, 0);
+    assert!(server.child.wait().unwrap().success());
+    assert!(!traffic.exists());
+}
+
+#[test]
 fn lifecycle_reports_and_gracefully_stops_the_orca_server() {
     // Given a server listening on an OS-selected port
     let dir = tempfile::tempdir().unwrap();

@@ -2,6 +2,8 @@
 mod launch_agent;
 #[path = "infrastructure/processes.rs"]
 mod processes;
+#[path = "infrastructure/traffic.rs"]
+pub mod traffic;
 
 use serde_json::{json, Value};
 use std::io;

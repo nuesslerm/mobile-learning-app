@@ -21,6 +21,9 @@ const SELECT: Spec = Spec {
 };
 
 pub fn run(action: &str, args: &[String]) -> Option<i32> {
+    if action == "traffic" {
+        return traffic(args);
+    }
     if matches!(action, "start" | "pair") {
         return Some(launch(action, args));
     }
@@ -63,6 +66,68 @@ pub fn run(action: &str, args: &[String]) -> Option<i32> {
         ));
     }
     Some(status_all())
+}
+
+fn traffic(args: &[String]) -> Option<i32> {
+    use std::io::{self, BufRead, Write};
+    use std::os::unix::net::UnixStream;
+    use std::path::Path;
+
+    let spec = Spec {
+        values: &["serve", "traffic-dir"],
+        flags: &["exec", "service"],
+        required: &["traffic-dir"],
+        positional: Positional::None,
+        ..Spec::NONE
+    };
+    let parsed = parse_spec(args, &spec)?;
+    let selector_flags: Vec<_> = parsed.flags.iter().filter(|flag| *flag != "json").collect();
+    let schema = match (parsed.values("serve").as_slice(), selector_flags.as_slice()) {
+        (["t3"], []) => "t3-traffic/1",
+        (["orca"], []) => "orca-traffic/1",
+        (["conductor"], []) => "conductor-traffic/1",
+        (["rca"], []) => "rca-serve-traffic/1",
+        ([], [flag]) if *flag == "exec" => "exec-traffic/1",
+        ([], [flag]) if *flag == "service" => "rca-service-traffic/1",
+        _ => return Some(usage("traffic", "Supply exactly one of --serve t3|orca|conductor|rca, --exec, or --service.")),
+    };
+    if parsed.values("traffic-dir").len() != 1 {
+        return Some(usage("traffic", "Supply one --traffic-dir."));
+    }
+    let socket = Path::new(parsed.val("traffic-dir")?).join("traffic.sock");
+    let follow = || -> io::Result<()> {
+        let mut reader = io::BufReader::new(UnixStream::connect(&socket)?);
+        let mut output = io::stdout().lock();
+        let mut line = Vec::new();
+        reader.read_until(b'\n', &mut line)?;
+        let ready: Value = serde_json::from_slice(&line)?;
+        if ready["event"] != "ready" || ready["schema"] != schema || line.last() != Some(&b'\n') {
+            return Err(io::Error::other(format!("Expected a {schema} traffic monitor")));
+        }
+        output.write_all(&line)?;
+        output.flush()?;
+        loop {
+            line.clear();
+            if reader.read_until(b'\n', &mut line)? == 0 {
+                return Ok(());
+            }
+            if line.last() != Some(&b'\n') {
+                return Err(io::Error::other(
+                    "Traffic stream ended in the middle of a record",
+                ));
+            }
+            output.write_all(&line)?;
+            output.flush()?;
+        }
+    };
+    Some(match follow() {
+        Ok(()) => 0,
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => 0,
+        Err(error) => {
+            eprintln!("wf rca traffic: {}: {error}", socket.display());
+            1
+        }
+    })
 }
 
 fn status_all() -> i32 {

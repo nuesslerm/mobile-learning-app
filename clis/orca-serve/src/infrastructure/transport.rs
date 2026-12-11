@@ -9,9 +9,10 @@ use orca_crypto::legacy::LegacyChannel;
 use orca_crypto::ports::DeviceRegistry;
 use orca_crypto::v2::{DesktopSession, Transport};
 use orca_crypto::{Entropy, KeyPair};
+use serve_lifecycle::traffic::{self, Stream, Tap};
 use serde_json::{json, Value};
 use std::io::{self, ErrorKind, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpListener, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -43,11 +44,16 @@ pub struct Running {
     addr: SocketAddr,
     stop: Arc<AtomicBool>,
     accept: Option<JoinHandle<()>>,
+    tap: Option<Tap>,
 }
 
 impl Running {
     pub fn addr(&self) -> SocketAddr {
         self.addr
+    }
+
+    pub fn traffic_socket(&self) -> Option<&std::path::Path> {
+        self.tap.as_ref().map(|tap| tap.socket.as_path())
     }
 
     pub fn shutdown_flag(&self) -> &Arc<AtomicBool> {
@@ -69,17 +75,20 @@ impl Running {
     }
 }
 
-pub fn serve(bind: impl ToSocketAddrs, shared: Shared) -> io::Result<Running> {
+pub fn serve(bind: impl ToSocketAddrs, shared: Shared, traffic_dir: Option<&std::path::Path>) -> io::Result<Running> {
     let listener = TcpListener::bind(bind)?;
     listener.set_nonblocking(true)?;
     let addr = listener.local_addr()?;
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
+    let tap = traffic::open(traffic_dir, "orca-traffic/1")?;
+    let traffic = tap.as_ref().map(|tap| tap.traffic.clone());
     let accept = std::thread::spawn(move || {
         while !flag.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((stream, _)) => {
                     let (shared, stop) = (shared.clone(), flag.clone());
+                    let stream = Stream::new(stream, traffic.clone());
                     std::thread::spawn(move || handle(stream, &shared, &stop));
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(10)),
@@ -87,10 +96,10 @@ pub fn serve(bind: impl ToSocketAddrs, shared: Shared) -> io::Result<Running> {
             }
         }
     });
-    Ok(Running { addr, stop, accept: Some(accept) })
+    Ok(Running { addr, stop, accept: Some(accept), tap })
 }
 
-fn handle(mut stream: TcpStream, shared: &Shared, stop: &AtomicBool) {
+fn handle(mut stream: Stream, shared: &Shared, stop: &AtomicBool) {
     // macOS can inherit O_NONBLOCK from the listener before the peer has sent its headers.
     if stream.set_nonblocking(false).is_err() { return; }
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
@@ -112,7 +121,7 @@ fn handle(mut stream: TcpStream, shared: &Shared, stop: &AtomicBool) {
     }
 }
 
-fn upgrade(mut stream: TcpStream, head: &Head, shared: &Shared, stop: &AtomicBool, span: tracing::span::EnteredSpan) {
+fn upgrade(mut stream: Stream, head: &Head, shared: &Shared, stop: &AtomicBool, span: tracing::span::EnteredSpan) {
     let Some(key) = head.header("sec-websocket-key") else {
         return http::respond(&mut stream, 400, &json!({"code": "bad_request", "message": "A WebSocket upgrade is required."}));
     };
@@ -125,11 +134,16 @@ fn upgrade(mut stream: TcpStream, head: &Head, shared: &Shared, stop: &AtomicBoo
     drop(span);
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_millis(20)));
+    stream.upgraded();
     let mut ws = WebSocket::from_raw_socket(stream, Role::Server, Some(WebSocketConfig::default().max_message_size(Some(MAX_FRAME)).max_frame_size(Some(MAX_FRAME))));
     let mut socket = Socket::new(shared.clone());
     let started = Instant::now();
     while !stop.load(Ordering::SeqCst) {
-        let step = match ws.read() {
+        let inbound = ws.read();
+        if let Ok(message) = &inbound {
+            ws.get_ref().message("request", message);
+        }
+        let step = match inbound {
             Ok(Message::Text(text)) => socket.on_text(text.as_str()),
             Ok(Message::Binary(bytes)) => socket.on_binary(&bytes),
             Ok(Message::Close(_)) => break,
@@ -148,14 +162,18 @@ fn upgrade(mut stream: TcpStream, head: &Head, shared: &Shared, stop: &AtomicBoo
         });
         match step {
             Ok(out) => {
-                if out.into_iter().any(|m| ws.send(m).is_err()) {
+                if out.into_iter().any(|message| {
+                    ws.get_ref().message("response", &message);
+                    ws.send(message).is_err()
+                }) {
                     break;
                 }
                 let _ = ws.flush();
             }
             Err(close) => {
-                for m in close.send {
-                    let _ = ws.send(m);
+                for message in close.send {
+                    ws.get_ref().message("response", &message);
+                    let _ = ws.send(message);
                 }
                 let _ = ws.close(Some(CloseFrame { code: CloseCode::from(close.code), reason: close.reason.into() }));
                 let _ = ws.flush();

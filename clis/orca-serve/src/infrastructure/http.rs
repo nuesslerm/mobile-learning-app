@@ -1,7 +1,7 @@
 //! The HTTP head of a connection: `/health`, or the WebSocket upgrade the phone's transport opens.
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use serve_lifecycle::traffic::Stream;
 
 const MAX_HEAD: usize = 16 * 1024;
 
@@ -17,7 +17,7 @@ impl Head {
     }
 }
 
-pub fn read_head(stream: &mut TcpStream) -> Option<Head> {
+pub fn read_head(stream: &mut Stream) -> Option<Head> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 2048];
     let end = loop {
@@ -50,7 +50,7 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
-pub fn respond(stream: &mut TcpStream, status: u16, body: &Value) {
+pub fn respond(stream: &mut Stream, status: u16, body: &Value) {
     tracing::Span::current().record("http.response.status_code", status);
     let text = body.to_string();
     let head = format!("HTTP/1.1 {status} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", reason(status), text.len());

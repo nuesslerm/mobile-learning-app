@@ -1,4 +1,4 @@
-Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME]
+Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME] [--traffic-dir <dir>]
 
 Attach this directory to the rca service as an executor: open
 GET /exec/v2/executors?workspace=<id> (a WebSocket, Authorization: Bearer) and
@@ -32,6 +32,7 @@ Options:
                               (commit, merge, rebase, checkout, ...); off by default
   --secret-env <NAME>         The environment variable holding the bearer (default
                               CHAT_AGENT_API_SECRET); the value is never printed
+  --traffic-dir <dir>        New private directory for wf rca traffic --exec
   -h, --help                  display help for command
 
 Environment only (no option):

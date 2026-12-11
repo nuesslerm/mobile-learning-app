@@ -49,7 +49,7 @@ pub fn rca(rest: &[String]) -> Option<i32> {
         (verb, tail) if verb == "bearers" => bearers::run(tail),
         (verb, tail) if verb == "login" => login::run(tail),
         (verb, tail) if verb == "mcp" => mcp::run(tail),
-        (verb, tail) if matches!(verb.as_str(), "status" | "stop" | "start" | "pair") => {
+        (verb, tail) if matches!(verb.as_str(), "status" | "stop" | "start" | "pair" | "traffic") => {
             infrastructure::local_services::run(verb, tail)
         }
         (verb, [action, args @ ..]) if verb == "service" && matches!(action.as_str(), "status" | "stop") => {

@@ -10,7 +10,7 @@ fn setting(name: &str) -> Result<String, Failure> {
         .ok_or_else(|| Failure::new("CONFIG", format!("{name} is required")))
 }
 
-pub fn serve(dir: &Path) -> Result<(), Failure> {
+pub fn serve(dir: &Path, traffic_dir: Option<&Path>) -> Result<(), Failure> {
     let upstream = setting("RCA_MOBILE_UPSTREAM")?;
     let authority = upstream
         .strip_prefix("ws://")
@@ -29,12 +29,17 @@ pub fn serve(dir: &Path) -> Result<(), Failure> {
     };
     let address = env::var("RCA_MOBILE_BIND").unwrap_or_else(|_| "127.0.0.1:3775".into());
     let (listener, environment) =
-        wiring::listen(&settings, &address).map_err(|e| Failure::new("SERVE", e))?;
-    println!(
-        "{}",
-        json!({"ready":true,"address":listener.addr().to_string(),
-        "environmentId":environment,"orchestrationProtocolVersion":2})
-    );
+        wiring::listen_with_traffic(&settings, &address, traffic_dir).map_err(|e| Failure::new("SERVE", e))?;
+    if let Err(error) = serve_lifecycle::stop_on_signal(listener.shutdown_flag()) {
+        listener.stop();
+        return Err(Failure::new("SERVE", error.to_string()));
+    }
+    let mut receipt = json!({"ready":true,"address":listener.addr().to_string(),
+        "environmentId":environment,"orchestrationProtocolVersion":2});
+    if let Some(socket) = listener.traffic_socket() {
+        receipt["trafficSocket"] = json!(socket);
+    }
+    println!("{receipt}");
     listener.wait();
     Ok(())
 }

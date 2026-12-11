@@ -90,8 +90,12 @@ pub fn service(settings: &Settings, store: Arc<SqliteStore>) -> Result<Wired, St
 }
 
 pub fn listen(settings: &Settings, bind: impl std::net::ToSocketAddrs) -> Result<(t3_http::Running, String), String> {
+    listen_with_traffic(settings, bind, None)
+}
+
+pub fn listen_with_traffic(settings: &Settings, bind: impl std::net::ToSocketAddrs, traffic_dir: Option<&std::path::Path>) -> Result<(t3_http::Running, String), String> {
     let wired = service(settings, open_store(&settings.state_dir)?)?;
-    let server = t3_http::serve(bind, wired.service).map_err(|e| format!("cannot listen: {e}"))?;
+    let server = t3_http::serve_with_traffic(bind, wired.service, traffic_dir).map_err(|e| format!("cannot listen: {e}"))?;
     Ok((server, wired.environment_id))
 }
 

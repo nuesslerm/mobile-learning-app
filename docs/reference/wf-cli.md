@@ -3045,12 +3045,12 @@ Exit 1 if shutdown is incomplete.
 
 Attach this directory to the rca service as an executor: open
 
-Usage: `wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME]`
+Usage: `wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME] [--traffic-dir <dir>]`
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME]
+Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME] [--traffic-dir <dir>]
 
 Attach this directory to the rca service as an executor: open
 GET /exec/v2/executors?workspace=<id> (a WebSocket, Authorization: Bearer) and
@@ -3084,6 +3084,7 @@ Options:
                               (commit, merge, rebase, checkout, ...); off by default
   --secret-env <NAME>         The environment variable holding the bearer (default
                               CHAT_AGENT_API_SECRET); the value is never printed
+  --traffic-dir <dir>        New private directory for wf rca traffic --exec
   -h, --help                  display help for command
 
 Environment only (no option):
@@ -4350,6 +4351,7 @@ Commands:
   start                    Start a local executor or mapper
   stop                     Stop the selected local service, executor, or mapper
   pair                     Mint a T3 or Orca pairing link
+  traffic                  Follow live traffic from a local RCA process
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
@@ -4395,6 +4397,30 @@ Usage: wf rca pair --serve <t3|orca> [options]
 
 Mint a pairing link through the selected T3 or Orca mapper. Put the selector
 first, followed by that program's pairing options.
+```
+
+### `wf rca traffic`
+
+```text
+Usage: wf rca traffic <--serve t3|orca|conductor|rca | --exec | --service> --traffic-dir <dir>
+
+Follow live traffic over a Unix socket in an owner-only directory. Start T3,
+Orca, Conductor or the executor with --traffic-dir <dir>. For the first-party
+gateway, use wf rca-serve serve --traffic-dir <dir> with --serve rca. For the
+RCA service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
+directory for each process. One reader can follow each socket at a time.
+
+The JSONL stream starts with ready. Traffic rows carry atMs, connection,
+local and peer addresses, protocol, direction, bytes, part, last, and either
+text or base64. T3, Orca and the executor expose HTTP bytes and WebSocket
+message payloads. Orca payloads retain the app's end-to-end encryption.
+Conductor, the first-party gateway and the RCA service expose raw TCP bytes,
+including HTTP and WebSocket framing. For the executor, incoming tool calls
+are requests and their outbound results are responses. A gap row reports
+dropped records if the reader falls behind.
+
+Traffic is available only while a reader is attached. The server stores no
+capture. Raw payloads can contain credentials and private content.
 ```
 
 ### `wf rca service`
@@ -8191,6 +8217,9 @@ Output: one JSON line when it listens:
    orchestrationProtocolVersion}
 then it runs. ok is false, with exit 1, when it cannot listen or open the store.
 
+With --traffic-dir, the listening line includes trafficSocket. Follow it with
+wf rca traffic --serve t3 using the same directory.
+
 Options:
   --bind <address>     interface to listen on (T3_BIND; default 127.0.0.1)
   --port <n>           port (T3_PORT; default 3774; 0 picks a free one)
@@ -8199,6 +8228,7 @@ Options:
   --catalog <file>     model catalog JSON (T3_CATALOG_FILE)
   --rca-url <url>      the rca service, http://host:port (T3_RCA_URL)
   --rca-workspace <id> the rca workspace turns and files act in (T3_RCA_WORKSPACE)
+  --traffic-dir <dir>  create a new private directory for the optional traffic socket
   -h, --help           display help for command
 
 Environment only (no option):
