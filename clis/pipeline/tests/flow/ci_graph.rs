@@ -81,3 +81,42 @@ fn keeping_inactive_jobs_shows_the_whole_shared_pipeline() {
     let deploy = g["graphs"][0]["nodes"].as_array().unwrap().iter().find(|n| n["id"] == "run / deploy").unwrap().clone();
     assert_eq!(deploy["active"], "no");
 }
+
+#[test]
+fn two_saved_graphs_are_compared_by_their_totals_and_per_workflow() {
+    // Given the pruned graph and the whole one saved to files
+    let root = workflows();
+    let dir = root.path().join(".github/workflows");
+    let save = |name: &str, extra: &[&str]| {
+        let mut argv = vec!["ci", "graph", "--dir", dir.to_str().unwrap(), "ci-hosted-core.yml"];
+        argv.extend_from_slice(extra);
+        let r = run_wf(&argv, &RunOpts::default().clean_env());
+        let path = root.path().join(name);
+        std::fs::write(&path, r.stdout).unwrap();
+        path
+    };
+    let before = save("before.json", &["--keep-inactive"]);
+    let after = save("after.json", &[]);
+
+    // When they are compared
+    let r = run_wf(&["ci", "graph", "--diff", before.to_str().unwrap(), after.to_str().unwrap()], &RunOpts::default().clean_env());
+    let out: serde_json::Value = serde_json::from_str(r.stdout.lines().last().unwrap()).unwrap();
+
+    // Then the pruned graph is one job and one step smaller
+    assert_eq!((out["delta"]["jobs"].as_i64(), out["delta"]["steps"].as_i64()), (Some(-1), Some(-1)));
+    assert_eq!(out["workflows"][0]["workflow"], "ci-hosted-core.yml");
+}
+
+#[test]
+fn the_html_page_draws_every_job_of_the_workflow() {
+    // Given the workflows
+    let root = workflows();
+    let dir = root.path().join(".github/workflows");
+
+    // When the graph is rendered as html
+    let r = run_wf(&["ci", "graph", "--dir", dir.to_str().unwrap(), "ci-hosted-core.yml", "--format", "html"], &RunOpts::default().clean_env());
+
+    // Then the page holds one drawing with a box per job
+    assert!(r.stdout.contains("<svg") && r.stdout.contains("run / core-tests") && r.stdout.contains("matrix"), "{}", r.stdout);
+    assert_eq!(r.stdout.matches("<rect").count(), 5);
+}

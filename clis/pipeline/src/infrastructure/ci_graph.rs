@@ -1,4 +1,4 @@
-//! `wf ci graph [<workflow>...] [--format json|mermaid] [--dir <path>] [--keep-inactive]`: the job graph of GitHub workflow files as GitHub draws a run, from the
+//! `wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]`: the job graph of GitHub workflow files as GitHub draws a run, from the
 //! YAML alone. A local reusable workflow (`uses: ./.github/workflows/x.yml`) is replaced by its own jobs, named `<caller> / <job>`, and the caller's `with:`
 //! inputs are put into the callee's `if:` conditions: a job that is false for them (a `stages: core` run of the shared pipeline) is dropped, one that cannot be
 //! decided from inputs alone (`needs.*`, `github.*`, `vars.*`) stays. The default workflows are the `ci-hosted-*.yml` entry points.
@@ -8,7 +8,7 @@ use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use yaml_rust2::{Yaml, YamlLoader};
 
-const SPEC: Spec = Spec { values: &["format", "dir"], flags: &["keep-inactive"], positional: Positional::Any, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["format", "dir"], flags: &["keep-inactive", "diff"], positional: Positional::Any, ..Spec::NONE };
 const LOCAL: &str = "./.github/workflows/";
 const MAX_DEPTH: usize = 6;
 
@@ -389,12 +389,14 @@ fn graph_of(dir: &Path, file: &str, keep_inactive: bool) -> Result<Value, String
     if !keep_inactive {
         prune(&mut graph);
     }
+    let level = levels(&graph);
     let nodes: Vec<Value> = graph
         .nodes
         .iter()
         .cloned()
         .map(|mut n| {
             let id = n["id"].as_str().unwrap_or_default().to_string();
+            n["level"] = json!(level.get(&id).copied().unwrap_or(0));
             n["active"] = json!(match graph.state.get(&id) {
                 Some(Tri::No) => "no",
                 Some(Tri::Unknown) => "unknown",
@@ -425,6 +427,113 @@ fn mermaid(graph: &Value) -> String {
     out
 }
 
+
+const PAGE: &str = "<!doctype html><meta charset=utf-8><title>wf ci graph</title><style>body{background:#0d1117;color:#e6edf3;font:13px system-ui,sans-serif;margin:24px}h2{font-weight:600}svg{background:#010409;border:1px solid #30363d;border-radius:6px}.n rect{fill:#161b22;stroke:#30363d}.n.m rect{stroke:#8b949e;stroke-dasharray:4 2}.n.c rect{stroke:#f0883e;stroke-width:2}.n.u{opacity:.6}.n text{fill:#e6edf3;font-size:11px}.n .s{fill:#8b949e}.e{fill:none;stroke:#484f58;stroke-width:1.2}.e.c{stroke:#f0883e;stroke-width:2}small{color:#8b949e}</style>";
+const COL: usize = 250;
+const ROW: usize = 46;
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn svg(graph: &Value) -> String {
+    let nodes = graph["nodes"].as_array().cloned().unwrap_or_default();
+    let critical: Vec<&str> = graph["metrics"]["critical_path"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let mut row_of: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let mut per_level: BTreeMap<usize, usize> = BTreeMap::new();
+    for n in &nodes {
+        let level = n["level"].as_u64().unwrap_or(0) as usize;
+        let slot = per_level.entry(level).or_default();
+        row_of.insert(n["id"].as_str().unwrap_or_default().to_string(), (level, *slot));
+        *slot += 1;
+    }
+    let width = (per_level.len() * COL + 40).max(300);
+    let height = per_level.values().copied().max().unwrap_or(1) * ROW + 40;
+    let at = |id: &str| row_of.get(id).map(|(l, r)| (20 + l * COL, 20 + r * ROW));
+    let mut out = format!("<svg width=\"{width}\" height=\"{height}\">");
+    for e in graph["edges"].as_array().into_iter().flatten() {
+        let (a, b) = (e[0].as_str().unwrap_or_default(), e[1].as_str().unwrap_or_default());
+        if let (Some((x1, y1)), Some((x2, y2))) = (at(a), at(b)) {
+            let on = critical.windows(2).any(|w| w[0] == a && w[1] == b);
+            let (sx, sy, ex, ey) = (x1 + COL - 50, y1 + 16, x2, y2 + 16);
+            out.push_str(&format!("<path class=\"e{}\" d=\"M{sx},{sy} C{},{sy} {},{ey} {ex},{ey}\"/>", if on { " c" } else { "" }, sx + 30, ex - 30));
+        }
+    }
+    for n in &nodes {
+        let id = n["id"].as_str().unwrap_or_default();
+        let Some((x, y)) = at(id) else { continue };
+        let class = format!("n{}{}{}", if n["matrix"] == true { " m" } else { "" }, if critical.contains(&id) { " c" } else { "" }, if n["active"] == "unknown" { " u" } else { "" });
+        let steps = n["steps"].as_u64().unwrap_or(0);
+        out.push_str(&format!(
+            "<g class=\"{class}\"><rect x=\"{x}\" y=\"{y}\" width=\"{}\" height=\"32\" rx=\"6\"/><text x=\"{}\" y=\"{}\">{}</text><text class=\"s\" x=\"{}\" y=\"{}\">{steps} steps{}</text></g>",
+            COL - 50,
+            x + 8,
+            y + 13,
+            escape(&id.chars().take(34).collect::<String>()),
+            x + 8,
+            y + 26,
+            if n["matrix"] == true { " · matrix" } else { "" }
+        ));
+    }
+    out.push_str("</svg>");
+    out
+}
+
+fn html(graphs: &[Value]) -> String {
+    let mut out = String::from(PAGE);
+    for g in graphs {
+        let m = &g["metrics"];
+        out.push_str(&format!(
+            "<h2>{} <small>{} jobs · {} steps · {} matrix · depth {} · width {}</small></h2>{}",
+            escape(g["workflow"].as_str().unwrap_or_default()),
+            m["jobs"],
+            m["steps"],
+            m["matrix_jobs"],
+            m["depth"],
+            m["max_width"],
+            svg(g)
+        ));
+    }
+    out
+}
+
+const TOTALS: [&str; 6] = ["jobs", "steps", "matrix_jobs", "edges", "depth", "max_width"];
+
+fn read_graphs(path: &str) -> Result<Vec<Value>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let json: Value = serde_json::from_str(text.lines().last().unwrap_or_default()).or_else(|_| serde_json::from_str(&text)).map_err(|e| format!("{path}: {e}"))?;
+    json["graphs"].as_array().cloned().ok_or_else(|| format!("{path}: no graphs (a `wf ci graph` output)"))
+}
+
+fn totals(graphs: &[Value]) -> Value {
+    let mut out = serde_json::Map::new();
+    for key in TOTALS {
+        let values = graphs.iter().filter_map(|g| g["metrics"][key].as_i64());
+        let value = if matches!(key, "depth" | "max_width") { values.max().unwrap_or(0) } else { values.sum() };
+        out.insert(key.to_string(), json!(value));
+    }
+    Value::Object(out)
+}
+
+fn delta(before: &Value, after: &Value) -> Value {
+    let mut out = serde_json::Map::new();
+    for key in TOTALS {
+        out.insert(key.to_string(), json!(after[key].as_i64().unwrap_or(0) - before[key].as_i64().unwrap_or(0)));
+    }
+    Value::Object(out)
+}
+
+/// The metrics of two `wf ci graph` outputs side by side: summed over the workflows (depth and width: the largest) and per workflow.
+pub(crate) fn compare(before: &[Value], after: &[Value]) -> Value {
+    let named = |graphs: &[Value], name: &str| graphs.iter().find(|g| g["workflow"] == name).map(|g| g["metrics"].clone());
+    let mut names: Vec<String> = before.iter().chain(after.iter()).filter_map(|g| g["workflow"].as_str().map(str::to_string)).collect();
+    names.sort();
+    names.dedup();
+    let rows: Vec<Value> = names.iter().map(|n| json!({"workflow": n, "before": named(before, n), "after": named(after, n)})).collect();
+    let (b, a) = (totals(before), totals(after));
+    json!({"ok": true, "before": b, "after": a, "delta": delta(&b, &a), "workflows": rows})
+}
+
 fn default_workflows(dir: &Path) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -438,11 +547,27 @@ fn default_workflows(dir: &Path) -> Vec<String> {
 
 fn graph(rest: &[String]) -> Option<i32> {
     let parsed = parse_spec(rest, &SPEC)?;
+    if parsed.flag("diff") {
+        let [before, after] = parsed.positional.as_slice() else {
+            println!("{}", json!({"ok": false, "error": "--diff takes two files", "next": "wf ci graph --diff before.json after.json"}));
+            return Some(1);
+        };
+        return Some(match (read_graphs(before), read_graphs(after)) {
+            (Ok(b), Ok(a)) => {
+                println!("{}", compare(&b, &a));
+                0
+            }
+            (Err(why), _) | (_, Err(why)) => {
+                println!("{}", json!({"ok": false, "error": why, "next": "wf ci graph > before.json"}));
+                1
+            }
+        });
+    }
     let dir = parsed.val("dir").map_or_else(|| wf_kit::root::repo_root().join(".github/workflows"), std::path::PathBuf::from);
     let files = if parsed.positional.is_empty() { default_workflows(&dir) } else { parsed.positional.clone() };
     let format = parsed.val("format").unwrap_or("json");
-    if !matches!(format, "json" | "mermaid") {
-        println!("{}", json!({"ok": false, "error": "--format is json or mermaid", "next": "wf ci graph --format mermaid"}));
+    if !matches!(format, "json" | "mermaid" | "html") {
+        println!("{}", json!({"ok": false, "error": "--format is json, mermaid or html", "next": "wf ci graph --format html"}));
         return Some(0);
     }
     let mut graphs = Vec::new();
@@ -455,7 +580,9 @@ fn graph(rest: &[String]) -> Option<i32> {
             }
         }
     }
-    if format == "mermaid" {
+    if format == "html" {
+        println!("{}", html(&graphs));
+    } else if format == "mermaid" {
         for g in &graphs {
             println!("%% {}\n{}", g["workflow"].as_str().unwrap_or_default(), mermaid(g));
         }

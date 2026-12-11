@@ -2381,7 +2381,7 @@ Options:
 
 The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
 
-Usage: `wf ci graph [<workflow>...] [--format json|mermaid] [--dir <path>] [--keep-inactive]`
+Usage: `wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]`
 
 Examples:
 
@@ -2392,7 +2392,8 @@ wf ci graph ci-hosted-mobile-core.yml --format mermaid
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci graph [<workflow>...] [--format json|mermaid] [--dir <path>] [--keep-inactive]
+Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
+       wf ci graph --diff <before.json> <after.json>
 
 The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
 (`uses: ./.github/workflows/x.yml`) is replaced by its own jobs, named `<caller> / <job>`, and the caller's `with:` inputs
@@ -2402,10 +2403,13 @@ stays. Without a workflow name it reads every `ci-hosted-*.yml`.
 
 Prints one JSON line {ok, graphs: [{workflow, nodes, edges, metrics}]}: a node is {id, name, workflow, steps, matrix,
 reusable, runs_on, active}, an edge [from, to], and the metrics {jobs, steps, matrix_jobs, edges, depth, max_width,
-critical_path} (depth and the critical path count jobs, not time). `--format mermaid` prints one `flowchart LR` per workflow.
+critical_path} (depth and the critical path count jobs, not time). `--format mermaid` prints one `flowchart LR` per workflow, `--format html` one self-contained dark page with a layered
+drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff` reads two saved JSON outputs and prints
+{ok, before, after, delta, workflows}: the metrics summed over the workflows (depth and width: the largest) and per workflow.
 
 Options:
-  --format <json|mermaid>  the output (default json)
+  --format <json|mermaid|html>  the output (default json)
+  --diff                   compare two saved outputs (two files)
   --dir <path>             the workflows directory (default .github/workflows)
   --keep-inactive          keep the jobs that are false for their inputs
   -h, --help               display help for command
