@@ -132,7 +132,7 @@
     {
       // the tracing library cannot trace its own export (a span for the export would export a span), tests drive fetch directly, and
       // the WebView page bundles and Node scripts run outside the app's tracer
-      "files": ["**/libraries/tracing/**", "mla-tamagui/lib/tracing.ts", "**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**", "**/testing/**", "**/e2e/**", "**/scripts/**", "**/pyodidePage.src.ts", "**/*.config.{js,cjs,mjs,ts}"],
+      "files": ["**/libraries/tracing/**", "**/libraries/logging/ts-tracing/**", "mla-tamagui/lib/tracing.ts", "**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**", "**/testing/**", "**/e2e/**", "**/scripts/**", "**/pyodidePage.src.ts", "**/*.config.{js,cjs,mjs,ts}"],
       "rules": { "mobile-learn/no-untraced-io": "off" }
     },
     {
