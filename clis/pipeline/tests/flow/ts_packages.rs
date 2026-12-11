@@ -28,7 +28,7 @@ fn packages_under_frontend_and_listed_ones_pass() {
     // Given a package under frontend/, a listed one outside it, and the root manifest
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    package(root, "libraries/logging/ts");
+    package(root, "frontend/libraries/logging");
     package(root, "libraries/hook-runtime");
     package(root, ".");
     allow(root, &["libraries/hook-runtime"]);
