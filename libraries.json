@@ -35,6 +35,7 @@
     { "name": "exec-preview", "kind": "rust", "path": "libraries/agent-api/exec-preview", "registry": "mla" },
     { "name": "exec-browser", "kind": "rust", "path": "libraries/agent-api/exec-browser", "registry": "mla" },
     { "name": "agent-api-catalog", "kind": "rust", "path": "libraries/agent-api/agent-api-catalog", "registry": "mla" },
+    { "name": "agent-api-runs", "kind": "rust", "path": "libraries/agent-api/agent-api-runs", "registry": "mla" },
     { "name": "agent-api-git", "kind": "rust", "path": "libraries/agent-api/agent-api-git", "registry": "mla" },
     { "name": "agent-api-hosted", "kind": "rust", "path": "libraries/agent-api/agent-api-hosted", "registry": "mla" },
     { "name": "agent-api-browser", "kind": "rust", "path": "libraries/agent-api/agent-api-browser", "registry": "mla" },

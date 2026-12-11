@@ -1,0 +1,27 @@
+[package]
+name = "agent-api-runs"
+version = "0.1.1"
+edition = "2021"
+publish = false
+# What a published crate holds: tests and fixtures stay out unless named here (`wf lib release` refuses a manifest without it).
+include = ["src/**", "tests/fixtures/**", "Cargo.toml"]
+description = "The agent API's runs group (runs.ask): one prompt answered down the service's cheap-model ladder, with its shape, models, files and caller, for a client that holds a device bearer and no thread"
+
+[lib]
+doctest = false
+
+[features]
+testing = ["agent-api-proto/testing"]
+
+[dependencies]
+agent-api-proto = { version = "0.1", registry = "mla" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+agent-api-proto = { version = "0.1", registry = "mla", features = ["testing"] }
+
+[package.metadata.arch]
+type = "rust-lib"
+kernel = true
+pure = true

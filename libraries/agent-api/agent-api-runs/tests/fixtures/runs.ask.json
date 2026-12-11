@@ -1,0 +1,89 @@
+{
+  "method": "runs.ask",
+  "exchanges": [
+    {
+      "name": "answers one prompt down the ladder and reports the run whole",
+      "request": {
+        "id": 1,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "Summarise the failed steps of this CI run in one sentence.",
+          "shape": "judge:text",
+          "caller": "ci-report"
+        }
+      },
+      "response": {
+        "id": 1,
+        "result": {
+          "run": {
+            "text": "cli_core failed in setup-job on a Tailscale download reset.",
+            "model": "claude-haiku-5-5",
+            "attempts": 1
+          }
+        }
+      },
+      "actions": []
+    },
+    {
+      "name": "refuses an empty prompt",
+      "request": {
+        "id": 2,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "  "
+        }
+      },
+      "response": {
+        "id": 2,
+        "error": {
+          "code": "INVALID_PARAMS",
+          "message": "prompt is required"
+        }
+      },
+      "actions": []
+    },
+    {
+      "name": "refuses a file that carries both a text and a binary body",
+      "request": {
+        "id": 3,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "Read the file.",
+          "files": [
+            {
+              "path": "notes.txt",
+              "content": "a",
+              "content_base64": "YQ=="
+            }
+          ]
+        }
+      },
+      "response": {
+        "id": 3,
+        "error": {
+          "code": "INVALID_PARAMS",
+          "message": "file \"notes.txt\" takes exactly one of content and content_base64"
+        }
+      },
+      "actions": []
+    },
+    {
+      "name": "reports a ledger the ladder cannot read",
+      "request": {
+        "id": 4,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "Say hello."
+        }
+      },
+      "response": {
+        "id": 4,
+        "error": {
+          "code": "LEDGER_UNAVAILABLE",
+          "message": "the pool cooldown ledger is unavailable"
+        }
+      },
+      "actions": []
+    }
+  ]
+}
