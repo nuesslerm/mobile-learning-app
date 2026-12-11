@@ -85,15 +85,8 @@ fn clear_daemon(slot: &str) {
     let dir = registry_dir();
     let _ = std::fs::create_dir_all(&dir);
     let lock = dir.join("registry.lock");
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        if std::fs::OpenOptions::new().write(true).create_new(true).open(&lock).is_ok() {
-            break;
-        }
-        if Instant::now() >= deadline {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(50));
+    if waits::wait_until("the registry lock frees", Duration::from_secs(5), || std::fs::OpenOptions::new().write(true).create_new(true).open(&lock).ok()).is_err() {
+        return;
     }
     if let Some(mut reg) = read_registry() {
         if let Some(slot_obj) = reg["slots"][slot].as_object_mut() {
@@ -199,14 +192,8 @@ fn spawn_guarded(ctx: &Ctx, extra: &[String]) -> Res<()> {
 
 fn wait_for_daemon(ctx: &Ctx) -> Res<String> {
     let timeout_ms = 15_000u64;
-    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
-    while Instant::now() < deadline {
-        if let Some(url) = daemon_url(&ctx.slot) {
-            if healthy(&url) {
-                return Ok(url);
-            }
-        }
-        std::thread::sleep(Duration::from_millis(200));
+    if let Ok(url) = waits::wait_until("the browser daemon answers its health check", Duration::from_millis(timeout_ms), || daemon_url(&ctx.slot).filter(|url| healthy(url))) {
+        return Ok(url);
     }
     let exists = read_registry().is_some_and(|r| r["slots"].get(&ctx.slot).is_some());
     Err(format!(

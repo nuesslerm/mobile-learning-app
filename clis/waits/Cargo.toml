@@ -24,4 +24,3 @@ waits = { path = ".", features = ["tokio"] }
 [package.metadata.arch]
 type = "rust-lib"
 noConsumerDeps = true
-io = true

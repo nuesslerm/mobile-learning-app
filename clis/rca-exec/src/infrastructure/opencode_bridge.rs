@@ -163,7 +163,7 @@ impl Bridge {
                 None
             }
         })
-        .unwrap_or_else(|_| Err(why.clone().into()));
+        .unwrap_or_else(|_| Err(why.clone()));
         let mut reader = match opened {
             Ok(reader) => reader,
             Err(why) => return self.say(json!({"closed": format!("the event stream did not open: {why}")})),

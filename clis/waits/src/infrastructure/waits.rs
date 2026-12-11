@@ -1,5 +1,4 @@
 use std::fmt;
-use std::process::{Child, ExitStatus};
 use std::time::{Duration, Instant};
 
 const FIRST_POLL: Duration = Duration::from_millis(1);
@@ -47,11 +46,6 @@ pub fn wait_until<T>(what: &str, within: Duration, mut probe: impl FnMut() -> Op
 pub fn pace(what: &str, duration: Duration) {
     let _ = what;
     std::thread::sleep(duration);
-}
-
-/// Blocks until the child exits or `within` has passed; the child is left running on a miss, for the caller to kill.
-pub fn wait_exit(child: &mut Child, what: &str, within: Duration) -> Result<ExitStatus, Missed> {
-    wait_until(what, within, || child.try_wait().ok().flatten())
 }
 
 /// How a retried operation spaces its attempts: the pause doubles from `first` up to `longest`, for at most `attempts`.

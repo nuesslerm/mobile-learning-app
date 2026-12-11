@@ -51,7 +51,7 @@ pub fn launch(argv: &[String], dir: &std::path::Path, env: &ChildEnv, wait: Dura
 impl Drop for Launched {
     fn drop(&mut self) {
         drop(self.child.stdin.take());
-        if waits::wait_exit(&mut self.child, "the chain ends after its input closed", STOP_WAIT).is_ok() {
+        if waits::wait_until("the chain ends after its input closed", STOP_WAIT, || self.child.try_wait().ok().flatten()).is_ok() {
             return;
         }
         let _ = self.child.kill();

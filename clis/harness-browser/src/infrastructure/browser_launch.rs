@@ -262,31 +262,26 @@ impl Session {
         let started = Instant::now();
         let mut arrived = before.as_deref().is_none_or(|b| b == url);
         let mut shown = "no app frame".to_string();
-        while started.elapsed() < NAVIGATION_WAIT {
-            if let Ok(Some(frame)) = self.page.find_frame_named("device-frame-app", Duration::from_millis(200)) {
-                arrived = arrived || before.as_deref() != Some(frame.url.as_str());
-                if arrived && frame.url != "about:blank" {
-                    let state = self.page.eval_in_frame(&frame.id, "document.readyState").ok();
-                    if started.elapsed() >= LOAD_WAIT || state.as_ref().and_then(Value::as_str) == Some("complete") {
-                        return Ok(());
-                    }
+        let loaded = waits::wait_until("the app frame loads", NAVIGATION_WAIT, || {
+            let frame = self.page.find_frame_named("device-frame-app", Duration::from_millis(200)).ok().flatten()?;
+            arrived = arrived || before.as_deref() != Some(frame.url.as_str());
+            if arrived && frame.url != "about:blank" {
+                let state = self.page.eval_in_frame(&frame.id, "document.readyState").ok();
+                if started.elapsed() >= LOAD_WAIT || state.as_ref().and_then(Value::as_str) == Some("complete") {
+                    return Some(());
                 }
-                shown = frame.url;
             }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        Err(format!("the app frame did not leave {shown} for {url} within {} s", NAVIGATION_WAIT.as_secs()))
+            shown = frame.url;
+            None
+        });
+        loaded.map_err(|_| format!("the app frame did not leave {shown} for {url} within {} s", NAVIGATION_WAIT.as_secs()))
     }
 
     /// Waits (bounded) for the main frame of a plain page to finish loading.
     fn wait_page_loaded(&mut self) {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < deadline {
-            if self.page.eval_page("document.readyState").ok().as_ref().and_then(Value::as_str) == Some("complete") {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        let _ = waits::wait_until("the page finishes loading", Duration::from_secs(10), || {
+            (self.page.eval_page("document.readyState").ok().as_ref().and_then(Value::as_str) == Some("complete")).then_some(())
+        });
     }
 
     /// Loads `url` in the device frame: the harness page the first time (waiting for its `__shell` bridge), the bridge's
@@ -314,13 +309,10 @@ impl Session {
                 return Err(e);
             }
         }
-        let started = Instant::now();
-        while self.page.eval_page("typeof window.__shell !== 'undefined'").ok().and_then(|v| v.as_bool()) != Some(true) {
-            if started.elapsed() >= NAVIGATION_WAIT {
-                return Err(format!("the device frame's shell did not load within {} s", NAVIGATION_WAIT.as_secs()));
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        waits::wait_until("the device frame's shell loads", NAVIGATION_WAIT, || {
+            (self.page.eval_page("typeof window.__shell !== 'undefined'").ok().and_then(|v| v.as_bool()) == Some(true)).then_some(())
+        })
+        .map_err(|_| format!("the device frame's shell did not load within {} s", NAVIGATION_WAIT.as_secs()))?;
         self.device.shell_ready = true;
         self.fit_device_frame();
         self.emulate_device()?;

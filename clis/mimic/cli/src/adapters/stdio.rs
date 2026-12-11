@@ -82,7 +82,7 @@ impl StdioDriver {
     fn stop(&mut self) {
         if let Some(Live { mut child, stdin, .. }) = self.live.take() {
             drop(stdin);
-            if waits::wait_exit(&mut child, "the driver ends after its input closed", GRACE).is_ok() {
+            if waits::wait_until("the driver ends after its input closed", GRACE, || child.try_wait().ok().flatten()).is_ok() {
                 return;
             }
             let _ = child.kill();

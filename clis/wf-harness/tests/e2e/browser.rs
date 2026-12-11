@@ -1660,7 +1660,7 @@ fn an_idle_daemon_stops_itself_so_no_forgotten_one_holds_its_browser() {
         .spawn()
         .unwrap();
     // When it has been idle longer than its limit
-    let status = waits::wait_exit(&mut daemon, "the idle daemon stopped", Duration::from_secs(10)).ok();
+    let status = waits::wait_until("the idle daemon stopped", Duration::from_secs(10), || daemon.try_wait().ok().flatten()).ok();
     if status.is_none() {
         let _ = daemon.kill();
     }

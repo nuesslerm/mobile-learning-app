@@ -144,7 +144,7 @@ impl Logins {
     /// The CLI's logout, run to its end (it takes no input), and whether the CLI still holds a login.
     pub fn logout(&self, args: &LoginProgram, path: &Path, search: &str, home: &Path) -> ExecResult<bool> {
         let mut child = command(path, args.logout_args(), search, home).stdin(Stdio::null()).spawn().map_err(io)?;
-        if waits::wait_exit(&mut child, "the logout ends", std::time::Duration::from_secs(30)).is_err() {
+        if waits::wait_until("the logout ends", std::time::Duration::from_secs(30), || child.try_wait().ok().flatten()).is_err() {
             let pid = child.id() as i32;
             // SAFETY: as in `cancel`.
             unsafe { libc::kill(-pid, libc::SIGKILL) };

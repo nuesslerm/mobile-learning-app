@@ -19,7 +19,8 @@ const PEN_LIFT_MS: u64 = 300;
 
 enum Job {
     Status(mpsc::Sender<Value>),
-    Stop(mpsc::Sender<()>),
+    /// Answered once the daemon is down; the daemon then waits for the answer to be written before it exits.
+    Stop(mpsc::Sender<()>, mpsc::Receiver<()>),
     Call(Value, mpsc::Sender<Value>),
 }
 
@@ -40,9 +41,11 @@ fn serve_request(mut request: tiny_http::Request, jobs: &mpsc::Sender<Job>) {
         ("POST", "/stop") => {
             // Answered once the browsers are closed and the registry entry is gone, so a caller can clean up after it.
             let (tx, rx) = mpsc::channel();
-            let _ = jobs.send(Job::Stop(tx));
+            let (written, write_seen) = mpsc::channel();
+            let _ = jobs.send(Job::Stop(tx, write_seen));
             let _ = rx.recv();
             respond(request, 200, &json!({ "ok": true }));
+            let _ = written.send(());
         }
         (_, p) if p == "/_mcp/device-frame" || p.starts_with("/_mcp/device-frame/") => serve_device_frame(request, p),
         ("POST", "/call") => {
@@ -532,7 +535,7 @@ impl Daemon {
                     for ch in typed.chars() {
                         if !starts.is_empty() {
                             let gap = if human { cdp::attached::human_key_gap_ms(previous) / speed } else { 35.0 };
-                            std::thread::sleep(Duration::from_secs_f64(gap / 1000.0));
+                            waits::pace("a thumb's gap between keys", Duration::from_secs_f64(gap / 1000.0));
                         }
                         starts.push(std::time::Instant::now());
                         page.key_tint(ch);
@@ -831,20 +834,14 @@ impl Daemon {
                 let session = b.session.as_mut().ok_or("Shell not loaded, open first")?;
                 session.device.wait_done = None;
                 session.page.eval(&expression)?;
-                let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms + 1500);
-                loop {
+                let reported = waits::wait_until("the page script reports", Duration::from_millis(ms + 1500), || {
                     if stopping.load(Ordering::SeqCst) {
-                        return Err("wait-observe: daemon stopped".into());
+                        return Some(Err("wait-observe: daemon stopped".to_string()));
                     }
                     session.tick();
-                    if let Some(payload) = session.device.wait_done.take() {
-                        return Ok(json!({ "result": payload }));
-                    }
-                    if std::time::Instant::now() >= deadline {
-                        return Err("wait-observe: the page script never reported".into());
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                }
+                    session.device.wait_done.take().map(|payload| Ok(json!({ "result": payload })))
+                });
+                reported.unwrap_or_else(|_| Err("wait-observe: the page script never reported".into()))
             }
             "outerEval" => {
                 let expression = text(args, "expression").ok_or("expression is required")?.to_string();
@@ -985,18 +982,19 @@ impl Daemon {
                     strokes
                 } else {
                     // Cropped from a whole-viewport capture, once the pad holds still (a route transition moves it).
-                    let mut found = None;
-                    for _ in 0..30 {
-                        let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
-                        let (png, vw) = page.viewport_png()?;
-                        let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
-                        if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
-                            found = Some(harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h])?);
-                            break;
-                        }
-                        std::thread::sleep(Duration::from_millis(100));
-                    }
-                    let strokes = found.ok_or_else(|| format!("trace: \"{reference}\" kept moving for 3 s"))?;
+                    let still = waits::wait_until("the trace pad holds still", Duration::from_secs(3), || {
+                        let mut capture = || -> Res<Option<_>> {
+                            let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
+                            let (png, vw) = page.viewport_png()?;
+                            let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
+                            if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
+                                return harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h]).map(Some);
+                            }
+                            Ok(None)
+                        };
+                        capture().transpose()
+                    });
+                    let strokes = still.map_err(|_| format!("trace: \"{reference}\" kept moving for 3 s"))??;
                     if strokes.is_empty() {
                         return Err(format!("trace: no template shows on \"{reference}\""));
                     }
@@ -1007,7 +1005,7 @@ impl Daemon {
                 let (mut samples, mut sent, mut coalesced, mut max_move_ms) = (0, 0, 0, 0);
                 for (index, stroke) in strokes.iter().enumerate() {
                     if index > 0 {
-                        std::thread::sleep(Duration::from_millis(PEN_LIFT_MS));
+                        waits::pace("the pen lifts between strokes", Duration::from_millis(PEN_LIFT_MS));
                     }
                     let on_page: Vec<(f64, f64)> = stroke.iter().map(|(x, y)| (bx + x, by + y)).collect();
                     let drawn = if human { cdp::attached::human_stroke_samples(&on_page)? } else { cdp::attached::stroke_samples(&on_page, false, 12)? };
@@ -1157,8 +1155,8 @@ pub fn run(args: &[String]) -> Option<i32> {
             Ok(Job::Status(reply)) => {
                 let _ = reply.send(devices.status());
             }
-            Ok(Job::Stop(reply)) => {
-                stopped = Some(reply);
+            Ok(Job::Stop(reply, written)) => {
+                stopped = Some((reply, written));
                 break 'serve;
             }
             Ok(Job::Call(request, reply)) => {
@@ -1176,10 +1174,10 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     devices.shutdown();
     unregister(&slot, &url);
-    if let Some(reply) = stopped {
+    if let Some((reply, written)) = stopped {
         let _ = reply.send(());
         // The connection thread writes the answer; the process must outlive it.
-        std::thread::sleep(Duration::from_millis(200));
+        let _ = written.recv_timeout(Duration::from_secs(2));
     }
     Some(0)
 }

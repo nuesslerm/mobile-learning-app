@@ -1754,6 +1754,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
+ "waits",
  "wf-kit",
  "wf-testkit",
 ]

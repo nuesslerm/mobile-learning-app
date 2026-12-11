@@ -2,7 +2,7 @@
 use std::process::Command;
 use std::time::Duration;
 
-use waits::{pace, pace_async, retry, retry_async, wait_exit, wait_until, wait_until_async, Backoff};
+use waits::{pace, pace_async, retry, retry_async, wait_until, wait_until_async, Backoff};
 
 const POLICY: Backoff = Backoff { first: Duration::from_millis(1), longest: Duration::from_millis(4), attempts: 3 };
 
@@ -37,7 +37,7 @@ fn a_child_that_exits_is_waited_for_and_its_status_returned() {
     let mut child = Command::new("true").spawn().unwrap();
 
     // When its exit is waited for
-    let status = wait_exit(&mut child, "true to exit", Duration::from_secs(10)).unwrap();
+    let status = wait_until("true to exit", Duration::from_secs(10), || child.try_wait().ok().flatten()).unwrap();
 
     // Then the status is its own
     assert!(status.success());
