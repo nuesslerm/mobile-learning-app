@@ -79,7 +79,7 @@ impl Engine {
     fn schedule(&self, delay: Duration, job: impl FnOnce(Arc<Launcher>) + Send + 'static) {
         let launcher = self.launcher.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(delay);
+            waits::pace("the delayed browser step", delay);
             job(launcher);
         });
     }

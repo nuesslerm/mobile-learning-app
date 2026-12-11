@@ -26,6 +26,7 @@ secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }
 cdp = { path = "../cdp" }
 cli-http = { path = "../http" }
+waits = { version = "0.2", registry = "mla" }
 telemetry = { version = "0.1", registry = "mla", features = ["oneshot"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"

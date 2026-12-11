@@ -5425,6 +5425,7 @@ dependencies = [
  "tiny_http",
  "ureq",
  "uuid",
+ "waits",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",

@@ -313,10 +313,7 @@ impl Run<'_> {
                 }
             }
             if let Some(found) = secret.and_then(|s| s.find(&text)) {
-                let until = Instant::now() + EXIT_GRACE;
-                while Instant::now() < until && self.child.try_wait().ok().flatten().is_none() {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
+                let _ = waits::wait_until("the login command to exit", EXIT_GRACE, || self.child.try_wait().ok().flatten());
                 kill_group(&mut self.child);
                 return Ok(Ended::Printed(found));
             }
@@ -439,13 +436,9 @@ pub(crate) fn deliver_code(tool: &Descriptor, spec: &LinkSpec, code: &str) -> Re
         eprintln!("{}: could not hand over the code: {e}", tool.id);
         1
     })?;
-    let until = Instant::now() + CODE_PICKUP;
-    while Instant::now() < until {
-        if !control.code.exists() {
-            println!("{}: code handed to the waiting login", tool.id);
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(50));
+    if waits::wait_until("the waiting login to pick the code up", CODE_PICKUP, || (!control.code.exists()).then_some(())).is_ok() {
+        println!("{}: code handed to the waiting login", tool.id);
+        return Ok(());
     }
     let _ = std::fs::remove_file(&control.code);
     eprintln!("{}: the waiting login did not pick the code up within {}", tool.id, duration_text(CODE_PICKUP));

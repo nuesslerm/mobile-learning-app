@@ -187,7 +187,7 @@ fn login(tool: &Descriptor, copy: bool, clear: bool) -> Result<(), i32> {
             }
             Err(_) => {}
         }
-        std::thread::sleep(std::time::Duration::from_secs_f64(poll.max(0.0) / 1000.0));
+        waits::pace("the next login poll", std::time::Duration::from_secs_f64(poll.max(0.0) / 1000.0));
     }
     eprintln!("{}: login did not complete within the timeout -- run the same command again for a fresh link", tool.id);
     if !why_not.is_empty() {

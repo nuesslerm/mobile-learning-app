@@ -125,14 +125,7 @@ impl Desktop {
     }
 
     fn wait_for_cdp(&self) -> bool {
-        let deadline = Instant::now() + BROWSER_START_TIMEOUT;
-        while Instant::now() < deadline {
-            if self.cdp_is_up() {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(500));
-        }
-        false
+        waits::wait_until("the browser's CDP endpoint", BROWSER_START_TIMEOUT, || self.cdp_is_up().then_some(())).is_ok()
     }
 
     fn apply_mobile_emulation(page: &mut Attached) {
@@ -164,7 +157,7 @@ impl Desktop {
     /// iframe), polling because a banner can render after the page's own load event.
     fn dismiss_cookie_banner(page: &mut Attached) {
         for attempt in 1..=COOKIE_BANNER_ATTEMPTS {
-            std::thread::sleep(COOKIE_BANNER_DELAY);
+            waits::pace("the consent banner to render", COOKIE_BANNER_DELAY);
             let frames = match page.frames() {
                 Ok(f) => f,
                 Err(e) => {
@@ -327,7 +320,7 @@ impl Launcher {
                 (state.wanted_at.elapsed() > FEED_IDLE_AFTER, Instant::now() < state.active_until)
             };
             if idle {
-                std::thread::sleep(Duration::from_millis(250));
+                waits::pace("the idle feed", Duration::from_millis(250));
                 continue;
             }
             let shot = launcher.take_frame();
@@ -355,7 +348,7 @@ impl Launcher {
             }
             let failed = state.error.is_some();
             drop(state);
-            std::thread::sleep(if failed { Duration::from_millis(500) } else if active || still < FEED_STILL_AFTER { FEED_FAST_PAUSE } else { FEED_STILL_PAUSE });
+            waits::pace("the next feed frame", if failed { Duration::from_millis(500) } else if active || still < FEED_STILL_AFTER { FEED_FAST_PAUSE } else { FEED_STILL_PAUSE });
         }
     }
 
