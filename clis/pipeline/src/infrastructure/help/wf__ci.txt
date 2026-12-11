@@ -27,6 +27,9 @@ Commands:
   concurrency [options]
                        Busy and queued runner slots of the account against the
                        cap of 20.
+  graph [options] [workflow...]
+                       The job graph of workflow files, reusable workflows
+                       expanded and stage-gated jobs dropped.
   proven [options]     The shards of a stage that already passed on the same
                        inputs, so they need no runner.
   cost                 What the build-cache providers (Azure, R2, B2) cost this

@@ -2377,6 +2377,42 @@ Options:
 
 </details>
 
+### `wf ci graph`
+
+The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
+
+Usage: `wf ci graph [<workflow>...] [--format json|mermaid] [--dir <path>] [--keep-inactive]`
+
+Examples:
+
+```sh
+wf ci graph ci-hosted-mobile-core.yml --format mermaid
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci graph [<workflow>...] [--format json|mermaid] [--dir <path>] [--keep-inactive]
+
+The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
+(`uses: ./.github/workflows/x.yml`) is replaced by its own jobs, named `<caller> / <job>`, and the caller's `with:` inputs
+are put into the callee's `if:` conditions: a job that is false for them (a `stages: core` run of the shared pipeline) is
+dropped and its dependencies joined to its dependents; a condition that needs run state (`needs.*`, `github.*`, `vars.*`)
+stays. Without a workflow name it reads every `ci-hosted-*.yml`.
+
+Prints one JSON line {ok, graphs: [{workflow, nodes, edges, metrics}]}: a node is {id, name, workflow, steps, matrix,
+reusable, runs_on, active}, an edge [from, to], and the metrics {jobs, steps, matrix_jobs, edges, depth, max_width,
+critical_path} (depth and the critical path count jobs, not time). `--format mermaid` prints one `flowchart LR` per workflow.
+
+Options:
+  --format <json|mermaid>  the output (default json)
+  --dir <path>             the workflows directory (default .github/workflows)
+  --keep-inactive          keep the jobs that are false for their inputs
+  -h, --help               display help for command
+```
+
+</details>
+
 ### `wf ci proven`
 
 The shards of a stage that already passed on the same inputs
