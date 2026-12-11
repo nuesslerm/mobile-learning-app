@@ -5425,3 +5425,14 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Local RCA traffic monitoring
 
 - Extend the private socket monitor to Orca, Conductor, the mobile gateway, the executor and the RCA service. A disposable gateway answered 30 measured loopback requests per mode after five warmups. Median / p95 latency was 0.325 / 0.483 ms with monitoring disabled and 0.283 / 0.411 ms with the CLI reader attached. The reader received all 105 traffic records with zero gaps, and graceful shutdown removed the socket. Keep monitoring opt-in and bound the queue so that serving does not wait on the reader.
+
+## 2026-12-11 · Fuzzer crawl frontier
+
+- Reuse the frontier search and restore paths from fixture checkpoints. The 20-case Python suite ran in 0.95 seconds. A disposable browser fixture stopped after one action and resumed in a new browser session, finishing with four visited states, three attempted actions, zero pending, zero blocked, and zero model calls. The browser requested the second root branch before replaying the first branch to visit its child.
+
+## 2026-12-11 · Crawl fingerprints and path validation
+
+- Ignore browser tap indicators, generated UUIDs, timestamps, screen coordinates, and raw markup in the crawl fingerprint. Retain the original path observations as evidence. A disposable browser replay reached the deepest checkpoint in two actions. A second fixture build changed the first branch and invalidated its incoming edge and dependent action. The sibling branch reverified against the archived graph.
+- Automatic tap discovery can use fixture-owned test-ID prefixes. A one-branch fixture exercised discovery and omitted the neighboring control outside the declared prefixes.
+- Reuse the visible Back control for browser and iOS and the system Back action for Android. The populated onboarding fixture reached its workspace list and replayed the four-action path without model calls.
+- Prefer a unique stable label when a discovered control carries a volatile ID. A browser fixture changed its UUID on every request and replayed the same one-action path from a reset checkpoint.

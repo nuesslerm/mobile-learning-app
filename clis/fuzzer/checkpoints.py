@@ -39,7 +39,7 @@ def stable_key(value):
     return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def capture_route(actions):
+def capture_route(actions, *, max_steps=MAX_STEPS):
     route = []
     for action in actions:
         if not isinstance(action, dict) or action.get("stillLoading"):
@@ -52,12 +52,12 @@ def capture_route(actions):
         if route and route[-1]["nextScreen"] != step["screen"]:
             return []
         route.append(step)
-    return route[:MAX_STEPS]
+    return route[:max_steps]
 
 
-def restore_route(route, read, tap, escape, *, wait_seconds=5):
+def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STEPS):
     """Resolve each recorded control by name against the current screen."""
-    if not route or len(route) > MAX_STEPS or capture_route(route) != route:
+    if not route or len(route) > max_steps or capture_route(route, max_steps=max_steps) != route:
         raise CheckpointError("Invalid checkpoint route")
 
     def expected(state):

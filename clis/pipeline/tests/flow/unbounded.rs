@@ -67,6 +67,7 @@ fn a_recorded_site_passes_and_a_new_one_fails() {
     let dir = repo();
     put(dir.path(), ".github/workflows/ci.yml", "      - run: curl -fsS https://a.test\n");
     assert_eq!(run(dir.path(), &["--write-known"]).exit_code, 0);
+    assert!(dir.path().join(KNOWN).is_file());
     git(dir.path(), &["add", "-A"]);
     git(dir.path(), &["commit", "-qm", "base"]);
     assert_eq!(run(dir.path(), &[]).exit_code, 0);

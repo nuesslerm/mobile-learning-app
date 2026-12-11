@@ -133,6 +133,32 @@ class HarnessDriver:
         self.tap("text", selector)
         return "selector"
 
+    def gesture(self, action, observation):
+        verb = action["verb"]
+        if verb == "back":
+            if self.platform == "android":
+                self._run("back")
+            else:
+                self.tap("text", literal_selector("Back"))
+        elif verb == "dismiss":
+            if self.platform == "ios":
+                self.dismiss_sheet(observation)
+            elif self.platform == "browser":
+                self._run("press-key", "Escape")
+            else:
+                self._run("back")
+        elif verb == "scroll":
+            point = lambda pair: f"{pair[0]},{pair[1]}"
+            self._run("swipe", point(action["from"]), point(action["to"]), "--duration", "300")
+        else:
+            raise DriverError("gesture", f"Unsupported gesture {verb!r}")
+
+    def screenshot(self, path):
+        return self._run("take-screenshot", str(path))
+
+    def enter_text(self, text):
+        return self._run("input-text", text)
+
     def open(self, url):
         self._run("open-link", url)
 
