@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { act, waitFor } from '@testing-library/react';
+import { pace } from '@lib/waits';
 import { describe, expect, it } from 'vitest';
 
 import type { FlowApp } from './flowApp';
@@ -40,7 +41,7 @@ const routeName = (file: string, root: string): string =>
     .filter((segment) => !/^\(.*\)$/.test(segment))
     .join('/');
 const isScreen = (file: string): boolean => !/(^|\/)(_layout|\+[^/]+)\.tsx$/.test(file);
-const idle = (ms = 300) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+const idle = (ms = 300) => act(() => pace('the route to settle', ms));
 
 /**
  * Every route file this owner holds needs a budget (a new one fails until it is listed), and each budgeted route must mount in

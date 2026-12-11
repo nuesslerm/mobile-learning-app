@@ -135,15 +135,7 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/libraries/flow-test-harness/src/adapters/routeBudgets.tsx|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/libraries/flow-test-harness/src/adapters/vitest/frames.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/libraries/flow-test-harness/src/adapters/vitest/goldens.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
@@ -156,10 +148,6 @@
     },
     {
       "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/support/nodePageHost.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/leetcode/data/voiceEditTransport.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

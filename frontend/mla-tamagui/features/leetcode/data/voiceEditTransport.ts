@@ -1,6 +1,7 @@
 import { startHttpClientSpan, tracedFetch } from '@lib/tracing';
 import { appConfig } from '@lib/app-config';
 import { Logger } from '@lib/logging';
+import { pace } from '@lib/waits';
 import {
   allowedTraceparentOrigins,
   withTraceparent,
@@ -291,7 +292,7 @@ export async function sendEditStats(row: ClientEditStat): Promise<void> {
         });
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await pace('the next voice-edit attempt', 1_000);
     }
   }
 }
