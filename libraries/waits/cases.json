@@ -1,8 +1,180 @@
 [
-  { "name": "until returns once the probe holds, after as many probes as it took", "op": "until", "what": "the marker to exist", "withinMs": 5000, "everyMs": 5, "script": [1, 1, 0], "expect": { "ok": true, "calls": 3 } },
-  { "name": "until probes once even when its deadline is zero", "op": "until", "what": "the marker to exist", "withinMs": 0, "everyMs": 5, "script": [0], "expect": { "ok": true, "calls": 1 } },
-  { "name": "until names what never happened and how long it waited", "op": "until", "what": "the port to open", "withinMs": 100, "everyMs": 10, "script": [1], "expect": { "ok": false, "message": "the port to open did not happen within 100 ms" } },
-  { "name": "retry returns on the first success without pausing again", "op": "retry", "what": "the listing", "attempts": 3, "firstMs": 1, "longestMs": 4, "script": [0], "expect": { "ok": true, "calls": 1 } },
-  { "name": "retry keeps going until an attempt succeeds", "op": "retry", "what": "the download", "attempts": 3, "firstMs": 1, "longestMs": 4, "script": [7, 0], "expect": { "ok": true, "calls": 2 } },
-  { "name": "retry spends its attempts and names the last failure", "op": "retry", "what": "the download", "attempts": 2, "firstMs": 1, "longestMs": 4, "script": [7, 9], "expect": { "ok": false, "calls": 2, "last": 9, "message": "the download failed 2 times, last: 9" } }
+  {
+    "name": "until returns once the probe holds, after as many probes as it took",
+    "op": "until",
+    "what": "the marker to exist",
+    "withinMs": 5000,
+    "everyMs": 5,
+    "script": [
+      1,
+      1,
+      0
+    ],
+    "expect": {
+      "ok": true,
+      "calls": 3
+    }
+  },
+  {
+    "name": "until probes once even when its deadline is zero",
+    "op": "until",
+    "what": "the marker to exist",
+    "withinMs": 0,
+    "everyMs": 5,
+    "script": [
+      0
+    ],
+    "expect": {
+      "ok": true,
+      "calls": 1
+    }
+  },
+  {
+    "name": "until names what never happened and how long it waited",
+    "op": "until",
+    "what": "the port to open",
+    "withinMs": 100,
+    "everyMs": 10,
+    "script": [
+      1
+    ],
+    "expect": {
+      "ok": false,
+      "message": "the port to open did not happen within 100 ms"
+    }
+  },
+  {
+    "name": "retry returns on the first success without pausing again",
+    "op": "retry",
+    "what": "the listing",
+    "attempts": 3,
+    "firstMs": 1,
+    "longestMs": 4,
+    "script": [
+      0
+    ],
+    "expect": {
+      "ok": true,
+      "calls": 1
+    }
+  },
+  {
+    "name": "retry keeps going until an attempt succeeds",
+    "op": "retry",
+    "what": "the download",
+    "attempts": 3,
+    "firstMs": 1,
+    "longestMs": 4,
+    "script": [
+      7,
+      0
+    ],
+    "expect": {
+      "ok": true,
+      "calls": 2
+    }
+  },
+  {
+    "name": "retry spends its attempts and names the last failure",
+    "op": "retry",
+    "what": "the download",
+    "attempts": 2,
+    "firstMs": 1,
+    "longestMs": 4,
+    "script": [
+      7,
+      9
+    ],
+    "expect": {
+      "ok": false,
+      "calls": 2,
+      "last": 9,
+      "message": "the download failed 2 times, last: 9"
+    }
+  },
+  {
+    "name": "duration '500ms' is 500 ms",
+    "op": "duration",
+    "text": "500ms",
+    "expect": {
+      "ok": true,
+      "ms": 500
+    }
+  },
+  {
+    "name": "duration '30s' is 30000 ms",
+    "op": "duration",
+    "text": "30s",
+    "expect": {
+      "ok": true,
+      "ms": 30000
+    }
+  },
+  {
+    "name": "duration '2m' is 120000 ms",
+    "op": "duration",
+    "text": "2m",
+    "expect": {
+      "ok": true,
+      "ms": 120000
+    }
+  },
+  {
+    "name": "duration '1h' is 3600000 ms",
+    "op": "duration",
+    "text": "1h",
+    "expect": {
+      "ok": true,
+      "ms": 3600000
+    }
+  },
+  {
+    "name": "duration '45' is 45000 ms",
+    "op": "duration",
+    "text": "45",
+    "expect": {
+      "ok": true,
+      "ms": 45000
+    }
+  },
+  {
+    "name": "duration '' is refused",
+    "op": "duration",
+    "text": "",
+    "expect": {
+      "ok": false
+    }
+  },
+  {
+    "name": "duration 'abc' is refused",
+    "op": "duration",
+    "text": "abc",
+    "expect": {
+      "ok": false
+    }
+  },
+  {
+    "name": "duration '5x' is refused",
+    "op": "duration",
+    "text": "5x",
+    "expect": {
+      "ok": false
+    }
+  },
+  {
+    "name": "duration '-1s' is refused",
+    "op": "duration",
+    "text": "-1s",
+    "expect": {
+      "ok": false
+    }
+  },
+  {
+    "name": "duration '1.5s' is refused",
+    "op": "duration",
+    "text": "1.5s",
+    "expect": {
+      "ok": false
+    }
+  }
 ]

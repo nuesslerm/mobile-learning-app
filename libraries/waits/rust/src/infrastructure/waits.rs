@@ -48,6 +48,19 @@ pub fn pace(what: &str, duration: Duration) {
     std::thread::sleep(duration);
 }
 
+/// `500ms`, `30s`, `2m`, `1h` or a bare number of seconds; anything else is `None`.
+pub fn parse_duration(text: &str) -> Option<Duration> {
+    let (number, unit) = text.find(|c: char| !c.is_ascii_digit()).map_or((text, "s"), |at| text.split_at(at));
+    let n: u64 = number.parse().ok()?;
+    match unit {
+        "ms" => Some(Duration::from_millis(n)),
+        "s" => Some(Duration::from_secs(n)),
+        "m" => Some(Duration::from_secs(n * 60)),
+        "h" => Some(Duration::from_secs(n * 3600)),
+        _ => None,
+    }
+}
+
 /// How a retried operation spaces its attempts: the pause doubles from `first` up to `longest`, for at most `attempts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Backoff {

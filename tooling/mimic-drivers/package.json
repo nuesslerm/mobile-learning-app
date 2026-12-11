@@ -12,6 +12,7 @@
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings"
   },
   "dependencies": {
+    "@lib/waits": "workspace:*",
     "@noble/hashes": "1.8.0",
     "esbuild": "0.27.7",
     "tweetnacl": "1.0.3",

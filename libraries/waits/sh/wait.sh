@@ -5,12 +5,15 @@
 # <d> is 500ms, 30s or 2m. A miss names what never happened; the command's own output passes through.
 # The sleeps in here are the only ones `wf check --waits` allows: a probe is a process, so it runs at most once per --every.
 
+# <d> as milliseconds on stdout; exit 1 for anything but 500ms, 30s, 2m, 1h or a bare number of seconds
 waits_ms() {
   case "$1" in
+    '' | *[!0-9a-z]* | [a-z]*) return 1 ;;
     *ms) printf '%s' "${1%ms}" ;;
     *m) printf '%s' $((${1%m} * 60000)) ;;
+    *h) printf '%s' $((${1%h} * 3600000)) ;;
     *s) printf '%s' $((${1%s} * 1000)) ;;
-    *[!0-9]* | '') return 1 ;;
+    *[!0-9]*) return 1 ;;
     *) printf '%s' $(($1 * 1000)) ;;
   esac
 }

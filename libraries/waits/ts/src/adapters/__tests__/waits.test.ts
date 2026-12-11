@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Exhausted, Missed, pace, retry, waitUntil } from '../waits';
+import { Exhausted, Missed, pace, retry, waitUntil, withinDeadline } from '../../index';
 
 const POLICY = { firstMs: 1, longestMs: 4, attempts: 3 };
 
@@ -33,5 +33,13 @@ describe('waits', () => {
     const started = Date.now();
     await pace('a touch is held', 30);
     expect(Date.now() - started).toBeGreaterThanOrEqual(29);
+  });
+
+  it('Given a promise that settles in time and one that never does, when raced with a deadline, then the first resolves and the second rejects naming what never happened', async () => {
+    const settled = await withinDeadline('the sends to settle', 1000, Promise.resolve('done'));
+    const missed = await withinDeadline('the sends to settle', 20, new Promise<string>(() => undefined)).catch((error: unknown) => error);
+    expect(settled).toBe('done');
+    expect(missed).toBeInstanceOf(Missed);
+    expect((missed as Missed).message).toBe('the sends to settle did not happen within 20 ms');
   });
 });

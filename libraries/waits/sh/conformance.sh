@@ -24,6 +24,13 @@ for ((i = 0; i < total; i++)); do
   case_json=$(jq -c ".[$i]" "$cases")
   field() { jq -r "$1" <<< "$case_json"; }
   name=$(field .name)
+  if [ "$(field .op)" = duration ]; then
+    got=$(waits_ms "$(field .text)" 2> /dev/null); code=$?
+    ok=false; [ "$code" -eq 0 ] && [ -n "$got" ] && ok=true
+    want_ms=$(field '.expect.ms // empty')
+    if [ "$ok" = "$(field .expect.ok)" ] && { [ -z "$want_ms" ] || [ "$got" = "$want_ms" ]; }; then echo "ok   $name"; else echo "FAIL $name: got ok=$ok ms=$got"; failed=1; fi
+    continue
+  fi
   echo 0 > "$work/calls"
   field '.script[]' > "$work/script"
   what=$(field .what)

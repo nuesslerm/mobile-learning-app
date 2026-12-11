@@ -53,9 +53,6 @@ flow                         The flow harness: vitest over the app's *.flow.test
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
 fuzzer                       Observe and exercise a fixture using its platform harness
   probe                      Read the hierarchy before and after an optional tap
-wait                         Wait for an event from a shell script: until (a probe), retry (an operation with a backoff)
-  until                      Run a probe command until it exits 0, within a named deadline
-  retry                      Run an operation until it exits 0, with a named backoff
 log                          Emit structured log lines to BetterStack (`wf log emit`, also shipped as the sta
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
 agent-config                 The .agents/ contract rendered into every tool's config
@@ -7517,8 +7514,8 @@ Usage: `wf secret registry sync [options]`
 ```text
 Usage: wf secret registry sync [options]
 
-Rebuild wf after editing registry.json (the registry is compiled into it), then
-re-run the same drift check the pre-commit hook runs
+Rewrite service-kit's derived copy of registry.json, rebuild wf (the registry is
+compiled into it), then re-run the same drift check the pre-commit hook runs
 
 Options:
   -h, --help  display help for command

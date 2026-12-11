@@ -510,10 +510,28 @@ fn cmd_doctor(p: Parsed) -> Result<i32, String> {
     )
 }
 
-/// The registry is compiled into wf, so after editing `registry.json` this rebuilds the binary, then runs the drift check the
-/// pre-commit hook runs, with the rebuilt binary.
+/// service-kit is a published crate that holds only its own files, so it embeds the variable names of the registry, nothing else:
+/// derived here from `registry.json`, never edited by hand (its flow test fails when the two differ).
+fn write_service_kit_copy(root: &std::path::Path) -> Result<(), String> {
+    let source: serde_json::Value = serde_json::from_str(include_str!("../../data/registry.json")).map_err(|e| format!("registry.json: {e}"))?;
+    let names: serde_json::Map<String, serde_json::Value> = source
+        .as_object()
+        .ok_or("registry.json: expected an object")?
+        .iter()
+        .map(|(key, entry)| (key.clone(), serde_json::json!({ "envVar": entry["envVar"] })))
+        .collect();
+    let text = serde_json::to_string_pretty(&names).map_err(|e| e.to_string())? + "\n";
+    std::fs::write(root.join("backend/service-kit/data/registry.json"), text).map_err(|e| format!("backend/service-kit/data/registry.json: {e}"))
+}
+
+/// The registry is compiled into wf, so after editing `registry.json` this rewrites service-kit's derived copy, rebuilds the
+/// binary, then runs the drift check the pre-commit hook runs, with the rebuilt binary.
 fn registry_sync() -> i32 {
     let root = wf_kit::root::repo_root();
+    if let Err(e) = write_service_kit_copy(&root) {
+        err(&format!("{e}\n"));
+        return 1;
+    }
     match std::process::Command::new("cargo").args(["build", "--release", "-p", "wf", "--manifest-path"]).arg(root.join("clis/Cargo.toml")).status() {
         Ok(status) if status.success() => {}
         Ok(status) => return status.code().unwrap_or(1),

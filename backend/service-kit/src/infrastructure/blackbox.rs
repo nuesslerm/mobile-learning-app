@@ -3,7 +3,7 @@
 //! dependency is whatever the test points it at: a fake server, a file in the temp dir, nothing. The process dies with the test.
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const READY_WITHIN: Duration = Duration::from_secs(20);
 
@@ -32,17 +32,15 @@ impl Running {
         }
         let child = command.stdout(Stdio::from(std::fs::File::create(&out).expect("no log file"))).stderr(Stdio::from(std::fs::File::create(&err).expect("no log file"))).spawn().unwrap_or_else(|e| panic!("cannot start {binary}: {e}"));
         let mut running = Running { child, dir, base: format!("http://127.0.0.1:{port}"), client: reqwest::Client::new() };
-        let started = Instant::now();
-        loop {
+        let ready = waits::wait_until_async(&format!("{binary} answering {ready_path}"), READY_WITHIN, async || {
             if let Some(status) = running.child.try_wait().expect("cannot poll the service") {
                 panic!("{binary} exited ({status}) before {ready_path} answered:\n{}", running.logs());
             }
-            if running.client.get(format!("{}{ready_path}", running.base)).send().await.is_ok() {
-                return running;
-            }
-            assert!(started.elapsed() < READY_WITHIN, "{binary} did not answer {ready_path} within {}s:\n{}", READY_WITHIN.as_secs(), running.logs());
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
+            running.client.get(format!("{}{ready_path}", running.base)).send().await.is_ok().then_some(())
+        })
+        .await;
+        assert!(ready.is_ok(), "{binary} did not answer {ready_path} within {}s:\n{}", READY_WITHIN.as_secs(), running.logs());
+        running
     }
 
     /// The service's temp dir: what a test writes there is what the service reads as its files.

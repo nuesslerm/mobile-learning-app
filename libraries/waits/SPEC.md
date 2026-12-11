@@ -9,11 +9,14 @@ Issue 128 has the history; `docs/solutions/architecture/spec-plus-one-implementa
 | TypeScript | `ts/` (`@lib/waits`) | `"@lib/waits": "workspace:*"` |
 | shell | `sh/wait.sh` | `source libraries/waits/sh/wait.sh` |
 
-## The three operations
+## The operations
 
 - **until** (`wait_until`, `waitUntil`, `waits_until`): run a probe until it reports the event, or miss at the deadline. The probe runs once before any deadline is checked, so a zero deadline still probes. A miss says `<what> did not happen within <deadline in ms> ms`.
 - **retry** (`retry`, `retry`, `waits_retry`): run an operation until it succeeds, at most `attempts` times (at least one), pausing `first`, doubling up to `longest`. When the attempts are spent the failure says `<what> failed <n> times, last: <last>` and keeps the last failure (the shell returns the last exit code).
 - **pace** (`pace`, `pace`): let a duration pass because the duration is the behaviour itself (input timing, a frame rate, a simulated latency). Never a stand-in for an event. Rust and TypeScript only; shell has no use for it.
+- **within a deadline** (TypeScript `withinDeadline`, Rust `tokio::time::timeout`, shell `timeout`): race a promise against a named deadline; a miss is `Missed`, and the timer never outlives the promise. A language idiom, not a conformance case.
+
+- **duration** (`parse_duration`, `parseDuration`, `waits_ms`): the text `500ms`, `30s`, `2m`, `1h` or a bare number of seconds, as milliseconds; anything else (empty, a negative or fractional number, an unknown unit) is refused. Every tool that takes a duration on its command line uses it, so no tool carries its own parser.
 
 Polling is the library's business: Rust and TypeScript poll from 1 ms up to 50 ms; the shell runs its probe, a process, at most once per `--every` (default 1 s).
 Every wait names what it waits for. These libraries hold the only timers `wf check --waits` lets stand in for an event.

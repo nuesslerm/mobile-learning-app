@@ -83,7 +83,7 @@ impl Scratch {
             Command::new("/bin/bash")
         };
         cmd.arg("-e").arg(&file);
-        cmd.env_clear().env("PATH", path).env("RUNNER_TEMP", self.path("temp")).env("HOME", &self.root).envs(env.iter().copied());
+        cmd.env_clear().env("PATH", path).env("RUNNER_TEMP", self.path("temp")).env("HOME", &self.root).env("GITHUB_WORKSPACE", concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).envs(env.iter().copied());
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0);
         let mut child = cmd.spawn().expect("bash runs");
         let pgid = child.id();

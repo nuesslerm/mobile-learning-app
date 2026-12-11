@@ -4,6 +4,7 @@
 // stream and the end of the connection are unsolicited `{event}` lines in arrival order. Every decision (windows, ordering, masking, step
 // shapes) is the Rust interpreter's; this process only reports what crossed the client.
 import { createInterface } from 'node:readline'
+import { waitUntil } from '@lib/waits'
 import type { Json } from '../../core/protocol.ts'
 import { toolchainLockHash } from '../lock.ts'
 import { readPin } from '../orca-lib/pin.ts'
@@ -73,7 +74,7 @@ export function sidecar(deps: Deps) {
   let counter = 0
   let wantHandshake = false
   let wantClose = false
-  let closed: (() => void) | undefined
+  let closeSeen = false
   const target = async () => {
     held ??= shared<Target>((use) => deps.launch().then((launch) => launch(use)))
     return (await held.get()).server
@@ -110,7 +111,7 @@ export function sidecar(deps: Deps) {
           closeTap = wantClose
             ? (code, reason) => {
                 deps.emit({ event: 'close', code, reason })
-                closed?.()
+                closeSeen = true
               }
             : undefined
           client = new DirectRpcClient(host.endpoint, token, message.input?.server_public_key_b64 ?? host.serverPublicKeyB64, {})
@@ -140,10 +141,10 @@ export function sidecar(deps: Deps) {
         }
         case 'close': {
           // the close event of the socket arrives a moment after the client closes it: it is emitted before this reply
-          const wait = wantClose && client ? new Promise<void>((resolve) => { closed = resolve; setTimeout(resolve, 1000) }) : Promise.resolve()
+          closeSeen = false
+          const wait = wantClose && client ? waitUntil('the socket to report its close', { deadlineMs: 1000 }, () => (closeSeen ? true : undefined)).catch(() => undefined) : Promise.resolve()
           drop()
           await wait
-          closed = undefined
           return { state: 'disconnected' }
         }
         case 'quit':

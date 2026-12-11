@@ -159,7 +159,7 @@ fn the_real_rules_catch_planted_violations_in_the_packages_the_types_name_and_pa
     let entries: Vec<Value> = manifest["generated"].as_array().unwrap().iter().filter(|e| e["region"] == "ast-grep-files").cloned().collect();
     let dir = repo_with(&entries);
     let root = dir.path();
-    for sub in ["backend/arch-rules", "backend/arch-utils", "clis/arch-rules", "clis/arch-utils"] {
+    for sub in ["backend/arch-rules", "backend/arch-utils", "clis/arch-rules"] {
         copy_dir(&Path::new(REPO).join(sub), &root.join(sub));
     }
     for config in ["backend/sgconfig.yml", "clis/sgconfig.yml"] {

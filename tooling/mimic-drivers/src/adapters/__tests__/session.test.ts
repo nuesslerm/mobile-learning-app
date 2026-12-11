@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
+import { pace } from '@lib/waits'
 import type { Driver } from '../../core/protocol.ts'
 import { serve } from '../serve.ts'
 import { shared } from '../../core/session.ts'
@@ -73,7 +74,7 @@ function sleeper(events: string[]): Driver {
     name: 'sleeper',
     version: '1',
     protocol: 'mimic-driver/1',
-    ops: { nap: async (input: { ms: number }) => (await new Promise((r) => setTimeout(r, input.ms)), { steps: [{ dir: 'ret', kind: 'json', payload: input.ms }] }) },
+    ops: { nap: async (input: { ms: number }) => (await pace('a driver op that takes as long as its input says', input.ms), { steps: [{ dir: 'ret', kind: 'json', payload: input.ms }] }) },
     reset: async () => void events.push('reset'),
     close: async () => void events.push('close'),
   }

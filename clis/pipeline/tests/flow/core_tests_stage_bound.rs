@@ -133,6 +133,8 @@ fn a_job_that_runs_out_of_memory_has_its_largest_process_killed_and_named_in_the
     let guard = s.path("checkout/.github/actions/hosted-setup");
     std::fs::create_dir_all(&guard).unwrap();
     std::fs::write(guard.join("memguard.sh"), read(".github/actions/hosted-setup/memguard.sh")).unwrap();
+    std::fs::create_dir_all(s.path("checkout/libraries/waits/sh")).unwrap();
+    std::fs::write(s.path("checkout/libraries/waits/sh/wait.sh"), read("libraries/waits/sh/wait.sh")).unwrap();
     let hog = s.path("checkout/hog-of-the-job.py");
     std::fs::write(&hog, "import time\nx = bytearray(200_000_000)\ntime.sleep(600)\n").unwrap();
     let flow = format!("python3 {} & echo $! > {}; exec sleep 600", hog.display(), s.path("hog.pid").display());

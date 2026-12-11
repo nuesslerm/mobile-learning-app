@@ -1,7 +1,7 @@
 //! For each service's deployment verification test: one request carrying a fresh W3C trace id, then BetterStack's backend logs table is
 //! polled until the service's `http.request` line in that trace arrives, which must carry what the telemetry crate infers.
 use serde_json::Value;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const WAIT: Duration = Duration::from_secs(180);
 
@@ -33,8 +33,9 @@ pub async fn logged_request(url: &str) -> Value {
     let sql = format!(
         "SELECT raw FROM remote({table}) WHERE dt > now() - INTERVAL 30 MINUTE AND JSONExtractString(raw, 'message') = 'http.request' AND JSONExtractString(raw, 'span', 'trace_id') = '{trace}' LIMIT 1 FORMAT JSONEachRow"
     );
-    let started = Instant::now();
-    loop {
+    // BetterStack is a remote query: one look every 5 s, not at the helper's polling pace
+    let policy = waits::Backoff { first: Duration::from_secs(5), longest: Duration::from_secs(5), attempts: (WAIT.as_secs() / 5) as u32 };
+    let found = waits::retry_async(&format!("an http.request line in trace {trace} from {url} at BetterStack"), policy, async || {
         let response = client
             .post(format!("https://{host}/"))
             .basic_auth(&user, Some(&password))
@@ -47,15 +48,14 @@ pub async fn logged_request(url: &str) -> Value {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
         assert!(status.is_success(), "BetterStack query answered {status}: {body}");
-        if let Some(row) = body.lines().next().and_then(|l| serde_json::from_str::<Value>(l).ok()) {
-            return match &row["raw"] {
-                Value::String(raw) => serde_json::from_str(raw).unwrap_or_else(|e| panic!("raw is not JSON ({e}): {raw}")),
-                other => other.clone(),
-            };
-        }
-        assert!(started.elapsed() < WAIT, "no http.request line in trace {trace} from {url} reached BetterStack within {}s", WAIT.as_secs());
-        tokio::time::sleep(Duration::from_secs(5)).await;
-    }
+        let row = body.lines().next().and_then(|l| serde_json::from_str::<Value>(l).ok()).ok_or_else(|| String::from("no row yet"))?;
+        Ok::<Value, String>(match &row["raw"] {
+            Value::String(raw) => serde_json::from_str(raw).unwrap_or_else(|e| panic!("raw is not JSON ({e}): {raw}")),
+            other => other.clone(),
+        })
+    })
+    .await;
+    found.unwrap_or_else(|missed| panic!("no http.request line in trace {trace} from {url} reached BetterStack within {}s ({missed})", WAIT.as_secs()))
 }
 
 /// The commit `service` should run, from `WF_EXPECTED_REVISIONS` (a JSON object by service name, which `wf test run --stage

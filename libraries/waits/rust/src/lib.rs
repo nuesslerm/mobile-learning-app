@@ -6,6 +6,6 @@
 
 mod infrastructure;
 
-pub use infrastructure::waits::{pace, retry, wait_until, Backoff, Exhausted, Missed};
+pub use infrastructure::waits::{pace, parse_duration, retry, wait_until, Backoff, Exhausted, Missed};
 #[cfg(feature = "tokio")]
 pub use infrastructure::waits::{pace_async, poll_until_async, retry_async, wait_until_async};

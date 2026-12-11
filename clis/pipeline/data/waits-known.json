@@ -3,18 +3,6 @@
   "note": "Arbitrary waits that exist today (`wf check --waits`, issue 128). The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. A key is file|kind#ordinal, so a file may lose sites but never gain one. `wf check --waits --write-known` rewrites it from the current findings.",
   "known": [
     {
-      "key": "backend/service-kit/src/infrastructure/blackbox.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/service-kit/src/infrastructure/e2e.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/service-kit/src/infrastructure/rate_limit.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-renderer.mjs|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
@@ -67,10 +55,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/libraries/logging/src/core/primitives/bufferedSink.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/support/nodePageHost.ts|test-timer#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
@@ -80,18 +64,6 @@
     },
     {
       "key": "frontend/mla-tamagui/tests/flow/support/rpcPage.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "tooling/mimic-drivers/src/adapters/__tests__/session.test.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "tooling/mimic-drivers/src/adapters/crawl/runtime.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "tooling/mimic-drivers/src/adapters/orca/sidecar.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     }
   ]

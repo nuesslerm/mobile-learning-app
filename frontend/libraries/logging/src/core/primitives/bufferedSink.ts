@@ -12,6 +12,8 @@
 // The buffer is purely JS — no platform deps. Safe to use on web, native,
 // and Node hosts.
 
+import { withinDeadline } from '@lib/waits';
+
 /** Set of drain callbacks for every sink that opted into crash-path
  *  draining (`register: true` at construction). Drained on demand by
  *  `flushAllBufferedSinks()` from the global error handler before the JS
@@ -42,13 +44,7 @@ export function drainAllBufferedSinks(timeoutMs?: number): Promise<void> {
   if (sends.length === 0) return Promise.resolve();
   const settled = Promise.allSettled(sends).then(() => undefined);
   if (timeoutMs === undefined) return settled;
-  return new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, timeoutMs);
-    void settled.then(() => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
+  return withinDeadline('the buffered sends to settle', timeoutMs, settled).catch(() => undefined);
 }
 
 export type BufferedSink<T> = {

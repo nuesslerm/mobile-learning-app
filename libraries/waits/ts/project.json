@@ -23,12 +23,12 @@
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
-        "{projectRoot}/src/adapters/**/*",
+        "{projectRoot}/src/**/*",
         "sharedGlobals",
         "archRules"
       ],
       "options": {
-        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/adapters",
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src",
         "cwd": "libraries/waits/ts"
       }
     },
@@ -36,12 +36,12 @@
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
-        "{projectRoot}/src/adapters/**/*",
+        "{projectRoot}/src/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
-        "command": "vitest run --passWithNoTests src/adapters/",
+        "command": "vitest run --passWithNoTests src/",
         "cwd": "libraries/waits/ts"
       }
     }

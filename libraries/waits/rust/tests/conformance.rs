@@ -2,7 +2,7 @@
 use std::time::Duration;
 
 use serde_json::Value;
-use waits::{retry, wait_until, Backoff};
+use waits::{parse_duration, retry, wait_until, Backoff};
 
 fn cases() -> Vec<Value> {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../cases.json")).expect("cases.json");
@@ -14,6 +14,15 @@ fn given_the_shared_cases_when_run_then_each_outcome_is_the_one_the_spec_names()
     for case in cases() {
         // Given a scripted probe or operation, the last entry repeating
         let name = case["name"].as_str().unwrap();
+        if case["op"] == "duration" {
+            let parsed = parse_duration(case["text"].as_str().unwrap());
+            let expect = &case["expect"];
+            assert_eq!(parsed.is_some(), expect["ok"].as_bool().unwrap(), "{name}");
+            if let Some(ms) = expect["ms"].as_u64() {
+                assert_eq!(parsed.unwrap().as_millis() as u64, ms, "{name}");
+            }
+            continue;
+        }
         let what = case["what"].as_str().unwrap();
         let script: Vec<i64> = case["script"].as_array().unwrap().iter().map(|v| v.as_i64().unwrap()).collect();
         let mut calls = 0usize;

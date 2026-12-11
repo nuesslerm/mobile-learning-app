@@ -3,18 +3,19 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { retry, waitUntil } from '../waits';
+import { parseDuration, retry, waitUntil } from '../../index';
 
 type Case = {
   name: string;
-  op: 'until' | 'retry';
+  op: 'until' | 'retry' | 'duration';
+  text?: string;
   what: string;
   withinMs?: number;
   attempts?: number;
   firstMs?: number;
   longestMs?: number;
   script: number[];
-  expect: { ok: boolean; calls?: number; last?: number; message?: string };
+  expect: { ok: boolean; calls?: number; last?: number; message?: string; ms?: number };
 };
 
 const cases: Case[] = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../cases.json', import.meta.url)), 'utf8'));
@@ -22,6 +23,12 @@ const cases: Case[] = JSON.parse(readFileSync(fileURLToPath(new URL('../../../..
 describe('waits conformance (libraries/waits/cases.json)', () => {
   for (const c of cases) {
     it(`Given the shared case "${c.name}", when run, then the outcome is the one the spec names`, async () => {
+      if (c.op === 'duration') {
+        const ms = parseDuration(c.text ?? '');
+        expect(ms !== undefined).toBe(c.expect.ok);
+        if (c.expect.ms !== undefined) expect(ms).toBe(c.expect.ms);
+        return;
+      }
       let calls = 0;
       const next = () => c.script[Math.min(calls++, c.script.length - 1)];
       const outcome =
