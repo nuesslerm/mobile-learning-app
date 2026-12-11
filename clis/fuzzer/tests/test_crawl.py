@@ -179,6 +179,30 @@ class CrawlTest(unittest.TestCase):
                 self.assertTrue((store.directory / entry["screenshot"]).is_file())
                 self.assertTrue((store.directory / "observations" / (entry["observation"] + ".json")).is_file())
 
+    def test_given_a_changed_reset_when_crawled_then_pending_actions_and_both_screens_are_saved(self):
+        import json
+
+        class ChangingReset(Fixture):
+            def open(self, url):
+                self.current = "a" if hasattr(self, "current") else "start"
+
+            def screenshot(self, path):
+                path.write_bytes(b"fixture screenshot")
+
+        fixture = {"id": "test", "reset": "http://localhost/", "screenshots": True,
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": name} for name in ("a", "b")]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = ChangingReset()
+            report = crawl.run(driver, store, fixture, platform="browser", build="a", budget=10)
+            graph = json.loads(Path(report["graph"]).read_text())
+            self.assertEqual(driver.actions, [])
+            self.assertEqual(report["coverage"], {"states": 2, "attempted": 0, "pending": 2, "blocked": 0})
+            drift = report["stopReason"]
+            self.assertEqual(drift["kind"], "fixture-reset-drift")
+            for fingerprint in (drift["expected"], drift["observed"]):
+                self.assertTrue((store.directory / graph["screenEvidence"][fingerprint]["screenshot"]).is_file())
+
     def test_given_platform_back_capabilities_when_crawling_then_each_uses_a_supported_action(self):
         from fuzzer.driver import HarnessDriver
 

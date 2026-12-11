@@ -68,3 +68,5 @@ PYTHONPATH=clis python3 -m fuzzer.tests.fixtures.mobile_app \
 Use the same build, store, seed, color scheme and port to continue the pending frontier. The fixture resets browser storage before each restored path. The graph records outgoing actions, blocked attempts, observation hashes and screenshot paths. The recording includes both the crawl and a replay to a deepest reached checkpoint.
 
 The browser sweep uses local fixture data. Physical camera capture, seeded signed-in accounts and workers, rich editor gestures and synthetic text beyond declared fixture inputs need their own fixtures or actions. A stopped branch, page with no new actions, or positive budget remainder does not establish app-wide exhaustion.
+
+Use the editor and handwriting seeds to start inside those deeper parts of the app. The editor fixture settles the initial keyboard state through the visible Done control. A reset that gives a different root fingerprint stops further root actions, preserves both observations and screenshots, and leaves the untried controls pending. The initial editor probe exposed this mismatch when the keyboard state differed between cold launch and reset.

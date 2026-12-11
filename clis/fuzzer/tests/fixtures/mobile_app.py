@@ -17,7 +17,8 @@ from fuzzer.paths import PathStore
 from fuzzer.tests.fixtures.onboarding import Onboarding
 
 SEEDS = {"library": "", "tamil": "tamil", "settings": "settings",
-         "coding-agent": "coding-agent", "dashboards": "dashboards"}
+         "coding-agent": "coding-agent", "dashboards": "dashboards",
+         "editor": "leetcode/two-sum", "handwriting": "tamil/alphabet"}
 EXCLUDE = ["Delete account", "Delete", "Discard", "Sign out", "Log out", "Remove",
            "Run (remote)", "Submit to LeetCode", "Sign in with GitHub", "Sign in with Google",
            "GitHub", "Terms of service", "Privacy policy", "Open in browser", "Open the agent. Agent idle"]
@@ -102,6 +103,10 @@ class AppFixture(Onboarding):
 class FixtureBrowser(HarnessDriver):
     def open(self, url):
         super().open(f"{url}?reset={monotonic_ns()}")
+        if url.endswith("/fixture/reset/editor"):
+            self.assert_visible("id", "^EditorSettingsButton$")
+            if self.element("id", "^EditorAction-Done$"):
+                self.tap("id", "^EditorAction-Done$")
 
     def observe_for_path(self):
         observation = super().observe_for_path()
@@ -131,10 +136,11 @@ def run(args, base):
         driver._run("start-recording", str(store.directory / f"crawl-{start}.mp4"))
         try:
             report.update(crawl.run(driver, store, fixture, **options))
-            graph = json.loads(Path(report["graph"]).read_text())
-            destination, _, _ = max(coverage.walks(graph["screens"], graph["start"], {}), key=lambda row: len(row[1]))
-            report["replay"] = crawl.run(driver, store, fixture, destination=destination, **options)
-            report["verdict"] = "fail" if report["coverage"]["blocked"] else "pass"
+            if not report.get("stopReason"):
+                graph = json.loads(Path(report["graph"]).read_text())
+                destination, _, _ = max(coverage.walks(graph["screens"], graph["start"], {}), key=lambda row: len(row[1]))
+                report["replay"] = crawl.run(driver, store, fixture, destination=destination, **options)
+            report["verdict"] = "fail" if report.get("stopReason") or report["coverage"]["blocked"] else "pass"
         finally:
             report["recordings"] = driver._run("stop-recording")["files"]
     except Exception as error:

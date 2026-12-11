@@ -211,6 +211,7 @@ class Crawl:
         self.graph["discover"] = list(self.prefixes)
         self.graph["discoverVisible"] = self.discover_visible
         self.graph["excludeLabels"] = list(self.exclude_labels)
+        self.graph.setdefault("screenEvidence", {})
 
     def read(self):
         deadline = monotonic() + 5
@@ -234,6 +235,8 @@ class Crawl:
                 digest = self.store.observe(self.platform, observation)
                 self.graph["observations"].setdefault(state, digest)
                 self.graph["identities"][state] = identity_fields
+                if self.fixture.get("screenshots") and state not in self.graph["screenEvidence"]:
+                    self.graph["screenEvidence"][state] = self.screen_evidence(state)
                 return state, offered
             if last != state:
                 last = state
@@ -320,9 +323,12 @@ class Crawl:
         self.reset()
         root, _ = self.read()
         if self.graph["start"] not in (None, root):
+            self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": self.graph["start"], "observed": root}
+            _write(self.path, self.graph)
             raise DriverError("crawl", "Fixture reset produced a different starting checkpoint")
         self.graph["start"] = root
         self.graph["startEvidence"] = self.screen_evidence(root)
+        self.graph.pop("stopReason", None)
         _write(self.path, self.graph)
 
         for _ in range(budget):
@@ -338,6 +344,9 @@ class Crawl:
                     current, offered = self.checkpoint
                 else:
                     current, offered = self.read()
+                    if current != root:
+                        self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
+                        break
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
                 trace = self.fixture.get("mimicTrace")
@@ -360,10 +369,13 @@ class Crawl:
             self.graph["comparison"] = changes
         self.graph["findings"] = findings(self.graph, set(self.fixture.get("terminalLandmarks", [])))
         _write(self.path, self.graph)
-        return {"graph": str(self.path), "comparison": changes, "findings": self.graph["findings"], "coverage": {
+        report = {"graph": str(self.path), "comparison": changes, "findings": self.graph["findings"], "coverage": {
             "states": len(screens), "attempted": attempted, "blocked": blocked,
             "pending": sum(map(len, screens.values())) - attempted - blocked,
         }}
+        if "stopReason" in self.graph:
+            report["stopReason"] = self.graph["stopReason"]
+        return report
 
 
 def findings(graph, terminal):
