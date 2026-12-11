@@ -63,14 +63,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "frontend/libraries/code-editor-api/src/core/__tests__/engine.tree.test.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/libraries/code-editor-api/src/core/__tests__/semantic/engine.semantic.test.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "frontend/libraries/code-editor-api/src/core/engine.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
@@ -92,10 +84,6 @@
     },
     {
       "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/support/nodePageHost.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/scripts/preview-tamil-glyphs.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

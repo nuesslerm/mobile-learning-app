@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createEditorClient, unwrap } from '../..';
 import type { TreeSnapshot } from '../../ports/host';
 import { createFakeEditor } from '../../testing';
+import { pace } from '@lib/waits';
 
 // a parse that waits for the test: each turn it is given parses `step` more characters
 function manual(text: string, step: number) {
@@ -26,7 +27,7 @@ function manual(text: string, step: number) {
   };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => pace('the engine to take its next turn', 0);
 
 describe('the tree request on the engine', () => {
   it('given a host with tree(), when hello is read, then the request is announced; without it the request is unsupported', async () => {

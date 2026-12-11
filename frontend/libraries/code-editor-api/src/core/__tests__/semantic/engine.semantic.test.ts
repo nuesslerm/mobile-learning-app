@@ -4,12 +4,13 @@ import { applyChanges, createEditorClient, createEditorEngine, mapSelRange, unwr
 import type { DocumentHost } from '../../../ports/host';
 import { plannedOps } from '../../semantic/ops';
 import { createFakeEditor, snapshotOf } from '../../../testing';
+import { pace } from '@lib/waits';
 
 const BRANCH = 'def f(x):\n    if x:\n        a = 1\n        b = 2\n    return b\n';
 const SECOND = { from: BRANCH.indexOf('b = 2'), to: BRANCH.indexOf('b = 2') + 5 };
 const WITHOUT_SECOND = 'def f(x):\n    if x:\n        a = 1\n    return b\n';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => pace('the engine to take its next turn', 0);
 
 // a parse that waits for the test: every turn it is given runs one more slice
 function paced() {
