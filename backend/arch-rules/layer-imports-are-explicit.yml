@@ -62,6 +62,8 @@ files:
   - "**/clis/pipeline-reporting/src/domain/**/*.rs"
   - "**/clis/pipeline/src/domain/**/*.rs"
   - "**/clis/pipeline/src/infrastructure/**/*.rs"
+  - "**/clis/rca-code/src/domain/**/*.rs"
+  - "**/clis/rca-code/src/infrastructure/**/*.rs"
   - "**/clis/rca-exec/src/domain/**/*.rs"
   - "**/clis/rca-exec/src/infrastructure/**/*.rs"
   - "**/clis/rca-serve/core/src/domain/**/*.rs"

@@ -131,6 +131,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-api-runs"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "ebff9f8b5828ae4d2ba3b364284a78b1b23717b13c30207e1191ef5ddddba950"
+dependencies = [
+ "agent-api-proto",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "agent-api-schedules"
 version = "0.1.1"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
@@ -3392,6 +3403,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rca-code"
+version = "0.1.0"
+dependencies = [
+ "agent-api-client",
+ "agent-api-runs",
+ "serde_json",
+ "tungstenite 0.30.0",
+ "waits",
+]
+
+[[package]]
 name = "rca-core"
 version = "0.1.2"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
@@ -5170,9 +5192,9 @@ checksum = "5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64"
 
 [[package]]
 name = "waits"
-version = "0.2.1"
+version = "0.2.3"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "5d01bb6c2daaf785496830fe4bdcdb23c20339ef0f175c2f9abaa7a2e292d4f6"
+checksum = "33e1beb5a0c9543bc2078396d74df3f76ccd0613f31d12e44a38e3411e947d0b"
 
 [[package]]
 name = "walkdir"

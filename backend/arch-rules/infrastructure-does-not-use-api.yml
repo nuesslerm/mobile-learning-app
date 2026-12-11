@@ -31,6 +31,7 @@ files:
   - "**/clis/orca-serve/src/infrastructure/**/*.rs"
   - "**/clis/pipeline-architecture/src/infrastructure/**/*.rs"
   - "**/clis/pipeline/src/infrastructure/**/*.rs"
+  - "**/clis/rca-code/src/infrastructure/**/*.rs"
   - "**/clis/rca-exec/src/infrastructure/**/*.rs"
   - "**/clis/rca-serve/src/infrastructure/**/*.rs"
   - "**/clis/rca/src/infrastructure/**/*.rs"
