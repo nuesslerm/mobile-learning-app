@@ -170,7 +170,7 @@ impl HttpStore {
             if !again || retried >= BACKOFF.len() {
                 return result;
             }
-            std::thread::sleep(BACKOFF[retried]);
+            waits::pace("the retry backoff", BACKOFF[retried]);
             retried += 1;
         }
     }

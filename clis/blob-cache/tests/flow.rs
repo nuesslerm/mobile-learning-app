@@ -395,15 +395,15 @@ struct Slow<S>(S, std::time::Duration);
 
 impl<S: BlobStore> BlobStore for Slow<S> {
     fn get(&self, key: &Key) -> Result<Option<Vec<u8>>, StoreError> {
-        std::thread::sleep(self.1);
+        waits::pace("a slow store call", self.1);
         self.0.get(key)
     }
     fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError> {
-        std::thread::sleep(self.1);
+        waits::pace("a slow store call", self.1);
         self.0.put(key, body, if_absent)
     }
     fn exists(&self, key: &Key) -> Result<bool, StoreError> {
-        std::thread::sleep(self.1);
+        waits::pace("a slow store call", self.1);
         self.0.exists(key)
     }
 }

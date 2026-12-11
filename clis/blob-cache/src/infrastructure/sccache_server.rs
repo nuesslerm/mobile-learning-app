@@ -92,7 +92,7 @@ fn work<S: BlobStore>(server: &Server, shared: &Shared<S>, stop: &AtomicBool) {
         match server.recv_timeout(POLL) {
             Ok(Some(request)) => answer(shared, request),
             Ok(None) => {}
-            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => waits::pace("the next receive after a failed one", Duration::from_millis(50)),
         }
     }
 }

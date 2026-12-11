@@ -40,7 +40,7 @@ impl<S: BlobStore> BlobStore for Spy<S> {
         self.gets.fetch_add(1, Ordering::SeqCst);
         let now = self.inflight.fetch_add(1, Ordering::SeqCst) + 1;
         self.peak.fetch_max(now, Ordering::SeqCst);
-        std::thread::sleep(self.delay);
+        waits::pace("a slow store read", self.delay);
         let found = self.inner.get(key);
         self.inflight.fetch_sub(1, Ordering::SeqCst);
         found

@@ -689,6 +689,7 @@ dependencies = [
  "sha2 0.10.9",
  "tiny_http",
  "tracing",
+ "waits",
 ]
 
 [[package]]
@@ -1735,6 +1736,7 @@ dependencies = [
  "harness-core",
  "libc",
  "serde_json",
+ "waits",
  "wf-kit",
 ]
 

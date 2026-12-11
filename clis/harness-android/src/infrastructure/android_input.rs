@@ -288,7 +288,7 @@ pub(crate) fn wait_visible(serial: &str, sel: &Sel, want: bool, timeout: Duratio
         if Instant::now() >= end {
             return Ok(if want && dead()? { look(serial, sel)?.map(Some) } else { None });
         }
-        std::thread::sleep(ASK_AGAIN);
+        waits::pace("the next look at the screen", ASK_AGAIN);
     }
 }
 
@@ -434,7 +434,7 @@ pub(crate) fn draw_strokes(serial: &str, strokes: &[Vec<(f64, f64)>], human: boo
             let samples = if human { cdp::attached::human_stroke_samples(stroke)? } else { straight_samples(stroke, 2) };
             draw(serial, &samples)?;
         }
-        std::thread::sleep(Duration::from_millis(400));
+        waits::pace("the stroke to land", Duration::from_millis(400));
     }
     Ok(points)
 }
@@ -542,7 +542,7 @@ pub(crate) fn ensure_root(serial: &str) {
     }
     let _ = adb_run(serial, &["root"]);
     for _ in 0..20 {
-        std::thread::sleep(Duration::from_millis(500));
+        waits::pace("adbd to restart as root", Duration::from_millis(500));
         if serial.contains(':') {
             let _ = adb_run(serial, &["connect", serial]);
         }
@@ -641,7 +641,7 @@ pub(crate) fn press_keys(serial: &str, names: &[String], log: Option<&str>) -> R
         // a key that was sent before a failure would be sent twice by the fallback, so it stops here
         return codes.iter().enumerate().try_for_each(|(i, code)| {
             if i > 0 {
-                std::thread::sleep(pause);
+                waits::pace("the gap between keys", pause);
             }
             u2::press_key(serial, *code)
         });

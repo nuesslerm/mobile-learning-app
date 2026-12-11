@@ -9,7 +9,7 @@ use cli_http::Request;
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const JAR: &[u8] = include_bytes!("../../assets/u2.jar");
 const DEVICE_JAR: &str = "/data/local/tmp/u2.jar";
@@ -66,7 +66,7 @@ fn base_with(serial: &str, restart: bool) -> Result<String, String> {
     if restart {
         // The server answers /ping but its UiAutomation connection is gone (NullPointerException on every call): kill it first.
         let _ = adb(serial, &["shell", "pkill", "-f", "com.wetest.uia2"]);
-        std::thread::sleep(Duration::from_millis(800));
+        waits::pace("the killed UI server to release its port", Duration::from_millis(800));
     }
     if restart || !pong(&url) {
         let have = adb(serial, &["shell", "ls", DEVICE_JAR]).is_some_and(|o| o.contains("u2.jar") && !o.contains("No such"));
@@ -80,14 +80,9 @@ fn base_with(serial: &str, restart: bool) -> Result<String, String> {
         // Two shells: one frees a UiAutomation connection a stale `uiautomator dump` may hold, the second starts the server detached.
         let _ = adb(serial, &["shell", "pkill", "-f", "uiautomator"]);
         adb(serial, &["shell", &format!("CLASSPATH={DEVICE_JAR} nohup app_process / com.wetest.uia2.Main >/dev/null 2>&1 &")]);
-        let end = Instant::now() + Duration::from_secs(20);
-        std::thread::sleep(Duration::from_millis(800));
-        while !pong(&url) {
-            if Instant::now() >= end {
-                return Err("the on-device UI server did not answer within 20 s".into());
-            }
-            std::thread::sleep(Duration::from_millis(300));
-        }
+        waits::pace("the UI server process to start", Duration::from_millis(800));
+        waits::wait_until("the on-device UI server", Duration::from_secs(20), || pong(&url).then_some(()))
+            .map_err(|_| "the on-device UI server did not answer within 20 s".to_string())?;
     }
     configure(&url);
     let _ = std::fs::write(cache_file(serial), &url);
