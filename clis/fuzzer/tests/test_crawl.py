@@ -127,3 +127,18 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(len(graph["recoveries"]), 1)
         self.assertTrue(graph["recoveries"][0]["failed"].startswith("a:"))
         self.assertTrue(graph["recoveries"][0]["action"].startswith("b:"))
+
+    def test_given_visible_controls_when_discovered_then_the_fixture_prefix_selects_a_safe_action(self):
+        class Discover(Fixture):
+            screens = {"start": screen("Start", "fixture-a", "other"), "a": screen("A")}
+
+            def tap(self, strategy, selector):
+                self.actions.append(selector)
+                self.current = "a"
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["fixture-"]}
+        driver = Discover()
+        with tempfile.TemporaryDirectory() as root:
+            result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="a", budget=10)
+        self.assertEqual(driver.actions, ["^fixture-a$"])
+        self.assertEqual(result["coverage"]["attempted"], 1)

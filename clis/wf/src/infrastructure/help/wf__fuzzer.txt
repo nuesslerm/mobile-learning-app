@@ -27,7 +27,8 @@ validated command names, and replay can search by command.
 Crawl expands the shortest reachable frontier in a resettable fixture. The
 catalog contains fixtures with an id, a reset URL, and safe actions. Supply
 tap-on actions with strategy id or text and an exact selector. Use input-text
-with a selector and a synthetic text value. Gestures are back, dismiss, and
+with a selector and a synthetic text value. The optional discover list names
+safe test-ID prefixes for automatic tap discovery. Gestures are back, dismiss, and
 scroll. Scroll takes from and to coordinate pairs in the viewport. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.

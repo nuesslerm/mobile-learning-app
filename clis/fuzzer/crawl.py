@@ -34,9 +34,12 @@ def validate_fixture(fixture):
     reset = urlparse(fixture.get("reset", ""))
     if not reset.scheme or not (reset.netloc or reset.path):
         raise ValueError("A crawl fixture requires an absolute reset URL")
-    actions = fixture.get("actions")
-    if not isinstance(actions, list) or not actions:
-        raise ValueError("Declare the actions that are safe in this resettable fixture")
+    actions = fixture.get("actions", [])
+    prefixes = fixture.get("discover", [])
+    if not isinstance(prefixes, list) or not all(isinstance(prefix, str) and prefix for prefix in prefixes):
+        raise ValueError("discover requires a list of safe test-ID prefixes")
+    if not isinstance(actions, list) or not (actions or prefixes):
+        raise ValueError("Declare the actions or test-ID prefixes safe in this resettable fixture")
     for action in actions:
         if not isinstance(action, dict):
             raise ValueError("Every crawl action must be an object")
@@ -68,34 +71,52 @@ def action_key(action):
     return f"{label[:160]}:{checkpoints.stable_key(action)}"
 
 
-def controls(observation, actions):
-    visible = [row for row in identity.rows(observation) if row.get("enabled", True) and row.get("visible", True)]
-    discovered = {}
+def visible_rows(observation, *, selectors=False):
+    view = observation.get("dom") if selectors and isinstance(observation, dict) else None
+    return [row for row in (view if view is not None else identity.rows(observation))
+            if row.get("enabled", True) and row.get("visible", True)]
+
+
+def matching(rows, action):
+    keys = ("AXUniqueId", "id") if action["strategy"] == "id" else ("AXLabel", "label", "text", "name")
+    return [row for row in rows if any(row.get(key) == action["selector"] for key in keys)]
+
+
+def is_control(row):
+    return row.get("role") in ("button", "link", "tab", "menuitem", "switch", "checkbox") or (
+        row.get("type") in ("XCUIElementTypeButton", "XCUIElementTypeLink", "XCUIElementTypeSwitch")
+        or row.get("class") in ("android.widget.Button", "android.widget.Switch", "android.widget.CheckBox")
+    )
+
+
+def controls(observation, actions, prefixes):
+    visible = visible_rows(observation)
+    selectable = visible_rows(observation, selectors=True)
+    found = {}
     for action in actions:
         verb = action["verb"]
-        if verb in ("tap-on", "input-text"):
-            keys = ("AXUniqueId", "id") if action["strategy"] == "id" else ("AXLabel", "label", "text", "name")
-            view = observation.get("dom") if isinstance(observation, dict) else None
-            candidates = visible if view is None else [
-                row for row in view if row.get("enabled", True) and row.get("visible", True)
-            ]
-            matches = [row for row in candidates if action["selector"] in [row.get(key) for key in keys]]
-            if len(matches) != 1:
-                continue
+        if verb in ("tap-on", "input-text") and not matching(selectable, action):
+            continue
         if verb == "dismiss" and not any(
             row.get("AXLabel") == "Sheet Grabber" or row.get("role") in ("dialog", "alertdialog")
             for row in visible
         ):
             continue
-        key = action_key(action)
-        discovered[key] = key
-    return dict(sorted(discovered.items()))
+        found[action_key(action)] = action
+    for row in visible:
+        selector = row.get("AXUniqueId") or row.get("id")
+        if is_control(row) and isinstance(selector, str) and selector.startswith(prefixes):
+            action = {"verb": "tap-on", "strategy": "id", "selector": selector}
+            found.setdefault(action_key(action), action)
+    return dict(sorted(found.items()))
 
 
 def perform(driver, action, observation):
     verb = action["verb"]
     if verb in ("tap-on", "input-text"):
         name = action["selector"]
+        if len(matching(visible_rows(observation, selectors=True), action)) != 1:
+            raise DriverError("crawl", f"Selector {name!r} is missing or ambiguous")
         driver.tap(action["strategy"], literal_selector(name))
         if verb == "input-text":
             driver.enter_text(action["text"])
@@ -117,19 +138,24 @@ class Crawl:
             isinstance(label, str) and label for label in self.landmarks.values()
         ):
             raise ValueError("Fixture landmarks must map screen names to visible labels")
-        self.actions = {action_key(action): action for action in fixture["actions"]}
+        self.declared = {action_key(action): action for action in fixture.get("actions", [])}
+        self.prefixes = tuple(fixture.get("discover", []))
         self.path = path
         self.previous = previous
         self.choose = choose
         self.graph = (
             json.loads(self.path.read_text()) if self.path.is_file() else
             {"schema": SCHEMA, "fixture": fixture["id"], "platform": platform, "build": build,
-             "start": None, "actions": self.actions, "screens": {}, "observations": {}, "identities": {}, "blocked": {}, "recoveries": []}
+             "start": None, "actions": dict(self.declared), "screens": {}, "observations": {}, "identities": {}, "blocked": {}, "recoveries": []}
         )
         if self.graph.get("schema") != SCHEMA:
             raise ValueError("Unsupported crawl graph schema")
-        if self.graph.get("actions") != self.actions:
+        if self.graph.get("declaredActions", self.graph["actions"]) != self.declared or (
+            self.graph.get("discover", []) != list(self.prefixes) and self.graph["start"] is not None
+        ):
             raise ValueError("This build already has a graph with a different action policy")
+        self.graph["declaredActions"] = self.declared
+        self.graph["discover"] = list(self.prefixes)
 
     def read(self):
         deadline = monotonic() + 5
@@ -138,13 +164,15 @@ class Crawl:
         settle = self.fixture.get("settleMs", 0) / 1000
         while monotonic() < deadline:
             observation = self.driver.observe_for_path()
-            offered = controls(observation, self.fixture["actions"])
+            actions = controls(observation, self.declared.values(), self.prefixes)
+            offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
                 self.platform, observation, offered, self.landmarks, self.projection.read()
             )
             now = monotonic()
             if state == last and now - stable_since >= settle:
                 self.live = observation
+                self.graph["actions"].update(actions)
                 coverage.observe(self.graph["screens"], state, offered)
                 digest = self.store.observe(self.platform, observation)
                 self.graph["observations"].setdefault(state, digest)
@@ -156,7 +184,7 @@ class Crawl:
         raise DriverError("crawl", "Screen hierarchy did not settle")
 
     def apply(self, key):
-        perform(self.driver, self.actions[key], self.live)
+        perform(self.driver, self.graph["actions"][key], self.live)
 
     def reset(self):
         self.projection.mark()
