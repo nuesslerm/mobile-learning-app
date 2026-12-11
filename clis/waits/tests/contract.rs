@@ -2,7 +2,7 @@
 use std::process::Command;
 use std::time::Duration;
 
-use waits::{pace, pace_async, retry, retry_async, wait_until, wait_until_async, Backoff};
+use waits::{pace, pace_async, poll_until_async, retry, retry_async, wait_until, wait_until_async, Backoff};
 
 const POLICY: Backoff = Backoff { first: Duration::from_millis(1), longest: Duration::from_millis(4), attempts: 3 };
 
@@ -117,4 +117,22 @@ async fn an_async_pace_lets_its_duration_pass_and_no_less() {
 
     // Then at least that long has passed
     assert!(started.elapsed() >= Duration::from_millis(30));
+}
+
+#[tokio::test]
+async fn a_sync_probe_waits_on_tokio_until_the_event_or_the_deadline() {
+    // Given a probe that sees the event on its third look, and one that never does
+    let mut looks = 0;
+
+    // When each is waited for
+    let found = poll_until_async("the third look", Duration::from_secs(5), || {
+        looks += 1;
+        (looks == 3).then_some(looks)
+    })
+    .await;
+    let missed = poll_until_async::<()>("never", Duration::from_millis(20), || None).await.unwrap_err();
+
+    // Then the first returns its value and the second names what never happened
+    assert_eq!(found.unwrap(), 3);
+    assert_eq!(missed.what, "never");
 }

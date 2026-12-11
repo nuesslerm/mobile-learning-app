@@ -107,6 +107,25 @@ pub async fn wait_until_async<T>(what: &str, within: Duration, mut probe: impl A
     }
 }
 
+/// `wait_until_async` for a probe that does not await: its closure borrows nothing across an await, so the future stays `Send` in
+/// a spawned task.
+#[cfg(feature = "tokio")]
+pub async fn poll_until_async<T>(what: &str, within: Duration, mut probe: impl FnMut() -> Option<T>) -> Result<T, Missed> {
+    let start = Instant::now();
+    let mut poll = FIRST_POLL;
+    loop {
+        if let Some(found) = probe() {
+            return Ok(found);
+        }
+        let left = within.saturating_sub(start.elapsed());
+        if left.is_zero() {
+            return Err(Missed { what: what.to_string(), within });
+        }
+        tokio::time::sleep(poll.min(left)).await;
+        poll = next_poll(poll);
+    }
+}
+
 /// `pace` on tokio.
 #[cfg(feature = "tokio")]
 pub async fn pace_async(what: &str, duration: Duration) {
