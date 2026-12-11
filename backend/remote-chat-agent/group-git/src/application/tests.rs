@@ -178,12 +178,7 @@ async fn given_a_status_watch_when_subscribed_then_each_status_of_the_executor_i
     let answer = rig.api.dispatch_on(BUILD, &json!({"id": 1, "method": "git.subscribe", "params": {"workspace": "root", "after_seq": 4, "interval_ms": 250}}).to_string(), &connection).await;
     let streams = connection.take_following();
     let task = tokio::spawn(streams.into_iter().next().unwrap().job);
-    for _ in 0..200 {
-        if pushed.0.lock().unwrap().len() == 2 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    let _ = waits::poll_until_async("two statuses are pushed", Duration::from_secs(2), || (pushed.0.lock().unwrap().len() == 2).then_some(())).await;
     // Then the answer says where the numbering stands, the events carry the statuses numbered 5 and 6, and the watch was asked with the interval
     assert_eq!(answer, json!({"id": 1, "result": {"workspace": "root", "seq": 4}}));
     let events: Vec<(u64, String, Value)> = pushed.0.lock().unwrap().iter().map(|e| (e.seq, e.kind.clone(), e.data["status"]["clean"].clone())).collect();

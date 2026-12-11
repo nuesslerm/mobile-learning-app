@@ -283,13 +283,10 @@ mod tests {
         }
 
         async fn wait_idle(&self, thread: &str) {
-            for _ in 0..200 {
-                if self.engine.get(thread).unwrap().unwrap().status == Status::Idle {
-                    return;
-                }
-                tokio::time::sleep(Duration::from_millis(10)).await;
+            let idle = waits::poll_until_async("the turn ends", Duration::from_secs(2), || (self.engine.get(thread).unwrap().unwrap().status == Status::Idle).then_some(())).await;
+            if idle.is_err() {
+                panic!("the turn of {thread} never ended: {:?}", self.engine.events_of(thread).iter().map(|e| e.kind.clone()).collect::<Vec<_>>());
             }
-            panic!("the turn of {thread} never ended: {:?}", self.engine.events_of(thread).iter().map(|e| e.kind.clone()).collect::<Vec<_>>());
         }
 
         fn kinds(&self, thread: &str) -> Vec<String> {
@@ -630,22 +627,22 @@ mod tests {
         rig.spawner.script(CliScript { lines: vec![said("three")], ..CliScript::default() });
         rig.start("t").await;
         rig.wait_idle("t").await;
-        tokio::time::sleep(Duration::from_millis(50)).await;
         // Then the answer names the stream and where the replay ends, and the client got the replay and then the live events, once each, in order
         assert_eq!(answer["result"], json!({"topic": "thread/t", "after_seq": 0, "last_seq": all.last().unwrap()}));
         let everything: Vec<u64> = rig.engine.events_of("t").iter().map(|e| e.seq).collect();
+        let _ = waits::poll_until_async("the client has every event", Duration::from_secs(2), || (first.seqs().len() >= everything.len()).then_some(())).await;
         assert_eq!(first.seqs(), everything);
         // When it comes back on a new connection from the seq it last saw before the third turn
         let seen = all[all.len() - 1];
         let (resumed, second) = rig.ask_on("thread.subscribe", json!({"thread": "t", "after_seq": seen})).await;
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        let _ = waits::poll_until_async("the resumed client has the events after its seq", Duration::from_secs(2), || (second.seqs().last() == everything.last()).then_some(())).await;
         // Then it gets exactly the events after it: no loss and no duplicate
         assert_eq!(second.seqs(), everything.iter().copied().filter(|s| *s > seen).collect::<Vec<_>>());
         assert_eq!(resumed["result"]["last_seq"], json!(everything.last().unwrap()));
         // And a client already at the newest gets none from the replay and the live events only
         let (caught_up, third) = rig.ask_on("thread.subscribe", json!({"thread": "t", "after_seq": everything.last().unwrap()})).await;
         assert_eq!((caught_up["result"]["after_seq"].clone(), caught_up["result"]["last_seq"].clone()), (json!(everything.last().unwrap()), json!(everything.last().unwrap())));
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        waits::pace_async("a replay would have arrived by now", Duration::from_millis(20)).await;
         assert!(third.seqs().is_empty());
     }
 

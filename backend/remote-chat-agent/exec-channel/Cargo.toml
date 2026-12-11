@@ -29,6 +29,9 @@ exec-hosted = { version = "0.1", registry = "mla" }
 exec-preview = { version = "0.1", registry = "mla" }
 exec-browser = { version = "0.1", registry = "mla" }
 
+[dev-dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
+
 [package.metadata.arch]
 type = "rust-lib"
 flat = true

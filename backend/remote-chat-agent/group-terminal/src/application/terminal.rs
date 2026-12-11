@@ -14,7 +14,8 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::AbortHandle;
 
 /// How long the pump waits for an executor to attach again before it asks the registry once more.
-const RETRY: Duration = Duration::from_millis(100);
+/// A pty whose executor is away, or whose attach ended without its exit, is attached again after this pause, for as long as it runs.
+const REATTACH: Duration = Duration::from_millis(100);
 
 pub trait Clock: Send + Sync {
     fn now_ms(&self) -> u64;
@@ -181,34 +182,42 @@ impl Terminal {
 
     async fn pump(&self, executors: Arc<dyn Executors>) {
         while !self.is_closed() && self.state().status == Status::Running {
-            let Some(channel) = executors.get(&self.workspace).filter(|c| !c.is_closed()) else {
-                tokio::time::sleep(RETRY).await;
-                continue;
-            };
-            let after = self.state().end();
-            let (tx, mut rx) = mpsc::unbounded_channel();
-            let call = channel.call_stream(exec_pty::PTY_ATTACH, json!({"pty": self.pty, "after_offset": after}), tx);
-            tokio::pin!(call);
-            let outcome = loop {
-                tokio::select! {
-                    Some(item) = rx.recv() => self.take(item),
-                    done = &mut call => break done,
-                }
-            };
-            while let Ok(item) = rx.try_recv() {
-                self.take(item);
+            if self.attach_once(executors.as_ref()).await {
+                return;
             }
-            match outcome {
-                Ok(done) => {
-                    let attached: Option<exec_pty::PtyAttached> = serde_json::from_value(done.result).ok();
-                    match attached {
-                        Some(a) if a.exited => self.exited(a.exit_code),
-                        _ => tokio::time::sleep(RETRY).await,
-                    }
-                }
-                Err(RemoteError::Action { code, .. }) if code == Code::NotFound.as_str() => self.exited(None),
-                Err(_) => tokio::time::sleep(RETRY).await,
+            waits::pace_async("a pty whose executor is away or whose attach ended is attached again", REATTACH).await;
+        }
+    }
+
+    /// One attach to the pty: true once the pty is known to have ended.
+    async fn attach_once(&self, executors: &dyn Executors) -> bool {
+        let Some(channel) = executors.get(&self.workspace).filter(|c| !c.is_closed()) else { return false };
+        let after = self.state().end();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let call = channel.call_stream(exec_pty::PTY_ATTACH, json!({"pty": self.pty, "after_offset": after}), tx);
+        tokio::pin!(call);
+        let outcome = loop {
+            tokio::select! {
+                Some(item) = rx.recv() => self.take(item),
+                done = &mut call => break done,
             }
+        };
+        while let Ok(item) = rx.try_recv() {
+            self.take(item);
+        }
+        match outcome {
+            Ok(done) => match serde_json::from_value::<exec_pty::PtyAttached>(done.result) {
+                Ok(a) if a.exited => {
+                    self.exited(a.exit_code);
+                    true
+                }
+                _ => false,
+            },
+            Err(RemoteError::Action { code, .. }) if code == Code::NotFound.as_str() => {
+                self.exited(None);
+                true
+            }
+            Err(_) => false,
         }
     }
 

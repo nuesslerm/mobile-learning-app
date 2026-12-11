@@ -104,7 +104,8 @@ mod tests {
             let (mut socket, _) = listener.accept().await.unwrap();
             read_request(&mut socket).await;
             socket.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n").await.unwrap();
-            tokio::time::sleep(Duration::from_secs(30)).await;
+            std::future::pending::<()>().await;
+            drop(socket);
         });
         // When the gateway relays it under a short read timeout
         let upstream = HttpUpstream::with_read_idle(Duration::from_millis(200));

@@ -77,6 +77,7 @@ impl Pushed {
 struct Gated {
     release: Notify,
     dropped: Arc<AtomicBool>,
+    entered: Arc<AtomicBool>,
     path: &'static str,
 }
 
@@ -93,6 +94,7 @@ impl ExecutorChannel for Gated {
     async fn call(&self, tool: &str, _args: Value) -> Result<ActionOutput, RemoteError> {
         assert_eq!(tool, exec_hosted::REPO_CLONE);
         let _noted = NoteDrop(self.dropped.clone());
+        self.entered.store(true, Ordering::SeqCst);
         self.release.notified().await;
         std::mem::forget(_noted);
         ok(json!({"repo": "octo/hello", "path": self.path}))
@@ -110,11 +112,11 @@ impl ExecutorChannel for Gated {
 }
 
 fn gated(path: &'static str) -> Arc<Gated> {
-    Arc::new(Gated { release: Notify::new(), dropped: Arc::new(AtomicBool::new(false)), path })
+    Arc::new(Gated { release: Notify::new(), dropped: Arc::new(AtomicBool::new(false)), entered: Arc::new(AtomicBool::new(false)), path })
 }
 
-async fn settle() {
-    tokio::time::sleep(Duration::from_millis(50)).await;
+async fn until(what: &str, mut ready: impl FnMut() -> bool) {
+    waits::poll_until_async(what, Duration::from_secs(5), || ready().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
 }
 
 #[test]
@@ -284,7 +286,7 @@ async fn given_a_clone_when_started_then_it_runs_until_the_executor_ends_it_and_
     let id = started["result"]["clone"].as_str().unwrap().to_string();
     let running = r.ask(clone::STATUS, json!({"workspace": "root", "clone": id})).await;
     channel.release.notify_one();
-    settle().await;
+    until("the peer saw the clone end", || sink.states().len() == 2).await;
     let done = r.ask(clone::STATUS, json!({"workspace": "root", "clone": id})).await;
     // Then the start answered at once with the id, the status was running and then done with the path, and the peer saw both as numbered events
     assert_eq!(subscribed["result"], json!({"workspace": "root", "seq": 0}));
@@ -298,7 +300,7 @@ async fn given_a_clone_when_started_then_it_runs_until_the_executor_ends_it_and_
     for job in connection.take_following() {
         tokio::spawn(job.job);
     }
-    settle().await;
+    until("the late peer replayed the end", || late.states().len() == 1).await;
     assert_eq!(late.states(), [(2, id, "done".to_string())]);
 }
 
@@ -308,10 +310,10 @@ async fn given_a_running_clone_when_cancelled_then_the_executors_request_is_drop
     let channel = gated("x");
     let r = rig(channel.clone(), None);
     let id = r.ask(clone::START, json!({"workspace": "root", "repo": "octo/hello", "dest": "d", "provider": "github"})).await["result"]["clone"].as_str().unwrap().to_string();
-    settle().await;
+    until("the executor took the clone", || channel.entered.load(Ordering::SeqCst)).await;
     // When it is cancelled, and again, and an unknown id is asked about
     let cancelled = r.ask(clone::CANCEL, json!({"workspace": "root", "clone": id})).await;
-    settle().await;
+    until("the executor's request was dropped", || channel.dropped.load(Ordering::SeqCst)).await;
     let again = r.ask(clone::CANCEL, json!({"workspace": "root", "clone": id})).await;
     let unknown = r.ask(clone::STATUS, json!({"workspace": "root", "clone": "nope"})).await;
     // Then the request to the executor was dropped (the executor's cancel), the state is cancelled, a second cancel says nothing was running, and the unknown id has its code
@@ -328,8 +330,8 @@ async fn given_an_executor_that_fails_the_clone_or_a_start_without_its_params_wh
     let r = rig(channel.clone(), None);
     // When a clone starts, and starts lacking repo and dest
     let id = r.ask(clone::START, json!({"workspace": "root", "repo": "octo/hello", "dest": "taken"})).await["result"]["clone"].as_str().unwrap().to_string();
-    settle().await;
-    let status = r.ask(clone::STATUS, json!({"workspace": "root", "clone": id})).await;
+    let failed = |state: &Value| state["result"]["state"] == json!("failed");
+    let status = waits::wait_until_async("the clone fails", Duration::from_secs(5), async || Some(r.ask(clone::STATUS, json!({"workspace": "root", "clone": id})).await).filter(|s| failed(s))).await.unwrap_or_else(|m| panic!("{m}"));
     let no_repo = r.ask(clone::START, json!({"workspace": "root", "dest": "d"})).await;
     let no_dest = r.ask(clone::START, json!({"workspace": "root", "repo": "octo/hello"})).await;
     // Then the failure carries the executor's message, the GitHub default was sent, and the two bad starts asked nothing

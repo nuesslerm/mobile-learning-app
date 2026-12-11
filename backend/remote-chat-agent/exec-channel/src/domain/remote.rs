@@ -274,13 +274,7 @@ mod tests {
     use crate::testing::RecordingSink;
 
     async fn first_frame(sink: &RecordingSink) -> Value {
-        for _ in 0..100 {
-            if let Some(f) = sink.frames().first().cloned() {
-                return f;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-        }
-        panic!("no frame was sent");
+        waits::poll_until_async("a frame is sent", std::time::Duration::from_secs(1), || sink.frames().first().cloned()).await.unwrap_or_else(|m| panic!("{m}"))
     }
 
     #[tokio::test]

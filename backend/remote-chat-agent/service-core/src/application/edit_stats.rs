@@ -252,7 +252,7 @@ async fn next_batch(shared: &Shared) -> Vec<Map<String, Value>> {
             None => shared.wake.notified().await,
             Some(due) if shared.client.now_ms() < due => {
                 tokio::select! {
-                    () = tokio::time::sleep(Duration::from_millis(due - shared.client.now_ms().min(due))) => {}
+                    () = waits::pace_async("the batch's flush time comes", Duration::from_millis(due - shared.client.now_ms().min(due))) => {}
                     () = shared.wake.notified() => {}
                 }
             }

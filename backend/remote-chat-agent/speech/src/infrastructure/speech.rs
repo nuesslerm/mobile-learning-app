@@ -177,7 +177,7 @@ async fn transcribe(outbound: &dyn Outbound, commands: &dyn Commands, stt: &SttS
             let result = match remote(outbound, &engine, audio).await {
                 Err(first) if transient(&first) => {
                     log::warn!("stt.retry", reason = first.message.as_str());
-                    tokio::time::sleep(RETRY_PAUSE).await;
+                    waits::pace_async("the remote engine's cooldown before its one retry", RETRY_PAUSE).await;
                     remote(outbound, &engine, audio).await?
                 }
                 other => other?,

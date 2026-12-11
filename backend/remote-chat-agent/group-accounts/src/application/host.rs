@@ -156,7 +156,7 @@ impl ProviderLogin for HostLogin {
         tokio::spawn(async move {
             let (mut after, mut partial) = (0u64, String::new());
             let ended = loop {
-                tokio::time::sleep(POLL).await;
+                waits::pace_async("the login's status is asked again", POLL).await;
                 let state: LoginState = match polled.call(LOGIN_STATUS, json!({"flow": polling, "after": after})).await {
                     Ok(reply) => match read(reply.result) {
                         Ok(state) => state,

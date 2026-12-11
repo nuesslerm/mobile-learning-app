@@ -183,7 +183,7 @@ impl AccountsGroup {
                     }
                     last = Some(now);
                 }
-                tokio::time::sleep(WATCH_EVERY).await;
+                waits::pace_async("the providers are looked at again", WATCH_EVERY).await;
             }
         });
         Ok(api::providers_subscribe_result())

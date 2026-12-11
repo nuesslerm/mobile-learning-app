@@ -162,10 +162,9 @@ impl ClaudeSessions {
     /// waits for that, as long as the grace a stopped turn has, instead of finding the thread busy.
     async fn await_stopped_turn(&self, thread: &str) {
         let Some(proc) = self.live(thread) else { return };
-        let until = Instant::now() + Duration::from_millis(self.shared.interrupt_grace_ms.load(Ordering::SeqCst)) + Duration::from_millis(250);
-        while Instant::now() < until && proc.inner().ended.is_none() && proc.inner().turn.as_ref().is_some_and(|t| t.stop_asked) {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        let within = Duration::from_millis(self.shared.interrupt_grace_ms.load(Ordering::SeqCst)) + Duration::from_millis(250);
+        let ending = || proc.inner().ended.is_none() && proc.inner().turn.as_ref().is_some_and(|t| t.stop_asked);
+        let _ = waits::poll_until_async("the stopped turn ends", within, || (!ending()).then_some(())).await;
     }
 
     /// Starts the thread's process: a new conversation under an id of ours on its first start, the stored one resumed after, and waits for the CLI to answer its
@@ -316,7 +315,7 @@ impl Proc {
                 (self.kill)();
                 return;
             }
-            tokio::time::sleep(wait.max(Duration::from_millis(5))).await;
+            waits::pace_async("the idle watch looks again", wait.max(Duration::from_millis(5))).await;
         }
     }
 
@@ -634,8 +633,8 @@ impl SessionDriver for ClaudeSessions {
         // A process that does not end the turn is taken down, so the thread is never left running for ever
         let grace = Duration::from_millis(self.shared.interrupt_grace_ms.load(Ordering::SeqCst));
         tokio::spawn(async move {
-            tokio::time::sleep(grace).await;
-            if proc.inner().turn.as_ref().is_some_and(|t| t.seq == seq) {
+            let ended = waits::poll_until_async("the interrupted turn ends", grace, || (!proc.inner().turn.as_ref().is_some_and(|t| t.seq == seq)).then_some(())).await;
+            if ended.is_err() {
                 proc.shut("the Claude Code process did not end the interrupted turn");
             }
         });
@@ -739,7 +738,7 @@ mod tests {
     }
 
     async fn until(what: &str, mut ok: impl FnMut() -> bool) {
-        waits::wait_until_async(what, Duration::from_secs(4), async || ok().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
+        waits::poll_until_async(what, Duration::from_secs(4), || ok().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
     }
 
     fn subtypes(linker: &ScriptedLinker) -> Vec<(usize, String)> {
@@ -988,7 +987,7 @@ mod tests {
         let first = sessions.turn("w1", linker.as_ref(), &request("t1", "hold", None)).await.unwrap();
         assert!(sessions.interrupt("t1"));
         let ends = async {
-            tokio::time::sleep(Duration::from_millis(150)).await;
+            waits::pace_async("the CLI ends the interrupted turn a moment later", Duration::from_millis(150)).await;
             let uuid = linker.received().into_iter().map(|(_, m)| m).find(|m| m["type"] == "user").unwrap()["uuid"].clone();
             linker.emit(json!({"type": "result", "subtype": "error_during_execution", "is_error": true, "terminal_reason": "aborted_streaming", "user_message_uuids": [uuid]}).to_string());
         };
@@ -1130,7 +1129,7 @@ mod tests {
         // When its parent turn ends and the idle period elapses
         linker.emit(json!({"type": "result", "subtype": "success", "is_error": false, "user_message_uuids": [uuid]}).to_string());
         assert_eq!(drain(events).await, [ExecEvent::Done]);
-        tokio::time::sleep(Duration::from_millis(150)).await;
+        waits::pace_async("three idle periods pass", Duration::from_millis(150)).await;
         // Then the process is still live, and can close normally after completion
         assert_eq!(linker.kills(), 0);
         linker.emit(json!({"type": "system", "subtype": "task_notification", "task_id": "task", "run_id": "provider-run", "status": "completed", "summary": "Task finished"}).to_string());

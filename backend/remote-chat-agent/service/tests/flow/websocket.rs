@@ -439,7 +439,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     let beating = service(&env, Options { heartbeat: Duration::from_millis(100), ..Options::default() }).serve();
     let mut quiet = beating.connect(&format!("?token={SECRET}")).await.unwrap();
     assert_eq!(quiet.first().await["heartbeatIntervalMs"], 100);
-    let pinged = waits::wait_until_async("two heartbeat pings", Duration::from_secs(5), async || (quiet.pings() >= 2).then_some(())).await;
+    let pinged = waits::poll_until_async("two heartbeat pings", Duration::from_secs(5), || (quiet.pings() >= 2).then_some(())).await;
     assert!(pinged.is_ok(), "pinged {} times", quiet.pings());
     quiet.send(json!({ "kind": "ping", "ts": 9 })).await;
     assert_eq!(quiet.first().await, json!({ "kind": "pong", "ts": 9 }), "the connection survives its heartbeat");

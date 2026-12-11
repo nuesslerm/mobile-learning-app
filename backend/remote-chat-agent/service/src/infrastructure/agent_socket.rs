@@ -175,7 +175,7 @@ mod tests {
         while read.len() < 50 {
             let frame = tokio::time::timeout(Duration::from_secs(5), writer.recv()).await.expect("the replay goes on while the peer reads").unwrap();
             read.push(frame.text);
-            tokio::time::sleep(Duration::from_millis(1)).await;
+            waits::pace_async("a slow peer reads the next frame", Duration::from_millis(1)).await;
         }
         replay.await.unwrap();
         // Then they came in order, and the socket was never marked stalled
@@ -197,7 +197,7 @@ mod tests {
             }
             0
         });
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        waits::pace_async("a replay that gave up would have ended by now", Duration::from_millis(100)).await;
         assert!(!replay.is_finished(), "the replay waits for the peer instead of giving up");
         // When an answer is queued meanwhile
         let answered = queue.push("answer".into());

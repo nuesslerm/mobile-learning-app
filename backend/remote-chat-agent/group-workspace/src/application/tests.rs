@@ -381,13 +381,7 @@ fn setup_channel(first: Vec<Value>, rest: Vec<Value>, hold: bool) -> (Arc<SetupC
 }
 
 async fn eventually(what: &str, mut ready: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if ready() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("{what}");
+    waits::poll_until_async(what, Duration::from_secs(2), || ready().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
 }
 
 #[tokio::test]
@@ -423,7 +417,7 @@ async fn given_a_worktree_with_setup_commands_when_a_client_subscribes_then_it_g
     assert_eq!((resumed["result"]["running"].clone(), ended["result"]["running"].clone()), (json!(false), json!(false)));
     eventually("the resume", || second.kinds().len() == 2).await;
     assert_eq!(second.kinds().iter().map(|(seq, _)| *seq).collect::<Vec<_>>(), [4, 5]);
-    tokio::time::sleep(Duration::from_millis(30)).await;
+    waits::pace_async("a replay for a caught-up client would have arrived by now", Duration::from_millis(30)).await;
     assert!(third.kinds().is_empty());
 }
 

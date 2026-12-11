@@ -24,6 +24,7 @@ exec-fs = { version = "0.1", registry = "mla" }
 exec-git = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
 
 [package.metadata.arch]

@@ -15,6 +15,7 @@ doctest = false
 testing = []
 
 [dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 base64.workspace = true
 futures-util.workspace = true

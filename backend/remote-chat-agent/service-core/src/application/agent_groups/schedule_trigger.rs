@@ -11,7 +11,6 @@ use serde_json::{json, Map, Value};
 use std::sync::Arc;
 use std::time::Duration;
 
-const POLL: Duration = Duration::from_millis(100);
 const PAGE: usize = 200;
 
 pub struct ThreadsTrigger {
@@ -66,28 +65,30 @@ impl TurnTrigger for ThreadsTrigger {
 
     async fn finished(&self, started: &Started) -> Result<(), String> {
         let (mut after, mut why) = (0, None);
-        loop {
+        let finished = waits::poll_until_async("the scheduled turn finishes", Duration::MAX, || loop {
             let page = match self.engine.history(&started.thread, after, PAGE, false) {
                 Ok(Some(page)) => page,
-                Ok(None) => return Err(format!("thread {} no longer exists", started.thread)),
-                Err(e) => return Err(e.0),
+                Ok(None) => return Some(Err(format!("thread {} no longer exists", started.thread))),
+                Err(e) => return Some(Err(e.0)),
             };
             for event in page.events.iter().inspect(|e| after = e.seq).filter(|e| e.turn.as_deref() == Some(started.turn.as_str())) {
                 match event.kind.as_str() {
-                    "error" => why = event.data.get("message").and_then(Value::as_str).map(str::to_string).or(why),
+                    "error" => why = event.data.get("message").and_then(Value::as_str).map(str::to_string).or(why.take()),
                     "turn.finished" => {
-                        return match event.data.get("reason").and_then(Value::as_str).and_then(|r| serde_json::from_value::<FinishReason>(json!(r)).ok()) {
+                        return Some(match event.data.get("reason").and_then(Value::as_str).and_then(|r| serde_json::from_value::<FinishReason>(json!(r)).ok()) {
                             Some(FinishReason::Completed) => Ok(()),
                             Some(FinishReason::Interrupted) => Err("the turn was interrupted".into()),
-                            _ => Err(why.unwrap_or_else(|| "the turn failed".into())),
-                        };
+                            _ => Err(why.take().unwrap_or_else(|| "the turn failed".into())),
+                        });
                     }
                     _ => {}
                 }
             }
             if !page.more {
-                tokio::time::sleep(POLL).await;
+                return None;
             }
-        }
+        })
+        .await;
+        finished.unwrap_or_else(|missed| Err(missed.to_string()))
     }
 }

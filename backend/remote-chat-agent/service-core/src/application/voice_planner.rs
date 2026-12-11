@@ -131,7 +131,7 @@ impl Planner {
                 tracing::warn!(error = %e.message(), "voice_plan.turn_retried");
                 self.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
                 session_reused = false;
-                tokio::time::sleep(RETRY_PAUSE).await;
+                waits::pace_async("the provider's cooldown before the one retried turn", RETRY_PAUSE).await;
                 self.run_turn(&prompt, None, variant, agent.as_deref(), &model, budget).await.map_err(|e| self.failed(&key, e, budget_ms))?
             }
             Err(e) => return Err(self.failed(&key, e, budget_ms)),
