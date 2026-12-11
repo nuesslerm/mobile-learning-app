@@ -27,8 +27,8 @@ packages:
   - frontend/libraries/keyboard
   - frontend/libraries/navigation
   - libraries/hook-runtime
-  - frontend/libraries/logging
-  - frontend/libraries/tracing
+  - libraries/logging/ts
+  - libraries/logging/ts-tracing
   - frontend/libraries/remote-chat-agent-contracts
   - frontend/libraries/tamagui-design-system
   - frontend/libraries/webview-rpc

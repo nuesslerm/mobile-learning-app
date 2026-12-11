@@ -7,7 +7,7 @@ type Contract = {
   examples: { span: string; with: Record<string, string>; name: string }[];
 };
 
-const contract = JSON.parse(readFileSync(new URL('../../../../../libraries/logging/spans.json', import.meta.url), 'utf8')) as Contract;
+const contract = JSON.parse(readFileSync(new URL('../../../spans.json', import.meta.url), 'utf8')) as Contract;
 
 describe('span contract shared with the Rust telemetry crate', () => {
   it('builds every example name of the contract', () => {

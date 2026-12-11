@@ -66,7 +66,7 @@ config.maxWorkers = process.env.METRO_MAX_WORKERS
 
 /**
  * Workspace ESM packages import source TypeScript with `.js` extensions
- * (e.g. `./logger/Logger.js` from `frontend/libraries/logging/src/index.ts`). Metro
+ * (e.g. `./logger/Logger.js` from `libraries/logging/ts/src/index.ts`). Metro
  * does not map `.js` to `.ts` on its own, so try the TypeScript extensions
  * when the import comes from a workspace source file.
  *

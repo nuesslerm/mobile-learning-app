@@ -786,7 +786,7 @@ jobs:
             }' > "$RUNNER_TEMP/plan.json"
           jq -r '.stages | to_entries[] | "\(.key): \(.value | length) test(s)"' "$RUNNER_TEMP/plan.json"
           # telemetry has its own [workspace] (not a member of clis/Cargo.toml): ask its own manifest
-          tsf=$(ts_leaf frontend/libraries/logging/src)
+          tsf=$(ts_leaf libraries/logging/ts/src)
           [ -n "$tsf" ] || { echo "::error::no TypeScript file to change"; exit 1; }
           crs=$(BENCH_MANIFEST=libraries/logging/rust/Cargo.toml leaf_crate_source telemetry) || { echo "::error::no crate source to change"; exit 1; }
           printf '%s\n%s\n' "$tsf" "$crs" > "$BENCH_DIR/narrow.txt"

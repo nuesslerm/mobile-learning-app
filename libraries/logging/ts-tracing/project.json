@@ -1,6 +1,6 @@
 {
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
-  "name": "@lib/logging",
+  "name": "@lib/tracing",
   "metadata": {
     "layerChecks": {
       "sharedInputs": "unitShared"
@@ -28,8 +28,8 @@
         "archRules"
       ],
       "options": {
-        "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/core",
-        "cwd": "frontend/libraries/logging"
+        "command": "oxlint -c ../../../frontend/.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/core",
+        "cwd": "libraries/logging/ts-tracing"
       }
     },
     "test:unit:core": {
@@ -42,7 +42,7 @@
       ],
       "options": {
         "command": "vitest run --passWithNoTests src/core/",
-        "cwd": "frontend/libraries/logging"
+        "cwd": "libraries/logging/ts-tracing"
       }
     },
     "lint:adapters": {
@@ -54,8 +54,8 @@
         "archRules"
       ],
       "options": {
-        "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/adapters",
-        "cwd": "frontend/libraries/logging"
+        "command": "oxlint -c ../../../frontend/.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/adapters",
+        "cwd": "libraries/logging/ts-tracing"
       }
     },
     "test:unit:adapters": {
@@ -68,7 +68,7 @@
       ],
       "options": {
         "command": "vitest run --passWithNoTests src/adapters/",
-        "cwd": "frontend/libraries/logging"
+        "cwd": "libraries/logging/ts-tracing"
       }
     }
   }

@@ -75,7 +75,7 @@ fn a_unit_the_data_does_not_list_gets_every_tool() {
 fn a_machine_needs_the_union_of_its_flow_shard_and_the_mirrored_typecheck_shard_and_a_pure_node_package_needs_nothing() {
     // Given two machines, flow units dealt over them, and typecheck units dealt the mirrored way
     let flows = [flow("rca-exec"), flow("deploy"), flow("wf-kit"), flow("secrets")];
-    let units = [unit("wf-kit"), unit("exec-testkit"), unit("secrets"), json!({"kind": "unit", "package": "@lib/logging", "dir": "frontend/libraries/logging", "script": "test:unit", "why": ["all"]})];
+    let units = [unit("wf-kit"), unit("exec-testkit"), unit("secrets"), json!({"kind": "unit", "package": "@lib/logging", "dir": "libraries/logging/ts", "script": "test:unit", "why": ["all"]})];
     let map = mapping();
     let names = |stage: &str, i: usize| -> Vec<String> {
         let dir = tempfile::tempdir().unwrap();

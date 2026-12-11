@@ -35,6 +35,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@lib/logging": "workspace:*",
     "@lib/skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*"
   },

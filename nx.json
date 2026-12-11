@@ -194,7 +194,7 @@
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
         {
-          "fileset": "{workspaceRoot}/frontend/libraries/logging/src/**"
+          "fileset": "{workspaceRoot}/libraries/logging/ts/src/**"
         },
         {
           "fileset": "{projectRoot}/scripts/cm6-bundle.mts"

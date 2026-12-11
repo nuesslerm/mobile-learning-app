@@ -9,7 +9,7 @@ type Cases = {
   fields: { what: string; key: string; value: string; output: string }[];
 };
 
-const cases: Cases = JSON.parse(readFileSync(new URL('../../../../../../libraries/logging/cases.json', import.meta.url), 'utf8'));
+const cases: Cases = JSON.parse(readFileSync(new URL('../../../../cases.json', import.meta.url), 'utf8'));
 
 describe('given the shared redaction cases (libraries/logging/cases.json)', () => {
   it.each(cases.keys)('when the name is $name then it is sensitive: $sensitive', ({ name, sensitive }) => {

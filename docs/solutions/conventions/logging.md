@@ -45,7 +45,7 @@ Lint rules (in `frontend/libraries/lint-rules`, run by oxlint for the frontend):
 `no-unhandled-catch`, an error. Static event names, a log in every callback and metadata on every log line are no
 longer lint rules (owner, 20 Oct; `require-structured-log` never fired and went in D4b): log where a failure would otherwise be undiagnosable.
 
-## The TypeScript library (`frontend/libraries/logging`)
+## The TypeScript library (`libraries/logging/ts`)
 
 ```
 Logger.*  ->  host LogLayer (configureLogger)  ->  scrubber plugin

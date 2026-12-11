@@ -48,7 +48,7 @@ fn clean() -> tempfile::TempDir {
     catalog(root, &[("lib-alpha", "libraries/lib-alpha")]);
     crate_at(root, "libraries/lib-alpha", "lib-alpha", "0.2.1");
     released(root, "lib-alpha", &["0.1.0", "0.2.0", "0.2.1"]);
-    ts(root, "frontend/libraries/logging", json!({ "name": "@lib/logging", "version": "0.0.0", "private": true }));
+    ts(root, "libraries/logging/ts", json!({ "name": "@lib/logging", "version": "0.0.0", "private": true }));
     ts(root, "frontend/libraries/skin", json!({ "name": "@lib/skin", "version": "0.0.0", "private": true, "dependencies": { "@lib/logging": "workspace:*" } }));
     dir
 }

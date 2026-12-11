@@ -190,7 +190,7 @@
         "{projectRoot}/testing/**/*",
         "{workspaceRoot}/frontend/libraries/app-config/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -211,7 +211,7 @@
         "{workspaceRoot}/frontend/libraries/app-config/**/*",
         "{workspaceRoot}/frontend/libraries/app-di/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -227,7 +227,7 @@
       "inputs": [
         "{projectRoot}/domain/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -249,7 +249,7 @@
         "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mts",
         "{workspaceRoot}/backend/leetcode-backend/service/harness/python.py",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -264,7 +264,7 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/plan/state/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "unitShared",
         "^production"
       ],
@@ -281,7 +281,7 @@
         "{projectRoot}/state/**/*",
         "{projectRoot}/testing/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -298,7 +298,7 @@
         "{projectRoot}/domain/**/*",
         "{projectRoot}/ui/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -316,7 +316,7 @@
         "{projectRoot}/domain/editor/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
-        "{workspaceRoot}/frontend/libraries/logging/**/*",
+        "{workspaceRoot}/libraries/logging/ts/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/scripts/cm6-bundle.mts",
         "{workspaceRoot}/pnpm-lock.yaml",
         "toolchain"

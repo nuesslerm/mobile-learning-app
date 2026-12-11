@@ -407,14 +407,14 @@ fn the_staged_gate_runs_through_nx() {
     git(w.repo.path(), &["add", "frontend/mla-tamagui/features/leetcode/project.json"]);
 
     // Given a change to the editor bundle's inputs, Then its freshness check runs before the gate, and a stale bundle stops it
-    w.put("frontend/libraries/logging/src/z.ts", "export {};\n");
+    w.put("libraries/logging/ts/src/z.ts", "export {};\n");
     let bundle = nx("check:bundle:editor", &["feature-leetcode"]);
     let lint_root = lint(&["root-ws"]);
-    let result = w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], json!([]), &[]);
+    let result = w.staged(&["--files", "libraries/logging/ts/src/z.ts"], json!([]), &[]);
     assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
     let stale = json!([{ "match": "check:bundle:editor", "code": 4 }]);
-    assert_eq!(w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], stale, &[]).exit_code, 4);
+    assert_eq!(w.staged(&["--files", "libraries/logging/ts/src/z.ts"], stale, &[]).exit_code, 4);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
 
     // And so does a change to anything else the page imports: the CodeMirror host and the editor API

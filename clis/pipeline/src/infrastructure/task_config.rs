@@ -211,9 +211,9 @@ mod tests {
     fn given_a_staged_source_edit_when_checking_for_task_metadata_changes_then_no_static_audit_is_needed() {
         // Given source, package metadata and shared config, only the metadata can alter the task setup.
         assert!(!relevant("clis/t3-serve/src/lib.rs"));
-        assert!(!relevant("frontend/libraries/logging/src/types.ts"));
+        assert!(!relevant("libraries/logging/ts/src/types.ts"));
         assert!(!relevant("docs/solutions/ci/cache-layers.md"));
-        assert!(relevant("frontend/libraries/logging/package.json"));
+        assert!(relevant("libraries/logging/ts/package.json"));
         assert!(relevant("frontend/.oxlintrc.json"));
         assert!(relevant("nx.json"));
     }
