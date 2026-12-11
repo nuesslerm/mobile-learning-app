@@ -193,7 +193,7 @@ fn a_guard_with_a_token_keeps_one_check_run_with_the_machines_state_and_complete
         .unwrap();
 
     // When it runs for a moment and the job ends (the step stops it with SIGTERM)
-    std::thread::sleep(Duration::from_millis(1500));
+    waits::pace("the heartbeat step runs for a moment", Duration::from_millis(1500));
     let _ = std::process::Command::new("kill").args(["-TERM", &guard.id().to_string()]).status();
     let _ = guard.wait();
     let text = std::fs::read_to_string(&calls).unwrap_or_default();
@@ -238,7 +238,7 @@ fn a_guard_without_a_token_posts_nothing() {
         .unwrap();
 
     // When it runs for a moment and is stopped
-    std::thread::sleep(Duration::from_millis(1200));
+    waits::pace("the guard runs for a moment", Duration::from_millis(1200));
     let _ = std::process::Command::new("kill").args(["-TERM", &guard.id().to_string()]).status();
     let _ = guard.wait();
 

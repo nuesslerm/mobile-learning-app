@@ -86,7 +86,7 @@ pub fn served(app: &Path, group: &str, platform: &str) -> serde_json::Value {
             Ok(r) => last = format!("HTTP {}", r.status),
             Err(e) => last = e,
         }
-        std::thread::sleep(Duration::from_secs(1));
+        waits::pace("the update server is asked again", Duration::from_secs(1));
     }
     serde_json::json!({ "platform": platform, "runtimeVersion": runtime, "url": url, "error": format!("not served within {} s, last answer: {last}", timeout.as_secs()) })
 }

@@ -60,15 +60,12 @@ fn run(program: &str, args: &[&str]) -> Result<String, String> {
 
 /// Cost Management answers 429 after a burst of queries; the second and third tries wait it out.
 fn run_patient(program: &str, args: &[&str]) -> Result<String, String> {
-    let mut last = String::new();
-    for wait in [0u64, 20, 40] {
-        std::thread::sleep(Duration::from_secs(wait));
-        match run(program, args) {
-            Err(reason) if reason.contains("Too Many Requests") => last = reason,
-            other => return other,
-        }
-    }
-    Err(last)
+    let policy = waits::Backoff { first: Duration::from_secs(20), longest: Duration::from_secs(40), attempts: 3 };
+    let ran = waits::retry("Cost Management answers without a 429", policy, || match run(program, args) {
+        Err(reason) if reason.contains("Too Many Requests") => Err(reason),
+        other => Ok(other),
+    });
+    ran.unwrap_or_else(|spent| Err(spent.last))
 }
 
 fn month_start() -> Result<String, String> {

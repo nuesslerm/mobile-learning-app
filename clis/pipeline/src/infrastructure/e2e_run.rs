@@ -181,21 +181,14 @@ fn spawn_and_wait(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
         Err(e) => return ("error", format!("cannot start the runner: {e}"), 0),
     };
     let (mut verdict, mut note) = ("error", String::new());
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                verdict = if status.success() { "pass" } else { "fail" };
-                break;
-            }
-            Ok(None) if start.elapsed() > timeout => {
+    {
+        let ended = waits::wait_until("the runner ends", timeout.saturating_sub(start.elapsed()), || child.try_wait().transpose());
+        match ended {
+            Ok(Ok(status)) => verdict = if status.success() { "pass" } else { "fail" },
+            Ok(Err(e)) => note = format!("lost the runner: {e}"),
+            Err(_) => {
                 device_run::stop_run(&mut child);
                 note = format!("timed out after {}s", timeout.as_secs());
-                break;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(500)),
-            Err(e) => {
-                note = format!("lost the runner: {e}");
-                break;
             }
         }
     }

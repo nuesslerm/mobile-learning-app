@@ -7,7 +7,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["only", "dir", "wait", "rca-port", "leetcode-port", "stt-port", "opencode-port"], flags: &["no-build"], positional: Positional::Exactly(1), ..Spec::NONE };
@@ -140,20 +140,20 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
     let mut child = command.spawn().map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
     let pid = child.id();
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let deadline = Instant::now() + wait;
-    loop {
+    let answered = waits::wait_until("the backend answers /health", wait, || {
         if let Ok(Some(status)) = child.try_wait() {
-            return Err(format!("{} ended with {status} before /health answered; log {}:\n{}", def.name, log.display(), tail(&log)));
+            return Some(Err(status));
         }
-        if health(addr, def.health) {
-            break;
-        }
-        if Instant::now() >= deadline {
+        health(addr, def.health).then_some(Ok(()))
+    });
+    match answered {
+        Ok(Ok(())) => {}
+        Ok(Err(status)) => return Err(format!("{} ended with {status} before /health answered; log {}:\n{}", def.name, log.display(), tail(&log))),
+        Err(_) => {
             kill_group(pid, true);
             let _ = child.wait();
             return Err(format!("{} did not answer /health within {}s; log {}:\n{}", def.name, wait.as_secs(), log.display(), tail(&log)));
         }
-        std::thread::sleep(Duration::from_millis(100));
     }
     let url = format!("http://127.0.0.1:{port}");
     Ok(json!({
@@ -193,21 +193,21 @@ fn start_desktop(def: &Def, bin: &Path, dir: &Path, wait: Duration, peers: &[Val
     command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
     let mut child = command.spawn().map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
     let pid = child.id();
-    let deadline = Instant::now() + wait;
-    let listening = loop {
+    let said_line = waits::wait_until("the backend says where it listens", wait, || {
         if let Ok(Some(status)) = child.try_wait() {
-            return Err(format!("{} ended with {status} before it listened; log {}:\n{}", def.name, log.display(), tail(&log)));
+            return Some(Err(status));
         }
         let line = std::fs::read_to_string(&said).unwrap_or_default();
-        if let Some(value) = line.lines().next().and_then(|l| serde_json::from_str::<Value>(l).ok()) {
-            break value;
-        }
-        if Instant::now() >= deadline {
+        line.lines().next().and_then(|l| serde_json::from_str::<Value>(l).ok()).map(Ok)
+    });
+    let listening = match said_line {
+        Ok(Ok(value)) => value,
+        Ok(Err(status)) => return Err(format!("{} ended with {status} before it listened; log {}:\n{}", def.name, log.display(), tail(&log))),
+        Err(_) => {
             kill_group(pid, true);
             let _ = child.wait();
             return Err(format!("{} did not listen within {}s; log {}:\n{}", def.name, wait.as_secs(), log.display(), tail(&log)));
         }
-        std::thread::sleep(Duration::from_millis(200));
     };
     let addr: SocketAddr = listening["addr"].as_str().and_then(|a| a.parse().ok()).ok_or_else(|| format!("{} said no address: {listening}", def.name))?;
     if !health(addr, def.health) {
@@ -448,10 +448,7 @@ fn stop_all(all: &[Recorded]) -> Vec<Value> {
                 "gone"
             } else {
                 kill_group(r.pid, false);
-                let deadline = Instant::now() + STOP_WAIT;
-                while still_there(r) && Instant::now() < deadline {
-                    std::thread::sleep(Duration::from_millis(50));
-                }
+                let _ = waits::wait_until("the process group leaves", STOP_WAIT, || (!still_there(r)).then_some(()));
                 if still_there(r) {
                     kill_group(r.pid, true);
                     "kill"

@@ -28,6 +28,7 @@ path = "src/bin/pipeline.rs"
 test = false
 
 [dependencies]
+waits = { version = "0.2", registry = "mla" }
 pipeline-architecture = { path = "../pipeline-architecture" }
 pipeline-reporting = { path = "../pipeline-reporting" }
 wf-kit = { path = "../wf-kit" }

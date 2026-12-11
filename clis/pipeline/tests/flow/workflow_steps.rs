@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Output, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub fn read(path: &str) -> String {
     std::fs::read_to_string(repo_root().join(path)).unwrap_or_else(|e| panic!("{path} is readable: {e}"))
@@ -94,17 +94,11 @@ impl Scratch {
         });
         let out = read(Box::new(child.stdout.take().unwrap()));
         let err = read(Box::new(child.stderr.take().unwrap()));
-        let deadline = Instant::now() + Duration::from_secs(90);
-        let status = loop {
-            if let Some(status) = child.try_wait().expect("the step can be waited for") {
-                break status;
-            }
-            if Instant::now() > deadline {
-                let _ = Command::new("kill").args(["-KILL", "--", &format!("-{pgid}")]).status();
-                break child.wait().expect("the killed step is reaped");
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        };
+        let ended = waits::wait_until("the step ends", Duration::from_secs(90), || child.try_wait().expect("the step can be waited for"));
+        let status = ended.unwrap_or_else(|_| {
+            let _ = Command::new("kill").args(["-KILL", "--", &format!("-{pgid}")]).status();
+            child.wait().expect("the killed step is reaped")
+        });
         Output { status, stdout: out.join().unwrap(), stderr: err.join().unwrap() }
     }
 }

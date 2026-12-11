@@ -3,7 +3,7 @@
 use serde_json::Value;
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The package files a result carries: `recording: <file>` lines of the harness run.
 pub fn recordings_in(log: &str) -> Vec<String> {
@@ -22,12 +22,8 @@ const STOP_GRACE: Duration = Duration::from_secs(15);
 pub fn stop_run(child: &mut std::process::Child) {
     let pgid = nix::unistd::Pid::from_raw(child.id() as i32);
     let _ = nix::sys::signal::killpg(pgid, nix::sys::signal::Signal::SIGTERM);
-    let deadline = Instant::now() + STOP_GRACE;
-    while Instant::now() < deadline {
-        if matches!(child.try_wait(), Ok(Some(_)) | Err(_)) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(250));
+    if waits::wait_until("the run ends after SIGTERM", STOP_GRACE, || matches!(child.try_wait(), Ok(Some(_)) | Err(_)).then_some(())).is_ok() {
+        return;
     }
     let _ = nix::sys::signal::killpg(pgid, nix::sys::signal::Signal::SIGKILL);
     let _ = child.wait();
@@ -152,15 +148,11 @@ pub fn update_target(sha: &str, platform: &str) -> Result<UpdateTarget, UpdatePr
 pub fn connect_serial(serial: &str) -> Result<String, String> {
     let serial = serial.to_string();
     let adb = |args: &[&str]| Command::new("adb").args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    let start = Instant::now();
-    loop {
+    let policy = waits::Backoff { first: Duration::from_secs(3), longest: Duration::from_secs(3), attempts: 21 };
+    waits::retry("the device answers adb", policy, || {
         adb(&["connect", &serial]);
-        if adb(&["-s", &serial, "get-state"]) == "device" {
-            return Ok(serial);
-        }
-        if start.elapsed() > Duration::from_secs(60) {
-            return Err(format!("adb cannot reach the device at {serial}"));
-        }
-        std::thread::sleep(Duration::from_secs(3));
-    }
+        if adb(&["-s", &serial, "get-state"]) == "device" { Ok(()) } else { Err(()) }
+    })
+    .map(|()| serial.clone())
+    .map_err(|_| format!("adb cannot reach the device at {serial}"))
 }
