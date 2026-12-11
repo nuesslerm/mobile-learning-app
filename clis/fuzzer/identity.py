@@ -30,6 +30,10 @@ def _text(value):
     return _VOLATILE.sub("<volatile>", " ".join(value.split()))
 
 
+def stable_selector(value):
+    return isinstance(value, str) and bool(value.strip()) and not _VOLATILE.search(value)
+
+
 def _element(row):
     secure = row.get("type") == "XCUIElementTypeSecureTextField" or row.get("secure") is True
     return {

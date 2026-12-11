@@ -116,9 +116,18 @@ def controls(observation, actions, prefixes, platform):
         found[action_key(action)] = action
     for row in visible:
         selector = row.get("AXUniqueId") or row.get("id")
-        if is_control(row) and isinstance(selector, str) and selector.startswith(prefixes):
+        if not (is_control(row) and isinstance(selector, str) and selector.startswith(prefixes)):
+            continue
+        if identity.stable_selector(selector):
             action = {"verb": "tap-on", "strategy": "id", "selector": selector}
-            found.setdefault(action_key(action), action)
+        else:
+            label = row.get("AXLabel") or row.get("name") or row.get("label") or row.get("text")
+            if not identity.stable_selector(label):
+                continue
+            action = {"verb": "tap-on", "strategy": "text", "selector": label}
+            if len(matching(selectable, action)) != 1:
+                continue
+        found.setdefault(action_key(action), action)
     return dict(sorted(found.items()))
 
 

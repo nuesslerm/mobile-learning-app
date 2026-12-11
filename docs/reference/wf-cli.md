@@ -3239,7 +3239,8 @@ Crawl expands the shortest reachable frontier in a resettable fixture. The
 catalog contains fixtures with an id, a reset URL, and safe actions. Supply
 tap-on actions with strategy id or text and an exact selector. Use input-text
 with a selector and a synthetic text value. The optional discover list names
-safe test-ID prefixes for automatic tap discovery. Gestures are back, dismiss, and
+safe test-ID prefixes for automatic tap discovery. Generated IDs use a unique
+stable label when available. Gestures are back, dismiss, and
 scroll. Back uses system Back on Android and a visible Back control on
 browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
 resumes from the graph for the supplied build and fixture, and reports

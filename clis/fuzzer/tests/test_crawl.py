@@ -160,3 +160,17 @@ class CrawlTest(unittest.TestCase):
                 else:
                     self.assertEqual(calls[-1], ("tap-on", "--text", "^Back$"))
                     self.assertEqual(crawl.controls(screen("Root"), [action], (), platform), {})
+
+    def test_given_generated_control_ids_when_discovered_then_stable_labels_keep_paths_replayable(self):
+        from fuzzer.identity import identify
+
+        def observe(identifier):
+            return {"elements": [{"role": "button", "id": f"fixture-{identifier}", "text": "Open"}]}
+
+        first = observe("9f2271e8-c5e4-4a81-bd40-8775fc11fe96")
+        second = observe("080f014b-ca2c-4ac4-a769-b3c9f120d0c0")
+        a = crawl.controls(first, [], ("fixture-",), "browser")
+        b = crawl.controls(second, [], ("fixture-",), "browser")
+        self.assertEqual(list(a.values()), [{"verb": "tap-on", "strategy": "text", "selector": "Open"}])
+        self.assertEqual(a, b)
+        self.assertEqual(identify("browser", first, a, {}, {})[0], identify("browser", second, b, {}, {})[0])

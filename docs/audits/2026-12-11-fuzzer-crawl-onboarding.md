@@ -17,7 +17,7 @@ The browser harness drove the Expo web export of our Coding Agent screen in a di
 
 The pilot visited six states. Seven transitions completed, one attempted control was blocked, and no declared actions remained pending. The successful path needed four graph actions. Its synthetic code entry action included focus, typing, and Save. The camera scanner, OS permission prompts, and feature-flag variants are outside this web fixture's action set.
 
-The companion populated fixture used the same pairing flow with one mocked workspace. The crawler reached “Sandbox workspace” and verified its own four-action replay. Its destination fingerprint differed from the empty fixture's. The mobile browser does not exercise OS camera permission prompts.
+The companion populated fixture used the same pairing flow with one mocked workspace. The crawler reached “Sandbox workspace” and verified its own four-action replay. Its destination fingerprint differed from the empty fixture's. Separately, the app's flow tests exercised a denied camera permission on refocus and an invalid code followed by a successful mock exchange. Both passed with the Tamagui and Orca skin configurations. OS camera dialogs are outside the browser fixture.
 
 A separate browser fixture replayed a two-action path to its deepest checkpoint. Changing one branch in the next build invalidated its incoming edge and dependent route. The sibling branch reverified, and the original graph stayed available.
 
