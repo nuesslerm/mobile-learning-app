@@ -2,7 +2,7 @@
 use crate::infrastructure::socket;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use crate::infrastructure::traffic::Stream;
+use serve_lifecycle::traffic::Stream;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 use t3_contracts::environment::ORCHESTRATION_PROTOCOL_HEADER;

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
-const SERVE: Spec = Spec { values: &["rca-url", "workspace", "executor", "root", "worktree-base", "browse-allow", "secret-env", "reconnect-for"], flags: &["reconnect", "git-hooks"], positional: Positional::None, ..Spec::NONE };
+const SERVE: Spec = Spec { values: &["rca-url", "workspace", "executor", "root", "worktree-base", "browse-allow", "secret-env", "reconnect-for", "traffic-dir"], flags: &["reconnect", "git-hooks"], positional: Positional::None, ..Spec::NONE };
 const DEFAULT_BEARER_ENV: &str = "CHAT_AGENT_API_SECRET";
 /// Hosts a browser page may reach beyond the public internet, as `host:port,host:port` (none by default).
 const BROWSER_ALLOW_ENV: &str = "RCA_EXEC_BROWSER_ALLOW";
@@ -49,13 +49,13 @@ pub fn serve_alone(args: &[String]) -> Option<i32> {
 
 /// Opens the channel again after it dropped, for the same executor: its ptys and processes go on. Tries with a pause that doubles from 200 ms to 5 s,
 /// for `window`; None when rca did not come back in that time.
-fn reattach(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: &Arc<dyn ToolExecutor>, window: std::time::Duration, shutdown: &Arc<AtomicBool>) -> Option<ExecChannel> {
+fn reattach(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: &Arc<dyn ToolExecutor>, window: std::time::Duration, shutdown: &Arc<AtomicBool>, traffic: &Option<Arc<serve_lifecycle::traffic::Traffic>>) -> Option<ExecChannel> {
     let policy = waits::Backoff { first: std::time::Duration::from_millis(200), longest: std::time::Duration::from_secs(5), attempts: attempts_within(window) };
     waits::retry("rca takes the executor back", policy, || {
         if shutdown.load(Ordering::SeqCst) {
             return Ok(None);
         }
-        ExecChannel::open_until(url, id, workspace, bearer, executor.clone(), shutdown.clone()).map(Some)
+        ExecChannel::open_until(url, id, workspace, bearer, executor.clone(), shutdown.clone(), traffic.clone()).map(Some)
     })
     .ok()
     .flatten()
@@ -114,7 +114,12 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
     if let Err(error) = serve_lifecycle::stop_on_signal(&shutdown) {
         return Some(failure(error.to_string(), "check signal handler availability", json!({})));
     }
-    let channel = match ExecChannel::open_until(url, p.val("executor"), workspace, &bearer, executor.clone(), shutdown.clone()) {
+    let tap = match serve_lifecycle::traffic::open(p.val("traffic-dir").map(std::path::Path::new), "exec-traffic/1") {
+        Ok(tap) => tap,
+        Err(error) => return Some(failure(error.to_string(), "pass a new private --traffic-dir", json!({}))),
+    };
+    let traffic = tap.as_ref().map(|tap| tap.traffic.clone());
+    let channel = match ExecChannel::open_until(url, p.val("executor"), workspace, &bearer, executor.clone(), shutdown.clone(), traffic.clone()) {
         Ok(channel) => channel,
         Err(error) => return Some(failure(error, "check --rca-url (http://host:port) and that the bearer is the rca service's", json!({}))),
     };
@@ -122,13 +127,16 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
     if let Some(base) = p.val("worktree-base") {
         attached["worktreeBase"] = json!(base);
     }
+    if let Some(tap) = &tap {
+        attached["trafficSocket"] = json!(tap.socket);
+    }
     println!("{attached}");
     let reconnect = p.flag("reconnect");
     let window = std::time::Duration::from_secs(p.val("reconnect-for").and_then(|s| s.parse().ok()).unwrap_or(DEFAULT_RECONNECT_SECS));
     let mut outcome = channel.wait();
     let mut gave_up = false;
     while reconnect && !shutdown.load(Ordering::SeqCst) && !matches!(outcome, Ok(Some(exec_proto::REPLACED))) {
-        match reattach(url, p.val("executor"), workspace, &bearer, &executor, window, &shutdown) {
+        match reattach(url, p.val("executor"), workspace, &bearer, &executor, window, &shutdown, &traffic) {
             Some(again) => {
                 println!("{}", json!({"ok": true, "event": "reattached", "workspace": workspace}));
                 outcome = again.wait();

@@ -34,8 +34,17 @@ fn start(dir: &Path) -> Gateway {
     start_mode(dir, "serve", "ws://127.0.0.1:1")
 }
 fn start_mode(dir: &Path, mode: &str, upstream: &str) -> Gateway {
-    let mut child = cli()
-        .args([mode, "--state-dir"])
+    start_with_traffic(dir, mode, upstream, None)
+}
+fn start_with_traffic(dir: &Path, mode: &str, upstream: &str, traffic: Option<&Path>) -> Gateway {
+    let mut cmd = cli();
+    if let Some(traffic) = traffic {
+        cmd.args([mode, "--traffic-dir"]).arg(traffic);
+    } else {
+        cmd.arg(mode);
+    }
+    let mut child = cmd
+        .arg("--state-dir")
         .arg(dir)
         .env("RCA_MOBILE_UPSTREAM", upstream)
         .env("RCA_MOBILE_BEARER", "test")
@@ -68,6 +77,57 @@ fn call(address: &str, method: &str, path: &str, token: &str, body: Value) -> (u
         headers.split_whitespace().nth(1).unwrap().parse().unwrap(),
         serde_json::from_str(json).unwrap(),
     )
+}
+
+#[test]
+fn live_traffic_includes_the_gateway_pairing_request_and_response() {
+    // Given a mobile gateway with an attached reader
+    let root = State(Path::new("/tmp").join(Uuid::new_v4().to_string()));
+    std::fs::create_dir(&root.0).unwrap();
+    let traffic = root.0.join("traffic");
+    let gateway = start_with_traffic(
+        &root.0.join("state"),
+        "serve",
+        "ws://127.0.0.1:1",
+        Some(&traffic),
+    );
+    let socket = std::os::unix::net::UnixStream::connect(traffic.join("traffic.sock")).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let mut monitor = BufReader::new(socket)
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap());
+    assert_eq!(monitor.next().unwrap()["event"], "ready");
+
+    // When the client submits a rejected pairing code
+    let (status, response) = request(&gateway, "POST", "", json!({"code":"bad"}));
+    assert_eq!(status, 401);
+
+    // Then the live stream includes the original request and the HTTP response
+    let mut received = String::new();
+    let mut sent = String::new();
+    let body = response.to_string();
+    while sent
+        .split_once("\r\n\r\n")
+        .is_none_or(|(_, actual)| actual.len() < body.len())
+    {
+        let row = monitor.next().unwrap();
+        assert_eq!(row["schema"], "rca-serve-traffic/1");
+        assert_eq!(row["protocol"], "tcp");
+        match row["direction"].as_str().unwrap() {
+            "request" => received.push_str(row["text"].as_str().unwrap()),
+            "response" => sent.push_str(row["text"].as_str().unwrap()),
+            direction => panic!("unexpected direction {direction}"),
+        }
+    }
+    assert!(received.starts_with("POST /v1/pair HTTP/1.1"));
+    assert!(received.ends_with(r#"{"code":"bad"}"#));
+    assert!(sent.starts_with("HTTP/1.1 401"));
+    assert_eq!(
+        serde_json::from_str::<Value>(sent.split_once("\r\n\r\n").unwrap().1).unwrap(),
+        response
+    );
 }
 
 #[test]
@@ -181,7 +241,11 @@ fn given_an_rca_t3_invite_when_redeemed_then_the_session_can_get_an_rpc_ticket()
         .unwrap();
     assert!(invite.status.success());
     let offer: Value = serde_json::from_slice(&invite.stdout).unwrap();
-    assert!(offer["scopes"].as_array().unwrap().iter().any(|scope| scope == "preview:operate"));
+    assert!(offer["scopes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|scope| scope == "preview:operate"));
     let code = offer["code"].as_str().unwrap();
     let form = format!(
         "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&subject_token={code}"

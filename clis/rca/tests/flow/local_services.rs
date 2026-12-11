@@ -84,3 +84,47 @@ fn start_forwards_the_remaining_arguments_to_the_selected_binary() {
         "exec\nserve\n--workspace\nrepo\n--root\n/tmp/example\n"
     );
 }
+
+#[test]
+fn traffic_follows_the_selected_target_and_preserves_every_line() {
+    use std::io::Write;
+    use std::os::unix::net::UnixListener;
+
+    // Given a local monitor socket serving each supported target's schema
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
+    let socket = UnixListener::bind(dir.path().join("traffic.sock")).unwrap();
+    for (selector, schema) in [
+        (&["--serve", "t3"][..], "t3-traffic/1"),
+        (&["--serve", "orca"][..], "orca-traffic/1"),
+        (&["--serve", "conductor"][..], "conductor-traffic/1"),
+        (&["--serve", "rca"][..], "rca-serve-traffic/1"),
+        (&["--exec"][..], "exec-traffic/1"),
+        (&["--service"][..], "rca-service-traffic/1"),
+    ] {
+        let wire = format!("{{ \"event\":\"ready\", \"schema\":\"{schema}\" }}\n{{ \"event\":\"traffic\", \"text\": \"fixture\" }}\n");
+        let sender = socket.try_clone().unwrap();
+        let data = wire.clone();
+        let writer = std::thread::spawn(move || {
+            sender
+                .accept()
+                .unwrap()
+                .0
+                .write_all(data.as_bytes())
+                .unwrap();
+        });
+
+        // When the CLI attaches with the selector
+        let mut args = vec!["traffic", "--traffic-dir", dir.path().to_str().unwrap()];
+        args.extend_from_slice(selector);
+        let receipt = run(&args);
+
+        // Then it keeps the original JSONL bytes
+        writer.join().unwrap();
+        assert!(
+            receipt.status.success(),
+            "{}",
+            String::from_utf8_lossy(&receipt.stderr)
+        );
+        assert_eq!(receipt.stdout, wire.as_bytes());
+    }
+}

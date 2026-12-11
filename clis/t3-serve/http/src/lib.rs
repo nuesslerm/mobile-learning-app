@@ -5,7 +5,7 @@
 mod infrastructure;
 
 use infrastructure::http;
-use infrastructure::traffic::{Stream, Tap};
+use serve_lifecycle::traffic::{self, Stream, Tap};
 use std::io;
 use std::net::{SocketAddr, TcpListener, ToSocketAddrs};
 use std::path::Path;
@@ -58,7 +58,7 @@ pub fn serve_with_traffic(bind: impl ToSocketAddrs, svc: Service, traffic_dir: O
     let listener = TcpListener::bind(bind)?;
     listener.set_nonblocking(true)?;
     let addr = listener.local_addr()?;
-    let tap = traffic_dir.map(Tap::open).transpose()?;
+    let tap = traffic::open(traffic_dir, "t3-traffic/1")?;
     let traffic = tap.as_ref().map(|tap| Arc::clone(&tap.traffic));
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();

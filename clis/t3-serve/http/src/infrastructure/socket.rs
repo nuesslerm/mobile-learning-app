@@ -2,7 +2,7 @@
 use crate::infrastructure::http::{respond, Request};
 use serde_json::json;
 use std::io::{ErrorKind, Write};
-use crate::infrastructure::traffic::Stream;
+use serve_lifecycle::traffic::Stream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use t3_core::rpc::Connection;

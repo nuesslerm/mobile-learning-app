@@ -20,7 +20,7 @@ Commands:
   start                    Start a local executor or mapper
   stop                     Stop the selected local service, executor, or mapper
   pair                     Mint a T3 or Orca pairing link
-  traffic                  Follow live HTTP and WebSocket traffic from T3
+  traffic                  Follow live traffic from a local RCA process
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout

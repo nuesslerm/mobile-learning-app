@@ -124,7 +124,7 @@ impl Harness {
         devices.register(device.clone()).expect("a device");
         let host_public = keys.public;
         let shared = Shared { host: host.clone(), keys: Arc::new(keys), devices: devices.clone(), entropy: Arc::new(SystemEntropy), handshake_deadline: deadline };
-        let running = transport::serve("127.0.0.1:0", shared).expect("loopback");
+        let running = transport::serve("127.0.0.1:0", shared, None).expect("loopback");
         let addr = running.addr();
         Harness { agent, host, devices, principals, device, host_public, probe_inbound, running: Some(running), addr }
     }

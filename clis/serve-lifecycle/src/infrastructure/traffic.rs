@@ -11,14 +11,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const SCHEMA: &str = "t3-traffic/1";
 const INTERVAL: Duration = Duration::from_millis(100);
 const MAX_CHUNK: usize = 1024 * 1024;
 
-#[derive(Default)]
-pub(crate) struct Traffic {
+pub struct Traffic {
+    schema: &'static str,
     sink: Mutex<Option<Arc<Queue>>>,
     connection: AtomicU64,
 }
@@ -46,9 +45,9 @@ struct Connection {
 }
 
 impl Record {
-    fn json(&self) -> Value {
+    fn json(&self, schema: &'static str) -> Value {
         let mut row = json!({
-            "schema": SCHEMA, "event": "traffic", "atMs": self.at_ms,
+            "schema": schema, "event": "traffic", "atMs": self.at_ms,
             "connection": self.connection.id, "peer": self.connection.peer, "local": self.connection.local,
             "protocol": self.protocol, "direction": self.direction,
             "part": self.part, "last": self.last, "bytes": self.bytes.len()
@@ -62,7 +61,7 @@ impl Record {
 }
 
 impl Traffic {
-    pub(crate) fn attached(&self) -> bool {
+    pub fn attached(&self) -> bool {
         self.sink.lock().unwrap().is_some()
     }
 
@@ -105,7 +104,7 @@ impl Traffic {
     }
 }
 
-pub(crate) struct Tap {
+pub struct Tap {
     pub traffic: Arc<Traffic>,
     pub socket: PathBuf,
     stop: Arc<AtomicBool>,
@@ -113,27 +112,43 @@ pub(crate) struct Tap {
 }
 
 impl Tap {
-    pub(crate) fn open(dir: &Path) -> io::Result<Self> {
+    pub fn open(dir: &Path, schema: &'static str) -> io::Result<Self> {
         DirBuilder::new().mode(0o700).create(dir)?;
         let socket = dir.join("traffic.sock");
-        let listener = match UnixListener::bind(&socket) {
+        let listener = match UnixListener::bind(&socket).and_then(|listener| {
+            listener.set_nonblocking(true)?;
+            Ok(listener)
+        }) {
             Ok(listener) => listener,
             Err(error) => {
+                let _ = fs::remove_file(&socket);
                 let _ = fs::remove_dir(dir);
                 return Err(error);
             }
         };
-        let traffic = Arc::new(Traffic::default());
+        let traffic = Arc::new(Traffic {
+            schema,
+            sink: Mutex::new(None),
+            connection: AtomicU64::new(0),
+        });
         let stop = Arc::new(AtomicBool::new(false));
         let own = Arc::clone(&traffic);
         let done = Arc::clone(&stop);
         let worker = thread::spawn(move || {
-            while let Ok((mut client, _)) = listener.accept() {
-                if done.load(Ordering::Acquire) {
-                    break;
+            while !done.load(Ordering::Acquire) {
+                match listener.accept() {
+                    Ok((mut client, _)) => {
+                        if client.set_nonblocking(false).is_ok() {
+                            let _ = follow(&mut client, &own, &done);
+                            *own.sink.lock().unwrap() = None;
+                        }
+                    }
+                    Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                        thread::park_timeout(Duration::from_millis(20))
+                    }
+                    Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                    Err(_) => break,
                 }
-                let _ = follow(&mut client, &own, &done);
-                *own.sink.lock().unwrap() = None;
             }
         });
         Ok(Self {
@@ -148,8 +163,8 @@ impl Tap {
 impl Drop for Tap {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
-        let _ = UnixStream::connect(&self.socket);
         if let Some(worker) = self.worker.take() {
+            worker.thread().unpark();
             let _ = worker.join();
         }
         let _ = fs::remove_file(&self.socket);
@@ -162,30 +177,44 @@ impl Drop for Tap {
 fn line(client: &mut UnixStream, row: Value) -> io::Result<()> {
     let mut bytes = serde_json::to_vec(&row)?;
     bytes.push(b'\n');
-    client.write_all(&bytes)
+    let deadline = Instant::now() + INTERVAL;
+    let mut unwritten = bytes.as_slice();
+    while !unwritten.is_empty() {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        client.set_write_timeout(Some(remaining))?;
+        let sent = client.write(unwritten)?;
+        if sent == 0 {
+            return Err(ErrorKind::WriteZero.into());
+        }
+        unwritten = &unwritten[sent..];
+    }
+    Ok(())
 }
 
 fn follow(client: &mut UnixStream, traffic: &Traffic, stop: &AtomicBool) -> io::Result<()> {
-    client.set_write_timeout(Some(INTERVAL))?;
     client.set_read_timeout(Some(Duration::from_millis(1)))?;
+    let schema = traffic.schema;
     let (send, receive) = mpsc::sync_channel::<Record>(32);
     let queue = Arc::new(Queue {
         send,
         dropped: AtomicU64::new(0),
     });
     *traffic.sink.lock().unwrap() = Some(Arc::clone(&queue));
-    line(client, json!({"schema": SCHEMA, "event": "ready"}))?;
+    line(client, json!({"schema": schema, "event": "ready"}))?;
     while !stop.load(Ordering::Acquire) {
         let next = receive.recv_timeout(INTERVAL);
         let dropped = queue.dropped.swap(0, Ordering::Relaxed);
         if dropped > 0 {
             line(
                 client,
-                json!({"schema": SCHEMA, "event": "gap", "dropped": dropped}),
+                json!({"schema": schema, "event": "gap", "dropped": dropped}),
             )?;
         }
         match next {
-            Ok(row) => line(client, row.json())?,
+            Ok(row) => line(client, row.json(schema))?,
             Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
             Err(mpsc::RecvTimeoutError::Timeout) => match client.read(&mut [0]) {
                 Err(error)
@@ -197,40 +226,68 @@ fn follow(client: &mut UnixStream, traffic: &Traffic, stop: &AtomicBool) -> io::
     Ok(())
 }
 
-pub(crate) struct Stream {
+pub fn open(dir: Option<&Path>, schema: &'static str) -> io::Result<Option<Tap>> {
+    dir.map(|dir| Tap::open(dir, schema)).transpose()
+}
+
+struct Observation {
+    traffic: Arc<Traffic>,
+    connection: Connection,
+}
+
+impl Observation {
+    fn new(traffic: Arc<Traffic>, peer: Option<SocketAddr>, local: Option<SocketAddr>) -> Self {
+        let id = traffic.connection.fetch_add(1, Ordering::Relaxed) + 1;
+        Self {
+            traffic,
+            connection: Connection { id, peer, local },
+        }
+    }
+
+    fn emit(&self, protocol: &'static str, direction: &'static str, bytes: &[u8]) {
+        self.traffic
+            .emit(self.connection, protocol, direction, bytes);
+    }
+}
+
+pub struct Stream {
     inner: TcpStream,
-    traffic: Option<(Arc<Traffic>, Connection)>,
+    traffic: Option<Observation>,
     http: bool,
+    client: bool,
 }
 
 impl Stream {
-    pub(crate) fn new(inner: TcpStream, traffic: Option<Arc<Traffic>>) -> Self {
+    pub fn new(inner: TcpStream, traffic: Option<Arc<Traffic>>) -> Self {
         let traffic = traffic.map(|traffic| {
-            let connection = Connection {
-                id: traffic.connection.fetch_add(1, Ordering::Relaxed) + 1,
-                peer: inner.peer_addr().ok(),
-                local: inner.local_addr().ok(),
-            };
-            (traffic, connection)
+            Observation::new(traffic, inner.peer_addr().ok(), inner.local_addr().ok())
         });
         Self {
             inner,
             traffic,
             http: true,
+            client: false,
         }
     }
 
-    pub(crate) fn upgraded(&mut self) {
+    pub fn client(inner: TcpStream, traffic: Option<Arc<Traffic>>) -> Self {
+        Self {
+            client: true,
+            ..Self::new(inner, traffic)
+        }
+    }
+
+    pub fn upgraded(&mut self) {
         self.http = false;
     }
 
-    pub(crate) fn attached(&self) -> bool {
+    pub fn attached(&self) -> bool {
         self.traffic
             .as_ref()
-            .is_some_and(|(traffic, _)| traffic.attached())
+            .is_some_and(|observation| observation.traffic.attached())
     }
 
-    pub(crate) fn message(&self, direction: &'static str, message: &tungstenite::Message) {
+    pub fn message(&self, direction: &'static str, message: &tungstenite::Message) {
         match message {
             tungstenite::Message::Text(text) => self.emit("websocket", direction, text.as_bytes()),
             tungstenite::Message::Binary(bytes) => self.emit("websocket.binary", direction, bytes),
@@ -239,8 +296,8 @@ impl Stream {
     }
 
     fn emit(&self, protocol: &'static str, direction: &'static str, bytes: &[u8]) {
-        if let Some((traffic, connection)) = &self.traffic {
-            traffic.emit(*connection, protocol, direction, bytes);
+        if let Some(observation) = &self.traffic {
+            observation.emit(protocol, direction, bytes);
         }
     }
 }
@@ -256,7 +313,11 @@ impl Read for Stream {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let n = self.inner.read(buf)?;
         if self.http && n != 0 {
-            self.emit("http", "request", &buf[..n]);
+            self.emit(
+                "http",
+                if self.client { "response" } else { "request" },
+                &buf[..n],
+            );
         }
         Ok(n)
     }
@@ -266,7 +327,11 @@ impl Write for Stream {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let n = self.inner.write(buf)?;
         if self.http && n != 0 {
-            self.emit("http", "response", &buf[..n]);
+            self.emit(
+                "http",
+                if self.client { "request" } else { "response" },
+                &buf[..n],
+            );
         }
         Ok(n)
     }
@@ -275,3 +340,6 @@ impl Write for Stream {
         self.inner.flush()
     }
 }
+
+#[cfg(feature = "async-traffic")]
+pub mod asynchronous;

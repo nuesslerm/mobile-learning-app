@@ -476,16 +476,39 @@ fn lifecycle_reports_and_gracefully_stops_the_executor_without_reconnecting() {
 
 #[test]
 fn the_serve_verb_attaches_to_rca_for_its_workspace_executes_a_request_and_ends_with_the_close_code() {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::net::UnixStream;
+
     // Given an in-test rca and a served directory
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let seen: Seen = Arc::default();
     // When `rca-exec serve` is started and rca asks it to write a file, then closes the channel cleanly
-    let child = serve_process(&url, dir.path(), Some("tok"));
+    let traffic = dir.path().join("traffic");
+    let socket_path = traffic.join("traffic.sock");
+    let child = std::process::Command::new(BIN)
+        .args(["serve", "--rca-url", &url, "--workspace", "w 1", "--root"])
+        .arg(dir.path()).args(["--secret-env", "RCA_TEST_BEARER", "--traffic-dir"])
+        .arg(&traffic).env("RCA_TEST_BEARER", "tok")
+        .stdout(std::process::Stdio::piped()).spawn().unwrap();
     let mut ws = accept(&listener, &seen);
-    send(&mut ws, json!({"id": "w1", "tool": "write_file", "args": {"path": "made.txt", "content": "by rca"}}));
+    let socket = UnixStream::connect(&socket_path).unwrap();
+    socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut monitor = BufReader::new(socket).lines().map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap());
+    assert_eq!(monitor.next().unwrap()["event"], "ready");
+    let request = r#"{ "id":"w1", "tool":"write_file", "args":{"path":"made.txt","content":"by rca"} }"#;
+    ws.send(Message::text(request)).unwrap();
     let (_, wrote) = until_result(&mut ws, "w1");
+    let incoming = monitor.next().unwrap();
+    let outgoing = monitor.next().unwrap();
+    assert_eq!(incoming["schema"], "exec-traffic/1");
+    assert_eq!(incoming["protocol"], "websocket");
+    assert_eq!(incoming["direction"], "request");
+    assert_eq!(incoming["text"], request);
+    assert_eq!(outgoing["direction"], "response");
+    assert_eq!(outgoing["connection"], incoming["connection"]);
+    assert_eq!(serde_json::from_str::<Value>(outgoing["text"].as_str().unwrap()).unwrap(), wrote);
     ws.close(Some(tungstenite::protocol::CloseFrame { code: 1000.into(), reason: "".into() })).unwrap();
     while ws.read().is_ok() {}
     let (code, lines) = json_lines(child);
@@ -493,7 +516,8 @@ fn the_serve_verb_attaches_to_rca_for_its_workspace_executes_a_request_and_ends_
     assert_eq!(seen.lock().unwrap().as_slice(), [("/exec/v2/executors?workspace=w%201".to_string(), Some("Bearer tok".to_string()))]);
     assert_eq!((wrote["ok"].clone(), std::fs::read_to_string(dir.path().join("made.txt")).unwrap()), (json!(true), "by rca".to_string()));
     assert_eq!(code, 0);
-    assert_eq!(lines, [json!({"ok": true, "event": "attached", "workspace": "w 1", "executor": "w 1", "root": dir.path().to_str().unwrap(), "rcaUrl": url}), json!({"ok": true, "event": "closed", "closeCode": 1000})]);
+    assert!(!traffic.exists());
+    assert_eq!(lines, [json!({"ok": true, "event": "attached", "workspace": "w 1", "executor": "w 1", "root": dir.path().to_str().unwrap(), "rcaUrl": url, "trafficSocket": socket_path}), json!({"ok": true, "event": "closed", "closeCode": 1000})]);
 }
 
 #[test]

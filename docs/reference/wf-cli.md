@@ -3045,12 +3045,12 @@ Exit 1 if shutdown is incomplete.
 
 Attach this directory to the rca service as an executor: open
 
-Usage: `wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME]`
+Usage: `wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME] [--traffic-dir <dir>]`
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME]
+Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME] [--traffic-dir <dir>]
 
 Attach this directory to the rca service as an executor: open
 GET /exec/v2/executors?workspace=<id> (a WebSocket, Authorization: Bearer) and
@@ -3084,6 +3084,7 @@ Options:
                               (commit, merge, rebase, checkout, ...); off by default
   --secret-env <NAME>         The environment variable holding the bearer (default
                               CHAT_AGENT_API_SECRET); the value is never printed
+  --traffic-dir <dir>        New private directory for wf rca traffic --exec
   -h, --help                  display help for command
 
 Environment only (no option):
@@ -4350,7 +4351,7 @@ Commands:
   start                    Start a local executor or mapper
   stop                     Stop the selected local service, executor, or mapper
   pair                     Mint a T3 or Orca pairing link
-  traffic                  Follow live HTTP and WebSocket traffic from T3
+  traffic                  Follow live traffic from a local RCA process
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
@@ -4401,19 +4402,25 @@ first, followed by that program's pairing options.
 ### `wf rca traffic`
 
 ```text
-Usage: wf rca traffic --serve t3 --traffic-dir <dir>
+Usage: wf rca traffic <--serve t3|orca|conductor|rca | --exec | --service> --traffic-dir <dir>
 
-Follow live traffic from a local T3 server started with the same --traffic-dir.
-The monitor uses a Unix socket in an owner-only directory and writes JSON lines
-to stdout. T3 stores no capture, and the monitor receives new traffic only.
+Follow live traffic over a Unix socket in an owner-only directory. Start T3,
+Orca, Conductor or the executor with --traffic-dir <dir>. For the first-party
+gateway, use wf rca-serve serve --traffic-dir <dir> with --serve rca. For the
+RCA service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
+directory for each process. One reader can follow each socket at a time.
 
-Rows use schema t3-traffic/1. After ready, traffic rows contain atMs, connection,
-local and peer addresses, protocol, direction, bytes, part, last, and either text
-or base64. HTTP rows
-contain the actual bytes read or written, in chunks. WebSocket rows contain
-application message payloads, with server pushes marked response. A gap row
-reports dropped records if the monitor falls behind. Payloads may contain
-credentials or private content. One monitor follows a socket at a time.
+The JSONL stream starts with ready. Traffic rows carry atMs, connection,
+local and peer addresses, protocol, direction, bytes, part, last, and either
+text or base64. T3, Orca and the executor expose HTTP bytes and WebSocket
+message payloads. Orca payloads retain the app's end-to-end encryption.
+Conductor, the first-party gateway and the RCA service expose raw TCP bytes,
+including HTTP and WebSocket framing. For the executor, incoming tool calls
+are requests and their outbound results are responses. A gap row reports
+dropped records if the reader falls behind.
+
+Traffic is available only while a reader is attached. The server stores no
+capture. Raw payloads can contain credentials and private content.
 ```
 
 ### `wf rca service`

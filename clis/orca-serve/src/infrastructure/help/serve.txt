@@ -23,6 +23,7 @@ Options:
   --port <n>           port (ORCA_PORT; default 6768; 0 picks a free one)
   --label <name>       the machine name the phone shows (ORCA_LABEL; default rca)
   --mobile-web-dir <dir>  the phone web page to serve: manifest.json and the assets it lists (ORCA_MOBILE_WEB_DIR; default none)
+  --traffic-dir <dir>  new private directory for wf rca traffic --serve orca
   --healthcheck        ask the server of this configuration for /health and exit 0 when it answers 200
 
 Environment:
