@@ -103,7 +103,7 @@ impl Sampler {
         let mut samples = Vec::new();
         let cpu = async {
             let first = self.host.read_stat().await?;
-            tokio::time::sleep(PROC_READ_GAP).await;
+            waits::pace_async("the second /proc/stat read", PROC_READ_GAP).await;
             let second = self.host.read_stat().await?;
             Ok::<_, crate::application::PortError>((host::cpu_percent(&first, &second), host::cpu_steal_iowait(&first, &second), host::cpu_kernel(&first, &second)))
         };

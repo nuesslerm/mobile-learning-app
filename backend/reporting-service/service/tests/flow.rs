@@ -385,7 +385,7 @@ async fn given_a_database_near_its_budget_when_the_prune_runs_then_only_the_olde
     // When the prune job runs
     let scheduler = app.start_sampling(Intervals { containers: Duration::from_secs(3600), host: Duration::from_secs(3600), runner: Duration::from_secs(3600), storage: Duration::from_secs(3600), prune: Duration::from_millis(30) });
     let series = eventually(&app, "/api/metrics/series?window=1h", |s| s["points"].as_array().unwrap().len() <= 8).await;
-    tokio::time::sleep(Duration::from_millis(150)).await;
+    waits::pace_async("later prune passes to find nothing", Duration::from_millis(150)).await;
     let later = get(&app, "/api/metrics/series?window=1h").await;
     scheduler.stop();
 

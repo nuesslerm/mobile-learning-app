@@ -15,38 +15,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "backend/leetcode-auth-cookie-capture/service/src/infrastructure/display_stack.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/leetcode-auth-cookie-capture/service/src/infrastructure/system_clock.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/leetcode-auth-cookie-capture/service/tests/flow/upstream.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/leetcode-backend/service/tests/flow/upstream.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "backend/leetcode-backend/tests/bench/harness.ts|timer-promise#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
@@ -56,18 +24,6 @@
     },
     {
       "key": "backend/leetcode-backend/tests/bench/service.benchmark.test.ts|timer-promise#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/reporting-service/core/src/application/sampler.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/reporting-service/service/tests/flow.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "backend/reporting-service/service/tests/integration.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

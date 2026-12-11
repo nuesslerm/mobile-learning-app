@@ -16,6 +16,7 @@ thiserror.workspace = true
 futures-util.workspace = true
 time.workspace = true
 tracing.workspace = true
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 tokio = { workspace = true, features = ["rt", "time", "sync", "macros"] }
 
 [package.metadata.arch]

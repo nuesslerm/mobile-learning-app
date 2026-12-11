@@ -25,6 +25,7 @@ service-kit = { version = "0.1", registry = "mla", features = ["outbound"] }
 subtle.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt-multi-thread", "signal"] }
 tracing.workspace = true
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 
 [dev-dependencies]
 service-kit = { version = "0.1", registry = "mla", features = ["e2e", "blackbox"] }

@@ -11,6 +11,6 @@ impl Clock for SystemClock {
     }
 
     async fn sleep_ms(&self, ms: u64) {
-        tokio::time::sleep(Duration::from_millis(ms)).await;
+        waits::pace_async("the scheduled pause", Duration::from_millis(ms)).await;
     }
 }
