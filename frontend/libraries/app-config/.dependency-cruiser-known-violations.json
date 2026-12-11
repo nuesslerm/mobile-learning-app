@@ -2,7 +2,7 @@
   {
     "type": "dependency",
     "from": "src/adapters/appConfig.ts",
-    "to": "../logging/src/index.ts",
+    "to": "../../../libraries/logging/ts/src/index.ts",
     "unresolvedTo": "@lib/logging",
     "dependencyTypes": [
       "aliased",
@@ -19,7 +19,7 @@
   {
     "type": "dependency",
     "from": "src/core/devRuntimeConfig.ts",
-    "to": "../logging/src/index.ts",
+    "to": "../../../libraries/logging/ts/src/index.ts",
     "unresolvedTo": "@lib/logging",
     "dependencyTypes": [
       "aliased",
@@ -36,7 +36,7 @@
   {
     "type": "dependency",
     "from": "src/core/nativeLaunchArgs.ts",
-    "to": "../logging/src/index.ts",
+    "to": "../../../libraries/logging/ts/src/index.ts",
     "unresolvedTo": "@lib/logging",
     "dependencyTypes": [
       "aliased",
