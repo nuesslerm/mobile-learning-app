@@ -3385,6 +3385,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tungstenite 0.30.0",
+ "waits",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",

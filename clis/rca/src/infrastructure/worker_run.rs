@@ -269,7 +269,7 @@ fn run_cmd(program: &str, args: &[String], cwd: &Path, abort: &AtomicBool, timeo
             let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGTERM);
             killed = true;
         }
-        thread::sleep(Duration::from_millis(5));
+        waits::pace("the next poll of the child's exit", Duration::from_millis(5));
     };
     for r in readers {
         let _ = r.join();
@@ -894,16 +894,12 @@ impl Run {
         }
     }
 
-    /// Sleeps `ms`, waking early once the worker is told to stop.
+    /// Lets `ms` pass, waking early once the worker is told to stop.
     fn nap(&self, ms: i64) {
-        let end = Instant::now() + Duration::from_millis(ms.max(0) as u64);
-        while Instant::now() < end {
+        let _ = waits::wait_until("the worker is told to stop", Duration::from_millis(ms.max(0) as u64), || {
             self.poll_signal();
-            if self.stop.load(Ordering::SeqCst) {
-                return;
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
+            self.stop.load(Ordering::SeqCst).then_some(())
+        });
     }
 
     fn caps(&self) -> Caps {
@@ -1016,7 +1012,7 @@ impl Run {
         let mut last = now_ms();
         while !lock(&self.st).running.is_empty() {
             self.poll_signal();
-            thread::sleep(Duration::from_millis(5));
+            waits::pace("the next look at the running units", Duration::from_millis(5));
             if !self.stop.load(Ordering::SeqCst) && now_ms() - last >= self.settings.tick_ms {
                 self.renew_leases(now_ms());
                 last = now_ms();

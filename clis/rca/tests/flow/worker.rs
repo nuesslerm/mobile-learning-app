@@ -107,7 +107,7 @@ impl Rca {
             (p.sleep, p.move_base)
         };
         if sleep {
-            std::thread::sleep(Duration::from_secs(30));
+            waits::pace("the stub provider holds the request", Duration::from_secs(30));
             return;
         }
         if move_base {
@@ -463,7 +463,7 @@ fn a_worker_runs_a_plan_once_landing_what_passes_its_gate_and_releasing_what_can
     opts.timeout = None;
     let mut child = spawn_wf(&["rca", "plan", "term", "--land-ref", LAND, "--worktree-dir", &wt], &opts);
     wait_until(Duration::from_secs(30), "the unit to be claimed", || child.out().contains("worker.unit.claimed"));
-    std::thread::sleep(Duration::from_millis(400));
+    wait_until(Duration::from_secs(30), "the stub provider to receive the unit's request", || !s.rca.bodies.lock().unwrap().is_empty());
     child.signal("TERM");
     // Then it releases the lease and exits 143
     let code = child.wait(Duration::from_secs(30));
