@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The binary under test: `WF_BIN`, else the one cargo built for the package whose tests run (`CARGO_BIN_EXE_<package>`, which
 /// cargo sets at run time as it does at compile time): `wf` for `wf`, the thin `wf-<name>` for each `wf-<name>` crate.

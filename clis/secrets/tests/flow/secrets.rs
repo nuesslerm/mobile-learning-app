@@ -355,7 +355,7 @@ fn the_sealed_local_copy_saves_vault_calls_and_stands_in_only_where_it_is_safe()
 
     // When the copy is older than its TTL, tampered with, or read against another server
     v.forget();
-    std::thread::sleep(std::time::Duration::from_millis(1100));
+    waits::pace("the cached copy to age past its TTL", std::time::Duration::from_millis(1100));
     get(&[("WF_SECRETS_CACHE_TTL_SEC", "0")]);
     let stale_calls = v.calls().len();
     let mut sealed = std::fs::read(&copy).unwrap();

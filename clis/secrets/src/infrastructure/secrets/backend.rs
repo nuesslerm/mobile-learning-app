@@ -274,7 +274,7 @@ impl Bitwarden {
         for wait in [2, 5, 10] {
             match &attempt {
                 Err(f) if transient(&f.detail) => {
-                    std::thread::sleep(std::time::Duration::from_secs(wait));
+                    waits::pace("the vault retry backoff", std::time::Duration::from_secs(wait));
                     attempt = run_cli("bws", &["secret", "list", "--output", "json"], &env, true);
                 }
                 _ => break,

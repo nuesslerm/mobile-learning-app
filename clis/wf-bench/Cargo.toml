@@ -22,6 +22,7 @@ path = "src/bin/wf-bench.rs"
 test = false
 
 [dependencies]
+waits = { version = "0.2", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 wf-bucket = { path = "../wf-bucket" }
 wf-harness = { path = "../wf-harness" }

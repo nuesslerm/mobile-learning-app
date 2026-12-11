@@ -6,7 +6,6 @@ use super::domain::summarize;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::process::Command;
-use std::thread::sleep;
 use std::time::Duration;
 
 type Res<T> = Result<T, String>;
@@ -129,7 +128,7 @@ fn sh(program: &str, args: &[&str]) -> Res<String> {
 }
 
 fn pause(ms: u64) {
-    sleep(Duration::from_millis(ms));
+    waits::pace("the next step of the run", Duration::from_millis(ms));
 }
 
 trait Target {

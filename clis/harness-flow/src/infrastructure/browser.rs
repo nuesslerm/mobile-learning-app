@@ -69,7 +69,7 @@ impl VisualBrowser {
             if loading.elapsed() > budget {
                 return Err(format!("page.goto: Timeout {}ms exceeded.", budget.as_millis()));
             }
-            std::thread::sleep(Duration::from_millis(50));
+            waits::pace("the next page-state look", Duration::from_millis(50));
         }
     }
 

@@ -66,7 +66,7 @@ fn run_request(p: &wf_kit::args::Parsed, request: Request) -> Option<i32> {
         Err(why) => return fail(1, &why, "docs/runbooks/buoy.md"),
     };
     // The server admits the account asynchronously after it starts: a call made at once can answer "no devices" for that reason alone.
-    std::thread::sleep(Duration::from_millis(wait_ms));
+    waits::pace("the server to admit the account", Duration::from_millis(wait_ms));
     let outcome = match request {
         Request::Tools => server.request("tools/list", json!({}), Duration::from_millis(timeout_ms)).map(tools_summary),
         Request::Call(tool, arguments) => server

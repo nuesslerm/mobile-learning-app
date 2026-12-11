@@ -81,7 +81,7 @@ fn ok_retrying(docker: &dyn Docker, args: &[String], stdin: Option<&str>) -> Res
         match ok(docker, args, stdin) {
             Err(e) if attempt < BUILD_ATTEMPTS => {
                 eprintln!("[ci-build] attempt {attempt}/{BUILD_ATTEMPTS} failed ({e}); retrying");
-                std::thread::sleep(std::time::Duration::from_millis(step * attempt as u64));
+                waits::pace("the build retry backoff", std::time::Duration::from_millis(step * attempt as u64));
                 attempt += 1;
             }
             result => return result,
