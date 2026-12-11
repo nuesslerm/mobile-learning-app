@@ -271,25 +271,22 @@ impl Hosted {
             cv.notify_all();
         });
         // The prompt is ready once the address (and, for GitHub, the code) has been printed.
-        let deadline = Instant::now() + Duration::from_millis(LOGIN_PROMPT_TIMEOUT_MS);
-        let prompt = loop {
+        let shown = waits::wait_until("the sign-in shows its code", Duration::from_millis(LOGIN_PROMPT_TIMEOUT_MS), || {
             let text = printed.lock().unwrap().clone();
             if let Some((code, url)) = parse_login_prompt(&text) {
                 if code.is_some() || op.provider == Provider::Gitlab {
-                    break Ok((code, url));
+                    return Some(Ok((code, url)));
                 }
             }
             if let FlowState::Failed(why) = &*state.0.lock().unwrap() {
-                break Err(io(format!("{} sign-in failed before it showed a code: {why}", step.program.name())));
+                return Some(Err(io(format!("{} sign-in failed before it showed a code: {why}", step.program.name()))));
             }
             if *state.0.lock().unwrap() == FlowState::SignedIn {
-                break Err(io(format!("{} signed in without showing a code: the machine was already signed in", step.program.name())));
+                return Some(Err(io(format!("{} signed in without showing a code: the machine was already signed in", step.program.name()))));
             }
-            if Instant::now() >= deadline {
-                break Err(io(format!("{} showed no sign-in code within {} ms: {}", step.program.name(), LOGIN_PROMPT_TIMEOUT_MS, brief(&text))));
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        };
+            None
+        });
+        let prompt = shown.unwrap_or_else(|_| Err(io(format!("{} showed no sign-in code within {} ms: {}", step.program.name(), LOGIN_PROMPT_TIMEOUT_MS, brief(&printed.lock().unwrap())))));
         match prompt {
             Ok((code, url)) => {
                 let flow = format!("login-{}", self.next_flow.fetch_add(1, Ordering::SeqCst) + 1);

@@ -47,6 +47,14 @@ export async function waitUntil<T>(what: string, { deadlineMs }: { deadlineMs: n
   }
 }
 
+/**
+ * Lets `ms` pass on purpose because the duration is the behaviour itself: a synthetic touch held, gesture frames spaced,
+ * a frame-rate cap, a simulated latency. Never a stand-in for an event: what is waited for uses `waitUntil`.
+ */
+export function pace(_what: string, ms: number): Promise<void> {
+  return pause(ms);
+}
+
 /** Runs `attempt` until it resolves or the policy's attempts are spent. */
 export async function retry<T>(what: string, policy: Backoff, attempt: () => Promise<T>): Promise<T> {
   let wait = policy.firstMs;

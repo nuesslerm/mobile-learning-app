@@ -16,7 +16,6 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-const POLL: Duration = Duration::from_millis(5);
 const OP_PING: u8 = 9;
 const OP_PONG: u8 = 10;
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
@@ -80,7 +79,6 @@ impl ReplayServer {
     pub fn listen(addr: SocketAddr, replayer: Shared, stop: Arc<AtomicBool>, explicit: Option<Arc<Explicit>>) -> io::Result<ReplayServer> {
         let client_ip = explicit.as_ref().and_then(|config| config.client_ip);
         let listener = TcpListener::bind(addr)?;
-        listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
         let (live, started) = (Arc::new(AtomicU32::new(0)), Instant::now());
         let accepting = {
@@ -88,6 +86,8 @@ impl ReplayServer {
             std::thread::spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
+                        // The connection that woke a stopped loop is dropped unserved
+                        Ok(_) if stop.load(Ordering::SeqCst) => return,
                         Ok((_, peer)) if client_ip.is_some_and(|ip| ip != peer.ip()) => continue,
                         Ok((client, _)) => {
                             let (replayer, stop, explicit) = (replayer.clone(), stop.clone(), explicit.clone());
@@ -98,7 +98,6 @@ impl ReplayServer {
                                 let _ = serve(client, &replayer, &stop, started, explicit.as_deref());
                             });
                         }
-                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => std::thread::sleep(POLL),
                         Err(_) => return,
                     }
                 }
@@ -119,6 +118,7 @@ impl ReplayServer {
 impl Drop for ReplayServer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        super::conn::wake(self.addr);
         if let Some(accepting) = self.accepting.take() {
             let _ = accepting.join();
         }

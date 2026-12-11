@@ -17,6 +17,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(5);
+/// How often a gateway's mode file is read again.
+const MODE_LOOK: Duration = Duration::from_millis(100);
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 const BAD_GATEWAY: &[u8] = b"HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
 pub(super) const FORBIDDEN: &[u8] = b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
@@ -118,9 +120,12 @@ impl Forward {
         };
         if gateway.mode_file.is_some() {
             std::thread::spawn(move || {
-                while !stop.load(Ordering::SeqCst) {
+                // The mode file has no change event here: it is read again when the forward has not stopped within MODE_LOOK.
+                loop {
                     routes.lock().unwrap_or_else(|e| e.into_inner()).refresh(&gateway);
-                    std::thread::sleep(Duration::from_millis(100));
+                    if waits::wait_until("the forward stops", MODE_LOOK, || stop.load(Ordering::SeqCst).then_some(())).is_ok() {
+                        break;
+                    }
                 }
             });
         }
@@ -134,7 +139,6 @@ impl Forward {
         handle: impl Fn(TcpStream, &AtomicBool) + Send + Sync + 'static,
     ) -> io::Result<Forward> {
         let listener = TcpListener::bind(addr)?;
-        listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
         let live = Arc::new(AtomicU32::new(0));
         let accepting = {
@@ -143,6 +147,8 @@ impl Forward {
             std::thread::spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
+                        // The connection that woke a stopped loop is dropped unserved
+                        Ok(_) if stop.load(Ordering::SeqCst) => return,
                         Ok((_, remote)) if peer.is_some_and(|ip| ip != remote.ip()) => continue,
                         Ok((client, _)) => {
                             let (handle, stop) = (handle.clone(), stop.clone());
@@ -153,7 +159,6 @@ impl Forward {
                                 handle(client, &stop);
                             });
                         }
-                        Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(POLL),
                         Err(_) => return,
                     }
                 }
@@ -174,6 +179,7 @@ impl Forward {
 impl Drop for Forward {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        super::conn::wake(self.addr);
         if let Some(accepting) = self.accepting.take() {
             let _ = accepting.join();
         }

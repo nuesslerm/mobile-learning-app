@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Exhausted, Missed, retry, waitUntil } from '../waits';
+import { Exhausted, Missed, pace, retry, waitUntil } from '../waits';
 
 const POLICY = { firstMs: 1, longestMs: 4, attempts: 3 };
 
@@ -27,5 +27,11 @@ describe('waits', () => {
     expect(once).toBe(2);
     expect(never).toBeInstanceOf(Exhausted);
     expect((never as Exhausted).message).toBe('broken failed 3 times, last: down');
+  });
+
+  it('Given a pacing of a held touch, when it runs, then at least its duration has passed', async () => {
+    const started = Date.now();
+    await pace('a touch is held', 30);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(29);
   });
 });

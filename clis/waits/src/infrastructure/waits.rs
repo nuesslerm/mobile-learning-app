@@ -41,6 +41,14 @@ pub fn wait_until<T>(what: &str, within: Duration, mut probe: impl FnMut() -> Op
     }
 }
 
+/// Lets `duration` pass on purpose because the duration is the behaviour itself: how long a synthetic touch is held, the
+/// spacing of gesture frames, a frame-rate cap, a simulated latency. Never a stand-in for an event: what is waited *for* uses
+/// `wait_until`. `what` names the pacing, so a reader sees why the time passes.
+pub fn pace(what: &str, duration: Duration) {
+    let _ = what;
+    std::thread::sleep(duration);
+}
+
 /// Blocks until the child exits or `within` has passed; the child is left running on a miss, for the caller to kill.
 pub fn wait_exit(child: &mut Child, what: &str, within: Duration) -> Result<ExitStatus, Missed> {
     wait_until(what, within, || child.try_wait().ok().flatten())
@@ -103,6 +111,13 @@ pub async fn wait_until_async<T>(what: &str, within: Duration, mut probe: impl A
         tokio::time::sleep(poll.min(left)).await;
         poll = next_poll(poll);
     }
+}
+
+/// `pace` on tokio.
+#[cfg(feature = "tokio")]
+pub async fn pace_async(what: &str, duration: Duration) {
+    let _ = what;
+    tokio::time::sleep(duration).await;
 }
 
 /// `retry` for async operations on tokio.

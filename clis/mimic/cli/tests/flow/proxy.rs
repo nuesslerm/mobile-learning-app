@@ -30,6 +30,9 @@ struct Fixture {
     seen: Arc<Mutex<Vec<Seen>>>,
 }
 
+/// The fixture answers `/slow-preview` only once the test opens this, after its client is gone.
+static SLOW_PREVIEW: (std::sync::Mutex<bool>, std::sync::Condvar) = (std::sync::Mutex::new(false), std::sync::Condvar::new());
+
 fn start_fixture() -> Fixture {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let addr = listener.local_addr().expect("its address");
@@ -75,7 +78,8 @@ fn serve(mut stream: TcpStream, log: Arc<Mutex<Vec<Seen>>>) {
     let headers: Vec<(String, String)> = lines.filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_lowercase(), v.trim().to_string())).collect();
     if headers.iter().any(|(k, v)| k == "upgrade" && v.eq_ignore_ascii_case("websocket")) {
         if target == "/slow-preview" {
-            std::thread::sleep(Duration::from_millis(350));
+            let (open, opened) = &SLOW_PREVIEW;
+            let _ = opened.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |open| !*open);
         }
         let _ = write!(stream, "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: fixture\r\n\r\n");
         socket(stream, rest);
@@ -165,15 +169,9 @@ impl Proxy {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the proxy starts");
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let addr = loop {
-            if let Ok(text) = std::fs::read_to_string(&ready) {
-                let listen: Value = serde_json::from_str(&text).expect("the ready file is JSON");
-                break listen["listen"].as_str().expect("a listen address").parse().expect("an address");
-            }
-            assert!(Instant::now() < deadline, "the proxy did not come up");
-            std::thread::sleep(Duration::from_millis(20));
-        };
+        let text = waits::wait_until("the proxy writes its ready file", Duration::from_secs(20), || std::fs::read_to_string(&ready).ok()).unwrap_or_else(|missed| panic!("{missed}"));
+        let listen: Value = serde_json::from_str(&text).expect("the ready file is JSON");
+        let addr = listen["listen"].as_str().expect("a listen address").parse().expect("an address");
         Proxy { child: Some(child), addr, out }
     }
 
@@ -189,15 +187,7 @@ impl Proxy {
 
     /// Waits until the file holds what the test needs, so a stopped proxy never races the traffic.
     fn wait_for(&self, want: impl Fn(&[Value]) -> bool) -> Vec<Value> {
-        let deadline = Instant::now() + Duration::from_secs(20);
-        loop {
-            let lines = self.lines();
-            if want(&lines) {
-                return lines;
-            }
-            assert!(Instant::now() < deadline, "the proxy wrote no such line: {lines:?}");
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        waits::wait_until("the proxy writes the line", Duration::from_secs(20), || Some(self.lines()).filter(|lines| want(lines))).unwrap_or_else(|missed| panic!("{missed}: {:?}", self.lines()))
     }
 
     /// The lines of the file the proxy wrote.
@@ -395,6 +385,8 @@ fn given_a_preview_that_starts_before_upgrade_when_the_client_connects_then_the_
     let mut proxy = Proxy::start(fixture.addr, dir.path());
     let mut client = Client::open(proxy.addr, "/slow-preview");
     client.close();
+    *SLOW_PREVIEW.0.lock().unwrap() = true;
+    SLOW_PREVIEW.1.notify_all();
     proxy.wait_for(|lines| !of_kind(lines, "ws.open").is_empty());
     proxy.stop();
     assert_eq!(of_kind(&proxy.lines(), "ws.open")[0]["status"], 101);
@@ -628,11 +620,7 @@ fn a_run_whose_file_cannot_be_written_fails_instead_of_pretending_to_have_observ
         .spawn()
         .expect("the proxy starts");
     // When the app asks and the file is full
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while !ready.exists() {
-        assert!(Instant::now() < deadline, "the proxy did not come up");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    waits::wait_until("the proxy writes its ready file", Duration::from_secs(20), || ready.exists().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
     let note: Value = serde_json::from_str(&std::fs::read_to_string(&ready).unwrap()).expect("the ready file is JSON");
     let addr: SocketAddr = note["listen"].as_str().expect("a listen address").parse().expect("an address");
     for _ in 0..5 {

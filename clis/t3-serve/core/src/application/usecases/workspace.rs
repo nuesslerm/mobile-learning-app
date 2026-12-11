@@ -292,8 +292,8 @@ impl Service {
                             if to.send((id.clone(), fold.snapshot())).is_err() {
                                 return;
                             }
-                        } else {
-                            std::thread::sleep(IDLE);
+                        } else if svc.waiter().wait("the setup stream ends", IDLE, &mut || stop.load(Ordering::SeqCst)) {
+                            return;
                         }
                     }
                     Err(e) => {

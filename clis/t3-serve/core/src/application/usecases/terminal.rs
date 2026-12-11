@@ -14,8 +14,6 @@ use t3_contracts::time::iso;
 
 /// How long one look at a terminal waits for it to say something before it looks again.
 const WAIT: Duration = Duration::from_secs(1);
-/// A rest between two looks that found nothing, for an agent API that does not wait itself.
-const IDLE: Duration = Duration::from_millis(20);
 /// The longest name of a terminal in the agent API.
 const NAME_MAX: usize = 48;
 const LABEL_MAX: usize = 128;
@@ -306,9 +304,6 @@ impl Service {
                     }
                     Ok(batch) => {
                         let frames = svc.terminal_frames(&mut follow, &batch);
-                        if frames.is_empty() {
-                            std::thread::sleep(IDLE);
-                        }
                         if frames.into_iter().any(|frame| to.send((id.clone(), frame)).is_err()) {
                             return;
                         }
@@ -333,8 +328,8 @@ impl Service {
     pub fn follow_terminal_metadata(&self, mut fold: MetaFold, id: Value, to: Sender<(Value, Value)>, stop: Arc<AtomicBool>) {
         let svc = self.clone();
         std::thread::spawn(move || {
-            while !stop.load(Ordering::SeqCst) {
-                std::thread::sleep(WAIT);
+            // The terminal list has no change event: it is read again when the stream has not ended within WAIT.
+            while !svc.waiter().wait("the terminal metadata stream ends", WAIT, &mut || stop.load(Ordering::SeqCst)) {
                 match svc.agent().terminals() {
                     Ok(listed) => {
                         if fold.frames(&listed, false).into_iter().any(|frame| to.send((id.clone(), frame)).is_err()) {

@@ -5,6 +5,24 @@ use std::sync::atomic::AtomicBool;
 pub use crate::domain::events::{AgentEventKind, EventDraft, Finish, Millis, RuntimeRequestEvent, RuntimeResponse, StoredEvent};
 
 
+/// Waiting for what the core is not told about: the adapter looks with `probe` until it says done or `within` has passed, and says
+/// whether it did. The core never sleeps itself.
+pub trait Waiter: Send + Sync {
+    fn wait(&self, what: &str, within: std::time::Duration, probe: &mut dyn FnMut() -> bool) -> bool;
+}
+
+impl dyn Waiter + '_ {
+    /// `wait` for a probe that finds something: what it found, or none when `within` passed first.
+    pub fn until<T>(&self, what: &str, within: std::time::Duration, mut probe: impl FnMut() -> Option<T>) -> Option<T> {
+        let mut found = None;
+        self.wait(what, within, &mut || {
+            found = probe();
+            found.is_some()
+        });
+        found
+    }
+}
+
 pub trait Clock: Send + Sync {
     fn now_ms(&self) -> Millis;
 }

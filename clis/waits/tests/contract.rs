@@ -2,7 +2,7 @@
 use std::process::Command;
 use std::time::Duration;
 
-use waits::{retry, retry_async, wait_exit, wait_until, wait_until_async, Backoff};
+use waits::{pace, pace_async, retry, retry_async, wait_exit, wait_until, wait_until_async, Backoff};
 
 const POLICY: Backoff = Backoff { first: Duration::from_millis(1), longest: Duration::from_millis(4), attempts: 3 };
 
@@ -93,4 +93,28 @@ async fn an_async_probe_may_borrow_its_client_mutably_across_an_await() {
 
     // Then it ends on that read
     assert_eq!(seen.ok(), Some(3));
+}
+
+#[test]
+fn a_pace_lets_its_duration_pass_and_no_less() {
+    // Given a pacing of a held touch
+    let started = std::time::Instant::now();
+
+    // When it runs
+    pace("a touch is held", Duration::from_millis(30));
+
+    // Then at least that long has passed
+    assert!(started.elapsed() >= Duration::from_millis(30));
+}
+
+#[tokio::test]
+async fn an_async_pace_lets_its_duration_pass_and_no_less() {
+    // Given a pacing of gesture frames on tokio
+    let started = std::time::Instant::now();
+
+    // When it runs
+    pace_async("a gesture frame", Duration::from_millis(30)).await;
+
+    // Then at least that long has passed
+    assert!(started.elapsed() >= Duration::from_millis(30));
 }

@@ -11,7 +11,6 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-const POLL: Duration = Duration::from_millis(5);
 const OP_PING: u8 = 9;
 const OP_PONG: u8 = 10;
 
@@ -40,13 +39,14 @@ impl Tap {
     /// Listens on a free loopback port and forwards every connection to `upstream`.
     pub fn to(upstream: SocketAddr, carry: Carry) -> std::io::Result<Tap> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
-        listener.set_nonblocking(true)?;
         let addr = listener.local_addr()?;
         let (log, stop): (Log, _) = (Arc::default(), Arc::new(AtomicBool::new(false)));
         let (seen, halt) = (log.clone(), stop.clone());
         let accepting = std::thread::spawn(move || {
             while !halt.load(Ordering::SeqCst) {
                 match listener.accept() {
+                    // The connection that woke a stopped loop is dropped unserved
+                    Ok(_) if halt.load(Ordering::SeqCst) => return,
                     Ok((client, _)) => {
                         let (seen, halt) = (seen.clone(), halt.clone());
                         std::thread::spawn(move || {
@@ -54,7 +54,6 @@ impl Tap {
                             let _ = connection(client, upstream, carry, &seen, &halt);
                         });
                     }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(POLL),
                     Err(_) => return,
                 }
             }
@@ -80,6 +79,7 @@ impl Wire for Tap {
 impl Drop for Tap {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        super::conn::wake(self.addr);
         if let Some(accepting) = self.accepting.take() {
             let _ = accepting.join();
         }

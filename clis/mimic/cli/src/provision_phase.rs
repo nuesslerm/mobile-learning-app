@@ -29,17 +29,14 @@ fn run(mut cmd: Command, env: &ChildEnv, limit: Duration, what: &str) -> Result<
     env.apply(&mut cmd);
     to_stderr(&mut cmd).map_err(|e| format!("{what}: {e}"))?;
     let mut child = cmd.spawn().map_err(|e| format!("{what}: {e}"))?;
-    let deadline = Instant::now() + limit;
-    loop {
-        match child.try_wait().map_err(|e| format!("{what}: {e}"))? {
-            Some(status) if status.success() => return Ok(()),
-            Some(status) => return Err(format!("{what} exited {}", status.code().map_or_else(|| "by signal".to_string(), |c| c.to_string()))),
-            None if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!("{what} ran over its {} minutes and was stopped", limit.as_secs() / 60));
-            }
-            None => std::thread::sleep(Duration::from_millis(50)),
+    match waits::wait_until(what, limit, || child.try_wait().transpose()) {
+        Ok(Ok(status)) if status.success() => Ok(()),
+        Ok(Ok(status)) => Err(format!("{what} exited {}", status.code().map_or_else(|| "by signal".to_string(), |c| c.to_string()))),
+        Ok(Err(e)) => Err(format!("{what}: {e}")),
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(format!("{what} ran over its {} minutes and was stopped", limit.as_secs() / 60))
         }
     }
 }

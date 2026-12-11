@@ -330,7 +330,7 @@ fn the_queue_stays_pending_when_its_first_subscription_fails_and_can_be_followed
     h.agent.append("t1", Some(&queued), AgentEventKind::Text("the existing reply".into()));
     h.agent.append("t1", Some(&queued), AgentEventKind::TurnFinished(Finish::Completed));
     let engine = Arc::new(Engine::open(h.store.clone(), h.clock.clone(), h.ids.clone()).unwrap());
-    let runner = Runner::new(h.agent.clone(), engine.clone(), h.store.clone(), h.log.clone());
+    let runner = Runner::new(h.agent.clone(), engine.clone(), h.store.clone(), h.log.clone(), std::sync::Arc::new(t3_serve::infrastructure::PollingWaiter));
     let attempts = || h.agent.calls.lock().unwrap().iter().filter(|method| **method == "thread.subscribe").count();
 
     // When the first attempt to follow fails before reading the queued turn.

@@ -1,6 +1,6 @@
 //! The one place that names concrete adapters: reads the settings once, opens the store, builds the `Service`.
 use crate::infrastructure::rca::RcaAgent;
-use crate::infrastructure::{NoAgent, OsIds, ProcHost, StaticCatalog, StderrLog, SystemClock};
+use crate::infrastructure::{NoAgent, OsIds, PollingWaiter, ProcHost, StaticCatalog, StderrLog, SystemClock};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use t3_core::ports::{AgentApi, AuthStore, Clock, EventStore, Ids, Log, MetaStore, ModelCatalog, StorageProbe};
@@ -84,7 +84,7 @@ pub fn service(settings: &Settings, store: Arc<SqliteStore>) -> Result<Wired, St
         (Some(_), Some(_), None) => return Err("--rca-url needs --rca-workspace (T3_RCA_WORKSPACE): the rca workspace whose executor works where the projects' files are".into()),
         _ => Arc::new(NoAgent),
     };
-    let service = Service::new(Parts { env, auth: store.clone() as Arc<dyn AuthStore>, clock, ids, log, catalog, engine, agent, meta: store.clone() as Arc<dyn MetaStore>, storage: store as Arc<dyn StorageProbe>, host: Arc::new(ProcHost::default()), guest_host: settings.guest_host.clone() });
+    let service = Service::new(Parts { env, auth: store.clone() as Arc<dyn AuthStore>, clock, waiter: Arc::new(PollingWaiter), ids, log, catalog, engine, agent, meta: store.clone() as Arc<dyn MetaStore>, storage: store as Arc<dyn StorageProbe>, host: Arc::new(ProcHost::default()), guest_host: settings.guest_host.clone() });
     service.resume_runs();
     Ok(Wired { service, environment_id: id })
 }

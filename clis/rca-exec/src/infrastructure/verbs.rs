@@ -50,22 +50,26 @@ pub fn serve_alone(args: &[String]) -> Option<i32> {
 /// Opens the channel again after it dropped, for the same executor: its ptys and processes go on. Tries with a pause that doubles from 200 ms to 5 s,
 /// for `window`; None when rca did not come back in that time.
 fn reattach(url: &str, id: Option<&str>, workspace: &str, bearer: &str, executor: &Arc<dyn ToolExecutor>, window: std::time::Duration, shutdown: &Arc<AtomicBool>) -> Option<ExecChannel> {
-    let deadline = std::time::Instant::now() + window;
-    let mut pause = std::time::Duration::from_millis(200);
-    while !shutdown.load(Ordering::SeqCst) {
-        std::thread::sleep(pause);
+    let policy = waits::Backoff { first: std::time::Duration::from_millis(200), longest: std::time::Duration::from_secs(5), attempts: attempts_within(window) };
+    waits::retry("rca takes the executor back", policy, || {
         if shutdown.load(Ordering::SeqCst) {
-            return None;
+            return Ok(None);
         }
-        if let Ok(channel) = ExecChannel::open_until(url, id, workspace, bearer, executor.clone(), shutdown.clone()) {
-            return Some(channel);
-        }
-        if std::time::Instant::now() >= deadline {
-            return None;
-        }
+        ExecChannel::open_until(url, id, workspace, bearer, executor.clone(), shutdown.clone()).map(Some)
+    })
+    .ok()
+    .flatten()
+}
+
+/// How many attempts, with a pause doubling from 200 ms to 5 s between them, it takes to try for all of `window`.
+fn attempts_within(window: std::time::Duration) -> u32 {
+    let (mut spent, mut pause, mut attempts) = (std::time::Duration::ZERO, std::time::Duration::from_millis(200), 1);
+    while spent < window {
+        spent += pause;
         pause = (pause * 2).min(std::time::Duration::from_secs(5));
+        attempts += 1;
     }
-    None
+    attempts
 }
 
 fn failure(error: impl Into<String>, next: &str, extra: Value) -> i32 {

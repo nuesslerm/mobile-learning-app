@@ -222,19 +222,16 @@ impl Tool {
             command.env(name, value);
         }
         let mut child = command.spawn().expect("the verb starts");
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let addr = loop {
-            if let Ok(text) = std::fs::read_to_string(&ready) {
-                let listen: Value = serde_json::from_str(&text).expect("the ready file is JSON");
-                break listen["listen"].as_str().expect("a listen address").parse().expect("an address");
-            }
-            if let Ok(Some(_)) = child.try_wait() {
-                let out = child.wait_with_output().expect("the verb ended");
-                panic!("the verb ended before it listened: {} {}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-            }
-            assert!(Instant::now() < deadline, "the verb did not come up");
-            std::thread::sleep(Duration::from_millis(20));
+        let came_up = waits::wait_until("the verb writes its ready file or ends", Duration::from_secs(20), || match std::fs::read_to_string(&ready) {
+            Ok(text) => Some(Some(text)),
+            Err(_) => matches!(child.try_wait(), Ok(Some(_))).then_some(None),
+        });
+        let Some(text) = came_up.unwrap_or_else(|missed| panic!("{missed}")) else {
+            let out = child.wait_with_output().expect("the verb ended");
+            panic!("the verb ended before it listened: {} {}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         };
+        let listen: Value = serde_json::from_str(&text).expect("the ready file is JSON");
+        let addr = listen["listen"].as_str().expect("a listen address").parse().expect("an address");
         Tool { child: Some(child), addr }
     }
 

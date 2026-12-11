@@ -1,5 +1,5 @@
 //! The real router over a loopback socket with every port a double: the flow tests' server.
-use crate::infrastructure::StaticCatalog;
+use crate::infrastructure::{PollingWaiter, StaticCatalog};
 use std::sync::{Arc, Mutex};
 use t3_core::ports::{AgentApi, AuthStore, CatalogModel, Clock, EventStore, HostProbe, HostSample, Ids, Log, MetaStore, ModelCatalog, StorageProbe, StorageSample};
 use t3_core::testing::{FixedClock, FixedHost, FixedStorage, MemLog, MemStore, ScriptedAgent, SeqIds};
@@ -51,10 +51,12 @@ impl Harness {
         let env = EnvironmentInfo { id: ENVIRONMENT_ID.into(), label: "test rca".into(), os: "linux".into(), arch: "arm64".into(), server_version: "0.1.0-test".into(), cwd: "/workspace".into() };
         let host = Arc::new(FixedHost(Mutex::new(Ok(HostSample { cpu_count: 4, cpu_utilization: Some(0.25), available_memory_bytes: 6_000_000_000, total_memory_bytes: 8_000_000_000 }))));
         let storage = Arc::new(FixedStorage(Mutex::new(Ok(StorageSample { database_bytes: 4_096_000, reclaimable_bytes: 8_192, incremental_vacuum: true, path: "/state/state.sqlite".into() }))));
+        *agent.waiter.lock().unwrap() = Some(Arc::new(PollingWaiter));
         let service = Service::new(Parts {
             env,
             auth: store.clone() as Arc<dyn AuthStore>,
             clock: clock.clone() as Arc<dyn Clock>,
+            waiter: Arc::new(PollingWaiter),
             ids: ids.clone() as Arc<dyn Ids>,
             log: log.clone() as Arc<dyn Log>,
             catalog: Arc::new(catalog) as Arc<dyn ModelCatalog>,

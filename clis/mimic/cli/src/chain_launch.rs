@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Stdio};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const STOP_WAIT: Duration = Duration::from_secs(20);
 
@@ -51,12 +51,8 @@ pub fn launch(argv: &[String], dir: &std::path::Path, env: &ChildEnv, wait: Dura
 impl Drop for Launched {
     fn drop(&mut self) {
         drop(self.child.stdin.take());
-        let until = Instant::now() + STOP_WAIT;
-        while Instant::now() < until {
-            if matches!(self.child.try_wait(), Ok(Some(_))) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
+        if waits::wait_exit(&mut self.child, "the chain ends after its input closed", STOP_WAIT).is_ok() {
+            return;
         }
         let _ = self.child.kill();
         let _ = self.child.wait();

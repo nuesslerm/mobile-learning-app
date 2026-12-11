@@ -39,8 +39,8 @@ struct Rule {
 fn rules() -> Vec<Rule> {
     let rule = |kind, lang, tests_only, pattern: &str, fix| Rule { kind, lang, tests_only, pattern: Regex::new(pattern).expect("waits rule"), fix };
     vec![
-        rule("sleep", &[Lang::Rust], false, r"\b(thread|time)::sleep(_until)?\s*\(|\bsleep(_until)?\s*\(\s*(std::time::)?Duration::", "wait for the event: waits::wait_until, waits::wait_exit or waits::retry"),
-        rule("timer-promise", &[Lang::Ts], false, r"new Promise\b.*\bsetTimeout\s*\(|\bsetTimeout\s*\(\s*(resolve|r|res|done)\b|\bwaitForTimeout\s*\(", "wait for the event: waitUntil or retry from @lib/waits"),
+        rule("sleep", &[Lang::Rust], false, r"\b(thread|time)::sleep(_until)?\s*\(|\bsleep(_until)?\s*\(\s*(std::time::)?Duration::", "wait for the event: waits::wait_until, waits::wait_exit or waits::retry; a duration that is the behaviour itself (input timing, a frame rate, a simulated latency) is waits::pace"),
+        rule("timer-promise", &[Lang::Ts], false, r"new Promise\b.*\bsetTimeout\s*\(|\bsetTimeout\s*\(\s*(resolve|r|res|done)\b|\bwaitForTimeout\s*\(", "wait for the event: waitUntil or retry from @lib/waits; a duration that is the behaviour itself is pace"),
         rule("test-timer", &[Lang::Ts], true, r"\bsetTimeout\s*\(|\bsetInterval\s*\(|\bsleep\s*\(", "wait for the event: waitUntil from @lib/waits, or a gate the test opens"),
         rule("test-timeout", &[Lang::Ts], true, r"^\s*\}\s*,\s*[0-9][0-9_]*\s*\)\s*;?\s*$|\b(testTimeout|hookTimeout|teardownTimeout)\s*:\s*[1-9]|\{\s*timeout\s*:\s*[0-9][0-9_]*\s*\}\s*,", "drop the timeout: each wait inside the test bounds itself"),
         rule("sleep", &[Lang::Lua], false, r#"os\.execute\s*\(\s*["']sleep\b|\bsleep\s*\(\s*[0-9]"#, "wait for the element or event the pause stood for (assert_visible, a wait verb with a deadline)"),

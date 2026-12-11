@@ -9,7 +9,7 @@ use crate::domain::command::Command;
 use crate::domain::command::Family;
 use crate::domain::decider::{may_steer, Effect};
 use crate::domain::auth::{hash_secret, opaque_secret, token_id};
-use crate::application::ports::{AgentApi, AuthStore, Clock, HostProbe, Ids, Log, MetaStore, ModelCatalog, StorageProbe, TicketRecord, TokenRecord};
+use crate::application::ports::{AgentApi, AuthStore, Clock, HostProbe, Ids, Log, MetaStore, ModelCatalog, StorageProbe, TicketRecord, TokenRecord, Waiter};
 use super::settings::Held;
 use crate::application::rpc::Connection;
 use serde_json::{json, Value};
@@ -48,6 +48,8 @@ pub struct Parts {
     pub env: EnvironmentInfo,
     pub auth: Arc<dyn AuthStore>,
     pub clock: Arc<dyn Clock>,
+    /// How the core waits for what it is not told about.
+    pub waiter: Arc<dyn Waiter>,
     pub ids: Arc<dyn Ids>,
     pub log: Arc<dyn Log>,
     pub catalog: Arc<dyn ModelCatalog>,
@@ -79,7 +81,7 @@ impl Refusal {
 
 impl Service {
     pub fn new(parts: Parts) -> Service {
-        let runner = Arc::new(Runner::new(parts.agent.clone(), parts.engine.clone(), parts.meta.clone(), parts.log.clone()));
+        let runner = Arc::new(Runner::new(parts.agent.clone(), parts.engine.clone(), parts.meta.clone(), parts.log.clone(), parts.waiter.clone()));
         Service(Arc::new(parts), runner, Arc::new(Held::default()), Arc::default())
     }
 
@@ -184,6 +186,10 @@ impl Service {
 
     pub fn now_ms(&self) -> i64 {
         self.0.clock.now_ms()
+    }
+
+    pub fn waiter(&self) -> &dyn Waiter {
+        &*self.0.waiter
     }
 
     pub fn log(&self, name: &'static str, fields: &[(&'static str, String)]) {

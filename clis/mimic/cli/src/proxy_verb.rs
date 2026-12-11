@@ -13,7 +13,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::os::unix::fs::OpenOptionsExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use wf_kit::args::Parsed;
 
 use super::{fail, Done, Fail};
@@ -331,18 +331,10 @@ fn direction_name(direction: Dir) -> &'static str {
 
 /// Waits until the run is stopped or its duration is spent, then up to three seconds for the connections still open.
 pub(super) fn serve_until(stop: &AtomicBool, duration: Option<u64>, done: impl Fn() -> bool, live: impl Fn() -> u32) {
-    let started = Instant::now();
-    while !stop.load(Ordering::SeqCst) && !done() {
-        if duration.is_some_and(|limit| started.elapsed() >= Duration::from_secs(limit)) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let run = duration.map_or(Duration::MAX, Duration::from_secs);
+    let _ = waits::wait_until("the run is stopped or done", run, || (stop.load(Ordering::SeqCst) || done()).then_some(()));
     stop.store(true, Ordering::SeqCst);
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while live() > 0 && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let _ = waits::wait_until("the open connections close", Duration::from_secs(3), || (live() == 0).then_some(()));
 }
 
 /// Runs the proxy: it listens on the loopback, forwards to the one upstream and writes what crossed until it is stopped.

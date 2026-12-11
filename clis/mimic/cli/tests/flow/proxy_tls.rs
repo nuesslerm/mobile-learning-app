@@ -9,7 +9,6 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 use wf_testkit::MockHttps;
 
 const BEARER: &str = "CANARY-TLS-BEARER-7c1d0e55a9";
@@ -298,7 +297,7 @@ fn given_a_client_still_in_its_handshake_when_the_recorder_is_stopped_then_the_s
     while TcpStream::connect(record.addr).is_ok() {
         std::thread::yield_now();
     }
-    let ended_early = (0..25).any(|_| !record.running() || { std::thread::sleep(Duration::from_millis(20)); false });
+    let ended_early = !record.running();
     drop(held);
     let ended = record.wait();
 

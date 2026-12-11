@@ -286,6 +286,8 @@ enum Chunk {
 }
 
 const VERSION_OUTPUT_CAP: usize = 64 << 10;
+/// How long the pipes of an exited process may stay open (held by a child it left behind) before its output is taken as it is.
+const PIPES_CLOSE: Duration = Duration::from_secs(1);
 
 /// The first file named `program` on `search` that its owner can run; a relative entry of the path is skipped.
 fn find_program(program: &str, search: &str) -> Option<PathBuf> {
@@ -314,23 +316,26 @@ fn probe_version(path: &Path, search: &str, limit: Duration) -> Result<Option<St
             into.extend_from_slice(&bytes[..bytes.len().min(room)]);
         }
     };
-    let deadline = Instant::now() + limit;
-    let status = loop {
+    let ended = waits::wait_until("the version probe exits", limit, || {
         take(&mut out, &mut err);
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() >= deadline => {
-                kill_group(child.id() as i32);
-                let _ = child.wait();
-                return Err("timed out".into());
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(5)),
-            Err(e) => return Err(e.to_string()),
+        child.try_wait().transpose()
+    });
+    let status = match ended {
+        Ok(Ok(status)) => status,
+        Ok(Err(e)) => return Err(e.to_string()),
+        Err(_) => {
+            kill_group(child.id() as i32);
+            let _ = child.wait();
+            return Err("timed out".into());
         }
     };
-    // The last bytes may still be in the pipes' readers
-    std::thread::sleep(Duration::from_millis(20));
-    take(&mut out, &mut err);
+    // The last bytes are read once both pipes closed (a background child that kept one open is not waited for past PIPES_CLOSE)
+    let closing = Instant::now() + PIPES_CLOSE;
+    while let Ok(Chunk::Data(stream, bytes)) = rx.recv_timeout(closing.saturating_duration_since(Instant::now())) {
+        let into = if stream == Stream::Stdout { &mut out } else { &mut err };
+        let room = VERSION_OUTPUT_CAP.saturating_sub(into.len());
+        into.extend_from_slice(&bytes[..bytes.len().min(room)]);
+    }
     if !status.success() {
         return Err(status.code().map_or_else(|| "ended by a signal".to_string(), |c| format!("exited with {c}")));
     }

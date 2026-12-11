@@ -18,6 +18,12 @@ pub fn dial_from(addr: SocketAddr, source: Option<IpAddr>) -> std::io::Result<Tc
     Ok(socket.into())
 }
 
+/// Wakes a server's accept loop that blocks in `accept` after its stop was set: one loopback connection, not counted as a dial.
+pub fn wake(listening: SocketAddr) {
+    let ip = if listening.ip().is_unspecified() { if listening.is_ipv4() { IpAddr::from([127, 0, 0, 1]) } else { IpAddr::from([0u16, 0, 0, 0, 0, 0, 0, 1]) } } else { listening.ip() };
+    let _ = TcpStream::connect_timeout(&SocketAddr::new(ip, listening.port()), std::time::Duration::from_secs(1));
+}
+
 /// How many connections this process has tried to open to a server.
 pub fn dials() -> u64 {
     DIALS.load(Ordering::SeqCst)

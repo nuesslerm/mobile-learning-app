@@ -36,6 +36,7 @@ exec-browser = { version = "0.1", registry = "mla" }
 cdp = { path = "../cdp" }
 serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"
+waits = { version = "0.2", registry = "mla" }
 libc = "0.2"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
@@ -52,7 +53,6 @@ exec-pty = { version = "0.1", registry = "mla", features = ["testing"] }
 tempfile = "3"
 serde = "1"
 exec-testkit = { version = "0.1", registry = "mla" }
-waits = { version = "0.2", registry = "mla" }
 
 [package.metadata.arch]
 type = "rust-cli"

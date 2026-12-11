@@ -13,7 +13,6 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-const POLL: Duration = Duration::from_millis(5);
 /// The control frames of the protocol: they are relayed, not reported.
 const OP_PING: u8 = 9;
 const OP_PONG: u8 = 10;
@@ -59,7 +58,6 @@ impl Proxy {
 
     pub fn listen_with(addr: SocketAddr, upstream: SocketAddr, sink: Sink, stop: Arc<AtomicBool>, options: Options) -> std::io::Result<Proxy> {
         let listener = TcpListener::bind(addr)?;
-        listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
         let exchanges = Arc::new(AtomicU32::new(0));
         let connections = Arc::new(AtomicU32::new(0));
@@ -69,6 +67,8 @@ impl Proxy {
             std::thread::spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
+                        // The connection that woke a stopped loop is dropped unserved
+                        Ok(_) if stop.load(Ordering::SeqCst) => return,
                         Ok((client, _)) => {
                             let (sink, stop) = (sink.clone(), stop.clone());
                             let (exchanges, connections) = (exchanges.clone(), connections.clone());
@@ -81,7 +81,6 @@ impl Proxy {
                                 }
                             });
                         }
-                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(POLL),
                         Err(_) => return,
                     }
                 }
@@ -104,6 +103,7 @@ impl Proxy {
 impl Drop for Proxy {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        super::conn::wake(self.addr);
         if let Some(accepting) = self.accepting.take() {
             let _ = accepting.join();
         }
