@@ -75,13 +75,13 @@ jobs:
         run: |
           command -v gcloud >/dev/null && exit 0
           sudo=$([ "$(id -u)" = 0 ] || echo sudo)
-          curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | $sudo gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg
+          curl --max-time 300 --connect-timeout 15 -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | $sudo gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg
           echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | $sudo tee /etc/apt/sources.list.d/google-cloud-sdk.list >/dev/null
           $sudo apt-get update -qq
           $sudo apt-get install -y -qq --no-install-recommends google-cloud-cli
       - name: Rust toolchain on PATH
         run: |
-          [ -x "$HOME/.cargo/bin/cargo" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          [ -x "$HOME/.cargo/bin/cargo" ] || curl --max-time 300 --connect-timeout 15 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           export PATH="$HOME/.cargo/bin:$PATH"
           pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
           cargo --version >/dev/null 2>&1 || { rustup toolchain uninstall "$pin" || true; rustup toolchain install --profile minimal; }

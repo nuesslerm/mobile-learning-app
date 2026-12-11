@@ -51,7 +51,7 @@ runs:
           { command -v cc && command -v musl-gcc; } >/dev/null || $sudo dpkg --configure -a
           command -v cc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq build-essential; }
           command -v musl-gcc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq musl-tools; }
-          command -v cargo >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          command -v cargo >/dev/null || curl --max-time 300 --connect-timeout 15 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
           pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
           cargo --version >/dev/null 2>&1 || { rustup toolchain uninstall "$pin" || true; rustup toolchain install --profile minimal; }

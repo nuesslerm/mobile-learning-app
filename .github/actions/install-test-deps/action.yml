@@ -152,7 +152,7 @@ runs:
       if: ${{ inputs.rust == 'true' }}
       shell: bash
       run: |
-        [ -x "$HOME/.cargo/bin/cargo" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+        [ -x "$HOME/.cargo/bin/cargo" ] || curl --max-time 300 --connect-timeout 15 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
         # rust-toolchain.toml pins rustc (Nx hashes it); rustup 1.28+ installs the channel only on request, and a half-made install counts as existing
         export PATH="$HOME/.cargo/bin:$PATH"
         pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)

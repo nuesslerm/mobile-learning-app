@@ -301,7 +301,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          tip=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/dev" | jq -r .sha || true)
+          tip=$(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/dev" | jq -r .sha || true)
           if [ "$GITHUB_REF" != refs/heads/dev ] || [ "$tip" = "$GITHUB_SHA" ] || [ -z "$tip" ]; then v=true; else v=false; fi
           echo "commit $GITHUB_SHA, head of dev $tip: is_head=$v"
           echo "is_head=$v" >> "$GITHUB_OUTPUT"
@@ -849,7 +849,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Sign in with the Azure test VM deployment identity
         run: |
-          token=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          token=$(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api%3A%2F%2FAzureADTokenExchange" | jq -er .value)
           az login --service-principal --username "$AZURE_TEST_CLIENT" --tenant "$AZURE_TEST_TENANT" --federated-token "$token" --allow-no-subscriptions --output none
       - name: Start the Azure test VM
@@ -995,11 +995,11 @@ jobs:
           [ -n "$detail" ] || detail=$(grep -E '^wf:|^error|returned HTTP' "$log" 2>/dev/null | tail -6 | cut -c1-300 || true)
           [ -n "$detail" ] || detail="no error line captured; see the run"
           api="https://api.github.com/repos/${{ github.repository }}"
-          pr=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$api/pulls?head=${{ github.repository_owner }}:${GITHUB_REF_NAME}&state=open" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(a[0]?a[0].number:"")})')
+          pr=$(curl --max-time 60 --connect-timeout 15 -s -H "Authorization: Bearer $GH_TOKEN" "$api/pulls?head=${{ github.repository_owner }}:${GITHUB_REF_NAME}&state=open" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(a[0]?a[0].number:"")})')
           [ -n "$pr" ] || exit 0
           # shellcheck disable=SC2016
           body=$(APP="$APP" STEP="$STEP" RUN_URL="$RUN_URL" SHA="$GITHUB_SHA" DETAIL="$detail" node -e 'console.log(JSON.stringify({body:`deploy (${process.env.APP}) failed in ${process.env.STEP} at ${process.env.SHA.slice(0,8)}: ${process.env.RUN_URL}\n\n\`\`\`\n${process.env.DETAIL}\n\`\`\``}))')
-          curl -s -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$pr/comments" -d "$body"
+          curl --max-time 300 --connect-timeout 15 -s -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$pr/comments" -d "$body"
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:

@@ -158,7 +158,7 @@ jobs:
           "$appium_dir/node_modules/.bin/appium" driver install xcuitest@12.22.0
           mkdir -p "$RUNNER_TEMP/test-runs"
           wda_archive="$appium_dir/wda-simulator.zip"
-          curl -fsSL --retry 2 -o "$wda_archive" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@16.17.5/WebDriverAgentRunner-Build-Sim-arm64.zip'
+          curl --max-time 300 --connect-timeout 15 -fsSL --retry 2 -o "$wda_archive" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@16.17.5/WebDriverAgentRunner-Build-Sim-arm64.zip'
           printf '%s  %s\n' 6213563eba0147dd72595046d8c08e18b96fefe122540ef22faf6b5239d7b16b "$wda_archive" | shasum -a 256 -c -
           unzip -q "$wda_archive" -d "$appium_dir"
           wda_app="$appium_dir/WebDriverAgentRunner-Runner.app"
@@ -195,7 +195,7 @@ jobs:
       - name: Install vault client for publishing evidence
         run: |
           release=bws-v2.1.0
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/$release/bws-aarch64-apple-darwin-2.1.0.zip" -o "$RUNNER_TEMP/bws.zip"
+          curl --max-time 300 --connect-timeout 15 -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/$release/bws-aarch64-apple-darwin-2.1.0.zip" -o "$RUNNER_TEMP/bws.zip"
           unzip -o "$RUNNER_TEMP/bws.zip" -d "$RUNNER_TEMP/bws"
           echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
       - name: Boot the pinned simulator

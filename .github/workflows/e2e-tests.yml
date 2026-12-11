@@ -369,7 +369,7 @@ jobs:
         timeout-minutes: 10
         shell: bash
         run: |
-          curl --fail --location --retry 2 --output "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.6.0/maestro.zip
+          curl --max-time 300 --connect-timeout 15 --fail --location --retry 2 --output "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.6.0/maestro.zip
           echo "80185105a5d7e227e3b3fbcf225f45b312508ea676a9fc8e1b1aa1cac8b9ff6e  $RUNNER_TEMP/maestro.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/driver-tools"
           export PATH="$RUNNER_TEMP/driver-tools/maestro/bin:$PATH"

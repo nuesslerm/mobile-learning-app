@@ -36,7 +36,7 @@ step_mise() {
   [ "$(node -v 2>/dev/null)" = "v$want" ] || missing=1
   [ "$missing" = 0 ] && return
   if ! command -v mise >/dev/null 2>&1 && [ ! -x "$BIN/mise" ]; then
-    curl -fsSL https://mise.run | MISE_INSTALL_PATH="$BIN/mise" sh >/dev/null 2>&1 || warn "could not install mise"
+    curl --max-time 60 --connect-timeout 15 -fsSL https://mise.run | MISE_INSTALL_PATH="$BIN/mise" sh >/dev/null 2>&1 || warn "could not install mise"
   fi
   local mise
   mise=$(command -v mise || echo "$BIN/mise")
@@ -139,9 +139,9 @@ step_rtk() {
     *) warn "rtk: no asset for $(os)/$(arch)"; return ;;
   esac
   base="https://github.com/rtk-ai/rtk/releases/download/v$RTK_VERSION"
-  sum=$(curl -fsSL "$base/checksums.txt" | awk -v a="$asset" '$2 == a { print $1 }' || true)
+  sum=$(curl --max-time 60 --connect-timeout 15 -fsSL "$base/checksums.txt" | awk -v a="$asset" '$2 == a { print $1 }' || true)
   tmp=$(mktemp)
-  if [ -z "$sum" ] || ! curl -fsSL -o "$tmp" "$base/$asset"; then warn "rtk download failed"; rm -f "$tmp"; return; fi
+  if [ -z "$sum" ] || ! curl --max-time 300 --connect-timeout 15 -fsSL -o "$tmp" "$base/$asset"; then warn "rtk download failed"; rm -f "$tmp"; return; fi
   if [ "$( (sha256sum "$tmp" 2>/dev/null || shasum -a 256 "$tmp") | cut -d' ' -f1)" != "$sum" ]; then
     warn "rtk checksum mismatch"; rm -f "$tmp"; return
   fi
@@ -154,7 +154,7 @@ step_cua_driver() {
   [ "$(os)" = darwin ] || return 0
   local bin="$REPO_ROOT/.agents/tmp/bin"
   "$bin/cua-driver" --version 2>/dev/null | grep -q " $CUA_DRIVER_VERSION\$" && return
-  curl -fsSL https://cua.ai/driver/install.sh |
+  curl --max-time 300 --connect-timeout 15 -fsSL https://cua.ai/driver/install.sh |
     CUA_DRIVER_RS_VERSION=$CUA_DRIVER_VERSION CUA_DRIVER_BIN_DIR=$bin CUA_DRIVER_RS_HOME="$REPO_ROOT/.agents/tmp/cua-driver" \
       /bin/bash -s -- --no-modify-path --no-connect --no-test >/dev/null 2>&1 || { warn "cua-driver install failed"; return; }
   "$bin/cua-driver" telemetry disable >/dev/null 2>&1 || true

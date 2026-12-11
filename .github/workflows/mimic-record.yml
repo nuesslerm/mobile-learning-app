@@ -183,7 +183,7 @@ jobs:
         run: |
           url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts?name=mimic-checkpoint-$SET_NAME&per_page=50"
           # only a checkpoint of dev: a run of another branch or pull request never feeds this one
-          run_id=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$url" | jq -r '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev")] | first | .workflow_run.id // empty')
+          run_id=$(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$url" | jq -r '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev")] | first | .workflow_run.id // empty')
           echo "an earlier checkpoint of $SET_NAME: run ${run_id:-none}"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
       - name: Restore the checkpoint
@@ -275,8 +275,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts?name=mimic-checkpoint-$SET_NAME&per_page=100"
-          for id in $(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$url" | jq -r '.artifacts[].id'); do
-            curl -fsS -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id" > /dev/null
+          for id in $(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$url" | jq -r '.artifacts[].id'); do
+            curl --max-time 60 --connect-timeout 15 -fsS -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id" > /dev/null
             echo "dropped checkpoint artifact $id"
           done
 

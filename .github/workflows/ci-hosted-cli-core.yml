@@ -45,7 +45,7 @@ jobs:
           # A push burst draws 403s (secondary rate limit); a count that never comes runs the suite rather than skipping it.
           files=unknown
           for wait in 10 20 30 0; do
-            reply=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$endpoint") || reply=$'\n000'
+            reply=$(curl --max-time 60 --connect-timeout 15 -sS -w '\n%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$endpoint") || reply=$'\n000'
             code=${reply##*$'\n'}
             if [ "$code" = 200 ]; then files=$(printf '%s' "${reply%$'\n'*}" | jq -er '.files | arrays | length'); break; fi
             echo "$endpoint answered $code: $(printf '%s' "${reply%$'\n'*}" | head -c 300)"
