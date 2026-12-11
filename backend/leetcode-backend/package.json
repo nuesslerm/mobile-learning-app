@@ -18,6 +18,7 @@
     "docker:logs": "docker compose logs -f app"
   },
   "devDependencies": {
+    "@lib/waits": "workspace:*",
     "@typescript/native": "catalog:",
     "@types/node": "^22.13.1",
     "oxlint": "catalog:"

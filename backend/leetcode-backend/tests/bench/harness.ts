@@ -15,6 +15,8 @@ import { connect, createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { Missed, waitUntil } from '@lib/waits';
+
 export const BEARER = 'gateway-seed';
 export const ADMIN = 'admin-secret';
 export const CAPTURE_SECRET = 'capture-secret';
@@ -174,13 +176,13 @@ export async function startService(
   let exited = false;
   child.on('exit', () => (exited = true));
 
-  const deadline = Date.now() + 20_000;
-  while (!(await accepts(port))) {
-    if (exited || Date.now() > deadline) {
-      throw new Error(`service did not start:\n${output}`);
-    }
-    await new Promise((r) => setTimeout(r, 25));
-  }
+  await waitUntil('the service to accept connections', { deadlineMs: 20_000 }, async () => {
+    if (await accepts(port)) return true;
+    if (exited) throw new Error(`service did not start:\n${output}`);
+    return undefined;
+  }).catch((e: unknown) => {
+    throw e instanceof Missed ? new Error(`service did not start:\n${output}`) : e;
+  });
 
   const base = `http://127.0.0.1:${port}`;
   return {
