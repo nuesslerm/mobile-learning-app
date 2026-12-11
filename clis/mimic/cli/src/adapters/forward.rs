@@ -286,6 +286,10 @@ fn serve(mut client: TcpStream, setup: &Setup, stop: &AtomicBool) -> io::Result<
     client.set_nonblocking(false)?;
     client.set_read_timeout(Some(READ_TIMEOUT))?;
     client.set_write_timeout(Some(READ_TIMEOUT))?;
+    // A connection that closes before sending a byte is a probe, not a request that failed.
+    if matches!(client.peek(&mut [0u8]), Ok(0)) {
+        return Ok(());
+    }
     let Ok((head, rest)) = read_head(&mut client) else {
         (setup.sink)(Event::Failed { failure: Failure::RequestHead });
         return Ok(());
