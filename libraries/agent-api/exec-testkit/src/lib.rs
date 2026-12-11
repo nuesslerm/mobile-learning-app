@@ -49,12 +49,7 @@ pub use testing::trace::{attribute, write_replay_record, Case, Suite};
 /// and hold the lock `cargo` runs under, and at the latest after ten minutes.
 pub fn hang_until_orphaned() -> ! {
     let parent = std::os::unix::process::parent_id();
-    for _ in 0..600 {
-        if std::os::unix::process::parent_id() != parent {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    let _ = waits::wait_until("the parent ends", std::time::Duration::from_secs(600), || (std::os::unix::process::parent_id() != parent).then_some(()));
     std::process::exit(124)
 }
 
@@ -62,10 +57,8 @@ pub fn hang_until_orphaned() -> ! {
 pub fn stop_fixture(child: &mut std::process::Child, signal: &str) {
     if std::env::var_os("WF_PERFORMANCE_FIXTURE").is_some() && child.try_wait().ok().flatten().is_none() {
         let _ = std::process::Command::new("kill").args([signal, &child.id().to_string()]).status();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        while std::time::Instant::now() < deadline {
-            if child.try_wait().ok().flatten().is_some() { return; }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+        if waits::wait_until("the fixture flushes and ends", std::time::Duration::from_secs(3), || child.try_wait().ok().flatten()).is_ok() {
+            return;
         }
     }
     let _ = child.kill();

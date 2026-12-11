@@ -19,18 +19,18 @@ pub(crate) fn main(args: &[String]) {
         println!("child {}", child.id());
     }
     if args.iter().any(|a| a == "--no-listen") {
-        std::thread::sleep(Duration::from_secs(300));
+        waits::pace("a server that never listens stays up until killed", Duration::from_secs(300));
         return;
     }
     if let Some(ms) = flag("--delay-listen-ms") {
-        std::thread::sleep(Duration::from_millis(ms));
+        waits::pace("the server listens only after its configured delay", Duration::from_millis(ms));
     }
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).expect("PORT is set");
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("the port is free");
     println!("listening {port}");
     if let Some(ms) = flag("--exit-after-ms") {
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(ms));
+            waits::pace("the server exits after its configured time of listening", Duration::from_millis(ms));
             std::process::exit(3);
         });
     }

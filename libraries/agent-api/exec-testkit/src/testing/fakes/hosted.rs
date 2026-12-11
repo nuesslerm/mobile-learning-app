@@ -44,7 +44,7 @@ pub(crate) fn main(exe: &Path, args: Vec<String>) -> ! {
         let _ = out.flush();
     }
     if rule.sleep_ms > 0 {
-        std::thread::sleep(Duration::from_millis(rule.sleep_ms));
+        waits::pace("the rule's configured delay", Duration::from_millis(rule.sleep_ms));
     }
     if rule.hang {
         crate::hang_until_orphaned();

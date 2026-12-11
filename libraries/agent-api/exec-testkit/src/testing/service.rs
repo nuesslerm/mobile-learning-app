@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How long the service may take to answer `/health` after it starts.
 const BIND_ATTEMPTS: usize = 5;
@@ -90,18 +90,16 @@ impl RcaService {
         let child = RcaService::spawn(bin, secret, path, &env, port, home.path(), false);
         let addr = SocketAddr::from(([127, 0, 0, 1], port));
         let mut service = RcaService { bin: bin.to_path_buf(), child, addr, secret: secret.to_string(), home, path: path.clone(), env };
-        let deadline = Instant::now() + START_WAIT;
-        loop {
+        let served = waits::wait_until("rca-service serves /health", START_WAIT, || {
             if let Ok(Some(status)) = service.child.try_wait() {
-                return Err(format!("rca-service ended with {status} before it served /health:\n{}", service.logs()));
+                return Some(Err(format!("rca-service ended with {status} before it served /health:\n{}", service.logs())));
             }
-            if http(addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200) {
-                return Ok(service);
-            }
-            if Instant::now() >= deadline {
-                return Err(format!("rca-service did not serve /health within {START_WAIT:?}:\n{}", service.logs()));
-            }
-            std::thread::sleep(Duration::from_millis(50));
+            http(addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200).then_some(Ok(()))
+        });
+        match served {
+            Ok(Ok(())) => Ok(service),
+            Ok(Err(ended)) => Err(ended),
+            Err(_) => Err(format!("rca-service did not serve /health within {START_WAIT:?}:\n{}", service.logs())),
         }
     }
 
@@ -132,17 +130,13 @@ impl RcaService {
         let _ = self.child.kill();
         let _ = self.child.wait();
         self.child = RcaService::spawn(&self.bin, &self.secret, &self.path, &self.env, self.addr.port(), self.home.path(), true);
-        let deadline = Instant::now() + START_WAIT;
-        loop {
+        let served = waits::wait_until("rca-service serves /health again", START_WAIT, || {
             if let Ok(Some(status)) = self.child.try_wait() {
                 panic!("rca-service ended with {status} before it served /health again:\n{}", self.logs());
             }
-            if http(self.addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200) {
-                return;
-            }
-            assert!(Instant::now() < deadline, "rca-service did not serve /health again within {START_WAIT:?}:\n{}", self.logs());
-            std::thread::sleep(Duration::from_millis(50));
-        }
+            http(self.addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200).then_some(())
+        });
+        assert!(served.is_ok(), "rca-service did not serve /health again within {START_WAIT:?}:\n{}", self.logs());
     }
 
     pub fn addr(&self) -> SocketAddr {
@@ -192,10 +186,10 @@ mod http_tests {
             let mut buf = [0u8; 1024];
             let _ = conn.read(&mut buf);
             conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 6\r\n\r\n<html>").unwrap();
-            std::thread::sleep(Duration::from_secs(15));
+            waits::pace("the server holds the socket open past the probe", Duration::from_secs(15));
         });
         // When it is probed
-        let started = Instant::now();
+        let started = std::time::Instant::now();
         let result = http(addr, "GET", "/app", &[], "");
         // Then the status comes back without waiting for the socket to close
         assert_eq!(result.unwrap().0, 200);

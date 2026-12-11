@@ -53,7 +53,7 @@ fn given_a_rule_that_floods_or_hangs_when_started_then_it_prints_what_it_was_tol
     clis.rules(&[Rule { flood: Some(Flood { text: "x".into(), times: 100_000 }), ..rule("gh", &["pr", "diff"]) }, Rule { hang: true, stdout: "waiting\n".into(), ..rule("gh", &["run", "watch"]) }], &[]);
     assert_eq!(run(&clis, "gh", &["pr", "diff"], "").1.len(), 100_000);
     let mut child = Command::new(clis.dir().join("gh")).args(["run", "watch"]).stdout(Stdio::piped()).spawn().unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    waits::pace("a hanging rule would have ended by now", std::time::Duration::from_millis(300));
     assert!(child.try_wait().unwrap().is_none(), "a hanging rule ended");
     child.kill().unwrap();
 }

@@ -10,7 +10,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn fail(code: i32, message: &str) -> ! {
     eprintln!("scripted-cli: {message}");
@@ -175,7 +175,7 @@ fn play(turn: &Turn, program: &str, args: &[String]) -> ! {
     for step in &turn.steps {
         match step {
             Step::Line { text } => print(text),
-            Step::Sleep { ms } => std::thread::sleep(Duration::from_millis(*ms)),
+            Step::Sleep { ms } => waits::pace("the script's sleep step", Duration::from_millis(*ms)),
             Step::McpCall { id, tool, args: input } => call_tool(program, args, id, tool, input),
             Step::ReadLine => {
                 let mut line = String::new();
@@ -228,7 +228,7 @@ fn play_app_server(script: &Script, dir: &Path, program: &str) -> ! {
         for output in outputs {
             match output {
                 Output::Line(line) => print(&line),
-                Output::Sleep(ms) => std::thread::sleep(Duration::from_millis(ms)),
+                Output::Sleep(ms) => waits::pace("the script's sleep step", Duration::from_millis(ms)),
                 Output::Exit(code) => std::process::exit(code),
             }
         }
@@ -402,14 +402,16 @@ impl Live<'_> {
                     print(&named.unwrap_or_else(|| text.clone()));
                 }
                 Step::Sleep { ms } => {
-                    let until = Instant::now() + Duration::from_millis(*ms);
-                    while Instant::now() < until {
-                        match self.poll() {
-                            Heard::Quiet => {}
-                            Heard::Answer(answer) => self.answers.push_back(answer),
-                            stop => return (Some(stop), resulted),
+                    let heard = waits::wait_until("the process hears a stop during its sleep", Duration::from_millis(*ms), || match self.poll() {
+                        Heard::Quiet => None,
+                        Heard::Answer(answer) => {
+                            self.answers.push_back(answer);
+                            None
                         }
-                        std::thread::sleep(Duration::from_millis(5));
+                        stop => Some(stop),
+                    });
+                    if let Ok(stop) = heard {
+                        return (Some(stop), resulted);
                     }
                 }
                 Step::McpCall { id, tool, args: input } => call_tool(self.program, self.args, id, tool, input),
@@ -418,7 +420,7 @@ impl Live<'_> {
                         break;
                     }
                     match self.poll() {
-                        Heard::Quiet => std::thread::sleep(Duration::from_millis(5)),
+                        Heard::Quiet => waits::pace("the process listens again for its input", Duration::from_millis(5)),
                         Heard::Answer(answer) => {
                             self.answers.push_back(answer);
                         }
@@ -484,7 +486,7 @@ impl Live<'_> {
     fn wait_to_be_stopped(&mut self) -> Heard {
         loop {
             match self.poll() {
-                Heard::Quiet => std::thread::sleep(Duration::from_millis(5)),
+                Heard::Quiet => waits::pace("the process listens again for its input", Duration::from_millis(5)),
                 Heard::Answer(answer) => self.answers.push_back(answer),
                 stop => return stop,
             }

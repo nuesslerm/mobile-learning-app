@@ -91,7 +91,7 @@ fn seed(root: &Path, config: &Path) {
                     let _ = std::fs::remove_file(&lock);
                 }
                 assert!(Instant::now() < deadline, "{} was not seeded within {:?}", config.display(), SEED_WAIT * 2);
-                std::thread::sleep(Duration::from_millis(200));
+                waits::pace("another seeder holds the lock", Duration::from_millis(200));
             }
         }
     }
@@ -115,14 +115,10 @@ fn install(config: &Path) {
         .stderr(log)
         .spawn()
         .unwrap_or_else(|e| panic!("opencode starts: {e}"));
-    let deadline = Instant::now() + SEED_WAIT;
-    while child.try_wait().ok().flatten().is_none() {
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("seeding opencode did not end within {SEED_WAIT:?}:\n{}", std::fs::read_to_string(home.path().join("opencode.log")).unwrap_or_default());
-        }
-        std::thread::sleep(Duration::from_millis(200));
+    if waits::wait_until("seeding opencode ends", SEED_WAIT, || child.try_wait().ok().flatten()).is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!("seeding opencode did not end within {SEED_WAIT:?}:\n{}", std::fs::read_to_string(home.path().join("opencode.log")).unwrap_or_default());
     }
     std::fs::write(config.join(".seeded"), "").expect("the seed marker");
 }
@@ -161,19 +157,17 @@ impl OpencodeServer {
         let child = command(program, key, config, inline, home.path(), port).stdout(log.try_clone().expect("a log handle")).stderr(log).spawn().unwrap_or_else(|e| panic!("{} starts: {e}", program.display()));
         let addr = SocketAddr::from(([127, 0, 0, 1], port));
         let mut server = OpencodeServer { child, addr, home };
-        let deadline = Instant::now() + START_WAIT;
-        loop {
+        let answered = waits::wait_until("opencode serve answers", START_WAIT, || {
             if let Ok(Some(status)) = server.child.try_wait() {
-                return Err(format!("opencode serve ended with {status} before it answered:\n{}", server.logs()));
+                return Some(Err(format!("opencode serve ended with {status} before it answered:\n{}", server.logs())));
             }
             // any status counts: the server may sit behind a password
-            if crate::testing::service::http(addr, "GET", "/app", &[], "").is_ok() {
-                return Ok(server);
-            }
-            if Instant::now() >= deadline {
-                return Err(format!("opencode serve did not answer within {START_WAIT:?}:\n{}", server.logs()));
-            }
-            std::thread::sleep(Duration::from_millis(100));
+            crate::testing::service::http(addr, "GET", "/app", &[], "").is_ok().then_some(Ok(()))
+        });
+        match answered {
+            Ok(Ok(())) => Ok(server),
+            Ok(Err(ended)) => Err(ended),
+            Err(_) => Err(format!("opencode serve did not answer within {START_WAIT:?}:\n{}", server.logs())),
         }
     }
 

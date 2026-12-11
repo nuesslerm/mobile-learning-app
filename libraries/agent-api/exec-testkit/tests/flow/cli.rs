@@ -117,7 +117,7 @@ fn a_program_told_to_hang_prints_its_lines_and_stays_until_it_is_killed_and_was_
     // When its first line has come and a while has passed
     let mut first = String::new();
     BufReader::new(child.stdout.take().unwrap()).read_line(&mut first).unwrap();
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("a hanging CLI would have ended by now", Duration::from_millis(300));
     // Then it is still running, and the start is in the log
     assert_eq!((first.trim(), child.try_wait().unwrap().is_none()), (r#"{"type":"system"}"#, true));
     assert_eq!(cli.invocations("claude").len(), 1);
