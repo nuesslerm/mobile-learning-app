@@ -48,7 +48,7 @@ fn serving<'a>(binary: &str, args: impl Iterator<Item = &'a str>) -> bool {
         "rca-exec" => "exec",
         _ => binary,
     };
-    if args.peek() == Some(&&prefix) {
+    if args.peek() == Some(&prefix) {
         args.next();
     } else if binary == "t3-serve" {
         return false;
