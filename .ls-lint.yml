@@ -382,6 +382,12 @@ ls:
   libraries/agent-api/agent-api-proto/src/*:
     .dir: snake_case
     .rs: snake_case
+  libraries/agent-api/agent-api-runs/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/agent-api/agent-api-runs/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/agent-api/agent-api-schedules/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)

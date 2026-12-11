@@ -79,6 +79,7 @@ files:
   - "**/libraries/agent-api/agent-api-hosted/src/**/*.rs"
   - "**/libraries/agent-api/agent-api-preview/src/**/*.rs"
   - "**/libraries/agent-api/agent-api-proto/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-runs/src/**/*.rs"
   - "**/libraries/agent-api/agent-api-schedules/src/**/*.rs"
   - "**/libraries/agent-api/agent-api-service/src/**/*.rs"
   - "**/libraries/agent-api/agent-api-state/src/**/*.rs"
