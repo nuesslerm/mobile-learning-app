@@ -142,3 +142,21 @@ class CrawlTest(unittest.TestCase):
             result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="a", budget=10)
         self.assertEqual(driver.actions, ["^fixture-a$"])
         self.assertEqual(result["coverage"]["attempted"], 1)
+
+    def test_given_platform_back_capabilities_when_crawling_then_each_uses_a_supported_action(self):
+        from fuzzer.driver import HarnessDriver
+
+        calls = []
+        action = {"verb": "back"}
+        for platform in ("browser", "ios", "android"):
+            with self.subTest(platform=platform):
+                driver = HarnessDriver("wf", platform, "fixture")
+                driver._run = lambda *values: calls.append(values)
+                available = crawl.controls(screen("Second", "Back"), [action], (), platform)
+                self.assertEqual(len(available), 1)
+                driver.gesture(action, {})
+                if platform == "android":
+                    self.assertEqual(calls[-1], ("back",))
+                else:
+                    self.assertEqual(calls[-1], ("tap-on", "--text", "^Back$"))
+                    self.assertEqual(crawl.controls(screen("Root"), [action], (), platform), {})

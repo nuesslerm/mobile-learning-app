@@ -13,7 +13,14 @@ _HOST = {"name": "Fixture desktop", "os": "darwin"}
 
 
 class Onboarding(SimpleHTTPRequestHandler):
-    def __init__(self, *args, export):
+    def __init__(self, *args, export, populated):
+        self.api = dict(API)
+        if populated:
+            self.api["/api/mobile/home"] = {"host": _HOST, "worktreeCount": 1}
+            self.api["/api/mobile/workspaces"] = {
+                "host": _HOST, "repo": "Fixture repository",
+                "checkouts": [{"id": "sandbox", "name": "Sandbox workspace", "branch": "main", "main": True}],
+            }
         super().__init__(*args, directory=str(export))
 
     def json(self, body, status=200):
@@ -33,8 +40,8 @@ class Onboarding(SimpleHTTPRequestHandler):
             self.end_headers()
         elif path == "/.well-known/t3/environment":
             self.json({"environmentId": "fixture-onboarding"})
-        elif path in API:
-            self.json(API[path])
+        elif path in self.api:
+            self.json(self.api[path])
         elif path.startswith("/mla-tamagui/"):
             self.path = self.path.removeprefix("/mla-tamagui")
             if path == "/mla-tamagui/coding-agent":
@@ -66,19 +73,22 @@ API = {
 }
 
 
-def catalog(base):
+def catalog(base, *, populated=False):
     tap = lambda label: {"verb": "tap-on", "strategy": "text", "selector": label}
     paste = lambda value: {"verb": "input-text", "strategy": "id", "selector": "MobilePairCode",
                             "text": value, "submit": "Save"}
+    fixture = "coding-agent-onboarding-populated" if populated else "coding-agent-onboarding"
+    terminal = "populated-workspaces" if populated else "empty-workspaces"
+    workspace = "Sandbox workspace" if populated else "No workspaces."
     return {"fixtures": [{
-        "id": "coding-agent-onboarding",
+        "id": fixture,
         "reset": base + "/fixture/reset",
         "startLandmark": "Connect your desktop",
         "settleMs": 300,
         "screenshots": True,
         "landmarks": {"unpaired": "Connect your desktop", "paste": "Paste code instead",
-                      "error": "Try Again", "paired": "Fixture desktop", "empty-workspaces": "No workspaces."},
-        "terminalLandmarks": ["empty-workspaces"],
+                      "error": "Try Again", "paired": "Fixture desktop", terminal: workspace},
+        "terminalLandmarks": [terminal],
         "actions": [
             tap("Pair desktop"), tap("Paste code instead"), tap("Try Again"), tap("Open Fixture desktop"),
             paste("bad-invite"), paste(base + "/pair#token=onboarding-fixture"),
@@ -96,17 +106,20 @@ def main():
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--verify-terminal", action="store_true")
     parser.add_argument("--device")
+    parser.add_argument("--populated", action="store_true", help="Seed one safe workspace in the mocked desktop")
     parser.add_argument("--replay-to")
     args = parser.parse_args()
     args.store.mkdir(parents=True, exist_ok=True)
-    with ThreadingHTTPServer(("127.0.0.1", args.port), partial(Onboarding, export=args.export.resolve())) as server:
+    with ThreadingHTTPServer(("127.0.0.1", args.port), partial(Onboarding, export=args.export.resolve(), populated=args.populated)) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_port}"
         file = args.store / "pilot-catalog.json"
-        file.write_text(json.dumps(catalog(base)))
+        config = catalog(base, populated=args.populated)
+        fixture = config["fixtures"][0]
+        file.write_text(json.dumps(config))
         try:
             command = [str(args.wf.resolve()), "fuzzer", "crawl", "--platform", "browser",
-                       "--catalog", str(file), "--fixture", "coding-agent-onboarding",
+                       "--catalog", str(file), "--fixture", fixture["id"],
                        "--store", str(args.store), "--build", args.build]
             if args.device:
                 command += ["--device", args.device]
@@ -120,9 +133,9 @@ def main():
             receipt = json.loads(result.stdout)
             graph = json.loads(Path(receipt["graph"]).read_text())
             destination = next((state for state, fields in graph["identities"].items()
-                                if "empty-workspaces" in fields["landmarks"]), None)
+                                if set(fixture["terminalLandmarks"]) & set(fields["landmarks"])), None)
             if destination is None:
-                raise RuntimeError("The crawl did not reach the empty workspace list")
+                raise RuntimeError("The crawl did not reach the expected workspace list")
             return subprocess.run([*command, "--replay-to", destination], check=False).returncode
         finally:
             server.shutdown()

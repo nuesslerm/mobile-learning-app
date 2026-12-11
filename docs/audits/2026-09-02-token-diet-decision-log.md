@@ -5434,3 +5434,4 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 
 - Ignore browser tap indicators, generated UUIDs, timestamps, screen coordinates, and raw markup in the crawl fingerprint. Retain the original path observations as evidence. A disposable browser replay reached the deepest checkpoint in two actions. A second fixture build changed the first branch and invalidated its incoming edge and dependent action. The sibling branch reverified against the archived graph.
 - Automatic tap discovery can use fixture-owned test-ID prefixes. A one-branch fixture exercised discovery and omitted the neighboring control outside the declared prefixes.
+- Reuse the visible Back control for browser and iOS and the system Back action for Android. The populated onboarding fixture reached its workspace list and replayed the four-action path without model calls.

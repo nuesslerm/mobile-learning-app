@@ -34,6 +34,13 @@ def validate_fixture(fixture):
     reset = urlparse(fixture.get("reset", ""))
     if not reset.scheme or not (reset.netloc or reset.path):
         raise ValueError("A crawl fixture requires an absolute reset URL")
+    if "settleMs" in fixture and (type(fixture["settleMs"]) is not int or not 0 <= fixture["settleMs"] < 5000):
+        raise ValueError("settleMs must be a nonnegative integer below 5000")
+    if "startLandmark" in fixture and not isinstance(fixture["startLandmark"], str):
+        raise ValueError("startLandmark must be text")
+    if "terminalLandmarks" in fixture and (not isinstance(fixture["terminalLandmarks"], list)
+            or not all(isinstance(item, str) for item in fixture["terminalLandmarks"])):
+        raise ValueError("terminalLandmarks must list screen names")
     actions = fixture.get("actions", [])
     prefixes = fixture.get("discover", [])
     if not isinstance(prefixes, list) or not all(isinstance(prefix, str) and prefix for prefix in prefixes):
@@ -89,13 +96,17 @@ def is_control(row):
     )
 
 
-def controls(observation, actions, prefixes):
+def controls(observation, actions, prefixes, platform):
     visible = visible_rows(observation)
     selectable = visible_rows(observation, selectors=True)
     found = {}
     for action in actions:
         verb = action["verb"]
         if verb in ("tap-on", "input-text") and not matching(selectable, action):
+            continue
+        if verb == "back" and platform != "android" and len(matching(selectable, {
+            "strategy": "text", "selector": "Back",
+        })) != 1:
             continue
         if verb == "dismiss" and not any(
             row.get("AXLabel") == "Sheet Grabber" or row.get("role") in ("dialog", "alertdialog")
@@ -164,7 +175,7 @@ class Crawl:
         settle = self.fixture.get("settleMs", 0) / 1000
         while monotonic() < deadline:
             observation = self.driver.observe_for_path()
-            actions = controls(observation, self.declared.values(), self.prefixes)
+            actions = controls(observation, self.declared.values(), self.prefixes, self.platform)
             offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
                 self.platform, observation, offered, self.landmarks, self.projection.read()

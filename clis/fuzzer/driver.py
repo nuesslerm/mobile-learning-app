@@ -136,7 +136,10 @@ class HarnessDriver:
     def gesture(self, action, observation):
         verb = action["verb"]
         if verb == "back":
-            self._run("back")
+            if self.platform == "android":
+                self._run("back")
+            else:
+                self.tap("text", literal_selector("Back"))
         elif verb == "dismiss":
             if self.platform == "ios":
                 self.dismiss_sheet(observation)

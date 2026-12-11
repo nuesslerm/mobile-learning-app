@@ -17,6 +17,8 @@ The browser harness drove the Expo web export of our Coding Agent screen in a di
 
 The pilot visited six states. Seven transitions completed, one attempted control was blocked, and no declared actions remained pending. The successful path needed four graph actions. Its synthetic code entry action included focus, typing, and Save. The camera scanner, OS permission prompts, and feature-flag variants are outside this web fixture's action set.
 
+The companion populated fixture used the same pairing flow with one mocked workspace. The crawler reached “Sandbox workspace” and verified its own four-action replay. Its destination fingerprint differed from the empty fixture's. The mobile browser does not exercise OS camera permission prompts.
+
 A separate browser fixture replayed a two-action path to its deepest checkpoint. Changing one branch in the next build invalidated its incoming edge and dependent route. The sibling branch reverified, and the original graph stayed available.
 
 ## Mobbin comparison
@@ -38,4 +40,4 @@ PYTHONPATH=clis python3 -m fuzzer.tests.fixtures.onboarding \
   --verify-terminal
 ```
 
-The graph records action definitions, destination fingerprints, shortest verified replay routes, and screenshot paths. Use a fresh store for a fresh baseline. To resume an existing pilot graph, use the same build and supply the original loopback port with `--port`; it is shown in the generated fixture catalog.
+Add `--populated` to run the one-workspace fixture with a separate graph. The graph records action definitions, destination fingerprints, shortest verified replay routes, and screenshot paths. Use a fresh store for a fresh baseline. To resume an existing pilot graph, use the same build and supply the original loopback port with `--port`; it is shown in the generated fixture catalog.
