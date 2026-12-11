@@ -1,0 +1,557 @@
+{
+  "tolerance": 1e-9,
+  "cases": [
+    {
+      "what": "a straight path is sampled evenly per segment",
+      "op": "samples",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "curve": false,
+      "perSegment": 2,
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          5
+        ],
+        [
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "what": "two points on a curve are the straight line",
+      "op": "samples",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          8
+        ]
+      ],
+      "curve": true,
+      "perSegment": 4,
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          6
+        ],
+        [
+          4,
+          8
+        ]
+      ]
+    },
+    {
+      "what": "three points on a curve pass through every given point (Catmull-Rom)",
+      "op": "samples",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "curve": true,
+      "perSegment": 3,
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          2.962962962962963,
+          -0.3703703703703704
+        ],
+        [
+          7.037037037037037,
+          -0.7407407407407409
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10.74074074074074,
+          2.962962962962963
+        ],
+        [
+          10.370370370370368,
+          7.037037037037037
+        ],
+        [
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "what": "a longer curve duplicates its endpoints for the first and last spans",
+      "op": "samples",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          15,
+          5
+        ]
+      ],
+      "curve": true,
+      "perSegment": 2,
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          2.1875,
+          2.8125
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          7.5,
+          2.5
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          12.8125,
+          2.1875
+        ],
+        [
+          15,
+          5
+        ]
+      ]
+    },
+    {
+      "what": "truncate keeps the first fraction by length and interpolates the stop",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "transform": {
+        "truncate": 0.75
+      },
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          5
+        ]
+      ]
+    },
+    {
+      "what": "a two-point stroke truncated to a quarter is a quarter long",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "transform": {
+        "truncate": 0.25
+      },
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "what": "reverse walks the path end to start",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "transform": {
+        "reverse": true
+      },
+      "expect": [
+        [
+          10,
+          10
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "what": "scale is about the bounding box centre",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "transform": {
+        "scale": 2
+      },
+      "expect": [
+        [
+          -5,
+          -5
+        ],
+        [
+          15,
+          -5
+        ],
+        [
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "what": "offset shifts every point",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "transform": {
+        "offset": [
+          3,
+          -2
+        ]
+      },
+      "expect": [
+        [
+          3,
+          -2
+        ],
+        [
+          13,
+          -2
+        ],
+        [
+          13,
+          8
+        ]
+      ]
+    },
+    {
+      "what": "the order is truncate, reverse, scale, offset",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "transform": {
+        "truncate": 0.75,
+        "reverse": true,
+        "scale": 0.5,
+        "offset": [
+          1,
+          1
+        ]
+      },
+      "expect": [
+        [
+          8.5,
+          4.75
+        ],
+        [
+          8.5,
+          2.25
+        ],
+        [
+          3.5,
+          2.25
+        ]
+      ]
+    },
+    {
+      "what": "wobble with a seed is the same shake every time and keeps the endpoints",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          15,
+          0
+        ]
+      ],
+      "transform": {
+        "wobble": 2,
+        "wobbleSeed": 7
+      },
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          3.0468190126121044,
+          -1.7521669697016478
+        ],
+        [
+          11.90763053111732,
+          0.7961148228496313
+        ],
+        [
+          15,
+          0
+        ]
+      ]
+    },
+    {
+      "what": "wobble without a seed uses seed 1",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "transform": {
+        "wobble": 1
+      },
+      "expect": [
+        [
+          0,
+          0
+        ],
+        [
+          5.254147881176323,
+          -0.994528557639569
+        ],
+        [
+          10,
+          0
+        ]
+      ]
+    },
+    {
+      "what": "a path needs two points",
+      "op": "samples",
+      "points": [
+        [
+          0,
+          0
+        ]
+      ],
+      "curve": false,
+      "perSegment": 2,
+      "error": "stroke: a path needs at least 2 points, got 1"
+    },
+    {
+      "what": "samples per segment must be positive",
+      "op": "samples",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "curve": false,
+      "perSegment": 0,
+      "error": "stroke: samplesPerSegment must be a positive integer, got 0"
+    },
+    {
+      "what": "truncate must be in (0, 1]",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "transform": {
+        "truncate": 1.5
+      },
+      "error": "stroke: truncate must be in (0, 1], got 1.5"
+    },
+    {
+      "what": "scale must not be zero",
+      "op": "transform",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ]
+      ],
+      "transform": {
+        "scale": 0
+      },
+      "error": "stroke: scale must be a non-zero number, got 0"
+    }
+  ]
+}
