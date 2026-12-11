@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "agent-api-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "agent-api-agent",
  "agent-api-proto",
@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "exec-testkit"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde",
  "serde_json",
