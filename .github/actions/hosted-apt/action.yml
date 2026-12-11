@@ -32,10 +32,12 @@ runs:
           current="$1"
         }
         mirrors=(http://mirrors.edge.kernel.org/ubuntu/ http://archive.ubuntu.com/ubuntu/ http://mirror.us.leaseweb.net/ubuntu/)
-        ok=false
-        for attempt in 1 2 3 4; do
+        source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+        attempt=0
+        install_once() {
+          attempt=$((attempt + 1))
           # shellcheck disable=SC2086
-          if sudo timeout 150 apt-get update -qq "${opts[@]}" && sudo timeout 240 apt-get install -y -qq "${opts[@]}" $missing; then ok=true; break; fi
+          if sudo timeout 150 apt-get update -qq "${opts[@]}" && sudo timeout 240 apt-get install -y -qq "${opts[@]}" $missing; then return 0; fi
           echo "apt: attempt $attempt failed"
           # what a run with no installation candidate (every mirror, run 44961066640) was missing: the sources apt read and how many lists it fetched
           grep -rhE '^(URIs|deb) ' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | sort -u | head -8 | sed 's/^/apt: source: /' || true
@@ -45,6 +47,8 @@ runs:
             echo "apt: switching the sources to $next"
             swap "$next"
           fi
-          sleep $((attempt * 5))
-        done
+          return 1
+        }
+        ok=false
+        if waits_retry "apt installing:$missing" --attempts 4 --first 5s --longest 20s -- install_once; then ok=true; fi
         [ "$ok" = true ] || { echo "::error::apt could not install:$missing"; exit 1; }

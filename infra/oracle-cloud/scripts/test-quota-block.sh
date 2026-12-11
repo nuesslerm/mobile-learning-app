@@ -32,6 +32,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."
 # shellcheck source=lib/oci-cli.sh
 source "$SCRIPT_DIR/lib/oci-cli.sh"
+# shellcheck source=../../../libraries/waits/sh/wait.sh
+source "$SCRIPT_DIR/../../../libraries/waits/sh/wait.sh"
 
 log() { printf '[test-quota-block] %s\n' "$1"; }
 
@@ -97,10 +99,9 @@ else
 fi
 
 log "checking whether the rejected attempt still shows up in Audit as a launchinstance event (security-alerts.tf's compute category depends on this)..."
-DEADLINE=$(($(date +%s) + TIMEOUT_SECONDS))
 SEEN_BEGIN=false
 SEEN_END=false
-while true; do
+audit_shows_launch() {
   WINDOW_START="$(python3 -c "import datetime; print((datetime.datetime.utcnow()-datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))")"
   WINDOW_END="$(python3 -c "import datetime; print((datetime.datetime.utcnow()+datetime.timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%M:%SZ'))")"
   EVENTS_JSON="$(oci audit event list --compartment-id "$TENANCY_OCID" --start-time "$WINDOW_START" --end-time "$WINDOW_END" --all 2>/dev/null || echo '{"data":[]}')"
@@ -118,11 +119,9 @@ types = [e.get('event-type', '') for e in d.get('data', [])]
 sys.exit(0 if any('launchinstance.end' in t.lower() for t in types) else 1)
 "; then SEEN_END=true; fi
 
-  if $SEEN_BEGIN || $SEEN_END || [[ $(date +%s) -ge $DEADLINE ]]; then
-    break
-  fi
-  sleep 10
-done
+  $SEEN_BEGIN || $SEEN_END
+}
+waits_until "the Audit log to show the launch attempt" --within "${TIMEOUT_SECONDS}s" --every 10s -- audit_shows_launch || true
 
 log "result: launchinstance.begin=$SEEN_BEGIN launchinstance.end=$SEEN_END on a quota-rejected attempt"
 if ! $SEEN_BEGIN && ! $SEEN_END; then

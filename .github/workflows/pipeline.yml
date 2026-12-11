@@ -418,7 +418,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
-          wf wait until "the preflight wrote its exit code" --within 5m -- test -f "$RUNNER_TEMP/preflight.rc" || true
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+          waits_until "the preflight wrote its exit code" --within 5m -- test -f "$RUNNER_TEMP/preflight.rc" || true
           [ ! -f "$RUNNER_TEMP/preflight.out" ] || cat "$RUNNER_TEMP/preflight.out"
           rc=$(cat "$RUNNER_TEMP/preflight.rc" 2>/dev/null || echo missing)
           if [ "$rc" != 0 ]; then echo "::error title=preflight::wf ci preflight exited $rc"; exit 1; fi
@@ -591,6 +592,7 @@ jobs:
           HEARTBEAT_NAME: ${{ github.workflow }} core-tests ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}
         # two tasks at a time per stage, two stages: four tasks on the 4 vCPUs
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           fresh=()
           [ "${FRESH:-}" != true ] || fresh=(--fresh)
           logs="$RUNNER_TEMP/stages"; mkdir -p "$logs"
@@ -701,7 +703,7 @@ jobs:
           if [ "${#holders[@]}" -gt 0 ]; then
             kill -KILL "${holders[@]}" 2>/dev/null || true
             # shellcheck disable=SC2016
-            wf wait until "the processes left behind exited" --within 10s -- sh -c 'for p in "$@"; do kill -0 "$p" 2>/dev/null && exit 1; done; exit 0' _ "${holders[@]}" || true
+            waits_until "the processes left behind exited" --within 10s -- sh -c 'for p in "$@"; do kill -0 "$p" 2>/dev/null && exit 1; done; exit 0' _ "${holders[@]}" || true
           fi
           exit $rc
       - uses: ./.github/actions/sccache-cache
@@ -1093,6 +1095,7 @@ jobs:
         env:
           PROBE_SHARD: ${{ matrix.shard }}
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure
           probe=$(mktemp -d "$RUNNER_TEMP/sccache-check-XXXXXX")
           mkdir "$probe/first" "$probe/second"
@@ -1100,7 +1103,7 @@ jobs:
           compiler=(sccache rustc --crate-name pilot_probe --crate-type lib --emit=link "$probe/probe.rs")
           azure='first(.stats.multi_level[] | select(.name | contains("azblob")))'
           "${compiler[@]}" --out-dir "$probe/first"
-          wf wait until "sccache counted the azure write" --within 10s -- sh -c 'sccache --show-stats --stats-format json | jq -ce "$1 | select(.writes > 0)" > "$2"' _ "$azure" "$probe/write.json"
+          waits_until "sccache counted the azure write" --within 10s -- sh -c 'sccache --show-stats --stats-format json | jq -ce "$1 | select(.writes > 0)" > "$2"' _ "$azure" "$probe/write.json"
           test -s "$probe/write.json"
           cat "$probe/write.json"
           (

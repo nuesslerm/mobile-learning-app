@@ -151,6 +151,7 @@ jobs:
       - name: Start Appium for the simulator
         if: steps.pick.outputs.run != '0' && inputs.driver == 'appium'
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           appium_dir="$RUNNER_TEMP/appium"
           export APPIUM_HOME="$appium_dir/extensions"
           npm install --prefix "$appium_dir" appium@3.9.1
@@ -170,7 +171,7 @@ jobs:
             --default-capabilities "$caps" --log-no-colors --log-level warn \
             > "$RUNNER_TEMP/test-runs/appium.log" 2>&1 < /dev/null &
           echo "$!" > "$appium_dir/server.pid"
-          wf wait until "Appium answers ready" --within 30s -- sh -c 'curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e .value.ready >/dev/null' && exit 0
+          waits_until "Appium answers ready" --within 30s -- sh -c 'curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e .value.ready >/dev/null' && exit 0
           tail -40 "$RUNNER_TEMP/test-runs/appium.log" >&2
           exit 1
       - name: Install idb simulator harness

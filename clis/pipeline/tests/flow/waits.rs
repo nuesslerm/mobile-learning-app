@@ -33,7 +33,7 @@ fn event_waits_and_the_helpers_own_timers_pass() {
     // Given code that waits through the helpers, a helper that sleeps inside, and a product timer outside any test
     let dir = repo();
     put(dir.path(), "clis/a/src/lib.rs", "fn f() { waits::wait_until(\"port open\", DEADLINE, || probe()); }\n");
-    put(dir.path(), "clis/waits/src/infrastructure/waits.rs", "fn poll() { std::thread::sleep(step); }\n");
+    put(dir.path(), "libraries/waits/rust/src/infrastructure/waits.rs", "fn poll() { std::thread::sleep(step); }\n");
     put(dir.path(), "frontend/app/dock.ts", "const id = setTimeout(celebrate, CELEBRATE_MS);\n");
     // When the check runs
     let r = run(dir.path(), &[]);

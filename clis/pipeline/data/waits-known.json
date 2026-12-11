@@ -3,14 +3,6 @@
   "note": "Arbitrary waits that exist today (`wf check --waits`, issue 128). The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. A key is file|kind#ordinal, so a file may lose sites but never gain one. `wf check --waits --write-known` rewrites it from the current findings.",
   "known": [
     {
-      "key": ".github/actions/bench-setup/action.yml|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": ".github/actions/hosted-apt/action.yml|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "backend/service-kit/src/infrastructure/blackbox.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
@@ -88,14 +80,6 @@
     },
     {
       "key": "frontend/mla-tamagui/tests/flow/support/rpcPage.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "infra/oracle-cloud/scripts/test-quota-block.sh|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "infra/oracle-cloud/scripts/test-security-alert.sh|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

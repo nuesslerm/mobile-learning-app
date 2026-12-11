@@ -28,8 +28,8 @@
         "archRules"
       ],
       "options": {
-        "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/adapters",
-        "cwd": "frontend/libraries/waits"
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/adapters",
+        "cwd": "libraries/waits/ts"
       }
     },
     "test:unit:adapters": {
@@ -42,7 +42,7 @@
       ],
       "options": {
         "command": "vitest run --passWithNoTests src/adapters/",
-        "cwd": "frontend/libraries/waits"
+        "cwd": "libraries/waits/ts"
       }
     }
   }

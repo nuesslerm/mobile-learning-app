@@ -44,7 +44,6 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("mimic", external::mimic),
     ("help", external::help),
     ("log", log),
-    ("wait", super::wait::run),
     ("worker", worker_gone),
     ("browser-daemon", wf_harness::browser_daemon::run),
     ("mcp-guard", mcp_guard),

@@ -1,5 +1,5 @@
 //! No arbitrary waits (`wf check --waits`, issue 128): a sleep, a timer promise or a literal test timeout stands in for "probably done by now";
-//! code waits for the event itself, and a deadline is named only through the shared helpers (`clis/waits`, `@lib/waits`). Sites that exist
+//! code waits for the event itself, and a deadline is named only through the shared helpers (`libraries/waits`: rust, ts, sh). Sites that exist
 //! today are recorded in `data/waits-known.json`, keyed by file, kind and ordinal, so a file may only lose sites. Read from the tree, no toolchain.
 use crate::infrastructure::known::{self, find, Finding};
 use regex::Regex;
@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 pub const KNOWN: &str = "clis/pipeline/data/waits-known.json";
 
 /// The helpers, the only files where a timer may stand in for an event, and this check with its own patterns.
-const HELPERS: [&str; 4] = ["clis/waits/src/", "frontend/libraries/waits/src/", "clis/pipeline-architecture/src/infrastructure/waits.rs", "clis/pipeline/tests/flow/waits.rs"];
+const HELPERS: [&str; 3] = ["libraries/waits/", "clis/pipeline-architecture/src/infrastructure/waits.rs", "clis/pipeline/tests/flow/waits.rs"];
 /// A generated or minified bundle's line, not code anyone writes.
 const MINIFIED_LINE: usize = 1000;
 const SKIP_DIRS: [&str; 4] = ["references/", "registry/", ".context/", "node_modules/"];
@@ -44,7 +44,7 @@ fn rules() -> Vec<Rule> {
         rule("test-timer", &[Lang::Ts], true, r"\bsetTimeout\s*\(|\bsetInterval\s*\(|\bsleep\s*\(", "wait for the event: waitUntil from @lib/waits, or a gate the test opens"),
         rule("test-timeout", &[Lang::Ts], true, r"^\s*\}\s*,\s*[0-9][0-9_]*\s*\)\s*;?\s*$|\b(testTimeout|hookTimeout|teardownTimeout)\s*:\s*[1-9]|\{\s*timeout\s*:\s*[0-9][0-9_]*\s*\}\s*,", "drop the timeout: each wait inside the test bounds itself"),
         rule("sleep", &[Lang::Lua], false, r#"os\.execute\s*\(\s*["']sleep\b|\bsleep\s*\(\s*[0-9]"#, "wait for the element or event the pause stood for (assert_visible, a wait verb with a deadline)"),
-        rule("sleep", &[Lang::Shell], false, r"(^\s*|[;&|(]\s*|\bthen\s+|\bdo\s+|run:\s*)sleep\s+[0-9$]", "wait for the event: a readiness probe, the process exit, or `wf` waiting for it"),
+        rule("sleep", &[Lang::Shell], false, r"(^\s*|[;&|(]\s*|\bthen\s+|\bdo\s+|run:\s*)sleep\s+[0-9$]", "wait for the event: `source libraries/waits/sh/wait.sh`, then waits_until (a probe) or waits_retry (an operation with a backoff)"),
     ]
 }
 

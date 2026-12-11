@@ -215,6 +215,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           app="${SET_NAME%%-*}"
           case "$app" in t3) ref=t3code ;; orca) ref=orca ;; *) echo "no reference tree for $app"; exit 1 ;; esac
           pin=$(jq -r .commit "tooling/$app-conformance/$app-pin.json")
@@ -222,7 +223,7 @@ jobs:
           rm -rf "references/$ref"; mkdir -p "references/$ref"
           git -C "references/$ref" init -q
           git -C "references/$ref" remote add origin "$url"
-          wf wait retry "the fetch of references/$ref at $pin" --attempts 3 --first 5s -- git -C "references/$ref" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$pin"
+          waits_retry "the fetch of references/$ref at $pin" --attempts 3 --first 5s -- git -C "references/$ref" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$pin"
           git -C "references/$ref" checkout -q FETCH_HEAD
           pnpm install --frozen-lockfile --filter mimic-drivers
           wf mimic coverage --app "$app"
@@ -375,6 +376,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           mkdir -p "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/contracts/pins" "$RUNNER_TEMP/contracts/coverage"
           for app in $DRIFTED; do
             wf mimic track bump --app "$app"
@@ -388,7 +390,7 @@ jobs:
             git -C "$dir" init -q
             git -C "$dir" remote add origin "$url"
             # a submodule update races git's background maintenance on a shallow clone ("shallow file has changed")
-            wf wait retry "the fetch of $dir at $commit" --attempts 3 --first 5s -- git -C "$dir" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$commit"
+            waits_retry "the fetch of $dir at $commit" --attempts 3 --first 5s -- git -C "$dir" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$commit"
             git -C "$dir" checkout -q --detach "$commit"
             set +e
             wf mimic coverage --app "$app" > "$RUNNER_TEMP/inputs/coverage-$app.json"

@@ -23,7 +23,7 @@ packages:
   - frontend/libraries/device-frame
   - frontend/libraries/mock-keyboard
   - frontend/libraries/gesture-geometry
-  - frontend/libraries/waits
+  - libraries/waits/ts
   - frontend/libraries/keyboard
   - frontend/libraries/navigation
   - libraries/hook-runtime

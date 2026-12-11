@@ -23,6 +23,7 @@ runs:
       run: |
         mkdir -p "$RUNNER_TEMP/bench"
         cat > "$RUNNER_TEMP/bench/lib.sh" <<'LIB'
+        source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
         # exported: the scripts the steps write (fetch.sh, nx.sh, build.sh) run as child processes and read it
         export BENCH_DIR="$RUNNER_TEMP/bench"
         BENCH_KEY="bench-${GITHUB_RUN_ID}-${BENCH_NAME:-x}"
@@ -33,12 +34,10 @@ runs:
         mbof() { local m; m=$(du -smc "$@" 2>/dev/null | tail -1 | cut -f1 || true); echo "${m:-0}"; }
         # the compressed size the cache service holds for an exact key (the listing can lag a save by a few seconds)
         saved_mb() {
-          local b=""
-          for _ in 1 2 3 4 5 6; do
-            b=$(gh cache list --key "$1" --limit 100 --json key,sizeInBytes --jq "[.[] | select(.key == \"$1\")][0].sizeInBytes // empty" 2>/dev/null || true)
-            [ -z "$b" ] || break
-            sleep 5
-          done
+          local b="" listed
+          listed=$(mktemp)
+          waits_until "the cache listing shows $1" --within 30s --every 5s -- sh -c 'gh cache list --key "$1" --limit 100 --json key,sizeInBytes --jq "[.[] | select(.key == \"$1\")][0].sizeInBytes // empty" 2>/dev/null > "$2" && [ -s "$2" ]' _ "$1" "$listed" > /dev/null 2>&1 || true
+          b=$(cat "$listed"); rm -f "$listed"
           if [ -n "$b" ]; then awk -v b="$b" 'BEGIN { printf "%.0f", b / 1048576 }'; else printf null; fi
         }
         # emit <layer> <variant> <cold_s> <restore_s> <warm_s> <cache_mb> <saved_mb_compressed> [extra-json-object]

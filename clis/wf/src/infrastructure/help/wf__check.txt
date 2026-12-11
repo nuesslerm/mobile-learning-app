@@ -73,8 +73,8 @@ Options:
                      one not in clis/pipeline/data/hook-launcher-known.json
                      (each entry has a reason; the list only shrinks)
   --waits            JSON report of arbitrary waits (a sleep, a timer promise or
-                     a literal test timeout) outside the helpers clis/waits and
-                     @lib/waits, in Rust, TS, Lua, shell and workflow YAML.
+                     a literal test timeout) outside the helpers in libraries/waits
+                     (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
                      Fails on one not in clis/pipeline/data/waits-known.json
                      (the list only shrinks; --write-known rewrites it)
   --layout           every package's declared type (clis/pipeline/data/
