@@ -1,4 +1,5 @@
 (() => {
+  const eachFrame = fn => { const tick = () => { fn(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
   if (!document.body?.innerText.includes("conductor-fixture")) return false;
   const check = () => {
     const composer = document.querySelector("[data-testid='composer-input']");
@@ -11,6 +12,6 @@
     composer.toggleAttribute("data-wf-composer-ready", composer.contains(hit));
   };
   check();
-  setInterval(check, 50);
+  eachFrame(check);
   return true;
 })()

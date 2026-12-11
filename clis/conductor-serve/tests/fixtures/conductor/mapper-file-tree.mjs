@@ -56,7 +56,7 @@ try {
     const x = from.x + (to.x - from.x) * step / 20;
     const y = from.y + (to.y - from.y) * step / 20;
     await call("Input.dispatchMouseEvent", {type:"mouseMoved",button:"left",buttons:1,x,y});
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await call("Runtime.evaluate", {expression: "new Promise(resolve => requestAnimationFrame(() => resolve()))", awaitPromise: true});
   }
   await call("Input.dispatchMouseEvent", {type:"mouseReleased",button:"left",buttons:0,clickCount:1,...to});
   await stage("drag", {from, to});

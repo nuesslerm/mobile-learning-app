@@ -1,4 +1,5 @@
 (() => {
+  const eachFrame = fn => { const tick = () => { fn(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
   if (!document.body?.innerText.includes("conductor-fixture")) return false;
 
   const account = 'button[aria-label="Account menu"]';
@@ -14,7 +15,7 @@
   });
 
   const initialPath = location.pathname;
-  setInterval(() => {
+  eachFrame(() => {
     const selector = '[role="tablist"]:has([aria-label^="Close chat"]) button:has(svg.lucide-plus)';
     const button = document.querySelector(selector);
     if (!button) return;
@@ -31,8 +32,8 @@
       "data-wf-chat-tap-ready",
       workspaceChanged && !createDialog && button.contains(hit),
     );
-  }, 100);
-  setInterval(() => {
+  });
+  eachFrame(() => {
     const marker = "data-wf-history-chat-ready";
     for (const previous of document.querySelectorAll(`[${marker}]`)) previous.removeAttribute(marker);
     const rows = document.querySelectorAll(".popup-motion button:has(span.truncate)");
@@ -43,6 +44,6 @@
       const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
       if (bounds.width && bounds.height && row.contains(hit)) row.setAttribute(marker, "");
     }
-  }, 50);
+  });
   return true;
 })()

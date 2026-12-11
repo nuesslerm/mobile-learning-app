@@ -27,51 +27,7 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-closed-transcript.js|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-composer-ready.js|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-file-tree.mjs|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-message-menus.js|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-renderer.mjs|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-task-list.js|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-workspace-fork.js|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/mapper-workspace-fork.js|test-timeout#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timeout#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timer#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js|test-timeout#2",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {

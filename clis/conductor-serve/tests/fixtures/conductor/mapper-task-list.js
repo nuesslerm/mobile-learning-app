@@ -1,4 +1,5 @@
 (() => {
+  const eachFrame = fn => { const tick = () => { fn(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
   const check = () => {
     for (const element of document.querySelectorAll("div[class~='group/collapsible'] span")) {
       if (!/^[0-9]+\/[0-9]+ completed$/.test(element.textContent.trim())) continue;
@@ -13,6 +14,6 @@
     }
   };
   check();
-  setInterval(check, 50);
+  eachFrame(check);
   return true;
 })()
