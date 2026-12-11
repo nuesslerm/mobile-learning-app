@@ -148,6 +148,18 @@ export function HostWorkspaceList(props: HostWorkspaceListProps) {
             {props.notice}
           </Text>
         )}
+        {props.emptyAction && (
+          <>
+            <Text style={[styles.notice, muted]}>{props.emptyAction.description}</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={props.emptyAction.pending}
+              onPress={props.emptyAction.onPress}
+            >
+              <Text style={[styles.notice, { color: c.accentStrong }]}>{props.emptyAction.label}</Text>
+            </Pressable>
+          </>
+        )}
         {props.retry && (
           <Pressable accessibilityRole="button" onPress={props.retry}>
             <Text style={[styles.notice, ink]}>Try again</Text>

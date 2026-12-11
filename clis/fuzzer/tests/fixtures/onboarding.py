@@ -90,7 +90,8 @@ def catalog(base, *, populated=False):
                       "error": "Try Again", "paired": "Fixture desktop", terminal: workspace},
         "terminalLandmarks": [terminal],
         "actions": [
-            tap("Pair desktop"), tap("Paste code instead"), tap("Try Again"), tap("Open Fixture desktop"),
+            tap("Pair desktop"), tap("Paste code instead"), tap("Try Again"), tap("Scan QR code"),
+            tap("Open Fixture desktop"), tap("Refresh workspaces"),
             paste("bad-invite"), paste(base + "/pair#token=onboarding-fixture"),
         ],
     }]}

@@ -172,14 +172,22 @@ export function PairingScreen(props: PairingScreenProps) {
   const [size, setSize] = useState(0);
   const intro = props.permission !== 'granted' && props.status === 'scanning';
   const denied = props.permission === 'denied';
-  const paste = (label: string) => (
+  const paste = (label: string) => props.pasteVisible ? null : (
     <Button variant="ghost" glass={false} self="center" icon={Clipboard} pressLog="off" onPress={props.onPaste} testID="skin-pairing-paste">
       {label}
     </Button>
   );
-  return (
-    <YStack flex={1} bg="background" pb={props.bottomInset + 8}>
-      <ScreenHeader testID="skin-pairing-header" title="Pairing" onBack={props.onBack} backAccessibilityLabel="Back" />
+  const background = (
+    <YStack
+      flex={1}
+      bg="background"
+      pb={props.bottomInset + 8}
+      aria-hidden={props.pasteVisible}
+      accessibilityElementsHidden={props.pasteVisible}
+      importantForAccessibility={props.pasteVisible ? 'no-hide-descendants' : 'auto'}
+      pointerEvents={props.pasteVisible ? 'none' : 'auto'}
+    >
+      <ScreenHeader testID="skin-pairing-header" title="Pairing" onBack={props.pasteVisible ? undefined : props.onBack} backAccessibilityLabel="Back" />
       {props.permission === 'loading' ? (
         <YStack flex={1} items="center" justify="center">
           <Spinner />
@@ -194,7 +202,7 @@ export function PairingScreen(props: PairingScreenProps) {
               ? 'Enable camera access in Settings, or paste the pairing code instead.'
               : 'Scan the QR code from Orca on your desktop, or paste the pairing code instead.'}
           </Text>
-          <Button pressLog="off" onPress={props.onCamera} testID="skin-pairing-camera">
+          <Button disabled={props.pasteVisible} pressLog="off" onPress={props.onCamera} testID="skin-pairing-camera">
             {denied ? null : <OnAccentIcon as={QrCode} />}
             {denied ? 'Open Settings' : 'Continue'}
           </Button>
@@ -249,11 +257,11 @@ export function PairingScreen(props: PairingScreenProps) {
                   <Text role="alert" color="red10" text="center">
                     {props.error}
                   </Text>
-                  <Button pressLog="off" onPress={props.onRetry} testID="skin-pairing-retry">
+                  <Button pressLog="off" onPress={props.retryWithPaste ? props.onPaste : props.onRetry} testID="skin-pairing-retry">
                     Try Again
                   </Button>
-                  <Button variant="ghost" glass={false} pressLog="off" onPress={props.onPaste} testID="skin-pairing-paste-again">
-                    Paste code instead
+                  <Button variant="ghost" glass={false} pressLog="off" onPress={props.retryWithPaste ? props.onRetry : props.onPaste} testID="skin-pairing-paste-again">
+                    {props.retryWithPaste ? 'Scan QR code' : 'Paste code instead'}
                   </Button>
                 </>
               )}
@@ -261,6 +269,11 @@ export function PairingScreen(props: PairingScreenProps) {
           )}
         </>
       )}
+    </YStack>
+  );
+  return (
+    <>
+      {background}
       <PairingCodeSheet
         visible={props.pasteVisible}
         onCancel={props.onCancel}
@@ -268,7 +281,7 @@ export function PairingScreen(props: PairingScreenProps) {
         bottomInset={props.bottomInset}
         keyboardInset={props.keyboardInset}
       />
-    </YStack>
+    </>
   );
 }
 

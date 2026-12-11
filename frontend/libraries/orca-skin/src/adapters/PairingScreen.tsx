@@ -17,7 +17,7 @@ export function PairingScreen(props: PairingScreenProps) {
   const [size, setSize] = useState(0);
   const intro = props.permission !== 'granted' && props.status === 'scanning';
   const denied = props.permission === 'denied';
-  const pasteButton = (label: string) => (
+  const pasteButton = (label: string) => props.pasteVisible ? null : (
     <Pressable
       accessibilityRole="button"
       onPress={props.onPaste}
@@ -30,7 +30,7 @@ export function PairingScreen(props: PairingScreenProps) {
       <Text style={styles.pasteButtonText}>{label}</Text>
     </Pressable>
   );
-  return (
+  const background = (
     <View
       style={[
         styles.container,
@@ -39,10 +39,15 @@ export function PairingScreen(props: PairingScreenProps) {
           paddingBottom: props.bottomInset + 8,
         },
       ]}
+      aria-hidden={props.pasteVisible}
+      accessibilityElementsHidden={props.pasteVisible}
+      importantForAccessibility={props.pasteVisible ? 'no-hide-descendants' : 'auto'}
+      pointerEvents={props.pasteVisible ? 'none' : 'auto'}
     >
       <Pressable
         accessibilityLabel="Back"
         accessibilityRole="button"
+        disabled={props.pasteVisible}
         hitSlop={8}
         onPress={props.onBack}
         style={styles.backButton}
@@ -64,6 +69,7 @@ export function PairingScreen(props: PairingScreenProps) {
           <Pressable
             accessibilityRole="button"
             style={styles.primaryButton}
+            disabled={props.pasteVisible}
             onPress={props.onCamera}
           >
             {!denied && <QrCode size={16} color={colors.bgBase} />}
@@ -147,17 +153,17 @@ export function PairingScreen(props: PairingScreenProps) {
                     <Pressable
                       accessibilityRole="button"
                       style={styles.primaryButton}
-                      onPress={props.onRetry}
+                      onPress={props.retryWithPaste ? props.onPaste : props.onRetry}
                     >
                       <Text style={styles.primaryButtonText}>Try Again</Text>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
                       style={styles.secondaryButton}
-                      onPress={props.onPaste}
+                      onPress={props.retryWithPaste ? props.onRetry : props.onPaste}
                     >
                       <Text style={styles.secondaryButtonText}>
-                        Paste code instead
+                        {props.retryWithPaste ? 'Scan QR code' : 'Paste code instead'}
                       </Text>
                     </Pressable>
                   </View>
@@ -167,12 +173,17 @@ export function PairingScreen(props: PairingScreenProps) {
           )}
         </>
       )}
+    </View>
+  );
+  return (
+    <>
+      {background}
       <PairingCodeSheet
         visible={props.pasteVisible}
         onCancel={props.onCancel}
         onSubmit={props.onSubmit}
         bottomInset={props.bottomInset} keyboardInset={props.keyboardInset}
       />
-    </View>
+    </>
   );
 }
