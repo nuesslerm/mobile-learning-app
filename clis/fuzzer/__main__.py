@@ -63,6 +63,10 @@ def _parse():
     crawl_parser.add_argument("--catalog", type=Path, required=True)
     crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
     crawl_parser.add_argument("--max-actions", type=int, default=25)
+    mode = crawl_parser.add_mutually_exclusive_group()
+    mode.add_argument("--from-build")
+    mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
+    crawl_parser.add_argument("--recover", action="store_true", help="Use the planner after a rejected fixture action")
     queue = verbs.add_parser("queue").add_subparsers(dest="queue_op", required=True)
     socket = Parser(add_help=False)
     socket.add_argument("--socket", type=Path, required=True)
@@ -190,7 +194,8 @@ def main():
             fixture = crawl.catalog_fixture(args.catalog, args.fixture)
             with open_driver() as driver:
                 report.update(crawl.run(driver, PathStore(args.store), fixture, platform=args.platform,
-                                        build=args.build, budget=args.max_actions))
+                                        build=args.build, budget=args.max_actions, from_build=args.from_build,
+                                        choose=_planner_choice if args.recover else None, destination=args.replay_to))
             report["ok"] = True
         elif args.verb == "test":
             report.update(feature_test.run_cases(

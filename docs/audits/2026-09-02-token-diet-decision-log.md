@@ -5429,3 +5429,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Fuzzer crawl frontier
 
 - Reuse the frontier search and restore paths from fixture checkpoints. The 20-case Python suite ran in 0.95 seconds. A disposable browser fixture stopped after one action and resumed in a new browser session, finishing with four visited states, three attempted actions, zero pending, zero blocked, and zero model calls. The browser requested the second root branch before replaying the first branch to visit its child.
+
+## 2026-12-11 · Crawl fingerprints and path validation
+
+- Ignore browser tap indicators, generated UUIDs, timestamps, screen coordinates, and raw markup in the crawl fingerprint. Retain the original path observations as evidence. A disposable browser replay reached the deepest checkpoint in two actions. A second fixture build changed the first branch and invalidated its incoming edge and dependent action. The sibling branch reverified against the archived graph.

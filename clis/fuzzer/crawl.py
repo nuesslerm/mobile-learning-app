@@ -2,14 +2,16 @@
 
 import fcntl
 import json
+from pathlib import Path
 from time import monotonic
 from urllib.parse import urlparse
 
-from . import checkpoints, coverage
+from . import checkpoints, coverage, identity
 from .driver import DriverError, literal_selector
-from .paths import _write, normalize
+from .paths import _write
+from .validators import Cursor
 
-SCHEMA = "fuzzer-crawl-graph/1"
+SCHEMA = "fuzzer-crawl-graph/2"
 GESTURES = {"back", "dismiss", "scroll"}
 
 
@@ -39,11 +41,17 @@ def validate_fixture(fixture):
         if not isinstance(action, dict):
             raise ValueError("Every crawl action must be an object")
         verb = action.get("verb")
-        if verb == "tap-on":
-            if set(action) != {"verb", "strategy", "selector"} or action["strategy"] not in ("id", "text"):
-                raise ValueError("A tap requires an id or text strategy and an exact selector")
+        if verb in ("tap-on", "input-text"):
+            fields = {"verb", "strategy", "selector"} | ({"text"} if verb == "input-text" else set())
+            allowed = fields | ({"submit"} if verb == "input-text" else set())
+            if not fields <= set(action) <= allowed or action["strategy"] not in ("id", "text"):
+                raise ValueError(f"{verb} requires an id or text strategy and an exact selector")
             if not isinstance(action["selector"], str) or not action["selector"].strip():
-                raise ValueError("A tap selector must be nonempty")
+                raise ValueError("A selector must be nonempty")
+            if verb == "input-text" and (not isinstance(action["text"], str) or not action["text"]):
+                raise ValueError("Text entry requires an exact synthetic fixture value")
+            if "submit" in action and (not isinstance(action["submit"], str) or not action["submit"].strip()):
+                raise ValueError("The submit control requires an exact text label")
         elif verb == "scroll":
             if set(action) != {"verb", "from", "to"} or any(
                 not isinstance(action[key], list) or len(action[key]) != 2 or
@@ -61,17 +69,17 @@ def action_key(action):
 
 
 def controls(observation, actions):
-    if isinstance(observation, list):
-        rows = observation
-    else:
-        rows = observation.get("elements", observation.get("dom", []))
-    visible = [row for row in rows if row.get("enabled", True) and row.get("visible", True)]
+    visible = [row for row in identity.rows(observation) if row.get("enabled", True) and row.get("visible", True)]
     discovered = {}
     for action in actions:
         verb = action["verb"]
-        if verb == "tap-on":
+        if verb in ("tap-on", "input-text"):
             keys = ("AXUniqueId", "id") if action["strategy"] == "id" else ("AXLabel", "label", "text", "name")
-            matches = [row for row in visible if action["selector"] in [row.get(key) for key in keys]]
+            view = observation.get("dom") if isinstance(observation, dict) else None
+            candidates = visible if view is None else [
+                row for row in view if row.get("enabled", True) and row.get("visible", True)
+            ]
+            matches = [row for row in candidates if action["selector"] in [row.get(key) for key in keys]]
             if len(matches) != 1:
                 continue
         if verb == "dismiss" and not any(
@@ -86,50 +94,141 @@ def controls(observation, actions):
 
 def perform(driver, action, observation):
     verb = action["verb"]
-    if verb == "tap-on":
+    if verb in ("tap-on", "input-text"):
         name = action["selector"]
         driver.tap(action["strategy"], literal_selector(name))
+        if verb == "input-text":
+            driver.enter_text(action["text"])
+            if "submit" in action:
+                driver.tap("text", literal_selector(action["submit"]))
     else:
         driver.gesture(action, observation)
 
 
 class Crawl:
-    def __init__(self, driver, store, fixture, platform, build, path):
+    def __init__(self, driver, store, fixture, platform, build, path, previous, choose):
         self.driver = driver
         self.store = store
         self.fixture = fixture
         self.platform = platform
+        self.projection = identity.Projection(fixture.get("state"))
+        self.landmarks = fixture.get("landmarks", {})
+        if not isinstance(self.landmarks, dict) or not all(
+            isinstance(label, str) and label for label in self.landmarks.values()
+        ):
+            raise ValueError("Fixture landmarks must map screen names to visible labels")
         self.actions = {action_key(action): action for action in fixture["actions"]}
         self.path = path
+        self.previous = previous
+        self.choose = choose
         self.graph = (
             json.loads(self.path.read_text()) if self.path.is_file() else
             {"schema": SCHEMA, "fixture": fixture["id"], "platform": platform, "build": build,
-             "start": None, "actions": self.actions, "screens": {}, "observations": {}, "blocked": {}}
+             "start": None, "actions": self.actions, "screens": {}, "observations": {}, "identities": {}, "blocked": {}, "recoveries": []}
         )
         if self.graph.get("schema") != SCHEMA:
             raise ValueError("Unsupported crawl graph schema")
+        if self.graph.get("actions") != self.actions:
+            raise ValueError("This build already has a graph with a different action policy")
 
     def read(self):
         deadline = monotonic() + 5
         last = None
+        stable_since = None
+        settle = self.fixture.get("settleMs", 0) / 1000
         while monotonic() < deadline:
             observation = self.driver.observe_for_path()
             offered = controls(observation, self.fixture["actions"])
-            state = checkpoints.stable_key([self.platform, normalize(self.platform, observation), sorted(offered)])
-            if state == last:
+            state, identity_fields = identity.identify(
+                self.platform, observation, offered, self.landmarks, self.projection.read()
+            )
+            now = monotonic()
+            if state == last and now - stable_since >= settle:
                 self.live = observation
                 coverage.observe(self.graph["screens"], state, offered)
                 digest = self.store.observe(self.platform, observation)
                 self.graph["observations"].setdefault(state, digest)
+                self.graph["identities"][state] = identity_fields
                 return state, offered
-            last = state
+            if last != state:
+                last = state
+                stable_since = now
         raise DriverError("crawl", "Screen hierarchy did not settle")
 
     def apply(self, key):
         perform(self.driver, self.actions[key], self.live)
 
-    def advance(self, budget):
+    def reset(self):
+        self.projection.mark()
         self.driver.open(self.fixture["reset"])
+        if self.fixture.get("startLandmark"):
+            self.driver.assert_visible("text", literal_selector(self.fixture["startLandmark"]))
+
+    def evidence(self, route, target, cursor):
+        record = {"observation": self.graph["observations"][target], "route": route,
+                  "state": self.graph["identities"][target]["state"]}
+        if self.fixture.get("screenshots"):
+            directory = self.store.directory / "crawl-screenshots" / self.path.stem
+            directory.mkdir(parents=True, exist_ok=True)
+            file = directory / f"{target}.png"
+            try:
+                if not file.exists():
+                    self.driver.screenshot(file.resolve())
+                record["screenshot"] = str(file.relative_to(self.store.directory))
+            except DriverError as error:
+                record["screenshotError"] = str(error)
+        if cursor:
+            record["mimic"] = [
+                {field: event[field] for field in ("kind", "method", "route", "exchange", "status", "seq")
+                 if field in event}
+                for event in cursor.events()
+                if event.get("kind") in ("http.request", "http.response")
+            ]
+        return record
+
+    def replay(self, destination):
+        route = next((route for screen, route, _ in coverage.walks(
+            self.graph["screens"], self.graph["start"], {}
+        ) if screen == destination), None)
+        if route is None:
+            raise DriverError("replay", "No verified route reaches that screen")
+        self.reset()
+        try:
+            if route:
+                checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
+            elif self.read()[0] != destination:
+                raise DriverError("replay", "Fixture reset produced a different starting checkpoint")
+        except checkpoints.CheckpointError as error:
+            raise DriverError("replay", str(error)) from error
+        return {"screen": destination, "route": route, "replayedSteps": len(route)}
+
+    def investigate(self, state, failed, route):
+        if self.choose is None:
+            return
+        try:
+            self.reset()
+            if route:
+                checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
+            current, offered = self.read()
+            choices = [key for key in offered if key != failed and not self.graph["screens"][current][key]
+                       and key not in self.graph["blocked"].get(current, {})]
+            if current != state or not choices:
+                return
+            selected = self.choose("Choose a visible fixture action to investigate after a rejected crawl action.",
+                                   choices)
+            if selected not in choices:
+                raise DriverError("planner", "Recovery chose an unavailable fixture action")
+            self.apply(selected)
+            target, _ = self.read()
+            reached = [*route, {"screen": current, "target": selected, "nextScreen": target}]
+            self.graph["screens"][current][selected][target] = self.evidence(reached, target, None)
+            self.graph["recoveries"].append({"screen": current, "failed": failed, "action": selected,
+                                             "destination": target})
+        except (checkpoints.CheckpointError, DriverError) as error:
+            self.graph["recoveries"].append({"screen": state, "failed": failed, "error": str(error)})
+
+    def advance(self, budget):
+        self.reset()
         root, _ = self.read()
         if self.graph["start"] not in (None, root):
             raise DriverError("crawl", "Fixture reset produced a different starting checkpoint")
@@ -143,39 +242,135 @@ class Crawl:
                 break
             state, key, route = task
             try:
-                self.driver.open(self.fixture["reset"])
+                self.reset()
                 if route:
                     checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
                 current, offered = self.read()
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
+                trace = self.fixture.get("mimicTrace")
+                cursor = Cursor.mark(Path(trace)) if trace else None
                 self.apply(key)
                 target, _ = self.read()
             except (checkpoints.CheckpointError, DriverError) as error:
                 self.graph["blocked"].setdefault(state, {})[key] = str(error)
+                self.investigate(state, key, route)
             else:
-                self.graph["screens"][state][key][target] = self.graph["observations"][target]
+                reached = [*route, {"screen": state, "target": key, "nextScreen": target}]
+                self.graph["screens"][state][key][target] = self.evidence(reached, target, cursor)
             _write(self.path, self.graph)
 
         screens = self.graph["screens"]
         attempted = sum(bool(outcomes) for actions in screens.values() for outcomes in actions.values())
         blocked = sum(map(len, self.graph["blocked"].values()))
-        return {"graph": str(self.path), "coverage": {
+        changes = compare(self.previous, self.graph) if self.previous else None
+        if changes:
+            self.graph["comparison"] = changes
+        self.graph["findings"] = findings(self.graph, set(self.fixture.get("terminalLandmarks", [])))
+        _write(self.path, self.graph)
+        return {"graph": str(self.path), "comparison": changes, "findings": self.graph["findings"], "coverage": {
             "states": len(screens), "attempted": attempted, "blocked": blocked,
             "pending": sum(map(len, screens.values())) - attempted - blocked,
         }}
 
 
-def run(driver, store, fixture, *, platform, build, budget):
+def findings(graph, terminal):
+    reviews = []
+    observed = {}
+    for screen, route, actions in coverage.walks(graph["screens"], graph["start"], {}):
+        landmarks = set(graph["identities"][screen]["landmarks"])
+        if route and actions and not landmarks & terminal and all(
+            outcomes and set(outcomes) == {screen} for outcomes in actions.values()
+        ):
+            reviews.append({"kind": "possible-navigation-trap", "screen": screen, "route": route})
+        for action, error in graph["blocked"].get(screen, {}).items():
+            reviews.append({"kind": "blocked-action", "screen": screen, "action": action,
+                            "route": route, "evidence": error})
+        for action, outcomes in actions.items():
+            if screen in outcomes and not outcomes[screen].get("mimic"):
+                reviews.append({"kind": "possible-no-op", "screen": screen, "action": action,
+                                "route": outcomes[screen]["route"]})
+            if outcomes:
+                observed.setdefault(action, []).append((screen, outcomes))
+    for action, outcomes_by_screen in observed.items():
+        labels = {tuple(graph["identities"][screen]["landmarks"]) for screen, _ in outcomes_by_screen}
+        if len(labels) != 1 or labels == {()} or len(outcomes_by_screen) < 2:
+            continue
+        if len({tuple(sorted(outcomes)) for _, outcomes in outcomes_by_screen}) > 1:
+            reviews.append({"kind": "inconsistent-destinations", "action": action,
+                            "routes": [outcome["route"] for _, outcomes in outcomes_by_screen
+                                       for outcome in outcomes.values()]})
+    for destination, route, _ in coverage.walks(graph["screens"], graph["start"], {}):
+        if not route or not set(graph["identities"][destination]["landmarks"]) & terminal:
+            continue
+        shortest = route[0]["target"]
+        for action, outcomes in graph["screens"][graph["start"]].items():
+            if action == shortest or graph["actions"][action]["verb"] != "tap-on":
+                continue
+            for neighbor in outcomes:
+                if neighbor == graph["start"]:
+                    continue
+                alternate = next((via for screen, via, _ in coverage.walks(graph["screens"], neighbor, {})
+                                  if screen == destination), None)
+                if alternate and len(alternate) + 1 >= len(route) + 2:
+                    first = {"screen": graph["start"], "target": action, "nextScreen": neighbor}
+                    reviews.append({"kind": "possible-detour", "screen": destination,
+                                    "route": [first, *alternate], "shortestRoute": route})
+    return reviews
+
+
+def compare(previous, current):
+    old_screens = previous["screens"]
+    new_screens = current["screens"]
+    stale = []
+    reused = 0
+    displaced = set()
+    if previous["start"] != current["start"]:
+        displaced.add(previous["start"])
+    for screen, route, actions in coverage.walks(old_screens, previous["start"], {}):
+        if screen in displaced or any(step["nextScreen"] in displaced for step in route):
+            for name in actions:
+                stale.append({"screen": screen, "action": name, "reason": "checkpoint changed", "route": route})
+            continue
+        if screen not in new_screens:
+            continue
+        for name, old_outcomes in actions.items():
+            if not old_outcomes:
+                continue
+            actual = new_screens[screen].get(name)
+            blocked = current["blocked"].get(screen, {}).get(name)
+            if actual is None or blocked or (actual and set(actual) != set(old_outcomes)):
+                displaced.update(set(old_outcomes) - set(actual or {}) - {screen})
+                stale.append({"screen": screen, "action": name, "reason": blocked or "transition changed",
+                              "expected": sorted(old_outcomes), "actual": sorted(actual or {}), "route": route})
+            elif actual:
+                reused += 1
+    return {"fromBuild": previous["build"], "reverified": reused, "stale": stale}
+
+
+def graph_path(directory, fixture, platform, build):
+    key = checkpoints.stable_key([SCHEMA, platform, build, fixture["id"]])
+    return directory / "crawls" / f"{key}.json"
+
+
+def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None, destination=None):
     validate_fixture(fixture)
     if not build or budget < 1:
         raise ValueError("Supply a build identity and a positive action budget")
-    key = checkpoints.stable_key([platform, build, fixture])
-    path = store.directory / "crawls" / f"{key}.json"
+    if from_build == build:
+        raise ValueError("Compare two different builds")
+    path = graph_path(store.directory, fixture, platform, build)
+    previous = None
+    if from_build:
+        source = graph_path(store.directory, fixture, platform, from_build)
+        previous = json.loads(source.read_text())
+        if previous.get("schema") != SCHEMA:
+            raise ValueError("Unsupported baseline crawl graph schema")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_suffix(".lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise DriverError("crawl", "This fixture and build already have an active crawl") from error
-        return Crawl(driver, store, fixture, platform, build, path).advance(budget)
+        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose)
+        return crawler.replay(destination) if destination else crawler.advance(budget)

@@ -150,6 +150,12 @@ class HarnessDriver:
         else:
             raise DriverError("gesture", f"Unsupported gesture {verb!r}")
 
+    def screenshot(self, path):
+        return self._run("take-screenshot", str(path))
+
+    def enter_text(self, text):
+        return self._run("input-text", text)
+
     def open(self, url):
         self._run("open-link", url)
 

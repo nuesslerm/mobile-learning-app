@@ -50,3 +50,80 @@ class CrawlTest(unittest.TestCase):
             result = crawl.run(rig, store, fixture, platform="browser", build="a", budget=10)
         self.assertEqual(rig.actions, ["a", "b", "a", "deep"])
         self.assertEqual(result["coverage"], {"states": 4, "attempted": 3, "pending": 0, "blocked": 0})
+
+    def test_given_volatile_markup_when_fingerprinted_then_semantic_screen_and_state_determine_identity(self):
+        from fuzzer.identity import identify
+
+        def fingerprint(text, state, *, role="heading", position=10):
+            observation = {"elements": [
+                {"text": text, "role": role, "frame": {"x": position}, "html": str(position)}
+            ]}
+            return identify("browser", observation, {}, {}, state)[0]
+
+        first = fingerprint("Task at 2026-12-11T12:09:10Z", {"mode": "empty"})
+        second = fingerprint("Task at 2026-12-11T18:24:54Z", {"mode": "empty"}, position=20)
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, fingerprint("Task at 2026-12-11T12:09:10Z", {"mode": "ready"}))
+        self.assertNotEqual(first, fingerprint("Task at 2026-12-11T12:09:10Z", {"mode": "empty"}, role="alert"))
+        self.assertNotEqual(first, fingerprint("Retry", {"mode": "empty"}))
+
+    def test_given_a_prior_build_when_a_branch_changes_then_the_old_routes_stale_and_sibling_reverifies(self):
+        class Changed(Fixture):
+            screens = {**Fixture.screens, "a": screen("Changed A")}
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            old = crawl.run(Fixture(), store, fixture, platform="browser", build="old", budget=10)
+            previous = Path(old["graph"]).read_bytes()
+            new = crawl.run(Changed(), store, fixture, platform="browser", build="new",
+                            budget=10, from_build="old")
+            self.assertEqual(Path(old["graph"]).read_bytes(), previous)
+        self.assertEqual(new["comparison"]["reverified"], 1)
+        self.assertEqual(len(new["comparison"]["stale"]), 2)
+        transition, dependent = new["comparison"]["stale"]
+        self.assertEqual(transition["reason"], "transition changed")
+        self.assertEqual(dependent["reason"], "checkpoint changed")
+        self.assertEqual(dependent["route"][0]["target"], transition["action"])
+
+    def test_given_fixture_receipts_when_state_is_read_then_only_current_allowlisted_fields_affect_identity(self):
+        import json
+        from fuzzer.identity import Projection
+
+        with tempfile.TemporaryDirectory() as root:
+            file = Path(root) / "state.jsonl"
+            def event(run_id, mode):
+                return {"kind": "state", "projection": "agent/1", "runId": run_id,
+                        "after": {"mode": mode, "other": "ignored"}}
+            file.write_text(json.dumps(event("mine", "old")) + "\n")
+            projection = Projection({"path": str(file), "runId": "mine", "projection": "agent/1", "fields": ["mode"]})
+            projection.mark()
+            self.assertEqual(projection.read(), {})
+            with file.open("a") as out:
+                out.write(json.dumps(event("mine", "empty")) + "\n")
+                out.write(json.dumps(event("another-run", "active")) + "\n")
+            self.assertEqual(projection.read(), {"mode": "empty"})
+
+    def test_given_a_rejected_action_when_recovery_runs_then_original_failure_and_assisted_edge_are_saved(self):
+        import json
+        from fuzzer.driver import DriverError
+
+        class Rejects(Fixture):
+            def tap(self, strategy, selector):
+                if selector == "^a$":
+                    raise DriverError("tap-on", "fixture rejected a")
+                return super().tap(strategy, selector)
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            result = crawl.run(Rejects(), PathStore(Path(root)), fixture, platform="browser", build="a",
+                               budget=5, choose=lambda _, options: options[0])
+            graph = json.loads(Path(result["graph"]).read_text())
+        self.assertEqual(result["coverage"], {"states": 2, "attempted": 1, "blocked": 1, "pending": 0})
+        self.assertEqual(len(graph["recoveries"]), 1)
+        self.assertTrue(graph["recoveries"][0]["failed"].startswith("a:"))
+        self.assertTrue(graph["recoveries"][0]["action"].startswith("b:"))

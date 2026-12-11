@@ -3214,7 +3214,7 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--from-build ID | --replay-to FINGERPRINT] [--recover]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
@@ -3237,10 +3237,15 @@ validated command names, and replay can search by command.
 
 Crawl expands the shortest reachable frontier in a resettable fixture. The
 catalog contains fixtures with an id, a reset URL, and safe actions. Supply
-tap-on actions with strategy id or text and an exact selector. Supported
-gestures are back, dismiss, and scroll. Scroll takes from and to coordinate
-pairs in the viewport. The crawl resumes from the graph for the supplied
-build and fixture, and reports blocked and pending actions.
+tap-on actions with strategy id or text and an exact selector. Use input-text
+with a selector and a synthetic text value. Gestures are back, dismiss, and
+scroll. Scroll takes from and to coordinate pairs in the viewport. The crawl
+resumes from the graph for the supplied build and fixture, and reports
+blocked and pending actions. --from-build compares against an earlier graph.
+--replay-to verifies the shortest saved path to the specified fingerprint.
+--recover offers available fixture actions to the planner after a rejection.
+The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
+projection, screenshots, and a sanitized Mimic trace.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths
