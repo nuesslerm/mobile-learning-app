@@ -1360,6 +1360,7 @@ name = "electron-run"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "waits",
 ]
 
 [[package]]
@@ -3466,6 +3467,7 @@ dependencies = [
  "tower-http",
  "tungstenite 0.29.0",
  "uuid",
+ "waits",
 ]
 
 [[package]]
@@ -5348,6 +5350,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "tokio",
+ "waits",
  "wf-kit",
  "wf-testkit",
 ]
@@ -5386,6 +5389,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tracing",
+ "waits",
 ]
 
 [[package]]

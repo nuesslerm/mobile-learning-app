@@ -235,7 +235,7 @@ impl Device for Simulator {
             if start.elapsed() >= Duration::from_millis(ms) {
                 return Ok(false);
             }
-            std::thread::sleep(Duration::from_millis(100));
+            waits::pace("the next look at the screen", Duration::from_millis(100));
         }
     }
     fn get_device_state(&self, parts: &[Part]) -> Result<Value, String> {

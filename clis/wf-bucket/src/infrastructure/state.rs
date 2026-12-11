@@ -91,11 +91,9 @@ fn git_timed(args: &[String], envs: &[(String, String)], limit: Duration) -> Res
     };
     let (stdout, stderr) = (drain(child.stdout.take().map(|p| Box::new(p) as _)), drain(child.stderr.take().map(|p| Box::new(p) as _)));
     let started = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait().map_err(|e| format!("git did not finish: {e}"))? {
-            break status;
-        }
-        if started.elapsed() >= limit {
+    let status = match waits::wait_until("git to finish", limit.saturating_sub(started.elapsed()), || child.try_wait().transpose()) {
+        Ok(status) => status.map_err(|e| format!("git did not finish: {e}"))?,
+        Err(_) => {
             // git's transport helper holds the pipes open, so the whole group goes and the readers are not waited for.
             // `--` matters: without it procps 4.0.4 reads a group that starts with 1 as pid -1 and kills every process of the user
             let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).status();
@@ -103,7 +101,6 @@ fn git_timed(args: &[String], envs: &[(String, String)], limit: Duration) -> Res
             let _ = child.wait();
             return Err(format!("git did not finish within {} s (the remote did not answer in time): {}", limit.as_secs(), args.last().map_or("", String::as_str)));
         }
-        std::thread::sleep(Duration::from_millis(25));
     };
     let (stdout, stderr) = (stdout.join().unwrap_or_default(), stderr.join().unwrap_or_default());
     Ok(Out { ok: status.success(), stdout, stderr: String::from_utf8_lossy(&stderr).trim().to_string() })
@@ -286,7 +283,7 @@ fn write_if(base: Base, files: &[(&str, &[u8])], message: &str, expected: Option
             return Ok((commit, timing));
         }
         last = out.stderr;
-        std::thread::sleep(std::time::Duration::from_millis(150 * u64::from(attempt + 1) + u64::from(std::process::id() % 100)));
+        waits::pace("the push retry backoff", std::time::Duration::from_millis(150 * u64::from(attempt + 1) + u64::from(std::process::id() % 100)));
     }
     Err(format!("the push to {REF} was refused {ATTEMPTS} times: {last}"))
 }

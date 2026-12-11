@@ -46,18 +46,14 @@ pub fn capture(program: &str, args: &[String], cwd: Option<&Path>, timeout: Opti
     });
     let started = Instant::now();
     let mut timed_out = false;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(s)) => break Some(s),
-            Ok(None) => {
-                if timeout.is_some_and(|t| started.elapsed() > t) {
-                    let _ = child.kill();
-                    timed_out = true;
-                    break child.wait().ok();
-                }
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            Err(_) => break None,
+    let within = timeout.map_or(Duration::MAX, |t| t.saturating_sub(started.elapsed()));
+    let status = match waits::wait_until("the command to exit", within, || child.try_wait().transpose()) {
+        Ok(Ok(s)) => Some(s),
+        Ok(Err(_)) => None,
+        Err(_) => {
+            let _ = child.kill();
+            timed_out = true;
+            child.wait().ok()
         }
     };
     let stdout = String::from_utf8_lossy(&t_out.join().unwrap_or_default()).into_owned();

@@ -173,19 +173,12 @@ fn given_a_real_executor_when_a_client_loses_its_receipt_then_its_turn_resumes_o
         json!({"prompt":"Reply with the word connected. Do not run tools or change files."});
     assert_eq!(call(&address, "POST", &url, &token, prompt.clone()).0, 200);
     let history = format!("/v1/threads/{thread}/history");
-    let deadline = std::time::Instant::now() + Duration::from_secs(120);
-    let events = loop {
+    let events = waits::wait_until("the executor to finish the turn", Duration::from_secs(120), || {
         let (_, page) = call(&address, "GET", &history, &token, Value::Null);
         let events = page["events"].as_array().unwrap();
-        if events.iter().any(|e| e["type"] == "turn.finished") {
-            break events.clone();
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "executor did not finish the turn"
-        );
-        std::thread::sleep(Duration::from_millis(350));
-    };
+        events.iter().any(|e| e["type"] == "turn.finished").then(|| events.clone())
+    })
+    .unwrap_or_else(|_| panic!("executor did not finish the turn"));
     assert!(events
         .iter()
         .any(|e| e["role"] == "assistant" && e["type"] == "message.delta"));

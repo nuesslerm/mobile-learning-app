@@ -6,6 +6,7 @@ publish = false
 description = "First-party mobile HTTP and WebSocket gateway for RCA"
 
 [dependencies]
+waits = { version = "0.2", registry = "mla" }
 serve-lifecycle = { path = "../serve-lifecycle", features = ["async-traffic"] }
 tower-http = { version = "0.6", features = ["cors"] }
 t3-serve = { path = "../t3-serve" }

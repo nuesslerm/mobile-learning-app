@@ -539,7 +539,7 @@ fn a_phone_framed_session_exposes_the_page_state_an_agent_inspects() {
     s.result(&["start-recording", &video, "--device", "v"]);
     s.result(&["tap-on", "--text", "win", "--device", "v"]);
     // check-taps looks for the dot in the 1500 ms after the tap: a loaded recorder that stops right after it has no such frame
-    std::thread::sleep(Duration::from_millis(1600));
+    waits::pace("the recorder to cover the tap dot window", Duration::from_millis(1600));
     let files = s.result(&["stop-recording", "--device", "v"]);
     let check = s.wf(&["check-taps", &video]);
     // Then the recording and its input log are written, and check-taps finds the tap's indicator
