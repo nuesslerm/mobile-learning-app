@@ -6,6 +6,12 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 use std::time::Duration;
 
+/// Two rendered frames: a layout the page was just asked for has been applied.
+const TWO_FRAMES: &str = "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))";
+/// Resolves once the swipe's scroller has not moved for three rendered frames, or 2.5 s of frames have passed (a fling coasts,
+/// a wheel scroll animates).
+const SCROLL_STILL: &str = "new Promise(done => { const s = window.__wfSwipeScroller, began = performance.now(); let last = [s.scrollLeft, s.scrollTop], still = 0; const frame = () => { const now = [s.scrollLeft, s.scrollTop]; still = now[0] === last[0] && now[1] === last[1] ? still + 1 : 0; last = now; if (still >= 3 || performance.now() - began > 2500) done(true); else requestAnimationFrame(frame); }; requestAnimationFrame(frame); })";
+
 const SNAPSHOT_JS: &str = include_str!("snapshot.js");
 const MEASURE_LAUNCH_JS: &str = include_str!("measure_launch.js");
 const INDICATORS_JS: &str = include_str!("js/indicators.js");
@@ -210,7 +216,7 @@ fn answer_fetch(routes: &Routes, event: Value, fire: crate::Fire) {
     }
     if let Some(stub) = routes.stubs.lock().ok().and_then(|s| matching_stub(&s, method, url)) {
         if stub.delay_ms > 0 {
-            std::thread::sleep(std::time::Duration::from_millis(stub.delay_ms));
+            waits::pace("a stubbed route's configured delay", std::time::Duration::from_millis(stub.delay_ms));
         }
         let mut headers: Vec<Value> = stub.headers.iter().map(|(k, v)| json!({ "name": k, "value": v })).collect();
         // a cross-origin page reads a stubbed answer as it would read a server that allows it
@@ -528,7 +534,7 @@ impl Attached {
         self.page_call("Emulation.clearDeviceMetricsOverride", json!({}))?;
         let mut pre = self.viewport()?;
         for _ in 0..8 {
-            std::thread::sleep(Duration::from_millis(40));
+            self.eval(TWO_FRAMES)?;
             let next = self.viewport()?;
             if next == pre {
                 break;
@@ -1346,7 +1352,7 @@ impl Attached {
             let (mx, my) = (sx + dx * f64::from(i) / f64::from(steps), sy + dy * f64::from(i) / f64::from(steps));
             self.page_call("Input.dispatchMouseEvent", json!({ "type": "mouseMoved", "x": mx, "y": my, "button": "left", "buttons": 1 }))?;
             if step_delay_ms > 0 {
-                std::thread::sleep(Duration::from_millis(step_delay_ms));
+                waits::pace("the spacing of a drag's steps", Duration::from_millis(step_delay_ms));
             }
         }
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mouseReleased", "x": sx + dx, "y": sy + dy, "button": "left", "clickCount": 1 }))?;
@@ -1383,7 +1389,7 @@ impl Attached {
         }
         let pause = |ms: f64| {
             if ms > 0.0 {
-                std::thread::sleep(Duration::from_secs_f64(ms / 1000.0));
+                waits::pace("a stroke's planned pause", Duration::from_secs_f64(ms / 1000.0));
             }
         };
         let mut drawn = Drawn { ms: 0, moves: samples.len() - 1, sent: 0, max_move_ms: 0 };
@@ -1486,7 +1492,7 @@ impl Attached {
             let hold = (70.0 + 70.0 * random_unit()).round() as u64;
             let point = json!([{ "x": x, "y": y, "radiusX": 7, "radiusY": 7, "force": 0.6, "id": 1 }]);
             self.page_call("Input.dispatchTouchEvent", json!({ "type": "touchStart", "touchPoints": point }))?;
-            std::thread::sleep(Duration::from_millis(hold));
+            waits::pace("a touch is held", Duration::from_millis(hold));
             self.page_call("Input.dispatchTouchEvent", json!({ "type": "touchEnd", "touchPoints": [] }))?;
             hold
         } else {
@@ -1568,14 +1574,14 @@ impl Attached {
                 due = start + frame as f64 * FRAME_MS;
                 let wait = due - epoch_ms();
                 if wait > 0.0 {
-                    std::thread::sleep(Duration::from_secs_f64(wait / 1000.0));
+                    waits::pace("a gesture frame is due", Duration::from_secs_f64(wait / 1000.0));
                 }
                 finger(self, "touchMove", Some((fx + dx * progress, fy + dy * progress)), due)?;
             }
             let lift = due + if rest_ms > 0.0 { rest_ms } else { FRAME_MS / 2.0 };
             let wait = lift - epoch_ms();
             if wait > 0.0 {
-                std::thread::sleep(Duration::from_secs_f64(wait / 1000.0));
+                waits::pace("the finger rests before it lifts", Duration::from_secs_f64(wait / 1000.0));
             }
             finger(self, "touchEnd", None, lift)?;
         } else {
@@ -1584,14 +1590,8 @@ impl Attached {
         }
         let ms = began.elapsed().as_millis() as u64;
         // A fling coasts and a wheel scroll animates: wait for the content to stop.
-        let mut after = position(self)?;
-        let (mut still, deadline) = (0, std::time::Instant::now() + Duration::from_millis(2500));
-        while still < 3 && std::time::Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(50));
-            let now = position(self)?;
-            still = if now == after { still + 1 } else { 0 };
-            after = now;
-        }
+        self.eval(SCROLL_STILL)?;
+        let after = position(self)?;
         self.eval("delete window.__wfSwipeScroller")?;
         self.mark("drag", json!({ "startX": fx, "startY": fy, "endX": fx + dx, "endY": fy + dy }));
         Ok(Swiped { from: (fx.round() as i64, fy.round() as i64), to: ((fx + dx).round() as i64, (fy + dy).round() as i64), ms, scrolled: (after.0 - before.0, after.1 - before.1) })

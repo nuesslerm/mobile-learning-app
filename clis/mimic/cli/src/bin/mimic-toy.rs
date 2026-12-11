@@ -31,7 +31,7 @@ impl<R: Rng> Driver for Toy<R> {
             std::process::exit(9);
         }
         self.served += 1;
-        std::thread::sleep(std::time::Duration::from_millis(self.delay_ms));
+        waits::pace("the toy driver's simulated latency", std::time::Duration::from_millis(self.delay_ms));
         let payload = match request.op.as_deref() {
             Some("wobble") => json!({"n": self.inner.rng.next_u64()}),
             Some("counter") => {

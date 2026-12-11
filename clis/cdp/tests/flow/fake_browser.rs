@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 use std::net::TcpListener;
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tungstenite::Message;
 
 #[derive(Clone, Debug)]
@@ -94,14 +94,8 @@ impl FakeBrowser {
 
     /// The first command matching `pick` once it has arrived (a fire-and-forget answer from the client's own thread).
     pub fn wait_for(&self, pick: impl Fn(&Call) -> bool) -> Call {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            if let Some(c) = self.calls().into_iter().find(|c| pick(c)) {
-                return c;
-            }
-            assert!(Instant::now() < deadline, "the expected command never reached the browser; got {:?}", self.calls().iter().map(|c| &c.method).collect::<Vec<_>>());
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        waits::wait_until("the expected command reaches the browser", Duration::from_secs(10), || self.calls().into_iter().find(|c| pick(c)))
+            .unwrap_or_else(|missed| panic!("{missed}; got {:?}", self.calls().iter().map(|c| &c.method).collect::<Vec<_>>()))
     }
 }
 

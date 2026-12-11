@@ -311,8 +311,8 @@ fn given_a_page_in_use_when_it_is_closed_or_reaped_then_its_browser_target_is_cl
     let before = page_targets();
     let ex = &rig.ex;
     std::thread::scope(|scope| {
-        let running = scope.spawn(|| eval(ex, "busy", "new Promise(done => setTimeout(() => done('slept'), 1500))"));
-        std::thread::sleep(Duration::from_millis(300));
+        let running = scope.spawn(|| eval(ex, "busy", "localStorage.setItem('busy', 'started'); new Promise(done => setTimeout(() => done('slept'), 1500))"));
+        wait_until("the busy page's call has started", || eval(ex, "keep", "localStorage.getItem('busy')") == json!("started"));
         // When the busy page is closed while the call still holds it
         assert_eq!(typed::<Closed>(ex, BROWSER_CLOSE, json!({"key": "busy"})), Closed { closed: true });
         running.join().unwrap();

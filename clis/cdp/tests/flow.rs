@@ -73,6 +73,7 @@ fn given_a_launched_browser_when_its_page_is_attached_and_driven_then_each_comma
                     e if e.contains("throw new Error('boom')") => Ok(json!({ "result": {}, "exceptionDetails": { "text": "Uncaught", "exception": { "description": "Error: boom\n    at <anonymous>:1:15" } } })),
                     e if e.contains("window.innerWidth - document.documentElement.clientWidth") => value(json!({ "w": 15, "h": 0 })),
                     e if e.starts_with("({ width: window.innerWidth") => value(json!({ "width": 500, "height": 900 })),
+                    e if e.contains("requestAnimationFrame(() => requestAnimationFrame(") => value(json!(true)),
                     e => Err(format!("unexpected expression {e}")),
                 }
             }
@@ -292,7 +293,7 @@ fn given_captures_that_take_300_ms_when_an_input_is_logged_then_it_returns_at_on
         match call.method.as_str() {
             "Page.captureScreenshot" => {
                 let frame = if shows.load(Ordering::SeqCst) { "after;" } else { "before;" };
-                std::thread::sleep(Duration::from_millis(300));
+                waits::pace("a slow capture on a loaded host", Duration::from_millis(300));
                 Ok(json!({ "data": STANDARD.encode(frame) }))
             }
             other => Err(format!("'{other}' wasn't found")),

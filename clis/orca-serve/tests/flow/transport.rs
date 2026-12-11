@@ -238,7 +238,7 @@ fn given_an_accepted_socket_when_the_request_head_arrives_in_parts_then_health_a
     let host = harness();
     let mut socket = std::net::TcpStream::connect(host.addr).unwrap();
     socket.write_all(b"GET /health HTTP/1.1\r\n").unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(60));
+    waits::pace("the request head arrives in two parts", std::time::Duration::from_millis(60));
     socket.write_all(b"Host: localhost\r\n\r\n").unwrap();
     let mut reply = String::new();
     socket.read_to_string(&mut reply).unwrap();

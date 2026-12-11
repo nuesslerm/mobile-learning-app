@@ -5151,9 +5151,9 @@ checksum = "5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64"
 
 [[package]]
 name = "waits"
-version = "0.2.0"
+version = "0.2.1"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "69c383049af7a2329f22b492fc56f391624b3cdc2c9ec9c19f820cbdf8785812"
+checksum = "5d01bb6c2daaf785496830fe4bdcdb23c20339ef0f175c2f9abaa7a2e292d4f6"
 
 [[package]]
 name = "walkdir"

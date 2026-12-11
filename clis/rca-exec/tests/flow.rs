@@ -509,7 +509,7 @@ fn with_reconnect_the_executor_attaches_again_when_rca_comes_back_after_being_do
     // When rca goes away (its connection and its listener are gone), stays down for a while, and comes back on the same address
     drop(ws);
     drop(listener);
-    std::thread::sleep(Duration::from_millis(1500));
+    waits::pace("rca stays down past the executor's first retries", Duration::from_millis(1500));
     let listener = TcpListener::bind(address).unwrap();
     let mut ws = accept(&listener, &seen);
     // Then the executor is attached again for the same workspace, and the request rca sends now is served
