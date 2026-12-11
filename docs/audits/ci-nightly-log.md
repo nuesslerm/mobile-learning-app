@@ -216,3 +216,12 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48330693860 (2026-12-09 14:59 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; the overlapping push runs (concurrency) behind the `should-have-hit` and `group-overlap` findings.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-11
+
+- No new verdict: the scheduled audit run 48599838634 (2026-12-10 17:00 UTC) failed after 52 s in the build of `wf` with `error: no matching package named 'waits' found` (exit 101), so no `ci-audit` artifact exists. The newest verdict is still run 48332713516 (2026-12-09 15:09 UTC), logged on 2026-12-10 (110 hard). Cause read from the log: the `wf` build resolves crates from the private registry `mla`, and the crate `waits` (added to the registry index on `dev` in `registry/index/wa/it/waits`, today's merge) is not in the registry state the scheduled run builds from. Scheduled workflows run from `main`, which does not have `dev`'s registry changes yet, so a `main` that names `waits` before its index lacks it (or a stale cache of the index) breaks the build. Same shape as the `rca-core` failure of 2026-11-16 to 2026-11-24 in `track-contracts.yml`.
+- Fixes landed: none (the cause sits in the registry or in the `dev` to `main` parity, not in the audit session's scope). Owner item: merge `dev` to `main` so the registry index and the manifests agree, or publish `waits` to `mla` before `main` references it.
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48599087308 (2026-12-10 16:56 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings; the `waits` registry break of the audit run.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
