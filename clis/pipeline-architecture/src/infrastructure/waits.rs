@@ -12,8 +12,8 @@ pub const KNOWN: &str = "clis/pipeline/data/waits-known.json";
 /// The helpers, the only files where a timer may stand in for an event, and this check with its own patterns.
 const HELPERS: [&str; 3] = ["libraries/waits/", "clis/pipeline-architecture/src/infrastructure/waits.rs", "clis/pipeline/tests/flow/waits.rs"];
 /// A generated or minified bundle's line, not code anyone writes.
-const MINIFIED_LINE: usize = 1000;
-const SKIP_DIRS: [&str; 4] = ["references/", "registry/", ".context/", "node_modules/"];
+pub(crate) const MINIFIED_LINE: usize = 1000;
+pub(crate) const SKIP_DIRS: [&str; 4] = ["references/", "registry/", ".context/", "node_modules/"];
 
 pub struct Report {
     pub json: Json,
@@ -21,7 +21,7 @@ pub struct Report {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Lang {
+pub(crate) enum Lang {
     Rust,
     Ts,
     Lua,
@@ -48,7 +48,7 @@ fn rules() -> Vec<Rule> {
     ]
 }
 
-fn lang_of(path: &str) -> Option<Lang> {
+pub(crate) fn lang_of(path: &str) -> Option<Lang> {
     let ext = path.rsplit_once('.').map(|(_, e)| e)?;
     match ext {
         "rs" => Some(Lang::Rust),
@@ -59,7 +59,7 @@ fn lang_of(path: &str) -> Option<Lang> {
     }
 }
 
-fn is_test(path: &str) -> bool {
+pub(crate) fn is_test(path: &str) -> bool {
     path.contains("/tests/") || path.starts_with("tests/") || path.contains("/__tests__/") || path.contains("/testing/") || path.contains(".test.") || path.contains(".spec.") || path.contains("vitest") || path.contains("playwright.config") || path.contains("/e2e/")
 }
 
@@ -68,7 +68,7 @@ fn is_vitest_config(path: &str) -> bool {
     (name.starts_with("vitest") && name.contains(".config.")) || name.starts_with("vitest.feature.") || name == "flowTestConfig.ts"
 }
 
-fn is_comment(line: &str, lang: Lang) -> bool {
+pub(crate) fn is_comment(line: &str, lang: Lang) -> bool {
     let t = line.trim_start();
     match lang {
         Lang::Rust | Lang::Ts => t.starts_with("//") || t.starts_with("/*") || t.starts_with('*'),
@@ -77,7 +77,7 @@ fn is_comment(line: &str, lang: Lang) -> bool {
     }
 }
 
-fn files(root: &Path) -> Vec<String> {
+pub(crate) fn files(root: &Path) -> Vec<String> {
     let out = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output();
     let Some(out) = out.ok().filter(|o| o.status.success()) else { return Vec::new() };
     let mut list: Vec<String> = out.stdout.split(|b| *b == 0).filter(|p| !p.is_empty()).map(|p| String::from_utf8_lossy(p).into_owned()).filter(|p| !SKIP_DIRS.iter().any(|d| p.starts_with(d) || p.contains(&format!("/{d}"))) && !HELPERS.iter().any(|h| p.starts_with(h))).collect();

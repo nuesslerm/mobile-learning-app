@@ -63,6 +63,8 @@ mod hook_launcher;
 mod layout;
 #[path = "flow/library_versions.rs"]
 mod library_versions;
+#[path = "flow/unbounded.rs"]
+mod unbounded;
 #[path = "flow/waits.rs"]
 mod waits;
 #[path = "flow/pipeline.rs"]

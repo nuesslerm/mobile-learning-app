@@ -77,6 +77,11 @@ Options:
                      (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
                      Fails on one not in clis/pipeline/data/waits-known.json
                      (the list only shrinks; --write-known rewrites it)
+  --unbounded        JSON report of calls with no deadline (a reqwest client, a
+                     cli_http request, a child process waited on, a fetch, a curl)
+                     in Rust, TS and shell. Fails on one not in clis/pipeline/
+                     data/unbounded-known.json (the list only shrinks;
+                     --write-known rewrites it)
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a

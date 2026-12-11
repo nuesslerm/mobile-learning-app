@@ -166,6 +166,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &waits {
         wf_kit::wf_err!("wf: {found}");
     }
+    let unbounded = crate::unbounded::check(root).findings;
+    for found in &unbounded {
+        wf_kit::wf_err!("wf: {found}");
+    }
     let hook_launcher = crate::hook_launcher::check(root).findings;
     for found in &hook_launcher {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
@@ -223,6 +227,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
         // No arbitrary waits: a sleep or literal test timeout outside the helpers fails unless recorded in the shrink-only waits-known.json (issue 128).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
+        // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
+        Budget { name: "unbounded-calls", value: unbounded.len(), limit: 0, gated: true },
         // Nx hashes the installed npm layout into a cargo-only task unless it pins `externalDependencies: []`, and the layout differs by CPU (`cargo_inputs`).
         Budget { name: "cargo-task-npm-inputs", value: cargo_inputs.len(), limit: 0, gated: true },
         // A library is taken from its registry at a pinned version: a path dependency would put its source back into every consumer's inputs.
@@ -763,7 +769,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -799,6 +805,17 @@ pub fn budget(args: &[String]) -> Option<i32> {
             crate::waits::write_known(&root);
         }
         let report = crate::waits::check(&root);
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: {found}");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("unbounded") {
+        if p.flag("write-known") {
+            crate::unbounded::write_known(&root);
+        }
+        let report = crate::unbounded::check(&root);
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: {found}");
