@@ -40,6 +40,7 @@ sets = ["orca-v1.4.259-recorded", "orca-v1.4.259-crawl"]
 testing = ["orca-core/testing", "orca-crypto/testing", "orca-map-mobile/testing"]
 
 [dependencies]
+waits = { version = "0.2", registry = "mla" }
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
 serve-lifecycle = { path = "../serve-lifecycle" }
@@ -76,7 +77,6 @@ mimic-core = { version = "0.1.2", registry = "mla" }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tempfile = "3"
 base64 = "0.22"
-waits = { version = "0.2", registry = "mla" }
 
 [package.metadata.arch]
 type = "rust-cli"

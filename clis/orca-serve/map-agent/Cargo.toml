@@ -25,6 +25,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla" }
 orca-core = { path = "../core", features = ["testing"] }
 orca-map-workspace = { path = "../map-workspace", features = ["testing"] }
 orca-map-agent = { path = ".", features = ["testing"] }

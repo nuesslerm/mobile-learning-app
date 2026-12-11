@@ -166,7 +166,7 @@ impl Rig {
     }
 
     fn events_after_waiting(&mut self) -> Vec<Value> {
-        std::thread::sleep(std::time::Duration::from_millis(600));
+        waits::pace("the account stream's poll interval passes", std::time::Duration::from_millis(600));
         self.events()
     }
 
@@ -175,15 +175,7 @@ impl Rig {
     }
 
     fn wait_for_account_update(&mut self) -> Vec<Value> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        loop {
-            let events = self.events();
-            if !events.is_empty() {
-                return events;
-            }
-            assert!(std::time::Instant::now() < deadline, "account update did not arrive");
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
+        waits::wait_until("the account update arrives", std::time::Duration::from_secs(3), || Some(self.events()).filter(|events| !events.is_empty())).unwrap_or_else(|m| panic!("{m}"))
     }
 }
 
@@ -233,7 +225,7 @@ fn given_a_blocked_account_refresh_when_the_phone_sends_another_rpc_then_the_rep
     // When a different request runs on the same connection as the refresh
     let (answer, answered) = mpsc::channel();
     let phone = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(600));
+        waits::pace("the phone sends its request while the refresh is blocked", Duration::from_millis(600));
         let reply = rig.ok("accounts.unsubscribe", json!({"subscriptionId": "accounts-other-1"}));
         answer.send(reply).unwrap();
     });

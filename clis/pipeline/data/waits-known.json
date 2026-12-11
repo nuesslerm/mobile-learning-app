@@ -255,62 +255,6 @@
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },
     {
-      "key": "clis/orca-serve/map-accounts/src/infrastructure/signin.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-accounts/tests/flow.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-accounts/tests/flow.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-accounts/tests/flow.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#3",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#4",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#5",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-agent/tests/flow.rs|sleep#6",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/map-terminal/tests/flow.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/src/infrastructure/rca.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/src/infrastructure/transport.rs|sleep#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "clis/orca-serve/src/infrastructure/transport.rs|sleep#2",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
       "key": "clis/pipeline/src/infrastructure/ci_cost.rs|sleep#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     },

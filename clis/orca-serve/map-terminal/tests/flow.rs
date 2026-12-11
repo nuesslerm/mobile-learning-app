@@ -44,7 +44,7 @@ impl Rig {
 
     /// The events the open streams queued after their poll interval, as the phone reads them.
     fn stream_events(&mut self) -> Vec<Value> {
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        waits::pace("the terminal stream's poll interval passes", std::time::Duration::from_millis(300));
         self.conn.poll().iter().map(|f| serde_json::from_str::<Value>(f).unwrap()["result"].clone()).collect()
     }
 

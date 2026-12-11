@@ -91,8 +91,8 @@ pub fn serve(bind: impl ToSocketAddrs, shared: Shared, traffic_dir: Option<&std:
                     let stream = Stream::new(stream, traffic.clone());
                     std::thread::spawn(move || handle(stream, &shared, &stop));
                 }
-                Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(10)),
-                Err(_) => std::thread::sleep(Duration::from_millis(100)),
+                Err(e) if e.kind() == ErrorKind::WouldBlock => waits::pace("the accept loop looks again", Duration::from_millis(10)),
+                Err(_) => waits::pace("the accept loop backs off a failed accept", Duration::from_millis(100)),
             }
         }
     });

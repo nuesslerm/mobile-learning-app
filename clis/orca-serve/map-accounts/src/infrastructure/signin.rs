@@ -9,11 +9,10 @@ use serde_json::{json, Map, Value};
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const NOT_ACTIVE: &str = "This sign-in is no longer active in this client.";
 const WAIT: Duration = Duration::from_secs(20);
-const STEP: Duration = Duration::from_millis(150);
 /// The pages a provider's sign-in may open: the host publishes the address and the client opens it, so neither trusts the other.
 const PAGES: [(&str, &[&str]); 2] = [("claude", &["claude.com", "claude.ai"]), ("codex", &["auth.openai.com"])];
 
@@ -161,14 +160,23 @@ impl SignIns {
 
     pub fn wait(&self, agent: &dyn AgentApi, owner: &str, id: &str, after: u64, accounts: &dyn Fn() -> (Value, Value)) -> Result<Value, Failure> {
         self.with(owner, id, |_| Ok(()))?;
-        let until = Instant::now() + WAIT;
-        loop {
-            self.refresh(agent, owner, id)?;
-            let (changed, status) = self.with(owner, id, |f| Ok((f.revision > after || settled(f.phase), f.status(accounts))))?;
-            if changed || Instant::now() >= until {
-                return Ok(status);
+        let mut last = None;
+        let changed = waits::wait_until("the sign-in changes", WAIT, || {
+            if let Err(e) = self.refresh(agent, owner, id) {
+                return Some(Err(e));
             }
-            std::thread::sleep(STEP);
+            match self.with(owner, id, |f| Ok((f.revision > after || settled(f.phase), f.status(accounts)))) {
+                Ok((true, status)) => Some(Ok(status)),
+                Ok((false, status)) => {
+                    last = Some(status);
+                    None
+                }
+                Err(e) => Some(Err(e)),
+            }
+        });
+        match changed {
+            Ok(done) => done,
+            Err(_) => Ok(last.unwrap_or(Value::Null)),
         }
     }
 

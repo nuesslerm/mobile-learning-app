@@ -2783,6 +2783,7 @@ dependencies = [
  "orca-core",
  "orca-map-accounts",
  "serde_json",
+ "waits",
 ]
 
 [[package]]
@@ -2801,6 +2802,7 @@ dependencies = [
  "orca-map-workspace",
  "serde_json",
  "sha2 0.10.9",
+ "waits",
 ]
 
 [[package]]
@@ -2904,6 +2906,7 @@ dependencies = [
  "orca-map-terminal",
  "orca-map-workspace",
  "serde_json",
+ "waits",
 ]
 
 [[package]]
