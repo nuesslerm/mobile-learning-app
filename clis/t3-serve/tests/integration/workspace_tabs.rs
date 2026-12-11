@@ -244,13 +244,14 @@ fn live_preview_shows_a_changed_file_after_reload_and_names_the_element_under_a_
         chain.repo.write("index.html", &page("Buy later, bigger"));
         ws.send(Message::text(json!({"type":"reload"}).to_string())).unwrap();
         ws.send(Message::text(json!({"type":"ack"}).to_string())).unwrap();
-        let mut changed = false;
-        for _ in 0..20 {
-            let frame = jpeg(&mut ws);
-            if frame != first { changed = true; break; }
+        let changed = waits::wait_until("the frame to change after the file did", std::time::Duration::from_secs(60), || {
+            if jpeg(&mut ws) != first {
+                return Some(());
+            }
             ws.send(Message::text(json!({"type":"ack"}).to_string())).unwrap();
-        }
-        assert!(changed, "the frame never changed after the file did");
+            None
+        });
+        assert!(changed.is_ok(), "the frame never changed after the file did");
         let text = desk.call("browser", "browser.eval", json!({"workspace":"w1","key":tab,"expression":"document.querySelector('button').innerText"})).unwrap();
         assert_eq!(text["value"], "Buy later, bigger");
         drop(ws);
