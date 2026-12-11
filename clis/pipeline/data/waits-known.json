@@ -21,26 +21,6 @@
     {
       "key": "frontend/libraries/flow-test-harness/src/adapters/__tests__/leakProbe.flow.test.tsx|test-timer#1",
       "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/libraries/flow-test-harness/src/adapters/vitest/frames.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/libraries/lint-rules/src/core/__tests__/no-hermes-unsupported-api.test.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/support/nodePageHost.ts|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/tests/flow/screenTiming.flow.test.tsx|test-timer#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
-    },
-    {
-      "key": "frontend/mla-tamagui/tests/flow/support/rpcPage.ts|timer-promise#1",
-      "reason": "recorded when the gate landed (issue 128); W3 converts it to an event wait"
     }
   ]
 }

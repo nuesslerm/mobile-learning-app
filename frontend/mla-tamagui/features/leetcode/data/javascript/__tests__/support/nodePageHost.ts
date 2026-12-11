@@ -6,8 +6,18 @@ import { createJsPageHandlers } from '../../pageHandlers';
 import type { WorkerSpawn } from '../../workerEngine';
 import { shippedPrelude } from './buildPrelude';
 import { spawnNodeWorker } from './nodeWorkerSpawn';
+import { pace } from '@lib/waits';
 
-const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>) };
+const realTimers: Timers = {
+  set: (fn, ms) => {
+    const timer = { cancelled: false };
+    void pace('the page deadline', ms).then(() => (timer.cancelled ? undefined : fn()));
+    return timer;
+  },
+  clear: (handle) => {
+    (handle as { cancelled: boolean }).cancelled = true;
+  },
+};
 
 /**
  * A page host whose page is the real page handlers over real worker threads: the runner speaks the real wire format to the real harness.

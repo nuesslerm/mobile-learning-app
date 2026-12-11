@@ -4,6 +4,7 @@ import { configureTracer, createTracer, memoryExporter, tracer, type FinishedSpa
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { app } from './app';
+import { pace } from '@lib/waits';
 
 describe('screen timing', () => {
   afterEach(() => configureScreenTrace(undefined));
@@ -15,8 +16,14 @@ describe('screen timing', () => {
     configureScreenTrace({
       tracer,
       nowMs: () => performance.timeOrigin + performance.now(),
-      setTimer: (run, ms) => setTimeout(run, ms),
-      clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+      setTimer: (run, ms) => {
+        const timer = { cancelled: false };
+        void pace('the screen settles', ms).then(() => (timer.cancelled ? undefined : run()));
+        return timer;
+      },
+      clearTimer: (timer) => {
+        (timer as { cancelled: boolean }).cancelled = true;
+      },
       settleMs: 60,
       attributes: () => ({ 'app.version': '9.9.9', 'update.group': 'flow' }),
       onSpanEnd: (listener: (span: FinishedSpan) => void) => {

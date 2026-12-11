@@ -13,8 +13,8 @@ ruleTester.run('no-hermes-unsupported-api', rule as unknown as Parameters<typeof
     {
       code: `
         const controller = new AbortController();
-        setTimeout(() => controller.abort(), 90_000);
         fetch(url, { signal: controller.signal });
+        controller.abort();
       `,
       filename: 'valid-abort-controller.ts',
     },

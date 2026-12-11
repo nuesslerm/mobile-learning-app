@@ -1,3 +1,4 @@
+import { pace } from '@lib/waits';
 // jsdom leaves two browser behaviours out that an embedded page (the CodeMirror editor) depends on:
 // it never loads `iframe[srcdoc]`, and cross-frame messages arrive with `source: null`.
 const loaded = new WeakMap<HTMLIFrameElement, string>();
@@ -25,7 +26,7 @@ function loadSrcdoc(frame: HTMLIFrameElement): void {
     value: {
       postMessage: (data: unknown, origin?: string) => {
         inFlight += 1;
-        setTimeout(() => {
+        void pace('a posted message arrives on the next task', 0).then(() => {
           inFlight -= 1;
           top.dispatchEvent(
             new MessageEvent('message', { data, origin: origin === '*' ? 'null' : origin, source: win })
