@@ -51,6 +51,39 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(rig.actions, ["a", "b", "a", "deep"])
         self.assertEqual(result["coverage"], {"states": 4, "attempted": 3, "pending": 0, "blocked": 0})
 
+    def test_given_dfs_when_a_branch_has_a_child_then_it_runs_contiguously_before_the_sibling(self):
+        class CountResets(Fixture):
+            def __init__(self):
+                super().__init__()
+                self.resets = 0
+
+            def open(self, url):
+                self.resets += 1
+                super().open(url)
+
+        rig = CountResets()
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            partial = crawl.run(rig, store, fixture, platform="browser", build="a", budget=2, traversal="dfs")
+            self.assertEqual(partial["coverage"]["pending"], 1)
+            self.assertEqual(rig.actions, ["a", "deep"])
+            self.assertEqual(rig.resets, 1)
+            finished = crawl.run(rig, store, fixture, platform="browser", build="a", budget=1, traversal="dfs")
+        self.assertEqual(rig.actions, ["a", "deep", "b"])
+        self.assertEqual(finished["coverage"], {"states": 4, "attempted": 3, "pending": 0, "blocked": 0})
+
+    def test_given_a_cycle_when_selecting_the_depth_frontier_then_known_screens_are_not_revisited(self):
+        from fuzzer.coverage import depth_frontier
+
+        screens = {"root": {"a": {"child": {}}, "b": {}},
+                   "child": {"back": {"root": {}}, "blocked": {}, "deep": {}}}
+        current, action, route = depth_frontier(screens, "root", {("child", "blocked"): 2})
+        self.assertEqual((current, action), ("child", "deep"))
+        self.assertEqual(route, [{"screen": "root", "target": "a", "nextScreen": "child"}])
+
     def test_given_volatile_markup_when_fingerprinted_then_semantic_screen_and_state_determine_identity(self):
         from fuzzer.identity import identify
 

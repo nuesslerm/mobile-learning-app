@@ -70,3 +70,7 @@ Use the same build, store, seed, color scheme and port to continue the pending f
 The browser sweep uses local fixture data. Physical camera capture, seeded signed-in accounts and workers, rich editor gestures and synthetic text beyond declared fixture inputs need their own fixtures or actions. A stopped branch, page with no new actions, or positive budget remainder does not establish app-wide exhaustion.
 
 Use the editor and handwriting seeds to start inside those deeper parts of the app. The editor fixture settles the initial keyboard state through the visible Done control. A reset that gives a different root fingerprint stops further root actions, preserves both observations and screenshots, and leaves the untried controls pending. The initial editor probe exposed this mismatch when the keyboard state differed between cold launch and reset.
+
+### Depth-first walkthrough
+
+Pass `--traversal dfs` to the browser fixture command or to `wf fuzzer crawl` to follow the current branch before exploring its siblings. A branch continues in the same live session while its next verified checkpoint is available. When it backtracks, the crawler resets the fixture and restores the verified path to the next action. Both traversal modes use the same graph for a given fixture and build. The browser fixture records the longest acyclic route it observed and attempts that exact route again during verification. The CLI's `--replay-to` still checks the shortest verified route to a fingerprint.

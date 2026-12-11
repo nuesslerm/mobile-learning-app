@@ -278,11 +278,12 @@ class Crawl:
             ]
         return record
 
-    def replay(self, destination):
-        route = next((route for screen, route, _ in coverage.walks(
-            self.graph["screens"], self.graph["start"], {}
-        ) if screen == destination), None)
+    def replay(self, destination, route=None):
         if route is None:
+            route = next((route for screen, route, _ in coverage.walks(
+                self.graph["screens"], self.graph["start"], {}
+            ) if screen == destination), None)
+        if route is None or (route and (route[0]["screen"], route[-1]["nextScreen"]) != (self.graph["start"], destination)):
             raise DriverError("replay", "No verified route reaches that screen")
         self.reset()
         try:
@@ -319,7 +320,7 @@ class Crawl:
         except (checkpoints.CheckpointError, DriverError) as error:
             self.graph["recoveries"].append({"screen": state, "failed": failed, "error": str(error)})
 
-    def advance(self, budget):
+    def advance(self, budget, traversal):
         self.reset()
         root, _ = self.read()
         if self.graph["start"] not in (None, root):
@@ -331,22 +332,27 @@ class Crawl:
         self.graph.pop("stopReason", None)
         _write(self.path, self.graph)
 
+        find_frontier = coverage.depth_frontier if traversal == "dfs" else coverage.frontier
+        live_route = [] if traversal == "dfs" else None
         for _ in range(budget):
             blocked = {(state, key): 2 for state, actions in self.graph["blocked"].items() for key in actions}
-            task = coverage.frontier(self.graph["screens"], root, blocked)
+            task = find_frontier(self.graph["screens"], root, blocked)
             if task is None:
                 break
             state, key, route = task
             try:
-                self.reset()
-                if route:
-                    checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
+                if route == live_route:
                     current, offered = self.checkpoint
                 else:
-                    current, offered = self.read()
-                    if current != root:
-                        self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
-                        break
+                    self.reset()
+                    if route:
+                        checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
+                        current, offered = self.checkpoint
+                    else:
+                        current, offered = self.read()
+                        if current != root:
+                            self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
+                            break
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
                 trace = self.fixture.get("mimicTrace")
@@ -355,10 +361,12 @@ class Crawl:
                 target, _ = self.read()
             except (checkpoints.CheckpointError, DriverError) as error:
                 self.graph["blocked"].setdefault(state, {})[key] = str(error)
+                live_route = None
                 self.investigate(state, key, route)
             else:
                 reached = [*route, {"screen": state, "target": key, "nextScreen": target}]
                 self.graph["screens"][state][key][target] = self.evidence(reached, target, cursor)
+                live_route = reached if traversal == "dfs" and target != state else None
             _write(self.path, self.graph)
 
         screens = self.graph["screens"]
@@ -369,7 +377,7 @@ class Crawl:
             self.graph["comparison"] = changes
         self.graph["findings"] = findings(self.graph, set(self.fixture.get("terminalLandmarks", [])))
         _write(self.path, self.graph)
-        report = {"graph": str(self.path), "comparison": changes, "findings": self.graph["findings"], "coverage": {
+        report = {"graph": str(self.path), "traversal": traversal, "comparison": changes, "findings": self.graph["findings"], "coverage": {
             "states": len(screens), "attempted": attempted, "blocked": blocked,
             "pending": sum(map(len, screens.values())) - attempted - blocked,
         }}
@@ -457,8 +465,10 @@ def graph_path(directory, fixture, platform, build):
     return directory / "crawls" / f"{key}.json"
 
 
-def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None, destination=None):
+def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None, destination=None, traversal="bfs", replay_route=None):
     validate_fixture(fixture)
+    if traversal not in ("bfs", "dfs"):
+        raise ValueError("Traversal must be bfs or dfs")
     if not build or budget < 1:
         raise ValueError("Supply a build identity and a positive action budget")
     if from_build == build:
@@ -477,4 +487,4 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
         except BlockingIOError as error:
             raise DriverError("crawl", "This fixture and build already have an active crawl") from error
         crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose)
-        return crawler.replay(destination) if destination else crawler.advance(budget)
+        return crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)

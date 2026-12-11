@@ -35,6 +35,36 @@ def frontier(screens, state, repeats):
     return None
 
 
+def depth_first(screens, state, repeats):
+    seen = set()
+
+    def edges(current, route):
+        if current not in seen:
+            seen.add(current)
+            for name, outcomes in screens.get(current, {}).items():
+                if repeats.get((current, name), 0) < 2:
+                    yield current, name, outcomes, route
+
+    stack = [edges(state, [])]
+    while stack:
+        edge = next(stack[-1], None)
+        if edge is None:
+            stack.pop()
+            continue
+        current, name, outcomes, route = edge
+        yield edge
+        for target in reversed(outcomes):
+            if target not in seen:
+                step = {"screen": current, "target": name, "nextScreen": target}
+                stack.append(edges(target, [*route, step]))
+
+
+def depth_frontier(screens, state, repeats):
+    return next(((current, name, route)
+                 for current, name, outcomes, route in depth_first(screens, state, repeats)
+                 if not outcomes), None)
+
+
 def route_to_frontier(screens, state, repeats):
     next_action = frontier(screens, state, repeats)
     if next_action is None:

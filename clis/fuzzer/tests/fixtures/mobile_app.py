@@ -115,6 +115,18 @@ class FixtureBrowser(HarnessDriver):
         return observation
 
 
+def replay_target(graph, traversal):
+    if traversal == "dfs":
+        routes = (entry["route"] for actions in graph["screens"].values()
+                  for outcomes in actions.values() for entry in outcomes.values())
+        route = max((route for route in routes
+                     if route[-1]["nextScreen"] not in {step["screen"] for step in route}),
+                    key=len, default=[])
+        return (route[-1]["nextScreen"] if route else graph["start"]), route
+    destination, _, _ = max(coverage.walks(graph["screens"], graph["start"], {}), key=lambda row: len(row[1]))
+    return destination, None
+
+
 def run(args, base):
     store = PathStore(args.store.resolve())
     store.directory.mkdir(parents=True, exist_ok=True)
@@ -127,7 +139,7 @@ def run(args, base):
     (store.directory / "catalog.json").write_text(json.dumps({"fixtures": [fixture]}, indent=2))
     device = f"mobile-crawl-{store.directory.name}"
     driver = FixtureBrowser(args.wf, "browser", device)
-    options = dict(platform="browser", build=args.build, budget=args.max_actions)
+    options = dict(platform="browser", build=args.build, budget=args.max_actions, traversal=args.traversal)
     start = int(time() * 1000)
     report = {}
     subprocess.run([args.wf, "browser", "start-device", "--device", device, "--screen-size", "iphone-15-pro",
@@ -138,8 +150,10 @@ def run(args, base):
             report.update(crawl.run(driver, store, fixture, **options))
             if not report.get("stopReason"):
                 graph = json.loads(Path(report["graph"]).read_text())
-                destination, _, _ = max(coverage.walks(graph["screens"], graph["start"], {}), key=lambda row: len(row[1]))
-                report["replay"] = crawl.run(driver, store, fixture, destination=destination, **options)
+                destination, route = replay_target(graph, args.traversal)
+                if route is not None:
+                    report["deepestFlow"] = route
+                report["replay"] = crawl.run(driver, store, fixture, destination=destination, replay_route=route, **options)
             report["verdict"] = "fail" if report.get("stopReason") or report["coverage"]["blocked"] else "pass"
         finally:
             report["recordings"] = driver._run("stop-recording")["files"]
@@ -167,6 +181,7 @@ def main():
     parser.add_argument("--seed", required=True, choices=SEEDS)
     parser.add_argument("--color-scheme", default="light", choices=["light", "dark"])
     parser.add_argument("--max-actions", type=int, default=80)
+    parser.add_argument("--traversal", choices=["bfs", "dfs"], default="bfs")
     parser.add_argument("--port", type=int, default=18131)
     args = parser.parse_args()
     args.wf = args.wf.resolve()

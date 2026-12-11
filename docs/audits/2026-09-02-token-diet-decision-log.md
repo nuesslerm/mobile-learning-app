@@ -5444,3 +5444,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Broad browser crawl
 
 - Keep browser control discovery opt-in for resettable fixtures. A single accessibility hierarchy read during the crawl took 1.52 s through the lazy launcher and 0.15 s through the same pinned compiled wf binary (n=1 per variant, with 56 controls in both responses). The budgeted browser sweep reused the compiled binary for repeated harness calls.
+
+## 2026-12-11 · Depth-first browser traversal
+
+- The three-edge fixture reached a two-action branch with one reset under DFS. Breadth-first visited the sibling first and required a fourth physical action to restore the branch in its resume test. Keep BFS as the CLI default and let flow runs opt into DFS.

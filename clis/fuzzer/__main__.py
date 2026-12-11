@@ -63,6 +63,7 @@ def _parse():
     crawl_parser.add_argument("--catalog", type=Path, required=True)
     crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
     crawl_parser.add_argument("--max-actions", type=int, default=25)
+    crawl_parser.add_argument("--traversal", choices=["bfs", "dfs"], default="bfs")
     mode = crawl_parser.add_mutually_exclusive_group()
     mode.add_argument("--from-build")
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
@@ -195,7 +196,8 @@ def main():
             with open_driver() as driver:
                 report.update(crawl.run(driver, PathStore(args.store), fixture, platform=args.platform,
                                         build=args.build, budget=args.max_actions, from_build=args.from_build,
-                                        choose=_planner_choice if args.recover else None, destination=args.replay_to))
+                                        choose=_planner_choice if args.recover else None, destination=args.replay_to,
+                                        traversal=args.traversal))
             report["ok"] = True
         elif args.verb == "test":
             report.update(feature_test.run_cases(
