@@ -1100,10 +1100,7 @@ jobs:
           compiler=(sccache rustc --crate-name pilot_probe --crate-type lib --emit=link "$probe/probe.rs")
           azure='first(.stats.multi_level[] | select(.name | contains("azblob")))'
           "${compiler[@]}" --out-dir "$probe/first"
-          for _ in {1..10}; do
-            if sccache --show-stats --stats-format json | jq -ce "$azure | select(.writes > 0)" > "$probe/write.json"; then break; fi
-            sleep 1
-          done
+          wf wait until "sccache counted the azure write" --within 10s -- sh -c 'sccache --show-stats --stats-format json | jq -ce "$1 | select(.writes > 0)" > "$2"' _ "$azure" "$probe/write.json"
           test -s "$probe/write.json"
           cat "$probe/write.json"
           (
