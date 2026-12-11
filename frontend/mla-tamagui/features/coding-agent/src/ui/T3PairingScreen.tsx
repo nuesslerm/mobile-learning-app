@@ -23,6 +23,7 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
   const [status, setStatus] =
     useState<PairingScreenProps['status']>('scanning');
   const [error, setError] = useState('');
+  const [retryWithPaste, setRetryWithPaste] = useState(false);
   const active = useRef<AbortController | null>(null);
   const keyboard = useKeyboardFrame();
   const { top, bottom } = useSafeAreaInsets();
@@ -32,9 +33,10 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
   }, []);
   useOnUnmount(abortPairing);
 
-  async function submit(value: string) {
-    setPasteVisible(false);
+  async function submit(value: string, method: 'paste' | 'scan') {
     if (active.current) return;
+    setPasteVisible(false);
+    setRetryWithPaste(method === 'paste');
     const invite = parseT3PairingInvite(value);
     if (!invite) {
       setError(
@@ -78,6 +80,7 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
         }
         status={status}
         error={error}
+        retryWithPaste={retryWithPaste}
         topInset={top}
         bottomInset={bottom} keyboardInset={keyboard.height}
         pasteVisible={pasteVisible}
@@ -87,7 +90,7 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
               facing="back"
               style={StyleSheet.absoluteFill}
               barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={({ data }) => void submit(data)}
+              onBarcodeScanned={({ data }) => void submit(data, 'scan')}
             />
           ) : undefined
         }
@@ -101,6 +104,7 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
             setError(
               'Camera access is unavailable. Paste the pairing code instead.'
             );
+            setRetryWithPaste(false);
             setStatus('error');
           });
         }}
@@ -110,7 +114,7 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
         }}
         onCancel={() => setPasteVisible(false)}
         onRetry={() => setStatus('scanning')}
-        onSubmit={(value) => void submit(value)}
+        onSubmit={(value) => void submit(value, 'paste')}
       />
     </View>
   );

@@ -41,3 +41,9 @@ PYTHONPATH=clis python3 -m fuzzer.tests.fixtures.onboarding \
 ```
 
 Add `--populated` to run the one-workspace fixture with a separate graph. The graph records action definitions, destination fingerprints, shortest verified replay routes, and screenshot paths. Use a fresh store for a fresh baseline. To resume an existing pilot graph, use the same build and supply the original loopback port with `--port`; it is shown in the generated fixture catalog.
+
+## Onboarding UX follow-up
+
+After a malformed paste, **Try Again** opens the code field directly. The previous path returned to pairing and required another **Paste code instead** tap. **Scan QR code** remains available from the error screen. While the code sheet is open, its background controls are hidden from accessibility and cannot receive input. The empty workspace list explains how to open a project on the desktop and offers **Refresh workspaces**.
+
+The updated browser fixture visited six states, attempted eight actions, and finished with zero blocked or pending actions. It verified that the error's primary action reaches the code field and replayed the four-action path to the empty workspace list. The local recording and screenshots are in verification bundle `run-91344e15f305e97e`. All 38 T3 Mobile flow tests passed in each skin. The refresh test verified that a workspace added at the mock backend appeared after one tap.

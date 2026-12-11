@@ -198,6 +198,11 @@ describe('Orca chat with the T3 transport', () => {
     await userEvent.click(screen.getByRole('button', { name: 'View workspaces' }));
     expect(await screen.findByText('No workspaces.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mobile checkout' })).toBeNull();
+    expect(screen.getByText('Open a project in Orca on your computer, then refresh this list.')).toBeTruthy();
+    workspaces.mockResolvedValue(await api.workspaces(pair, new AbortController().signal));
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh workspaces' }));
+    expect(await screen.findByRole('button', { name: 'Mobile checkout' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh workspaces' })).toBeNull();
   });
 
   it('Given a saved checkout link, when the gateway cannot resolve it, then only a confirmed missing checkout reports removal', async () => {
@@ -283,12 +288,14 @@ describe('Orca chat with the T3 transport', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Pair desktop' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Paste code instead' }));
+    expect(screen.queryByRole('button', { name: 'Paste code instead' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     await userEvent.type(screen.getByTestId('MobilePairCode'), 'bad-invite');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Not a valid pairing code/)).toBeTruthy();
     expect(exchanges).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Scan QR code' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Paste code instead' }));
     await userEvent.type(screen.getByTestId('MobilePairCode'), 'https://fixture.invalid/pair#token=fixture-code');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('button',{name:'Open Fixture Mac'})).toBeTruthy();

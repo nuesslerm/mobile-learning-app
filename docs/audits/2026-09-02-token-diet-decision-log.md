@@ -5436,3 +5436,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 - Automatic tap discovery can use fixture-owned test-ID prefixes. A one-branch fixture exercised discovery and omitted the neighboring control outside the declared prefixes.
 - Reuse the visible Back control for browser and iOS and the system Back action for Android. The populated onboarding fixture reached its workspace list and replayed the four-action path without model calls.
 - Prefer a unique stable label when a discovered control carries a volatile ID. A browser fixture changed its UUID on every request and replayed the same one-action path from a reset checkpoint.
+
+## 2026-12-11 · Coding Agent onboarding retry
+
+- Retry a pasted invite in the code sheet. The pilot reached entry in one tap after a malformed code, down from two. The refreshed crawl completed eight actions with zero blocked and zero pending. Both skin suites passed all 38 T3 Mobile flows.
