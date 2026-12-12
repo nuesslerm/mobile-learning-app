@@ -150,7 +150,11 @@ class HarnessDriver:
             else:
                 self._run("back")
         elif verb == "swipe" and self.platform == "browser":
-            target = self.element(action["strategy"], literal_selector(action["selector"]))
+            if "within" in action:
+                scope, handle = action["within"], action["selector"]
+                target = self.element("css", f'[data-testid="{scope}"] [data-testid="{handle}"]')
+            else:
+                target = self.element(action["strategy"], literal_selector(action["selector"]))
             if not target or not target.get("bounds"):
                 raise DriverError("swipe", "The gesture target is no longer visible")
             bounds = target["bounds"]

@@ -108,7 +108,7 @@ def validate_fixture(fixture):
                 raise ValueError("whenEmpty requires a boolean")
         elif verb == "swipe":
             required = {"verb", "strategy", "selector", "to"}
-            if (not required <= set(action) <= required | {"duration"}
+            if (not required <= set(action) <= required | {"duration", "within"}
                     or action["strategy"] not in ("id", "text")
                     or not isinstance(action["selector"], str) or not action["selector"].strip()
                     or not isinstance(action["to"], list) or len(action["to"]) != 2
@@ -116,6 +116,11 @@ def validate_fixture(fixture):
                     or type(action.get("duration", 400)) is not int
                     or not 100 <= action.get("duration", 400) <= 5000):
                 raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
+            if "within" in action and (action["strategy"] != "id" or not all(
+                isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]+", value)
+                for value in (action["within"], action["selector"])
+            )):
+                raise ValueError("A scoped swipe requires simple exact test IDs for its handle and containing element")
         elif verb == "draw-strokes-on":
             required = {"verb", "strategy", "selector", "source"}
             prompts = draw_prompts(action)
@@ -156,6 +161,11 @@ def visible_rows(observation, *, selectors=False):
 def matching(rows, action):
     keys = ("AXUniqueId", "id") if action["strategy"] == "id" else ("AXLabel", "label", "text", "name")
     found = [row for row in rows if any(row.get(key) == action["selector"] for key in keys)]
+    if "within" in action:
+        parents = [row["locator"] for row in rows if row.get("id") == action["within"] and row.get("locator")]
+        if len(parents) != 1:
+            return []
+        return [row for row in found if row.get("locator", "").startswith(parents[0] + " > ")]
     if action["strategy"] != "text" or len(found) < 2:
         return found
     locations = [row["locator"].rpartition(" :: ") for row in found if row.get("locator")]

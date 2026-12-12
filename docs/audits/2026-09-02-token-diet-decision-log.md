@@ -5518,3 +5518,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Check both the empty pad and the visible template before drawing
 
 - Two dark-theme transitions tried to trace a deliberately hidden template. The persisted hierarchies contained `Show template` in both cases. With both visible prompts required, the real dark browser showed the template, drew, and reached Practice complete with zero blocks. Bundle `run-1419c550e679ae21`.
+
+## 2026-12-13 · Replay a drag by its containing row
+
+- The Symbol Bar exposes eight handles with the same test ID. A row-scoped swipe made one browser action eligible and dispatched one touch gesture. The gesture and hierarchy settlement took 8.536 seconds under the concurrent crawl. Discovery and clean replay both moved the same handle from above its neighbor to below it, with final centers at 490 px and 378 px. Bundle `run-ba31b6c5e8c5ddda`.

@@ -512,6 +512,31 @@ class CrawlTest(unittest.TestCase):
             ("swipe", "43,410", "50%,95%", "--duration", "400"),
         ])
 
+    def test_given_repeated_drag_handles_when_scoped_to_a_row_then_only_its_handle_is_used(self):
+        action = {"verb": "swipe", "strategy": "id", "selector": "Handle", "within": "Row-2", "to": [90, 62]}
+        crawl.validate_fixture({"id": "rows", "reset": "http://localhost/", "actions": [action]})
+        rows = [
+            {"id": "Row-1", "locator": "app :: main > div:nth-child(1)"},
+            {"id": "Handle", "locator": "app :: main > div:nth-child(1) > span", "gestureReachable": False},
+            {"id": "Row-2", "locator": "app :: main > div:nth-child(2)"},
+            {"id": "Handle", "locator": "app :: main > div:nth-child(2) > span", "gestureReachable": True},
+        ]
+        observation = {"dom": rows, "accessibility": []}
+        offered = crawl.controls(observation, [action], (), "browser")
+        self.assertEqual(list(offered.values()), [action])
+        self.assertEqual(crawl.deferred_actions(observation, offered), [])
+        self.assertFalse(crawl.controls({"dom": rows[:2], "accessibility": []}, [action], (), "browser"))
+        self.assertFalse(crawl.controls({"dom": [*rows, rows[-1]], "accessibility": []}, [action], (), "browser"))
+
+        calls = []
+        driver = HarnessDriver("wf", "browser", "fixture")
+        driver._run = lambda *args: calls.append(args) or {"bounds": {"cx": 355, "cy": 434}}
+        driver.gesture(action, observation)
+        self.assertEqual(calls, [
+            ("get-element", "--css", '[data-testid="Row-2"] [data-testid="Handle"]'),
+            ("swipe", "355,434", "90%,62%", "--duration", "400"),
+        ])
+
     def test_given_occluded_controls_when_crawled_then_they_stay_pending_without_a_tap(self):
         class Covered(Fixture):
             def observe_for_path(self):
