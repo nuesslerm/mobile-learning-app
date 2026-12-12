@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -84,6 +85,40 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual((current, action), ("child", "deep"))
         self.assertEqual(route, [{"screen": "root", "target": "a", "nextScreen": "child"}])
 
+    def test_given_swipe_recipe_when_its_handle_is_unique_then_dfs_records_and_replays_it(self):
+        class SheetFixture(Fixture):
+            screens = {"start": screen("Sheet", "SheetHandle"), "closed": screen("Closed")}
+
+            def gesture(self, action, observation):
+                self.actions.append(action["selector"])
+                self.current = "closed"
+
+        swipe = {"verb": "swipe", "strategy": "id", "selector": "SheetHandle", "to": [50, 95]}
+        fixture = {"id": "sheet", "reset": "http://localhost/", "actions": [swipe]}
+        driver = SheetFixture()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(driver, store, fixture, platform="browser", build="a", budget=5, traversal="dfs")
+            graph = json.loads(Path(result["graph"]).read_text())
+            destination = next(key for key in graph["screens"] if key != graph["start"])
+            replay = crawl.run(driver, store, fixture, platform="browser", build="a", budget=1, destination=destination)
+        self.assertEqual(driver.actions, ["SheetHandle", "SheetHandle"])
+        self.assertEqual(replay["replayedSteps"], 1)
+        self.assertFalse(crawl.controls(screen("Sheet", "SheetHandle", "SheetHandle"), [swipe], (), "browser"))
+        self.assertFalse(crawl.controls(screen("Closed"), [swipe], (), "browser"))
+
+    def test_given_a_moved_handle_when_replayed_then_swipe_starts_at_its_current_bounds(self):
+        from fuzzer.driver import HarnessDriver
+
+        calls = []
+        driver = HarnessDriver("wf", "browser", "fixture")
+        driver._run = lambda *args: calls.append(args) or {"bounds": {"cx": 42.6, "cy": 410.2}}
+        driver.gesture({"verb": "swipe", "strategy": "id", "selector": "SheetHandle", "to": [50, 95]}, {})
+        self.assertEqual(calls, [
+            ("get-element", "--id", "^SheetHandle$"),
+            ("swipe", "43,410", "50%,95%", "--duration", "400"),
+        ])
+
     def test_given_volatile_markup_when_fingerprinted_then_semantic_screen_and_state_determine_identity(self):
         from fuzzer.identity import identify
 
@@ -122,7 +157,6 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(dependent["route"][0]["target"], transition["action"])
 
     def test_given_fixture_receipts_when_state_is_read_then_only_current_allowlisted_fields_affect_identity(self):
-        import json
         from fuzzer.identity import Projection
 
         with tempfile.TemporaryDirectory() as root:
@@ -140,7 +174,6 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(projection.read(), {"mode": "empty"})
 
     def test_given_a_rejected_action_when_recovery_runs_then_original_failure_and_assisted_edge_are_saved(self):
-        import json
         from fuzzer.driver import DriverError
 
         class Rejects(Fixture):
@@ -192,7 +225,6 @@ class CrawlTest(unittest.TestCase):
                          {("id", "open-menu"), ("text", "Show projects")})
 
     def test_given_a_fixture_with_screenshots_when_crawled_then_root_and_reached_screens_have_evidence(self):
-        import json
 
         class Capture(Fixture):
             def screenshot(self, path):
@@ -213,7 +245,6 @@ class CrawlTest(unittest.TestCase):
                 self.assertTrue((store.directory / "observations" / (entry["observation"] + ".json")).is_file())
 
     def test_given_a_changed_reset_when_crawled_then_pending_actions_and_both_screens_are_saved(self):
-        import json
 
         class ChangingReset(Fixture):
             def open(self, url):

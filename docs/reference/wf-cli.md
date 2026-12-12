@@ -3300,7 +3300,11 @@ uniquely selectable controls in the viewport. excludeLabels lists exact
 labels to skip during visible-control discovery. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
-browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
+browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
+catalogs also accept swipe actions with an exact id or text selector, to as
+two viewport percentages (1–99), and optional duration in milliseconds.
+The swipe starts at the current center of the visible target, so the same
+recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
