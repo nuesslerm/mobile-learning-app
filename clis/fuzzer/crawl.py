@@ -1,4 +1,4 @@
-"""Persist the frontier of a breadth-first crawl of a disposable fixture."""
+"""Persist and replay checkpoints of a disposable fixture."""
 
 import fcntl
 import json
@@ -418,6 +418,8 @@ class Crawl:
             elif self.read()[0] != destination:
                 raise DriverError("replay", "Fixture reset produced a different starting checkpoint")
         except checkpoints.CheckpointError as error:
+            if isinstance(error, checkpoints.CheckpointDrift):
+                self.invalidate_replay_step(error)
             if self.journey:
                 self.save_replay(destination, route, started, {"met": False, "error": str(error)})
             raise DriverError("replay", str(error)) from error
@@ -431,6 +433,29 @@ class Crawl:
             report["journey"] = {"name": self.journey[0], **checks}
             report["pathDurationMs"] = self.save_replay(destination, route, started, checks)
         return report
+
+    def invalidate_replay_step(self, error):
+        step = error.step
+        state, action, target = (step[field] for field in ("screen", "target", "nextScreen"))
+        outcomes = self.graph["screens"].get(state, {}).get(action, {})
+        if target not in outcomes:
+            return
+        prior = dict(outcomes)
+        paths = interaction_history.dependent_routes(self.graph, state, action)
+        journeys = self.graph.get("journeys", {})
+        affected = {key: receipt for key, receipt in journeys.items()
+                    if any((edge["screen"], edge["target"]) == (state, action) for edge in receipt["route"])}
+        for key in affected:
+            del journeys[key]
+        self.graph.setdefault("replayDrift", []).append({
+            "step": step, "observed": error.observed, "priorOutcomes": prior,
+            "journeys": affected, "paths": paths,
+        })
+        outcomes.clear()
+        self.graph.setdefault("replayPending", {}).setdefault(state, {})[action] = str(error)
+        self.graph.get("shared", {}).get(state, {}).pop(action, None)
+        self.graph.get("inherited", {}).get(state, {}).pop(action, None)
+        _write(self.path, self.graph)
 
     def save_replay(self, destination, route, started, checks):
         duration = round((monotonic() - started) * 1000)
@@ -540,6 +565,10 @@ class Crawl:
                 action_started = monotonic()
                 self.apply(key)
                 target, _ = self.read()
+            except checkpoints.CheckpointDrift as error:
+                self.invalidate_replay_step(error)
+                live_route = None
+                continue
             except (checkpoints.CheckpointError, DriverError) as error:
                 if key is None:
                     self.graph["inheritedCheckpoints"][state] = str(error)
@@ -556,6 +585,7 @@ class Crawl:
                 if before:
                     evidence.update(self.capture_screenshot(checkpoints.stable_key([state, key, target, "after"])))
                 self.graph["screens"][state][key][target] = evidence
+                self.graph.get("replayPending", {}).get(state, {}).pop(key, None)
                 changed = self.graph.get("staleInteractions", {}).get(state, {}).get(key)
                 if changed is not None:
                     changed["reverified"] = target

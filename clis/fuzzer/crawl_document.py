@@ -52,7 +52,9 @@ def document(graph, store):
         for name, outcomes in actions.items():
             status = "verified" if outcomes else "blocked" if name in blocked else "occluded" if name in deferred else "pending"
             stale = graph.get("staleInteractions", {}).get(fingerprint, {}).get(name)
-            reason = blocked.get(name) or ("Interaction changed since the previous build" if stale and not outcomes else None)
+            replay_drift = graph.get("replayPending", {}).get(fingerprint, {}).get(name)
+            reason = blocked.get(name) or replay_drift or (
+                "Interaction changed since the previous build" if stale and not outcomes else None)
             interactions.append({"screen": fingerprint, "action": name, "status": status,
                                  "definition": encode(graph["actions"][name]), "reason": reason})
             for target, result in outcomes.items():
@@ -69,6 +71,11 @@ def document(graph, store):
             saved = path("shortest", fingerprint, route)
             paths[saved["id"]] = saved
     journeys = list(graph.get("journeys", {}).values())
+    for deviation in graph.get("replayDrift", ()):
+        journeys.extend(deviation["journeys"].values())
+        for target, result in deviation["priorOutcomes"].items():
+            saved = path("recorded", target, result["route"])
+            paths[saved["id"]] = saved
     journeys.extend(receipt for history in graph.get("journeyReplays", {}).values()
                     for receipt in history if receipt["met"])
     for result in journeys:

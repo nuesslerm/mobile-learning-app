@@ -7,6 +7,8 @@ use wf_harness::testing::{require_browser, BrowserSession};
 #[test]
 fn given_a_completed_browser_journey_when_packaged_then_screenshots_and_steps_are_preserved() {
     require_browser();
+    let revision = tempfile::tempdir().unwrap();
+    let changed = revision.path().join("changed");
     let page = r#"<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>main{padding:80px 24px 24px;font-family:system-ui,sans-serif}</style>
 <main></main><script>
@@ -14,8 +16,9 @@ document.querySelector('main').innerHTML = location.search ? '<h1>Review complet
   : '<h1>Review fixture</h1><a data-testid="confirm" href="?confirm=1">Confirm review</a>';
 </script>"#;
     let server = format!(
-        "const s = require('node:http').createServer((_, r) => {{ r.writeHead(200, {{'Content-Type':'text/html'}}); r.end({}); }}); s.listen(0, '127.0.0.1', () => console.log(s.address().port));",
-        json!(page)
+        "const s = require('node:http').createServer((_, r) => {{ r.writeHead(200, {{'Content-Type':'text/html'}}); const page = {}; r.end(require('node:fs').existsSync({}) ? page.replace('Review complete', 'Review updated') : page); }}); s.listen(0, '127.0.0.1', () => console.log(s.address().port));",
+        json!(page),
+        json!(changed)
     );
     let browser = BrowserSession::start("wf-fuzzer-artifact-", &server);
     browser.open("archive-fixture", json!({}));
@@ -50,7 +53,7 @@ document.querySelector('main').innerHTML = location.search ? '<h1>Review complet
     .unwrap();
     std::fs::write(
         browser.root.path().join("completion.json"),
-        json!({"conditions":{"visible":{"text":"Review complete"}}}).to_string(),
+        json!({"conditions":{"any":[{"visible":{"text":"Review complete"}},{"visible":{"text":"Review updated"}}]}}).to_string(),
     )
     .unwrap();
     let database = output.join("crawl.sqlite");
@@ -61,7 +64,7 @@ document.querySelector('main').innerHTML = location.search ? '<h1>Review complet
         "--device",
         "archive-fixture",
     ]);
-    let crawl = execute(&[
+    let args = [
         "fuzzer",
         "crawl",
         "--device",
@@ -72,10 +75,6 @@ document.querySelector('main').innerHTML = location.search ? '<h1>Review complet
         "archive-review",
         "--catalog",
         catalog.to_str().unwrap(),
-        "--store",
-        store.to_str().unwrap(),
-        "--database",
-        database.to_str().unwrap(),
         "--build",
         "archive-proof",
         "--journey",
@@ -84,7 +83,13 @@ document.querySelector('main').innerHTML = location.search ? '<h1>Review complet
         "dfs",
         "--max-actions",
         "1",
-    ]);
+    ];
+    let original_args = [
+        args.as_slice(),
+        &["--store", store.to_str().unwrap(), "--database", database.to_str().unwrap()],
+    ]
+    .concat();
+    let crawl = execute(&original_args);
     browser.result(&["stop-recording", "--device", "archive-fixture"]);
     assert_eq!(crawl["journey"]["met"], true);
     let archive = output.join("screenshots.tar");
@@ -104,9 +109,32 @@ document.querySelector('main').innerHTML = location.search ? '<h1>Review complet
         .iter()
         .all(|image| image["width"].as_u64().unwrap() >= 393));
     assert!(recording.metadata().unwrap().len() > 0);
+
+    let probe_database = browser.root.path().join("drift.sqlite");
+    std::fs::copy(&database, &probe_database).unwrap();
+    let probe_store = browser.root.path().join("drift-store");
+    let probe_args = [
+        args.as_slice(),
+        &["--store", probe_store.to_str().unwrap(), "--database", probe_database.to_str().unwrap()],
+    ]
+    .concat();
+    std::fs::write(changed, "").unwrap();
+    let destination = crawl["journey"]["screen"].as_str().unwrap();
+    let failure = run_wf(&[probe_args.as_slice(), &["--replay-to", destination]].concat(), &options);
+    assert_ne!(failure.exit_code, 0);
+    assert!(
+        format!("{}{}", failure.stdout, failure.stderr).contains("Checkpoint expected screen"),
+        "{}{}",
+        failure.stdout,
+        failure.stderr
+    );
+    let resumed = execute(&probe_args);
+    assert_eq!(resumed["journey"]["met"], true);
+    assert_ne!(resumed["journey"]["screen"], destination);
+    assert_eq!(resumed["journey"]["route"].as_array().unwrap().len(), 1);
     std::fs::write(
         output.join("report.json"),
-        json!({ "crawl": crawl, "archive": evidence }).to_string(),
+        json!({ "crawl": crawl, "archive": evidence, "resumedAfterDrift": resumed["journey"] }).to_string(),
     )
     .unwrap();
 }

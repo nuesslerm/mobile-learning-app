@@ -13,7 +13,7 @@ import { useHeaderHeightStore } from '@lib/navigation';
 import { RootProvider, skinName } from '@lib/skin/ui';
 import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
+import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
 import { useRef, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
@@ -142,7 +142,7 @@ export default function RootLayout() {
         initialPathHandled.current = true;
         const route = appConfig.initialRoute;
         // A bare Expo Go update link can start at / without reaching +native-intent.
-        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route);
+        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route as Href);
       },
     );
     return () => {

@@ -5475,4 +5475,8 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 
 ## 2026-12-12 · Browser taps on partially covered controls
 
-- The six-step Tamil replay stopped at step three when the dock covered the flashcard link's tap point. A fresh replay of the same six checkpoints passed after the harness selected an exposed point on the matched link. The real Chromium test also verified that a fully covered target dispatched zero clicks and a partially exposed target dispatched one. Keep the extra hit test on intercepted taps.
+- The six-step Tamil replay stopped on the flashcard link when the dock covered the flashcard link's tap point. A fresh replay of the same six checkpoints passed after the harness selected an exposed point on the matched link. The real Chromium test also verified that a fully covered target dispatched zero clicks and a partially exposed target dispatched one. Keep the extra hit test on intercepted taps.
+
+## 2026-12-12 · Requeue a divergent replay step
+
+- A real DS Golden Tests scroll reached a different viewport checkpoint. The failed replay preserved its observed screenshot and the previous transition, and requeued the single scroll with seven dependent route records. A fixture with two controls then verified that resuming dispatched the changed action once and reused its verified sibling. Keep strict checkpoint assertions and put only the divergent action back on the frontier.

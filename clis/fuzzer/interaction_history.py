@@ -81,7 +81,9 @@ def reuse(graph, previous, current, route):
     stale = graph.setdefault("staleInteractions", {}).setdefault(current, {})
     for key, receipt in screen["actions"].items():
         old = lookup.get(receipt["identity"])
-        if not old or len(old) != 1 or graph["screens"][current][key] or key in graph["blocked"].get(current, {}):
+        if (not old or len(old) != 1 or graph["screens"][current][key]
+                or key in graph["blocked"].get(current, {})
+                or key in graph.get("replayPending", {}).get(current, {})):
             continue
         (old_action, signature), = old
         outcomes = previous["screens"][source].get(old_action, {})

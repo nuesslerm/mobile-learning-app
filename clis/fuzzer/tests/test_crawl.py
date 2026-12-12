@@ -1,9 +1,12 @@
 import json
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
+from unittest.mock import patch
 
-from fuzzer import crawl
+from fuzzer import checkpoints, crawl, crawl_document
+from fuzzer.driver import DriverError
 from fuzzer.paths import PathStore
 
 
@@ -39,6 +42,45 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_replay_drift_when_resumed_then_only_the_changed_action_is_reverified(self):
+        class ChangingFixture(Fixture):
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        rig = ChangingFixture()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"any": [
+                {"visible": {"text": "A"}}, {"visible": {"text": "Updated A"}}
+            ]}}))
+            args = {"platform": "browser", "build": "original", "budget": 3, "traversal": "dfs"}
+            initial = crawl.run(rig, store, fixture, journey=("open-a", plan), **args)
+            crawl.run(rig, store, fixture, **args)
+            journey = initial["journey"]
+            path = Path(initial["graph"])
+            rig.screens = {**rig.screens, "a": screen("Updated A")}
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(rig, store, fixture, destination=journey["screen"], journey=("open-a", plan), **args)
+            graph = json.loads(path.read_text())
+            drift, = graph["replayDrift"]
+            self.assertEqual(drift["step"], journey["route"][0])
+            self.assertEqual(list(drift["priorOutcomes"]), [journey["screen"]])
+            self.assertEqual(list(drift["journeys"].values()), [journey])
+            self.assertFalse(graph["journeys"])
+            stored = crawl_document.document(graph, store.directory)
+            self.assertTrue(any(row["name"] == "open-a" for row in stored["paths"]))
+
+            rig.actions.clear()
+            resumed = crawl.run(rig, store, fixture, journey=("open-a", plan), **args)
+            self.assertEqual(rig.actions, ["a"])
+            self.assertTrue(resumed["journey"]["met"])
+            self.assertNotEqual(resumed["journey"]["screen"], journey["screen"])
+
     def test_given_nested_duplicate_labels_when_resolving_then_only_the_deepest_control_matches(self):
         action = {"verb": "tap-on", "strategy": "text", "selector": "Mobile checkout"}
         parent = {"label": "Mobile checkout", "locator": ":root > div:nth-child(1)"}
