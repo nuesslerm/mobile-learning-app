@@ -1,5 +1,6 @@
 import type { EditorEngine } from '../ports/engine';
 import type { DocumentHost } from '../ports/host';
+import { pace } from '@lib/waits';
 import {
   API_VERSION, CORE_REQUEST_NAMES,
   type ApplyValue, type Change, type EditorError, type EditorEvent, type EventType, type Hello, type HistoryValue, type LoadValue, type Mark, type MarkSpec, type Origin, type Range,
@@ -50,17 +51,8 @@ const DEFAULT_SEMANTIC_BUDGET_MS = 250;
 const sameSelection = (a: Selection, b: Selection) =>
   a.main === b.main && a.ranges.length === b.ranges.length && a.ranges.every((range, i) => range.anchor === b.ranges[i]?.anchor && range.head === b.ranges[i]?.head);
 
-// A message-channel turn hands the page its queued events without a timer
-const nextMessage = (): Promise<void> =>
-  new Promise<void>((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.addEventListener('message', () => {
-      port1.close();
-      resolve();
-    });
-    port1.start?.();
-    port2.postMessage(null);
-  });
+// Giving the page's queued events a turn is the behaviour itself, not a wait for something
+const nextTurn = (): Promise<void> => pace('the page to handle its queued events', 0);
 
 export function createEditorEngine(host: DocumentHost, options: EngineOptions): EngineCore {
   const { logError } = options;
@@ -342,7 +334,7 @@ export function createEditorEngine(host: DocumentHost, options: EngineOptions): 
   // later: its stage hands the queue back at once (an apply asked after it is not held behind a parse) and its reply, built after
   // the parse, says which revision the tree describes (`base`) and which the editor had by then (`revision`).
   const now = options.now ?? (() => Date.now());
-  const yieldToEvents = options.yieldToEvents ?? nextMessage;
+  const yieldToEvents = options.yieldToEvents ?? nextTurn;
   const sliceMs = options.treeSliceMs ?? DEFAULT_TREE_SLICE_MS;
 
   const tree = (params: unknown): Reply<TreeValue> | Deferred => {
