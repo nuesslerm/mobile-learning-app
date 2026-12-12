@@ -537,6 +537,24 @@ class CrawlTest(unittest.TestCase):
             ("swipe", "355,434", "90%,62%", "--duration", "400"),
         ])
 
+    def test_given_matching_labels_in_two_panels_when_tap_is_scoped_then_only_the_header_is_used(self):
+        action = {"verb": "tap-on", "strategy": "text", "selector": "Settings", "within": "FeedHeader"}
+        crawl.validate_fixture({"id": "feed", "reset": "http://localhost/", "actions": [action]})
+        observation = {"dom": [
+            {"id": "FeedHeader", "locator": "app :: main > header"},
+            {"label": "Settings", "locator": "app :: main > header > button"},
+            {"text": "Settings", "locator": "app :: main > header > button > span"},
+            {"label": "Settings", "locator": "app :: nav > button"},
+        ], "accessibility": []}
+        self.assertEqual(list(crawl.controls(observation, [action], (), "browser").values()), [action])
+        self.assertFalse(crawl.controls(observation, [action], (), "ios"))
+
+        calls = []
+        driver = HarnessDriver("wf", "browser", "fixture")
+        driver._run = lambda *args: calls.append(args)
+        crawl.perform(driver, action, observation)
+        self.assertEqual(calls, [("tap-on", "--text", "^Settings$", "--css", '[data-testid="FeedHeader"] *')])
+
     def test_given_occluded_controls_when_crawled_then_they_stay_pending_without_a_tap(self):
         class Covered(Fixture):
             def observe_for_path(self):

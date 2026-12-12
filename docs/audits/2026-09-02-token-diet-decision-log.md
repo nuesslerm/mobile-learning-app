@@ -5526,3 +5526,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Compress the crawl index in transit
 
 - The checkpoint SQLite index takes 55,746,560 bytes uncompressed and 4,573,927 bytes in its staged gzip form. The runner restores the original file and verifies its SHA-256. A local Git fixture accepted the old plain file and the compressed file, then rejected a compressed index with different contents.
+
+## 2026-12-13 · Scope a duplicate label to its panel
+
+- The drawer and the Coding Agent feed each exposed a control named Settings. The unscoped selector was ambiguous. Scoping the tap to the feed header reached Troubleshooting in two actions and checked the Connection row on discovery and exact replay. The recorded browser run took 58.013 seconds under the concurrent crawl. Bundle `run-e25853ef79536097`.

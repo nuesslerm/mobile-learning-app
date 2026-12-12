@@ -93,9 +93,12 @@ def validate_fixture(fixture):
         if not isinstance(action, dict):
             raise ValueError("Every crawl action must be an object")
         verb = action.get("verb")
+        within = action.get("within")
+        if "within" in action and (not isinstance(within, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", within)):
+            raise ValueError("A containing element requires a simple exact test ID")
         if verb in ("tap-on", "input-text"):
             fields = {"verb", "strategy", "selector"} | ({"text"} if verb == "input-text" else set())
-            allowed = fields | ({"submit", "whenEmpty"} if verb == "input-text" else set())
+            allowed = fields | ({"submit", "whenEmpty"} if verb == "input-text" else {"within"})
             if not fields <= set(action) <= allowed or action["strategy"] not in ("id", "text"):
                 raise ValueError(f"{verb} requires an id or text strategy and an exact selector")
             if not isinstance(action["selector"], str) or not action["selector"].strip():
@@ -116,10 +119,7 @@ def validate_fixture(fixture):
                     or type(action.get("duration", 400)) is not int
                     or not 100 <= action.get("duration", 400) <= 5000):
                 raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
-            if "within" in action and (action["strategy"] != "id" or not all(
-                isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]+", value)
-                for value in (action["within"], action["selector"])
-            )):
+            if within and (action["strategy"] != "id" or not re.fullmatch(r"[a-zA-Z0-9_-]+", action["selector"])):
                 raise ValueError("A scoped swipe requires simple exact test IDs for its handle and containing element")
         elif verb == "draw-strokes-on":
             required = {"verb", "strategy", "selector", "source"}
@@ -165,7 +165,7 @@ def matching(rows, action):
         parents = [row["locator"] for row in rows if row.get("id") == action["within"] and row.get("locator")]
         if len(parents) != 1:
             return []
-        return [row for row in found if row.get("locator", "").startswith(parents[0] + " > ")]
+        found = [row for row in found if row.get("locator", "").startswith(parents[0] + " > ")]
     if action["strategy"] != "text" or len(found) < 2:
         return found
     locations = [row["locator"].rpartition(" :: ") for row in found if row.get("locator")]
@@ -206,6 +206,8 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
     found = {}
     for action in actions:
         verb = action["verb"]
+        if "within" in action and platform != "browser":
+            continue
         if verb in ("tap-on", "input-text") and not matching(selectable, action):
             continue
         if verb == "swipe" and (platform != "browser" or len(matching(selectable, action)) != 1):
@@ -271,7 +273,10 @@ def perform(driver, action, observation):
         name = action["selector"]
         if len(matching(visible_rows(observation, selectors=True), action)) != 1:
             raise DriverError("crawl", f"Selector {name!r} is missing or ambiguous")
-        driver.tap(action["strategy"], literal_selector(name))
+        if "within" in action:
+            driver.tap(action["strategy"], literal_selector(name), within=action["within"])
+        else:
+            driver.tap(action["strategy"], literal_selector(name))
         if verb == "input-text":
             driver.enter_text(action["text"])
             if "submit" in action:
