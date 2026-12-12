@@ -593,7 +593,7 @@ fn cost_of(table: &Value, node: &Value, field: &str) -> Option<(f64, usize)> {
         if let Some(hit) = hit {
             let seconds = hit[field].as_f64().unwrap_or(0.0);
             let shards = hit["shards"].as_u64().unwrap_or(1).max(1) as usize;
-            if best.map_or(true, |(s, _)| seconds > s) {
+            if best.is_none_or(|(s, _)| seconds > s) {
                 best = Some((seconds, shards));
             }
         }
@@ -641,7 +641,7 @@ pub(crate) fn simulate(graph: &Value, table: &Value, cap: usize, field: &str) ->
     let mut waiting: BTreeSet<String> = cost.keys().cloned().collect();
     let (mut now, mut busy, mut peak, mut runner_s) = (0.0_f64, 0usize, 0usize, 0.0_f64);
     while !waiting.is_empty() || !running.is_empty() {
-        let mut ready: Vec<String> = waiting.iter().filter(|id| deps.get(*id).map_or(true, |d| d.iter().all(|x| finished.contains_key(x)))).cloned().collect();
+        let mut ready: Vec<String> = waiting.iter().filter(|id| deps.get(*id).is_none_or(|d| d.iter().all(|x| finished.contains_key(x)))).cloned().collect();
         ready.sort_by(|a, b| tail[b].partial_cmp(&tail[a]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(b)));
         for id in ready {
             let (seconds, shards) = cost[&id];

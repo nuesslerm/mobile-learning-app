@@ -192,8 +192,8 @@ mod tests {
             let n = 2 + (next(&mut s) % 11) as usize;
             let baseline: Vec<Job> = (0..n)
                 .map(|i| {
-                    let deps: Vec<usize> = (0..i).filter(|_| next(&mut s) % 3 == 0).collect();
-                    job(&format!("j{i}"), 5.0 + (next(&mut s) % 400) as f64, 1 + (next(&mut s) % 4) as usize, next(&mut s) % 2 == 0, &deps)
+                    let deps: Vec<usize> = (0..i).filter(|_| next(&mut s).is_multiple_of(3)).collect();
+                    job(&format!("j{i}"), 5.0 + (next(&mut s) % 400) as f64, 1 + (next(&mut s) % 4) as usize, next(&mut s).is_multiple_of(2), &deps)
                 })
                 .collect();
             let (setup, cap) = (5.0 + (next(&mut s) % 90) as f64, 4 + (next(&mut s) % 17) as usize);
