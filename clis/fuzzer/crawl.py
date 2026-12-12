@@ -384,6 +384,22 @@ class Crawl:
         return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
                                          equivalent=self.same_browser_checkpoint, required_action=required_action)
 
+    def restore_frontier(self, state, key, route, live_route, root, blocked):
+        screens = self.graph["screens"]
+        route = next((candidate for screen, candidate, _ in coverage.walks(screens, root, blocked)
+                      if screen == state and len(candidate) < len(route)), route)
+        if live_route is not None and self.journey is None:
+            suffix = next((candidate for screen, candidate, _ in coverage.walks(screens, self.checkpoint[0], blocked)
+                           if screen == state and 0 < len(candidate) <= len(route)), None)
+            if suffix:
+                try:
+                    return self.restore(suffix, key), [*live_route, *suffix]
+                except (checkpoints.CheckpointError, DriverError) as error:
+                    self.checkpoint_adjustments.append({"expected": state, "observed": self.checkpoint[0],
+                                                        "reason": "live-route-reset", "error": str(error)})
+        self.reset()
+        return (self.restore(route, key) if route else self.read()[0]), route
+
     def same_browser_checkpoint(self, step, observed):
         expected = step["nextScreen"]
         semantic = self.graph["identities"].get(expected)
@@ -590,17 +606,11 @@ class Crawl:
                     route = live_route
                     current, offered = self.checkpoint
                 else:
-                    route = next((candidate for screen, candidate, _ in coverage.walks(self.graph["screens"], root, blocked)
-                                  if screen == state and len(candidate) < len(route)), route)
-                    self.reset()
-                    if route:
-                        current = self.restore(route, key)
-                        _, offered = self.checkpoint
-                    else:
-                        current, offered = self.read()
-                        if current != root:
-                            self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
-                            break
+                    current, route = self.restore_frontier(state, key, route, live_route, root, blocked)
+                    _, offered = self.checkpoint
+                    if not route and current != root:
+                        self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
+                        break
                 if key is None:
                     self.reuse_build(current, route)
                     _write(self.path, self.graph)

@@ -5502,3 +5502,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · DFS draws on the handwriting pad
 
 - The first fixture run rejected `draw-strokes-on` before dispatch. The browser now records and replays the four-action guided Tamil route to Practice complete. Replay took 12.780 s in the framed Chromium fixture, bundle `run-3a1b8cc4f14a0722`. The separate raster template trial produced seven strokes on discovery and nine on replay. The recorded checkpoint correctly reported the difference. Use the SVG guide for exact guided replay and retain the template trial as observed coverage.
+
+## 2026-12-12 · Reuse short verified routes during live DFS backtracking
+
+- A three-action regression fixture issued two resets before the change and one afterward. It dispatched the same four inputs, including a verified restore, with the same three frontier transitions. When the live route failed, DFS reset, replayed from the root, and verified the same outcomes. Exact checkpoint verification applies to both routes.

@@ -43,6 +43,44 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_verified_route_from_the_live_screen_when_dfs_backtracks_then_it_avoids_reset(self):
+        class BacktrackingApp(Fixture):
+            screens = {"start": screen("Start", "a"), "a": screen("A", "back", "finish"),
+                       "finish": screen("Finished")}
+
+            def __init__(self, fail_on_return):
+                super().__init__()
+                self.opens = 0
+                self.fail_on_return = fail_on_return
+                self.returned = False
+
+            def open(self, url):
+                super().open(url)
+                self.opens += 1
+                self.returned = False
+
+            def tap(self, strategy, selector):
+                if self.fail_on_return and self.returned and selector == "^a$":
+                    raise DriverError("tap-on", "The live route requires a clean fixture")
+                super().tap(strategy, selector)
+                if self.current == "back":
+                    self.current = "start"
+                    self.returned = True
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "back", "finish")
+        ]}
+        for fail_on_return, opens in ((False, 1), (True, 2)):
+            with self.subTest(fail_on_return=fail_on_return), tempfile.TemporaryDirectory() as root:
+                driver = BacktrackingApp(fail_on_return)
+                result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="original",
+                                   budget=3, traversal="dfs")
+                self.assertEqual(driver.actions, ["a", "back", "a", "finish"])
+                self.assertEqual(driver.opens, opens)
+                self.assertEqual(result["coverage"]["attempted"], 3)
+                adjustments = result.get("checkpointAdjustments", [])
+                self.assertEqual([entry["reason"] for entry in adjustments], ["live-route-reset"] if fail_on_return else [])
+
     def test_given_an_empty_practice_pad_when_dfs_draws_then_its_strokes_are_replayable(self):
         class PracticePad(HarnessDriver):
             def __init__(self):
