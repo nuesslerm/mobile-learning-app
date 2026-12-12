@@ -139,12 +139,13 @@
     return receiver ? receiver.getAttribute('data-testid') || receiver.id || receiver.localName : 'no element at the tap point';
   };
   const keyboardInset = Number(window.__MCP_KEYBOARD_HEIGHT__) || 0;
-  const reachable = (element, bounds) => {
-    return [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].some(([dx, dy]) => {
+  const reachablePoint = (element, bounds) => {
+    for (const [dx, dy] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) {
       const x = bounds.l + (bounds.r - bounds.l) * dx;
       const y = bounds.t + (bounds.b - bounds.t) * dy;
-      return y < innerHeight - keyboardInset && tapBlocker(element, x, y) === null;
-    });
+      if (y < innerHeight - keyboardInset && tapBlocker(element, x, y) === null) return { x, y };
+    }
+    return null;
   };
   if (spec.mode === 'tree') {
     const out = [];
@@ -160,7 +161,7 @@
         const value = field(e) ? (spec.markup ? '' : e.value) : text;
         const entry = { id: tid, label, text: value.slice(0, 80), bounds: rect(c), frame: frame.name };
         if (spec.markup) {
-          entry.hitReachable = reachable(e, c);
+          entry.hitReachable = reachablePoint(e, c) !== null;
           const centerY = (c.t + c.b) / 2;
           entry.gestureReachable = centerY < innerHeight - keyboardInset
             && tapBlocker(e, (c.l + c.r) / 2, centerY, true) === null;
@@ -183,7 +184,8 @@
   const els = all.map((m) => m.e);
   const pick = seen[0];
   if (spec.tapPoint) {
-    return { blocker: pick ? tapBlocker(pick.e, spec.tapPoint.x, spec.tapPoint.y) : 'no visible match' };
+    const blocker = pick ? tapBlocker(pick.e, spec.tapPoint.x, spec.tapPoint.y) : 'no visible match';
+    return { blocker, alternatePoint: pick && blocker ? reachablePoint(pick.e, pick.c) : null };
   }
   if (!pick) return { hit: null, count: els.length, els };
   const hit = { bounds: rect(pick.c), full: rect(box(pick.e, pick.frame)), text: textOf(pick.e), frame: pick.frame.name, path: pathOf(pick.e) };

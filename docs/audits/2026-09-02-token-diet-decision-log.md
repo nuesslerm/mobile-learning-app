@@ -5472,3 +5472,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Seeded desktop journeys and gesture frames
 
 - Two read-only desktop fixtures used the real web export and reached their completion checks. The populated route required one action once nested label rows resolved like the browser harness. The handwriting route recorded one tap and one swipe, with visible stroke feedback. The editor receipt records three swipes. Keep before and after frames for same-fingerprint gestures when the catalog requests them. A one-step replay across two builds took 1,231 ms and 1,301 ms in one run each, with zero route detours.
+
+## 2026-12-12 · Browser taps on partially covered controls
+
+- The six-step Tamil replay stopped at step three when the dock covered the flashcard link's tap point. A fresh replay of the same six checkpoints passed after the harness selected an exposed point on the matched link. The real Chromium test also verified that a fully covered target dispatched zero clicks and a partially exposed target dispatched one. Keep the extra hit test on intercepted taps.

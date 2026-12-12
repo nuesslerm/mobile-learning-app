@@ -157,13 +157,21 @@ fn given_a_covered_control_when_tapped_by_selector_then_no_input_reaches_the_ove
     assert_eq!(point.exit_code, 0, "{}{}", point.stdout, point.stderr);
     assert_eq!(hits(), json!(["overlay"]));
 
+    // When the preferred point is covered but some of the button remains visible.
+    s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').style.width = '27px'" }));
+    s.rpc("tap", json!({
+        "name": "tap-target", "selector": "id=run", "x": 28.0, "y": 45.0,
+        "tapTarget": {"mode": "one", "id": ["^run$", "i"], "center": {"x": 70.0, "y": 55.0}}
+    }));
+    assert_eq!(hits(), json!(["overlay", "run"]));
+
     // When the overlay is removed, then both the button and its nested label activate the button.
     s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').remove()" }));
     for target in ["run", "run-label"] {
         let tapped = tap(&["--id", target]);
         assert_eq!(tapped.exit_code, 0, "{}{}", tapped.stdout, tapped.stderr);
     }
-    assert_eq!(hits(), json!(["overlay", "run", "run"]));
+    assert_eq!(hits(), json!(["overlay", "run", "run", "run"]));
 
     let measure = |check: bool| {
         let mut args = json!({ "name": "tap-target", "x": 40.0, "y": 40.0, "mouse": true });
