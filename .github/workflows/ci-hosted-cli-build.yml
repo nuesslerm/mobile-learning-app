@@ -21,56 +21,6 @@ permissions:
   pull-requests: write
 
 jobs:
-  fuzzer-evidence:
-    name: cli_build / fuzzer evidence
-    if: ${{ vars.HOSTED_CI != 'off' && contains(github.event.head_commit.message, '[fuzzer-evidence]') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Read staged crawl evidence
-        run: |
-          git fetch --no-tags --depth=1 --filter=blob:none origin refs/wf/state
-          mkdir -p "$RUNNER_TEMP/crawl-evidence"
-          for file in screenshots.tar crawl.sqlite fixtures.tar probe.json SHA256SUMS; do
-            git show "FETCH_HEAD:fuzzer/evidence/$GITHUB_SHA/$file" > "$RUNNER_TEMP/crawl-evidence/$file"
-          done
-          cd "$RUNNER_TEMP/crawl-evidence"
-          sha256sum --strict --check SHA256SUMS
-      - name: Upload crawl evidence
-        id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: fuzzer-crawl-evidence
-          path: ${{ runner.temp }}/crawl-evidence/screenshots.tar
-          if-no-files-found: error
-          compression-level: 0
-      - name: Verify the archive and link the SQLite index
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
-        run: |
-          bins="$RUNNER_TEMP/crawl-wf"
-          mkdir -p "$bins"
-          gh release download wf-latest --pattern 'wf-linux-x64.tar.gz*' --dir "$bins"
-          (cd "$bins" && sha256sum --strict --check wf-linux-x64.tar.gz.sha256 && tar -xzf wf-linux-x64.tar.gz)
-          source="$RUNNER_TEMP/crawl-evidence"
-          index="$RUNNER_TEMP/crawl-index"
-          mkdir -p "$index"
-          cp "$source/crawl.sqlite" "$source/fixtures.tar" "$source/probe.json" "$index/"
-          "$bins/wf" fuzzer dataset link-artifact --database "$index/crawl.sqlite" --repo "$GITHUB_REPOSITORY" --artifact "$ARTIFACT_ID" > "$index/artifact.json"
-          read -r platform fixture build fingerprint < <(jq -er '[.platform, .fixture, .build, .fingerprint] | @tsv' "$source/probe.json")
-          "$bins/wf" fuzzer dataset screenshot --database "$index/crawl.sqlite" --platform "$platform" --fixture "$fixture" --build "$build" --fingerprint "$fingerprint" --out "$index/readback.webp" > "$index/screenshot.json"
-      - name: Upload the verified crawl index
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: fuzzer-crawl-index
-          path: ${{ runner.temp }}/crawl-index
-          if-no-files-found: error
-
   # The push event's file lists are null, so the commits API says whether the commit changed a file: one that changed none starts the pipeline
   # only with a [services:...] or [cache:...] tag (the other empty commits are triggers of other workflows, see scheduled-triggers.yml).
   trigger:
