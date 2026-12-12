@@ -76,7 +76,7 @@ jobs:
         run: wf check --db-drift
 
       - name: Check no arbitrary waits (sleeps, timer promises, literal test timeouts) outside the helpers
-        # Issue 128; the same scan gates every commit through `wf check --budget` (arbitrary-waits), against the shrink-only waits-known.json.
+        # Issue 128; the same scan gates every commit through `wf check --budget` (arbitrary-waits), with no allowance list.
         run: wf check --waits
 
       - name: Check hooks run the checkout's wf-lazy, not the wf on PATH

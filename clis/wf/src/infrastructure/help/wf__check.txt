@@ -75,8 +75,7 @@ Options:
   --waits            JSON report of arbitrary waits (a sleep, a timer promise or
                      a literal test timeout) outside the helpers in libraries/waits
                      (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
-                     Fails on one not in clis/pipeline/data/waits-known.json
-                     (the list only shrinks; --write-known rewrites it)
+                     Fails on any: there is no allowance list
   --unbounded        JSON report of calls with no deadline (a reqwest client, a
                      cli_http request, a child process waited on, a fetch, a curl)
                      in Rust, TS and shell. Fails on one not in clis/pipeline/

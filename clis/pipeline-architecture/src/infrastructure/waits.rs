@@ -1,13 +1,11 @@
 //! No arbitrary waits (`wf check --waits`, issue 128): a sleep, a timer promise or a literal test timeout stands in for "probably done by now";
-//! code waits for the event itself, and a deadline is named only through the shared helpers (`libraries/waits`: rust, ts, sh). Sites that exist
-//! today are recorded in `data/waits-known.json`, keyed by file, kind and ordinal, so a file may only lose sites. Read from the tree, no toolchain.
-use crate::infrastructure::known::{self, find, Finding};
+//! code waits for the event itself, and a deadline is named only through the shared helpers (`libraries/waits`: rust, ts, sh); there is no allowance list. Read from the tree, no toolchain.
+use crate::infrastructure::known::{find, Finding};
 use regex::Regex;
 use serde_json::{json, Value as Json};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-pub const KNOWN: &str = "clis/pipeline/data/waits-known.json";
 
 /// The helpers, the only files where a timer may stand in for an event, and this check with its own patterns.
 const HELPERS: [&str; 3] = ["libraries/waits/", "clis/pipeline-architecture/src/infrastructure/waits.rs", "clis/pipeline/tests/flow/waits.rs"];
@@ -116,21 +114,10 @@ fn gather(root: &Path) -> (Vec<Finding>, usize) {
     (found, paths.len())
 }
 
-/// Rewrites the known file from the current findings, keeping each reason it already has.
-pub fn write_known(root: &Path) -> usize {
-    let (found, _) = gather(root);
-    let note = "Arbitrary waits that exist today (`wf check --waits`, issue 128). The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. A key is file|kind#ordinal, so a file may lose sites but never gain one. `wf check --waits --write-known` rewrites it from the current findings.";
-    if let Some(dir) = root.join(KNOWN).parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    known::write(root, KNOWN, note, &found)
-}
-
 pub fn check(root: &Path) -> Report {
     let (found, scanned) = gather(root);
-    let (violations, rows, known_count, baseline) = known::apply(root, KNOWN, &found);
-    let rows: Vec<Json> = rows.into_iter().filter(|r| r["known"] == json!(false)).collect();
-    let json = json!({ "scanned": scanned, "findingsTotal": found.len(), "known": known_count, "baseline": baseline, "new": violations.len(), "findings": rows, "violations": violations });
+    let violations: Vec<String> = found.iter().map(|f| f.message.clone()).collect();
+    let json = json!({ "scanned": scanned, "findingsTotal": found.len(), "findings": violations, "violations": violations });
     Report { json, findings: violations }
 }
 

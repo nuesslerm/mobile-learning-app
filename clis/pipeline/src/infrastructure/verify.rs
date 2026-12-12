@@ -229,7 +229,7 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
         // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
         Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
-        // No arbitrary waits: a sleep or literal test timeout outside the helpers fails unless recorded in the shrink-only waits-known.json (issue 128).
+        // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
         Budget { name: "unbounded-calls", value: unbounded.len(), limit: 0, gated: true },
@@ -807,9 +807,6 @@ pub fn budget(args: &[String]) -> Option<i32> {
         return Some(i32::from(!report.findings.is_empty()));
     }
     if p.flag("waits") {
-        if p.flag("write-known") {
-            crate::waits::write_known(&root);
-        }
         let report = crate::waits::check(&root);
         println!("{}", report.json);
         for found in &report.findings {

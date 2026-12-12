@@ -50,6 +50,18 @@ const DEFAULT_SEMANTIC_BUDGET_MS = 250;
 const sameSelection = (a: Selection, b: Selection) =>
   a.main === b.main && a.ranges.length === b.ranges.length && a.ranges.every((range, i) => range.anchor === b.ranges[i]?.anchor && range.head === b.ranges[i]?.head);
 
+// A message-channel turn hands the page its queued events without a timer
+const nextMessage = (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.addEventListener('message', () => {
+      port1.close();
+      resolve();
+    });
+    port1.start?.();
+    port2.postMessage(null);
+  });
+
 export function createEditorEngine(host: DocumentHost, options: EngineOptions): EngineCore {
   const { logError } = options;
   const depth = options.logDepth ?? DEFAULT_LOG_DEPTH;
@@ -330,7 +342,7 @@ export function createEditorEngine(host: DocumentHost, options: EngineOptions): 
   // later: its stage hands the queue back at once (an apply asked after it is not held behind a parse) and its reply, built after
   // the parse, says which revision the tree describes (`base`) and which the editor had by then (`revision`).
   const now = options.now ?? (() => Date.now());
-  const yieldToEvents = options.yieldToEvents ?? (() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  const yieldToEvents = options.yieldToEvents ?? nextMessage;
   const sliceMs = options.treeSliceMs ?? DEFAULT_TREE_SLICE_MS;
 
   const tree = (params: unknown): Reply<TreeValue> | Deferred => {
