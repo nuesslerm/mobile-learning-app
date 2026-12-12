@@ -5490,3 +5490,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Browser checkpoint matching and shorter restoration
 
 - The saved handwriting graph recovered three actions in 8, 8 and 6 actions from its fixture root. The saved DFS restoration routes including those actions were 20, 20 and 18 actions. The clean Chromium replay also restored four exact recorded steps using the saved hierarchies from the downloaded SQLite index. Keep DFS ordering for action discovery and prefer the shortest verified path for backtracking.
+
+## 2026-12-12 · Keep an exact live DFS checkpoint
+
+- The shorter-restore regression dispatched four actions before the fix, including a redundant second restore. The same fixture now dispatches three actions and verifies the same two frontier interactions. Its exact live fingerprint is sufficient to continue even when the stored DFS path and the route actually taken differ. This also keeps same-screen actions on the active branch.

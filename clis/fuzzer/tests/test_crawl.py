@@ -249,6 +249,32 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(rig.actions, ["a", "deep", "b"])
         self.assertEqual(finished["coverage"], {"states": 4, "attempted": 3, "pending": 0, "blocked": 0})
 
+    def test_given_dfs_reaches_a_frontier_by_a_shortcut_when_the_screen_is_live_then_it_keeps_using_it(self):
+        shared = screen("Shared", "hold", "next")
+
+        class Shortcuts(Fixture):
+            screens = {"start": screen("Start", "a", "b"), "a": screen("Bridge", "deep"),
+                       **dict.fromkeys(("b", "deep", "hold", "next"), shared)}
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep", "hold", "next")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+            seed = crawl.run(Shortcuts(), store, fixture, budget=10, **args)
+            path = Path(seed["graph"])
+            graph = json.loads(path.read_text())
+            actions = next(actions for actions in graph["screens"].values()
+                           if any(key.startswith("hold:") for key in actions))
+            for outcome in actions.values():
+                outcome.clear()
+            path.write_text(json.dumps(graph))
+
+            resumed = Shortcuts()
+            crawl.run(resumed, store, fixture, budget=2, **args)
+            self.assertEqual(resumed.actions, ["b", "hold", "next"])
+
     def test_given_a_cycle_when_selecting_the_depth_frontier_then_known_screens_are_not_revisited(self):
         from fuzzer.coverage import depth_frontier
 

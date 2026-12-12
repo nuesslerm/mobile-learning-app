@@ -568,9 +568,10 @@ class Crawl:
             if task is None:
                 break
             state, key, route = task
-            restoring = route != live_route
+            restoring = live_route is None or self.checkpoint[0] != state
             try:
                 if not restoring:
+                    route = live_route
                     current, offered = self.checkpoint
                 else:
                     route = next((candidate for screen, candidate, _ in coverage.walks(self.graph["screens"], root, blocked)
@@ -639,7 +640,7 @@ class Crawl:
                 self.reuse_build(target, reached)
                 if peers:
                     coverage.reuse_reachable(self.graph, peers, target, reached)
-                live_route = reached if traversal == "dfs" and target != state else None
+                live_route = (reached if target != state else route) if traversal == "dfs" else None
                 if self.journey:
                     journey_result = self.check_journey(target, reached)
             _write(self.path, self.graph)
