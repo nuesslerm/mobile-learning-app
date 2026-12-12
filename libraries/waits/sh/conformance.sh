@@ -31,6 +31,22 @@ for ((i = 0; i < total; i++)); do
     if [ "$ok" = "$(field .expect.ok)" ] && { [ -z "$want_ms" ] || [ "$got" = "$want_ms" ]; }; then echo "ok   $name"; else echo "FAIL $name: got ok=$ok ms=$got"; failed=1; fi
     continue
   fi
+  if [ "$(field .op)" = output ] || [ "$(field .op)" = status ]; then
+    argv=(); while IFS= read -r arg; do argv+=("$arg"); done < <(field '.argv[]')
+    got=$(waits_output "$(field .what)" --within "$(field .withinMs)ms" -- "${argv[@]}" 2> "$work/stderr"); code=$?
+    ok=true; [ "$code" -eq 124 ] && ok=false
+    problems=""
+    [ "$ok" = "$(field .expect.ok)" ] || problems="$problems ok=$ok"
+    want=$(field '.expect.code // empty'); [ -z "$want" ] || [ "$code" = "$want" ] || problems="$problems code=$code"
+    if [ "$(field .op)" = output ]; then
+      want=$(field '.expect.stdout // empty'); [ -z "$want" ] || [ "$got" = "$want" ] || problems="$problems stdout=$got"
+      want=$(field '.expect.stderr // empty'); [ -z "$want" ] || [ "$(cat "$work/stderr")" = "$want" ] || problems="$problems stderr=$(cat "$work/stderr")"
+      want=$(field '.expect.stdoutBytes // empty'); [ -z "$want" ] || [ "${#got}" = "$want" ] || problems="$problems bytes=${#got}"
+    fi
+    want=$(field '.expect.message // empty'); [ -z "$want" ] || [ "$(cat "$work/stderr")" = "waits: $want" ] || problems="$problems message=$(cat "$work/stderr")"
+    if [ -n "$problems" ]; then echo "FAIL $name:$problems"; failed=1; else echo "ok   $name"; fi
+    continue
+  fi
   echo 0 > "$work/calls"
   field '.script[]' > "$work/script"
   what=$(field .what)
