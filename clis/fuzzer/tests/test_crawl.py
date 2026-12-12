@@ -43,6 +43,34 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_fixture_search_when_a_query_is_typed_then_dfs_does_not_append_it_again(self):
+        class Search(Fixture):
+            def open(self, url):
+                self.query = ""
+
+            def observe_for_path(self):
+                return {"dom": [{"id": "search"}, {"text": "No results" if self.query else "All results"}],
+                        "accessibility": []}
+
+            def element(self, strategy, selector):
+                return {"text": self.query}
+
+            def tap(self, strategy, selector):
+                pass
+
+            def enter_text(self, text):
+                self.query += text
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [{
+            "verb": "input-text", "strategy": "id", "selector": "search", "text": "miss", "whenEmpty": True,
+        }]}
+        with tempfile.TemporaryDirectory() as root:
+            driver = Search()
+            result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="original",
+                               budget=4, traversal="dfs")
+            self.assertEqual(driver.query, "miss")
+            self.assertEqual(result["coverage"]["pending"], 0)
+
     def test_given_a_declared_browser_row_when_it_has_no_accessibility_role_then_dfs_still_taps_it(self):
         class BrowserRows(Fixture):
             screens = {"start": {"dom": [{"id": "SettingsRow-Appearance"},

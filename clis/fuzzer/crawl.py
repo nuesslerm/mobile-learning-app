@@ -95,7 +95,7 @@ def validate_fixture(fixture):
         verb = action.get("verb")
         if verb in ("tap-on", "input-text"):
             fields = {"verb", "strategy", "selector"} | ({"text"} if verb == "input-text" else set())
-            allowed = fields | ({"submit"} if verb == "input-text" else set())
+            allowed = fields | ({"submit", "whenEmpty"} if verb == "input-text" else set())
             if not fields <= set(action) <= allowed or action["strategy"] not in ("id", "text"):
                 raise ValueError(f"{verb} requires an id or text strategy and an exact selector")
             if not isinstance(action["selector"], str) or not action["selector"].strip():
@@ -104,6 +104,8 @@ def validate_fixture(fixture):
                 raise ValueError("Text entry requires an exact synthetic fixture value")
             if "submit" in action and (not isinstance(action["submit"], str) or not action["submit"].strip()):
                 raise ValueError("The submit control requires an exact text label")
+            if "whenEmpty" in action and type(action["whenEmpty"]) is not bool:
+                raise ValueError("whenEmpty requires a boolean")
         elif verb == "swipe":
             required = {"verb", "strategy", "selector", "to"}
             if (not required <= set(action) <= required | {"duration"}
@@ -356,6 +358,16 @@ class Crawl:
                 peers.append(peer)
         return peers
 
+    def available_inputs(self, actions):
+        guarded = {(action["strategy"], action["selector"]) for action in actions.values() if action.get("whenEmpty")}
+        empty = set()
+        for strategy, selector in guarded:
+            field = self.driver.element(strategy, literal_selector(selector))
+            if field and field.get("text") == "":
+                empty.add((strategy, selector))
+        return {key: action for key, action in actions.items()
+                if not action.get("whenEmpty") or (action["strategy"], action["selector"]) in empty}
+
     def read(self):
         deadline = monotonic() + 5
         last = None
@@ -366,6 +378,7 @@ class Crawl:
             actions = controls(observation, self.declared.values(), self.prefixes, self.platform,
                                discover_visible=self.discover_visible, exclude_labels=self.exclude_labels,
                                browser_ids=self.browser_ids)
+            actions = self.available_inputs(actions)
             offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
                 self.platform, observation, offered, self.landmarks, self.projection.read(),

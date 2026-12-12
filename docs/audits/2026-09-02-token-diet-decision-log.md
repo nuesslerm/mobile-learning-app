@@ -5510,3 +5510,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · DFS visits feature controls before shared shell controls
 
 - Four sidebar roots each spent their first root action on the global mascot. The three-transition fixture verified the same edges with feature controls ordered first and preserved DFS descent before its sibling. Known click targets without an accessibility role can also be declared by their exact browser test IDs. Live Chromium followed Settings Appearance and Dashboards Infrastructure in one action each after both targets had been omitted by accessibility-only discovery. Bundles `run-f424d7f5d4d1631b` and `run-9973197a1ef520f2`.
+
+## 2026-12-13 · Guard synthetic fixture text inputs
+
+- An empty-field guard keeps a single synthetic query from appending again on its result screen. Both Tamil All Topics search cases took one input action. Live Chromium exactly replayed a fruit match and the no-results state in bundles `run-5824e72f1c068906` and `run-83320067e118c79e`.
