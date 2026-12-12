@@ -34,7 +34,7 @@ def stable_selector(value):
     return isinstance(value, str) and bool(value.strip()) and not _VOLATILE.search(value)
 
 
-def _element(row):
+def element(row):
     secure = row.get("type") == "XCUIElementTypeSecureTextField" or row.get("secure") is True
     return {
         field: _text(row[field]) if isinstance(row[field], str) else row[field]
@@ -43,7 +43,7 @@ def _element(row):
 
 
 def identify(platform, observation, offered, landmarks, state):
-    visible = [_element(row) for row in rows(observation)
+    visible = [element(row) for row in rows(observation)
                if row.get("visible", True) and row.get("id") != "wf-browser-tap-indicator"]
     labels = {row.get(key) for row in visible for key in ("AXLabel", "label", "text", "name")
               if isinstance(row.get(key), str)}
@@ -54,6 +54,13 @@ def identify(platform, observation, offered, landmarks, state):
     screen = {"route": _text(route) if isinstance(route, str) else None,
               "landmarks": markers, "overlays": overlays, "state": state}
     return stable_key([platform, screen, visible, sorted(offered)]), screen
+
+
+def interaction_anchor(platform, observation, screen, controls):
+    landmarks = [element(row) for row in rows(observation) if row.get("visible", True)
+                 and (row.get("id") or row.get("AXUniqueId")) not in controls
+                 and row.get("id") != "wf-browser-tap-indicator"]
+    return stable_key([platform, screen, landmarks])
 
 
 class Projection:

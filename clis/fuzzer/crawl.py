@@ -6,7 +6,7 @@ from pathlib import Path
 from time import monotonic
 from urllib.parse import urlparse
 
-from . import checkpoints, coverage, identity
+from . import checkpoints, coverage, identity, interaction_history
 from .driver import DriverError, literal_selector
 from .paths import _write
 from .validators import Cursor, Validation
@@ -46,6 +46,16 @@ def validate_fixture(fixture):
     group = fixture.get("coverageGroup")
     if group is not None and (not isinstance(group, str) or not group.strip()):
         raise ValueError("coverageGroup must be nonempty text")
+    revision = fixture.get("coverageRevision")
+    if revision is not None and (not isinstance(revision, str) or not revision.strip()):
+        raise ValueError("coverageRevision must be nonempty text")
+    versions = fixture.get("interactionVersions", {})
+    if not isinstance(versions, dict) or any(
+        not element or not isinstance(actions, dict) or not actions or any(
+            not isinstance(version, str) or not version.strip() for version in actions.values()
+        ) for element, actions in versions.items()
+    ):
+        raise ValueError("interactionVersions must map element IDs to action version strings")
     journeys = fixture.get("journeys", {})
     if not isinstance(journeys, dict) or any(
         not name.strip() or not isinstance(plan, str) or not plan.strip() for name, plan in journeys.items()
@@ -250,6 +260,25 @@ class Crawl:
         self.graph["excludeLabels"] = list(self.exclude_labels)
         self.graph.setdefault("screenEvidence", {})
         self.graph.setdefault("deferred", {})
+        self.coverage_revision = fixture.get("coverageRevision")
+        self.interaction_versions = fixture.get("interactionVersions", {})
+        if self.coverage_revision:
+            scope = [self.coverage_revision, urlparse(fixture["reset"]).path]
+            if self.graph.get("buildReuseScope", scope) != scope or (
+                self.graph.get("interactionVersions", self.interaction_versions) != self.interaction_versions
+            ):
+                raise ValueError("Interaction definitions changed within the same build")
+            self.graph["buildReuseScope"] = scope
+            self.graph["interactionVersions"] = self.interaction_versions
+            self.graph.setdefault("interactionScreens", {})
+
+    def reuse_build(self, current, route):
+        if self.compatible_build():
+            interaction_history.reuse(self.graph, self.previous, current, route)
+
+    def compatible_build(self):
+        return (self.coverage_revision and self.previous
+                and self.previous.get("buildReuseScope") == self.graph["buildReuseScope"])
 
     def coverage_peers(self):
         group = self.fixture.get("coverageGroup")
@@ -298,6 +327,16 @@ class Crawl:
                 digest = self.store.observe(self.platform, observation)
                 self.graph["observations"].setdefault(state, digest)
                 self.graph["identities"][state] = identity_fields
+                if self.coverage_revision:
+                    interactions, control_ids = interaction_history.mark(
+                        visible_rows(observation, selectors=True), actions, self.interaction_versions,
+                        matching, identity.element,
+                    )
+                    self.graph["interactionScreens"][state] = {
+                        "anchor": identity.interaction_anchor(self.platform, observation, identity_fields, control_ids),
+                        "actions": interactions,
+                    }
+                    self.graph.get("inheritedCheckpoints", {}).pop(state, None)
                 if self.fixture.get("screenshots") and state not in self.graph["screenEvidence"]:
                     self.graph["screenEvidence"][state] = self.screen_evidence(state)
                 return state, offered
@@ -402,6 +441,7 @@ class Crawl:
         self.graph["start"] = root
         self.graph["startEvidence"] = self.screen_evidence(root)
         peers = self.coverage_peers()
+        self.reuse_build(root, [])
         if peers:
             coverage.reuse_reachable(self.graph, peers, root, [])
         self.graph.pop("stopReason", None)
@@ -421,6 +461,10 @@ class Crawl:
             blocked.update({(state, key): 2 for state, actions in self.graph["deferred"].items()
                             for key in actions if not self.graph["screens"][state][key]})
             task = find_frontier(self.graph["screens"], root, blocked)
+            if task is None and self.graph.get("inheritedCheckpoints"):
+                pending = self.graph["inheritedCheckpoints"]
+                task = next(((screen, None, route) for screen, route, _ in coverage.walks(self.graph["screens"], root, blocked)
+                             if screen in pending and pending[screen] is None), None)
             if task is None:
                 break
             state, key, route = task
@@ -437,6 +481,11 @@ class Crawl:
                         if current != root:
                             self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
                             break
+                if key is None:
+                    self.reuse_build(current, route)
+                    _write(self.path, self.graph)
+                    live_route = route if traversal == "dfs" else None
+                    continue
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
                 if key in self.graph["deferred"].get(state, ()):
@@ -445,15 +494,28 @@ class Crawl:
                     continue
                 trace = self.fixture.get("mimicTrace")
                 cursor = Cursor.mark(Path(trace)) if trace else None
+                action_started = monotonic()
                 self.apply(key)
                 target, _ = self.read()
             except (checkpoints.CheckpointError, DriverError) as error:
+                if key is None:
+                    self.graph["inheritedCheckpoints"][state] = str(error)
+                    _write(self.path, self.graph)
+                    live_route = None
+                    continue
                 self.graph["blocked"].setdefault(state, {})[key] = str(error)
                 live_route = None
                 self.investigate(state, key, route)
             else:
                 reached = [*route, {"screen": state, "target": key, "nextScreen": target}]
-                self.graph["screens"][state][key][target] = self.evidence(reached, target, cursor)
+                self.graph["screens"][state][key][target] = {
+                    **self.evidence(reached, target, cursor),
+                    "durationMs": round((monotonic() - action_started) * 1000),
+                }
+                changed = self.graph.get("staleInteractions", {}).get(state, {}).get(key)
+                if changed is not None:
+                    changed["reverified"] = target
+                self.reuse_build(target, reached)
                 if peers:
                     coverage.reuse_reachable(self.graph, peers, target, reached)
                 live_route = reached if traversal == "dfs" and target != state else None
@@ -464,7 +526,10 @@ class Crawl:
         screens = self.graph["screens"]
         attempted = sum(bool(outcomes) for actions in screens.values() for outcomes in actions.values())
         blocked = sum(map(len, self.graph["blocked"].values()))
-        changes = compare(self.previous, self.graph) if self.previous else None
+        changes = None
+        if self.previous:
+            changes = (interaction_history.comparison(self.graph, self.previous) if self.compatible_build()
+                       else compare(self.previous, self.graph))
         if changes:
             self.graph["comparison"] = changes
         self.graph["findings"] = findings(self.graph, set(self.fixture.get("terminalLandmarks", [])))
@@ -480,6 +545,10 @@ class Crawl:
         reused = sum(map(len, self.graph.get("shared", {}).values()))
         if reused:
             report["coverage"]["sharedVerified"] = reused
+        if self.coverage_revision:
+            report["coverage"]["inheritedVerified"] = sum(map(len, self.graph.get("inherited", {}).values()))
+            report["staleInteractions"] = self.graph.get("staleInteractions", {})
+            report["inheritedCheckpoints"] = self.graph.get("inheritedCheckpoints", {})
         if journey_result:
             report["journey"] = journey_result
         if "stopReason" in self.graph:

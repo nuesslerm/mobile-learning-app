@@ -55,6 +55,13 @@ counted in deferredOccluded. Set coverageGroup on equivalent fixture roots
 with the same reset origin and action policy to reuse verified transitions.
 Run roots sequentially within a group so later roots can read earlier coverage.
 Use a new fixture identity if its data or side effects change.
+For cross-build reuse, set the same coverageRevision on catalogs with the
+same reset data and action side effects, then use --from-build. The crawler
+uses stable element IDs and signatures to reopen changed actions and retain
+other verified actions on the same screen. Set interactionVersions as
+{"element-id": {"tap-on": "v2"}} when the expected behavior changes
+without an accessible change. A stale receipt lists the recorded path steps
+that require re-verification. The old graph retains its original evidence.
 --recover offers available fixture actions to the planner after a rejection.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include

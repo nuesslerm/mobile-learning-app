@@ -43,8 +43,10 @@ def document(graph, store):
         deferred = graph.get("deferred", {}).get(fingerprint, ())
         for name, outcomes in actions.items():
             status = "verified" if outcomes else "blocked" if name in blocked else "occluded" if name in deferred else "pending"
+            stale = graph.get("staleInteractions", {}).get(fingerprint, {}).get(name)
+            reason = blocked.get(name) or ("Interaction changed since the previous build" if stale and not outcomes else None)
             interactions.append({"screen": fingerprint, "action": name, "status": status,
-                                 "definition": encode(graph["actions"][name]), "reason": blocked.get(name)})
+                                 "definition": encode(graph["actions"][name]), "reason": reason})
             for target, result in outcomes.items():
                 transitions.append({
                     "step": {"source": fingerprint, "action": name, "destination": target},

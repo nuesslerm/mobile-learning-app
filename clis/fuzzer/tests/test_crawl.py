@@ -39,6 +39,47 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_one_control_changes_when_crawled_then_only_its_action_reopens(self):
+        class BuildOne(Fixture):
+            screens = {**Fixture.screens, "a": screen("Original destination")}
+
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        class BuildTwo(BuildOne):
+            screens = {**BuildOne.screens, "a": screen("Revised destination")}
+            screens["start"] = screen("Start", "a", "b")
+            screens["start"]["elements"][1]["text"] = "Updated button label"
+
+        fixture = {"id": "test", "reset": "http://localhost/", "coverageRevision": "fixture-v1", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        prior = BuildOne()
+        current = BuildTwo()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"visible": {"text": "Original destination"}}}))
+            before = crawl.run(prior, store, fixture, platform="browser", build="a", budget=5,
+                               traversal="dfs", journey=("original", plan))
+            crawl.run(prior, store, fixture, platform="browser", build="a", budget=5, traversal="dfs")
+            baseline_path = Path(before["graph"])
+            baseline = json.loads(baseline_path.read_text())
+            after = crawl.run(current, store, fixture, platform="browser", build="b", from_build="a",
+                              budget=1, traversal="dfs")
+            self.assertEqual(current.actions, ["a"])
+            self.assertEqual(after["coverage"]["inheritedVerified"], 1)
+            graph = json.loads(Path(after["graph"]).read_text())
+            stale, = after["staleInteractions"][graph["start"]].values()
+            self.assertEqual(stale["journeys"], [{"journey": "original", "steps": [0]}])
+            before_action_b = next(key for key in baseline["screens"][baseline["start"]] if key.startswith("b:"))
+            destination_b, = baseline["screens"][baseline["start"]][before_action_b]
+            replay = crawl.run(current, store, fixture, platform="browser", build="b", budget=1,
+                               destination=destination_b)
+            self.assertEqual(replay["replayedSteps"], 1)
+            self.assertEqual(json.loads(baseline_path.read_text()), baseline)
+        self.assertEqual(current.actions, ["a", "b"])
+
     def test_given_a_partial_crawl_when_resumed_then_it_expands_the_shallow_frontier_first(self):
         rig = Fixture()
         fixture = {"id": "test", "reset": "http://localhost/", "actions": [

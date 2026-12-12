@@ -328,6 +328,24 @@ fn given_two_devices_when_one_waits_then_other_reads_run_while_its_own_commands_
 
 const PHONE_PAGE: &str = "<!doctype html><title>app</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0\"><button id=b style=\"margin:20px;padding:10px 20px\">Go</button><input id=i placeholder=\"name\" style=\"margin:20px\"><div id=d style=\"width:100px;height:60px;background:red;margin:20px\"></div><p>hello</p><script>window.log=[];for (const t of ['click','touchstart','touchend','mousedown','mouseup']) addEventListener(t, e => log.push(t + ':' + (e.target.id||e.target.tagName)));addEventListener('keydown', e => log.push('key:' + e.key));window.strokes=[];for (const t of ['touchstart','touchmove','touchend']) addEventListener(t, e => { if (!window.slow) return; if (t === 'touchmove') { const t0 = performance.now(); while (performance.now() - t0 < 50); } strokes.push([t[5], e.touches[0] ? e.touches[0].clientX : null]); }, { passive: false });</script></body>";
 
+#[test]
+fn given_a_framed_fixture_when_its_reset_url_is_opened_again_then_the_document_resets() {
+    let page = r#"<!doctype html><a data-testid="next" href="?next=1">Next</a><script>window.fixture = 'fresh';</script>"#;
+    let s = browser_session("wf-browser-reset-", &serve_page(page));
+    s.open("reset", json!({}));
+    let reset = || s.result(&["open-link", &s.base, "--device", "reset"]);
+    reset();
+
+    s.rpc("outerEval", json!({"name": "reset", "expression": "window.fixture = 'changed'"}));
+    reset();
+    assert_eq!(s.eval_json("reset", "JSON.stringify(window.fixture)"), "fresh");
+
+    s.result(&["tap-on", "--id", "next", "--device", "reset"]);
+    assert_eq!(s.eval_json("reset", "JSON.stringify(location.search)"), "?next=1");
+    reset();
+    assert_eq!(s.eval_json("reset", "JSON.stringify(location.search)"), "");
+}
+
 const STATE: &str = "JSON.stringify({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, tp: navigator.maxTouchPoints, plat: navigator.platform, coarse: matchMedia(\"(pointer:coarse)\").matches, dark: matchMedia(\"(prefers-color-scheme: dark)\").matches })";
 
 const INSETS: &str = "JSON.stringify([\"top\", \"right\", \"bottom\", \"left\"].map((side) => { const d = document.createElement(\"div\"); d.style.cssText = `position:fixed;padding-${side}:env(safe-area-inset-${side})`; document.body.appendChild(d); return getComputedStyle(d)[`padding${side[0].toUpperCase()}${side.slice(1)}`]; }))";

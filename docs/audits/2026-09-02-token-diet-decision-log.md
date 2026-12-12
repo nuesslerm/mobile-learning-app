@@ -5460,3 +5460,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · SQLite crawl import and resume
 
 - Re-importing seven real DFS graphs with 4,101 interactions took 1.24 s on the local Mac. The import reused all seven graph rows and added the previously recorded handwriting replay failure. A two-action browser replay restored from SQLite and passed both named completion checks. Local bundle `run-70e5446c7ac3f3f4` passed readback. Keep SQLite as an option on the existing crawl command so current graph directories can be imported in place.
+
+## 2026-12-12 · Element-level crawl invalidation
+
+- In a two-build browser fixture, the edited action was dispatched once during discovery. The unchanged action reused its outcome and was dispatched once in an explicit replay. The prior named journey recorded exactly one affected step. The app frame also reset correctly to its existing URL after navigation within the frame. Both recording files in bundle `run-8fb09b080afb5633` passed readback. Use the same coverage revision only for fixtures with equivalent reset data and side effects.
