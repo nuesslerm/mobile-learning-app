@@ -33,7 +33,7 @@ pub fn gateway(p: &Parsed) -> Done {
     let listen = proxy.addr();
     let result = json!({"schema":"mimic-proxy-gateway/1","ok":true,"listen":listen,"recorder":recorder,"warnings":[],"next":NEXT});
     if let Some(ready) = p.val("ready") {
-        std::fs::write(ready, format!("{result}\n")).map_err(|e| fail(e.to_string(), NEXT))?;
+        super::proxy_verb::write_ready(ready, &format!("{result}\n")).map_err(|e| fail(e.to_string(), NEXT))?;
     }
     eprintln!("mimic proxy gateway: listening on {listen}, recorder at {recorder}");
     serve_until(&stop, None, || false, || proxy.live());

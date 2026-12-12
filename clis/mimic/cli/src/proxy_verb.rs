@@ -89,6 +89,13 @@ pub(super) fn capture_listen(p: &Parsed) -> Result<(SocketAddr, Option<IpAddr>),
     Ok((local, Some(client.into())))
 }
 
+/// Writes the ready file whole or not at all: a waiter that reads it as soon as it exists never sees it empty.
+pub(super) fn write_ready(path: &str, text: &str) -> std::io::Result<()> {
+    let tmp = format!("{path}.partial");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path)
+}
+
 /// The address of this machine a host names: `localhost` or an address of IP.
 fn host_ip(host: &str) -> Option<IpAddr> {
     let host = host.trim_start_matches('[').trim_end_matches(']');
@@ -386,7 +393,7 @@ pub fn proxy_verb(p: &Parsed) -> Done {
     recorder.lock().unwrap_or_else(|e| e.into_inner()).header(&public, bound);
     if let Some(ready) = p.val("ready") {
         let note = json!({"listen": bound.to_string(), "upstream": public, "out": out});
-        std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
+        write_ready(ready, &format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy: listening on {bound}, forwarding to {public}, writing {out}");
     serve_until(&stop, duration, || false, || proxy.live());

@@ -113,7 +113,7 @@ pub fn replay_verb(p: &Parsed) -> Done {
         if let Some(session) = &session {
             note["device_session"] = session.evidence();
         }
-        std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
+        super::proxy_verb::write_ready(ready, &format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy replay: listening on {bound}, answering from {}", set.dir.display());
     if let Some(enrollment) = &enrollment {
