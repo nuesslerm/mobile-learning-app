@@ -1251,7 +1251,7 @@ mod tests {
 
     #[test]
     fn the_files_that_shape_the_nx_graph_are_its_config_plugins_test_headers_and_manifests() {
-        for f in ["nx.json", ".nxignore", "tooling/nx/e2e-tests.js", "e2e/voice-edit.lua", "frontend/mla-tamagui/features/settings/package.json", "frontend/mla-tamagui/features/leetcode/project.json", "backend/Cargo.toml"] {
+        for f in ["nx.json", ".nxignore", "tooling/nx/lua.js", "e2e/voice-edit.lua", "frontend/mla-tamagui/features/settings/package.json", "frontend/mla-tamagui/features/leetcode/project.json", "backend/Cargo.toml"] {
             assert!(shapes_the_nx_graph(f), "{f}");
         }
         for f in ["docs/plan.md", "clis/wf/src/main.rs", "e2e/README.md", "frontend/mla-tamagui/app/_layout.tsx"] {

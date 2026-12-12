@@ -1,5 +1,5 @@
 //! `wf check --graph-parity`: the crate edges the Cargo manifests declare equal the crate edges of the Nx project graph.
-//! Two readers of the same manifests (the Rust checks and the Nx plugin `tooling/nx/cargo-crates.js`) must agree, or an affected set and a check
+//! Two readers of the same manifests (the Rust checks and the Nx plugin `tooling/nx/rust.js`) must agree, or an affected set and a check
 //! see different repositories. The Nx side is `nx graph --file`, passed in or run here.
 
 use serde_json::{json, Value};

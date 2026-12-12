@@ -299,7 +299,7 @@ exports.createNodes = [
       const reason = `${where} names "${name}", which is no crate of the repository's cargo workspaces (their \`members\`)`;
       // `run-many` shows a plugin's error only under --verbose, so the reason goes out first (`wf test run` runs plugins in process:
       // an isolated worker's stderr can be lost when Nx exits)
-      process.stderr.write(`tooling/nx/cargo-crates.js: ${reason}\n`);
+      process.stderr.write(`tooling/nx/rust.js: ${reason}\n`);
       throw new Error(reason);
     };
     // the crates given and every crate they reach through path dependencies

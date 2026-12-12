@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { output, parseDuration, retry, status, waitUntil } from '../../index';
+import { parseDuration, retry, waitUntil } from '../../index';
+import { output, status } from '../process';
 
 type Case = {
   name: string;

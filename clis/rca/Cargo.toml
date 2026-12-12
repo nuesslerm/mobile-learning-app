@@ -46,7 +46,7 @@ tempfile = "3"
 exec-testkit = { version = "0.1", registry = "mla" }
 libc = "0.2"
 
-# The live-model e2e suite is one Nx task per group (`cargo-e2e-<group>`, tooling/nx/cargo-crates.js), each keyed by its own test file,
+# The live-model e2e suite is one Nx task per group (`cargo-e2e-<group>`, tooling/nx/rust.js), each keyed by its own test file,
 # the files below and the crates it builds on: a change to the batch, runbook, pricing or worker code reruns none of them.
 [package.metadata.e2e]
 groups = ["ask", "compare", "compare_features", "compare_capabilities"]

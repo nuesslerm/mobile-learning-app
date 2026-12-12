@@ -1,7 +1,7 @@
 //! The Rust cores' purity (docs/solutions/architecture/hexagonal-architecture-by-package-type.md, "The dependency rule"): a `core` crate
 //! does no I/O, so it names no I/O crate and its tokio is built without `fs`, `net`, `process`, `signal` or `io-util`. The workspace's own
 //! tokio entry carries none of them either, or every core would inherit them: a crate's `features` only add to it. Read from the
-//! manifests, the way `tooling/nx/cargo-crates.js` does, because the budget check runs on every commit with no toolchain.
+//! manifests, the way `tooling/nx/rust.js` does, because the budget check runs on every commit with no toolchain.
 use std::collections::BTreeSet;
 use std::path::Path;
 use toml::Value;
