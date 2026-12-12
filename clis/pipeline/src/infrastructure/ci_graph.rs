@@ -8,7 +8,7 @@ use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use yaml_rust2::{Yaml, YamlLoader};
 
-const SPEC: Spec = Spec { values: &["format", "dir"], flags: &["keep-inactive", "diff"], positional: Positional::Any, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["format", "dir", "share", "costs", "cap"], flags: &["keep-inactive", "diff", "merge", "simulate"], positional: Positional::Any, ..Spec::NONE };
 const LOCAL: &str = "./.github/workflows/";
 const MAX_DEPTH: usize = 6;
 
@@ -397,6 +397,7 @@ fn graph_of(dir: &Path, file: &str, keep_inactive: bool) -> Result<Value, String
         .map(|mut n| {
             let id = n["id"].as_str().unwrap_or_default().to_string();
             n["level"] = json!(level.get(&id).copied().unwrap_or(0));
+            n["entry"] = json!(file);
             n["active"] = json!(match graph.state.get(&id) {
                 Some(Tri::No) => "no",
                 Some(Tri::Unknown) => "unknown",
@@ -534,6 +535,136 @@ pub(crate) fn compare(before: &[Value], after: &[Value]) -> Value {
     json!({"ok": true, "before": b, "after": a, "delta": delta(&b, &a), "workflows": rows})
 }
 
+const COSTS: &str = include_str!("../../data/ci-graph-costs.json");
+const RUNNER_CAP: usize = 20;
+
+fn workflow_key(file: &str) -> String {
+    file.trim_start_matches("ci-hosted-").trim_end_matches(".yml").replace('-', "_")
+}
+
+fn last_segment(id: &str) -> &str {
+    id.rsplit(" / ").next().unwrap_or(id)
+}
+
+/// The graphs as one: the workflows side by side (their jobs prefixed `<workflow>: `), and every job named in `share` (`wf-build`, `plan`, `report`) kept once, joined to the dependencies and dependents of each workflow's copy.
+pub(crate) fn merge(graphs: &[Value], share: &[String]) -> Value {
+    let mut nodes: BTreeMap<String, Value> = BTreeMap::new();
+    let mut edges: BTreeSet<(String, String)> = BTreeSet::new();
+    for g in graphs {
+        let file = g["workflow"].as_str().unwrap_or_default();
+        let name_of = |id: &str| if share.iter().any(|s| s == last_segment(id)) { id.to_string() } else { format!("{}: {id}", workflow_key(file)) };
+        for n in g["nodes"].as_array().into_iter().flatten() {
+            let id = name_of(n["id"].as_str().unwrap_or_default());
+            let mut node = n.clone();
+            node["orig"] = n["id"].clone();
+            node["id"] = json!(id);
+            let mut files: Vec<Value> = nodes.get(&id).and_then(|old| old["workflows"].as_array().cloned()).unwrap_or_default();
+            files.push(n["entry"].clone());
+            node["workflows"] = json!(files);
+            nodes.insert(id, node);
+        }
+        for e in g["edges"].as_array().into_iter().flatten() {
+            edges.insert((name_of(e[0].as_str().unwrap_or_default()), name_of(e[1].as_str().unwrap_or_default())));
+        }
+    }
+    let mut graph = Graph { nodes: nodes.into_values().collect(), state: BTreeMap::new(), edges };
+    let level = levels(&graph);
+    for n in &mut graph.nodes {
+        n["level"] = json!(level.get(n["id"].as_str().unwrap_or_default()).copied().unwrap_or(0));
+    }
+    let summary = metrics(&graph);
+    json!({"workflow": if share.is_empty() { "all six, side by side" } else { "all six, sharing jobs" }, "nodes": graph.nodes, "edges": graph.edges.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(), "metrics": summary})
+}
+
+/// The cost of a node: the median seconds and shard count the table holds for the job of its workflow (the dearest of them for a shared job).
+fn cost_of(table: &Value, node: &Value) -> Option<(f64, usize)> {
+    let id = node["orig"].as_str().or_else(|| node["id"].as_str()).unwrap_or_default();
+    let name = node["name"].as_str().unwrap_or_default();
+    let tail: Vec<&str> = id.rsplit(" / ").take(2).collect();
+    let joined = if tail.len() == 2 { format!("{} / {}", tail[1], tail[0]) } else { id.to_string() };
+    let mut keys = vec![name.to_string(), last_segment(id).to_string(), joined, id.trim_start_matches("run / ").to_string()];
+    keys.retain(|k| !k.contains("${{"));
+    let first = id.trim_start_matches("run / ").split(" / ").next().unwrap_or_default().to_string();
+    let mut best: Option<(f64, usize)> = None;
+    let files: Vec<&str> = match node["workflows"].as_array() {
+        Some(list) => list.iter().filter_map(Value::as_str).collect(),
+        None => node["entry"].as_str().into_iter().collect(),
+    };
+    for file in files {
+        let jobs = &table["workflows"][workflow_key(file)];
+        let hit = keys.iter().find_map(|k| jobs[k.as_str()].as_object()).or_else(|| jobs.as_object().and_then(|all| all.iter().find(|(k, _)| k.starts_with(&format!("{first} / "))).and_then(|(_, v)| v.as_object())));
+        if let Some(hit) = hit {
+            let seconds = hit["p50_s"].as_f64().unwrap_or(0.0);
+            let shards = hit["shards"].as_u64().unwrap_or(1).max(1) as usize;
+            if best.map_or(true, |(s, _)| seconds > s) {
+                best = Some((seconds, shards));
+            }
+        }
+    }
+    best
+}
+
+/// What the graph costs and how long it takes: a list schedule of the jobs under the runner cap, longest remaining chain first.
+pub(crate) fn simulate(graph: &Value, table: &Value, cap: usize) -> Value {
+    let nodes = graph["nodes"].as_array().cloned().unwrap_or_default();
+    let default = table["default_s"].as_f64().unwrap_or(60.0);
+    let mut uncosted: Vec<String> = Vec::new();
+    let mut cost: BTreeMap<String, (f64, usize)> = BTreeMap::new();
+    for n in &nodes {
+        let id = n["id"].as_str().unwrap_or_default().to_string();
+        let (seconds, shards) = cost_of(table, n).unwrap_or_else(|| {
+            uncosted.push(id.clone());
+            (default, 1)
+        });
+        cost.insert(id, (seconds, shards.min(cap).max(1)));
+    }
+    let mut deps: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut after: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for e in graph["edges"].as_array().into_iter().flatten() {
+        let (a, b) = (e[0].as_str().unwrap_or_default().to_string(), e[1].as_str().unwrap_or_default().to_string());
+        deps.entry(b.clone()).or_default().push(a.clone());
+        after.entry(a).or_default().push(b);
+    }
+    let mut tail: BTreeMap<String, f64> = BTreeMap::new();
+    fn remaining(id: &str, cost: &BTreeMap<String, (f64, usize)>, after: &BTreeMap<String, Vec<String>>, memo: &mut BTreeMap<String, f64>) -> f64 {
+        if let Some(v) = memo.get(id) {
+            return *v;
+        }
+        let next = after.get(id).into_iter().flatten().map(|n| remaining(n, cost, after, memo)).fold(0.0, f64::max);
+        let total = cost.get(id).map_or(0.0, |c| c.0) + next;
+        memo.insert(id.to_string(), total);
+        total
+    }
+    for id in cost.keys() {
+        remaining(id, &cost, &after, &mut tail);
+    }
+    let critical = tail.values().copied().fold(0.0, f64::max);
+    let mut finished: BTreeMap<String, f64> = BTreeMap::new();
+    let mut running: Vec<(f64, String, usize)> = Vec::new();
+    let mut waiting: BTreeSet<String> = cost.keys().cloned().collect();
+    let (mut now, mut busy, mut peak, mut runner_s) = (0.0_f64, 0usize, 0usize, 0.0_f64);
+    while !waiting.is_empty() || !running.is_empty() {
+        let mut ready: Vec<String> = waiting.iter().filter(|id| deps.get(*id).map_or(true, |d| d.iter().all(|x| finished.contains_key(x)))).cloned().collect();
+        ready.sort_by(|a, b| tail[b].partial_cmp(&tail[a]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(b)));
+        for id in ready {
+            let (seconds, shards) = cost[&id];
+            if busy + shards <= cap || busy == 0 {
+                waiting.remove(&id);
+                busy += shards;
+                peak = peak.max(busy);
+                runner_s += seconds * shards as f64;
+                running.push((now + seconds, id, shards));
+            }
+        }
+        running.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        let Some((end, id, shards)) = running.pop() else { break };
+        now = end;
+        busy -= shards;
+        finished.insert(id, end);
+    }
+    json!({"makespan_s": now.round(), "critical_path_s": critical.round(), "runner_s": runner_s.round(), "peak_concurrency": peak, "cap": cap, "uncosted": uncosted})
+}
+
 fn default_workflows(dir: &Path) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -570,7 +701,7 @@ fn graph(rest: &[String]) -> Option<i32> {
         println!("{}", json!({"ok": false, "error": "--format is json, mermaid or html", "next": "wf ci graph --format html"}));
         return Some(0);
     }
-    let mut graphs = Vec::new();
+    let mut graphs: Vec<Value> = Vec::new();
     for file in &files {
         match graph_of(&dir, file, parsed.flag("keep-inactive")) {
             Ok(g) => graphs.push(g),
@@ -578,6 +709,21 @@ fn graph(rest: &[String]) -> Option<i32> {
                 println!("{}", json!({"ok": false, "error": why, "next": "wf ci graph --dir .github/workflows <file>.yml"}));
                 return Some(1);
             }
+        }
+    }
+    if parsed.flag("merge") {
+        let share: Vec<String> = parsed.val("share").map(|v| v.split(',').map(str::to_string).collect()).unwrap_or_default();
+        graphs = vec![merge(&graphs, &share)];
+    }
+    if parsed.flag("simulate") {
+        let table: Value = match parsed.val("costs") {
+            Some(path) => std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null),
+            None => serde_json::from_str(COSTS).unwrap_or(Value::Null),
+        };
+        let cap = parsed.val("cap").and_then(|c| c.parse().ok()).unwrap_or(RUNNER_CAP);
+        for g in &mut graphs {
+            let result = simulate(g, &table, cap);
+            g["metrics"]["simulation"] = result;
         }
     }
     if format == "html" {

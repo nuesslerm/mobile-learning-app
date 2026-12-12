@@ -120,3 +120,44 @@ fn the_html_page_draws_every_job_of_the_workflow() {
     assert!(r.stdout.contains("<svg") && r.stdout.contains("run / core-tests") && r.stdout.contains("matrix"), "{}", r.stdout);
     assert_eq!(r.stdout.matches("<rect").count(), 5);
 }
+
+#[test]
+fn two_workflows_merge_side_by_side_and_a_shared_job_is_kept_once() {
+    // Given two hosted workflows that call the same pipeline
+    let root = workflows();
+    let dir = root.path().join(".github/workflows");
+    std::fs::copy(dir.join("ci-hosted-core.yml"), dir.join("ci-hosted-other.yml")).unwrap();
+    let jobs = |extra: &[&str]| {
+        let mut argv = vec!["ci", "graph", "--dir", dir.to_str().unwrap(), "ci-hosted-core.yml", "ci-hosted-other.yml", "--merge"];
+        argv.extend_from_slice(extra);
+        let r = run_wf(&argv, &RunOpts::default().clean_env());
+        serde_json::from_str::<serde_json::Value>(r.stdout.lines().last().unwrap()).unwrap()["graphs"][0]["metrics"]["jobs"].as_u64()
+    };
+
+    // When they are merged without and with the plan job shared
+    let (apart, shared) = (jobs(&[]), jobs(&["--share", "plan"]));
+
+    // Then side by side holds both copies and sharing keeps one plan
+    assert_eq!((apart, shared), (Some(10), Some(9)));
+}
+
+#[test]
+fn the_simulation_runs_a_chain_by_the_table_and_a_matrix_job_takes_its_shards_of_runner_time() {
+    // Given the pruned graph and a cost table: a chain of five jobs, the tests in 2 shards
+    let root = workflows();
+    let dir = root.path().join(".github/workflows");
+    let table = root.path().join("costs.json");
+    std::fs::write(
+        &table,
+        r#"{"default_s":0,"workflows":{"core":{"trigger":{"p50_s":1,"shards":1},"plan":{"p50_s":10,"shards":1},"core-tests":{"p50_s":100,"shards":2},"report":{"p50_s":5,"shards":1},"dashboard":{"p50_s":4,"shards":1}}}}"#,
+    )
+    .unwrap();
+
+    // When it is simulated
+    let r = run_wf(&["ci", "graph", "--dir", dir.to_str().unwrap(), "ci-hosted-core.yml", "--simulate", "--costs", table.to_str().unwrap()], &RunOpts::default().clean_env());
+    let s = serde_json::from_str::<serde_json::Value>(r.stdout.lines().last().unwrap()).unwrap()["graphs"][0]["metrics"]["simulation"].clone();
+
+    // Then the run takes the sum of the chain, and the runner time counts both shards
+    assert_eq!((s["makespan_s"].as_f64(), s["critical_path_s"].as_f64(), s["runner_s"].as_f64()), (Some(120.0), Some(120.0), Some(220.0)));
+    assert_eq!(s["uncosted"].as_array().unwrap().len(), 0);
+}
