@@ -82,7 +82,7 @@ echo '{SERIAL} down'\n"
 pub fn run_local(verb: &str, script: &str) -> Result<(), String> {
     let path = std::env::temp_dir().join(format!("wf-android-emulator-{verb}-{}.sh", std::process::id()));
     std::fs::write(&path, script).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
-    let status = Command::new("bash").arg(&path).stdout(Stdio::inherit()).status();
+    let status = waits::status(Command::new("bash").arg(&path).stdout(Stdio::inherit()), std::time::Duration::from_secs(120));
     let _ = std::fs::remove_file(&path);
     match status {
         Ok(s) if s.success() => Ok(()),
@@ -93,7 +93,7 @@ pub fn run_local(verb: &str, script: &str) -> Result<(), String> {
 
 /// `list-devices` for this provider, in the neutral shape the CI health step reads: booted, the activity service, the provider.
 pub fn device() -> Result<Option<Value>, String> {
-    let adb = |args: &[&str]| Command::new("adb").args(["-s", SERIAL]).args(args).stdin(Stdio::null()).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+    let adb = |args: &[&str]| waits::output(Command::new("adb").args(["-s", SERIAL]).args(args).stdin(Stdio::null()), std::time::Duration::from_secs(600)).map(|o| String::from_utf8_lossy(&o.stdout).to_string());
     let state = adb(&["get-state"]).map_err(|e| format!("cannot run adb: {e}"))?;
     if state.trim() != "device" {
         return Ok(None);

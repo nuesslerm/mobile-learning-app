@@ -16,7 +16,7 @@ pub fn make_repo(path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(path).map_err(|e| format!("{}: {e}", path.display()))?;
     std::fs::write(path.join("README.md"), "# mimic\n").map_err(|e| format!("{}: {e}", path.display()))?;
     let git = |args: &[&str]| -> Result<(), String> {
-        let status = Command::new("git")
+        let status = waits::status(Command::new("git")
             .args(["-c", "commit.gpgsign=false", "-C"])
             .arg(path)
             .args(args)
@@ -25,8 +25,7 @@ pub fn make_repo(path: &Path) -> Result<(), String> {
             .env("HOME", path)
             .envs(GIT_ENV)
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
+            .stderr(Stdio::null()), std::time::Duration::from_secs(300))
             .map_err(|e| format!("git: {e}"))?;
         status.success().then_some(()).ok_or_else(|| format!("git {} failed", args.join(" ")))
     };
@@ -41,7 +40,7 @@ mod tests {
     use std::process::Command;
 
     fn head(path: &std::path::Path) -> String {
-        String::from_utf8(Command::new("git").arg("-C").arg(path).args(["rev-parse", "HEAD"]).output().unwrap().stdout).unwrap().trim().to_string()
+        String::from_utf8(waits::output(Command::new("git").arg("-C").arg(path).args(["rev-parse", "HEAD"]), std::time::Duration::from_secs(300)).unwrap().stdout).unwrap().trim().to_string()
     }
 
     #[test]

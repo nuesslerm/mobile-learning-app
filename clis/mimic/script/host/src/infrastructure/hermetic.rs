@@ -139,14 +139,13 @@ fn init_workspace_repo(workspace: &Path, home: &Path) -> Result<(), String> {
     std::fs::create_dir_all(workspace).map_err(|e| format!("{}: {e}", workspace.display()))?;
     std::fs::write(workspace.join("README.md"), "mimic workspace\n").map_err(|e| e.to_string())?;
     for args in [&["init", "-q", "-b", "main"][..], &["add", "README.md"], &["commit", "-q", "-m", "workspace"]] {
-        let out = std::process::Command::new("git")
+        let out = waits::output(std::process::Command::new("git")
             .args(["-c", "user.name=mimic", "-c", "user.email=mimic@example.invalid", "-c", "commit.gpgsign=false"])
             .args(args)
             .current_dir(workspace)
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
-            .env("HOME", home)
-            .output()
+            .env("HOME", home), std::time::Duration::from_secs(300))
             .map_err(|e| format!("git {}: {e}", args[0]))?;
         if !out.status.success() {
             return Err(format!("git {} in {}: {}", args[0], workspace.display(), String::from_utf8_lossy(&out.stderr).trim()));

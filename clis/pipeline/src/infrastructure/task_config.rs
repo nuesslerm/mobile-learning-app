@@ -12,14 +12,13 @@ fn read(path: &Path) -> Result<Value, String> {
 
 fn graph(root: &Path) -> Result<Value, String> {
     let file = tempfile::Builder::new().suffix(".json").tempfile().map_err(|e| e.to_string())?;
-    let output = Command::new(crate::infrastructure::nx::bin(root)?)
+    let output = waits::output(Command::new(crate::infrastructure::nx::bin(root)?)
         .args(["graph", "--file"])
         .arg(file.path())
         .current_dir(root)
         .env("NX_DAEMON", "false")
         .env("NX_NO_CLOUD", "true")
-        .env("NX_ISOLATE_PLUGINS", "false")
-        .output()
+        .env("NX_ISOLATE_PLUGINS", "false"), std::time::Duration::from_secs(600))
         .map_err(|e| format!("cannot read Nx project graph: {e}"))?;
     if !output.status.success() {
         return Err(format!("Nx project graph failed: {}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)));

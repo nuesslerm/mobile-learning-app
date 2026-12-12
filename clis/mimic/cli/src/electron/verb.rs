@@ -68,9 +68,8 @@ fn setup_transparent(args: &[String]) -> Option<i32> {
     if noninteractive {
         sudo.arg("-n");
     }
-    let status = sudo
-        .args(["/usr/bin/python3", "-I", "-c", PF_LEASE_SOURCE, "--install", PF_LEASE_SOURCE])
-        .status();
+    let status = waits::status(sudo
+        .args(["/usr/bin/python3", "-I", "-c", PF_LEASE_SOURCE, "--install", PF_LEASE_SOURCE]), std::time::Duration::from_secs(1800));
     match status {
         Ok(status) if status.success() => Some(0),
         Ok(status) => finish(schema, Err(fail(format!("loopback helper setup failed ({status})"), "check sudo and the installer diagnostics"))),

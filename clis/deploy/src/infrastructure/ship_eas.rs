@@ -46,7 +46,7 @@ fn read_json(path: &Path) -> serde_json::Value {
 
 /// Update pointers hold metadata only. Source maps go to a separate sealed archive when configured.
 fn summarize(dist: &Path, branch: &str, route: &str, platform: Option<&str>, store: Option<&Path>, pointer: bool, memory: serde_json::Value) -> serde_json::Value {
-    let commit = std::process::Command::new("git").args(["rev-parse", "HEAD"]).current_dir(dist).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let commit = waits::output(std::process::Command::new("git").args(["rev-parse", "HEAD"]).current_dir(dist), std::time::Duration::from_secs(300)).ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let updates = read_json(&dist.join("eas-update.json"));
     let group = updates.as_array().and_then(|a| a.iter().find_map(|u| u["group"].as_str())).map(str::to_string);
     let mut platforms: Vec<String> = Vec::new();
@@ -154,7 +154,7 @@ fn collect_maps(root: &Path, dir: &Path, out: &mut Vec<String>) {
 }
 
 fn last_commit_subject(root: &Path) -> String {
-    let out = std::process::Command::new("git").args(["log", "-1", "--format=%s"]).current_dir(root).stdin(std::process::Stdio::null()).output().ok();
+    let out = waits::output(std::process::Command::new("git").args(["log", "-1", "--format=%s"]).current_dir(root).stdin(std::process::Stdio::null()), std::time::Duration::from_secs(300)).ok();
     out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "wf ship eas".to_string())
 }
 

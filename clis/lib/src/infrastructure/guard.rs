@@ -17,7 +17,7 @@ pub struct GitGuard {
 }
 
 fn out(root: &Path, program: &str, args: &[&str]) -> Result<(bool, String), Failure> {
-    let result = Command::new(program).args(args).current_dir(root).stdin(Stdio::null()).output().map_err(|e| Failure::new(format!("{program} {}: {e}", args.join(" "))))?;
+    let result = waits::output(Command::new(program).args(args).current_dir(root).stdin(Stdio::null()), std::time::Duration::from_secs(600)).map_err(|e| Failure::new(format!("{program} {}: {e}", args.join(" "))))?;
     Ok((result.status.success(), String::from_utf8_lossy(&result.stdout).into_owned()))
 }
 

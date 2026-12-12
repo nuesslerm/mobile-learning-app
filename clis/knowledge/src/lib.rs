@@ -328,7 +328,7 @@ fn go(args: &[String]) -> Res<i32> {
     if sub == "rank" && files.is_empty() {
         return Err(Fallback);
     }
-    let top = Command::new("git").args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|_| Fallback)?;
+    let top = waits::output(Command::new("git").args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(300)).map_err(|_| Fallback)?;
     if !top.status.success() {
         return Err(Fallback);
     }

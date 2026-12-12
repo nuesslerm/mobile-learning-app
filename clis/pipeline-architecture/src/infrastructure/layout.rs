@@ -548,7 +548,7 @@ fn known_keys(doc: &Json) -> Vec<(String, String)> {
 
 /// The known file as committed at HEAD; `None` outside a git checkout or before the file was first committed.
 fn committed_known(root: &Path) -> Option<Json> {
-    let out = std::process::Command::new("git").args(["show", &format!("HEAD:{KNOWN}")]).current_dir(root).output().ok().filter(|o| o.status.success())?;
+    let out = waits::output(std::process::Command::new("git").args(["show", &format!("HEAD:{KNOWN}")]).current_dir(root), std::time::Duration::from_secs(300)).ok().filter(|o| o.status.success())?;
     serde_json::from_slice(&out.stdout).ok()
 }
 

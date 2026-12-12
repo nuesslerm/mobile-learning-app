@@ -257,7 +257,7 @@ fn failed(code: i32) -> Option<i32> {
 }
 
 fn git_commit() -> Res<String> {
-    let out = std::process::Command::new("git").args(["rev-parse", "HEAD"]).current_dir(repo_root()).output().map_err(|e| e.to_string())?;
+    let out = waits::output(std::process::Command::new("git").args(["rev-parse", "HEAD"]).current_dir(repo_root()), std::time::Duration::from_secs(300)).map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }

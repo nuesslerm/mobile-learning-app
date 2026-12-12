@@ -20,8 +20,8 @@ pub fn run(args: &[String]) -> Option<i32> {
     match args.split_first() {
         Some((kind, more)) if kind == "drivers" => {
             let script = wf_kit::root::repo_root().join("clis/wf-bench/src/drivers/benchmark.py");
-            let status = std::env::current_exe().and_then(|wf| std::process::Command::new("python3")
-                .arg(script).arg("--wf").arg(wf).args(more).status());
+            let status = std::env::current_exe().and_then(|wf| waits::status(std::process::Command::new("python3")
+                .arg(script).arg("--wf").arg(wf).args(more), std::time::Duration::from_secs(1800)));
             Some(status.map_or_else(|error| { println!("{}", serde_json::json!({"ok":false,"error":error.to_string()})); 1 }, |s| s.code().unwrap_or(1)))
         }
         Some((kind, more)) if kind == "reports" => reports::run(more),

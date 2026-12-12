@@ -23,7 +23,7 @@ fn stages(root: &Path) -> Result<Vec<&'static str>, String> {
     if std::env::var("WF_PUSH_CLI_E2E").is_ok_and(|v| v == "0") {
         return Ok(stages);
     }
-    let key = me(root, &["secret", "get", "OPENCODE_GO_API_KEY", "--backend", "bitwarden"]).stderr(Stdio::null()).output().is_ok_and(|o| o.status.success() && !o.stdout.is_empty());
+    let key = waits::output(me(root, &["secret", "get", "OPENCODE_GO_API_KEY", "--backend", "bitwarden"]).stderr(Stdio::null()), std::time::Duration::from_secs(600)).is_ok_and(|o| o.status.success() && !o.stdout.is_empty());
     if !key {
         return Err(format!("pushed: the vault has no OPENCODE_GO_API_KEY for this machine, so {CLI_E2E} cannot run here and CI would spend its 40 minutes on it. Fix the vault, or set WF_PUSH_CLI_E2E=0 to push without it."));
     }
@@ -50,7 +50,7 @@ pub fn dev_push_sha(lines: &str) -> Option<&str> {
 
 /// Whether `rev` holds every commit of `origin/main`; a checkout with no `origin/main` has nothing to be behind.
 pub fn contains_main(root: &Path, rev: &str) -> bool {
-    let git = |args: &[&str]| Command::new("git").args(args).current_dir(root).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    let git = |args: &[&str]| waits::status(Command::new("git").args(args).current_dir(root).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(300)).is_ok_and(|s| s.success());
     !git(&["rev-parse", "--verify", "-q", "refs/remotes/origin/main"]) || git(&["merge-base", "--is-ancestor", "origin/main", rev])
 }
 
@@ -83,14 +83,14 @@ pub fn drop_stale_graph(root: &Path) {
 
 /// The first line `cmd` prints on stdout when it succeeds; its text never goes anywhere but the caller.
 fn capture(cmd: &mut Command) -> Option<String> {
-    let out = cmd.stderr(Stdio::null()).output().ok()?;
+    let out = waits::output(cmd.stderr(Stdio::null()), std::time::Duration::from_secs(600)).ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|t| !t.is_empty())
 }
 
 /// The environment CI's browser job gives the export: the backends' tailnet addresses, the gateway token as the backend token, and the
 /// app's BetterStack pair when the vault holds both. `Err` names what is missing, so the push stops with the next step.
 fn browser_env(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let step = |args: &[&str], what: &str, next: &str| me(root, args).status().ok().filter(|s| s.success()).map(|_| ()).ok_or_else(|| format!("{what} failed; {next}"));
+    let step = |args: &[&str], what: &str, next: &str| waits::status(&mut me(root, args), std::time::Duration::from_secs(1800)).ok().filter(|s| s.success()).map(|_| ()).ok_or_else(|| format!("{what} failed; {next}"));
     step(&["vm", "net", "up"], "joining the tailnet", "run `wf vm net up` and read its error")?;
     // The sandbox reaches the tailnet in userspace (a SOCKS5 listener, no DNS), where the probe and the name lookup see nothing: the
     // browser harness tunnels by name, so the bare names work there, and a service that is down fails its tests with a clear error.
@@ -263,7 +263,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     drop_stale_graph(&root);
 
-    let planned = me(&root, &["ci", "plan", "tests", "--changed", "--base", &base, "--json"]).stderr(Stdio::inherit()).output();
+    let planned = waits::output(me(&root, &["ci", "plan", "tests", "--changed", "--base", &base, "--json"]).stderr(Stdio::inherit()), std::time::Duration::from_secs(600));
     let plan = match planned {
         Ok(o) if o.status.success() => o.stdout,
         Ok(o) => {
@@ -302,7 +302,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         if *stage == BROWSER && browser_would_run(&root, &plan_arg, to_dev, &local_cache) {
             // a test that runs needs the export CI's browser job builds; an all-replay stage needs nothing
-            match browser_env(&root).and_then(|env| me(&root, &["test", "prepare", "--web"]).envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str()))).stdout(Stdio::null()).status().map_err(|e| e.to_string()).and_then(|s| if s.success() { Ok(()) } else { Err("`wf test prepare --web` failed".to_string()) }).map(|()| env)) {
+            match browser_env(&root).and_then(|env| waits::status(me(&root, &["test", "prepare", "--web"]).envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str()))).stdout(Stdio::null()), std::time::Duration::from_secs(1800)).map_err(|e| e.to_string()).and_then(|s| if s.success() { Ok(()) } else { Err("`wf test prepare --web` failed".to_string()) }).map(|()| env)) {
                 Ok(env) => {
                     // the sandbox reaches the tailnet only through tailscaled's SOCKS5 listener, so the browser must use it
                     cmd.envs(env).env("WF_BROWSER_TAILNET", "1");

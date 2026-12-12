@@ -22,11 +22,10 @@ impl AzureCli {
     fn az(&self, args: &[&str]) -> Result<String, StoreError> {
         let _span = tracing::info_span!("external.az").entered();
         let verb = args.iter().take(3).copied().collect::<Vec<_>>().join(" ");
-        let out = Command::new("az")
+        let out = waits::output(Command::new("az")
             .args(args)
             .args(["--account-name", &self.account, "--auth-mode", "login", "--only-show-errors", "-o", "json"])
-            .stdin(Stdio::null())
-            .output()
+            .stdin(Stdio::null()), std::time::Duration::from_secs(600))
             .map_err(|error| StoreError::Unreachable(format!("az {verb}: {error} (the admin verbs need the az CLI and `az login`)")))?;
         if out.status.success() {
             return Ok(String::from_utf8_lossy(&out.stdout).into_owned());

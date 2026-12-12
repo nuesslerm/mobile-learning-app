@@ -211,7 +211,7 @@ struct ReplayFeature {
 /// Every crate of the repo's cargo workspaces, with its path dependencies, read from the manifests: the plan job has no
 /// Rust toolchain (18 Oct: `cargo metadata` failed there and every crate's flow test went unplanned).
 fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
-    let listed = std::process::Command::new("git").args(["ls-files", "*Cargo.toml"]).current_dir(root).output().map_err(|e| format!("git ls-files: {e}"))?;
+    let listed = waits::output(std::process::Command::new("git").args(["ls-files", "*Cargo.toml"]).current_dir(root), std::time::Duration::from_secs(300)).map_err(|e| format!("git ls-files: {e}"))?;
     let read = |file: &str| -> Result<toml::Table, String> {
         let text = std::fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"))?;
         text.parse::<toml::Table>().map_err(|e| format!("{file}: {e}"))
@@ -852,7 +852,7 @@ fn fnv(text: &str) -> u64 {
 
 /// The git object id of `path` (a directory or a file) at `sha`; empty when git does not know it.
 fn object_id(repo: &Path, sha: &str, path: &str) -> String {
-    let out = std::process::Command::new("git").args(["rev-parse", "--verify", "-q", &format!("{sha}:{path}")]).current_dir(repo).output();
+    let out = waits::output(std::process::Command::new("git").args(["rev-parse", "--verify", "-q", &format!("{sha}:{path}")]).current_dir(repo), std::time::Duration::from_secs(300));
     out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
 }
 

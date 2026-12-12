@@ -76,7 +76,7 @@ impl Runner {
         if self.dry_run {
             return Ok(String::new());
         }
-        let out = Command::new(program).args(args).output().map_err(|e| format!("{program}: {e}"))?;
+        let out = waits::output(Command::new(program).args(args), std::time::Duration::from_secs(600)).map_err(|e| format!("{program}: {e}"))?;
         if !out.status.success() {
             return Err(format!("{program} {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
         }
@@ -96,11 +96,11 @@ impl Runner {
 }
 
 pub fn user_exists(name: &str) -> bool {
-    Command::new("dscl").args([".", "-read", &format!("/Users/{name}")]).output().map(|o| o.status.success()).unwrap_or(false)
+    waits::output(Command::new("dscl").args([".", "-read", &format!("/Users/{name}")]), std::time::Duration::from_secs(600)).map(|o| o.status.success()).unwrap_or(false)
 }
 
 fn taken_uids() -> Vec<u32> {
-    let out = Command::new("dscl").args([".", "-list", "/Users", "UniqueID"]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let out = waits::output(Command::new("dscl").args([".", "-list", "/Users", "UniqueID"]), std::time::Duration::from_secs(600)).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     out.lines().filter_map(|l| l.split_whitespace().last()?.parse().ok()).collect()
 }
 

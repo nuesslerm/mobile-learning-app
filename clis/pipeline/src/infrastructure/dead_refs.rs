@@ -38,7 +38,7 @@ fn generated(file: &str) -> bool {
 }
 
 fn tracked(root: &Path) -> Vec<String> {
-    let out = Command::new("git").args(["ls-files", "-z"]).current_dir(root).stdin(Stdio::null()).output();
+    let out = waits::output(Command::new("git").args(["ls-files", "-z"]).current_dir(root).stdin(Stdio::null()), std::time::Duration::from_secs(300));
     out.map(|o| String::from_utf8_lossy(&o.stdout).split('\0').filter(|f| !f.is_empty()).map(str::to_string).collect()).unwrap_or_default()
 }
 

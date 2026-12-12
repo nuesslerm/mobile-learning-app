@@ -22,7 +22,7 @@ test = false
 
 [dependencies]
 tracing = "0.1"
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 serve-lifecycle = { path = "../serve-lifecycle" }
 secrets = { path = "../secrets" }

@@ -6,12 +6,11 @@ mod infrastructure;
 /// The files Git knows under `root` (tracked, or new and not ignored) that match `pathspecs`, as absolute paths; None when `root` is not a Git work tree.
 /// Walking the disk instead also visits every ignored scratch tree (screenshots, agent worktrees), which dominates the pre-commit budget scan.
 pub fn git_files(root: &std::path::Path, pathspecs: &[&str]) -> Option<Vec<std::path::PathBuf>> {
-    let out = std::process::Command::new("git")
+    let out = ::waits::output(std::process::Command::new("git")
         .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"])
         .args(pathspecs)
         .current_dir(root)
-        .stdin(std::process::Stdio::null())
-        .output()
+        .stdin(std::process::Stdio::null()), std::time::Duration::from_secs(300))
         .ok()?;
     if !out.status.success() {
         return None;
@@ -36,7 +35,7 @@ mod tests {
         // Given a repository with a tracked manifest, a new manifest and an ignored scratch tree holding one
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(root).status().unwrap().success());
+        let git = |args: &[&str]| assert!(::waits::status(Command::new("git").args(args).current_dir(root), std::time::Duration::from_secs(300)).unwrap().success());
         git(&["init", "-q"]);
         for (path, text) in [(".gitignore", "scratch/\n"), ("a/package.json", "{}"), ("scratch/b/package.json", "{}")] {
             std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();

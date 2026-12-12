@@ -9,6 +9,9 @@ description = "A launcher that builds the thin binary of a `wf` verb on first us
 name = "wf-lazy"
 path = "src/main.rs"
 
+[dependencies]
+waits = { version = "0.3", registry = "mla" }
+
 [dev-dependencies]
 tempfile = "3"
 

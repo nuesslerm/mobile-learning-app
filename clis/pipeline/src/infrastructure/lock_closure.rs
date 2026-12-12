@@ -12,7 +12,7 @@ fn at(dir: Option<&Path>, rev: &str, path: &str) -> Result<Option<String>, Strin
     if let Some(dir) = dir {
         git.current_dir(dir);
     }
-    let out = git.output().map_err(|e| format!("cannot run git: {e}"))?;
+    let out = waits::output(&mut git, std::time::Duration::from_secs(600)).map_err(|e| format!("cannot run git: {e}"))?;
     Ok(out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned()))
 }
 
