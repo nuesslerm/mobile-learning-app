@@ -6,6 +6,7 @@ pub mod hook_launcher;
 pub mod known;
 pub mod layout;
 pub mod library_paths;
+pub mod manifests;
 pub mod library_versions;
 pub mod ts_packages;
 pub mod unbounded;

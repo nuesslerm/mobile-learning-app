@@ -97,7 +97,7 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<Package>) {
     let at = rel(root, dir);
     let has_cargo = here.contains("Cargo.toml");
     if has_cargo {
-        let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Value>().ok());
+        let manifest = crate::infrastructure::manifests::read(&dir.join("Cargo.toml"));
         out.extend(manifest.and_then(|m| cargo_package(at.clone(), &m)));
     }
     // A package.json next to a Cargo.toml is the Nx wrapper of that crate, not a package of its own.

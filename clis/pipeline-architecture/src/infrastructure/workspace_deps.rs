@@ -48,7 +48,7 @@ pub fn load(root: &Path) -> Graph {
     files.sort();
     let (mut manifests, mut unreadable) = (BTreeMap::new(), Vec::new());
     for file in files {
-        match std::fs::read_to_string(&file).ok().and_then(|t| t.parse::<Value>().ok()) {
+        match crate::infrastructure::manifests::read(&file) {
             Some(manifest) => {
                 manifests.insert(rel(root, &file), manifest);
             }

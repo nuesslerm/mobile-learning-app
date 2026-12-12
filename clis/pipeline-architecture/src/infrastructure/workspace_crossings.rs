@@ -43,7 +43,7 @@ fn show(path: &Path) -> String {
 }
 
 pub(crate) fn read(root: &Path, dir: &Path) -> Option<Value> {
-    std::fs::read_to_string(root.join(dir).join("Cargo.toml")).ok()?.parse().ok()
+    crate::infrastructure::manifests::read_dir(root, dir)
 }
 
 pub(crate) fn workspace_of(dir: &Path, roots: &BTreeSet<PathBuf>) -> PathBuf {

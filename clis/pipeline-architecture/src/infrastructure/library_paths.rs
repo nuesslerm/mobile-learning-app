@@ -64,7 +64,7 @@ pub fn violations(root: &Path) -> Vec<String> {
         if own.iter().any(|(_, path)| relative.starts_with(path)) {
             continue;
         }
-        let Some(manifest) = std::fs::read_to_string(&file).ok().and_then(|t| t.parse::<Value>().ok()) else { continue };
+        let Some(manifest) = crate::infrastructure::manifests::read(&file) else { continue };
         for table in tables(&manifest) {
             for (key, spec) in table {
                 let real = spec.get("package").and_then(Value::as_str).unwrap_or(key);
