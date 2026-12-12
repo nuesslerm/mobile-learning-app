@@ -6,6 +6,11 @@
       "name": "backend_core",
       "caller": ".github/ci/areas/backend_core.yml",
       "file": ".github/workflows/ci-hosted-backend-core.yml"
+    },
+    {
+      "name": "cli_core",
+      "caller": ".github/ci/areas/cli_core.yml",
+      "file": ".github/workflows/ci-hosted-cli-core.yml"
     }
   ]
 }
