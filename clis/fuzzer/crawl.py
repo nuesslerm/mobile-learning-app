@@ -168,6 +168,18 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
     return dict(sorted(found.items()))
 
 
+def deferred_actions(observation, actions):
+    selectable = visible_rows(observation, selectors=True)
+    deferred = []
+    for key, action in actions.items():
+        if action["verb"] not in ("tap-on", "input-text", "swipe"):
+            continue
+        targets = matching(selectable, action)
+        if targets and all(row.get("hitReachable") is False for row in targets):
+            deferred.append(key)
+    return deferred
+
+
 def perform(driver, action, observation):
     verb = action["verb"]
     if verb in ("tap-on", "input-text"):
@@ -224,6 +236,7 @@ class Crawl:
         self.graph["discoverVisible"] = self.discover_visible
         self.graph["excludeLabels"] = list(self.exclude_labels)
         self.graph.setdefault("screenEvidence", {})
+        self.graph.setdefault("deferred", {})
 
     def read(self):
         deadline = monotonic() + 5
@@ -244,6 +257,12 @@ class Crawl:
                 self.checkpoint = (state, offered)
                 self.graph["actions"].update(actions)
                 coverage.observe(self.graph["screens"], state, offered)
+                if self.platform == "browser":
+                    hidden = deferred_actions(observation, actions)
+                    if hidden:
+                        self.graph["deferred"][state] = hidden
+                    else:
+                        self.graph["deferred"].pop(state, None)
                 digest = self.store.observe(self.platform, observation)
                 self.graph["observations"].setdefault(state, digest)
                 self.graph["identities"][state] = identity_fields
@@ -348,6 +367,8 @@ class Crawl:
         live_route = [] if traversal == "dfs" else None
         for _ in range(budget):
             blocked = {(state, key): 2 for state, actions in self.graph["blocked"].items() for key in actions}
+            blocked.update({(state, key): 2 for state, actions in self.graph["deferred"].items()
+                            for key in actions if not self.graph["screens"][state][key]})
             task = find_frontier(self.graph["screens"], root, blocked)
             if task is None:
                 break
@@ -367,6 +388,10 @@ class Crawl:
                             break
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
+                if key in self.graph["deferred"].get(state, ()):
+                    _write(self.path, self.graph)
+                    live_route = route if traversal == "dfs" else None
+                    continue
                 trace = self.fixture.get("mimicTrace")
                 cursor = Cursor.mark(Path(trace)) if trace else None
                 self.apply(key)
@@ -393,6 +418,10 @@ class Crawl:
             "states": len(screens), "attempted": attempted, "blocked": blocked,
             "pending": sum(map(len, screens.values())) - attempted - blocked,
         }}
+        deferred = sum(not screens[state][key] and key not in self.graph["blocked"].get(state, {})
+                       for state, keys in self.graph["deferred"].items() for key in keys)
+        if deferred:
+            report["coverage"]["deferredOccluded"] = deferred
         if "stopReason" in self.graph:
             report["stopReason"] = self.graph["stopReason"]
         return report

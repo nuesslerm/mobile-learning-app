@@ -117,6 +117,32 @@
     const b = e.getBoundingClientRect();
     return { l: b.left + frame.x, t: b.top + frame.y, r: b.right + frame.x, b: b.bottom + frame.y };
   };
+  const tapBlocker = (target, x, y) => {
+    const interactive = 'button,a[href],input,select,textarea,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"]';
+    let receiver = document.elementFromPoint(x, y);
+    while (receiver && receiver !== target && receiver.tagName === 'IFRAME') {
+      const inner = docOf(receiver);
+      if (!inner) break;
+      const rect = receiver.getBoundingClientRect();
+      x = (x - rect.left) / (rect.width / receiver.offsetWidth) - receiver.clientLeft;
+      y = (y - rect.top) / (rect.height / receiver.offsetHeight) - receiver.clientTop;
+      receiver = inner.elementFromPoint(x, y);
+    }
+    const owner = target.closest(interactive);
+    const hitOwner = receiver?.closest(interactive);
+    if (receiver && (receiver === target || receiver === owner ||
+        (target.contains(receiver) && (!hitOwner || hitOwner === owner)) ||
+        (hitOwner?.tagName === 'LABEL' && hitOwner.control === target))) return null;
+    return receiver ? receiver.getAttribute('data-testid') || receiver.id || receiver.localName : 'no element at the tap point';
+  };
+  const keyboardInset = Number(window.__MCP_KEYBOARD_HEIGHT__) || 0;
+  const reachable = (element, bounds) => {
+    return [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].some(([dx, dy]) => {
+      const x = bounds.l + (bounds.r - bounds.l) * dx;
+      const y = bounds.t + (bounds.b - bounds.t) * dy;
+      return y < innerHeight - keyboardInset && tapBlocker(element, x, y) === null;
+    });
+  };
   if (spec.mode === 'tree') {
     const out = [];
     for (const { doc, frame } of frames) {
@@ -131,6 +157,7 @@
         const value = field(e) ? (spec.markup ? '' : e.value) : text;
         const entry = { id: tid, label, text: value.slice(0, 80), bounds: rect(c), frame: frame.name };
         if (spec.markup) {
+          entry.hitReachable = reachable(e, c);
           const escape = (value) => value.replace(/[&"<>]/g, (char) => ({'&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;'})[char]);
           const attributes = ['data-testid', 'id', 'role', 'type', 'aria-label']
             .filter((name) => e.hasAttribute(name))
@@ -149,26 +176,7 @@
   const els = all.map((m) => m.e);
   const pick = seen[0];
   if (spec.tapPoint) {
-    if (!pick) return { blocker: 'no visible match' };
-    const interactive = 'button,a[href],input,select,textarea,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"]';
-    const target = pick.e;
-    let { x, y } = spec.tapPoint;
-    let receiver = document.elementFromPoint(x, y);
-    while (receiver && receiver !== target && receiver.tagName === 'IFRAME') {
-      const inner = docOf(receiver);
-      if (!inner) break;
-      const rect = receiver.getBoundingClientRect();
-      x = (x - rect.left) / (rect.width / receiver.offsetWidth) - receiver.clientLeft;
-      y = (y - rect.top) / (rect.height / receiver.offsetHeight) - receiver.clientTop;
-      receiver = inner.elementFromPoint(x, y);
-    }
-    const owner = target.closest(interactive);
-    const hitOwner = receiver?.closest(interactive);
-    if (receiver && (receiver === target || receiver === owner ||
-        (target.contains(receiver) && (!hitOwner || hitOwner === owner)) ||
-        (hitOwner?.tagName === 'LABEL' && hitOwner.control === target))) return { blocker: null };
-    if (!receiver) return { blocker: 'no element at the tap point' };
-    return { blocker: receiver.getAttribute('data-testid') || receiver.id || receiver.localName };
+    return { blocker: pick ? tapBlocker(pick.e, spec.tapPoint.x, spec.tapPoint.y) : 'no visible match' };
   }
   if (!pick) return { hit: null, count: els.length, els };
   const hit = { bounds: rect(pick.c), full: rect(box(pick.e, pick.frame)), text: textOf(pick.e), frame: pick.frame.name, path: pathOf(pick.e) };
