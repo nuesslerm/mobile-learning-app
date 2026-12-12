@@ -461,7 +461,7 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
         ("the libraries' lockfile", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder"])),
         ("the lockfile of the service-kit workspace: no service builds from it", "backend/Cargo.lock", flow(&[], &[])),
         ("a TypeScript library", "tooling/browser-harness/src/core/contracts.ts", ran(&[])),
-        ("an Nx plugin (pipeline's flow tests hold this contract, its dependants' hashes do not)", "tooling/nx/e2e-tests.js", flow(&[], &["pipeline"])),
+        ("an Nx plugin (pipeline's flow tests hold this contract, its dependants' hashes do not)", "tooling/nx/lua.js", flow(&[], &["pipeline"])),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     let mut wrong = Vec::new();
@@ -615,7 +615,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("clis/rca-exec/src/infrastructure/verbs.rs"), set(&["rca-exec changed", "wf-mimic depends on rca-exec (cargo)", "orca-map-mobile its flow tests run wf-mimic"]));
     // When a file that shapes the Nx graph changes, Then the planner's tests, which hold the cache's contract, are planned, and the ship
     // crate's and wf's through their dependency: the Nx cache replays them, as the contract inputs are the planner's own
-    assert_eq!(planned("tooling/nx/e2e-tests.js"), set(&["pipeline the Nx graph or its inputs changed (the cache's contract suite)", "deploy depends on pipeline (cargo)", "wf depends on pipeline (cargo)"]));
+    assert_eq!(planned("tooling/nx/lua.js"), set(&["pipeline the Nx graph or its inputs changed (the cache's contract suite)", "deploy depends on pipeline (cargo)", "wf depends on pipeline (cargo)"]));
     // When a file of a crate the remote chat agent's flow tests build or run changes, outside the service's own package, Then the service's flow
     // suite is planned: the executor binary it runs (a file no case above edited: an edit the checkout already holds is no change)
     let packages_of = |file: &str| -> Vec<String> { plan_of(file)["stages"]["flow-tests"].as_array().unwrap().iter().filter_map(|t| t["package"].as_str().map(str::to_string)).collect() };

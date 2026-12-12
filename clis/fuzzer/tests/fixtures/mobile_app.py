@@ -18,7 +18,7 @@ from fuzzer.tests.fixtures.onboarding import Onboarding
 
 SEEDS = {"library": "", "tamil": "tamil", "settings": "settings",
          "coding-agent": "coding-agent", "dashboards": "dashboards",
-         "editor": "leetcode/two-sum", "handwriting": "tamil/alphabet"}
+         "editor": "leetcode/two-sum", "handwriting": "tamil/alphabet", "gestures": ""}
 EXCLUDE = ["Delete account", "Delete", "Discard", "Sign out", "Log out", "Remove",
            "Run (remote)", "Submit to LeetCode", "Sign in with GitHub", "Sign in with Google",
            "GitHub", "Terms of service", "Privacy policy", "Open in browser", "Open the agent. Agent idle"]
@@ -59,7 +59,7 @@ for (const name of ['pushState', 'replaceState']) {
 class AppFixture(Onboarding):
     def end_headers(self):
         self.send_header("Content-Security-Policy",
-                         "connect-src 'self'; form-action 'self'; object-src 'none'; frame-src 'self' blob: data:")
+                         "connect-src 'self' https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; frame-src 'self' blob: data:")
         super().end_headers()
 
     def do_GET(self):
@@ -108,13 +108,6 @@ class FixtureBrowser(HarnessDriver):
             if self.element("id", "^EditorAction-Done$"):
                 self.tap("id", "^EditorAction-Done$")
 
-    def observe_for_path(self):
-        observation = super().observe_for_path()
-        observation["route"] = next((row["label"] for row in observation["dom"]
-                                     if row.get("id") == "fuzzer-fixture-route"), None)
-        return observation
-
-
 def replay_target(graph, traversal):
     if traversal == "dfs":
         routes = (entry["route"] for actions in graph["screens"].values()
@@ -127,6 +120,17 @@ def replay_target(graph, traversal):
     return destination, None
 
 
+def gesture_actions():
+    return [
+        *({"verb": "swipe", "strategy": "id", "selector": "AgentMascot", "to": target, "duration": 950}
+          for target in ([5, 58], [43, 97], [96, 42])),
+        {"verb": "swipe", "strategy": "id", "selector": "AgentLayerHandle", "to": [50, 55], "duration": 650},
+        {"verb": "swipe", "strategy": "id", "selector": "skin-home-actionsHandle", "to": [50, 96]},
+        *({"verb": "scroll", "from": start, "to": end}
+          for start, end in (([280, 220], [85, 220]), ([85, 220], [280, 220]))),
+    ]
+
+
 def run(args, base):
     store = PathStore(args.store.resolve())
     store.directory.mkdir(parents=True, exist_ok=True)
@@ -136,6 +140,23 @@ def run(args, base):
         "actions": [{"verb": "scroll", "from": [210, start], "to": [210, end]}
                     for start, end in [(680, 330), (330, 680)]],
     }
+    graph_path = crawl.graph_path(store.directory, fixture, "browser", args.build)
+    gestures = args.gestures
+    if gestures is None:
+        if graph_path.is_file():
+            saved = json.loads(graph_path.read_text())
+            gestures = any(action["verb"] == "swipe" for action in saved.get("declaredActions", saved["actions"]).values())
+        else:
+            gestures = args.traversal == "dfs"
+    if gestures or args.seed == "gestures":
+        fixture["actions"] += gesture_actions()
+    if args.seed == "gestures":
+        fixture["discoverVisible"] = False
+        fixture["actions"] += [
+            {"verb": "tap-on", "strategy": "id", "selector": selector}
+            for selector in ("AgentMascot", "HomeTab-agents")
+        ]
+        fixture["actions"].append({"verb": "tap-on", "strategy": "text", "selector": "Agent list options"})
     (store.directory / "catalog.json").write_text(json.dumps({"fixtures": [fixture]}, indent=2))
     device = f"mobile-crawl-{store.directory.name}"
     driver = FixtureBrowser(args.wf, "browser", device)
@@ -182,6 +203,8 @@ def main():
     parser.add_argument("--color-scheme", default="light", choices=["light", "dark"])
     parser.add_argument("--max-actions", type=int, default=80)
     parser.add_argument("--traversal", choices=["bfs", "dfs"], default="bfs")
+    parser.add_argument("--gestures", action=argparse.BooleanOptionalAction,
+                        help="Include browser drags, sheet swipes, and horizontal scrolls (default for fresh DFS graphs)")
     parser.add_argument("--port", type=int, default=18131)
     args = parser.parse_args()
     args.wf = args.wf.resolve()

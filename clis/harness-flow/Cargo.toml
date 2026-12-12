@@ -14,7 +14,7 @@ path = "src/bin/harness-flow.rs"
 test = false
 
 [dependencies]
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 harness-core = { path = "../harness-core" }
 wf-kit = { path = "../wf-kit" }
 cdp = { path = "../cdp" }

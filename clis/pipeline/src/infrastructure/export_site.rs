@@ -61,7 +61,7 @@ fn input_roots(repo: &Path) -> Result<Vec<String>, String> {
 
 /// A hash of the app inputs as they are on disk (tracked files with their edits, and new files git does not ignore).
 pub fn inputs_hash(repo: &Path) -> Result<String, String> {
-    let listed = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"]).args(input_roots(repo)?).current_dir(repo).output().map_err(|e| format!("cannot run git: {e}"))?;
+    let listed = waits::output(Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"]).args(input_roots(repo)?).current_dir(repo), std::time::Duration::from_secs(300)).map_err(|e| format!("cannot run git: {e}"))?;
     if !listed.status.success() {
         return Err(format!("git ls-files failed in {}: {}", repo.display(), String::from_utf8_lossy(&listed.stderr).trim()));
     }
@@ -82,7 +82,7 @@ pub fn inputs_hash(repo: &Path) -> Result<String, String> {
 }
 
 fn head(repo: &Path) -> String {
-    Command::new("git").args(["rev-parse", "HEAD"]).current_dir(repo).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+    waits::output(Command::new("git").args(["rev-parse", "HEAD"]).current_dir(repo), std::time::Duration::from_secs(300)).ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
 }
 
 /// A baked value shown as it is: a flag, or a URL that carries no credential.
@@ -134,13 +134,12 @@ fn build(repo: &Path, baked: Value, flags: String) -> Result<Value, Problem> {
     let _ = std::fs::remove_file(export.join(STAMP));
     let started = Instant::now();
     // its progress goes to stderr: stdout carries this command's JSON
-    let status = Command::new("pnpm")
+    let status = waits::status(Command::new("pnpm")
         .args(["--config.verify-deps-before-run=false", "--filter", "mla-tamagui", "run", "export:web"])
         .env("EXPO_EXPORT_FLAGS", &flags)
         .current_dir(repo)
         .stdin(Stdio::null())
-        .stdout(Stdio::from(std::io::stderr()))
-        .status()
+        .stdout(Stdio::from(std::io::stderr())), std::time::Duration::from_secs(1800))
         .map_err(|e| Problem::new(format!("cannot run pnpm: {e}"), "mise install"))?;
     let memory = json!({ "peakRssMb": crate::infrastructure::eas::children_peak_rss_mb() });
     let next = "pnpm --filter mla-tamagui run export:web";

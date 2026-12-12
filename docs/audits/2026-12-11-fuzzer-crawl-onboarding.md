@@ -74,3 +74,9 @@ Use the editor and handwriting seeds to start inside those deeper parts of the a
 ### Depth-first walkthrough
 
 Pass `--traversal dfs` to the browser fixture command or to `wf fuzzer crawl` to follow the current branch before exploring its siblings. A branch continues in the same live session while its next verified checkpoint is available. When it backtracks, the crawler resets the fixture and restores the verified path to the next action. Both traversal modes use the same graph for a given fixture and build. The browser fixture records the longest acyclic route it observed and attempts that exact route again during verification. The CLI's `--replay-to` still checks the shortest verified route to a fingerprint.
+
+### Browser gesture walkthrough
+
+The browser catalog can declare a swipe from an exact, currently visible element to a viewport-relative destination. DFS saves the recipe on the edge and resolves the element’s position again for replay. The mobile browser fixture gives new DFS graphs Pip’s three dock targets, the agent-layer and options-sheet dismiss swipes, and both horizontal and vertical scrolls. Select `--seed gestures --traversal dfs` for the focused fixture. Existing graphs keep their original action policy. Use a fresh store to add gestures to a crawl that started with the older catalog.
+
+The local fuzzer fixture permits the CanvasKit CDN so the mascot also appears in recording frames. The 13-second phone-framed tour verified Pip moving from right to left to bottom and back, the Coding Agent options sheet closing with a swipe, and horizontal and vertical scrolls. Local recording bundle `run-ee2a1211f2243015` passed readback.

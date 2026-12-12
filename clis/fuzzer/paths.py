@@ -19,6 +19,8 @@ def normalize(platform, observation):
         ]
     def elements(rows):
         keys = ("id", "label", "text", "role", "name", "class", "frame", "html")
+        if platform == "browser":
+            keys += ("enabled", "selected", "checked", "expanded", "visible")
         return [{key: row[key] for key in keys if key in row} for row in rows]
 
     if platform == "browser" and "dom" in observation:

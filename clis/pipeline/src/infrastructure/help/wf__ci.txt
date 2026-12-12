@@ -27,6 +27,7 @@ Commands:
   concurrency [options]
                        Busy and queued runner slots of the account against the
                        cap of 20.
+  generate [options]   One GitHub workflow from a job spec.
   graph [options] [workflow...]
                        The job graph of workflow files, reusable workflows
                        expanded and stage-gated jobs dropped.

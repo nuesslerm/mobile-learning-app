@@ -51,13 +51,15 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
 ];
 
 fn fuzzer(args: &[String]) -> Option<i32> {
+    if args.first().is_some_and(|verb| verb == "_dataset-store") {
+        return Some(super::fuzzer_store::run(&args[1..]));
+    }
     let binary = std::env::current_exe().ok()?;
-    let status = std::process::Command::new("python3")
+    let status = waits::status(std::process::Command::new("python3")
         .env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
         .args(["-B", "-m", "fuzzer", "--wf"])
         .arg(binary)
-        .args(args)
-        .status();
+        .args(args), std::time::Duration::from_secs(1800));
     Some(match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -70,11 +72,10 @@ fn fuzzer(args: &[String]) -> Option<i32> {
 fn content(args: &[String]) -> Option<i32> {
     if args.first().is_some_and(|verb| verb == "render-mascots") {
         let root = wf_kit::root::repo_root();
-        let status = std::process::Command::new("python3")
+        let status = waits::status(std::process::Command::new("python3")
             .arg(root.join("clis/mascot-render/render_mascots.py"))
             .arg(&root)
-            .args(&args[1..])
-            .status();
+            .args(&args[1..]), std::time::Duration::from_secs(1800));
         return Some(match status {
             Ok(status) => status.code().unwrap_or(1),
             Err(error) => {
@@ -88,12 +89,11 @@ fn content(args: &[String]) -> Option<i32> {
         return None;
     }
     let root = wf_kit::root::repo_root();
-    let status = std::process::Command::new("python3")
+    let status = waits::status(std::process::Command::new("python3")
         .arg(root.join("clis/anki-content/import_tamil.py"))
         .arg(deck)
         .arg(root.join("frontend/mla-tamagui/features/tamil-writing/data/lessons"))
-        .args(options)
-        .status();
+        .args(options), std::time::Duration::from_secs(1800));
     Some(match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -151,7 +151,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pipeline::pushed::run(&args)
     } else if modes.flag("staged") {
         verify::staged(&args, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("cargo-inputs") || modes.flag("task-config") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(&args)
     } else {
         None
@@ -162,10 +162,9 @@ fn check(rest: &[String]) -> Option<i32> {
 fn drift() -> i32 {
     let config = agent_config_sync::verb::run(&words(&["sync", "--check"], &[])).unwrap_or(2);
     let check = |package: &str, script: &str| {
-        std::process::Command::new("pnpm")
+        waits::status(std::process::Command::new("pnpm")
             .args(["--filter", package, "run", script])
-            .current_dir(wf_kit::root::repo_root())
-            .status()
+            .current_dir(wf_kit::root::repo_root()), std::time::Duration::from_secs(1800))
             .map_or(2, |s| s.code().unwrap_or(2))
     };
     let (keyboard, bundle, pyodide, js_runner) = (

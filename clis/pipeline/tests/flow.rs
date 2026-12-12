@@ -27,8 +27,12 @@ mod ci_report;
 mod ci_timings;
 #[path = "flow/ci_tests.rs"]
 mod ci_tests;
+#[path = "flow/ci_generate.rs"]
+mod ci_generate;
 #[path = "flow/ci_graph.rs"]
 mod ci_graph;
+#[path = "flow/ci_graph_gate.rs"]
+mod ci_graph_gate;
 #[path = "flow/ci_needs.rs"]
 mod ci_needs;
 #[path = "flow/ci_units.rs"]

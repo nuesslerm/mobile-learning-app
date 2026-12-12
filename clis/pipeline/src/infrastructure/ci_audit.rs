@@ -263,7 +263,7 @@ fn other_runs(env: &Env) -> Vec<(i64, i64)> {
 fn affected_projects(base: &str, head: &str) -> Option<BTreeSet<String>> {
     let root = crate::infrastructure::e2e_tests::repo();
     let nx = crate::infrastructure::nx::bin(&root).ok()?;
-    let out = std::process::Command::new(nx).args(["show", "projects", "--affected", &format!("--base={base}"), &format!("--head={head}")]).current_dir(&root).env("NX_DAEMON", "false").env("NX_NO_CLOUD", "true").env("NX_TUI", "false").stdin(std::process::Stdio::null()).output().ok()?;
+    let out = waits::output(std::process::Command::new(nx).args(["show", "projects", "--affected", &format!("--base={base}"), &format!("--head={head}")]).current_dir(&root).env("NX_DAEMON", "false").env("NX_NO_CLOUD", "true").env("NX_TUI", "false").stdin(std::process::Stdio::null()), std::time::Duration::from_secs(600)).ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect())
 }
 

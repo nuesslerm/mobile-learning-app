@@ -21,7 +21,7 @@ pub(crate) struct CheckTask<'a> {
 }
 
 pub(crate) fn discover(root: &Path) -> Result<Vec<CheckProject>, String> {
-    let listed = Command::new("git").args(["ls-files", "-z", "--", "**/project.json"]).current_dir(root).output().map_err(|e| format!("git ls-files: {e}"))?;
+    let listed = waits::output(Command::new("git").args(["ls-files", "-z", "--", "**/project.json"]).current_dir(root), std::time::Duration::from_secs(300)).map_err(|e| format!("git ls-files: {e}"))?;
     if !listed.status.success() {
         return Err(format!("git ls-files: {}", String::from_utf8_lossy(&listed.stderr)));
     }

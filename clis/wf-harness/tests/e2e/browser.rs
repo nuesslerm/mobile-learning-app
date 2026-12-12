@@ -157,13 +157,21 @@ fn given_a_covered_control_when_tapped_by_selector_then_no_input_reaches_the_ove
     assert_eq!(point.exit_code, 0, "{}{}", point.stdout, point.stderr);
     assert_eq!(hits(), json!(["overlay"]));
 
+    // When the preferred point is covered but some of the button remains visible.
+    s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').style.width = '27px'" }));
+    s.rpc("tap", json!({
+        "name": "tap-target", "selector": "id=run", "x": 28.0, "y": 45.0,
+        "tapTarget": {"mode": "one", "id": ["^run$", "i"], "center": {"x": 70.0, "y": 55.0}}
+    }));
+    assert_eq!(hits(), json!(["overlay", "run"]));
+
     // When the overlay is removed, then both the button and its nested label activate the button.
     s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').remove()" }));
     for target in ["run", "run-label"] {
         let tapped = tap(&["--id", target]);
         assert_eq!(tapped.exit_code, 0, "{}{}", tapped.stdout, tapped.stderr);
     }
-    assert_eq!(hits(), json!(["overlay", "run", "run"]));
+    assert_eq!(hits(), json!(["overlay", "run", "run", "run"]));
 
     let measure = |check: bool| {
         let mut args = json!({ "name": "tap-target", "x": 40.0, "y": 40.0, "mouse": true });
@@ -327,6 +335,24 @@ fn given_two_devices_when_one_waits_then_other_reads_run_while_its_own_commands_
 }
 
 const PHONE_PAGE: &str = "<!doctype html><title>app</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0\"><button id=b style=\"margin:20px;padding:10px 20px\">Go</button><input id=i placeholder=\"name\" style=\"margin:20px\"><div id=d style=\"width:100px;height:60px;background:red;margin:20px\"></div><p>hello</p><script>window.log=[];for (const t of ['click','touchstart','touchend','mousedown','mouseup']) addEventListener(t, e => log.push(t + ':' + (e.target.id||e.target.tagName)));addEventListener('keydown', e => log.push('key:' + e.key));window.strokes=[];for (const t of ['touchstart','touchmove','touchend']) addEventListener(t, e => { if (!window.slow) return; if (t === 'touchmove') { const t0 = performance.now(); while (performance.now() - t0 < 50); } strokes.push([t[5], e.touches[0] ? e.touches[0].clientX : null]); }, { passive: false });</script></body>";
+
+#[test]
+fn given_a_framed_fixture_when_its_reset_url_is_opened_again_then_the_document_resets() {
+    let page = r#"<!doctype html><a data-testid="next" href="?next=1">Next</a><script>window.fixture = 'fresh';</script>"#;
+    let s = browser_session("wf-browser-reset-", &serve_page(page));
+    s.open("reset", json!({}));
+    let reset = || s.result(&["open-link", &s.base, "--device", "reset"]);
+    reset();
+
+    s.rpc("outerEval", json!({"name": "reset", "expression": "window.fixture = 'changed'"}));
+    reset();
+    assert_eq!(s.eval_json("reset", "JSON.stringify(window.fixture)"), "fresh");
+
+    s.result(&["tap-on", "--id", "next", "--device", "reset"]);
+    assert_eq!(s.eval_json("reset", "JSON.stringify(location.search)"), "?next=1");
+    reset();
+    assert_eq!(s.eval_json("reset", "JSON.stringify(location.search)"), "");
+}
 
 const STATE: &str = "JSON.stringify({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, tp: navigator.maxTouchPoints, plat: navigator.platform, coarse: matchMedia(\"(pointer:coarse)\").matches, dark: matchMedia(\"(prefers-color-scheme: dark)\").matches })";
 

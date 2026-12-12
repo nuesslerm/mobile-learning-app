@@ -125,7 +125,7 @@ fn logout(descriptor: &Descriptor, launcher: &Launcher) -> (u16, Value) {
     if descriptor.id == "gcloud" {
         // As the login user, like the login itself; then the whole config dir goes, so nothing a past root-run command left in
         // it (a root-owned directory the login user cannot write to) survives into the next login.
-        let _ = std::process::Command::new("s6-setuidgid").args([launcher.user(), "gcloud", "auth", "revoke", "--all"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        let _ = waits::status(std::process::Command::new("s6-setuidgid").args([launcher.user(), "gcloud", "auth", "revoke", "--all"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()), std::time::Duration::from_secs(1800));
         let _ = std::fs::remove_dir_all(crate::infrastructure::vnc::expand_tilde("~/.config/gcloud"));
     }
     let mut paths: Vec<String> = descriptor.credential_paths.iter().chain(descriptor.valid_path.iter()).chain(descriptor.copy.iter()).cloned().collect();

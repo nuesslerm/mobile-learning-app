@@ -40,7 +40,7 @@ fn released(root: &Path, catalog: &serde_json::Value, library: &serde_json::Valu
         return true;
     }
     let Some(name) = library["name"].as_str() else { return true };
-    let run = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(root).args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok();
+    let run = |args: &[&str]| waits::output(std::process::Command::new("git").arg("-C").arg(root).args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()), std::time::Duration::from_secs(300)).ok();
     match (run(&["rev-parse", "--verify", "-q", "HEAD"]), run(&["cat-file", "-e", &format!("HEAD:registry/crates/{name}")])) {
         (Some(head), Some(found)) if head.status.success() => found.status.success(),
         _ => true,
@@ -64,7 +64,7 @@ pub fn violations(root: &Path) -> Vec<String> {
         if own.iter().any(|(_, path)| relative.starts_with(path)) {
             continue;
         }
-        let Some(manifest) = std::fs::read_to_string(&file).ok().and_then(|t| t.parse::<Value>().ok()) else { continue };
+        let Some(manifest) = crate::infrastructure::manifests::read(&file) else { continue };
         for table in tables(&manifest) {
             for (key, spec) in table {
                 let real = spec.get("package").and_then(Value::as_str).unwrap_or(key);
@@ -87,7 +87,7 @@ mod tests {
     use std::process::Command;
 
     fn git(dir: &std::path::Path, args: &[&str]) {
-        assert!(Command::new("git").arg("-C").arg(dir).args(["-c", "user.email=t@example.com", "-c", "user.name=t"]).args(args).status().unwrap().success(), "{args:?}");
+        assert!(waits::status(Command::new("git").arg("-C").arg(dir).args(["-c", "user.email=t@example.com", "-c", "user.name=t"]).args(args), std::time::Duration::from_secs(300)).unwrap().success(), "{args:?}");
     }
 
     #[test]

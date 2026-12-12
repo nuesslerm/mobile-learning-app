@@ -5,7 +5,6 @@ import {
   DrawerContentScrollView,
   useDrawerProgress,
   useDrawerStatus,
-  type DrawerContentComponentProps,
 } from 'expo-router/drawer';
 import { router, usePathname, type Href } from 'expo-router';
 import { memo, useCallback, useRef } from 'react';
@@ -55,7 +54,7 @@ export const DESTINATIONS = [
   },
 ] as const satisfies readonly { label: string; href: string; icon: IconName; testID: string }[];
 
-export function AppDrawerContent(props: DrawerContentComponentProps) {
+export function AppDrawerContent({ navigation }: { navigation: { closeDrawer(): void } }) {
   const pathname = usePathname();
   const open = useDrawerStatus() === 'open';
   const progress = useDrawerProgress();
@@ -68,7 +67,6 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
   const returningFromSettings = useRef(false);
   const focusFrame = useRef<number | undefined>(undefined);
   const viewingSettings = pathname === '/settings' || pathname.startsWith('/settings/');
-  const navigation = props.navigation;
 
   const dismissKeyboard = useCallback((drawer: React.ComponentRef<typeof View> | null) => {
     if (drawer) Keyboard.dismiss();
@@ -109,7 +107,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
         {dark && Platform.OS === 'ios' && (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, surfaceStyle]} />
         )}
-        <DrawerContentScrollView {...props} style={styles.scroll}>
+        <DrawerContentScrollView style={styles.scroll}>
           <Stack paddingX="md" paddingTop="md" paddingBottom="xl">
             <Text variant="heading" testID="AppDrawerTitle">
               Learning workspace

@@ -232,7 +232,7 @@ fn sync_history(path: &std::path::Path) -> Result<Value, String> {
     // Runs before the rename (10-day retention) still hold their artifact under the old name.
     let mut artifacts = Vec::new();
     for name in ["android-performance", "redroid-performance"] {
-        let listing = Command::new("gh").args(["api", &format!("repos/{{owner}}/{{repo}}/actions/artifacts?name={name}&per_page=50")]).output().map_err(|e| e.to_string())?;
+        let listing = waits::output(Command::new("gh").args(["api", &format!("repos/{{owner}}/{{repo}}/actions/artifacts?name={name}&per_page=50")]), std::time::Duration::from_secs(600)).map_err(|e| e.to_string())?;
         if !listing.status.success() {
             return Err(format!("cannot list benchmark artifacts: {}", String::from_utf8_lossy(&listing.stderr).trim()));
         }
@@ -247,7 +247,7 @@ fn sync_history(path: &std::path::Path) -> Result<Value, String> {
             continue;
         }
         let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let downloaded = Command::new("gh").args(["run", "download", &id, "--name", name, "--dir"]).arg(dir.path()).output().map_err(|e| e.to_string())?;
+        let downloaded = waits::output(Command::new("gh").args(["run", "download", &id, "--name", name, "--dir"]).arg(dir.path()), std::time::Duration::from_secs(600)).map_err(|e| e.to_string())?;
         let result = downloaded.status.success().then(|| std::fs::read(dir.path().join("frames.json")).ok()).flatten()
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
         match result.filter(|report| report["ok"] == true) {
@@ -320,7 +320,7 @@ fn renders(args: &[String]) -> Option<i32> {
         if let Some(path) = &jsonl {
             cmd.env("WF_REACT_BUDGETS_REPORT", path);
         }
-        let status = cmd.status();
+        let status = waits::status(&mut cmd, std::time::Duration::from_secs(1800));
         match status {
             Ok(status) if status.success() => {}
             Ok(_) => failed.push(*package),
@@ -370,14 +370,13 @@ fn renders(args: &[String]) -> Option<i32> {
 fn review_renders(skin: &str, output: Option<&str>) -> Result<Value, String> {
     let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
     let report = temp.path().join("review-performance.json");
-    let status = Command::new("pnpm")
+    let status = waits::status(Command::new("pnpm")
         .current_dir(wf_kit::root::repo_root())
         .args(["--dir", "frontend/mla-tamagui", "exec", "vitest", "run"])
         .args(["--config", "vitest.flow.config.ts", "--configLoader", "runner"])
         .arg("features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx")
         .env("FLOW_SKIN", skin)
-        .env("WF_REACT_PERF_REPORT", &report)
-        .status().map_err(|error| format!("cannot run pnpm: {error}"))?;
+        .env("WF_REACT_PERF_REPORT", &report), std::time::Duration::from_secs(1800)).map_err(|error| format!("cannot run pnpm: {error}"))?;
     if !status.success() {
         return Err(format!("Tamil Review benchmark exited with {status}"));
     }

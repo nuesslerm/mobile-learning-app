@@ -76,9 +76,11 @@ class HarnessDriver:
 
     def observe_for_path(self):
         if self.platform == "browser":
+            dom = self._run("hierarchy", "--markup")["elements"]
             return {
-                "dom": self._run("hierarchy", "--markup")["elements"],
+                "dom": dom,
                 "accessibility": self._run("hierarchy", "--interactive")["elements"],
+                "route": next((row.get("label") for row in dom if row.get("id") == "fuzzer-fixture-route"), None),
             }
         return self.observe()
 
@@ -147,6 +149,14 @@ class HarnessDriver:
                 self._run("press-key", "Escape")
             else:
                 self._run("back")
+        elif verb == "swipe" and self.platform == "browser":
+            target = self.element(action["strategy"], literal_selector(action["selector"]))
+            if not target or not target.get("bounds"):
+                raise DriverError("swipe", "The gesture target is no longer visible")
+            bounds = target["bounds"]
+            start = f"{round(bounds['cx'])},{round(bounds['cy'])}"
+            x, y = action["to"]
+            self._run("swipe", start, f"{x}%,{y}%", "--duration", str(action.get("duration", 400)))
         elif verb == "scroll":
             point = lambda pair: f"{pair[0]},{pair[1]}"
             self._run("swipe", point(action["from"]), point(action["to"]), "--duration", "300")

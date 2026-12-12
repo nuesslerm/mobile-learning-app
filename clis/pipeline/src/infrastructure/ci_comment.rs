@@ -1429,6 +1429,8 @@ pub fn run(args: &[String]) -> Option<i32> {
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
         "proven" => return crate::infrastructure::ci_proven::run(verb, rest),
         "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
+        "generate" => return crate::infrastructure::ci_emit::run(verb, rest),
+        "costs" => return crate::infrastructure::ci_graph_gate::run(verb, rest),
         _ => {}
     }
     if verb != "comment" {

@@ -9,7 +9,8 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import crawl, feature_test, path_flow, prompt_queue, replay as replay_flow
+from . import crawl, desktop_fixture, feature_test, image_archive, path_flow, prompt_queue, replay as replay_flow
+from .dataset import Dataset
 from .paths import PathStore
 from .validators import Validation
 
@@ -64,10 +65,41 @@ def _parse():
     crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
     crawl_parser.add_argument("--max-actions", type=int, default=25)
     crawl_parser.add_argument("--traversal", choices=["bfs", "dfs"], default="bfs")
+    crawl_parser.add_argument("--journey", help="Check a named journey from the fixture catalog")
+    crawl_parser.add_argument("--database", type=Path, help="Persist this crawl in the SQLite dataset")
     mode = crawl_parser.add_mutually_exclusive_group()
     mode.add_argument("--from-build")
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
     crawl_parser.add_argument("--recover", action="store_true", help="Use the planner after a rejected fixture action")
+    dataset = verbs.add_parser("dataset").add_subparsers(dest="dataset_op", required=True)
+    database = Parser(add_help=False)
+    database.add_argument("--database", required=True, type=Path)
+    import_store = dataset.add_parser("import", parents=[database])
+    import_store.add_argument("--store", required=True, type=Path, action="append")
+    scope = Parser(add_help=False)
+    scope.add_argument("--platform", required=True, choices=["browser", "ios", "android"])
+    scope.add_argument("--fixture", required=True)
+    scope.add_argument("--build", required=True)
+    journey_query = dataset.add_parser("journey", parents=[database, scope])
+    journey_query.add_argument("--journey", required=True)
+    comparison = dataset.add_parser("compare", parents=[database, scope])
+    comparison.add_argument("--journey", required=True)
+    comparison.add_argument("--from-build", required=True)
+    archive = dataset.add_parser("archive")
+    archive.add_argument("--store", required=True, type=Path, action="append")
+    archive.add_argument("--out", required=True, type=Path)
+    link = dataset.add_parser("link-artifact", parents=[database])
+    link.add_argument("--repo", required=True)
+    link.add_argument("--artifact", required=True)
+    link.add_argument("--run")
+    screenshot = dataset.add_parser("screenshot", parents=[database, scope])
+    screenshot.add_argument("--fingerprint", required=True)
+    screenshot.add_argument("--out", required=True, type=Path)
+    fixture_tools = verbs.add_parser("fixture").add_subparsers(dest="fixture_op", required=True)
+    serve_fixture = fixture_tools.add_parser("serve")
+    serve_fixture.add_argument("--export", type=Path, default=Path("frontend/mla-tamagui/dist"))
+    serve_fixture.add_argument("--out", required=True, type=Path)
+    serve_fixture.add_argument("--port", type=int, default=0)
     queue = verbs.add_parser("queue").add_subparsers(dest="queue_op", required=True)
     socket = Parser(add_help=False)
     socket.add_argument("--socket", type=Path, required=True)
@@ -160,7 +192,29 @@ def main():
         return HarnessDriver.connect(args.wf, args.platform, device=args.device, ios_driver=args.ios_driver)
 
     try:
-        if args.verb == "queue":
+        if args.verb == "fixture":
+            return desktop_fixture.serve(args.export, args.out, args.port)
+        if args.verb == "dataset":
+            if args.dataset_op == "archive":
+                report.update(image_archive.create(args.store, args.out))
+            else:
+                dataset = Dataset(args.wf, args.database)
+                if args.dataset_op == "import":
+                    report.update(dataset.import_stores(args.store))
+                elif args.dataset_op == "link-artifact":
+                    report.update(dataset.link_artifact(args.repo, args.artifact, args.run))
+                else:
+                    fixture = {"id": args.fixture}
+                    scope = crawl.graph_path(Path("."), fixture, args.platform, args.build).stem
+                    if args.dataset_op == "screenshot":
+                        report.update(dataset.screenshot(scope, args.fingerprint, args.out))
+                    elif args.dataset_op == "compare":
+                        baseline = crawl.graph_path(Path("."), fixture, args.platform, args.from_build).stem
+                        report.update(dataset.compare_journey((baseline, scope), args.journey))
+                    else:
+                        report.update(dataset.journey(scope, args.journey))
+            report["ok"] = True
+        elif args.verb == "queue":
             if args.queue_op == "run":
                 from contextlib import contextmanager
 
@@ -193,12 +247,20 @@ def main():
                 report.update(prompt_queue.request(args.socket, message))
         elif args.verb == "crawl":
             fixture = crawl.catalog_fixture(args.catalog, args.fixture)
+            journey = None
+            if args.journey is not None:
+                crawl.validate_fixture(fixture)
+                plan = fixture.get("journeys", {}).get(args.journey)
+                if not isinstance(plan, str) or not plan:
+                    raise ValueError(f"No journey named {args.journey!r} in fixture {args.fixture!r}")
+                journey = (args.journey, args.catalog.parent / plan)
             with open_driver() as driver:
                 report.update(crawl.run(driver, PathStore(args.store), fixture, platform=args.platform,
                                         build=args.build, budget=args.max_actions, from_build=args.from_build,
                                         choose=_planner_choice if args.recover else None, destination=args.replay_to,
-                                        traversal=args.traversal))
-            report["ok"] = True
+                                        traversal=args.traversal, journey=journey,
+                                        dataset=Dataset(args.wf, args.database) if args.database else None))
+            report["ok"] = report.get("journey", {}).get("met", True)
         elif args.verb == "test":
             report.update(feature_test.run_cases(
                 open_driver, PathStore(args.store), catalog=args.catalog,

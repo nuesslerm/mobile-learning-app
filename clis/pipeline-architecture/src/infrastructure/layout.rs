@@ -97,7 +97,7 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<Package>) {
     let at = rel(root, dir);
     let has_cargo = here.contains("Cargo.toml");
     if has_cargo {
-        let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Value>().ok());
+        let manifest = crate::infrastructure::manifests::read(&dir.join("Cargo.toml"));
         out.extend(manifest.and_then(|m| cargo_package(at.clone(), &m)));
     }
     // A package.json next to a Cargo.toml is the Nx wrapper of that crate, not a package of its own.
@@ -548,7 +548,7 @@ fn known_keys(doc: &Json) -> Vec<(String, String)> {
 
 /// The known file as committed at HEAD; `None` outside a git checkout or before the file was first committed.
 fn committed_known(root: &Path) -> Option<Json> {
-    let out = std::process::Command::new("git").args(["show", &format!("HEAD:{KNOWN}")]).current_dir(root).output().ok().filter(|o| o.status.success())?;
+    let out = waits::output(std::process::Command::new("git").args(["show", &format!("HEAD:{KNOWN}")]).current_dir(root), std::time::Duration::from_secs(300)).ok().filter(|o| o.status.success())?;
     serde_json::from_slice(&out.stdout).ok()
 }
 

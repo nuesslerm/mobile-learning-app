@@ -51,7 +51,7 @@ impl Publisher for CargoPublish {
                 command.env(format!("CARGO_REGISTRIES_{key}_INDEX"), url);
             }
         }
-        let out = command.stdin(Stdio::null()).output().map_err(|e| Failure::new(format!("cargo publish: {e}")))?;
+        let out = waits::output(command.stdin(Stdio::null()), std::time::Duration::from_secs(600)).map_err(|e| Failure::new(format!("cargo publish: {e}")))?;
         if out.status.success() {
             return Ok(Published::default());
         }

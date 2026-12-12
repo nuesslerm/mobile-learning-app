@@ -108,14 +108,44 @@
       if (!inner) continue;
       const clip = onScreen(f, frame);
       const r = f.getBoundingClientRect();
-      walk(inner, { x: frame.x + r.left + f.clientLeft, y: frame.y + r.top + f.clientTop, clip }, 'editor');
+      walk(inner, { x: frame.x + r.left + f.clientLeft, y: frame.y + r.top + f.clientTop, clip,
+        path: frame.path + pathOf(f) + ' :: ' }, 'editor');
     }
   };
-  walk(document, { x: 0, y: 0, clip: { l: 0, t: 0, r: innerWidth, b: innerHeight } }, 'app');
+  walk(document, { x: 0, y: 0, clip: { l: 0, t: 0, r: innerWidth, b: innerHeight }, path: '' }, 'app');
   const rect = (c) => ({ left: Math.round(c.l), top: Math.round(c.t), right: Math.round(c.r), bottom: Math.round(c.b) });
   const box = (e, frame) => {
     const b = e.getBoundingClientRect();
     return { l: b.left + frame.x, t: b.top + frame.y, r: b.right + frame.x, b: b.bottom + frame.y };
+  };
+  const tapBlocker = (target, x, y, gesture = false) => {
+    const interactive = 'button,a[href],input,select,textarea,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"]';
+    let receiver = document.elementFromPoint(x, y);
+    while (receiver && receiver !== target && receiver.tagName === 'IFRAME') {
+      if (gesture && target.contains(receiver)) return null;
+      const inner = docOf(receiver);
+      if (!inner) break;
+      const rect = receiver.getBoundingClientRect();
+      x = (x - rect.left) / (rect.width / receiver.offsetWidth) - receiver.clientLeft;
+      y = (y - rect.top) / (rect.height / receiver.offsetHeight) - receiver.clientTop;
+      receiver = inner.elementFromPoint(x, y);
+    }
+    if (gesture && receiver && target.contains(receiver)) return null;
+    const owner = target.closest(interactive);
+    const hitOwner = receiver?.closest(interactive);
+    if (receiver && (receiver === target || receiver === owner ||
+        (target.contains(receiver) && (!hitOwner || hitOwner === owner)) ||
+        (hitOwner?.tagName === 'LABEL' && hitOwner.control === target))) return null;
+    return receiver ? receiver.getAttribute('data-testid') || receiver.id || receiver.localName : 'no element at the tap point';
+  };
+  const keyboardInset = Number(window.__MCP_KEYBOARD_HEIGHT__) || 0;
+  const reachablePoint = (element, bounds) => {
+    for (const [dx, dy] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) {
+      const x = bounds.l + (bounds.r - bounds.l) * dx;
+      const y = bounds.t + (bounds.b - bounds.t) * dy;
+      if (y < innerHeight - keyboardInset && tapBlocker(element, x, y) === null) return { x, y };
+    }
+    return null;
   };
   if (spec.mode === 'tree') {
     const out = [];
@@ -131,6 +161,11 @@
         const value = field(e) ? (spec.markup ? '' : e.value) : text;
         const entry = { id: tid, label, text: value.slice(0, 80), bounds: rect(c), frame: frame.name };
         if (spec.markup) {
+          entry.hitReachable = reachablePoint(e, c) !== null;
+          const centerY = (c.t + c.b) / 2;
+          entry.gestureReachable = centerY < innerHeight - keyboardInset
+            && tapBlocker(e, (c.l + c.r) / 2, centerY, true) === null;
+          entry.locator = frame.path + pathOf(e);
           const escape = (value) => value.replace(/[&"<>]/g, (char) => ({'&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;'})[char]);
           const attributes = ['data-testid', 'id', 'role', 'type', 'aria-label']
             .filter((name) => e.hasAttribute(name))
@@ -149,26 +184,8 @@
   const els = all.map((m) => m.e);
   const pick = seen[0];
   if (spec.tapPoint) {
-    if (!pick) return { blocker: 'no visible match' };
-    const interactive = 'button,a[href],input,select,textarea,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"]';
-    const target = pick.e;
-    let { x, y } = spec.tapPoint;
-    let receiver = document.elementFromPoint(x, y);
-    while (receiver && receiver !== target && receiver.tagName === 'IFRAME') {
-      const inner = docOf(receiver);
-      if (!inner) break;
-      const rect = receiver.getBoundingClientRect();
-      x = (x - rect.left) / (rect.width / receiver.offsetWidth) - receiver.clientLeft;
-      y = (y - rect.top) / (rect.height / receiver.offsetHeight) - receiver.clientTop;
-      receiver = inner.elementFromPoint(x, y);
-    }
-    const owner = target.closest(interactive);
-    const hitOwner = receiver?.closest(interactive);
-    if (receiver && (receiver === target || receiver === owner ||
-        (target.contains(receiver) && (!hitOwner || hitOwner === owner)) ||
-        (hitOwner?.tagName === 'LABEL' && hitOwner.control === target))) return { blocker: null };
-    if (!receiver) return { blocker: 'no element at the tap point' };
-    return { blocker: receiver.getAttribute('data-testid') || receiver.id || receiver.localName };
+    const blocker = pick ? tapBlocker(pick.e, spec.tapPoint.x, spec.tapPoint.y) : 'no visible match';
+    return { blocker, alternatePoint: pick && blocker ? reachablePoint(pick.e, pick.c) : null };
   }
   if (!pick) return { hit: null, count: els.length, els };
   const hit = { bounds: rect(pick.c), full: rect(box(pick.e, pick.frame)), text: textOf(pick.e), frame: pick.frame.name, path: pathOf(pick.e) };

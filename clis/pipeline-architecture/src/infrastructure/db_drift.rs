@@ -82,12 +82,11 @@ fn read_all(dir: &Path) -> BTreeMap<String, String> {
 
 /// Re-exports one package's bindings from its Rust types into `scratch` (ts-rs writes them while its export tests run).
 fn export_bindings(root: &Path, package: &str, scratch: &Path) -> Result<(), String> {
-    let out = std::process::Command::new("cargo")
+    let out = waits::output(std::process::Command::new("cargo")
         .args(["test", "--quiet", "--manifest-path", "dbs/Cargo.toml", "-p", package, "export_bindings"])
         .env("TS_RS_EXPORT_DIR", scratch)
         .current_dir(root)
-        .stdin(std::process::Stdio::null())
-        .output()
+        .stdin(std::process::Stdio::null()), std::time::Duration::from_secs(600))
         .map_err(|e| format!("cargo test: {e}"))?;
     if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("cargo test failed").to_string()) }
 }

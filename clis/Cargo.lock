@@ -210,6 +210,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -700,7 +701,7 @@ dependencies = [
  "sha2 0.10.9",
  "tiny_http",
  "tracing",
- "waits",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -795,7 +796,7 @@ dependencies = [
  "tiny_http",
  "tracing",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.2.3",
 ]
 
 [[package]]
@@ -964,7 +965,7 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.2.3",
  "wf-kit",
 ]
 
@@ -1212,7 +1213,7 @@ dependencies = [
  "secrets",
  "serde_json",
  "tempfile",
- "waits",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-kit",
  "wf-tailnet",
@@ -1371,7 +1372,7 @@ name = "electron-run"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "waits",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -1675,6 +1676,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "fuzzer-store"
+version = "0.1.2"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "c94b4d5b427ac104d3fda4f6f349984853d37ac6c190784a0ff01406739c06a7"
+dependencies = [
+ "async-trait",
+ "sea-orm",
+ "sea-orm-migration",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1749,7 +1764,7 @@ dependencies = [
  "harness-core",
  "libc",
  "serde_json",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -1769,7 +1784,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
 ]
@@ -1793,7 +1808,7 @@ dependencies = [
  "signal-hook",
  "sourcemap",
  "tempfile",
- "waits",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-kit",
  "wf-tailnet",
@@ -1806,7 +1821,7 @@ dependencies = [
  "cdp",
  "harness-core",
  "serde_json",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
 ]
@@ -2255,6 +2270,7 @@ dependencies = [
  "regex",
  "serde_json",
  "tempfile",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
  "yaml-rust2",
@@ -2799,7 +2815,7 @@ dependencies = [
  "orca-core",
  "orca-map-accounts",
  "serde_json",
- "waits",
+ "waits 0.2.3",
 ]
 
 [[package]]
@@ -2818,7 +2834,7 @@ dependencies = [
  "orca-map-workspace",
  "serde_json",
  "sha2 0.10.9",
- "waits",
+ "waits 0.2.3",
 ]
 
 [[package]]
@@ -2922,7 +2938,7 @@ dependencies = [
  "orca-map-terminal",
  "orca-map-workspace",
  "serde_json",
- "waits",
+ "waits 0.2.3",
 ]
 
 [[package]]
@@ -2979,7 +2995,7 @@ dependencies = [
  "toml",
  "tracing",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.2.3",
  "wf-kit",
 ]
 
@@ -3138,7 +3154,7 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "toml",
- "waits",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
  "wf-kit",
@@ -3155,6 +3171,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -3396,7 +3413,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -3410,7 +3427,7 @@ dependencies = [
  "agent-api-runs",
  "serde_json",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.2.3",
 ]
 
 [[package]]
@@ -3448,7 +3465,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.2.3",
  "wf-kit",
 ]
 
@@ -3490,7 +3507,7 @@ dependencies = [
  "tower-http",
  "tungstenite 0.29.0",
  "uuid",
- "waits",
+ "waits 0.2.3",
 ]
 
 [[package]]
@@ -3917,7 +3934,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
  "yaml-rust2",
@@ -4049,7 +4066,7 @@ dependencies = [
  "signal-hook",
  "tokio",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -4538,6 +4555,7 @@ dependencies = [
  "t3-core",
  "tracing",
  "tungstenite 0.30.0",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -4581,7 +4599,7 @@ dependencies = [
  "toml",
  "tracing",
  "tungstenite 0.30.0",
- "waits",
+ "waits 0.2.3",
  "wf-kit",
 ]
 
@@ -4978,6 +4996,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e640d9b0964e9d39df633548591090ab92f7a4567bc31d3891af23471a3365c6"
 dependencies = [
  "lazy_static",
+ "serde_json",
  "thiserror",
  "ts-rs-macros",
 ]
@@ -5197,6 +5216,12 @@ source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app
 checksum = "33e1beb5a0c9543bc2078396d74df3f76ccd0613f31d12e44a38e3411e947d0b"
 
 [[package]]
+name = "waits"
+version = "0.3.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "ca936cce364fc3d3e0e79937216b7fcf12bfb750f0754641eff938b1e9aeac0d"
+
+[[package]]
 name = "walkdir"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5312,6 +5337,7 @@ dependencies = [
  "base64 0.22.1",
  "cli-http",
  "deploy",
+ "fuzzer-store",
  "harness-flow",
  "knowledge",
  "pipeline",
@@ -5321,7 +5347,8 @@ dependencies = [
  "serde_json",
  "telemetry",
  "tempfile",
- "waits",
+ "tokio",
+ "waits 0.3.1",
  "wf-bench",
  "wf-bucket",
  "wf-harness",
@@ -5346,7 +5373,7 @@ dependencies = [
  "serde_json",
  "sourcemap",
  "tempfile",
- "waits",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
  "wf-kit",
@@ -5373,7 +5400,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "tokio",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
 ]
@@ -5392,7 +5419,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
- "waits",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
  "wf-kit",
@@ -5412,7 +5439,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tracing",
- "waits",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -5420,6 +5447,7 @@ name = "wf-lazy"
 version = "0.1.0"
 dependencies = [
  "tempfile",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -5436,6 +5464,7 @@ dependencies = [
  "tiny_http",
  "toml",
  "toml_edit 0.22.27",
+ "waits 0.3.1",
  "wf-kit",
  "wf-lib",
  "wf-testkit",
@@ -5458,7 +5487,7 @@ dependencies = [
  "tiny_http",
  "ureq",
  "uuid",
- "waits",
+ "waits 0.3.1",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -5490,7 +5519,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "toml",
- "waits",
+ "waits 0.3.1",
  "webpki-roots",
  "wf-bucket",
  "wf-kit",
@@ -5526,7 +5555,7 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tiny_http",
- "waits",
+ "waits 0.2.3",
 ]
 
 [[package]]

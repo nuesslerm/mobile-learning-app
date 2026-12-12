@@ -42,10 +42,21 @@ pub fn wait_until<T>(what: &str, within: Duration, mut probe: impl FnMut() -> Op
 
 /// Runs `command` to completion like `Command::output` (stdin closed, stdout and stderr always captured), but kills the child and fails with `TimedOut` once `within` has passed.
 pub fn output(command: &mut std::process::Command, within: Duration) -> std::io::Result<std::process::Output> {
-    use std::io::{Error, ErrorKind, Read};
+    output_with_input(command, None, within)
+}
+
+/// `output` for a child that reads `input` from its stdin (closed after the last byte; `None` closes it at once). The input is written beside the
+/// reading of the child's streams, so neither a large input nor a large output stalls the child.
+pub fn output_with_input(command: &mut std::process::Command, input: Option<&[u8]>, within: Duration) -> std::io::Result<std::process::Output> {
+    use std::io::{Error, ErrorKind, Read, Write};
     use std::process::Stdio;
-    let spawned = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    let spawned = command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
     let mut child = spawned?;
+    if let (Some(bytes), Some(mut pipe)) = (input.map(<[u8]>::to_vec), child.stdin.take()) {
+        std::thread::spawn(move || {
+            let _ = pipe.write_all(&bytes);
+        });
+    }
     fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
         std::thread::spawn(move || {
             let mut bytes = Vec::new();

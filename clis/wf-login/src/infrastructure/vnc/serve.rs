@@ -9,7 +9,7 @@ fn tailscale(socket: Option<&str>, args: &[&str]) -> Result<String, String> {
     if let Some(socket) = socket.filter(|s| !s.is_empty()) {
         command.arg(format!("--socket={socket}"));
     }
-    let out = command.args(args).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    let out = waits::output(command.args(args).stdin(Stdio::null()), std::time::Duration::from_secs(600)).map_err(|e| e.to_string())?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {

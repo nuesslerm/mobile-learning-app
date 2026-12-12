@@ -8,7 +8,7 @@ use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use yaml_rust2::{Yaml, YamlLoader};
 
-const SPEC: Spec = Spec { values: &["format", "dir", "share", "costs", "cap"], flags: &["keep-inactive", "diff", "merge", "simulate"], positional: Positional::Any, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["format", "dir", "costs", "cap", "setup"], flags: &["keep-inactive", "diff", "merge", "simulate", "cold"], positional: Positional::Any, ..Spec::NONE };
 const LOCAL: &str = "./.github/workflows/";
 const MAX_DEPTH: usize = 6;
 
@@ -535,7 +535,6 @@ pub(crate) fn compare(before: &[Value], after: &[Value]) -> Value {
     json!({"ok": true, "before": b, "after": a, "delta": delta(&b, &a), "workflows": rows})
 }
 
-const COSTS: &str = include_str!("../../data/ci-graph-costs.json");
 const RUNNER_CAP: usize = 20;
 
 fn workflow_key(file: &str) -> String {
@@ -546,21 +545,19 @@ fn last_segment(id: &str) -> &str {
     id.rsplit(" / ").next().unwrap_or(id)
 }
 
-/// The graphs as one: the workflows side by side (their jobs prefixed `<workflow>: `), and every job named in `share` (`wf-build`, `plan`, `report`) kept once, joined to the dependencies and dependents of each workflow's copy.
-pub(crate) fn merge(graphs: &[Value], share: &[String]) -> Value {
+/// The graphs as one union: the workflows side by side, their jobs prefixed `<workflow>: `.
+pub(crate) fn merge(graphs: &[Value]) -> Value {
     let mut nodes: BTreeMap<String, Value> = BTreeMap::new();
     let mut edges: BTreeSet<(String, String)> = BTreeSet::new();
     for g in graphs {
         let file = g["workflow"].as_str().unwrap_or_default();
-        let name_of = |id: &str| if share.iter().any(|s| s == last_segment(id)) { id.to_string() } else { format!("{}: {id}", workflow_key(file)) };
+        let name_of = |id: &str| format!("{}: {id}", workflow_key(file));
         for n in g["nodes"].as_array().into_iter().flatten() {
             let id = name_of(n["id"].as_str().unwrap_or_default());
             let mut node = n.clone();
             node["orig"] = n["id"].clone();
             node["id"] = json!(id);
-            let mut files: Vec<Value> = nodes.get(&id).and_then(|old| old["workflows"].as_array().cloned()).unwrap_or_default();
-            files.push(n["entry"].clone());
-            node["workflows"] = json!(files);
+            node["workflows"] = json!([n["entry"].clone()]);
             nodes.insert(id, node);
         }
         for e in g["edges"].as_array().into_iter().flatten() {
@@ -573,11 +570,11 @@ pub(crate) fn merge(graphs: &[Value], share: &[String]) -> Value {
         n["level"] = json!(level.get(n["id"].as_str().unwrap_or_default()).copied().unwrap_or(0));
     }
     let summary = metrics(&graph);
-    json!({"workflow": if share.is_empty() { "all six, side by side" } else { "all six, sharing jobs" }, "nodes": graph.nodes, "edges": graph.edges.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(), "metrics": summary})
+    json!({"workflow": "all six, side by side", "nodes": graph.nodes, "edges": graph.edges.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(), "metrics": summary})
 }
 
-/// The cost of a node: the median seconds and shard count the table holds for the job of its workflow (the dearest of them for a shared job).
-fn cost_of(table: &Value, node: &Value) -> Option<(f64, usize)> {
+/// The cost of a node: the seconds and shard count the table holds for the job of its workflow .
+fn cost_of(table: &Value, node: &Value, field: &str) -> Option<(f64, usize)> {
     let id = node["orig"].as_str().or_else(|| node["id"].as_str()).unwrap_or_default();
     let name = node["name"].as_str().unwrap_or_default();
     let tail: Vec<&str> = id.rsplit(" / ").take(2).collect();
@@ -594,9 +591,9 @@ fn cost_of(table: &Value, node: &Value) -> Option<(f64, usize)> {
         let jobs = &table["workflows"][workflow_key(file)];
         let hit = keys.iter().find_map(|k| jobs[k.as_str()].as_object()).or_else(|| jobs.as_object().and_then(|all| all.iter().find(|(k, _)| k.starts_with(&format!("{first} / "))).and_then(|(_, v)| v.as_object())));
         if let Some(hit) = hit {
-            let seconds = hit["p50_s"].as_f64().unwrap_or(0.0);
+            let seconds = hit[field].as_f64().unwrap_or(0.0);
             let shards = hit["shards"].as_u64().unwrap_or(1).max(1) as usize;
-            if best.map_or(true, |(s, _)| seconds > s) {
+            if best.is_none_or(|(s, _)| seconds > s) {
                 best = Some((seconds, shards));
             }
         }
@@ -605,14 +602,14 @@ fn cost_of(table: &Value, node: &Value) -> Option<(f64, usize)> {
 }
 
 /// What the graph costs and how long it takes: a list schedule of the jobs under the runner cap, longest remaining chain first.
-pub(crate) fn simulate(graph: &Value, table: &Value, cap: usize) -> Value {
+pub(crate) fn simulate(graph: &Value, table: &Value, cap: usize, field: &str) -> Value {
     let nodes = graph["nodes"].as_array().cloned().unwrap_or_default();
     let default = table["default_s"].as_f64().unwrap_or(60.0);
     let mut uncosted: Vec<String> = Vec::new();
     let mut cost: BTreeMap<String, (f64, usize)> = BTreeMap::new();
     for n in &nodes {
         let id = n["id"].as_str().unwrap_or_default().to_string();
-        let (seconds, shards) = cost_of(table, n).unwrap_or_else(|| {
+        let (seconds, shards) = cost_of(table, n, field).unwrap_or_else(|| {
             uncosted.push(id.clone());
             (default, 1)
         });
@@ -644,7 +641,7 @@ pub(crate) fn simulate(graph: &Value, table: &Value, cap: usize) -> Value {
     let mut waiting: BTreeSet<String> = cost.keys().cloned().collect();
     let (mut now, mut busy, mut peak, mut runner_s) = (0.0_f64, 0usize, 0usize, 0.0_f64);
     while !waiting.is_empty() || !running.is_empty() {
-        let mut ready: Vec<String> = waiting.iter().filter(|id| deps.get(*id).map_or(true, |d| d.iter().all(|x| finished.contains_key(x)))).cloned().collect();
+        let mut ready: Vec<String> = waiting.iter().filter(|id| deps.get(*id).is_none_or(|d| d.iter().all(|x| finished.contains_key(x)))).cloned().collect();
         ready.sort_by(|a, b| tail[b].partial_cmp(&tail[a]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(b)));
         for id in ready {
             let (seconds, shards) = cost[&id];
@@ -663,6 +660,27 @@ pub(crate) fn simulate(graph: &Value, table: &Value, cap: usize) -> Value {
         finished.insert(id, end);
     }
     json!({"makespan_s": now.round(), "critical_path_s": critical.round(), "runner_s": runner_s.round(), "peak_concurrency": peak, "cap": cap, "uncosted": uncosted})
+}
+
+/// What the layout function would make of the graph: jobs and simulated run time before and after, with `setup_s` seconds of runner setup per job.
+fn layout_of(graph: &Value, table: &Value, cap: usize, field: &str, setup_s: f64) -> Value {
+    let nodes = graph["nodes"].as_array().cloned().unwrap_or_default();
+    let index: BTreeMap<&str, usize> = nodes.iter().enumerate().filter_map(|(i, n)| Some((n["id"].as_str()?, i))).collect();
+    let mut jobs: Vec<super::ci_layout::Job> = nodes
+        .iter()
+        .map(|n| {
+            let id = n["id"].as_str().unwrap_or_default().to_string();
+            let (seconds, shards) = cost_of(table, n, field).unwrap_or((0.0, 1));
+            super::ci_layout::Job { members: vec![id.clone()], id, work_s: (seconds - setup_s).max(0.0), shards: shards.min(cap).max(1), splittable: shards > 1, deps: Vec::new() }
+        })
+        .collect();
+    for e in graph["edges"].as_array().into_iter().flatten() {
+        if let (Some(a), Some(b)) = (e[0].as_str().and_then(|x| index.get(x)), e[1].as_str().and_then(|x| index.get(x))) {
+            jobs[*b].deps.push(*a);
+        }
+    }
+    let laid = super::ci_layout::layout(&jobs, setup_s, cap);
+    json!({"setup_s": setup_s, "jobs_before": jobs.len(), "jobs_after": laid.len(), "makespan_before_s": super::ci_layout::makespan(&jobs, setup_s, cap).round(), "makespan_after_s": super::ci_layout::makespan(&laid, setup_s, cap).round()})
 }
 
 fn default_workflows(dir: &Path) -> Vec<String> {
@@ -712,18 +730,26 @@ fn graph(rest: &[String]) -> Option<i32> {
         }
     }
     if parsed.flag("merge") {
-        let share: Vec<String> = parsed.val("share").map(|v| v.split(',').map(str::to_string).collect()).unwrap_or_default();
-        graphs = vec![merge(&graphs, &share)];
+        graphs = vec![merge(&graphs)];
     }
     if parsed.flag("simulate") {
         let table: Value = match parsed.val("costs") {
             Some(path) => std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null),
-            None => serde_json::from_str(COSTS).unwrap_or(Value::Null),
+            None => match super::ci_graph_costs::from_db() {
+                Ok(table) => table,
+                Err(e) => {
+                    println!("{}", json!({"ok": false, "error": format!("the job costs come from the CI database: {e}"), "next": "wf ci graph --simulate --costs <file>"}));
+                    return Some(1);
+                }
+            },
         };
         let cap = parsed.val("cap").and_then(|c| c.parse().ok()).unwrap_or(RUNNER_CAP);
         for g in &mut graphs {
-            let result = simulate(g, &table, cap);
+            let field = if parsed.flag("cold") { "cold_s" } else { "expected_s" };
+            let result = simulate(g, &table, cap, field);
             g["metrics"]["simulation"] = result;
+            let setup_s = parsed.val("setup").and_then(|v| v.parse().ok()).unwrap_or(30.0);
+            g["metrics"]["layout"] = layout_of(g, &table, cap, field, setup_s);
         }
     }
     if format == "html" {

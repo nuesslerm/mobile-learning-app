@@ -20,7 +20,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("android", android::run
 pub fn run_test(rest: &[String]) -> Option<i32> {
     if rest.first().map(String::as_str) == Some("prepare-ios") {
         let script = wf_kit::root::repo_root().join("clis/wf-harness/ios_simulator.py");
-        let status = std::process::Command::new("python3").arg(script).arg("prepare").args(&rest[1..]).status();
+        let status = waits::status(std::process::Command::new("python3").arg(script).arg("prepare").args(&rest[1..]), std::time::Duration::from_secs(1800));
         return Some(status.map_or_else(|e| { eprintln!("{e}"); 1 }, |s| s.code().unwrap_or(1)));
     }
     if rest.first().map(String::as_str) == Some("ios-visual") {

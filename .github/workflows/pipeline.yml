@@ -201,6 +201,67 @@ jobs:
           mode: upload
           job: ${{ matrix.arch == 'arm64' && 'clis-arm' || 'wf-build' }}
 
+  fuzzer-evidence:
+    name: fuzzer evidence
+    needs: [wf-build]
+    if: ${{ inputs.stages == 'cli' && contains(github.event.head_commit.message, '[fuzzer-evidence]') }}
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: read
+    env:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: ''
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Read staged crawl evidence
+        run: |
+          evidence_sha="$(git log -1 --format='%(trailers:key=Fuzzer-Evidence,valueonly)' "$GITHUB_SHA")"
+          evidence_sha="${evidence_sha:-$GITHUB_SHA}"
+          [[ "$evidence_sha" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 --filter=blob:none origin refs/wf/state
+          mkdir -p "$RUNNER_TEMP/crawl-evidence"
+          for file in screenshots.tar crawl.sqlite fixtures.tar probe.json SHA256SUMS; do
+            git show "FETCH_HEAD:fuzzer/evidence/$evidence_sha/$file" > "$RUNNER_TEMP/crawl-evidence/$file"
+          done
+          cd "$RUNNER_TEMP/crawl-evidence"
+          sha256sum --strict --check SHA256SUMS
+      - name: Upload crawl evidence
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzzer-crawl-evidence
+          path: ${{ runner.temp }}/crawl-evidence/screenshots.tar
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: clis
+          path: ${{ runner.temp }}/crawl-wf
+      - name: Verify the archive and link the SQLite index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          bins="$RUNNER_TEMP/crawl-wf"
+          chmod +x "$bins/wf"
+          source="$RUNNER_TEMP/crawl-evidence"
+          index="$RUNNER_TEMP/crawl-index"
+          mkdir -p "$index"
+          cp "$source/crawl.sqlite" "$source/fixtures.tar" "$source/probe.json" "$index/"
+          "$bins/wf" fuzzer dataset link-artifact --database "$index/crawl.sqlite" --repo "$GITHUB_REPOSITORY" --artifact "$ARTIFACT_ID" > "$index/artifact.json"
+          probe="$source/probe.json"
+          "$bins/wf" fuzzer dataset screenshot --database "$index/crawl.sqlite" \
+            --platform "$(jq -er .platform "$probe")" --fixture "$(jq -er .fixture "$probe")" \
+            --build "$(jq -er .build "$probe")" --fingerprint "$(jq -er .fingerprint "$probe")" \
+            --out "$index/readback.webp" > "$index/screenshot.json"
+      - name: Upload the verified crawl index
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzzer-crawl-index
+          path: ${{ runner.temp }}/crawl-index
+          if-no-files-found: error
+
   plan:
     name: plan
     needs: wf-build
@@ -1252,7 +1313,37 @@ jobs:
         timeout-minutes: 60
         env:
           WF_TEST_OUTPUT_DIR: ${{ runner.temp }}/test-output
+          WF_FUZZER_EVIDENCE_DIR: ${{ runner.temp }}/fuzzer-evidence
         run: wf test run --stage cli-e2e-tests --plan "$RUNNER_TEMP/plan.json" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}"
+      - name: Upload fuzzer screenshot evidence
+        id: fuzzer-evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzzer-evidence-${{ matrix.shard }}
+          path: ${{ runner.temp }}/fuzzer-evidence
+          if-no-files-found: ignore
+      - name: Read back fuzzer screenshot evidence
+        id: fuzzer-readback
+        if: ${{ !cancelled() && steps.fuzzer-evidence.outputs.artifact-id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.fuzzer-evidence.outputs.artifact-id }}
+        run: |
+          evidence="$RUNNER_TEMP/fuzzer-evidence"
+          index="$RUNNER_TEMP/fuzzer-index"
+          mkdir -p "$index"
+          cp "$evidence/crawl.sqlite" "$index/crawl.sqlite"
+          wf fuzzer dataset link-artifact --database "$index/crawl.sqlite" --repo "$GITHUB_REPOSITORY" --artifact "$ARTIFACT_ID" > "$index/artifact.json"
+          fingerprint="$(jq -er '.crawl.journey.screen' "$evidence/report.json")"
+          wf fuzzer dataset screenshot --database "$index/crawl.sqlite" --platform browser --fixture archive-review --build archive-proof --fingerprint "$fingerprint" --out "$RUNNER_TEMP/fuzzer-readback.webp" > "$index/screenshot.json"
+          ffmpeg -v error -i "$RUNNER_TEMP/fuzzer-readback.webp" -f null -
+      - name: Upload the verified fuzzer evidence index
+        if: ${{ !cancelled() && steps.fuzzer-readback.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzzer-index-${{ matrix.shard }}
+          path: ${{ runner.temp }}/fuzzer-index
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true

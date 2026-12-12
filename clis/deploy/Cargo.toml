@@ -22,7 +22,7 @@ path = "src/bin/deploy.rs"
 test = false
 
 [dependencies]
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }

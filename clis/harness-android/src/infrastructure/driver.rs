@@ -448,7 +448,7 @@ impl harness_core::platform::Platform for AndroidPlatform {
 }
 
 fn adb_devices() -> Vec<String> {
-    let Ok(o) = std::process::Command::new("adb").arg("devices").stdin(std::process::Stdio::null()).output() else { return vec![] };
+    let Ok(o) = waits::output(std::process::Command::new("adb").arg("devices").stdin(std::process::Stdio::null()), std::time::Duration::from_secs(600)) else { return vec![] };
     String::from_utf8_lossy(&o.stdout).lines().skip(1).filter_map(|l| l.split_once('\t')).filter(|(_, state)| state.trim() == "device").map(|(s, _)| s.to_string()).collect()
 }
 

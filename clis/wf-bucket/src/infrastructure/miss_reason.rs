@@ -9,7 +9,7 @@ use ci_store::domain::records::{CiCacheEvent, CiMissReason};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The targets Nx is told not to cache (`cache: false` in `tooling/nx/cargo-crates.js`): their tasks always run, by design.
+/// The targets Nx is told not to cache (`cache: false` in `tooling/nx/rust.js`): their tasks always run, by design.
 const UNCACHED_TARGETS: &[&str] = &["cargo-verify-deployed"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

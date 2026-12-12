@@ -1,5 +1,12 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--recover]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
+       wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
+       wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
+       wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
        wf fuzzer queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
        wf fuzzer queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
@@ -37,14 +44,68 @@ uniquely selectable controls in the viewport. excludeLabels lists exact
 labels to skip during visible-control discovery. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
-browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
+browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
+catalogs also accept swipe actions with an exact id or text selector, to as
+two viewport percentages (1–99), and optional duration in milliseconds.
+The swipe starts at the current center of the visible target, so the same
+recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+DFS continues directly when the live checkpoint matches the selected
+branch. When it backtracks, it restores a shortest verified route.
+For browser fixtures with a fuzzer-fixture-route marker, a replay can match
+the same saved hierarchy despite changes to discovery. After a scroll it
+can also match one clipped duplicate DOM row at each viewport edge. The
+route, landmarks, overlays, and projected state must agree, and the next
+recorded action must be available. The report lists checkpointAdjustments
+and any restoreFailures. Actions that were never dispatched stay pending.
+Historical browser fingerprints that stored the fixture route marker inside
+the hierarchy still require the same marker, hierarchy, and offered controls.
+The optional journeys map gives each name a completion-plan path relative
+to the catalog. --journey checks that plan during discovery and verifies it
+again on replay. A previously verified named journey keeps its exact route.
+Browser controls covered by a sheet or mock keyboard remain pending and are
+counted in deferredOccluded. Set coverageGroup on equivalent fixture roots
+with the same reset origin and action policy to reuse verified transitions.
+Run roots sequentially within a group so later roots can read earlier coverage.
+Use a new fixture identity if its data or side effects change.
+For cross-build reuse, set the same coverageRevision on catalogs with the
+same reset data and action side effects, then use --from-build. The crawler
+uses stable element IDs and signatures to reopen changed actions and retain
+other verified actions on the same screen. Set interactionVersions as
+{"element-id": {"tap-on": "v2"}} when the expected behavior changes
+without an accessible change. A stale receipt lists the recorded path steps
+that require re-verification. The old graph retains its original evidence.
 --recover offers available fixture actions to the planner after a rejection.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+
+Give crawl --database to save the frontier, verified paths and run receipts
+in SQLite. If the fixture's graph file is absent, crawl restores it from the
+database. The existing graph directory still holds observations and screenshots.
+Use dataset import to add saved crawls and their recording receipts. A repeated
+import of the same graph reuses its existing database rows. Dataset journey
+returns the saved ordered steps and completion checks for an exact fixture,
+platform and build.
+
+Dataset archive compresses each screenshot losslessly and writes a tar with
+its manifest. Place the resulting screenshots.tar in a GitHub Actions artifact.
+Link-artifact downloads it, verifies the files and records the archive and
+image references in SQLite. Screenshot reads the saved reference and writes
+the verified WebP file.
+
+Dataset compare reports ordered steps, the shortest verified route, recorded
+action timing, time to completion on an exact replay, and replay deviations.
+To save exact before and after frames even when the hierarchy fingerprint is
+unchanged, enable captureTransitions in the crawl fixture.
+
+Fixture serve uses the local web export and prints paths for desktop-empty
+and desktop-populated. Both use a read-only loopback backend and a mock paired
+desktop session. Use the generated catalog with --journey desktop-workspaces.
+The empty fixture reaches the empty workspace view. The populated fixture
+opens a seeded review chat.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths

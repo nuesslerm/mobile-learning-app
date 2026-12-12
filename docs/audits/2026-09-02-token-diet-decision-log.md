@@ -5448,3 +5448,53 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Depth-first browser traversal
 
 - The three-edge fixture reached a two-action branch with one reset under DFS. Breadth-first visited the sibling first and required a fourth physical action to restore the branch in its resume test. Keep BFS as the CLI default and let flow runs opt into DFS.
+
+## 2026-12-12 · Browser gesture crawl
+
+- An anchored swipe needs one element lookup and one existing touch command. The focused real browser tour used seven swipes and three taps in 13.12 s. Keep the gesture targets in fixture data and preserve each saved graph’s action policy on resume.
+
+## 2026-12-12 · Browser eligibility and cross-root coverage
+
+- One modal fixture deferred a covered tap without dispatching it. A second root reused the verified dismissal and reached the same destination in a two-action replay. The named journey passed both visible assertions. Local evidence bundle `run-9b170a196aa48257` passed readback. Keep the fixture group opt-in.
+
+## 2026-12-12 · SQLite crawl import and resume
+
+- Re-importing seven real DFS graphs with 4,101 interactions took 1.24 s on the local Mac. The import reused all seven graph rows and added the previously recorded handwriting replay failure. A two-action browser replay restored from SQLite and passed both named completion checks. Local bundle `run-70e5446c7ac3f3f4` passed readback. Keep SQLite as an option on the existing crawl command so current graph directories can be imported in place.
+
+## 2026-12-12 · Element-level crawl invalidation
+
+- In a two-build browser fixture, the edited action was dispatched once during discovery. The unchanged action reused its outcome and was dispatched once in an explicit replay. The prior named journey recorded exactly one affected step. The app frame also reset correctly to its existing URL after navigation within the frame. Both recording files in bundle `run-8fb09b080afb5633` passed readback. Use the same coverage revision only for fixtures with equivalent reset data and side effects.
+
+## 2026-12-12 · Lossless crawl screenshot archives
+
+- Archived 264 real crawl screenshots. The original PNGs totaled 57,317,082 bytes and the tar with individually compressed WebP images and a manifest is 29,624,320 bytes. A Coding Agent PNG and its decoded WebP had the same RGBA payload hash. The SQLite readback smoke recovered the correct image through an artifact response double, and a repeated link left one archive row and two image rows. Keep image bytes in the tar and query them by source checksum and screen fingerprint.
+
+## 2026-12-12 · Seeded desktop journeys and gesture frames
+
+- Two read-only desktop fixtures used the real web export and reached their completion checks. The populated route required one action once nested label rows resolved like the browser harness. The handwriting route recorded one tap and one swipe, with visible stroke feedback. The editor receipt records three swipes. Keep before and after frames for same-fingerprint gestures when the catalog requests them. A one-step replay across two builds took 1,231 ms and 1,301 ms in one run each, with zero route detours.
+
+## 2026-12-12 · Browser taps on partially covered controls
+
+- The six-step Tamil replay stopped on the flashcard link when the dock covered the flashcard link's tap point. A fresh replay of the same six checkpoints passed after the harness selected an exposed point on the matched link. The real Chromium test also verified that a fully covered target dispatched zero clicks and a partially exposed target dispatched one. Keep the extra hit test on intercepted taps.
+
+## 2026-12-12 · Requeue a divergent replay step
+
+- A real DS Golden Tests scroll reached a different viewport checkpoint. The failed replay preserved its observed screenshot and the previous transition, and requeued the single scroll with seven dependent route records. A fixture with two controls then verified that resuming dispatched the changed action once and reused its verified sibling. Keep strict checkpoint assertions and put only the divergent action back on the frontier.
+
+## 2026-12-12 · Publish a resumed crawl archive
+
+- The combined index recovered screenshot references for 353 of 354 indexed snapshots. All snapshots have a hierarchy reference. One historical alphabet observation has no recorded route or image. Keep the fixture catalog and named checks beside the verified SQLite index so the source data can drive another recorded replay.
+
+- The live hosted archive reduced 88,425,750 PNG bytes to 44,298,240 tar bytes for 423 images. The first GitHub upload passed checksum verification. Local recall from that artifact returned a 1254 × 2748 screenshot with the expected hash. Use the same-run CLI artifact for hosted readback so the database command and checked-out crawler come from the same commit.
+
+## 2026-12-12 · Browser checkpoint matching and shorter restoration
+
+- The saved handwriting graph recovered three actions in 8, 8 and 6 actions from its fixture root. The saved DFS restoration routes including those actions were 20, 20 and 18 actions. The clean Chromium replay also restored four exact recorded steps using the saved hierarchies from the downloaded SQLite index. Keep DFS ordering for action discovery and prefer the shortest verified path for backtracking.
+
+## 2026-12-12 · Keep an exact live DFS checkpoint
+
+- The shorter-restore regression dispatched four actions before the fix, including a redundant second restore. The same fixture now dispatches three actions and verifies the same two frontier interactions. Its exact live fingerprint is sufficient to continue even when the stored DFS path and the route actually taken differ. This also keeps same-screen actions on the active branch.
+
+## 2026-12-12 · Replay fingerprints that already contain a route marker
+
+- The archived Tamil journey stopped at its starting checkpoint with zero actions after the browser driver started reporting the route in a separate field. The exact legacy fingerprint, which already contains the marker in the hierarchy, restored all six actions in 12.421 seconds with both checks passing. A changed route marker still fails before any action runs.

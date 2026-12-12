@@ -2377,6 +2377,76 @@ Options:
 
 </details>
 
+### `wf ci costs`
+
+The committed job costs of the compiled CI areas, or a refresh of them from the CI database
+
+Usage: `wf ci costs [--refresh]`
+
+Examples:
+
+```sh
+wf ci costs --refresh
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci costs [--refresh]
+
+The committed job costs of the compiled CI areas (clis/pipeline/data/ci-graph-costs.json), which `wf check --ci-graph` reads so
+its verdict is the same on every machine. With --refresh it rewrites the file from the sealed CI database: for every area job
+with a `cost_key` (`<workflow>/<job>`, as the cost table names them) the cache-normalised expected seconds, the cold p75 and
+the shard count. Prints {ok, out, jobs, missing}; a key the database has no green run for is listed under `missing` and exits 1.
+
+Options:
+  --refresh                rewrite the snapshot from the CI database
+  -h, --help               display help for command
+```
+
+</details>
+
+### `wf ci generate`
+
+One GitHub workflow from a job spec, the YAML the CI graph compiler commits
+
+Usage: `wf ci generate --spec <file> [--name <workflow>] [--out <path>]`
+
+Examples:
+
+```sh
+wf ci generate --spec jobs.json --out .github/workflows/ci.yml
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci generate --spec <file> [--name <workflow>] [--out <path>]
+
+One GitHub workflow from a job spec: the YAML the CI graph compiler commits. The spec file is a JSON array of jobs
+{id, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}; one of them is `plan`, the root every other job needs.
+`needs:` of a job are `plan` and the producer of every artifact it consumes; the download and upload steps of those artifacts
+are added around its steps; a job with `shards: n` gets a matrix `shard: [1..n]`; `when` is ANDed into the skip-safe guard
+`!cancelled() && !contains(needs.*.result, 'failure')`, so a job runs when its dependencies succeeded or were skipped; `ci-gate`
+needs every job and is the one required check. The output is deterministic: the same spec gives the same bytes.
+
+The spec may instead be {jobs, artifacts}: an artifact declared with a `key` (an expression over the inputs it is built from, such as
+a hashFiles of clis/) is built once per key. `plan` looks the key up (cache lookup-only) and exposes `<artifact>_cached`, the
+producer is skipped when the key exists and otherwise saves it, and every consumer restores it and fails on a miss, so no workflow
+rebuilds what another already built. An artifact without a key travels as a run artifact.
+
+Prints the YAML, or with --out writes it and prints {ok, out, jobs}. A consumed artifact no job produces, or a spec without
+`plan`, prints {ok: false, error, next} and exits 1.
+
+Options:
+  --spec <file>            the job specs (JSON array)
+  --name <workflow>        the workflow's name (default ci)
+  --out <path>             write the YAML here instead of printing it
+  -h, --help               display help for command
+```
+
+</details>
+
 ### `wf ci graph`
 
 The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
@@ -2393,7 +2463,7 @@ wf ci graph ci-hosted-mobile-core.yml --format mermaid
 
 ```text
 Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
-                   [--merge [--share <job,...>]] [--simulate [--costs <file>] [--cap <n>]]
+                   [--merge] [--simulate [--cold] [--costs <file>] [--cap <n>] [--setup <s>]]
        wf ci graph --diff <before.json> <after.json>
 
 The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
@@ -2408,20 +2478,25 @@ critical_path} (depth and the critical path count jobs, not time). `--format mer
 drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff` reads two saved JSON outputs and prints
 {ok, before, after, delta, workflows}: the metrics summed over the workflows (depth and width: the largest) and per workflow.
 
-`--merge` draws the workflows as one graph (their jobs prefixed `<workflow>: `); `--share wf-build,plan` keeps the named jobs
-once, joined to every workflow's neighbours. `--simulate` adds metrics.simulation: a list schedule of the graph under the
-runner cap (default 20), longest remaining chain first, from the median job durations in data/ci-graph-costs.json (or
---costs): {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does not list was not
-run in the recent green runs and costs 0; it is named under `uncosted`.
+`--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
+optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
+(default 20), longest remaining chain first, with the job costs read from the sealed CI database (or --costs):
+expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
+runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
+costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
+not list had no green run and costs 0; it is named under `uncosted`. metrics.layout is what the layout function (shards cut
+to what pays for --setup seconds of runner setup, chain links run in one runner) would make of the graph: {setup_s, jobs_before,
+jobs_after, makespan_before_s, makespan_after_s}.
 
 Options:
   --format <json|mermaid|html>  the output (default json)
   --diff                   compare two saved outputs (two files)
   --merge                  one graph of all the workflows
-  --share <jobs>           with --merge: jobs kept once, by name (wf-build,plan,report)
   --simulate               add the predicted run time and runner time
-  --costs <file>           the job durations (default data/ci-graph-costs.json)
+  --cold                   with --simulate: cost a job by its cache-miss p75
+  --costs <file>           a cost table file instead of the CI database
   --cap <n>                concurrent runner slots (default 20)
+  --setup <s>              seconds of setup a runner pays before its work (default 30)
   --dir <path>             the workflows directory (default .github/workflows)
   --keep-inactive          keep the jobs that are false for their inputs
   -h, --help               display help for command
@@ -3266,7 +3341,14 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--recover]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
+       wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
+       wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
+       wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
@@ -3300,14 +3382,58 @@ uniquely selectable controls in the viewport. excludeLabels lists exact
 labels to skip during visible-control discovery. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
-browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
+browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
+catalogs also accept swipe actions with an exact id or text selector, to as
+two viewport percentages (1–99), and optional duration in milliseconds.
+The swipe starts at the current center of the visible target, so the same
+recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+The optional journeys map gives each name a completion-plan path relative
+to the catalog. --journey checks that plan during discovery and verifies it
+again on replay. A previously verified named journey keeps its exact route.
+Browser controls covered by a sheet or mock keyboard remain pending and are
+counted in deferredOccluded. Set coverageGroup on equivalent fixture roots
+with the same reset origin and action policy to reuse verified transitions.
+Run roots sequentially within a group so later roots can read earlier coverage.
+Use a new fixture identity if its data or side effects change.
+For cross-build reuse, set the same coverageRevision on catalogs with the
+same reset data and action side effects, then use --from-build. The crawler
+uses stable element IDs and signatures to reopen changed actions and retain
+other verified actions on the same screen. Set interactionVersions as
+{"element-id": {"tap-on": "v2"}} when the expected behavior changes
+without an accessible change. A stale receipt lists the recorded path steps
+that require re-verification. The old graph retains its original evidence.
 --recover offers available fixture actions to the planner after a rejection.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+
+Give crawl --database to save the frontier, verified paths and run receipts
+in SQLite. If the fixture's graph file is absent, crawl restores it from the
+database. The existing graph directory still holds observations and screenshots.
+Use dataset import to add saved crawls and their recording receipts. A repeated
+import of the same graph reuses its existing database rows. Dataset journey
+returns the saved ordered steps and completion checks for an exact fixture,
+platform and build.
+
+Dataset archive compresses each screenshot losslessly and writes a tar with
+its manifest. Place the resulting screenshots.tar in a GitHub Actions artifact.
+Link-artifact downloads it, verifies the files and records the archive and
+image references in SQLite. Screenshot reads the saved reference and writes
+the verified WebP file.
+
+Dataset compare reports ordered steps, the shortest verified route, recorded
+action timing, time to completion on an exact replay, and replay deviations.
+To save exact before and after frames even when the hierarchy fingerprint is
+unchanged, enable captureTransitions in the crawl fixture.
+
+Fixture serve uses the local web export and prints paths for desktop-empty
+and desktop-populated. Both use a read-only loopback backend and a mock paired
+desktop session. Use the generated catalog with --journey desktop-workspaces.
+The empty fixture reaches the empty workspace view. The populated fixture
+opens a seeded review chat.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths

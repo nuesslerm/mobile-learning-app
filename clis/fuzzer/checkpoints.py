@@ -13,6 +13,13 @@ class CheckpointError(ValueError):
     pass
 
 
+class CheckpointDrift(CheckpointError):
+    def __init__(self, step, observed):
+        self.step = step
+        self.observed = observed
+        super().__init__(f"Checkpoint expected screen {step['nextScreen']}, observed {observed}")
+
+
 def params_map(params):
     if (not isinstance(params, dict) or len(params) > 16 or
         any(not isinstance(key, str) or not key or len(key) > 64
@@ -55,23 +62,29 @@ def capture_route(actions, *, max_steps=MAX_STEPS):
     return route[:max_steps]
 
 
-def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STEPS):
+def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STEPS,
+                  equivalent=None, required_action=None):
     """Resolve each recorded control by name against the current screen."""
     if not route or len(route) > max_steps or capture_route(route, max_steps=max_steps) != route:
         raise CheckpointError("Invalid checkpoint route")
 
-    def expected(state):
+    def expected(state, previous=None, next_action=None):
         deadline = time.monotonic() + wait_seconds
         while True:
             current, controls = read()
             if current == state:
                 return controls
+            if (previous and equivalent and (next_action is None or next_action in controls.values())
+                    and equivalent(previous, current)):
+                return controls
             if time.monotonic() >= deadline:
+                if previous is not None:
+                    raise CheckpointDrift(previous, current)
                 raise CheckpointError(f"Checkpoint expected screen {state}, observed {current}")
             time.sleep(0.1)
 
-    for step in route:
-        controls = expected(step["screen"])
+    controls = expected(route[0]["screen"])
+    for index, step in enumerate(route):
         refs = [ref for ref, name in controls.items() if name == step["target"]]
         if len(refs) != 1:
             raise CheckpointError("Checkpoint control is missing or ambiguous")
@@ -80,7 +93,8 @@ def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STE
             escape()
         else:
             tap(ref)
-    expected(route[-1]["nextScreen"])
+        next_action = route[index + 1]["target"] if index + 1 < len(route) else required_action
+        controls = expected(step["nextScreen"], step, next_action)
     return route[-1]["nextScreen"]
 
 

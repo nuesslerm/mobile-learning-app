@@ -1,8 +1,13 @@
+import json
 import tempfile
 import unittest
+from functools import partial
+from hashlib import sha256
 from pathlib import Path
+from unittest.mock import patch
 
-from fuzzer import crawl
+from fuzzer import checkpoints, crawl, crawl_document, identity
+from fuzzer.driver import DriverError
 from fuzzer.paths import PathStore
 
 
@@ -38,6 +43,207 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_saved_route_marker_when_the_driver_now_reports_the_route_then_replay_matches(self):
+        class BrowserFixture(Fixture):
+            reports_route = False
+            prefix = "/fixture"
+
+            def observe_for_path(self):
+                route = f"{self.prefix}/{self.current}"
+                marker = {"id": "fuzzer-fixture-route", "label": route}
+                view = {"dom": [*self.screens[self.current]["elements"], marker], "accessibility": []}
+                return {**view, "route": route} if self.reports_route else view
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": "a"}
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "budget": 1}
+            result = crawl.run(BrowserFixture(), store, fixture, **args)
+            graph = json.loads(Path(result["graph"]).read_text())
+            _, outcomes = next(iter(graph["screens"][graph["start"]].items()))
+            destination, = outcomes
+
+            driver = BrowserFixture()
+            driver.reports_route = True
+            replay = crawl.run(driver, store, fixture, destination=destination, **args)
+            self.assertEqual(replay["replayedSteps"], 1)
+
+            driver.prefix = "/different"
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(driver, store, fixture, destination=destination, **args)
+
+    def test_given_a_clipped_list_row_when_replaying_a_scroll_then_only_its_redundant_dom_row_can_differ(self):
+        boundary = {"id": "row", "label": "Onboarding", "text": ""}
+        next_row = {"id": "row", "label": "Pairing", "text": ""}
+        heading = {"id": None, "label": None, "text": "DS golden tests"}
+        accessibility = [
+            {"id": "row", "role": "button", "name": label} for label in ("Onboarding", "Pairing")
+        ]
+        original = {"dom": [heading, boundary, next_row], "accessibility": accessibility}
+        clipped = {"dom": [heading, next_row], "accessibility": accessibility}
+        self.assertEqual(identity.browser_view_match(original, original, after_scroll=False), "same-hierarchy")
+        self.assertEqual(identity.browser_view_match(original, clipped, after_scroll=True), "scroll-edge-row")
+        clipped_text = {**original, "dom": [heading, boundary, next_row, {"id": None, "label": None, "text": "Pairing"}]}
+        self.assertEqual(identity.browser_view_match(original, clipped_text, after_scroll=True), "scroll-edge-row")
+        self.assertIsNone(identity.browser_view_match(original, clipped, after_scroll=False))
+        changed = {**clipped, "accessibility": [accessibility[0], {**accessibility[1], "enabled": False}]}
+        self.assertIsNone(identity.browser_view_match(original, changed, after_scroll=True))
+        self.assertIsNone(identity.browser_view_match(original, {**clipped, "dom": [next_row]}, after_scroll=True))
+
+    def test_given_a_compatible_checkpoint_when_the_next_control_is_missing_then_replay_stops(self):
+        step = {"screen": "root", "target": "scroll", "nextScreen": "expected"}
+        calls = []
+
+        def read():
+            return ("nearby", {}) if calls else ("root", {"scroll": "scroll"})
+
+        with self.assertRaises(checkpoints.CheckpointDrift):
+            checkpoints.restore_route([step], read, calls.append, lambda: None, wait_seconds=0,
+                                      equivalent=lambda *_: True, required_action="favorite")
+        self.assertEqual(calls, ["scroll"])
+
+    def test_given_a_legacy_checkpoint_failure_when_resuming_then_the_undispatched_action_is_retried(self):
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "budget": 1, "traversal": "dfs"}
+            initial = crawl.run(Fixture(), store, fixture, **args)
+            path = Path(initial["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            pending = next(action for action in graph["screens"][start] if action.startswith("b:"))
+            error = "Checkpoint expected screen old, observed new"
+            graph["blocked"][start] = {pending: error}
+            path.write_text(json.dumps(graph))
+
+            resumed = Fixture()
+            result = crawl.run(resumed, store, fixture, **args)
+            self.assertEqual(resumed.actions, ["b"])
+            self.assertEqual(result["coverage"]["blocked"], 0)
+            self.assertEqual(json.loads(path.read_text())["historicalRestoreFailures"][start][pending], error)
+
+    def test_given_legacy_screen_images_when_imported_then_steps_reference_the_existing_images(self):
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": "a"}
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(Fixture(), store, fixture, platform="browser", build="original", budget=1)
+            graph_path = Path(result["graph"])
+            graph = json.loads(graph_path.read_text())
+            directory = Path(root) / "crawl-screenshots" / graph_path.stem
+            directory.mkdir(parents=True)
+            for fingerprint in graph["screens"]:
+                (directory / f"{fingerprint}.png").write_bytes(fingerprint.encode())
+            document = crawl_document.document(graph, store.directory)
+            snapshots = {snapshot["fingerprint"]: snapshot for snapshot in document["snapshots"]}
+            transition, = document["transitions"]
+            for field, role in (("beforeScreenshot", "source"), ("afterScreenshot", "destination")):
+                fingerprint = transition["step"][role]
+                self.assertEqual(transition[field], snapshots[fingerprint]["screenshot"])
+                self.assertEqual(snapshots[fingerprint]["screenshotSha256"], sha256(fingerprint.encode()).hexdigest())
+
+    def test_given_replay_drift_when_resumed_then_only_the_changed_action_is_reverified(self):
+        class ChangingFixture(Fixture):
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        rig = ChangingFixture()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"any": [
+                {"visible": {"text": "A"}}, {"visible": {"text": "Updated A"}}
+            ]}}))
+            args = {"platform": "browser", "build": "original", "budget": 3, "traversal": "dfs"}
+            initial = crawl.run(rig, store, fixture, journey=("open-a", plan), **args)
+            crawl.run(rig, store, fixture, **args)
+            journey = initial["journey"]
+            path = Path(initial["graph"])
+            rig.screens = {**rig.screens, "a": screen("Updated A")}
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(rig, store, fixture, destination=journey["screen"], journey=("open-a", plan), **args)
+            graph = json.loads(path.read_text())
+            drift, = graph["replayDrift"]
+            self.assertEqual(drift["step"], journey["route"][0])
+            self.assertEqual(list(drift["priorOutcomes"]), [journey["screen"]])
+            self.assertEqual(list(drift["journeys"].values()), [journey])
+            self.assertFalse(graph["journeys"])
+            stored = crawl_document.document(graph, store.directory)
+            self.assertTrue(any(row["name"] == "open-a" for row in stored["paths"]))
+
+            rig.actions.clear()
+            resumed = crawl.run(rig, store, fixture, journey=("open-a", plan), **args)
+            self.assertEqual(rig.actions, ["a"])
+            self.assertTrue(resumed["journey"]["met"])
+            self.assertNotEqual(resumed["journey"]["screen"], journey["screen"])
+
+    def test_given_nested_duplicate_labels_when_resolving_then_only_the_deepest_control_matches(self):
+        action = {"verb": "tap-on", "strategy": "text", "selector": "Mobile checkout"}
+        parent = {"label": "Mobile checkout", "locator": ":root > div:nth-child(1)"}
+        child = {"text": "Mobile checkout", "locator": parent["locator"] + " > span:nth-child(1)"}
+        other = {"text": "Mobile checkout", "locator": ":root > div:nth-child(2)"}
+        rows = [parent, child, other]
+        self.assertEqual(crawl.matching(rows, action), [child, other])
+
+    def test_given_an_editor_iframe_when_a_gesture_hits_its_contents_then_the_gesture_is_eligible(self):
+        observation = {"dom": [{"id": "editor", "hitReachable": False, "gestureReachable": True}]}
+        actions = {
+            "tap": {"verb": "tap-on", "selector": "editor", "strategy": "id"},
+            "swipe": {"verb": "swipe", "selector": "editor", "strategy": "id", "to": [30, 45]},
+        }
+        self.assertEqual(crawl.deferred_actions(observation, actions), ["tap"])
+
+    def test_given_one_control_changes_when_crawled_then_only_its_action_reopens(self):
+        class BuildOne(Fixture):
+            screens = {**Fixture.screens, "a": screen("Original destination")}
+
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        class BuildTwo(BuildOne):
+            screens = {**BuildOne.screens, "a": screen("Revised destination")}
+            screens["start"] = screen("Start", "a", "b")
+            screens["start"]["elements"][1]["text"] = "Updated button label"
+
+        fixture = {"id": "test", "reset": "http://localhost/", "coverageRevision": "fixture-v1", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        prior = BuildOne()
+        current = BuildTwo()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"visible": {"text": "Original destination"}}}))
+            before = crawl.run(prior, store, fixture, platform="browser", build="a", budget=5,
+                               traversal="dfs", journey=("original", plan))
+            crawl.run(prior, store, fixture, platform="browser", build="a", budget=5, traversal="dfs")
+            baseline_path = Path(before["graph"])
+            baseline = json.loads(baseline_path.read_text())
+            after = crawl.run(current, store, fixture, platform="browser", build="b", from_build="a",
+                              budget=1, traversal="dfs")
+            self.assertEqual(current.actions, ["a"])
+            self.assertEqual(after["coverage"]["inheritedVerified"], 1)
+            graph = json.loads(Path(after["graph"]).read_text())
+            stale, = after["staleInteractions"][graph["start"]].values()
+            self.assertEqual(stale["journeys"], [{"journey": "original", "steps": [0]}])
+            before_action_b = next(key for key in baseline["screens"][baseline["start"]] if key.startswith("b:"))
+            destination_b, = baseline["screens"][baseline["start"]][before_action_b]
+            replay = crawl.run(current, store, fixture, platform="browser", build="b", budget=1,
+                               destination=destination_b)
+            self.assertEqual(replay["replayedSteps"], 1)
+            self.assertEqual(json.loads(baseline_path.read_text()), baseline)
+        self.assertEqual(current.actions, ["a", "b"])
+
     def test_given_a_partial_crawl_when_resumed_then_it_expands_the_shallow_frontier_first(self):
         rig = Fixture()
         fixture = {"id": "test", "reset": "http://localhost/", "actions": [
@@ -75,6 +281,32 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(rig.actions, ["a", "deep", "b"])
         self.assertEqual(finished["coverage"], {"states": 4, "attempted": 3, "pending": 0, "blocked": 0})
 
+    def test_given_dfs_reaches_a_frontier_by_a_shortcut_when_the_screen_is_live_then_it_keeps_using_it(self):
+        shared = screen("Shared", "hold", "next")
+
+        class Shortcuts(Fixture):
+            screens = {"start": screen("Start", "a", "b"), "a": screen("Bridge", "deep"),
+                       **dict.fromkeys(("b", "deep", "hold", "next"), shared)}
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep", "hold", "next")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+            seed = crawl.run(Shortcuts(), store, fixture, budget=10, **args)
+            path = Path(seed["graph"])
+            graph = json.loads(path.read_text())
+            actions = next(actions for actions in graph["screens"].values()
+                           if any(key.startswith("hold:") for key in actions))
+            for outcome in actions.values():
+                outcome.clear()
+            path.write_text(json.dumps(graph))
+
+            resumed = Shortcuts()
+            crawl.run(resumed, store, fixture, budget=2, **args)
+            self.assertEqual(resumed.actions, ["b", "hold", "next"])
+
     def test_given_a_cycle_when_selecting_the_depth_frontier_then_known_screens_are_not_revisited(self):
         from fuzzer.coverage import depth_frontier
 
@@ -83,6 +315,110 @@ class CrawlTest(unittest.TestCase):
         current, action, route = depth_frontier(screens, "root", {("child", "blocked"): 2})
         self.assertEqual((current, action), ("child", "deep"))
         self.assertEqual(route, [{"screen": "root", "target": "a", "nextScreen": "child"}])
+
+    def test_given_swipe_recipe_when_its_handle_is_unique_then_dfs_records_and_replays_it(self):
+        class SheetFixture(Fixture):
+            screens = {"start": screen("Sheet", "SheetHandle"), "closed": screen("Closed")}
+
+            def gesture(self, action, observation):
+                self.actions.append(action["selector"])
+                self.current = "closed"
+
+        swipe = {"verb": "swipe", "strategy": "id", "selector": "SheetHandle", "to": [50, 95]}
+        fixture = {"id": "sheet", "reset": "http://localhost/", "actions": [swipe]}
+        driver = SheetFixture()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(driver, store, fixture, platform="browser", build="a", budget=5, traversal="dfs")
+            graph = json.loads(Path(result["graph"]).read_text())
+            destination = next(key for key in graph["screens"] if key != graph["start"])
+            replay = crawl.run(driver, store, fixture, platform="browser", build="a", budget=1, destination=destination)
+        self.assertEqual(driver.actions, ["SheetHandle", "SheetHandle"])
+        self.assertEqual(replay["replayedSteps"], 1)
+        self.assertFalse(crawl.controls(screen("Sheet", "SheetHandle", "SheetHandle"), [swipe], (), "browser"))
+        self.assertFalse(crawl.controls(screen("Closed"), [swipe], (), "browser"))
+
+    def test_given_a_moved_handle_when_replayed_then_swipe_starts_at_its_current_bounds(self):
+        from fuzzer.driver import HarnessDriver
+
+        calls = []
+        driver = HarnessDriver("wf", "browser", "fixture")
+        driver._run = lambda *args: calls.append(args) or {"bounds": {"cx": 42.6, "cy": 410.2}}
+        driver.gesture({"verb": "swipe", "strategy": "id", "selector": "SheetHandle", "to": [50, 95]}, {})
+        self.assertEqual(calls, [
+            ("get-element", "--id", "^SheetHandle$"),
+            ("swipe", "43,410", "50%,95%", "--duration", "400"),
+        ])
+
+    def test_given_occluded_controls_when_crawled_then_they_stay_pending_without_a_tap(self):
+        class Covered(Fixture):
+            def observe_for_path(self):
+                observation = super().observe_for_path()
+                return {"dom": [{**row, "hitReachable": row.get("id") != "a"} for row in observation["elements"]],
+                        "accessibility": []}
+
+        driver = Covered()
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="a", budget=10)
+        self.assertEqual(driver.actions, ["b"])
+        self.assertEqual(result["coverage"], {"states": 2, "attempted": 1, "pending": 1,
+                                             "blocked": 0, "deferredOccluded": 1})
+
+    def test_given_a_named_journey_when_its_checks_pass_then_dfs_saves_and_replays_its_route(self):
+        class Visible(Fixture):
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        driver = Visible()
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"visible": {"text": "Deep"}}}))
+            options = {"platform": "browser", "build": "a", "budget": 10, "traversal": "dfs",
+                       "journey": ("reach deep", plan)}
+            report = crawl.run(driver, store, fixture, **options)
+            self.assertEqual(driver.actions, ["a", "deep"])
+            self.assertTrue(report["journey"]["met"])
+            self.assertEqual(report["coverage"]["pending"], 1)
+            replay = crawl.run(driver, store, fixture, destination=report["journey"]["screen"], **options)
+            self.assertTrue(replay["journey"]["met"])
+            self.assertEqual(replay["route"], report["journey"]["route"])
+
+    def test_given_compatible_roots_when_they_converge_then_verified_edges_are_reused_and_rebased(self):
+        class Roots(Fixture):
+            screens = {"first": screen("First", "a"), "second": screen("Second", "b"),
+                       "shared": screen("Shared", "finish"), "done": screen("Done")}
+
+            def open(self, url):
+                self.current = url.rsplit("/", 1)[-1]
+
+            def tap(self, strategy, selector):
+                name = selector.strip("^$")
+                self.actions.append(name)
+                self.current = "done" if name == "finish" else "shared"
+
+        actions = [{"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "finish")]
+        options = dict(platform="browser", build="build", budget=10, traversal="dfs")
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = Roots()
+            first = {"id": "first", "reset": "http://localhost/first", "coverageGroup": "same-state", "actions": actions}
+            second = {**first, "id": "second", "reset": "http://localhost/second"}
+            original = crawl.run(driver, store, first, **options)
+            resumed = crawl.run(driver, store, second, **options)
+            self.assertEqual(driver.actions, ["a", "finish", "b"])
+            self.assertEqual(resumed["coverage"]["sharedVerified"], 1)
+            graph = json.loads(Path(original["graph"]).read_text())
+            destination = next(key for key, actions in graph["screens"].items() if not actions)
+            replay = crawl.run(driver, store, second, destination=destination, **options)
+            self.assertEqual(driver.actions[-2:], ["b", "finish"])
+            self.assertEqual(replay["replayedSteps"], 2)
 
     def test_given_volatile_markup_when_fingerprinted_then_semantic_screen_and_state_determine_identity(self):
         from fuzzer.identity import identify
@@ -122,7 +458,6 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(dependent["route"][0]["target"], transition["action"])
 
     def test_given_fixture_receipts_when_state_is_read_then_only_current_allowlisted_fields_affect_identity(self):
-        import json
         from fuzzer.identity import Projection
 
         with tempfile.TemporaryDirectory() as root:
@@ -140,7 +475,6 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(projection.read(), {"mode": "empty"})
 
     def test_given_a_rejected_action_when_recovery_runs_then_original_failure_and_assisted_edge_are_saved(self):
-        import json
         from fuzzer.driver import DriverError
 
         class Rejects(Fixture):
@@ -192,7 +526,6 @@ class CrawlTest(unittest.TestCase):
                          {("id", "open-menu"), ("text", "Show projects")})
 
     def test_given_a_fixture_with_screenshots_when_crawled_then_root_and_reached_screens_have_evidence(self):
-        import json
 
         class Capture(Fixture):
             def screenshot(self, path):
@@ -213,7 +546,6 @@ class CrawlTest(unittest.TestCase):
                 self.assertTrue((store.directory / "observations" / (entry["observation"] + ".json")).is_file())
 
     def test_given_a_changed_reset_when_crawled_then_pending_actions_and_both_screens_are_saved(self):
-        import json
 
         class ChangingReset(Fixture):
             def open(self, url):

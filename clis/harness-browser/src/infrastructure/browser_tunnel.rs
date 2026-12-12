@@ -22,7 +22,7 @@ const SERVICES: [Mapping; 4] = [
 /// bare name (`x-prod` registers as `x-prod-2`), so the tailnet is asked rather than the pattern guessed. An unknown host
 /// is returned unchanged.
 fn live_host(host: &str) -> String {
-    let Ok(out) = Command::new("tailscale").args(["status", "--json"]).output() else { return host.to_string() };
+    let Ok(out) = waits::output(Command::new("tailscale").args(["status", "--json"]), std::time::Duration::from_secs(120)) else { return host.to_string() };
     if !out.status.success() {
         return host.to_string();
     }

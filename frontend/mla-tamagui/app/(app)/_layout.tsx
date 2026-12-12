@@ -32,7 +32,7 @@ export default function AppLayout() {
   const iosDark = Platform.OS === 'ios' && scheme === 'dark';
   const drawer = (
       <Drawer
-        drawerContent={(props) => <AppDrawerContent {...props} />}
+        drawerContent={({ navigation }) => <AppDrawerContent navigation={navigation} />}
         screenOptions={({ navigation }) => ({
           headerShown: false,
           drawerType: 'back',

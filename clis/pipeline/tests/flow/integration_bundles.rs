@@ -62,7 +62,7 @@ fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then
         }
     }
     // and the layouts are the ones the tasks declare as Nx outputs
-    let nx = std::fs::read_to_string(repo_root().join("tooling/nx/cargo-crates.js")).unwrap();
+    let nx = std::fs::read_to_string(repo_root().join("tooling/nx/rust.js")).unwrap();
     assert!(nx.contains("const RECORDS = '.agents/tmp/test-output'") && nx.contains("/cargo-integration`"), "the crates' integration outputs");
 
     // When the workflow's publish step runs over them, with `wf` the binary under test

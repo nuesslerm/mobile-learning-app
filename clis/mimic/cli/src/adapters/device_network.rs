@@ -2,7 +2,7 @@ use mimic_proxy_core::application::ports::DeviceNetwork;
 use serde_json::Value;
 use std::io::Write;
 use std::net::SocketAddr;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 pub struct IosNetwork {
     pub device: String,
@@ -14,21 +14,17 @@ impl IosNetwork {
     fn call(&self, action: &[&str], input: Option<&[u8]>) -> Result<Value, String> {
         let executable = std::env::var_os("WF_IOS_HARNESS_BIN").unwrap_or_else(|| "wf".into());
         let mut cmd = Command::new(executable);
-        cmd.env("WF_USAGE", "off").arg("ios").args(action).args(["--device", &self.device])
-            .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::piped()).stderr(Stdio::inherit());
+        cmd.env("WF_USAGE", "off").arg("ios").args(action).args(["--device", &self.device]);
         if action[0] == "proxy" {
             cmd.args(["--service", &self.service, "--managed-session", &self.session, "--allow-host-proxy"]);
         }
-        let mut child = cmd.spawn().map_err(|e| format!("Could not start wf ios {} {}: {e}", action[0], action[1]))?;
-        let written = input.map_or(Ok(()), |bytes| child.stdin.take().expect("piped input").write_all(bytes));
-        let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        let out = waits::output_with_input(&mut cmd, Some(input.unwrap_or_default()), std::time::Duration::from_secs(600)).map_err(|e| format!("wf ios {} {}: {e}", action[0], action[1]))?;
+        let _ = std::io::stderr().write_all(&out.stderr);
         let response: Value = serde_json::from_slice(&out.stdout)
             .map_err(|_| format!("wf ios {} {} did not return a JSON result ({})", action[0], action[1], out.status))?;
         if !out.status.success() || response["ok"] != true {
             return Err(response["error"].as_str().unwrap_or("The iOS network command failed").to_owned());
         }
-        written.map_err(|e| e.to_string())?;
         Ok(response["result"].clone())
     }
 }

@@ -497,7 +497,17 @@ impl Daemon {
                     target["tapPoint"] = json!({ "x": x, "y": y });
                     let hit = b.page().eval(&crate::infrastructure::driver::finder(&target))?;
                     if let Some(blocker) = text(&hit, "blocker") {
-                        return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                        let blocked = || format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}");
+                        let alternate = &hit["alternatePoint"];
+                        let (ax, ay) = alternate["x"].as_f64().zip(alternate["y"].as_f64()).ok_or_else(blocked)?;
+                        if b.session.as_ref().is_some_and(|s| s.framed()) {
+                            let point = [ox + ax * scale, oy + ay * scale];
+                            let check = format!("{SHELL_TAP_POINT}({}, null)", json!(point));
+                            if text(&b.page().eval_page(&check)?, "blocker").is_some() {
+                                return Err(blocked());
+                            }
+                        }
+                        (x, y) = (ax, ay);
                     }
                 }
                 let (px, py, hold) = b.page().tap_point(ox + x * scale, oy + y * scale, touch)?;

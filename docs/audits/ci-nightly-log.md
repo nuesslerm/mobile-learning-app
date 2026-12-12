@@ -225,3 +225,12 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48599087308 (2026-12-10 16:56 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings; the `waits` registry break of the audit run.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-12
+
+- No new verdict for the second night: the scheduled audit run 48847284601 (2026-12-11 18:26 UTC) failed after 1 min with the same error as 2026-12-11, `no matching package named 'waits' found` (build of `wf` from the `mla` registry), so no `ci-audit` artifact exists. The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 110 hard), now 3 days old.
+- Fixes landed: none. Owner item unchanged: the scheduled runs build from `main`, which does not hold `dev`'s registry changes (`waits`, and today `fuzzer-store` in the index); merge `dev` to `main`, or publish the crates to `mla` before `main` names them.
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48846026964 (2026-12-11 18:19 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings; the `waits` registry break of the audit run (second night).
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).

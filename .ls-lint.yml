@@ -313,6 +313,15 @@ ls:
   dbs/ci-store/src/*/*:
     .dir: snake_case
     .rs: snake_case
+  dbs/fuzzer-store/src:
+    .dir: regex:(src|domain|application|infrastructure|testing)
+    .rs: regex:(lib|testing)
+  dbs/fuzzer-store/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  dbs/fuzzer-store/src/*/*:
+    .dir: snake_case
+    .rs: snake_case
   dbs/perf-store/src:
     .dir: regex:(src|domain|application|infrastructure|testing)
     .rs: regex:(lib|testing)
