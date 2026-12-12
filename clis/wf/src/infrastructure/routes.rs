@@ -51,6 +51,9 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
 ];
 
 fn fuzzer(args: &[String]) -> Option<i32> {
+    if args.first().is_some_and(|verb| verb == "_dataset-store") {
+        return Some(super::fuzzer_store::run(&args[1..]));
+    }
     let binary = std::env::current_exe().ok()?;
     let status = waits::status(std::process::Command::new("python3")
         .env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))

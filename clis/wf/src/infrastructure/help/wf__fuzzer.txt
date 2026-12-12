@@ -1,5 +1,7 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--recover]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
        wf fuzzer queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
        wf fuzzer queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
@@ -57,6 +59,14 @@ Use a new fixture identity if its data or side effects change.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+
+Give crawl --database to save the frontier, verified paths and run receipts
+in SQLite. If the fixture's graph file is absent, crawl restores it from the
+database. The existing graph directory still holds observations and screenshots.
+Use dataset import to add saved crawls and their recording receipts. A repeated
+import of the same graph reuses its existing database rows. Dataset journey
+returns the saved ordered steps and completion checks for an exact fixture,
+platform and build.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths

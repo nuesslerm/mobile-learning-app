@@ -17,6 +17,7 @@
     { "name": "rca-ladder", "kind": "rust", "path": "libraries/rca-core/plugins/ladder", "registry": "mla" },
     { "name": "perf-store", "kind": "rust", "path": "dbs/perf-store", "registry": "mla" },
     { "name": "ci-store", "kind": "rust", "path": "dbs/ci-store", "registry": "mla" },
+    { "name": "fuzzer-store", "kind": "rust", "path": "dbs/fuzzer-store", "registry": "mla" },
     { "name": "agent-api-proto", "kind": "rust", "path": "libraries/agent-api/agent-api-proto", "registry": "mla" },
     { "name": "exec-proto", "kind": "rust", "path": "libraries/agent-api/exec-proto", "registry": "mla" },
     { "name": "agent-api-accounts", "kind": "rust", "path": "libraries/agent-api/agent-api-accounts", "registry": "mla" },

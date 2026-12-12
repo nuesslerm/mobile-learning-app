@@ -3341,7 +3341,9 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--recover]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
@@ -3383,10 +3385,26 @@ recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+The optional journeys map gives each name a completion-plan path relative
+to the catalog. --journey checks that plan during discovery and verifies it
+again on replay. A previously verified named journey keeps its exact route.
+Browser controls covered by a sheet or mock keyboard remain pending and are
+counted in deferredOccluded. Set coverageGroup on equivalent fixture roots
+with the same reset origin and action policy to reuse verified transitions.
+Run roots sequentially within a group so later roots can read earlier coverage.
+Use a new fixture identity if its data or side effects change.
 --recover offers available fixture actions to the planner after a rejection.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+
+Give crawl --database to save the frontier, verified paths and run receipts
+in SQLite. If the fixture's graph file is absent, crawl restores it from the
+database. The existing graph directory still holds observations and screenshots.
+Use dataset import to add saved crawls and their recording receipts. A repeated
+import of the same graph reuses its existing database rows. Dataset journey
+returns the saved ordered steps and completion checks for an exact fixture,
+platform and build.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths

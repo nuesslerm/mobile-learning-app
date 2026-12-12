@@ -1,0 +1,103 @@
+"""Read and write crawl data through the project's SQLite store."""
+
+import json
+from pathlib import Path
+import subprocess
+
+from . import checkpoints
+from .crawl_document import document, encode
+
+
+class Dataset:
+    def __init__(self, wf, database):
+        self.wf = wf
+        self.database = database.resolve()
+        self.database.parent.mkdir(parents=True, exist_ok=True)
+
+    def send(self, requests):
+        try:
+            proc = subprocess.run(
+                [self.wf, "fuzzer", "_dataset-store", str(self.database)],
+                input="".join(encode(request) + "\n" for request in requests),
+                text=True,
+                capture_output=True,
+                timeout=300,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise ValueError("The fuzzer SQLite store timed out") from error
+        replies = [json.loads(line) for line in proc.stdout.splitlines()]
+        problem = next((reply["error"] for reply in replies if not reply["ok"]), None)
+        if proc.returncode or problem or len(replies) != len(requests):
+            raise ValueError(problem or proc.stderr.strip() or "Crawl store returned an incomplete response")
+        return [reply["result"] for reply in replies]
+
+    def graph(self, crawl):
+        result, = self.send([{"operation": "graph", "crawl": crawl}])
+        return json.loads(result["graph"]) if result["graph"] is not None else None
+
+    def journey(self, crawl, name):
+        result, = self.send([{"operation": "journey", "crawl": crawl, "name": name}])
+        for path in result["paths"]:
+            if path["completion"] is not None:
+                path["completion"] = json.loads(path["completion"])
+        return result
+
+    def save(self, graph, store, report, *, replay=False):
+        batch = [{"operation": "save", "document": document(graph, store)}]
+        run = {"kind": "replay" if replay else "crawl",
+               "verdict": "pass" if report["ok"] else "fail",
+               "durationMs": report["durationMs"], "report": encode(report), "recordings": []}
+        batch.append(run_request(batch[0]["document"]["identity"]["id"], run))
+        self.send(batch)
+
+    def import_stores(self, stores):
+        graph_count = 0
+        imported = 0
+        runs = 0
+        for source in stores:
+            paths = sorted((source / "crawls").glob("*.json"))
+            if not paths:
+                raise ValueError(f"No crawl graphs in {source}")
+            graph_count += len(paths)
+            for path in paths:
+                graph = read_json(path)
+                batch = [{"operation": "save", "document": document(graph, source),
+                          "import": checkpoints.stable_key(graph)}]
+                if (source / "report.json").is_file():
+                    batch.extend(legacy_runs(source, path.stem))
+                results = self.send(batch)
+                imported += int(results[0]["saved"])
+                runs += len(batch) - 1
+        return {"graphs": graph_count, "imported": imported, "runReceipts": runs}
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def run_request(crawl, run, known_id=None):
+    return {"operation": "run", "crawl": crawl,
+            "run": {"id": known_id or checkpoints.stable_key([crawl, run]), **run}}
+
+
+def legacy_runs(source, crawl):
+    report = read_json(source / "report.json")
+    if Path(report.get("graph", "")).stem != crawl:
+        return []
+    publication = source / "published.json"
+    bundle = read_json(publication).get("runId") if publication.is_file() else None
+    files = [{"file": Path(filename).name, "bundle": bundle} for filename in report.get("recordings", [])]
+    duration = report.get("durationS")
+    run = {"kind": "crawl", "verdict": report.get("verdict", "unknown"),
+           "durationMs": round(duration * 1000) if duration is not None else None,
+           "report": encode(report), "recordings": files}
+    requests = [run_request(crawl, run, bundle)]
+    failed_replay = report.get("replayError")
+    if str(report.get("error", "")).startswith("replay:"):
+        failed_replay = {"error": report["error"], "route": report.get("deepestFlow", [])}
+    if report.get("replay") or failed_replay:
+        replay = {"kind": "replay", "verdict": "pass" if report.get("replay") else "fail",
+                  "durationMs": None, "report": encode(report.get("replay") or failed_replay),
+                  "recordings": files}
+        requests.append(run_request(crawl, replay, f"{bundle}:replay" if bundle else None))
+    return requests

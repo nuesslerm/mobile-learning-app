@@ -573,7 +573,8 @@ def graph_path(directory, fixture, platform, build):
     return directory / "crawls" / f"{key}.json"
 
 
-def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None, destination=None, traversal="bfs", replay_route=None, journey=None):
+def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None,
+        destination=None, traversal="bfs", replay_route=None, journey=None, dataset=None):
     validate_fixture(fixture)
     if traversal not in ("bfs", "dfs"):
         raise ValueError("Traversal must be bfs or dfs")
@@ -585,7 +586,9 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
     previous = None
     if from_build:
         source = graph_path(store.directory, fixture, platform, from_build)
-        previous = json.loads(source.read_text())
+        previous = dataset.graph(source.stem) if dataset is not None else None
+        if previous is None:
+            previous = json.loads(source.read_text())
         if previous.get("schema") != SCHEMA:
             raise ValueError("Unsupported baseline crawl graph schema")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -594,5 +597,23 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise DriverError("crawl", "This fixture and build already have an active crawl") from error
+        if dataset is not None and not path.is_file():
+            saved = dataset.graph(path.stem)
+            if saved is not None:
+                _write(path, saved)
         crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey)
-        return crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)
+        started = monotonic()
+        try:
+            report = crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)
+        except DriverError as error:
+            if dataset is not None and crawler.graph.get("start"):
+                failure = {"ok": False, "error": str(error), "verb": error.verb,
+                           "evidence": error.evidence, "durationMs": round((monotonic() - started) * 1000)}
+                dataset.save(crawler.graph, store.directory, failure, replay=bool(destination))
+            raise
+        if dataset is not None:
+            dataset.save(crawler.graph, store.directory, {
+                **report, "ok": report.get("journey", {}).get("met", True),
+                "durationMs": round((monotonic() - started) * 1000),
+            }, replay=bool(destination))
+        return report

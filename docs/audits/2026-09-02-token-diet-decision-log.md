@@ -5456,3 +5456,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Browser eligibility and cross-root coverage
 
 - One modal fixture deferred a covered tap without dispatching it. A second root reused the verified dismissal and reached the same destination in a two-action replay. The named journey passed both visible assertions. Local evidence bundle `run-9b170a196aa48257` passed readback. Keep the fixture group opt-in.
+
+## 2026-12-12 · SQLite crawl import and resume
+
+- Re-importing seven real DFS graphs with 4,101 interactions took 1.24 s on the local Mac. The import reused all seven graph rows and added the previously recorded handwriting replay failure. A two-action browser replay restored from SQLite and passed both named completion checks. Local bundle `run-70e5446c7ac3f3f4` passed readback. Keep SQLite as an option on the existing crawl command so current graph directories can be imported in place.

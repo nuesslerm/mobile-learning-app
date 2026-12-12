@@ -1676,6 +1676,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "fuzzer-store"
+version = "0.1.1"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "9c51388af9c5d736cfc4613386f841501372d89af615d3997923cf3c5fe63e26"
+dependencies = [
+ "async-trait",
+ "sea-orm",
+ "sea-orm-migration",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4981,6 +4995,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e640d9b0964e9d39df633548591090ab92f7a4567bc31d3891af23471a3365c6"
 dependencies = [
  "lazy_static",
+ "serde_json",
  "thiserror",
  "ts-rs-macros",
 ]
@@ -5321,6 +5336,7 @@ dependencies = [
  "base64 0.22.1",
  "cli-http",
  "deploy",
+ "fuzzer-store",
  "harness-flow",
  "knowledge",
  "pipeline",
@@ -5330,6 +5346,7 @@ dependencies = [
  "serde_json",
  "telemetry",
  "tempfile",
+ "tokio",
  "waits 0.3.0",
  "wf-bench",
  "wf-bucket",
