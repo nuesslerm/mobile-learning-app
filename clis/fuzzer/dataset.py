@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 
-from . import checkpoints
+from . import checkpoints, image_archive, repository_artifact
 from .crawl_document import document, encode
 
 
@@ -49,6 +49,26 @@ class Dataset:
                "durationMs": report["durationMs"], "report": encode(report), "recordings": []}
         batch.append(run_request(batch[0]["document"]["identity"]["id"], run))
         self.send(batch)
+
+    def link_artifact(self, repository, artifact_id, run):
+        location = repository_artifact.locator(repository, artifact_id)
+        with repository_artifact.download(location) as archive:
+            receipt = image_archive.verify(archive)
+        registered = {"id": location, "sha256": receipt["sha256"], "bytes": receipt["archiveBytes"],
+                      "run": run, "images": receipt["images"]}
+        self.send([{"operation": "archive", "archive": registered}])
+        return {"artifact": location, "sha256": receipt["sha256"], "images": len(receipt["images"])}
+
+    def screenshot(self, crawl, fingerprint, output):
+        result, = self.send([{"operation": "image", "crawl": crawl, "fingerprint": fingerprint}])
+        reference = result["reference"]
+        if reference is None:
+            raise ValueError("No verified screenshot artifact matches that screen")
+        with repository_artifact.download(reference["artifact"]) as archive:
+            if image_archive.verify(archive)["sha256"] != reference["archiveSha256"]:
+                raise ValueError("The downloaded archive no longer matches its SQLite reference")
+            image_archive.extract(archive, reference["image"], output)
+        return {**reference, "path": str(output.resolve())}
 
     def import_stores(self, stores):
         graph_count = 0

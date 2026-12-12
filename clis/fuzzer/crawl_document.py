@@ -1,6 +1,7 @@
 """Translate saved fuzzer graphs to the SQLite store document format."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 
 from . import checkpoints, coverage
@@ -30,14 +31,21 @@ def document(graph, store):
     transitions = []
     paths = {}
     evidence = graph.get("screenEvidence", {})
+    root = Path(store).resolve()
     for fingerprint, actions in graph["screens"].items():
         observation = graph["observations"].get(fingerprint)
         screenshot = evidence.get(fingerprint, {}).get("screenshot")
+        screenshot_hash = None
+        if screenshot:
+            picture = (root / screenshot).resolve()
+            if picture.is_relative_to(root / "crawl-screenshots") and picture.is_file():
+                screenshot_hash = sha256(picture.read_bytes()).hexdigest()
         snapshots.append({"fingerprint": fingerprint, "observation": observation, "screenshot": screenshot,
+                          "screenshotSha256": screenshot_hash,
                           "identity": encode(graph["identities"].get(fingerprint, {}))})
         if observation:
-            filename = Path(store) / "observations" / f"{observation}.json"
-            if filename.is_file():
+            filename = (root / "observations" / f"{observation}.json").resolve()
+            if filename.is_relative_to(root / "observations") and filename.is_file():
                 observations.append({"digest": observation, "hierarchy": filename.read_text(encoding="utf-8")})
         blocked = graph["blocked"].get(fingerprint, {})
         deferred = graph.get("deferred", {}).get(fingerprint, ())

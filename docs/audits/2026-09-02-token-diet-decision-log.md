@@ -5464,3 +5464,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Element-level crawl invalidation
 
 - In a two-build browser fixture, the edited action was dispatched once during discovery. The unchanged action reused its outcome and was dispatched once in an explicit replay. The prior named journey recorded exactly one affected step. The app frame also reset correctly to its existing URL after navigation within the frame. Both recording files in bundle `run-8fb09b080afb5633` passed readback. Use the same coverage revision only for fixtures with equivalent reset data and side effects.
+
+## 2026-12-12 · Lossless crawl screenshot archives
+
+- Archived 264 real crawl screenshots. The original PNGs totaled 57,317,082 bytes and the tar with individually compressed WebP images and a manifest is 29,624,320 bytes. A Coding Agent PNG and its decoded WebP had the same RGBA payload hash. The SQLite readback smoke recovered the correct image through an artifact response double, and a repeated link left one archive row and two image rows. Keep image bytes in the tar and query them by source checksum and screen fingerprint.

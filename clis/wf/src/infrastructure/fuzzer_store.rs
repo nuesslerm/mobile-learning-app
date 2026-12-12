@@ -62,6 +62,15 @@ async fn execute(store: &dyn FuzzerStore, request: Value) -> Result<Value, Strin
             Ok(json!({ "saved": true }))
         }
         "journey" => Ok(json!({ "paths": store.journey(field("crawl")?, field("name")?).await? })),
+        "archive" => {
+            let archive = serde_json::from_value(request["archive"].clone())
+                .map_err(|error| error.to_string())?;
+            store.archive(&archive).await?;
+            Ok(json!({"saved": true}))
+        }
+        "image" => Ok(json!({
+            "reference": store.image(field("crawl")?, field("fingerprint")?).await?
+        })),
         _ => Err("Unknown fuzzer store operation".into()),
     }
 }

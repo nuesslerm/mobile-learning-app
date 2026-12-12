@@ -3344,6 +3344,9 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
        wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
+       wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
@@ -3412,6 +3415,12 @@ Use dataset import to add saved crawls and their recording receipts. A repeated
 import of the same graph reuses its existing database rows. Dataset journey
 returns the saved ordered steps and completion checks for an exact fixture,
 platform and build.
+
+Dataset archive compresses each screenshot losslessly and writes a tar with
+its manifest. Place the resulting screenshots.tar in a GitHub Actions artifact.
+Link-artifact downloads it, verifies the files and records the archive and
+image references in SQLite. Screenshot reads the saved reference and writes
+the verified WebP file.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths

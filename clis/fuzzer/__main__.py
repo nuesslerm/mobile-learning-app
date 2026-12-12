@@ -9,7 +9,7 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import crawl, feature_test, path_flow, prompt_queue, replay as replay_flow
+from . import crawl, feature_test, image_archive, path_flow, prompt_queue, replay as replay_flow
 from .dataset import Dataset
 from .paths import PathStore
 from .validators import Validation
@@ -76,10 +76,22 @@ def _parse():
     database.add_argument("--database", required=True, type=Path)
     import_store = dataset.add_parser("import", parents=[database])
     import_store.add_argument("--store", required=True, type=Path, action="append")
-    journey_query = dataset.add_parser("journey", parents=[database, common])
-    journey_query.add_argument("--fixture", required=True)
-    journey_query.add_argument("--build", required=True)
+    scope = Parser(add_help=False)
+    scope.add_argument("--platform", required=True, choices=["browser", "ios", "android"])
+    scope.add_argument("--fixture", required=True)
+    scope.add_argument("--build", required=True)
+    journey_query = dataset.add_parser("journey", parents=[database, scope])
     journey_query.add_argument("--journey", required=True)
+    archive = dataset.add_parser("archive")
+    archive.add_argument("--store", required=True, type=Path, action="append")
+    archive.add_argument("--out", required=True, type=Path)
+    link = dataset.add_parser("link-artifact", parents=[database])
+    link.add_argument("--repo", required=True)
+    link.add_argument("--artifact", required=True)
+    link.add_argument("--run")
+    screenshot = dataset.add_parser("screenshot", parents=[database, scope])
+    screenshot.add_argument("--fingerprint", required=True)
+    screenshot.add_argument("--out", required=True, type=Path)
     queue = verbs.add_parser("queue").add_subparsers(dest="queue_op", required=True)
     socket = Parser(add_help=False)
     socket.add_argument("--socket", type=Path, required=True)
@@ -173,12 +185,20 @@ def main():
 
     try:
         if args.verb == "dataset":
-            dataset = Dataset(args.wf, args.database)
-            if args.dataset_op == "import":
-                report.update(dataset.import_stores(args.store))
+            if args.dataset_op == "archive":
+                report.update(image_archive.create(args.store, args.out))
             else:
-                scope = crawl.graph_path(Path("."), {"id": args.fixture}, args.platform, args.build).stem
-                report.update(dataset.journey(scope, args.journey))
+                dataset = Dataset(args.wf, args.database)
+                if args.dataset_op == "import":
+                    report.update(dataset.import_stores(args.store))
+                elif args.dataset_op == "link-artifact":
+                    report.update(dataset.link_artifact(args.repo, args.artifact, args.run))
+                else:
+                    scope = crawl.graph_path(Path("."), {"id": args.fixture}, args.platform, args.build).stem
+                    if args.dataset_op == "screenshot":
+                        report.update(dataset.screenshot(scope, args.fingerprint, args.out))
+                    else:
+                        report.update(dataset.journey(scope, args.journey))
             report["ok"] = True
         elif args.verb == "queue":
             if args.queue_op == "run":
