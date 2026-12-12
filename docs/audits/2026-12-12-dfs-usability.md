@@ -2,6 +2,34 @@
 
 Tracked in [#130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
 
+## Resumed crawl
+
+The iPhone 15 Pro browser frame loaded seven saved graphs from SQLite against app export `55d0d47a6`. The two active browser sessions reset origin storage between restored branches. The fixture boundaries were loopback. Existing verified actions stayed in the graph and only unvisited eligible actions spent the new exploration budget. Replaying a checkpoint path can still dispatch its earlier actions to restore that branch.
+
+| Fixture | Known before | Newly verified | Newly blocked | New fingerprints | Total verified | Total blocked | Pending | Recording bundle |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| coding-agent-light | 148 | 45 | 0 | 3 | 193 | 17 | 37 | `run-f48f5650a338f91f` |
+| dashboards-light | 47 | 44 | 0 | 7 | 91 | 68 | 659 | `run-c9b1c69a12d041ef` |
+| editor-dark | 81 | 45 | 0 | 18 | 126 | 34 | 751 | `run-4d7ca65f71ade8e9` |
+| handwriting-light | 99 | 42 | 3 | 14 | 141 | 24 | 527 | `run-2d4b1f24ce047b53` |
+| library-light | 85 | 44 | 0 | 10 | 129 | 80 | 938 | `run-3589ae0fee7b1a60` |
+| settings-dark | 58 | 44 | 0 | 7 | 102 | 67 | 664 | `run-708593e1e762765b` |
+| tamil-dark | 155 | 45 | 0 | 8 | 200 | 10 | 692 | `run-416f86a1f29c3ee3` |
+
+
+The latest sweep retained 673 verified fixture-scoped pairs and attempted 312 new pairs. It verified 309, blocked three and added 67 fingerprints. The combined frontier has 982 verified pairs, 300 blocked pairs and 4,268 pending pairs. The pending count includes 917 occluded actions deferred until reachable. The three new blocks came from failures to restore a scroll checkpoint en route to another action. They do not establish three broken controls. The original seven graph IDs used distinct fixture policies. In the separate compatible-root probe, the two roots offered seven fixture-scoped entries, which reduced to four distinct screen/action pairs. Two distinct pairs were verified and the alternate root reused one verified transition.
+
+| Fixture | Seed and declared boundaries |
+| --- | --- |
+| Library and editor | Signed-out public learning catalog and a preselected Two Sum task. Default flags, light Library and dark editor. Draft state reset when restoring a branch. No remote submission or account actions. |
+| Tamil and handwriting | Local course and alphabet with default progress reset. Dark course and light handwriting. A dedicated handwriting fixture opened a review, drew on its surface, and reached Good size and placement. |
+| Settings and Dashboards | Default local preferences with the dark Settings and light Dashboards roots. Destructive account actions and external links were excluded. |
+| Coding Agent and desktop | Signed-out Coding Agent in the broad sweep. Separate loopback desktop fixtures started authenticated with synthetic pairing tokens. The empty fixture reached No workspaces and the populated fixture opened the seeded chat. No live desktop or hosted workspace was mutated. The web fixtures did not exercise a native camera permission prompt. |
+
+The editor recording includes the keyboard dismiss and three anchored swipes. The dedicated gesture tour verifies Pip drags to both side docks and the bottom dock, sheet dismissal and both scroll directions. Their before and after frames preserve visual changes that can leave the accessibility fingerprint unchanged. `run-2465f381ecb1441b` · `run-ee2a1211f2243015` · `run-a6220795bdc2865c` · `run-e1f744887c628d8c` · `run-272ef5123784ddba`.
+
+The dataset preserves all 354 indexed hierarchy references and has screenshots for 353 of those snapshots. One legacy alphabet checkpoint has hierarchy evidence and no verified route or image. It remains identified as missing. The frontier remains open for later exploration.
+
 ## Recorded usability findings
 
 | User goal | What the run showed | Change and verification |
@@ -17,7 +45,7 @@ The browser DFS flags same-fingerprint actions for review. A gesture that draws 
 | Check | Evidence |
 | --- | --- |
 | Tamil flashcard overlap | Original failure `run-cf4f9d651c78224b`, same-build checkpoint replay with browser hit testing `run-f965ed156e963cd5`, revised app layout and same six user actions `run-fad6918c78a5386a`. [Browser hit testing change](https://github.com/nuesslerm/mobile-learning-app/commit/fc6b4f428) |
-| Handwriting and scroll drift | Clean drift receipts `run-45a4c0c2a8e6a01f` and `run-016468aa1b106a13`. Named stroke and feedback `run-272ef5123784ddba`. |
+| Handwriting and scroll drift | Clean drift receipts `run-45a4c0c2a8e6a01f` and `run-016468aa1b106a13`. Named stroke and feedback `run-272ef5123784ddba`. The strict requeue run preserved the prior edge and listed seven dependent routes in `run-6eec4e7acf02ed9c`. With a fresh route directly into DS Golden Tests, the browser reached `sheet-plain` in two swipes on all three resets using the visible row as the stop condition. `run-118a8ad731582c8f`. |
 | Hosted index readback | The `confirm-review` journey restored one saved action from a downloaded SQLite artifact. Its before and after screenshots matched the archive manifest, and a fresh Chromium replay showed “Review complete.” Replay `run-015f3e3b9bbbdfee`. [SQLite index](https://github.com/nuesslerm/mobile-learning-app/actions/runs/48921173941/artifacts/16594611091) · [Screenshot archive](https://github.com/nuesslerm/mobile-learning-app/actions/runs/48921173941/artifacts/16594566387) |
 | Two-build metrics | The same one-action control reached the explicit destination on both builds with zero detours, blocked steps or deviations. Times of 1,231 ms and 1,301 ms are single observations. `run-cdc8d03264b2cb72`. |
 
@@ -28,3 +56,7 @@ The revised Tamil path was also discovered with DFS, saved to SQLite and replaye
 ## Published onboarding update
 
 The iPhone 17 simulator ran the exact Expo update group below. Its source revision contains the landed onboarding change with no intervening frontend app or library edits. The test drove the invalid-code path, checked that the background paste control was hidden, verified that the scanner remained available, and returned directly to the code field. It paired to a loopback fixture, opened the empty workspace catalog, checked the guidance, and verified that Refresh workspaces made another catalog request. The recording and both screenshots are in `run-cfda2f4867a8622f`. [EAS Update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/a7a4b343-49d9-4dd8-9cfe-ad0200977969) · [Hosted publish](https://github.com/nuesslerm/mobile-learning-app/actions/runs/48844764892)
+
+## Archive and restore a sweep
+
+Use the crawl stores in their original order with `wf fuzzer dataset import`, then package the screenshots with `wf fuzzer dataset archive`. The repository artifact job reads the screenshot tar, SQLite index, fixture catalog and plans, probe coordinates, and checksums from `refs/wf/state` under `fuzzer/evidence/<dev-commit>/`. The commit's `[fuzzer-evidence]` marker runs the job on the next push. The job verifies the staged hashes and uploads the tar. It then uses the returned artifact ID to link and read back a screen through the SQLite index before uploading that index alongside the fixture catalog and plans. The checkout receives the data through the state ref and the source branch contains the publisher and report. [Artifact workflow](https://github.com/nuesslerm/mobile-learning-app/blob/dev/.github/workflows/ci-hosted-cli-build.yml)

@@ -30,15 +30,22 @@ def document(graph, store):
     interactions = []
     transitions = []
     paths = {}
-    evidence = graph.get("screenEvidence", {})
+    evidence = dict(graph.get("screenEvidence", {}))
     root = Path(store).resolve()
+    screenshot_root = root / "crawl-screenshots"
+    for fingerprint in graph["screens"]:
+        prior = evidence.get(fingerprint, {})
+        if not prior.get("screenshot"):
+            conventional = (screenshot_root / identity["id"] / f"{fingerprint}.png").resolve()
+            if conventional.is_relative_to(screenshot_root) and conventional.is_file():
+                evidence[fingerprint] = {**prior, "screenshot": conventional.relative_to(root).as_posix()}
     for fingerprint, actions in graph["screens"].items():
         observation = graph["observations"].get(fingerprint)
         screenshot = evidence.get(fingerprint, {}).get("screenshot")
         screenshot_hash = None
         if screenshot:
             picture = (root / screenshot).resolve()
-            if picture.is_relative_to(root / "crawl-screenshots") and picture.is_file():
+            if picture.is_relative_to(screenshot_root) and picture.is_file():
                 screenshot_hash = sha256(picture.read_bytes()).hexdigest()
         snapshots.append({"fingerprint": fingerprint, "observation": observation, "screenshot": screenshot,
                           "screenshotSha256": screenshot_hash,

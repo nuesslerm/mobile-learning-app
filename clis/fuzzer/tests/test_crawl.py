@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from functools import partial
+from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
@@ -42,6 +43,27 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_legacy_screen_images_when_imported_then_steps_reference_the_existing_images(self):
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": "a"}
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(Fixture(), store, fixture, platform="browser", build="original", budget=1)
+            graph_path = Path(result["graph"])
+            graph = json.loads(graph_path.read_text())
+            directory = Path(root) / "crawl-screenshots" / graph_path.stem
+            directory.mkdir(parents=True)
+            for fingerprint in graph["screens"]:
+                (directory / f"{fingerprint}.png").write_bytes(fingerprint.encode())
+            document = crawl_document.document(graph, store.directory)
+            snapshots = {snapshot["fingerprint"]: snapshot for snapshot in document["snapshots"]}
+            transition, = document["transitions"]
+            for field, role in (("beforeScreenshot", "source"), ("afterScreenshot", "destination")):
+                fingerprint = transition["step"][role]
+                self.assertEqual(transition[field], snapshots[fingerprint]["screenshot"])
+                self.assertEqual(snapshots[fingerprint]["screenshotSha256"], sha256(fingerprint.encode()).hexdigest())
+
     def test_given_replay_drift_when_resumed_then_only_the_changed_action_is_reverified(self):
         class ChangingFixture(Fixture):
             def element(self, strategy, selector):

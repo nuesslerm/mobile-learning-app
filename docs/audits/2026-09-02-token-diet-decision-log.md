@@ -5480,3 +5480,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Requeue a divergent replay step
 
 - A real DS Golden Tests scroll reached a different viewport checkpoint. The failed replay preserved its observed screenshot and the previous transition, and requeued the single scroll with seven dependent route records. A fixture with two controls then verified that resuming dispatched the changed action once and reused its verified sibling. Keep strict checkpoint assertions and put only the divergent action back on the frontier.
+
+## 2026-12-12 · Publish a resumed crawl archive
+
+- The combined index recovered screenshot references for 353 of 354 indexed snapshots. All snapshots have a hierarchy reference. One historical alphabet observation has no recorded route or image. Keep the fixture catalog and named checks beside the verified SQLite index so the source data can drive another recorded replay.
