@@ -1,6 +1,8 @@
 """Canonical screen identity for comparing fixture journeys across observations."""
 
 import re
+from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from .checkpoints import stable_key
@@ -54,6 +56,43 @@ def identify(platform, observation, offered, landmarks, state):
     screen = {"route": _text(route) if isinstance(route, str) else None,
               "landmarks": markers, "overlays": overlays, "state": state}
     return stable_key([platform, screen, visible, sorted(offered)]), screen
+
+
+def browser_view_match(before, after, *, after_scroll):
+    """Match a saved browser checkpoint with today's discovery output."""
+    if "dom" not in before or "dom" not in after:
+        return None
+
+    def visible(view, source):
+        return [element(row) for row in view[source] if row.get("visible", True)]
+
+    accessibility = visible(before, "accessibility")
+    if accessibility != visible(after, "accessibility"):
+        return None
+    old, new = [[tuple(row.items()) for row in visible(view, "dom")] for view in (before, after)]
+    if old == new:
+        return "same-hierarchy"
+    if not after_scroll:
+        return None
+    repeated = Counter(row.get("id") for row in accessibility)
+    buttons = Counter((row.get("id"), row.get("name")) for row in accessibility if row.get("role") == "button")
+    button_names = Counter(name for _, name in buttons.elements())
+
+    def mirrored(row):
+        if set(row) != {"id", "label", "text"}:
+            return False
+        control, label, content = row["id"], row["label"], row["text"]
+        if control and label and not content:
+            return repeated[control] > 1 and buttons[control, label] == 1
+        return (control is None and label is None and content and button_names[content] == 1
+                and any(key and name == content and repeated[key] > 1 for key, name in buttons))
+
+    changes = [op for op in SequenceMatcher(None, old, new, autojunk=False).get_opcodes() if op[0] != "equal"]
+    removed = [dict(row) for _, a, b, _, _ in changes for row in old[a:b]]
+    added = [dict(row) for _, _, _, a, b in changes for row in new[a:b]]
+    if len(removed) <= 1 and len(added) <= 1 and removed != added and all(map(mirrored, removed + added)):
+        return "scroll-edge-row"
+    return None
 
 
 def interaction_anchor(platform, observation, screen, controls):

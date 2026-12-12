@@ -3,10 +3,6 @@
   "note": "Calls without a deadline that exist today (`wf check --unbounded`, issue 128). The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. A key is file, kind and the ordinal of the site in the file.",
   "known": [
     {
-      "key": "backend/leetcode-auth-cookie-capture/service/src/infrastructure/browser_daemon.rs|child-wait#1",
-      "reason": "recorded when the known file was created"
-    },
-    {
       "key": "backend/service-kit/src/infrastructure/blackbox.rs|http-client#1",
       "reason": "recorded when the known file was created"
     },
@@ -20,14 +16,6 @@
     },
     {
       "key": "clis/knowledge/src/infrastructure/gem_drive.rs|http-request#2",
-      "reason": "recorded when the known file was created"
-    },
-    {
-      "key": "clis/mimic/cli/src/adapters/device_network.rs|child-wait#1",
-      "reason": "recorded when the known file was created"
-    },
-    {
-      "key": "clis/pipeline/src/infrastructure/image_hash.rs|child-wait#1",
       "reason": "recorded when the known file was created"
     },
     {

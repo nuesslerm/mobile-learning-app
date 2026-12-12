@@ -6,9 +6,8 @@ use crate::infrastructure::copy_closure::{copy_sources, path_closure_by};
 use crate::domain::docker_ignore::DockerIgnore;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 pub struct Image {
     pub name: &'static str,
@@ -89,11 +88,7 @@ impl Tree<'_> {
         if let Some(dir) = self.dir {
             cmd.current_dir(dir);
         }
-        let mut child = cmd.args(args).stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("cannot run git: {e}"))?;
-        if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-            pipe.write_all(text.as_bytes()).map_err(|e| format!("git {args:?}: {e}"))?;
-        }
-        let out = child.wait_with_output().map_err(|e| format!("git {args:?}: {e}"))?;
+        let out = waits::output_with_input(cmd.args(args), stdin.map(str::as_bytes), std::time::Duration::from_secs(300)).map_err(|e| format!("git {args:?}: {e}"))?;
         if !out.status.success() {
             return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim().chars().take(200).collect::<String>()));
         }

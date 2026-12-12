@@ -108,13 +108,6 @@ class FixtureBrowser(HarnessDriver):
             if self.element("id", "^EditorAction-Done$"):
                 self.tap("id", "^EditorAction-Done$")
 
-    def observe_for_path(self):
-        observation = super().observe_for_path()
-        observation["route"] = next((row["label"] for row in observation["dom"]
-                                     if row.get("id") == "fuzzer-fixture-route"), None)
-        return observation
-
-
 def replay_target(graph, traversal):
     if traversal == "dfs":
         routes = (entry["route"] for actions in graph["screens"].values()

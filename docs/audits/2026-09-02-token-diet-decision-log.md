@@ -5486,3 +5486,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 - The combined index recovered screenshot references for 353 of 354 indexed snapshots. All snapshots have a hierarchy reference. One historical alphabet observation has no recorded route or image. Keep the fixture catalog and named checks beside the verified SQLite index so the source data can drive another recorded replay.
 
 - The live hosted archive reduced 88,425,750 PNG bytes to 44,298,240 tar bytes for 423 images. The first GitHub upload passed checksum verification. Local recall from that artifact returned a 1254 × 2748 screenshot with the expected hash. Use the same-run CLI artifact for hosted readback so the database command and checked-out crawler come from the same commit.
+
+## 2026-12-12 · Browser checkpoint matching and shorter restoration
+
+- The saved handwriting graph recovered three actions in 8, 8 and 6 actions from its fixture root. The saved DFS restoration routes including those actions were 20, 20 and 18 actions. The clean Chromium replay also restored four exact recorded steps using the saved hierarchies from the downloaded SQLite index. Keep DFS ordering for action discovery and prefer the shortest verified path for backtracking.

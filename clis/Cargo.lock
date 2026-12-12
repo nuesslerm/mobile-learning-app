@@ -210,7 +210,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -701,7 +701,7 @@ dependencies = [
  "sha2 0.10.9",
  "tiny_http",
  "tracing",
- "waits 0.3.0",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -1213,7 +1213,7 @@ dependencies = [
  "secrets",
  "serde_json",
  "tempfile",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-kit",
  "wf-tailnet",
@@ -1372,7 +1372,7 @@ name = "electron-run"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "waits 0.3.0",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -1764,7 +1764,7 @@ dependencies = [
  "harness-core",
  "libc",
  "serde_json",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -1784,7 +1784,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
 ]
@@ -1808,7 +1808,7 @@ dependencies = [
  "signal-hook",
  "sourcemap",
  "tempfile",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-kit",
  "wf-tailnet",
@@ -1821,7 +1821,7 @@ dependencies = [
  "cdp",
  "harness-core",
  "serde_json",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
 ]
@@ -2270,7 +2270,7 @@ dependencies = [
  "regex",
  "serde_json",
  "tempfile",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
  "yaml-rust2",
@@ -3154,7 +3154,7 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "toml",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
  "wf-kit",
@@ -3171,7 +3171,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -3413,7 +3413,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -3934,7 +3934,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
  "yaml-rust2",
@@ -4066,7 +4066,7 @@ dependencies = [
  "signal-hook",
  "tokio",
  "tungstenite 0.30.0",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
 ]
 
@@ -4555,7 +4555,7 @@ dependencies = [
  "t3-core",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.3.0",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -5217,9 +5217,9 @@ checksum = "33e1beb5a0c9543bc2078396d74df3f76ccd0613f31d12e44a38e3411e947d0b"
 
 [[package]]
 name = "waits"
-version = "0.3.0"
+version = "0.3.1"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "5df0bf8e9d55881ff877b9c9c7e19bf7c3664274025fb0fc4d1f58c679e6ecc0"
+checksum = "ca936cce364fc3d3e0e79937216b7fcf12bfb750f0754641eff938b1e9aeac0d"
 
 [[package]]
 name = "walkdir"
@@ -5348,7 +5348,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tokio",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-bench",
  "wf-bucket",
  "wf-harness",
@@ -5373,7 +5373,7 @@ dependencies = [
  "serde_json",
  "sourcemap",
  "tempfile",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
  "wf-kit",
@@ -5400,7 +5400,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "tokio",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-testkit",
 ]
@@ -5419,7 +5419,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-bucket",
  "wf-harness",
  "wf-kit",
@@ -5439,7 +5439,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tracing",
- "waits 0.3.0",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -5447,7 +5447,7 @@ name = "wf-lazy"
 version = "0.1.0"
 dependencies = [
  "tempfile",
- "waits 0.3.0",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -5464,7 +5464,7 @@ dependencies = [
  "tiny_http",
  "toml",
  "toml_edit 0.22.27",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-lib",
  "wf-testkit",
@@ -5487,7 +5487,7 @@ dependencies = [
  "tiny_http",
  "ureq",
  "uuid",
- "waits 0.3.0",
+ "waits 0.3.1",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -5519,7 +5519,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "toml",
- "waits 0.3.0",
+ "waits 0.3.1",
  "webpki-roots",
  "wf-bucket",
  "wf-kit",

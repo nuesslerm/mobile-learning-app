@@ -76,9 +76,11 @@ class HarnessDriver:
 
     def observe_for_path(self):
         if self.platform == "browser":
+            dom = self._run("hierarchy", "--markup")["elements"]
             return {
-                "dom": self._run("hierarchy", "--markup")["elements"],
+                "dom": dom,
                 "accessibility": self._run("hierarchy", "--interactive")["elements"],
+                "route": next((row.get("label") for row in dom if row.get("id") == "fuzzer-fixture-route"), None),
             }
         return self.observe()
 

@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import sqlite3
 import subprocess
 
 from . import checkpoints, coverage, image_archive, repository_artifact
@@ -34,6 +35,13 @@ class Dataset:
     def graph(self, crawl):
         result, = self.send([{"operation": "graph", "crawl": crawl}])
         return json.loads(result["graph"]) if result["graph"] is not None else None
+
+    def observation(self, digest):
+        if not self.database.is_file():
+            return None
+        with sqlite3.connect(self.database.as_uri() + "?mode=ro", uri=True) as db:
+            row = db.execute("SELECT hierarchy FROM observations WHERE digest = ?", (digest,)).fetchone()
+        return json.loads(row[0]) if row else None
 
     def journey(self, crawl, name):
         result, = self.send([{"operation": "journey", "crawl": crawl, "name": name}])

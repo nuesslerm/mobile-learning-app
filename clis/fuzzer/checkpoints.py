@@ -62,16 +62,20 @@ def capture_route(actions, *, max_steps=MAX_STEPS):
     return route[:max_steps]
 
 
-def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STEPS):
+def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STEPS,
+                  equivalent=None, required_action=None):
     """Resolve each recorded control by name against the current screen."""
     if not route or len(route) > max_steps or capture_route(route, max_steps=max_steps) != route:
         raise CheckpointError("Invalid checkpoint route")
 
-    def expected(state, previous=None):
+    def expected(state, previous=None, next_action=None):
         deadline = time.monotonic() + wait_seconds
         while True:
             current, controls = read()
             if current == state:
+                return controls
+            if (previous and equivalent and (next_action is None or next_action in controls.values())
+                    and equivalent(previous, current)):
                 return controls
             if time.monotonic() >= deadline:
                 if previous is not None:
@@ -80,7 +84,7 @@ def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STE
             time.sleep(0.1)
 
     controls = expected(route[0]["screen"])
-    for step in route:
+    for index, step in enumerate(route):
         refs = [ref for ref, name in controls.items() if name == step["target"]]
         if len(refs) != 1:
             raise CheckpointError("Checkpoint control is missing or ambiguous")
@@ -89,7 +93,8 @@ def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STE
             escape()
         else:
             tap(ref)
-        controls = expected(step["nextScreen"], step)
+        next_action = route[index + 1]["target"] if index + 1 < len(route) else required_action
+        controls = expected(step["nextScreen"], step, next_action)
     return route[-1]["nextScreen"]
 
 

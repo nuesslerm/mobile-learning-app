@@ -6,7 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from fuzzer import checkpoints, crawl, crawl_document
+from fuzzer import checkpoints, crawl, crawl_document, identity
 from fuzzer.driver import DriverError
 from fuzzer.paths import PathStore
 
@@ -43,6 +43,58 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_clipped_list_row_when_replaying_a_scroll_then_only_its_redundant_dom_row_can_differ(self):
+        boundary = {"id": "row", "label": "Onboarding", "text": ""}
+        next_row = {"id": "row", "label": "Pairing", "text": ""}
+        heading = {"id": None, "label": None, "text": "DS golden tests"}
+        accessibility = [
+            {"id": "row", "role": "button", "name": label} for label in ("Onboarding", "Pairing")
+        ]
+        original = {"dom": [heading, boundary, next_row], "accessibility": accessibility}
+        clipped = {"dom": [heading, next_row], "accessibility": accessibility}
+        self.assertEqual(identity.browser_view_match(original, original, after_scroll=False), "same-hierarchy")
+        self.assertEqual(identity.browser_view_match(original, clipped, after_scroll=True), "scroll-edge-row")
+        clipped_text = {**original, "dom": [heading, boundary, next_row, {"id": None, "label": None, "text": "Pairing"}]}
+        self.assertEqual(identity.browser_view_match(original, clipped_text, after_scroll=True), "scroll-edge-row")
+        self.assertIsNone(identity.browser_view_match(original, clipped, after_scroll=False))
+        changed = {**clipped, "accessibility": [accessibility[0], {**accessibility[1], "enabled": False}]}
+        self.assertIsNone(identity.browser_view_match(original, changed, after_scroll=True))
+        self.assertIsNone(identity.browser_view_match(original, {**clipped, "dom": [next_row]}, after_scroll=True))
+
+    def test_given_a_compatible_checkpoint_when_the_next_control_is_missing_then_replay_stops(self):
+        step = {"screen": "root", "target": "scroll", "nextScreen": "expected"}
+        calls = []
+
+        def read():
+            return ("nearby", {}) if calls else ("root", {"scroll": "scroll"})
+
+        with self.assertRaises(checkpoints.CheckpointDrift):
+            checkpoints.restore_route([step], read, calls.append, lambda: None, wait_seconds=0,
+                                      equivalent=lambda *_: True, required_action="favorite")
+        self.assertEqual(calls, ["scroll"])
+
+    def test_given_a_legacy_checkpoint_failure_when_resuming_then_the_undispatched_action_is_retried(self):
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "budget": 1, "traversal": "dfs"}
+            initial = crawl.run(Fixture(), store, fixture, **args)
+            path = Path(initial["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            pending = next(action for action in graph["screens"][start] if action.startswith("b:"))
+            error = "Checkpoint expected screen old, observed new"
+            graph["blocked"][start] = {pending: error}
+            path.write_text(json.dumps(graph))
+
+            resumed = Fixture()
+            result = crawl.run(resumed, store, fixture, **args)
+            self.assertEqual(resumed.actions, ["b"])
+            self.assertEqual(result["coverage"]["blocked"], 0)
+            self.assertEqual(json.loads(path.read_text())["historicalRestoreFailures"][start][pending], error)
+
     def test_given_legacy_screen_images_when_imported_then_steps_reference_the_existing_images(self):
         fixture = {"id": "test", "reset": "http://localhost/", "actions": [
             {"verb": "tap-on", "strategy": "id", "selector": "a"}

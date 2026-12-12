@@ -52,6 +52,13 @@ recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+DFS backtracking restores a shortest verified route to the selected branch.
+For browser fixtures with a fuzzer-fixture-route marker, a replay can match
+the same saved hierarchy despite changes to discovery. After a scroll it
+can also match one clipped duplicate DOM row at each viewport edge. The
+route, landmarks, overlays, and projected state must agree, and the next
+recorded action must be available. The report lists checkpointAdjustments
+and any restoreFailures. Actions that were never dispatched stay pending.
 The optional journeys map gives each name a completion-plan path relative
 to the catalog. --journey checks that plan during discovery and verifies it
 again on replay. A previously verified named journey keeps its exact route.

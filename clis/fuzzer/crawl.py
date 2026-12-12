@@ -228,9 +228,10 @@ def perform(driver, action, observation):
 
 
 class Crawl:
-    def __init__(self, driver, store, fixture, platform, build, path, previous, choose, journey):
+    def __init__(self, driver, store, fixture, platform, build, path, previous, choose, journey, dataset=None):
         self.driver = driver
         self.store = store
+        self.dataset = dataset
         self.fixture = fixture
         self.platform = platform
         self.projection = identity.Projection(fixture.get("state"))
@@ -249,6 +250,7 @@ class Crawl:
         self.previous = previous
         self.choose = choose
         self.journey = journey
+        self.checkpoint_adjustments = []
         if journey:
             name, plan = journey
             plan_hash = checkpoints.stable_key(json.loads(plan.read_text(encoding="utf-8")))
@@ -362,6 +364,31 @@ class Crawl:
     def apply(self, key):
         perform(self.driver, self.graph["actions"][key], self.live)
 
+    def restore(self, route, required_action=None):
+        return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
+                                         equivalent=self.same_browser_checkpoint, required_action=required_action)
+
+    def same_browser_checkpoint(self, step, observed):
+        expected = step["nextScreen"]
+        semantic = self.graph["identities"].get(expected)
+        if (self.platform != "browser" or not semantic or not semantic["route"]
+                or semantic != self.graph["identities"][observed]):
+            return False
+        digest = self.graph["observations"].get(expected)
+        if not digest:
+            return False
+        saved = self.store.directory / "observations" / f"{digest}.json"
+        record = json.loads(saved.read_text()) if saved.is_file() else (
+            self.dataset.observation(digest) if self.dataset is not None else None)
+        if not record:
+            return False
+        match = identity.browser_view_match(record["elements"], self.live,
+                                            after_scroll=self.graph["actions"][step["target"]]["verb"] == "scroll")
+        if not match:
+            return False
+        self.checkpoint_adjustments.append({"expected": expected, "observed": observed, "reason": match})
+        return True
+
     def reset(self):
         if self.journey:
             self.validation = Validation(self.journey[1])
@@ -414,7 +441,7 @@ class Crawl:
         started = monotonic()
         try:
             if route:
-                checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
+                self.restore(route)
             elif self.read()[0] != destination:
                 raise DriverError("replay", "Fixture reset produced a different starting checkpoint")
         except checkpoints.CheckpointError as error:
@@ -428,6 +455,9 @@ class Crawl:
                 self.save_replay(destination, route, started, {"met": False, "error": str(error)})
             raise
         report = {"screen": destination, "route": route, "replayedSteps": len(route)}
+        if self.checkpoint_adjustments:
+            report["checkpointAdjustments"] = self.checkpoint_adjustments
+            _write(self.path, self.graph)
         if self.journey:
             checks = self.validation.wait(self.driver)
             report["journey"] = {"name": self.journey[0], **checks}
@@ -476,7 +506,7 @@ class Crawl:
         try:
             self.reset()
             if route:
-                checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
+                self.restore(route)
             current, offered = self.read()
             choices = [key for key in offered if key != failed and not self.graph["screens"][current][key]
                        and key not in self.graph["blocked"].get(current, {})]
@@ -504,6 +534,10 @@ class Crawl:
             raise DriverError("crawl", "Fixture reset produced a different starting checkpoint")
         self.graph["start"] = root
         self.graph["startEvidence"] = self.screen_evidence(root)
+        for state, actions in self.graph["blocked"].items():
+            for key, error in list(actions.items()):
+                if error.startswith("Checkpoint expected screen "):
+                    self.graph.setdefault("historicalRestoreFailures", {}).setdefault(state, {})[key] = actions.pop(key)
         peers = self.coverage_peers()
         self.reuse_build(root, [])
         if peers:
@@ -518,10 +552,12 @@ class Crawl:
                 journey_result = self.check_journey(root, [])
         find_frontier = coverage.depth_frontier if traversal == "dfs" else coverage.frontier
         live_route = [] if traversal == "dfs" else None
+        restore_failures = {}
         for _ in range(budget):
             if journey_result and journey_result["met"]:
                 break
             blocked = {(state, key): 2 for state, actions in self.graph["blocked"].items() for key in actions}
+            blocked.update({pair: 2 for pair in restore_failures})
             blocked.update({(state, key): 2 for state, actions in self.graph["deferred"].items()
                             for key in actions if not self.graph["screens"][state][key]})
             task = find_frontier(self.graph["screens"], root, blocked)
@@ -532,14 +568,17 @@ class Crawl:
             if task is None:
                 break
             state, key, route = task
+            restoring = route != live_route
             try:
-                if route == live_route:
+                if not restoring:
                     current, offered = self.checkpoint
                 else:
+                    route = next((candidate for screen, candidate, _ in coverage.walks(self.graph["screens"], root, blocked)
+                                  if screen == state and len(candidate) < len(route)), route)
                     self.reset()
                     if route:
-                        checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
-                        current, offered = self.checkpoint
+                        current = self.restore(route, key)
+                        _, offered = self.checkpoint
                     else:
                         current, offered = self.read()
                         if current != root:
@@ -548,14 +587,18 @@ class Crawl:
                 if key is None:
                     self.reuse_build(current, route)
                     _write(self.path, self.graph)
-                    live_route = route if traversal == "dfs" else None
+                    live_route = route if traversal == "dfs" and self.checkpoint[0] == current else None
                     continue
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
-                if key in self.graph["deferred"].get(state, ()):
+                if key in self.graph["deferred"].get(self.checkpoint[0], ()):
                     _write(self.path, self.graph)
-                    live_route = route if traversal == "dfs" else None
+                    live_route = route if traversal == "dfs" and self.checkpoint[0] == current else None
+                    if self.checkpoint[0] != current:
+                        restore_failures[state, key] = {"screen": state, "action": key,
+                                                        "error": "Action is covered in the restored viewport"}
                     continue
+                restoring = False
                 trace = self.fixture.get("mimicTrace")
                 cursor = Cursor.mark(Path(trace)) if trace else None
                 before = {}
@@ -573,6 +616,10 @@ class Crawl:
                 if key is None:
                     self.graph["inheritedCheckpoints"][state] = str(error)
                     _write(self.path, self.graph)
+                    live_route = None
+                    continue
+                if restoring:
+                    restore_failures[state, key] = {"screen": state, "action": key, "error": str(error)}
                     live_route = None
                     continue
                 self.graph["blocked"].setdefault(state, {})[key] = str(error)
@@ -612,6 +659,10 @@ class Crawl:
             "states": len(screens), "attempted": attempted, "blocked": blocked,
             "pending": sum(map(len, screens.values())) - attempted - blocked,
         }}
+        if restore_failures:
+            report["restoreFailures"] = list(restore_failures.values())
+        if self.checkpoint_adjustments:
+            report["checkpointAdjustments"] = self.checkpoint_adjustments
         deferred = sum(not screens[state][key] and key not in self.graph["blocked"].get(state, {})
                        for state, keys in self.graph["deferred"].items() for key in keys)
         if deferred:
@@ -744,7 +795,7 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
             saved = dataset.graph(path.stem)
             if saved is not None:
                 _write(path, saved)
-        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey)
+        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey, dataset)
         started = monotonic()
         try:
             report = crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)
