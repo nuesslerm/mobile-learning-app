@@ -5448,3 +5448,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Depth-first browser traversal
 
 - The three-edge fixture reached a two-action branch with one reset under DFS. Breadth-first visited the sibling first and required a fourth physical action to restore the branch in its resume test. Keep BFS as the CLI default and let flow runs opt into DFS.
+
+## 2026-12-12 · Browser gesture crawl
+
+- An anchored swipe needs one element lookup and one existing touch command. The focused real browser tour used seven swipes and three taps in 13.12 s. Keep the gesture targets in fixture data and preserve each saved graph’s action policy on resume.

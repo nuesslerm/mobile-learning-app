@@ -70,6 +70,16 @@ def validate_fixture(fixture):
                 raise ValueError("Text entry requires an exact synthetic fixture value")
             if "submit" in action and (not isinstance(action["submit"], str) or not action["submit"].strip()):
                 raise ValueError("The submit control requires an exact text label")
+        elif verb == "swipe":
+            required = {"verb", "strategy", "selector", "to"}
+            if (not required <= set(action) <= required | {"duration"}
+                    or action["strategy"] not in ("id", "text")
+                    or not isinstance(action["selector"], str) or not action["selector"].strip()
+                    or not isinstance(action["to"], list) or len(action["to"]) != 2
+                    or any(type(point) is not int or not 1 <= point <= 99 for point in action["to"])
+                    or type(action.get("duration", 400)) is not int
+                    or not 100 <= action.get("duration", 400) <= 5000):
+                raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
         elif verb == "scroll":
             if set(action) != {"verb", "from", "to"} or any(
                 not isinstance(action[key], list) or len(action[key]) != 2 or
@@ -125,6 +135,8 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
     for action in actions:
         verb = action["verb"]
         if verb in ("tap-on", "input-text") and not matching(selectable, action):
+            continue
+        if verb == "swipe" and (platform != "browser" or len(matching(selectable, action)) != 1):
             continue
         if verb == "back" and platform != "android" and len(matching(selectable, {
             "strategy": "text", "selector": "Back",
