@@ -12,7 +12,7 @@ impl MigratorTrait for Migrator {
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(Crawl)]
+        vec![Box::new(Crawl), Box::new(Screenshots)]
     }
 }
 
@@ -53,6 +53,42 @@ impl MigrationTrait for Crawl {
                 .drop_table(Table::drop().table(Alias::new(name)).to_owned())
                 .await?;
         }
+        Ok(())
+    }
+}
+
+struct Screenshots;
+
+impl MigrationName for Screenshots {
+    fn name(&self) -> &str {
+        "m0002_screenshots"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for Screenshots {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared(include_str!("0002_screenshots.sql"))
+            .await?;
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        for name in [
+            "screenshot_members",
+            "screenshot_archive_runs",
+            "screenshot_archives",
+        ] {
+            manager
+                .drop_table(Table::drop().table(Alias::new(name)).to_owned())
+                .await?;
+        }
+        manager
+            .get_connection()
+            .execute_unprepared("ALTER TABLE snapshots DROP COLUMN screenshot_sha256")
+            .await?;
         Ok(())
     }
 }

@@ -6,5 +6,6 @@ export const crawlSnapshotSchema = z.object({
   identity: z.string(),
   observation: z.string().nullable(),
   screenshot: z.string().nullable(),
+  screenshotSha256: z.string().nullable(),
 });
 export type CrawlSnapshot = z.infer<typeof crawlSnapshotSchema>;

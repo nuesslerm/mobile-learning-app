@@ -10,3 +10,6 @@ export * from './CrawlSnapshot';
 export * from './CrawlStep';
 export * from './CrawlTransition';
 export * from './InteractionStatus';
+export * from './ScreenshotArchive';
+export * from './ScreenshotMember';
+export * from './ScreenshotReference';

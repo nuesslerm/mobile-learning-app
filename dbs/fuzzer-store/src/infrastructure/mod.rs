@@ -8,7 +8,10 @@ use sea_orm_migration::MigratorTrait;
 use std::time::Duration;
 
 use crate::application::{validate_document, FuzzerStore};
-use crate::domain::{CrawlDocument, CrawlPath, CrawlRun, CrawlStep};
+use crate::domain::{
+    CrawlDocument, CrawlPath, CrawlRun, CrawlStep, ScreenshotArchive, ScreenshotMember,
+    ScreenshotReference,
+};
 
 pub struct SqliteFuzzerStore {
     db: DatabaseConnection,
@@ -76,6 +79,15 @@ impl FuzzerStore for SqliteFuzzerStore {
                 .map_err(backend)?
                 .is_some()
             {
+                for snapshot in &document.snapshots {
+                    if let Some(hash) = &snapshot.screenshot_sha256 {
+                        exec(&db, "UPDATE snapshots SET screenshot_sha256=?
+                            WHERE crawl=? AND fingerprint=? AND screenshot=? AND screenshot_sha256 IS NULL",
+                            [hash.as_str().into(), crawl.into(), snapshot.fingerprint.as_str().into(),
+                             snapshot.screenshot.as_deref().into()]).await?;
+                    }
+                }
+                db.commit().await.map_err(backend)?;
                 return Ok(false);
             }
         }
@@ -109,9 +121,11 @@ impl FuzzerStore for SqliteFuzzerStore {
             .await?;
         }
         for snapshot in &document.snapshots {
-            exec(&db, "INSERT INTO snapshots VALUES (?, ?, ?, ?, ?) ON CONFLICT(crawl, fingerprint) DO UPDATE SET identity=excluded.identity, observation=excluded.observation, screenshot=excluded.screenshot",
+            exec(&db, "INSERT INTO snapshots VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(crawl, fingerprint) DO UPDATE SET
+                identity=excluded.identity, observation=excluded.observation, screenshot=COALESCE(excluded.screenshot, snapshots.screenshot),
+                screenshot_sha256=COALESCE(excluded.screenshot_sha256, snapshots.screenshot_sha256)",
                  [crawl.into(), snapshot.fingerprint.as_str().into(), snapshot.identity.as_str().into(),
-                  snapshot.observation.as_deref().into(), snapshot.screenshot.as_deref().into()]).await?;
+                  snapshot.observation.as_deref().into(), snapshot.screenshot.as_deref().into(), snapshot.screenshot_sha256.as_deref().into()]).await?;
         }
         for interaction in &document.interactions {
             exec(&db, "INSERT INTO interactions VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(crawl, screen, action) DO UPDATE SET definition=excluded.definition, status=excluded.status, reason=excluded.reason",
@@ -164,6 +178,91 @@ impl FuzzerStore for SqliteFuzzerStore {
         }
         db.commit().await.map_err(backend)?;
         Ok(true)
+    }
+
+    async fn archive(&self, archive: &ScreenshotArchive) -> Result<(), String> {
+        let db = self.db.begin().await.map_err(backend)?;
+        let key = archive.id.as_str();
+        let existing = db
+            .query_one_raw(sql(
+                "SELECT archive_sha256 FROM screenshot_archives WHERE id=?",
+                [key.into()],
+            ))
+            .await
+            .map_err(backend)?;
+        if let Some(row) = existing {
+            let hash: String = row.try_get_by_index(0).map_err(backend)?;
+            if hash != archive.sha256 {
+                return Err("The artifact ID already refers to another verified archive".into());
+            }
+        }
+        exec(
+            &db,
+            "INSERT OR IGNORE INTO screenshot_archives VALUES (?, ?, ?)",
+            [
+                key.into(),
+                archive.sha256.as_str().into(),
+                i64::from(archive.bytes).into(),
+            ],
+        )
+        .await?;
+        if let Some(run) = &archive.run {
+            exec(
+                &db,
+                "INSERT OR IGNORE INTO screenshot_archive_runs VALUES (?, ?)",
+                [key.into(), run.as_str().into()],
+            )
+            .await?;
+        }
+        for image in &archive.images {
+            exec(
+                &db,
+                "INSERT OR IGNORE INTO screenshot_members VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    key.into(),
+                    image.source.as_str().into(),
+                    image.member.as_str().into(),
+                    i64::from(image.width).into(),
+                    i64::from(image.height).into(),
+                    image.sha256.as_str().into(),
+                    image.source_sha256.as_str().into(),
+                ],
+            )
+            .await?;
+        }
+        db.commit().await.map_err(backend)
+    }
+
+    async fn image(
+        &self,
+        crawl: &str,
+        fingerprint: &str,
+    ) -> Result<Option<ScreenshotReference>, String> {
+        let row = self.db.query_one_raw(sql(
+            "SELECT a.id, a.archive_sha256, m.source, m.member, m.width, m.height, m.sha256, m.source_sha256
+             FROM snapshots s JOIN screenshot_members m ON s.screenshot=m.source
+             JOIN screenshot_archives a ON a.id=m.archive
+             WHERE s.crawl=? AND s.fingerprint=? AND (s.screenshot_sha256=m.source_sha256 OR (
+                s.screenshot_sha256 IS NULL AND (SELECT COUNT(DISTINCT candidate.source_sha256)
+                    FROM screenshot_members candidate WHERE candidate.source=s.screenshot)=1
+             )) ORDER BY a.id DESC LIMIT 1",
+             [crawl.into(), fingerprint.into()],
+        )).await.map_err(backend)?;
+        row.map(|record| {
+            Ok(ScreenshotReference {
+                artifact: record.try_get("", "id").map_err(backend)?,
+                archive_sha256: record.try_get("", "archive_sha256").map_err(backend)?,
+                image: ScreenshotMember {
+                    source: record.try_get("", "source").map_err(backend)?,
+                    member: record.try_get("", "member").map_err(backend)?,
+                    width: record.try_get("", "width").map_err(backend)?,
+                    height: record.try_get("", "height").map_err(backend)?,
+                    sha256: record.try_get("", "sha256").map_err(backend)?,
+                    source_sha256: record.try_get("", "source_sha256").map_err(backend)?,
+                },
+            })
+        })
+        .transpose()
     }
 
     async fn run(&self, crawl: &str, run: &CrawlRun) -> Result<(), String> {

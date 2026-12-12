@@ -1,6 +1,6 @@
 use crate::domain::{
     CrawlDocument, CrawlIdentity, CrawlInteraction, CrawlPath, CrawlSnapshot, CrawlStep,
-    CrawlTransition, InteractionStatus,
+    CrawlTransition, InteractionStatus, ScreenshotArchive, ScreenshotMember, ScreenshotReference,
 };
 
 #[tokio::test]
@@ -34,6 +34,7 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
                 identity: "{}".into(),
                 observation: None,
                 screenshot: None,
+                screenshot_sha256: None,
             })
             .collect(),
         interactions: steps
@@ -66,6 +67,8 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
         }],
         observations: vec![],
     };
+    document.snapshots[2].screenshot = Some("crawl-screenshots/workspace/done.png".into());
+    document.snapshots[2].screenshot_sha256 = Some("source-image".into());
     assert!(store.save(&document, Some("source")).await.unwrap());
     let original_graph = document.graph.clone();
     document.graph = "{\"stale\":true}".into();
@@ -76,6 +79,35 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
         store.journey("crawl", "confirm settings").await.unwrap(),
         document.paths
     );
+
+    assert_eq!(store.image("crawl", "done").await.unwrap(), None);
+    let image = ScreenshotMember {
+        source: "crawl-screenshots/workspace/done.png".into(),
+        member: "images/workspace.webp".into(),
+        width: 400,
+        height: 900,
+        sha256: "image".into(),
+        source_sha256: "source-image".into(),
+    };
+    let mut archive = ScreenshotArchive {
+        id: "github:example/repo:42".into(),
+        sha256: "archive".into(),
+        bytes: 42_000,
+        run: None,
+        images: vec![image.clone()],
+    };
+    store.archive(&archive).await.unwrap();
+    store.archive(&archive).await.unwrap();
+    assert_eq!(
+        store.image("crawl", "done").await.unwrap(),
+        Some(ScreenshotReference {
+            artifact: archive.id.clone(),
+            archive_sha256: archive.sha256.clone(),
+            image,
+        })
+    );
+    archive.sha256 = "wrong archive".into();
+    assert!(store.archive(&archive).await.is_err());
 }
 
 #[tokio::test]

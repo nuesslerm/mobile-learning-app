@@ -1,9 +1,15 @@
-use crate::domain::{CrawlDocument, CrawlPath, CrawlRun};
+use crate::domain::{CrawlDocument, CrawlPath, CrawlRun, ScreenshotArchive, ScreenshotReference};
 
 #[async_trait::async_trait]
 pub trait FuzzerStore: Send + Sync {
     async fn graph(&self, crawl: &str) -> Result<Option<String>, String>;
     async fn save(&self, document: &CrawlDocument, import: Option<&str>) -> Result<bool, String>;
+    async fn archive(&self, archive: &ScreenshotArchive) -> Result<(), String>;
+    async fn image(
+        &self,
+        crawl: &str,
+        fingerprint: &str,
+    ) -> Result<Option<ScreenshotReference>, String>;
     async fn run(&self, crawl: &str, run: &CrawlRun) -> Result<(), String>;
     async fn journey(&self, crawl: &str, name: &str) -> Result<Vec<CrawlPath>, String>;
 }

@@ -1,3 +1,6 @@
+mod screenshots;
+pub use screenshots::{ScreenshotArchive, ScreenshotMember, ScreenshotReference};
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -19,6 +22,7 @@ pub struct CrawlSnapshot {
     pub identity: String,
     pub observation: Option<String>,
     pub screenshot: Option<String>,
+    pub screenshot_sha256: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]
