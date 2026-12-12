@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import babel from 'vite-plugin-babel';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-import { featurePackages } from './features/packages.mjs';
+import { featurePackages } from './features/packages.ts';
 
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -105,10 +105,11 @@ export default defineConfig({
   },
   plugins: [
     babel({
-      babelConfig: { configFile: './babel.config.js' },
+      babelConfig: { configFile: './babel.config.ts' },
     }),
   ],
   test: {
+    testTimeout: 0, hookTimeout: 0,
     // feature packages nested in features/ run their own tests
     exclude: [
       ...configDefaults.exclude,

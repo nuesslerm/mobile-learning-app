@@ -46,14 +46,10 @@ fn render(browser: &mut VisualBrowser, html: &Path, scheme: &str) -> Result<(gol
     browser.page.set_color_scheme(scheme)?;
     browser.navigate_loaded(&format!("file://{}", abs.display()))?;
     browser.page.eval_page(STILL)?;
-    let settle = Instant::now();
-    while settle.elapsed() < Duration::from_secs(3) {
-        if browser.page.eval_page("document.fonts.status").ok().and_then(|v| v.as_str().map(str::to_string)).as_deref() == Some("loaded") {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    std::thread::sleep(Duration::from_millis(100));
+    let _ = waits::wait_until("the fonts to load", Duration::from_secs(3), || {
+        (browser.page.eval_page("document.fonts.status").ok().and_then(|v| v.as_str().map(str::to_string)).as_deref() == Some("loaded")).then_some(())
+    });
+    waits::pace("the page to paint once more", Duration::from_millis(100));
     let summary = browser.page.eval_page(SUMMARY).ok().and_then(|v| v.as_str().and_then(|s| serde_json::from_str(s).ok())).unwrap_or(Value::Null);
     let png = browser.page.screenshot_png(true)?;
     Ok((golden::decode(&png)?, summary))

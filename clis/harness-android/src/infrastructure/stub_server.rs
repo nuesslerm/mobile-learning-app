@@ -153,7 +153,7 @@ fn serve(conn: TcpStream, stubs: &Mutex<Vec<Stub>>, hits: &Mutex<Vec<Value>>) {
     match stub {
         Some(stub) => {
             if stub.delay_ms > 0 {
-                std::thread::sleep(Duration::from_millis(stub.delay_ms));
+                waits::pace("the stub's scripted delay", Duration::from_millis(stub.delay_ms));
             }
             let _ = answer(&mut out, &stub);
             if let Ok(mut h) = hits.lock() {

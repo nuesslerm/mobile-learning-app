@@ -51,12 +51,21 @@ export async function connectRenderer(portFile) {
     });
   }
   async function waitFor(expression, timeoutMs = 20000) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      if (await evaluate(expression)) return;
-      await delay();
-    }
-    throw new Error("The mapper chat did not reach the expected renderer state");
+    const reply = await call("Runtime.evaluate", {
+      expression: `new Promise(resolve => {
+        const deadline = performance.now() + ${timeoutMs};
+        const look = () => {
+          if (${expression}) resolve(true);
+          else if (performance.now() > deadline) resolve(false);
+          else requestAnimationFrame(look);
+        };
+        look();
+      })`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (reply.exceptionDetails) throw new Error("Cannot read the fixture renderer state");
+    if (!reply.result.value) throw new Error("The mapper chat did not reach the expected renderer state");
   }
   async function evaluate(expression) {
     const reply = await call("Runtime.evaluate", {expression, returnByValue: true});

@@ -102,11 +102,7 @@ async fn given_a_cli_that_leaves_a_background_process_holding_its_output_when_it
     assert!(took < Duration::from_secs(5), "{took:?}");
     // And the background process is gone
     let pid: i32 = std::fs::read_to_string(dir.path().join("child.pid")).unwrap().trim().parse().unwrap();
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(pid) {
-        assert!(Instant::now() < until, "the background process is still running");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    waits::poll_until_async("the background process is gone", Duration::from_secs(10), || gone(pid).then_some(())).await.expect("the background process is still running");
 }
 
 #[tokio::test]
@@ -166,11 +162,7 @@ async fn given_a_cli_server_when_lines_are_sent_then_each_answer_comes_back_and_
     (link.running.kill)();
     assert_eq!(tokio::time::timeout(Duration::from_secs(10), link.running.finish).await.expect("it ends"), Ok(()));
     let pid: i32 = std::fs::read_to_string(dir.path().join("child.pid")).unwrap().trim().parse().unwrap();
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(pid) {
-        assert!(Instant::now() < until, "the background process is still running");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    waits::poll_until_async("the background process is gone", Duration::from_secs(10), || gone(pid).then_some(())).await.expect("the background process is still running");
 }
 
 #[tokio::test]
@@ -190,11 +182,7 @@ async fn given_a_cli_server_that_exits_leaving_a_process_that_holds_its_output_w
     assert_eq!((lines, ended), (vec!["ready".to_string()], Ok(())));
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     let pid: i32 = std::fs::read_to_string(dir.path().join("child.pid")).unwrap().trim().parse().unwrap();
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(pid) {
-        assert!(Instant::now() < until, "the background process is still running");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    waits::poll_until_async("the background process is gone", Duration::from_secs(10), || gone(pid).then_some(())).await.expect("the background process is still running");
 }
 
 #[tokio::test]
@@ -248,9 +236,5 @@ async fn given_a_claude_process_that_exits_leaving_a_process_that_holds_its_outp
     assert_eq!((lines, ended), (vec!["ready".to_string()], Ok(())));
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     let pid: i32 = std::fs::read_to_string(dir.path().join("child.pid")).unwrap().trim().parse().unwrap();
-    let until = Instant::now() + Duration::from_secs(10);
-    while !gone(pid) {
-        assert!(Instant::now() < until, "the background process is still running");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    waits::poll_until_async("the background process is gone", Duration::from_secs(10), || gone(pid).then_some(())).await.expect("the background process is still running");
 }

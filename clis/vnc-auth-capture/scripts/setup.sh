@@ -6,7 +6,7 @@
 # install so a fresh checkout stays cheap.
 #
 # Usage:
-#   bash clis/vnc-auth-capture/scripts/setup.sh <tool>   # claude | codex (U3); opencode | gemini | gcloud (U8)
+#   bash clis/vnc-auth-capture/scripts/setup.sh <tool>   # claude | codex (U3); opencode | gemini | gcloud (U8) | mobbin
 #   bash clis/vnc-auth-capture/scripts/setup.sh all
 #   pnpm --filter @cli/vnc-auth-capture run setup <tool>
 set -euo pipefail
@@ -64,6 +64,13 @@ install_gcloud() {
   run_with_retry "google-cloud-cli" bash -c 'curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" > /etc/apt/sources.list.d/google-cloud-sdk.list && apt-get update && apt-get install -y google-cloud-cli' && log "gcloud installed." || true
 }
 
+install_mobbin() {
+  if have mcp-remote; then log "mcp-remote already present."; return 0; fi
+  if ! have npm; then warn "npm not found; install Node first (needed for mcp-remote)."; return 0; fi
+  log "Installing mcp-remote..."
+  run_with_retry "mcp-remote" npm i -g mcp-remote@0.17.4 && log "mcp-remote installed." || true
+}
+
 target="${1:-}"
 case "$target" in
   codex) install_codex ;;
@@ -71,7 +78,8 @@ case "$target" in
   opencode) install_opencode ;;
   gemini) install_gemini ;;
   gcloud) install_gcloud ;;
-  all) install_claude; install_codex; install_opencode; install_gemini; install_gcloud ;;
+  mobbin) install_mobbin ;;
+  all) install_claude; install_codex; install_opencode; install_gemini; install_gcloud; install_mobbin ;;
   leetcode) warn "leetcode uses a site login (no CLI to install); its adapter uses persist/verify hooks (U7)." ;;
   "")
     log "No tool selected. Pass a tool: claude | codex | opencode | gemini | gcloud | all."

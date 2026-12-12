@@ -1,6 +1,6 @@
 //! `wf ci plan shard-weights [--write] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]`: the cost of each flow, typecheck, integration, cli-e2e,
 //! browser and Android unit as the CI database measured it, in the format of `data/shard-weights.json`, so the shard split follows what the stages took and not a
-//! guess. The measure is the shard runner's own span of the unit (`CI_UNITS`); a unit it has none for falls back to its Nx tasks (`NX_TASKS`: the milliseconds of
+//! guess. The measure is the shard runner's own span of the unit (`CI_UNIT`); a unit it has none for falls back to its Nx tasks (`CI_TASK`: the milliseconds of
 //! every task that ran). A unit's cost in one run is that sum; its weight is the median over the runs, in seconds. `--report` sets the split of one run against
 //! what the shards measured: the seconds each shard was predicted to carry and the seconds its units took.
 use serde_json::{json, Map, Value};
@@ -104,7 +104,7 @@ pub fn merged(existing: &Value, measured: &BTreeMap<String, BTreeMap<String, u64
         ordered.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         slot["units"] = Value::Object(ordered.into_iter().map(|(k, v)| (k, json!(v))).collect::<Map<_, _>>());
     }
-    let note = format!("Measured units regenerated from CI_UNITS, else NX_TASKS (median of the ran spans over {runs} run(s)) by `wf ci plan shard-weights --write`.");
+    let note = format!("Measured units regenerated from CI_UNIT, else CI_TASK (median of the ran spans over {runs} run(s)) by `wf ci plan shard-weights --write`.");
     let about = file["about"].as_str().unwrap_or_default();
     let base = about.split(" Measured units regenerated").next().unwrap_or(about);
     file["about"] = json!(format!("{base} {note}").trim().to_string());
@@ -213,11 +213,11 @@ pub fn run(args: &[String]) -> Option<i32> {
         Ok(w) => w,
         Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
-    let rows = |sql: &str| work.connect().and_then(|c| ci_db::ensure_ledger(&c).map(|()| c)).and_then(|c| ci_db::query(&c, sql));
     if report_mode {
-        return report_run(&work, &rows, run_id, send);
+        return report_run(&work, run_id, send);
     }
-    let (tasks, units) = match (rows("SELECT RUN_ID, JOB, TASK, MS FROM NX_TASKS WHERE OUTCOME = 'ran'"), rows("SELECT RUN_ID, STAGE, UNIT, MS FROM CI_UNITS WHERE OUTCOME = 'ran'")) {
+    let ran_tasks = ci_db::tasks_in(&work.path, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>());
+    let (tasks, units) = match (ran_tasks, ci_db::ran_unit_rows_at(&work.path)) {
         (Ok(t), Ok(u)) => (t, u),
         (Err(e), _) | (_, Err(e)) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
@@ -235,25 +235,22 @@ pub fn run(args: &[String]) -> Option<i32> {
     Some(0)
 }
 
-fn report_run(work: &Working, rows: &dyn Fn(&str) -> Result<Vec<Value>, String>, run_id: Option<String>, send: bool) -> Option<i32> {
+fn report_run(work: &Working, run_id: Option<String>, send: bool) -> Option<i32> {
     let run = match run_id.or_else(|| std::env::var("GITHUB_RUN_ID").ok().filter(|v| !v.is_empty())) {
         Some(r) => r,
-        None => match rows("SELECT RUN_ID FROM CI_UNITS ORDER BY STARTED_MS DESC LIMIT 1") {
-            Ok(r) => match r.first().and_then(|r| r["RUN_ID"].as_str()) {
-                Some(id) => id.to_string(),
-                None => return fail("CI_UNITS holds no run yet", "run the shard stages in CI first, then `wf ci db merge`"),
-            },
+        None => match ci_db::latest_unit_run_at(&work.path) {
+            Ok(Some(id)) => id,
+            Ok(None) => return fail("CI_UNIT holds no run yet", "run the shard stages in CI first, then `wf ci db merge`"),
             Err(e) => return fail(e, "check CI_DB_KEY"),
         },
     };
     let spans = match ci_db::units_of(&work.path, Some(&run)) {
         Ok(s) if !s.is_empty() => s,
-        Ok(_) => return fail(format!("CI_UNITS holds no rows of run {run}"), "pass --run <id> of a run the report job has merged"),
+        Ok(_) => return fail(format!("CI_UNIT holds no rows of run {run}"), "pass --run <id> of a run the report job has merged"),
         Err(e) => return fail(e, "check CI_DB_KEY"),
     };
-    let literal = run.replace('\'', "''");
-    let names = rows(&format!("SELECT JOB FROM CI_JOBS WHERE RUN_ID = '{literal}'")).unwrap_or_default();
-    let counts = shard_counts(names.iter().filter_map(|r| r["JOB"].as_str()));
+    let names = ci_db::job_names_at(&work.path, &run).unwrap_or_default();
+    let counts = shard_counts(names.iter().map(String::as_str));
     let stages = report(&spans, &counts);
     if send {
         let mut gauges = wf_bucket::ci_metrics::Gauges::new();
@@ -266,7 +263,7 @@ fn report_run(work: &Working, rows: &dyn Fn(&str) -> Result<Vec<Value>, String>,
         gauges.send();
     }
     let json_stages: Vec<Value> = stages.iter().map(|r| json!({"stage": r.stage, "shards": r.predicted_s.len(), "predicted_s": r.predicted_s, "actual_s": r.actual_s})).collect();
-    println!("{}", json!({"ok": true, "run": run, "stages": json_stages, "shard_counts": if counts.is_empty() { "fallback: CI_JOBS holds no sharded job of this run, one shard per stage assumed" } else { "CI_JOBS" }, "table": table(&stages)}));
+    println!("{}", json!({"ok": true, "run": run, "stages": json_stages, "shard_counts": if counts.is_empty() { "fallback: CI_JOB holds no sharded job of this run, one shard per stage assumed" } else { "CI_JOB" }, "table": table(&stages)}));
     Some(0)
 }
 
@@ -284,9 +281,9 @@ mod tests {
         // When the stage of each task of a core-tests job is read
         // Then both flow targets are flow-tests and the unit target is not
         assert_eq!(stage_of("core-tests (2/3)", "mla-tamagui:test:flow"), Some("flow-tests"));
-        assert_eq!(stage_of("core-tests (2/3)", "@feature/settings:test:flow"), Some("flow-tests"));
+        assert_eq!(stage_of("core-tests (2/3)", "@feature/coding-agent:test:flow"), Some("flow-tests"));
         assert_eq!(stage_of("core-tests (2/3)", "crate-wf:cargo-flow"), Some("flow-tests"));
-        assert_eq!(stage_of("core-tests (2/3)", "@feature/settings:test:unit"), None);
+        assert_eq!(stage_of("core-tests (2/3)", "@feature/coding-agent:test:unit"), None);
     }
 
     #[test]
@@ -351,7 +348,7 @@ mod tests {
         let units: Vec<(&String, &Value)> = file["stages"]["flow-tests"]["units"].as_object().unwrap().iter().collect();
         assert_eq!(units.iter().map(|(k, v)| (k.as_str(), v.as_u64().unwrap())).collect::<Vec<_>>(), vec![("crate-b", 500), ("crate-a", 300), ("crate-c", 20)]);
         assert_eq!(file["stages"]["flow-tests"]["default"], 40);
-        assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNITS, else NX_TASKS"));
+        assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNIT, else CI_TASK"));
         assert_eq!(merged(&file, &measured, 3)["about"], file["about"]);
     }
 }

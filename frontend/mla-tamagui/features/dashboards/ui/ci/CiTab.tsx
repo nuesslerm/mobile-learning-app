@@ -1,0 +1,60 @@
+import type { Breakpoint } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { ScreenScroll, Text } from '@lib/skin/ui';
+
+import { aggregatesFor, cacheBars, runsIn, runStamps } from '../../domain/ci/ciView';
+import { isWhole, stripOf, windowOf } from '../../domain/timeWindow';
+import { useCiReport } from '../../state/ciQueries';
+import { Columns, PageColumn } from '../shared/layout';
+import { ReportState } from '../shared/StatusCard';
+import { WindowControl, type WindowPick } from '../shared/WindowControl';
+
+import { CacheCard } from './CacheCard';
+import { RunHistory, RunTiles } from './RunHistory';
+import { RuntimeChart } from './RuntimeChart';
+import { StepLeaderboard } from './StepLeaderboard';
+
+/** The step leaderboard and the run history of the picked window; a run opens its detail. */
+export function CiTab({ window: pick, onWindow, breakpoint }: { window: WindowPick; onWindow: (pick: WindowPick) => void; breakpoint: Breakpoint }) {
+  const result = useCiReport();
+  const wide = breakpoint === 'wide';
+  const compact = breakpoint === 'compact';
+  return (
+    <ReportState result={result} label="CI" testID="CiTab">
+      {(doc) => {
+        const strip = stripOf(runStamps(doc));
+        const window = windowOf(strip, pick.range);
+        const runs = runsIn(doc, window);
+        const aggregates = aggregatesFor(doc, window, isWhole(strip, pick.range));
+        return (
+          <Stack fill testID="CiTab-Content">
+            <Stack paddingX="lg" paddingTop="sm" paddingBottom="sm">
+              <PageColumn>
+                <WindowControl strip={strip} pick={pick} onPick={onWindow} compact={compact} noun="runs" testID="CiWindow" />
+              </PageColumn>
+            </Stack>
+            <ScreenScroll testID="DashboardsTabsScreen-ScrollView">
+              <Stack gap="md" paddingX="lg" paddingBottom="lg">
+                <PageColumn>
+                  {runs.length === 0 ? (
+                    <Text variant="muted" testID="CiTab-Empty">No CI run in this window.</Text>
+                  ) : (
+                    <Stack gap="md">
+                      <RunTiles runs={runs} />
+                      <Columns wide={wide}>
+                        <RuntimeChart runs={runs} compact={compact} />
+                        <CacheCard bars={cacheBars(doc)} />
+                      </Columns>
+                      <StepLeaderboard aggregates={aggregates} wide={wide} />
+                      <RunHistory runs={runs} />
+                    </Stack>
+                  )}
+                </PageColumn>
+              </Stack>
+            </ScreenScroll>
+          </Stack>
+        );
+      }}
+    </ReportState>
+  );
+}

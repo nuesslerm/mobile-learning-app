@@ -42,8 +42,8 @@ import { WorkspaceTabControl } from './adapters/WorkspaceTabControl';
 import { WorkspaceTabIcon, WorkspaceTabInput, WorkspaceTabText } from './adapters/WorkspaceTabParts';
 import { PlacedInput, PlacedText, ProgressBar, Row, Stack, Text } from './adapters/layout/layout';
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
-import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
-import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
+import { Chip, RangePills, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
+import { BarChart, LaneChart, LineChart, PieChart, Sparkline, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
 import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, AppearanceSettings, ScreenHeader, ScreenScroll, SearchPill, CollapsingHeader, GlassFill } from './adapters/chrome/chrome';
 import { KeyboardToolbarButton, KeyboardToolbarRail, KeyboardToolbarScroll, KeyboardToolbarTarget } from './adapters/chrome/keyboardToolbar';
 import { MarqueeLabel } from './adapters/chrome/marqueeLabel';
@@ -115,6 +115,7 @@ export const orcaSkin: Skin = {
   Badge,
   Chip,
   SegmentedControl,
+  RangePills,
   ToggleGroup,
   Tabs,
   Separator,
@@ -158,6 +159,8 @@ export const orcaSkin: Skin = {
   SearchPill,
   BarChart,
   LineChart,
+  Sparkline,
+  LaneChart,
   PieChart,
   StackedBarChart,
   TimeSeriesChart,

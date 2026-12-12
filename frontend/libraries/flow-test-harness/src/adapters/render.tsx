@@ -12,6 +12,8 @@ import {
 } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
+import { waitUntil } from '@lib/waits';
+import { frameLoaded, framesQuiet } from './vitest/frames';
 
 export type RenderScreenOptions = {
   theme?: 'light' | 'dark';
@@ -62,16 +64,10 @@ export async function prerenderScreen(
   container.innerHTML = renderToString(
     <FlowProviders theme={theme}>{buildServer()}</FlowProviders>
   );
-  // Like a browser: prerendered frames finish loading (and post what they post) before the app's JS hydrates.
-  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-  for (let i = 0; i < 200; i += 1) {
-    await tick();
-    const frames = Array.from(container.querySelectorAll('iframe'));
-    if (frames.every((f) => f.contentDocument?.readyState === 'complete'))
-      break;
-  }
-  await tick();
-  await tick();
+  // Like a browser: prerendered frames finish loading, and what they post on load has arrived, before the app's JS hydrates.
+  await waitUntil('the prerendered frames load and their messages arrive', { deadlineMs: 10_000 }, () =>
+    Array.from(container.querySelectorAll('iframe')).every((f) => frameLoaded(f) && f.contentDocument?.readyState === 'complete') && framesQuiet() ? true : undefined
+  );
   return render(build(), {
     // Queries span the body, as an unprerendered render's do: portaled UI (keyboard toolbars, sheets) mounts there.
     baseElement: document.body,

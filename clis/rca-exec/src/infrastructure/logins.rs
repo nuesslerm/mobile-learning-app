@@ -11,11 +11,15 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+/// How long the pipes of an ended login may stay open (held by a child it left behind) before its output is read as it is.
+const PIPES_CLOSE: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// What a running login has printed: the kept tail, and how many bytes came before it, so an offset stays meaningful as old text is dropped.
 #[derive(Default)]
 struct Output {
     dropped: u64,
     kept: Vec<u8>,
+    open_pipes: u8,
 }
 
 struct Flow {
@@ -32,6 +36,7 @@ pub struct Logins {
 }
 
 fn pump(mut from: impl Read + Send + 'static, into: Arc<Mutex<Output>>) {
+    into.lock().unwrap_or_else(|e| e.into_inner()).open_pipes += 1;
     std::thread::spawn(move || {
         let mut chunk = [0u8; 4096];
         while let Ok(n) = from.read(&mut chunk) {
@@ -46,6 +51,7 @@ fn pump(mut from: impl Read + Send + 'static, into: Arc<Mutex<Output>>) {
                 out.dropped += cut as u64;
             }
         }
+        into.lock().unwrap_or_else(|e| e.into_inner()).open_pipes -= 1;
     });
 }
 
@@ -109,7 +115,8 @@ impl Logins {
         let ended = running.child.try_wait().map_err(io)?;
         // A finished process has closed its pipes, but its last lines may still be on the way from the pump threads
         if ended.is_some() {
-            std::thread::sleep(std::time::Duration::from_millis(50));
+            let pipes_closed = || (running.output.lock().unwrap_or_else(|e| e.into_inner()).open_pipes == 0).then_some(());
+            let _ = waits::wait_until("the login's pipes close", PIPES_CLOSE, pipes_closed);
         }
         let output = running.output.lock().unwrap_or_else(|e| e.into_inner());
         let from = after.max(output.dropped);
@@ -137,19 +144,12 @@ impl Logins {
     /// The CLI's logout, run to its end (it takes no input), and whether the CLI still holds a login.
     pub fn logout(&self, args: &LoginProgram, path: &Path, search: &str, home: &Path) -> ExecResult<bool> {
         let mut child = command(path, args.logout_args(), search, home).stdin(Stdio::null()).spawn().map_err(io)?;
-        let started = std::time::Instant::now();
-        loop {
-            if child.try_wait().map_err(io)?.is_some() {
-                break;
-            }
-            if started.elapsed() > std::time::Duration::from_secs(30) {
-                let pid = child.id() as i32;
-                // SAFETY: as in `cancel`.
-                unsafe { libc::kill(-pid, libc::SIGKILL) };
-                let _ = child.wait();
-                return Err(ExecError::new(Code::Io, "the logout did not end in 30 seconds"));
-            }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+        if waits::wait_until("the logout ends", std::time::Duration::from_secs(30), || child.try_wait().ok().flatten()).is_err() {
+            let pid = child.id() as i32;
+            // SAFETY: as in `cancel`.
+            unsafe { libc::kill(-pid, libc::SIGKILL) };
+            let _ = child.wait();
+            return Err(ExecError::new(Code::Io, "the logout did not end in 30 seconds"));
         }
         // A CLI whose logout leaves its credential file behind has not logged out: the file is what its turns read
         if let Some((_, file)) = CREDENTIAL_FILES.iter().find(|(p, _)| *p == args.program) {

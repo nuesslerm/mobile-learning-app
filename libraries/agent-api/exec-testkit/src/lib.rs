@@ -1,6 +1,8 @@
 //! The test kit for what runs the agent CLIs and acts in a workspace (`docs/plans/rca-parity/plan.md`, section 3). It is a dev-dependency of
 //! `rca-service`, `rca-exec`, `rca-cli-driver` and the `t3-serve` integration chain, and of nothing that ships (`wf check --layout` checks it: a testkit is reachable through dev-dependencies only).
 //!
+//! - `fakes`: the fake programs below run without a build of their own. The test process is their host: each test crate that installs one
+//!   writes `exec_testkit::fake_entry!();` at its root, a program of its own (an example) calls `exec_testkit::fake_host()` first in `main`.
 //! - `ScriptedCli`: one program (`scripted-cli`) installed as `claude`, `codex` and `opencode`. It prints the lines a script gives it (a
 //!   recording's stream-json, and the lines of a tool call it makes through the MCP server it was started with), logs its argv, its working
 //!   directory and the environment variables the script names, and then exits with the code the script gives or stays until it is killed.
@@ -11,11 +13,11 @@
 //!   real account or token.
 //! - `devserver`: the program `fake-devserver`, a workspace's dev server that listens on `$PORT` and answers with the environment it was started
 //!   with, so a test sees what the executor gave a preview process.
-//! - `RcaExec`: the real `rca-exec` binary (built from `clis/` once per process, or the one `RCA_EXEC_BIN` names) serving a `TempRepo` and attached
+//! - `RcaExec`: the real `rca-exec` binary (the path the test gives: the kit builds nothing) serving a `TempRepo` and attached
 //!   to an rca service, so a file the repository holds was written by the executor.
 //! - `TempRepo`: a git repository on `main` with a first commit, and git that reads no configuration of the machine.
 //! - `recordings`: the stream-json each CLI prints, with where every recording came from (the cassette set `cassettes/exec-recordings`).
-//! - `RcaService`: the real `rca-service` binary (built from `backend/remote-chat-agent` once per process, or the one `RCA_SERVICE_BIN` names),
+//! - `RcaService`: the real `rca-service` binary (the path the test gives),
 //!   on a free port with a secret and a `PATH` that finds the scripted CLIs.
 //! - `OpencodeServer`: the real `opencode serve` of the `PATH` on a free loopback port, with the provider key in its environment only, for the
 //!   service's `POST /runs` (what `wf rca ask` drives).
@@ -26,9 +28,13 @@
 
 mod testing;
 
+#[cfg(test)]
+crate::fake_entry!();
+
 pub use testing::cassette::{Cassette, Interaction};
 pub use testing::cli::ScriptedCli;
 pub use testing::executor::RcaExec;
+pub use testing::fakes::{fake_host, run_fake_if_asked};
 pub use testing::hosted::{HostedClis, Rule, Start};
 pub use testing::model::FakeModel;
 pub use testing::opencode::OpencodeServer;
@@ -43,12 +49,7 @@ pub use testing::trace::{attribute, write_replay_record, Case, Suite};
 /// and hold the lock `cargo` runs under, and at the latest after ten minutes.
 pub fn hang_until_orphaned() -> ! {
     let parent = std::os::unix::process::parent_id();
-    for _ in 0..600 {
-        if std::os::unix::process::parent_id() != parent {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    let _ = waits::wait_until("the parent ends", std::time::Duration::from_secs(600), || (std::os::unix::process::parent_id() != parent).then_some(()));
     std::process::exit(124)
 }
 
@@ -56,10 +57,8 @@ pub fn hang_until_orphaned() -> ! {
 pub fn stop_fixture(child: &mut std::process::Child, signal: &str) {
     if std::env::var_os("WF_PERFORMANCE_FIXTURE").is_some() && child.try_wait().ok().flatten().is_none() {
         let _ = std::process::Command::new("kill").args([signal, &child.id().to_string()]).status();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        while std::time::Instant::now() < deadline {
-            if child.try_wait().ok().flatten().is_some() { return; }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+        if waits::wait_until("the fixture flushes and ends", std::time::Duration::from_secs(3), || child.try_wait().ok().flatten()).is_ok() {
+            return;
         }
     }
     let _ = child.kill();
@@ -87,4 +86,4 @@ pub fn performance_catalog(dir: &std::path::Path) -> Vec<(serde_json::Value, ser
     }).collect()
 }
 
-pub use testing::{app_server, cassette, claude, cli, devserver, executor, hosted, model, opencode, opencode_live, recordings, repo, script, service, tap, trace};
+pub use testing::{app_server, cassette, claude, cli, devserver, executor, fakes, hosted, model, opencode, opencode_live, recordings, repo, script, service, tap, trace};

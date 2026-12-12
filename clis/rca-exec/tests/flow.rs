@@ -1,5 +1,7 @@
 //! The flow tests of `rca-exec` (`docs/plans/rca-client/protocol.md`): the local adapter on a real temp directory with real processes, and
 //! the channel client against an in-test WebSocket server that plays rca. Nothing here doubles the executor.
+exec_testkit::fake_entry!();
+
 #[path = "flow/artifacts.rs"]
 mod artifacts;
 #[path = "flow/browser.rs"]
@@ -62,11 +64,7 @@ fn gone(pid: i32) -> bool {
 }
 
 fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
-    let until = Instant::now() + Duration::from_secs(10);
-    while !ok() {
-        assert!(Instant::now() < until, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    waits::wait_until(what, Duration::from_secs(10), || ok().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 #[test]
@@ -441,17 +439,76 @@ fn json_lines(child: std::process::Child) -> (i32, Vec<Value>) {
 }
 
 #[test]
-fn the_serve_verb_attaches_to_rca_for_its_workspace_executes_a_request_and_ends_with_the_close_code() {
-    // Given an in-test rca and a served directory
+fn lifecycle_reports_and_gracefully_stops_the_executor_without_reconnecting() {
+    // Given a reconnecting executor attached to a fixture RCA service
     let dir = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let child = serve_reconnecting(&format!("http://{}", listener.local_addr().unwrap()), dir.path(), 60);
+    let mut ws = accept(&listener, &Arc::default());
+    let peer = std::thread::spawn(move || {
+        let close = ws.read().unwrap();
+        let _ = ws.flush();
+        close
+    });
+    let pid = child.id().to_string();
+    let command = |verb| std::process::Command::new(BIN).args([verb, "--pid", &pid]).output().unwrap();
+
+    // When the executor is inspected and stopped
+    let checked = command("status");
+    let stopped = checked.status.success().then(|| command("stop"));
+
+    // Then the executor reports its PID, sends a normal WebSocket close and exits
+    if stopped.as_ref().is_none_or(|out| !out.status.success()) {
+        let mut child = child;
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!("status: {}; stop: {stopped:?}", String::from_utf8_lossy(&checked.stdout));
+    }
+    let checked: Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert_eq!(checked["instances"][0]["pid"], child.id());
+    let stopped: Value = serde_json::from_slice(&stopped.unwrap().stdout).unwrap();
+    assert_eq!(stopped["stopped"][0], child.id());
+    assert!(matches!(peer.join().unwrap(), Message::Close(Some(frame)) if u16::from(frame.code) == 1000));
+    let (code, lines) = json_lines(child);
+    assert_eq!(code, 0);
+    assert_eq!(lines.last().unwrap()["event"], "closed");
+}
+
+#[test]
+fn the_serve_verb_attaches_to_rca_for_its_workspace_executes_a_request_and_ends_with_the_close_code() {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::net::UnixStream;
+
+    // Given an in-test rca and a served directory
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let seen: Seen = Arc::default();
     // When `rca-exec serve` is started and rca asks it to write a file, then closes the channel cleanly
-    let child = serve_process(&url, dir.path(), Some("tok"));
+    let traffic = dir.path().join("traffic");
+    let socket_path = traffic.join("traffic.sock");
+    let child = std::process::Command::new(BIN)
+        .args(["serve", "--rca-url", &url, "--workspace", "w 1", "--root"])
+        .arg(dir.path()).args(["--secret-env", "RCA_TEST_BEARER", "--traffic-dir"])
+        .arg(&traffic).env("RCA_TEST_BEARER", "tok")
+        .stdout(std::process::Stdio::piped()).spawn().unwrap();
     let mut ws = accept(&listener, &seen);
-    send(&mut ws, json!({"id": "w1", "tool": "write_file", "args": {"path": "made.txt", "content": "by rca"}}));
+    let socket = UnixStream::connect(&socket_path).unwrap();
+    socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut monitor = BufReader::new(socket).lines().map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap());
+    assert_eq!(monitor.next().unwrap()["event"], "ready");
+    let request = r#"{ "id":"w1", "tool":"write_file", "args":{"path":"made.txt","content":"by rca"} }"#;
+    ws.send(Message::text(request)).unwrap();
     let (_, wrote) = until_result(&mut ws, "w1");
+    let incoming = monitor.next().unwrap();
+    let outgoing = monitor.next().unwrap();
+    assert_eq!(incoming["schema"], "exec-traffic/1");
+    assert_eq!(incoming["protocol"], "websocket");
+    assert_eq!(incoming["direction"], "request");
+    assert_eq!(incoming["text"], request);
+    assert_eq!(outgoing["direction"], "response");
+    assert_eq!(outgoing["connection"], incoming["connection"]);
+    assert_eq!(serde_json::from_str::<Value>(outgoing["text"].as_str().unwrap()).unwrap(), wrote);
     ws.close(Some(tungstenite::protocol::CloseFrame { code: 1000.into(), reason: "".into() })).unwrap();
     while ws.read().is_ok() {}
     let (code, lines) = json_lines(child);
@@ -459,7 +516,8 @@ fn the_serve_verb_attaches_to_rca_for_its_workspace_executes_a_request_and_ends_
     assert_eq!(seen.lock().unwrap().as_slice(), [("/exec/v2/executors?workspace=w%201".to_string(), Some("Bearer tok".to_string()))]);
     assert_eq!((wrote["ok"].clone(), std::fs::read_to_string(dir.path().join("made.txt")).unwrap()), (json!(true), "by rca".to_string()));
     assert_eq!(code, 0);
-    assert_eq!(lines, [json!({"ok": true, "event": "attached", "workspace": "w 1", "executor": "w 1", "root": dir.path().to_str().unwrap(), "rcaUrl": url}), json!({"ok": true, "event": "closed", "closeCode": 1000})]);
+    assert!(!traffic.exists());
+    assert_eq!(lines, [json!({"ok": true, "event": "attached", "workspace": "w 1", "executor": "w 1", "root": dir.path().to_str().unwrap(), "rcaUrl": url, "trafficSocket": socket_path}), json!({"ok": true, "event": "closed", "closeCode": 1000})]);
 }
 
 #[test]
@@ -475,7 +533,7 @@ fn with_reconnect_the_executor_attaches_again_when_rca_comes_back_after_being_do
     // When rca goes away (its connection and its listener are gone), stays down for a while, and comes back on the same address
     drop(ws);
     drop(listener);
-    std::thread::sleep(Duration::from_millis(1500));
+    waits::pace("rca stays down past the executor's first retries", Duration::from_millis(1500));
     let listener = TcpListener::bind(address).unwrap();
     let mut ws = accept(&listener, &seen);
     // Then the executor is attached again for the same workspace, and the request rca sends now is served

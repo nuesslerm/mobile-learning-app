@@ -16,12 +16,15 @@ import { Platform, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useKeyboardFrame } from '@lib/keyboard';
+import type { ComponentProps } from 'react';
 import { useOpenSheetStore } from '../../../core/lib/openSheetStore';
 import { XStack, YStack } from '../../../core/primitives';
 import { Icon, type IconProps } from '../../ui/icon';
 import { Text } from '../../ui/text';
 
 import { KeyboardToolbarPortal } from './portal';
+
+type StackStyle = ComponentProps<typeof YStack>['style'];
 
 /**
  * The keyboard toolbar: a rail of buttons parked directly above the soft
@@ -305,14 +308,14 @@ export function KeyboardToolbarRail({
         borderTopWidth={1}
         borderColor="border-color"
         testID={testID}
-        style={style}
+        style={style as StackStyle}
       >
         {keys()}
       </YStack>
     );
   }
   return (
-    <YStack bg="color2" borderTopWidth={1} borderColor="border-color" style={style}>
+    <YStack bg="color2" borderTopWidth={1} borderColor="border-color" style={style as StackStyle}>
       <XStack>
         <XStack testID={`${testID}Leading`} items="stretch">
           {leading}
@@ -378,11 +381,11 @@ export function KeyboardToolbarButton({
       bg="color3 press:color5"
       opacity={disabled ? 0.4 : 1}
       cursor={disabled ? 'default' : 'pointer'}
-      style={style}
+      style={style as StackStyle}
       onPress={disabled ? undefined : onPress}
     >
       {icon ? <Icon as={icon} size={iconSize} color={iconColor ?? TONE_COLOR[tone]} systemSymbol={systemSymbol} /> : null}
-      {label ? <Text variant="small" color={TONE_COLOR[tone]} style={labelStyle}>{label}</Text> : null}
+      {label ? <Text variant="small" color={TONE_COLOR[tone]} style={labelStyle as ComponentProps<typeof Text>['style']}>{label}</Text> : null}
     </XStack>
   );
 }

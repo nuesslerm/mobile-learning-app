@@ -18,12 +18,12 @@ describe('Feature: File Conversion Endpoint', () => {
 
     const buffer = await zip.generateAsync({ type: 'nodebuffer' });
     writeFileSync(testDocxPath, buffer);
-  }, 30000);
+  });
 
   afterAll(async () => {
     try { unlinkSync(testDocxPath); } catch {}
     await stopServices();
-  }, 30000);
+  });
 
   it('Given a DOCX file When I POST to /api/convert Then I receive extracted text', async () => {
     const formData = new FormData();

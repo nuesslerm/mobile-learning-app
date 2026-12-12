@@ -1,0 +1,114 @@
+{
+  "method": "runs.ask",
+  "exchanges": [
+    {
+      "name": "answers one prompt down the ladder and reports the run whole: its text, the attempt that passed and the attempts made",
+      "request": {
+        "id": 1,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "Summarise the failed steps of this CI run in one sentence.",
+          "shape": "judge:text",
+          "caller": "ci-report"
+        }
+      },
+      "response": {
+        "id": 1,
+        "result": {
+          "run": {
+            "ok": true,
+            "output": {
+              "text": "hello there",
+              "toolEvents": [],
+              "structured": true
+            },
+            "attempt": {
+              "index": 0,
+              "choice": {
+                "model": "opencode-go/deepseek-v4.1-flash",
+                "pool": "opencode-go"
+              },
+              "verdict": {
+                "ok": true
+              }
+            },
+            "attempts": [
+              {
+                "index": 0,
+                "choice": {
+                  "model": "opencode-go/deepseek-v4.1-flash",
+                  "pool": "opencode-go"
+                },
+                "verdict": {
+                  "ok": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "actions": []
+    },
+    {
+      "name": "refuses an empty prompt",
+      "request": {
+        "id": 2,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "  "
+        }
+      },
+      "response": {
+        "id": 2,
+        "error": {
+          "code": "INVALID_PARAMS",
+          "message": "prompt is required"
+        }
+      },
+      "actions": []
+    },
+    {
+      "name": "refuses a file that carries both a text and a binary body",
+      "request": {
+        "id": 3,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "Read the file.",
+          "files": [
+            {
+              "path": "notes.txt",
+              "content": "a",
+              "content_base64": "YQ=="
+            }
+          ]
+        }
+      },
+      "response": {
+        "id": 3,
+        "error": {
+          "code": "INVALID_PARAMS",
+          "message": "file \"notes.txt\" takes exactly one of content and content_base64"
+        }
+      },
+      "actions": []
+    },
+    {
+      "name": "reports a ledger the ladder cannot read (a service started with no cooldown store)",
+      "request": {
+        "id": 4,
+        "method": "runs.ask",
+        "params": {
+          "prompt": "Say hello."
+        }
+      },
+      "response": {
+        "id": 4,
+        "error": {
+          "code": "LEDGER_UNAVAILABLE",
+          "message": "POOL_COOLDOWNS_ORDS_BASE_URL and HEALTH_REPORTS_ORDS_PASSWORD must be set: the pool cooldowns live in the shared database"
+        }
+      },
+      "actions": []
+    }
+  ]
+}

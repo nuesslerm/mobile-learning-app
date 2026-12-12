@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub const OWNER: &str = "4242";
 pub const SECRET: &str = "trigger-secret";
@@ -189,19 +189,19 @@ impl Container {
             Some(bin) => spawn_bin(&PathBuf::from(bin), &[], &opts),
             None => spawn_wf(&["secret", "login", "listener"], &opts),
         };
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while Instant::now() < deadline {
+        let announced = waits::wait_until("the listener to announce its ports", Duration::from_secs(15), || {
             let logs = logs_of(&proc.out());
             let find = |msg: &str| logs.iter().find(|l| l["msg"] == msg).cloned();
             if let (Some(control), Some(gate)) = (find("vnc_auth.listener.listening"), find("vnc_auth.gate.listening")) {
-                return Ok(Listener { port: number(&control["port"]), gate: number(&gate["gatePort"]), proc });
+                return Some(Ok((number(&control["port"]), number(&gate["gatePort"]))));
             }
-            if let Some(code) = proc.wait(Duration::from_millis(0)) {
-                return Err(format!("listener exited {code} before listening: {}", proc.out()));
-            }
-            std::thread::sleep(Duration::from_millis(25));
+            proc.wait(Duration::from_millis(0)).map(Err)
+        });
+        match announced {
+            Ok(Ok((port, gate))) => Ok(Listener { port, gate, proc }),
+            Ok(Err(code)) => Err(format!("listener exited {code} before listening: {}", proc.out())),
+            Err(_) => Err(format!("listener never announced its ports: {}", proc.out())),
         }
-        Err(format!("listener never announced its ports: {}", proc.out()))
     }
 
     pub fn up(&self, env: &[(&str, Option<&str>)]) -> Listener {
@@ -223,14 +223,7 @@ impl Listener {
     }
 
     pub fn wait_for(&self, msg: &str, within: Duration) -> Value {
-        let deadline = Instant::now() + within;
-        while Instant::now() < deadline {
-            if let Some(hit) = self.logged(msg) {
-                return hit;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        panic!("never logged {msg}: {:?}", self.messages());
+        waits::wait_until(msg, within, || self.logged(msg)).unwrap_or_else(|_| panic!("never logged {msg}: {:?}", self.messages()))
     }
 
     pub fn post(&self, path: &str, body: Value, headers: &[(&str, &str)]) -> Resp {

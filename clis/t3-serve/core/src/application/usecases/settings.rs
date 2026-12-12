@@ -17,8 +17,6 @@ const SETTINGS_SCOPE: &str = "t3";
 const SETTINGS_KEY: &str = "server.settings";
 /// How long `provider.auth.complete` waits for a login to end before it answers where the login stands.
 const COMPLETE_WAIT_MS: u64 = 15_000;
-/// The rest between two looks of a stream at the login the phone has started.
-const LOOK: Duration = Duration::from_millis(150);
 /// How often the database is looked at for the storage stream.
 const STORAGE_LOOK: Duration = Duration::from_secs(5);
 const USAGE_CONTRACT_VERSION: u64 = 6;
@@ -339,11 +337,14 @@ impl Service {
         let svc = self.clone();
         std::thread::spawn(move || {
             let mut followed: Option<String> = None;
-            while !stop.load(Ordering::SeqCst) {
-                let Some((auth, _)) = svc.held().session(&fold.instance).filter(|(auth, _)| followed.as_ref() != Some(auth)) else {
-                    std::thread::sleep(LOOK);
-                    continue;
-                };
+            loop {
+                let next = svc.waiter().until("the instance starts a login or the stream ends", Duration::MAX, || {
+                    if stop.load(Ordering::SeqCst) {
+                        return Some(None);
+                    }
+                    svc.held().session(&fold.instance).filter(|(auth, _)| followed.as_ref() != Some(auth)).map(Some)
+                });
+                let Some(Some((auth, _))) = next else { return };
                 followed = Some(auth.clone());
                 let result = svc.agent().auth_follow(&auth, &mut |view| {
                     if stop.load(Ordering::SeqCst) {
@@ -582,14 +583,8 @@ impl Service {
     pub fn follow_storage(&self, mut fold: StorageFold, id: Value, to: Sender<(Value, Value)>, stop: Arc<AtomicBool>) {
         let svc = self.clone();
         std::thread::spawn(move || {
-            let mut waited = Duration::ZERO;
-            while !stop.load(Ordering::SeqCst) {
-                std::thread::sleep(LOOK);
-                waited += LOOK;
-                if waited < STORAGE_LOOK {
-                    continue;
-                }
-                waited = Duration::ZERO;
+            // The database has no change event: it is looked at again when the stream has not ended within STORAGE_LOOK.
+            while !svc.waiter().wait("the storage stream ends", STORAGE_LOOK, &mut || stop.load(Ordering::SeqCst)) {
                 let now = svc.storage_status();
                 if now != fold.told {
                     if to.send((id.clone(), now.clone())).is_err() {

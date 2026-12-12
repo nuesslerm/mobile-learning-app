@@ -6,8 +6,8 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep
 # Installing and managing skills
 
 This repo installs third-party agent skills under `.agents/skills/`, mirrored by
-the `skills` CLI into per-agent dirs (`.claude/skills/`, `.codex/skills/`,
-`.gemini/skills/`, …). `skills-lock.json` is the source of truth for **which
+the `skills` CLI into per-agent dirs (`.claude/skills/`, `.codex/skills/`, …);
+Antigravity reads `.agents/skills/` directly. `skills-lock.json` is the source of truth for **which
 skills are installed, where they came from, and what upstream hash they
 correspond to**.
 

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "note": "Findings of `wf check --library-versions` that exist today. The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. `wf check --library-versions --write-known` rewrites it from the current findings; policy: docs/solutions/architecture/library-versioning.md.",
+  "known": [
+    {
+      "key": "rust-unregistered|clis/wf-kit",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-unregistered|clis/wf-login",
+      "reason": "consumed across workspaces at 0.1.0 and never registered or released; register in libraries.json and release, or fold into the consumer workspace (issue #127 A-DBS)"
+    },
+    {
+      "key": "rust-version-skipped|mimic-script-host|0.1.8->0.1.10",
+      "reason": "0.1.9 was never released; versions are never reused, so the gap stays and this entry goes only when the crate is retired"
+    }
+  ]
+}

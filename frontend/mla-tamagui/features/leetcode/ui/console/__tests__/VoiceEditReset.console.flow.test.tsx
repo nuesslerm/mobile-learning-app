@@ -48,5 +48,5 @@ describe('ProblemEditorScreen flow with the console (voice edit and reset)', () 
     await waitFor(async () => expect(await editor.marks()).toEqual([]));
     expect(editor.diffRanges()).toEqual([]);
     await waitFor(() => expect(screen.queryByTestId('ProblemEditorDiffToggle')).toBeNull());
-  }, 60_000);
+  });
 });

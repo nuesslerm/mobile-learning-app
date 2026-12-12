@@ -66,7 +66,7 @@ where
     std::thread::Builder::new()
         .name("rate-limit-clean".into())
         .spawn(move || loop {
-            std::thread::sleep(CLEAN_EVERY);
+            waits::pace("the rate limiter's cleanup interval", CLEAN_EVERY);
             limiter.retain_recent();
         })
         .ok();

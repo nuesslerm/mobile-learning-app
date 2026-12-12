@@ -1,7 +1,7 @@
 //! System implementations of the core's ports.
 use serde_json::Value;
 use std::path::Path;
-use t3_core::ports::{AgentApi, AgentError, AgentEvent, AgentThread, AgentTurn, CatalogModel, Clock, DirEntry, Follow, History, HostProbe, HostSample, Ids, Log, Millis, ModelCatalog, Op, SetupBatch};
+use t3_core::ports::{AgentApi, AgentError, AgentEvent, AgentThread, AgentTurn, CatalogModel, Clock, DirEntry, Follow, History, HostProbe, HostSample, Ids, Log, Millis, ModelCatalog, Op, SetupBatch, Waiter};
 
 pub mod rca;
 
@@ -100,6 +100,15 @@ impl HostProbe for ProcHost {
         };
         let cpus = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
         Ok(HostSample { cpu_count: cpus, cpu_utilization: utilization, available_memory_bytes: available * 1024, total_memory_bytes: total * 1024 })
+    }
+}
+
+/// The core's waits: `waits::wait_until` looking with the core's probe.
+pub struct PollingWaiter;
+
+impl Waiter for PollingWaiter {
+    fn wait(&self, what: &str, within: std::time::Duration, probe: &mut dyn FnMut() -> bool) -> bool {
+        waits::wait_until(what, within, || probe().then_some(())).is_ok()
     }
 }
 

@@ -15,11 +15,23 @@ const EXTERNAL = [...NON_SOURCE_NPM, 'npm-no-pkg', 'npm-unknown', 'unknown'];
 const RINGS = {
   'ts-feature': { domain: [], data: ['domain'], state: ['domain'], ui: ['domain', 'state'], di: ['domain', 'data', 'state'], routes: ['di', 'ui'] },
   'ts-lib': { ports: [], core: ['ports'], adapters: ['core', 'ports'], ui: ['core', 'ports'] },
+  'db-ts': { schema: [] },
   'ts-tool': { core: [], adapters: ['core'] },
   'ts-app': { app: ['lib'], lib: [] },
   'config': {  },
 };
 // END generated:rings
+
+// What each feature type allows inside its rings (`ringContent`): the rings that may hold `.tsx` files and those that may import an I/O library.
+// BEGIN generated:ring-content
+const RING_CONTENT = {
+  'ts-feature': { tsx: ['data', 'state', 'ui', 'di', 'routes', 'testing'], io: ['data', 'state'], ioLibraries: ['expo-file-system', 'react-native-fs', 'expo-secure-store', '@react-native-async-storage/async-storage', 'axios', 'ky'] },
+  'db-ts': { tsx: [], io: [], ioLibraries: [] },
+};
+// END generated:ring-content
+
+// Two files read a file from the device where they run: the recorder's upload in the terminal composer and the shell's boot skin choice. A data/ ring does not fit either yet.
+const IO_IN_PLACE = ['/ui/workspaceTabs/TerminalMedia\\.tsx$', '/ui/skin/bootSkin\\.native\\.ts$'];
 
 const options = () => ({
   doNotFollow: { path: 'node_modules' },
@@ -66,6 +78,9 @@ function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [
   const rings = RINGS['ts-feature'];
   const production = { pathNot: TESTS };
   const notTesting = Object.keys(rings);
+  const content = RING_CONTENT['ts-feature'];
+  const withRing = (names) => names.flatMap((ring) => ringDirs(ring, extra));
+  const nonIo = notTesting.filter((ring) => !content.io.includes(ring));
   return {
     forbidden: [
       rule(
@@ -82,6 +97,18 @@ function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [
           ],
         },
         {},
+      ),
+      rule(
+        'tsx-only-in-ui-routes-di-testing',
+        `a .tsx file sits in ${content.tsx.join(', ')}, a test, or is the barrel`,
+        { path: `^${root}/.*\\.tsx$`, pathNot: [`^${root}/${dirs([...withRing(content.tsx), ...widgets])}/`, `^${root}/index\\.tsx$`, ...TESTS] },
+        {},
+      ),
+      rule(
+        'io-library-only-in-data',
+        `${content.ioLibraries.join(', ')} are imported from ${content.io.join(', ')} only`,
+        { path: `^${root}/${dirs([...withRing(nonIo), ...widgets])}/`, pathNot: [...TESTS, ...IO_IN_PLACE] },
+        { path: pkgPath(content.ioLibraries.map((lib) => lib.replace(/[/@]/g, '\\$&')).join('|')) },
       ),
       ...ringRules(root, rings, extra),
       rule('production-does-not-import-testing', 'no production ring imports testing/', { path: `^${root}/${dirs([...notTesting, ...widgets])}/`, ...production }, { path: `^${root}/testing/` }),

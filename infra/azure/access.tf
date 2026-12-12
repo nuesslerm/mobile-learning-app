@@ -26,9 +26,21 @@ locals {
       role           = azapi_resource.nx_write_role.id
     }
     sccache_ci = {
-      container      = "sccache-integration-pilot"
+      container      = "sccache-cache"
       principal_id   = azapi_resource.identity["sccache"].output.properties.principalId
       principal_type = "ServicePrincipal"
+      role           = "${local.role_definition_scope}/ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+    }
+    nx_sccache = {
+      container      = "sccache-cache"
+      principal_id   = azapi_resource.identity["nx"].output.properties.principalId
+      principal_type = "ServicePrincipal"
+      role           = "${local.role_definition_scope}/ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+    }
+    sccache_local = {
+      container      = "sccache-cache"
+      principal_id   = var.nx_local_principal_id
+      principal_type = "User"
       role           = "${local.role_definition_scope}/ba92f5b4-2d11-453d-a403-e96b0029c9fe"
     }
   }
@@ -97,5 +109,19 @@ resource "azapi_resource" "grant" {
       ])
       conditionVersion = "2.0"
     } : {})
+  }
+}
+
+resource "azapi_resource" "github_pages" {
+  type      = "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31"
+  name      = "github-pages"
+  parent_id = azapi_resource.identity["nx"].id
+
+  body = {
+    properties = {
+      audiences = ["api://AzureADTokenExchange"]
+      issuer    = "https://token.actions.githubusercontent.com"
+      subject   = replace(var.github_oidc_subject, "/:ref:.*$/", ":environment:github-pages")
+    }
   }
 }

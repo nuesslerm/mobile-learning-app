@@ -14,7 +14,8 @@ const NAVIGATION_WAIT: Duration = Duration::from_secs(30);
 /// How long a navigation waits for an arrived app document to finish loading; one still loading then is left to load.
 const LOAD_WAIT: Duration = Duration::from_secs(10);
 const BINDING_WRAPPER: &str = "(() => { for (const n of ['__mcpOpenedUrl', '__mcpFocusChange']) { const raw = window[n]; if (typeof raw !== 'function') continue; window[n] = (p) => raw(typeof p === 'string' ? p : JSON.stringify(p)); } })();";
-const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) return false; const tag = (el.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return true; if (el.getAttribute('contenteditable') === 'true') return true; return el.getAttribute('role') === 'textbox'; }; const report = (p) => { const fn = window.__mcpFocusChange; if (typeof fn === 'function') fn(p); }; document.addEventListener('focusin', (e) => report({ type: 'in', editable: isEditable(e.target) }), true); document.addEventListener('focusout', () => report({ type: 'out' }), true); document.addEventListener('mousedown', (e) => { const t = e.target; if (t && t.closest && !t.closest('input, textarea, select, [contenteditable=\"true\"], [role=textbox]')) e.preventDefault(); }, true); })();";
+const KEYBOARD_SHOWN: &str = "(() => { const st = window.__shell && typeof window.__shell.getStatus === 'function' ? window.__shell.getStatus() : null; return st ? !!st.keyboardVisible : null; })()";
+const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) return false; const tag = (el.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return true; if (el.getAttribute('contenteditable') === 'true') return true; return el.getAttribute('role') === 'textbox'; }; const id = Math.random().toString(36).slice(2); const report = (focused) => { const fn = window.__mcpFocusChange; if (typeof fn === 'function') fn({ id, focused }); }; let focused = document.hasFocus(); const now = () => queueMicrotask(() => report(focused && isEditable(document.activeElement))); const gained = () => { focused = true; now(); }; document.addEventListener('focusin', gained, true); document.addEventListener('pointerdown', gained, true); document.addEventListener('focusout', now, true); window.addEventListener('focus', gained); window.addEventListener('blur', () => { focused = false; report(false); }); window.addEventListener('pagehide', () => report(false)); document.addEventListener('mousedown', (e) => { const t = e.target; if (t && t.closest && !t.closest('input, textarea, select, [contenteditable=\"true\"], [role=textbox]')) e.preventDefault(); }, true); })();";
 const FAKE_MIC: &str = include_str!("../../../cdp/src/infrastructure/js/fake_mic.js");
 const FAKE_CAMERA: &str = include_str!("../../../cdp/src/infrastructure/js/fake_camera.js");
 const OPENED_URLS: &str = include_str!("../../../cdp/src/infrastructure/js/opened_urls.js");
@@ -31,8 +32,10 @@ pub struct Device {
     shell_ready: bool,
     plain: bool,
     keyboard_mock: bool,
-    auto_visible: bool,
+    /// The documents (any frame, any origin) that last reported an editable element focused.
+    focused_frames: std::collections::HashSet<String>,
     blur_at: Option<Instant>,
+    focus_checked: Instant,
     polling: bool,
     last_poll: Instant,
     pub opened_urls: Vec<Value>,
@@ -210,8 +213,9 @@ pub fn open(args: &Value) -> Res<Session> {
         shell_ready: false,
         plain,
         keyboard_mock,
-        auto_visible: false,
+        focused_frames: std::collections::HashSet::new(),
         blur_at: None,
+        focus_checked: Instant::now(),
         polling: false,
         last_poll: Instant::now(),
         opened_urls: Vec::new(),
@@ -258,31 +262,26 @@ impl Session {
         let started = Instant::now();
         let mut arrived = before.as_deref().is_none_or(|b| b == url);
         let mut shown = "no app frame".to_string();
-        while started.elapsed() < NAVIGATION_WAIT {
-            if let Ok(Some(frame)) = self.page.find_frame_named("device-frame-app", Duration::from_millis(200)) {
-                arrived = arrived || before.as_deref() != Some(frame.url.as_str());
-                if arrived && frame.url != "about:blank" {
-                    let state = self.page.eval_in_frame(&frame.id, "document.readyState").ok();
-                    if started.elapsed() >= LOAD_WAIT || state.as_ref().and_then(Value::as_str) == Some("complete") {
-                        return Ok(());
-                    }
+        let loaded = waits::wait_until("the app frame loads", NAVIGATION_WAIT, || {
+            let frame = self.page.find_frame_named("device-frame-app", Duration::from_millis(200)).ok().flatten()?;
+            arrived = arrived || before.as_deref() != Some(frame.url.as_str());
+            if arrived && frame.url != "about:blank" {
+                let state = self.page.eval_in_frame(&frame.id, "document.readyState").ok();
+                if started.elapsed() >= LOAD_WAIT || state.as_ref().and_then(Value::as_str) == Some("complete") {
+                    return Some(());
                 }
-                shown = frame.url;
             }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        Err(format!("the app frame did not leave {shown} for {url} within {} s", NAVIGATION_WAIT.as_secs()))
+            shown = frame.url;
+            None
+        });
+        loaded.map_err(|_| format!("the app frame did not leave {shown} for {url} within {} s", NAVIGATION_WAIT.as_secs()))
     }
 
     /// Waits (bounded) for the main frame of a plain page to finish loading.
     fn wait_page_loaded(&mut self) {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < deadline {
-            if self.page.eval_page("document.readyState").ok().as_ref().and_then(Value::as_str) == Some("complete") {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        let _ = waits::wait_until("the page finishes loading", Duration::from_secs(10), || {
+            (self.page.eval_page("document.readyState").ok().as_ref().and_then(Value::as_str) == Some("complete")).then_some(())
+        });
     }
 
     /// Loads `url` in the device frame: the harness page the first time (waiting for its `__shell` bridge), the bridge's
@@ -310,13 +309,10 @@ impl Session {
                 return Err(e);
             }
         }
-        let started = Instant::now();
-        while self.page.eval_page("typeof window.__shell !== 'undefined'").ok().and_then(|v| v.as_bool()) != Some(true) {
-            if started.elapsed() >= NAVIGATION_WAIT {
-                return Err(format!("the device frame's shell did not load within {} s", NAVIGATION_WAIT.as_secs()));
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        waits::wait_until("the device frame's shell loads", NAVIGATION_WAIT, || {
+            (self.page.eval_page("typeof window.__shell !== 'undefined'").ok().and_then(|v| v.as_bool()) == Some(true)).then_some(())
+        })
+        .map_err(|_| format!("the device frame's shell did not load within {} s", NAVIGATION_WAIT.as_secs()))?;
         self.device.shell_ready = true;
         self.fit_device_frame();
         self.emulate_device()?;
@@ -373,22 +369,47 @@ impl Session {
         self.device.polling = visible;
     }
 
+    /// The mock keyboard follows the focus: up while the page's focus ends on an editable element, down 150 ms after it
+    /// does not. Focus is asked of the page each time (reports only trigger the ask; they are the fallback when it
+    /// fails). The shell's keyboard is read back, so one that reset (a reload) is raised again.
+    fn reconcile_keyboard(&mut self) {
+        let wanted = self.page.focused_editable().unwrap_or(!self.device.focused_frames.is_empty());
+        let Some(shown) = self.page.eval_page(KEYBOARD_SHOWN).ok().and_then(|v| v.as_bool()) else { return };
+        if wanted || !shown {
+            self.device.blur_at = None;
+            if wanted && !shown {
+                self.apply_keyboard(true);
+            }
+            return;
+        }
+        match self.device.blur_at {
+            None => self.device.blur_at = Some(Instant::now() + Duration::from_millis(150)),
+            Some(t) if Instant::now() >= t => {
+                self.device.blur_at = None;
+                self.apply_keyboard(false);
+            }
+            Some(_) => {}
+        }
+    }
+
     /// Everything the page asked of the daemon since the last tick: focus changes (the mock keyboard), colour-scheme
     /// changes from the harness picker, opened URLs; the keyboard's blur debounce and key forwarding.
     pub fn tick(&mut self) {
+        let mut focus_changed = false;
         for call in self.page.take_binding_calls() {
             let payload = call["payload"].as_str().unwrap_or("");
             match call["name"].as_str() {
+                // each document reports its own state: the order of reports across frames is not kept (an outer
+                // frame's focusout can land after the editor's focusin), within one document it is
                 Some("__mcpFocusChange") => {
                     let p: Value = serde_json::from_str(payload).unwrap_or(Value::Null);
-                    if p["type"] == "in" && p["editable"] == true {
-                        self.device.blur_at = None;
-                        if !self.device.auto_visible {
-                            self.device.auto_visible = true;
-                            self.apply_keyboard(true);
+                    if let Some(id) = p["id"].as_str() {
+                        if p["focused"] == true {
+                            self.device.focused_frames.insert(id.to_string());
+                        } else {
+                            self.device.focused_frames.remove(id);
                         }
-                    } else if p["type"] == "out" {
-                        self.device.blur_at = Some(Instant::now() + Duration::from_millis(150));
+                        focus_changed = true;
                     }
                 }
                 Some("__mcpSetColorScheme") => {
@@ -408,10 +429,9 @@ impl Session {
                 _ => {}
             }
         }
-        if self.device.blur_at.is_some_and(|t| Instant::now() >= t) {
-            self.device.blur_at = None;
-            self.device.auto_visible = false;
-            self.apply_keyboard(false);
+        if self.device.keyboard_mock && (focus_changed || self.device.focus_checked.elapsed() >= Duration::from_millis(100)) {
+            self.device.focus_checked = Instant::now();
+            self.reconcile_keyboard();
         }
         if self.device.polling && self.device.last_poll.elapsed() >= Duration::from_millis(100) {
             self.device.last_poll = Instant::now();

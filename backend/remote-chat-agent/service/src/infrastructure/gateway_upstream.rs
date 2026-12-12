@@ -1,5 +1,6 @@
 //! The gateway's providers over HTTP, and its keys from the process environment (filled by the vault at start). The CLIs' own environments never
 //! hold these: the keys are named `GATEWAY_*`, which no provider's inherited prefix covers. Not run against a real provider.
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use futures_util::StreamExt;
 use rca_group_gateway::{KeySource, Outbound, Provider, Upstream, UpstreamReply};
@@ -44,7 +45,7 @@ impl Upstream for HttpUpstream {
         for (name, value) in &request.headers {
             call = call.header(name, value);
         }
-        let answer = call.send().await.map_err(|e| e.without_url().to_string())?;
+        let answer = call.traced().await.map_err(|e| e.without_url().to_string())?;
         let status = answer.status().as_u16();
         let headers = answer.headers().iter().filter(|(name, _)| !NOT_PASSED_BACK.contains(&name.as_str())).filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string()))).collect();
         let body = answer.bytes_stream().map(|chunk| chunk.map(|bytes| bytes.to_vec()).map_err(|e| e.without_url().to_string()));
@@ -103,7 +104,8 @@ mod tests {
             let (mut socket, _) = listener.accept().await.unwrap();
             read_request(&mut socket).await;
             socket.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n").await.unwrap();
-            tokio::time::sleep(Duration::from_secs(30)).await;
+            std::future::pending::<()>().await;
+            drop(socket);
         });
         // When the gateway relays it under a short read timeout
         let upstream = HttpUpstream::with_read_idle(Duration::from_millis(200));

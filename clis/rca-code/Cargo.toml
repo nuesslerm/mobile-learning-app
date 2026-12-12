@@ -1,0 +1,26 @@
+[package]
+name = "rca-code"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "`rca-code ask`: one prompt down the rca service's ladder over the agent API (`runs.ask`, a device bearer), bounded by a deadline, for CI steps, CLI commands and tests"
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "rca-code"
+path = "src/bin/rca-code.rs"
+test = false
+
+[dependencies]
+agent-api-client = { version = "0.1", registry = "mla" }
+agent-api-runs = { version = "0.1", registry = "mla" }
+serde_json = { version = "1", features = ["preserve_order"] }
+waits = { version = "0.2", registry = "mla" }
+
+[dev-dependencies]
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+
+[package.metadata.arch]
+type = "rust-cli"

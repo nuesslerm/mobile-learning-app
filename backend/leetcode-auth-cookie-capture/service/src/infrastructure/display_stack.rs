@@ -66,7 +66,7 @@ impl DisplayStacks for XvfbStacks {
                     return Err(error);
                 }
             }
-            tokio::time::sleep(SETTLE).await;
+            waits::pace_async("the display process to settle", SETTLE).await;
         }
         Ok(Box::new(stack))
     }

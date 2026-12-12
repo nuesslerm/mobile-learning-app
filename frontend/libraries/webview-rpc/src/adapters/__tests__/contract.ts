@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { PROTOCOL_VERSION, RpcError, createRpcClient, createRpcServer, encode, type RpcTransport } from '../..';
+import { waitUntil } from '@lib/waits';
 
 export type Pair = { host: RpcTransport; page: RpcTransport };
 
-const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+const WITHIN = { deadlineMs: 5000 };
 
 /** What every transport pair must do: the host calls, the page answers and emits. */
 export function rpcContract(name: string, makePair: () => Pair): void {
@@ -80,33 +81,41 @@ export function rpcContract(name: string, makePair: () => Pair): void {
     it('given two calls answered out of order, when both are in flight, then each gets its own answer', async () => {
       // Given a page that answers the slow call after the quick one
       const { host, page } = makePair();
+      type Tag = 'slow' | 'quick';
+      const answer: Partial<Record<Tag, () => void>> = {};
       createRpcServer(page, {
-        echo: (p) => new Promise((resolve) => setTimeout(() => resolve(p), (p as { ms: number }).ms)),
+        echo: (p) => new Promise((resolve) => (answer[(p as { tag: Tag }).tag] = () => resolve(p))),
       });
       const client = createRpcClient(host);
 
-      // When the slow call is sent first and the quick one second
-      const [slow, quick] = await Promise.all([client.call('echo', { ms: 30, tag: 'slow' }), client.call('echo', { ms: 1, tag: 'quick' })]);
+      // When the slow call is sent first and the quick one second, and the page answers the quick one first
+      const slow = client.call('echo', { tag: 'slow' });
+      const quick = client.call('echo', { tag: 'quick' });
+      await waitUntil('the page has both calls', WITHIN, () => (answer.slow && answer.quick ? true : undefined));
+      answer.quick?.();
+      const quickResult = await quick;
+      answer.slow?.();
 
       // Then each call resolves with its own params
-      expect(slow).toEqual({ ms: 30, tag: 'slow' });
-      expect(quick).toEqual({ ms: 1, tag: 'quick' });
+      expect(await slow).toEqual({ tag: 'slow' });
+      expect(quickResult).toEqual({ tag: 'quick' });
     });
 
     it('given a subscription, when the page emits on its topic, then the listener hears it until it unsubscribes', async () => {
       // Given a host subscribed to `tick`
       const { host, page } = makePair();
-      const server = createRpcServer(page, {});
+      const server = createRpcServer(page, { ping: () => 'pong' });
       const client = createRpcClient(host);
       const heard = vi.fn();
       const stop = client.subscribe('tick', heard);
 
       // When the page emits twice, and the host unsubscribes between them
       server.emit('tick', 1);
-      await settled();
+      await waitUntil('the first tick is heard', WITHIN, () => (heard.mock.calls.length > 0 ? true : undefined));
       stop();
       server.emit('tick', 2);
-      await settled();
+      // a round trip after the emit: the channel is ordered, so a second tick would have arrived before the answer
+      await client.call('ping');
 
       // Then only the first event was heard
       expect(heard.mock.calls).toEqual([[1]]);
@@ -150,7 +159,7 @@ export function rpcContract(name: string, makePair: () => Pair): void {
 
       // When the page sends a response in a version the client does not know
       page.send(encode({ v: (PROTOCOL_VERSION + 1) as typeof PROTOCOL_VERSION, kind: 'res', id: 1, ok: true }));
-      await settled();
+      await waitUntil('the client reports the protocol error', WITHIN, () => (onProtocolError.mock.calls.length > 0 ? true : undefined));
 
       // Then the client reported one protocol error naming the versions
       expect(onProtocolError).toHaveBeenCalledOnce();

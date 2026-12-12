@@ -119,7 +119,7 @@ impl Tap {
                             let _ = relay(client, service, &seen, &halt);
                         });
                     }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(POLL),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => waits::pace("the accept loop looks again", POLL),
                     Err(_) => return,
                 }
             }

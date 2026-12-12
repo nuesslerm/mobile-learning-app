@@ -1,9 +1,9 @@
 import { useSkinTheme } from '@lib/skin';
 import { CompactHeader, CompactIconButton, CompactTabs, FloatingBar, Icon, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../useRouteAction';
-import { Link, router, useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Blind75Problem } from '../../domain/models';
@@ -11,6 +11,7 @@ import { useLibrary } from '../../state/library/useLibrary';
 import { useLeetCodePorts } from '../../state/ports';
 import { NeetCodeLesson } from './NeetCodeLesson';
 import { problemUrl, shareProblem } from './libraryShare';
+import { routeOpened, usePrefetchEditor } from './prefetch';
 import { ProblemInformationSheet, type ProblemInformation } from './ProblemInformationSheets';
 
 const subscribeNever = () => () => undefined;
@@ -41,11 +42,7 @@ export function ProblemDetailScreen({ id }: { id: string }) {
     if (hasProblem) void actions.openProblem(id);
   }, [actions, hasProblem, id]));
   const editorRoute = useMemo(() => ({ pathname: '/leetcode/[id]' as const, params: { id, lang: 'javascript' } }), [id]);
-  useFocusEffect(useCallback(() => {
-    if (Platform.OS !== 'ios' || !hasProblem) return;
-    const work = requestIdleCallback(() => router.prefetch(editorRoute));
-    return () => cancelIdleCallback(work);
-  }, [editorRoute, hasProblem]));
+  usePrefetchEditor(hasProblem ? id : undefined);
 
   return <View testID="AlgorithmsProblemDetail" style={{ flex: 1, backgroundColor: colors.background, paddingTop: top }}>
     <CompactHeader title={scrolled ? title : undefined} closeIcon="chevron-down" closeLabel="Close problem"
@@ -76,7 +73,7 @@ export function ProblemDetailScreen({ id }: { id: string }) {
       </ScrollView>
       {problem && <FloatingBar bottom={bottom + 7} style={{ justifyContent: 'flex-end' }}>
         <CompactIconButton icon="play" label="Open editor" testID="ProblemOpenEditor" emphasis filled
-          onPress={() => pushRoute(editorRoute)} />
+          onPress={() => { routeOpened('editor', id); pushRoute(editorRoute); }} />
       </FloatingBar>}
     </>}
     {information && problem && <ProblemInformationSheet kind={information} topics={problem.topics} hints={problem.hints} onClose={() => setInformation(undefined)} />}

@@ -52,6 +52,14 @@ async fn thread(ws: &mut Socket, id: &str) -> Value {
     ws.request(&format!("read-{id}"), "orchestration.getThread", json!({ "threadId": id })).await["result"].clone()
 }
 
+/// The thread once `done` holds for it; past the deadline, the last read, for the caller's assertion to show.
+async fn thread_when(ws: &mut Socket, id: &str, what: &str, done: impl Fn(&Value) -> bool) -> Value {
+    match waits::wait_until_async(&format!("{id}: {what}"), Duration::from_secs(10), async || Some(thread(ws, id).await).filter(|t| done(t))).await {
+        Ok(read) => read,
+        Err(_) => thread(ws, id).await,
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_a_socket_when_envelopes_requests_and_commands_arrive_then_each_is_answered_and_the_thread_view_follows_the_commands() {
     let env = Env::new(&[]);
@@ -351,14 +359,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     oc.forget_requests();
     ws.dispatch("a0", turn("ws-turn", "ask", false, "default")).await;
     let asked = |t: &Value| t["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "user-input.requested");
-    let mut waiting = thread(&mut ws, "ws-turn").await;
-    for _ in 0..200 {
-        if asked(&waiting) {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        waiting = thread(&mut ws, "ws-turn").await;
-    }
+    let waiting = thread_when(&mut ws, "ws-turn", "the question is open", |waiting| asked(&waiting)).await;
     let approval = waiting["activities"].as_array().unwrap().iter().find(|a| a["kind"] == "approval.requested").expect("the approval is an activity").clone();
     assert_eq!((approval["summary"].clone(), approval["payload"]["requestId"].clone(), approval["payload"]["requestKind"].clone(), approval["payload"]["detail"].clone()), (json!("Command approval requested"), json!("perm-1"), json!("command"), json!("rm -rf")));
     let question = waiting["activities"].as_array().unwrap().iter().find(|a| a["kind"] == "user-input.requested").unwrap().clone();
@@ -378,14 +379,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     let session = oc.find("POST", "*/prompt_async").pop().unwrap().path.replace("/prompt_async", "");
     ws.dispatch("i0", create("ws-long")).await;
     ws.dispatch("i1", turn("ws-long", "long", false, "default")).await;
-    let mut long = thread(&mut ws, "ws-long").await;
-    for _ in 0..200 {
-        if long["latestTurn"]["state"] == "running" {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        long = thread(&mut ws, "ws-long").await;
-    }
+    let long = thread_when(&mut ws, "ws-long", "the turn runs", |long| long["latestTurn"]["state"] == "running").await;
     let queued = ws.dispatch("i2", turn("ws-long", "later", false, "default")).await["result"]["events"][1].clone();
     assert_eq!((queued["type"].clone(), queued["payload"]["queued"].clone()), (json!("thread.turn-start-requested"), json!(true)));
     eventually("the turn reached opencode", || oc.find("POST", "*/prompt_async").iter().any(|r| r.body.as_ref().unwrap()["parts"][0]["text"] == "long")).await;
@@ -404,14 +398,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     oc.forget_requests();
     ws.dispatch("pl", asking).await;
     let settled = |t: &Value| t["session"]["status"].is_string() && t["session"]["status"] != "running" && t["session"]["status"] != "starting";
-    let mut planned = thread(&mut ws, "ws-plan").await;
-    for _ in 0..300 {
-        if settled(&planned) && !planned["proposedPlans"].as_array().unwrap().is_empty() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        planned = thread(&mut ws, "ws-plan").await;
-    }
+    let planned = thread_when(&mut ws, "ws-plan", "the plan settled", |planned| settled(&planned) && !planned["proposedPlans"].as_array().unwrap().is_empty()).await;
     assert_eq!(planned["proposedPlans"][0]["planMarkdown"], "1. do this\n2. then that");
     assert_eq!(oc.find("POST", "*/prompt_async").pop().unwrap().body.unwrap()["agent"], "plan");
     let rules = oc.find("PATCH", "*").pop().unwrap().body.unwrap()["permission"].clone();
@@ -431,14 +418,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
         ws.next(|f| f["id"] == id && f["item"]["kind"] == "synchronized").await;
         ws.dispatch(id, turn(id, "go", true, "default")).await;
         if id == "ws-broken" {
-            let mut said = thread(&mut ws, id).await;
-            for _ in 0..300 {
-                if said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant") {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(10)).await;
-                said = thread(&mut ws, id).await;
-            }
+            let said = thread_when(&mut ws, id, "the agent said something", |said| said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant")).await;
             oc.end_streams();
         }
         let status = if id == "ws-broken" { "interrupted" } else { "error" };
@@ -446,14 +426,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
         assert_eq!(failed["item"]["event"]["payload"]["session"]["lastError"], reason, "{id}");
         ws.send(json!({ "kind": "unsubscribe", "id": id })).await;
     }
-    let mut aborted = thread(&mut ws, "ws-error").await;
-    for _ in 0..300 {
-        if settled(&aborted) {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        aborted = thread(&mut ws, "ws-error").await;
-    }
+    let aborted = thread_when(&mut ws, "ws-error", "the session settled", |aborted| settled(&aborted)).await;
     assert_eq!((aborted["latestTurn"]["state"].clone(), aborted["session"]["status"].clone()), (json!("error"), json!("interrupted")));
 
     // When a connection drops with subscriptions open, then the service carries on; a quiet connection is pinged on the heartbeat.
@@ -466,8 +439,8 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     let beating = service(&env, Options { heartbeat: Duration::from_millis(100), ..Options::default() }).serve();
     let mut quiet = beating.connect(&format!("?token={SECRET}")).await.unwrap();
     assert_eq!(quiet.first().await["heartbeatIntervalMs"], 100);
-    tokio::time::sleep(Duration::from_millis(450)).await;
-    assert!(quiet.pings() >= 2, "pinged {} times", quiet.pings());
+    let pinged = waits::poll_until_async("two heartbeat pings", Duration::from_secs(5), || (quiet.pings() >= 2).then_some(())).await;
+    assert!(pinged.is_ok(), "pinged {} times", quiet.pings());
     quiet.send(json!({ "kind": "ping", "ts": 9 })).await;
     assert_eq!(quiet.first().await, json!({ "kind": "pong", "ts": 9 }), "the connection survives its heartbeat");
 
@@ -517,14 +490,7 @@ async fn given_an_opencode_that_accepts_a_prompt_and_then_stays_silent_when_the_
     assert_eq!(oc.subscribers(), 1);
 
     // When the deadline passes, then the session is an error naming it, opencode was told to abort, and its stream is closed.
-    let mut read = thread(&mut ws, "ws-silent").await;
-    for _ in 0..400 {
-        if read["session"]["status"] == "error" {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        read = thread(&mut ws, "ws-silent").await;
-    }
+    let read = thread_when(&mut ws, "ws-silent", "the session reached the awaited status", |read| read["session"]["status"] == "error").await;
     assert_eq!(read["session"]["status"], "error", "{read}");
     assert!(read["session"]["lastError"].as_str().unwrap().starts_with("hard_timeout"), "{read}");
     eventually("opencode was told to abort", || !oc.find("POST", &format!("{session}/abort")).is_empty()).await;
@@ -548,14 +514,7 @@ async fn given_threads_the_engine_owns_when_opencode_goes_down_then_stop_reply_a
     ws.first().await;
     ws.dispatch("a", turn("ws-run", "run", true, "default")).await;
     ws.dispatch("b", turn("ws-ask", "ask", true, "default")).await;
-    let mut asked = thread(&mut ws, "ws-ask").await;
-    for _ in 0..300 {
-        if asked["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "approval.requested") {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        asked = thread(&mut ws, "ws-ask").await;
-    }
+    let asked = thread_when(&mut ws, "ws-ask", "the approval is open", |asked| asked["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "approval.requested")).await;
     eventually("both turns reached opencode", || oc.find("POST", "*/prompt_async").len() == 2).await;
     let run_session = oc.find("POST", "*/prompt_async").into_iter().find(|r| r.body.as_ref().unwrap()["parts"][0]["text"] == "run").unwrap().path.replace("/prompt_async", "");
     let aborts = || oc.find("POST", &format!("{run_session}/abort")).len();
@@ -580,14 +539,7 @@ async fn given_threads_the_engine_owns_when_opencode_goes_down_then_stop_reply_a
     assert_eq!(answered.status, StatusCode::BAD_GATEWAY, "{}", answered.text());
     assert_eq!(oc.find("POST", "/permission/perm-1/reply").len(), 2);
     assert_eq!(ws.dispatch("i", command("thread.turn.interrupt", "ws-run", json!({}))).await["result"]["status"], "accepted");
-    let mut run = thread(&mut ws, "ws-run").await;
-    for _ in 0..300 {
-        if failed(&run) >= 2 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        run = thread(&mut ws, "ws-run").await;
-    }
+    let run = thread_when(&mut ws, "ws-run", "two failed commands are recorded", |run| failed(&run) >= 2).await;
     assert_eq!(failed(&run), 2, "{run}");
     assert!(failed(&thread(&mut ws, "ws-ask").await) >= 1);
 }
@@ -647,14 +599,7 @@ async fn given_two_turns_that_each_end_in_their_own_idle_when_both_have_run_then
     for (i, text) in ["one", "two"].iter().enumerate() {
         ws.dispatch(&format!("t{i}"), turn("ws-seq", text, i == 0, "default")).await;
         eventually("the turn settled", || oc.find("POST", "*/prompt_async").len() == i + 1).await;
-        let mut read = thread(&mut ws, "ws-seq").await;
-        for _ in 0..300 {
-            if read["session"]["status"] == "ready" && read["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "assistant").count() == i + 1 {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-            read = thread(&mut ws, "ws-seq").await;
-        }
+        let read = thread_when(&mut ws, "ws-seq", "the session reached the awaited status", |read| read["session"]["status"] == "ready" && read["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "assistant").count() == i + 1).await;
         assert_eq!(read["session"]["status"], "ready", "{read}");
     }
     eventually("the event stream is closed", || oc.subscribers() == 0).await;
@@ -665,16 +610,19 @@ async fn given_a_turn_waiting_on_an_approval_when_the_deadline_passes_then_it_is
     let env = Env::new(&[]);
     let svc = service(&env, Options { hard_timeout_ms: 1_000, ..Options::default() });
     let oc = &svc.opencode;
-    oc.on_prompt(Arc::new(|p: &Prompt| vec![ev("permission.asked", json!({ "id": "perm-1", "sessionID": p.session, "kind": "command" }))]));
+    oc.on_prompt(Arc::new(|p: &Prompt| if p.text() == "control" { Vec::new() } else { vec![ev("permission.asked", json!({ "id": "perm-1", "sessionID": p.session, "kind": "command" }))] }));
     let served = svc.serve();
     let mut ws = served.connect(&format!("?token={SECRET}")).await.unwrap();
     ws.first().await;
 
-    // Given a turn parked on an approval, when more than the deadline passes, then the session still runs and opencode was not told to abort.
+    // Given a turn parked on an approval, when more than the deadline passes (a silent turn started after it has timed out), then
+    // the session still runs and opencode was not told to abort.
     ws.dispatch("t", turn("ws-parked", "go", true, "default")).await;
     eventually("the prompt reached opencode", || !oc.find("POST", "*/prompt_async").is_empty()).await;
     let session = oc.find("POST", "*/prompt_async")[0].path.replace("/prompt_async", "");
-    tokio::time::sleep(Duration::from_millis(1_600)).await;
+    ws.dispatch("c", turn("ws-control", "control", true, "default")).await;
+    let control = thread_when(&mut ws, "ws-control", "the silent turn timed out", |t| t["session"]["status"] == "error").await;
+    assert_eq!(control["session"]["status"], "error", "{control}");
     let parked = thread(&mut ws, "ws-parked").await;
     assert_eq!(parked["session"]["status"], "running", "{parked}");
     assert!(oc.find("POST", &format!("{session}/abort")).is_empty());
@@ -683,14 +631,7 @@ async fn given_a_turn_waiting_on_an_approval_when_the_deadline_passes_then_it_is
     let id = session.rsplit('/').next().unwrap().to_string();
     oc.emit(ev("permission.replied", json!({ "id": "perm-1", "sessionID": id, "reply": "once" })));
     oc.emit(idle(&id));
-    let mut read = thread(&mut ws, "ws-parked").await;
-    for _ in 0..300 {
-        if read["session"]["status"] == "ready" {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        read = thread(&mut ws, "ws-parked").await;
-    }
+    let read = thread_when(&mut ws, "ws-parked", "the session reached the awaited status", |read| read["session"]["status"] == "ready").await;
     assert_eq!(read["session"]["status"], "ready", "{read}");
     eventually("the event stream is closed", || oc.subscribers() == 0).await;
 }
@@ -711,18 +652,11 @@ async fn given_a_second_turn_queued_behind_the_first_when_together_they_outlast_
     eventually("both prompts reached opencode", || oc.find("POST", "*/prompt_async").len() == 2).await;
     let session = oc.find("POST", "*/prompt_async")[0].path.replace("/prompt_async", "");
     let id = session.rsplit('/').next().unwrap().to_string();
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    waits::pace_async("the first queued turn takes 700 ms", Duration::from_millis(700)).await;
     oc.emit(idle(&id));
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    waits::pace_async("the second queued turn takes 700 ms", Duration::from_millis(700)).await;
     oc.emit(idle(&id));
-    let mut read = thread(&mut ws, "ws-queued").await;
-    for _ in 0..300 {
-        if read["session"]["status"] == "ready" {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        read = thread(&mut ws, "ws-queued").await;
-    }
+    let read = thread_when(&mut ws, "ws-queued", "the session reached the awaited status", |read| read["session"]["status"] == "ready").await;
     assert_eq!(read["session"]["status"], "ready", "{read}");
     assert!(oc.find("POST", &format!("{session}/abort")).is_empty());
     eventually("the event stream is closed", || oc.subscribers() == 0).await;
@@ -794,14 +728,7 @@ async fn given_a_turn_running_in_an_opencode_session_when_opencode_restarts_and_
     ws.send(json!({ "kind": "subscribe", "id": "oc", "method": "orchestration.subscribeThread", "params": { "threadId": "ws-oc-restart" } })).await;
     ws.next(|f| f["id"] == "oc" && f["item"]["kind"] == "synchronized").await;
     ws.dispatch("t1", turn("ws-oc-restart", "go", true, "default")).await;
-    let mut said = thread(&mut ws, "ws-oc-restart").await;
-    for _ in 0..300 {
-        if said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant") {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        said = thread(&mut ws, "ws-oc-restart").await;
-    }
+    let said = thread_when(&mut ws, "ws-oc-restart", "the agent said something", |said| said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant")).await;
     // When opencode restarts: every event stream it served ends
     oc.end_streams();
     // Then the thread reports the turn interrupted and still holds oc-ses-1

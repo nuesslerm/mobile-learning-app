@@ -133,6 +133,8 @@ fn a_job_that_runs_out_of_memory_has_its_largest_process_killed_and_named_in_the
     let guard = s.path("checkout/.github/actions/hosted-setup");
     std::fs::create_dir_all(&guard).unwrap();
     std::fs::write(guard.join("memguard.sh"), read(".github/actions/hosted-setup/memguard.sh")).unwrap();
+    std::fs::create_dir_all(s.path("checkout/libraries/waits/sh")).unwrap();
+    std::fs::write(s.path("checkout/libraries/waits/sh/wait.sh"), read("libraries/waits/sh/wait.sh")).unwrap();
     let hog = s.path("checkout/hog-of-the-job.py");
     std::fs::write(&hog, "import time\nx = bytearray(200_000_000)\ntime.sleep(600)\n").unwrap();
     let flow = format!("python3 {} & echo $! > {}; exec sleep 600", hog.display(), s.path("hog.pid").display());
@@ -193,7 +195,7 @@ fn a_guard_with_a_token_keeps_one_check_run_with_the_machines_state_and_complete
         .unwrap();
 
     // When it runs for a moment and the job ends (the step stops it with SIGTERM)
-    std::thread::sleep(Duration::from_millis(1500));
+    waits::pace("the heartbeat step runs for a moment", Duration::from_millis(1500));
     let _ = std::process::Command::new("kill").args(["-TERM", &guard.id().to_string()]).status();
     let _ = guard.wait();
     let text = std::fs::read_to_string(&calls).unwrap_or_default();
@@ -210,6 +212,10 @@ fn a_guard_with_a_token_keeps_one_check_run_with_the_machines_state_and_complete
     // And it was completed when the job ended, never left running: by an update, or as it was created when the job ended before the first post went out
     let completed = |l: &str| l.contains("status=completed") && l.contains("conclusion=neutral") && (l.contains("POST") || l.contains("PATCH") && l.contains("check-runs/77"));
     assert!(text.lines().any(completed), "{text}");
+
+    // And it spends the API budget only on its own check run: it reads no other commit's check runs
+    let calls: Vec<&str> = text.lines().filter(|l| l.starts_with("api ")).collect();
+    assert!(calls.iter().all(|l| l.contains("repos/owner/repo/check-runs") && !l.contains("commits")), "{calls:?}");
 }
 
 #[test]
@@ -234,7 +240,7 @@ fn a_guard_without_a_token_posts_nothing() {
         .unwrap();
 
     // When it runs for a moment and is stopped
-    std::thread::sleep(Duration::from_millis(1200));
+    waits::pace("the guard runs for a moment", Duration::from_millis(1200));
     let _ = std::process::Command::new("kill").args(["-TERM", &guard.id().to_string()]).status();
     let _ = guard.wait();
 

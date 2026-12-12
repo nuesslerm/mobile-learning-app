@@ -17,7 +17,7 @@ pub struct Delivery {
     pub seq: u64,
     pub finished: bool,
     pub frames: Vec<Value>,
-    pub request: Option<RequestUpdate>,
+    pub requests: Vec<(u64, RequestUpdate)>,
 }
 
 pub fn follow(
@@ -66,6 +66,7 @@ fn read(
         provider_events: presentation.provider_events,
     };
     let mut ordering = NotificationOrder::default();
+    let mut pending_terminal: Option<Delivery> = None;
     while !output.is_closed() {
         let Some(event) = client
             .next_event(Duration::from_millis(100))
@@ -77,7 +78,7 @@ fn read(
             continue;
         }
         let finishes_turn = event.kind == "turn.finished";
-        let mut completed_status = identity.completed_status(&event)?;
+        let mut terminal_status = identity.terminal_status(&event)?;
         let ordered = ordering.order(event);
         let final_sequence = ordered.iter().flatten().next_back().map(|event| event.seq);
         for event in ordered
@@ -125,23 +126,40 @@ fn read(
                 Some(frames) => Vec::from(frames),
                 None => identity.project(&event)?.into_iter().collect(),
             };
+            frames.extend(identity.working_status(&event)?.into_iter().flatten());
             if matches!(&request, Some(RequestUpdate::Answered(key)) if key.starts_with("codex-plan:")) {
                 frames.push(plan_state(&track.chat, None));
             }
             if finished {
-                frames.extend(completed_status.take().into_iter().flatten());
+                frames.extend(terminal_status.take().into_iter().flatten());
             }
-            if output
-                .blocking_send(Ok(Delivery {
-                    track: track.clone(),
-                    seq: event.seq,
-                    finished,
-                    frames,
-                    request,
-                }))
-                .is_err()
-                || finished
-            {
+            let exposes_claude_retry = presentation.provider_events
+                && event.kind == "turn.provider_event"
+                && event.data["provider"] == "claudeAgent"
+                && event.data["event"]["type"] == "result"
+                && event.data["event"]["is_error"] == true;
+            let mut delivery = Delivery {
+                track: track.clone(),
+                seq: event.seq,
+                finished,
+                frames,
+                requests: request.into_iter().map(|request| (event.seq, request)).collect(),
+            };
+            // The error card exposes Retry. Deliver it only when the old turn has settled.
+            if let Some(mut pending) = pending_terminal.take() {
+                pending.frames.append(&mut delivery.frames);
+                pending.requests.append(&mut delivery.requests);
+                delivery.frames = pending.frames;
+                delivery.requests = pending.requests;
+                if !finished {
+                    pending_terminal = Some(delivery);
+                    continue;
+                }
+            } else if exposes_claude_retry && !finished {
+                pending_terminal = Some(delivery);
+                continue;
+            }
+            if output.blocking_send(Ok(delivery)).is_err() || finished {
                 return Ok(());
             }
         }

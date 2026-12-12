@@ -708,3 +708,34 @@ fn the_test_table_names_every_ring_of_the_feature_and_service_types() {
     // Then none is missing, so a new ring cannot ship without its smallest test set
     assert!(missing.is_empty(), "rings with no row in the smallest-set table: {missing:?}");
 }
+
+#[test]
+fn a_cli_keeps_its_rust_files_in_a_ring_or_the_root_files_its_type_lists() {
+    // Given a hexagonal CLI with a verb file and a folder of modules beside its rings, a binary folder and a root test double
+    let dir = repo();
+    crate_at(dir.path(), "clis/tool", "tool", Some("rust-cli"), "", &["main.rs", "testing.rs", "domain/mod.rs", "infrastructure/mod.rs", "bin/tool.rs", "run_verb.rs", "helpers/mod.rs"]);
+    // When the check runs
+    let found = report(&run(dir.path(), &[]));
+    // Then only the verb file and the helper folder are content findings
+    let content = messages(&found, "content");
+    assert_eq!(content.len(), 2, "{content:?}");
+    assert!(content.iter().any(|m| m.contains("src/run_verb.rs")) && content.iter().any(|m| m.contains("src/helpers")), "{content:?}");
+}
+
+#[test]
+fn the_ring_content_of_a_type_is_rendered_into_the_ast_grep_rule_and_a_stale_body_is_drift() {
+    // Given a rule file whose generated body is empty and a manifest that bans tokio in a domain
+    let dir = tempfile::tempdir().unwrap();
+    let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    manifest["generated"] = serde_json::json!([{ "file": "backend/arch-rules/x.yml", "region": "ast-grep-forbid", "ring": "domain" }]);
+    manifest["types"]["rust-lib"]["ringContent"]["rings"]["domain"]["forbidUse"] = serde_json::json!(["tokio"]);
+    put(dir.path(), "clis/pipeline/data/package-types.json", &manifest.to_string());
+    put(dir.path(), "backend/arch-rules/x.yml", "id: x\n# BEGIN generated:ast-grep-forbid\n# END generated:ast-grep-forbid\n");
+    // When the check runs plain and then with --write
+    let stale = report(&run(dir.path(), &[]));
+    run(dir.path(), &["--write"]);
+    let written = std::fs::read_to_string(dir.path().join("backend/arch-rules/x.yml")).unwrap();
+    // Then the empty body is drift, and the written one names tokio in every spelling the rule matches
+    assert!(messages(&stale, "drift").iter().any(|m| m.contains("ast-grep-forbid")), "{stale}");
+    assert!(written.contains("regex: '^tokio::'") && written.contains("regex: '^tokio$'"), "{written}");
+}

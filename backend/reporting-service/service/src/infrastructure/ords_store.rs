@@ -1,5 +1,6 @@
 //! The metrics in the Always Free Autonomous Database, through ORDS's SQL endpoint (`<ords root>/<schema alias>/_/sql`) as the
 //! `HEALTH_RPT` user. One table, `HOST_SAMPLES`; nothing is rolled up in advance, the longer windows are averaged by the query.
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use reporting_core::application::{MetricsStore, PortError};
 use reporting_core::domain::sample::{Sample, SeriesPoint, SeriesQuery};
@@ -139,22 +140,26 @@ impl OrdsStore {
     }
 
     async fn run(&self, statement: &str) -> Result<Value, PortError> {
-        let response = self
-            .client
-            .post(&self.url)
-            .basic_auth(&self.user, Some(&self.password))
-            .header(reqwest::header::CONTENT_TYPE, "application/sql")
-            .header(reqwest::header::ACCEPT, "application/json")
-            .body(statement.to_string())
-            .send()
-            .await
-            .map_err(PortError::new)?;
-        let status = response.status();
-        let body = response.text().await.map_err(PortError::new)?;
-        if !status.is_success() {
-            return Err(PortError::new(format!("ords answered {}", status.as_u16())));
-        }
-        serde_json::from_str(&body).map_err(PortError::new)
+        let operation = statement.split_whitespace().next().unwrap_or("statement").to_ascii_lowercase();
+        service_kit::trace::traced_db("host_samples", &operation, async {
+            let response = self
+                .client
+                .post(&self.url)
+                .basic_auth(&self.user, Some(&self.password))
+                .header(reqwest::header::CONTENT_TYPE, "application/sql")
+                .header(reqwest::header::ACCEPT, "application/json")
+                .body(statement.to_string())
+                .traced()
+                .await
+                .map_err(PortError::new)?;
+            let status = response.status();
+            let body = response.text().await.map_err(PortError::new)?;
+            if !status.is_success() {
+                return Err(PortError::new(format!("ords answered {}", status.as_u16())));
+            }
+            serde_json::from_str(&body).map_err(PortError::new)
+        })
+        .await
     }
 
     async fn query(&self, statement: &str) -> Result<Vec<Value>, PortError> {

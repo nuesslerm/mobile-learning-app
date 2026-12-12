@@ -1,6 +1,8 @@
 {
   "name": "@lib/flow-test-harness",
-  "arch": { "type": "ts-lib" },
+  "arch": {
+    "type": "ts-lib"
+  },
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -23,6 +25,7 @@
     "@lib/code-editor-api": "workspace:*",
     "@lib/gesture-geometry": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",
+    "@lib/waits": "workspace:*",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
@@ -36,16 +39,27 @@
     "vitest": "catalog:"
   },
   "devDependencies": {
-    "@typescript/native": "catalog:",
+    "@gorhom/bottom-sheet": "^5.2.14",
     "@lib/lint-rules": "workspace:*",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@shopify/react-native-skia": "2.14.0",
     "@types/react": "catalog:",
+    "@typescript/native": "catalog:",
+    "dependency-cruiser": "^17.4.3",
+    "expo-audio": "~58.0.12",
+    "expo-font": "~58.0.12",
+    "expo-glass-effect": "~58.0.5",
+    "expo-router": "~58.0.32",
     "lucide-react-native": "^1.17.0",
     "oxlint": "catalog:",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-markdown-display": "7.0.2",
+    "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "dependency-cruiser": "^17.4.3"
+    "victory-native": "42.0.1",
+    "vitest": "catalog:"
   }
 }

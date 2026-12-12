@@ -1,7 +1,8 @@
 //! A real `opencode serve` on a free loopback port, for the rca service's `POST /runs` to talk to (`OPENCODE_SERVER_URL`): it finds `opencode`
 //! on the `PATH`, gets the provider key through its own environment only (never argv or a file) and a home of its own, and is stopped when dropped.
 use std::net::{SocketAddr, TcpListener};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -25,6 +26,9 @@ fn command(program: &Path, key: &str, config: &Path, inline: Option<&str>, home:
         .env("npm_config_cache", std::env::temp_dir().join("exec-testkit-opencode-npm-cache"))
         .current_dir(home)
         .stdin(Stdio::null());
+    if program == Path::new("opencode") {
+        command.env("XDG_CONFIG_HOME", config_home());
+    }
     if let Some(inline) = inline {
         command.env("OPENCODE_CONFIG_CONTENT", inline);
     }
@@ -36,12 +40,88 @@ fn scripted_config(base_url: &str) -> String {
     serde_json::json!({"provider": {"opencode-go": {"options": {"baseURL": base_url, "apiKey": SCRIPTED_KEY}}}}).to_string()
 }
 
-/// The environment that points any opencode (`opencode run` included) at the `FakeModel` of `base_url`.
-pub fn scripted_env(base_url: &str) -> [(&'static str, String); 2] {
-    [("OPENCODE_API_KEY", SCRIPTED_KEY.to_string()), ("OPENCODE_CONFIG_CONTENT", scripted_config(base_url))]
+/// The environment that points any opencode (`opencode run` included) at the `FakeModel` of `base_url`, with the machine's seeded `config_home`.
+pub fn scripted_env(base_url: &str) -> [(&'static str, String); 3] {
+    [
+        ("OPENCODE_API_KEY", SCRIPTED_KEY.to_string()),
+        ("OPENCODE_CONFIG_CONTENT", scripted_config(base_url)),
+        ("XDG_CONFIG_HOME", config_home().display().to_string()),
+    ]
 }
 
 const SCRIPTED_KEY: &str = "scripted-not-a-secret";
+
+const SEED_WAIT: Duration = Duration::from_secs(300);
+
+/// The `XDG_CONFIG_HOME` every opencode of the `PATH` shares on this machine, one per opencode version, seeded once with the plugin
+/// dependencies: with an empty one, opencode installs them in its own process before it answers, and grows to gigabytes doing it.
+pub fn config_home() -> &'static Path {
+    static HOME: OnceLock<PathBuf> = OnceLock::new();
+    HOME.get_or_init(|| {
+        let out = Command::new("opencode").arg("--version").output().unwrap_or_else(|e| panic!("opencode --version: {e}"));
+        let version: String = String::from_utf8_lossy(&out.stdout).trim().chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' { c } else { '-' }).collect();
+        let root = std::env::temp_dir().join(format!("exec-testkit-opencode-{version}"));
+        let config = root.join("config");
+        seed(&root, &config);
+        config
+    })
+}
+
+fn seeded(config: &Path) -> bool {
+    config.join(".seeded").is_file()
+}
+
+/// Seeds `config` under a lock file other test processes wait on; a lock older than the seed may take is left by a killed seeder.
+fn seed(root: &Path, config: &Path) {
+    std::fs::create_dir_all(config).expect("the shared opencode config directory");
+    let lock = root.join("seed.lock");
+    let deadline = Instant::now() + SEED_WAIT * 2;
+    while !seeded(config) {
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&lock) {
+            Ok(_) => {
+                let outcome = std::panic::catch_unwind(|| install(config));
+                let _ = std::fs::remove_file(&lock);
+                if let Err(panic) = outcome {
+                    std::panic::resume_unwind(panic);
+                }
+            }
+            Err(_) => {
+                let age = std::fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+                if age.is_some_and(|age| age > SEED_WAIT) {
+                    let _ = std::fs::remove_file(&lock);
+                }
+                assert!(Instant::now() < deadline, "{} was not seeded within {:?}", config.display(), SEED_WAIT * 2);
+                waits::pace("another seeder holds the lock", Duration::from_millis(200));
+            }
+        }
+    }
+}
+
+/// One `opencode run` against a `FakeModel` with `config` as its `XDG_CONFIG_HOME`: whatever it installs there is in once it has answered.
+fn install(config: &Path) {
+    let model = crate::testing::model::FakeModel::start();
+    let home = tempfile::Builder::new().prefix("opencode-seed-").tempdir().expect("a home for the seeding opencode");
+    let log = std::fs::File::create(home.path().join("opencode.log")).expect("a log file");
+    let mut child = Command::new("opencode")
+        .args(["run", "-m", "opencode-go/deepseek-v4.1-flash", "seed"])
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", config)
+        .env("OPENCODE_API_KEY", SCRIPTED_KEY)
+        .env("OPENCODE_CONFIG_CONTENT", scripted_config(&model.base_url()))
+        .env("npm_config_cache", std::env::temp_dir().join("exec-testkit-opencode-npm-cache"))
+        .current_dir(home.path())
+        .stdin(Stdio::null())
+        .stdout(log.try_clone().expect("a log handle"))
+        .stderr(log)
+        .spawn()
+        .unwrap_or_else(|e| panic!("opencode starts: {e}"));
+    if waits::wait_until("seeding opencode ends", SEED_WAIT, || child.try_wait().ok().flatten()).is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!("seeding opencode did not end within {SEED_WAIT:?}:\n{}", std::fs::read_to_string(home.path().join("opencode.log")).unwrap_or_default());
+    }
+    std::fs::write(config.join(".seeded"), "").expect("the seed marker");
+}
 
 impl OpencodeServer {
     /// Starts the `opencode` of the `PATH`; returns once the server answers `GET /app`.
@@ -77,19 +157,17 @@ impl OpencodeServer {
         let child = command(program, key, config, inline, home.path(), port).stdout(log.try_clone().expect("a log handle")).stderr(log).spawn().unwrap_or_else(|e| panic!("{} starts: {e}", program.display()));
         let addr = SocketAddr::from(([127, 0, 0, 1], port));
         let mut server = OpencodeServer { child, addr, home };
-        let deadline = Instant::now() + START_WAIT;
-        loop {
+        let answered = waits::wait_until("opencode serve answers", START_WAIT, || {
             if let Ok(Some(status)) = server.child.try_wait() {
-                return Err(format!("opencode serve ended with {status} before it answered:\n{}", server.logs()));
+                return Some(Err(format!("opencode serve ended with {status} before it answered:\n{}", server.logs())));
             }
             // any status counts: the server may sit behind a password
-            if crate::testing::service::http(addr, "GET", "/app", &[], "").is_ok() {
-                return Ok(server);
-            }
-            if Instant::now() >= deadline {
-                return Err(format!("opencode serve did not answer within {START_WAIT:?}:\n{}", server.logs()));
-            }
-            std::thread::sleep(Duration::from_millis(100));
+            crate::testing::service::http(addr, "GET", "/app", &[], "").is_ok().then_some(Ok(()))
+        });
+        match answered {
+            Ok(Ok(())) => Ok(server),
+            Ok(Err(ended)) => Err(ended),
+            Err(_) => Err(format!("opencode serve did not answer within {START_WAIT:?}:\n{}", server.logs())),
         }
     }
 

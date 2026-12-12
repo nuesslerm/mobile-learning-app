@@ -4,6 +4,8 @@
 //! record in `$WF_TEST_OUTPUT_DIR/t3-serve-integration`): `wf mimic coverage --app t3 --traces` marks a row served only for a passing test whose trace
 //! shows the call was answered and, for a row that forwards to the agent API, that method answered in the call's window.
 // the support module is the flow tests' client, of which a chain uses part
+exec_testkit::fake_entry!();
+
 #[allow(dead_code, unused_imports)]
 #[path = "flow/support/mod.rs"]
 mod support;

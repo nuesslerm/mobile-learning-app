@@ -111,7 +111,7 @@ async fn run(ingestions: &Arc<Ingestions>, wiring: &Arc<Wiring>, entry: &Arc<Act
     loop {
         let expiry = async {
             match deadline_at.filter(|_| parked_since.is_none()) {
-                Some(at) => tokio::time::sleep_until(at).await,
+                Some(at) => waits::pace_async("the turn's budget runs out", at.saturating_duration_since(tokio::time::Instant::now())).await,
                 None => std::future::pending().await,
             }
         };
@@ -281,13 +281,7 @@ mod tests {
     }
 
     async fn until(what: &str, mut done: impl FnMut() -> bool) {
-        for _ in 0..500 {
-            if done() {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        panic!("{what}");
+        waits::poll_until_async(what, Duration::from_secs(5), || done().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
     }
 
     #[tokio::test]

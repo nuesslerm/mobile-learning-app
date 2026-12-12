@@ -5,18 +5,14 @@ use crate::agent_threads::chain;
 use crate::harness::Env;
 use exec_testkit::devserver::{ask, command, free_port};
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn alive(pid: i64) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|stat| !stat.contains(") Z "))
 }
 
 async fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
-    while !done() {
-        assert!(Instant::now() < end, "timed out waiting for {what}");
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
+    waits::poll_until_async(what, Duration::from_secs(10), || done().then_some(())).await.unwrap_or_else(|m| panic!("timed out: {m}"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]

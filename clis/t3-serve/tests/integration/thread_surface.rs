@@ -36,12 +36,16 @@ fn cmd(kind: &str, thread: &str, extra: Value) -> Value {
 }
 
 fn wait_started(chain: &Chain, program: &str, count: usize) {
-    let started = std::time::Instant::now();
     let seen = || if program == "claude" { chain.cli.claude_prompts(program).len() } else { chain.cli.invocations(program).len() };
-    while seen() < count {
-        assert!(started.elapsed() < std::time::Duration::from_secs(30), "the CLI never started {count} times: {}", chain.evidence());
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    waits::wait_until(&format!("the CLI started {count} times"), secs(30), || (seen() >= count).then_some(())).unwrap_or_else(|m| panic!("{m}: {}", chain.evidence()));
+}
+
+fn secs(n: u64) -> std::time::Duration {
+    std::time::Duration::from_secs(n)
+}
+
+fn until<T>(what: &str, within: std::time::Duration, probe: impl FnMut() -> Option<T>) -> T {
+    waits::wait_until(what, within, probe).unwrap_or_else(|m| panic!("{m}"))
 }
 
 /// The ids of the threads on one of rca's shelves.
@@ -179,12 +183,11 @@ fn queued_runs_are_edited_cancelled_and_started_through_rca_and_a_promoted_one_s
         let projection = case.call(&chain.tap, &rows(&["rpc:orchestration.dispatchCommand", "command:queued-message.promote-to-steer"]), || {
             let exit = phone.calls.call("orchestration.dispatchCommand", steer);
             wait_started(&chain, "claude", 3);
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
             let mut projection = phone.settled("t1");
-            while !(chain.repo.path().join("queued.txt").exists() && completed(1)(&projection)) && std::time::Instant::now() < deadline {
-                std::thread::sleep(std::time::Duration::from_millis(100));
+            let _ = waits::wait_until("the queued file is written and the run completed", secs(30), || {
                 projection = phone.settled("t1");
-            }
+                (chain.repo.path().join("queued.txt").exists() && completed(1)(&projection)).then_some(())
+            });
             (exit["_tag"] == "Success" && completed(1)(&projection), projection)
         });
         // Then rca steered the turn, and the executor wrote the steered file and, when the turn ended, the next queued item's file
@@ -208,11 +211,7 @@ fn turns_finished(rca: &mut Direct, thread: &str) -> usize {
 }
 
 fn wait_finished(rca: &mut Direct, thread: &str, count: usize) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    while turns_finished(rca, thread) < count {
-        assert!(std::time::Instant::now() < deadline, "{thread} never finished {count} turns");
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    until(&format!("{thread} finished {count} turns"), secs(30), || (turns_finished(rca, thread) >= count).then_some(()));
 }
 
 #[test]
@@ -241,8 +240,8 @@ fn a_force_stop_holds_the_queue_and_a_queued_run_starts_only_when_the_phone_star
         assert!(answered(case, "thread.forceStop"), "{:?}", asked(case));
         let result = success(&stopped);
         assert!(result["outcome"].is_string() && result.get("sharedWithThreadIds").is_none_or(Value::is_array), "{result}");
-        // And the queue is held: nothing starts by itself and all three items are still queued
-        std::thread::sleep(std::time::Duration::from_millis(1500));
+        // And the queue is held, so nothing starts by itself, and all three items are still queued
+        assert_eq!(rca.call("agent.queue", "queue.list", json!({"thread": "t1"})).expect("rca lists the queue")["held"], json!(true));
         assert_eq!(chain.cli.claude_prompts("claude").len(), 1);
         assert_eq!(queued(&mut rca, "t1").len(), 3);
         // When the thread is archived and the phone starts a queued run
@@ -279,15 +278,11 @@ fn reordering_and_resuming_a_held_queue_starts_each_item_once_in_the_new_order()
         success(&phone.command(case, &chain, message("m1", "t1", "work")));
         wait_started(&chain, "claude", 1);
         let run = phone.run_of("t1");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         for (index, (id, prompt)) in [("q1", "one"), ("q2", "two")].into_iter().enumerate() {
             let mut command = message(id, "t1", prompt);
             command["dispatchMode"] = json!({"type": "queue_after_active"});
             success(&phone.command(case, &chain, command));
-            while queued(&mut rca, "t1").len() <= index {
-                assert!(std::time::Instant::now() < deadline, "RCA did not receive queued message {id}");
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
+            until(&format!("RCA received queued message {id}"), secs(10), || (queued(&mut rca, "t1").len() > index).then_some(()));
         }
         let original = queued(&mut rca, "t1");
         assert_eq!(original.iter().map(|item| item.1.as_str()).collect::<Vec<_>>(), ["one", "two"]);
@@ -374,15 +369,10 @@ fn none_running(p: &Value) -> bool {
 
 /// The id of the thread's `n`th run, once the thread has that many.
 fn nth_run(phone: &mut Phone, thread: &str, n: usize) -> String {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    loop {
+    until(&format!("{thread} got run {n}"), secs(30), || {
         let projection = success(&phone.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-        if let Some(id) = projection["runs"].as_array().and_then(|r| r.get(n - 1)).and_then(|r| r["id"].as_str()) {
-            return id.to_string();
-        }
-        assert!(std::time::Instant::now() < deadline, "{thread} never got run {n}");
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+        projection["runs"].as_array().and_then(|r| r.get(n - 1)).and_then(|r| r["id"].as_str()).map(str::to_string)
+    })
 }
 
 /// A turn that asks through one of the service's own MCP tools (which waits for the person) and, once it has its answer, writes `path`.
@@ -392,14 +382,8 @@ fn asking(tool: &str, args: Value, path: &str) -> Turn {
 
 /// What a tool call of the thread printed, as rca logged it.
 fn tool_output(rca: &mut Direct, thread: &str, call: &str) -> String {
-    let started = std::time::Instant::now();
-    loop {
-        let out: Vec<String> = rca.events(thread, "tool.output").iter().filter(|e| e["call"] == call).filter_map(|e| e["data"].as_str().map(str::to_string)).collect();
-        if !out.is_empty() || started.elapsed() > std::time::Duration::from_secs(30) {
-            return out.join("");
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    let output = |rca: &mut Direct| rca.events(thread, "tool.output").iter().filter(|e| e["call"] == call).filter_map(|e| e["data"].as_str().map(str::to_string)).collect::<String>();
+    waits::wait_until(&format!("tool call {call} printed"), secs(30), || Some(output(rca)).filter(|out| !out.is_empty())).unwrap_or_default()
 }
 
 #[test]
@@ -465,11 +449,7 @@ fn a_turn_waits_for_the_phones_approval_or_answer_and_runs_on_only_when_it_gets_
         // When the third turn asks and the phone dismisses the question
         success(&phone.command(case, &chain, message("m3", "t1", "last")));
         let last = rca.events("t1", "input.requested").len();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while rca.events("t1", "input.requested").len() < last.max(2) {
-            assert!(std::time::Instant::now() < deadline, "the third question never came");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        until("the third question", secs(30), || (rca.events("t1", "input.requested").len() >= last.max(2)).then_some(()));
         let requested = rca.events("t1", "input.requested");
         let dismiss = cmd("thread.user-input.dismiss", "t1", json!({"requestId": requested.last().unwrap()["request"]}));
         let dismissed = phone.command_settled(case, &chain, dismiss, "t1", completed(3));
@@ -497,14 +477,9 @@ fn a_reconnected_phone_can_answer_the_new_rca_approval_after_tapping_the_old_one
         phone.command_settled(case, &chain, cmd("runtime-request.respond", "t1", json!({"requestId": old, "decision": "accept"})), "t1", completed(1));
         drop(phone);
         let external = rca.call("agent.threads", "turn.start", json!({"thread": "t1", "workspace": "w1", "driver": "claudeAgent", "prompt": "second"})).expect("RCA starts the second turn");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
-        let new = loop {
-            if let Some(request) = rca.events("t1", "approval.requested").into_iter().find(|event| event["turn"] == external["turn"]) {
-                break request["approval"].clone();
-            }
-            assert!(std::time::Instant::now() < deadline, "the RCA turn never requested a second approval");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        };
+        let new = until("the RCA turn requested a second approval", secs(15), || {
+            rca.events("t1", "approval.requested").into_iter().find(|event| event["turn"] == external["turn"]).map(|request| request["approval"].clone())
+        });
         // When the phone reconnects and taps the stale approval, RCA leaves the newer request pending
         let mut phone = Phone::connect(case, &chain);
         let stale = phone.command(case, &chain, cmd("runtime-request.respond", "t1", json!({"requestId": old, "decision": "accept"})));
@@ -513,16 +488,11 @@ fn a_reconnected_phone_can_answer_the_new_rca_approval_after_tapping_the_old_one
         assert!(!chain.repo.path().join("b.txt").exists());
         // Then the new card has RCA's exact request id and can be answered once from the phone
         phone.stream(case, &chain, &["rpc:orchestration.subscribeThread"], "orchestration.subscribeThread", json!({"threadId": "t1"}));
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        let projection = loop {
+        let projection = until(&format!("the reconnected phone shows approval {new}"), secs(5), || {
             let response = phone.calls.call("orchestration.getThreadProjection", json!({"threadId": "t1"}));
             let projection = success(&response);
-            if projection["runtimeRequests"][1]["id"] == new {
-                break projection.clone();
-            }
-            assert!(std::time::Instant::now() < deadline, "the reconnected phone did not show approval {new}");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        };
+            (projection["runtimeRequests"][1]["id"] == new).then(|| projection.clone())
+        });
         assert_eq!(projection["runtimeRequests"][1]["status"], "pending");
         assert!(projection["turnItems"].as_array().unwrap().iter().any(|item| item["type"] == "approval_request" && item["requestId"] == new));
         let approved = phone.command_settled(case, &chain, cmd("runtime-request.respond", "t1", json!({"requestId": new, "decision": "accept"})), "t1", completed(2));
@@ -726,14 +696,8 @@ fn a_launch_on_a_new_worktree_fails_when_its_branch_is_taken_and_a_retry_prepare
         });
         // Then the launch is answered and the run ends failed with the executor's reason, and the thread names no worktree
         assert_eq!(success(&answer)["threadId"], "t-wt");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(40);
-        let failed = loop {
-            let projection = success(&phone.calls.call("orchestration.getThreadProjection", json!({"threadId": "t-wt"}))).clone();
-            if projection["runs"][0]["status"] == "failed" || std::time::Instant::now() > deadline {
-                break projection;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        };
+        let project = |phone: &mut Phone| success(&phone.calls.call("orchestration.getThreadProjection", json!({"threadId": "t-wt"}))).clone();
+        let failed = waits::wait_until("the run ended failed", secs(40), || Some(project(&mut phone)).filter(|p| p["runs"][0]["status"] == "failed")).unwrap_or_else(|_| project(&mut phone));
         let error = failed["turnItems"].as_array().unwrap().iter().find(|i| i["type"] == "error").cloned().expect("an error row");
         assert_eq!((failed["runs"][0]["status"].as_str(), error["failure"]["code"].as_str(), failed["thread"]["worktreePath"].is_null()), (Some("failed"), Some("workspace_preparation_failed"), true), "{failed}");
         assert!(chain.cli.invocations("claude").is_empty(), "no turn started before the workspace was ready");
@@ -784,34 +748,22 @@ fn native_reconnected_approval_fixture() {
         let config = json!({"address": format!("http://{}", chain.addr), "pairingCode": chain.pair_with(&[]), "thread": "t1"});
         std::fs::write(output.join("session.local"), config.to_string()).unwrap();
 
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(480);
-        while !output.join("start-alpha").exists() {
-            assert!(std::time::Instant::now() < deadline, "phone never opened the thread");
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
+        let deadline = std::time::Instant::now() + secs(480);
+        let left = || deadline.saturating_duration_since(std::time::Instant::now());
+        until("the phone opened the thread", left(), || output.join("start-alpha").exists().then_some(()));
         let mut direct = chain.direct();
         success(&probe.calls.call("orchestration.dispatchCommand", message("first", "t1", "RCAFIXTURE_APPROVAL_ALPHA")));
         let old = direct.wait_event("t1", "approval.requested")["approval"].clone();
         std::fs::write(output.join("approval-alpha.json"), json!({"id": old}).to_string()).unwrap();
-        while !output.join("start-external-bravo").exists() {
-            assert!(std::time::Instant::now() < deadline, "phone never asked to start the external turn");
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
+        until("the phone asked to start the external turn", left(), || output.join("start-external-bravo").exists().then_some(()));
         success(&probe.calls.call("orchestration.dispatchCommand", cmd("runtime-request.respond", "t1", json!({"requestId": old, "decision": "decline"}))));
         wait_finished(&mut direct, "t1", 1);
         let external = direct.call("agent.threads", "turn.start", json!({"thread": "t1", "workspace": "w1", "driver": "claudeAgent", "prompt": "RCAFIXTURE_APPROVAL_BRAVO"})).unwrap();
-        let fresh = loop {
-            if let Some(event) = direct.events("t1", "approval.requested").into_iter().find(|event| event["turn"] == external["turn"]) {
-                break event["approval"].clone();
-            }
-            assert!(std::time::Instant::now() < deadline, "external RCA approval did not start");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        };
+        let fresh = until("the external RCA approval started", left(), || {
+            direct.events("t1", "approval.requested").into_iter().find(|event| event["turn"] == external["turn"]).map(|event| event["approval"].clone())
+        });
         std::fs::write(output.join("approval-bravo.json"), json!({"id": fresh, "turn": external["turn"]}).to_string()).unwrap();
-        while direct.events("t1", "turn.finished").len() < 2 {
-            assert!(std::time::Instant::now() < deadline, "phone never answered the external approval");
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
+        until("the phone answered the external approval", left(), || (direct.events("t1", "turn.finished").len() >= 2).then_some(()));
         let answered = direct.events("t1", "approval.answered");
         assert_eq!(answered.len(), 2);
         assert_eq!(answered[0]["approval"], old);
@@ -819,9 +771,7 @@ fn native_reconnected_approval_fixture() {
         assert_eq!(direct.events("t1", "turn.started").len(), 2);
         assert_eq!(std::fs::read_to_string(chain.repo.path().join("rca_approval_bravo.txt")).unwrap(), "after the answer");
         std::fs::write(output.join("approval-receipt.json"), json!({"alpha": old, "bravo": fresh, "answers": answered.iter().map(|event| json!({"approval": event["approval"], "decision": event["decision"]})).collect::<Vec<_>>(), "turns": 2}).to_string()).unwrap();
-        while std::time::Instant::now() < deadline && !output.join("close-fixture").exists() {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
+        let _ = waits::wait_until("the phone asked to close the fixture", left(), || output.join("close-fixture").exists().then_some(()));
     });
 }
 
@@ -843,18 +793,13 @@ fn codex_approval_reconnect_probe() {
         let id = rca.wait_event(thread, "approval.requested")["approval"].clone();
         let mut phone = Phone::connect(case, &chain);
         phone.stream(case, &chain, &["rpc:orchestration.subscribeThread"], "orchestration.subscribeThread", json!({"threadId": thread}));
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        loop {
+        let projection = until("the Codex approval projected", secs(5), || {
             let response = phone.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}));
             let projection = success(&response);
-            if projection["runtimeRequests"][0]["id"] == id {
-                assert_eq!(projection["runtimeRequests"][0]["status"], "pending");
-                assert_eq!(projection["runtimeRequests"][0]["kind"], "command");
-                break;
-            }
-            assert!(std::time::Instant::now() < deadline, "Codex approval did not project");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+            (projection["runtimeRequests"][0]["id"] == id).then(|| projection.clone())
+        });
+        assert_eq!(projection["runtimeRequests"][0]["status"], "pending");
+        assert_eq!(projection["runtimeRequests"][0]["kind"], "command");
         let request = cmd("runtime-request.respond", thread, json!({"requestId": id, "decision": "accept"}));
         let completed = phone.command_settled(case, &chain, request, thread, completed(1));
         assert_eq!(completed["runtimeRequests"][0]["status"], "resolved");

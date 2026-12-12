@@ -1,4 +1,4 @@
-import type { HomeTabBarProps, HomeTabId } from '@lib/skin';
+import { dockBottomPadding, type HomeTabBarProps, type HomeTabId } from '@lib/skin';
 import { Badge, Icon, Text } from '@lib/tamagui-design-system';
 import { Bot, CalendarClock, Gauge, LayoutList, SquareTerminal } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
@@ -15,12 +15,12 @@ const TAB_ICONS: Record<HomeTabId, LucideIcon> = {
 /** The home's tabs as the app draws its own dock: one capsule, the picked tab filled. */
 export function HomeTabBar(props: HomeTabBarProps) {
   return (
-    <YStack px={21} pt="2" pb={Math.max(props.bottomInset - 14, 10)} bg="background">
+    <YStack px={12} pt="2" pb={dockBottomPadding(props.bottomInset)} bg="background">
       <XStack
         role="tablist"
         testID="skin-home-tab-bar"
         items="center"
-        px="2"
+        px="1-5"
         minH={64}
         rounded={32}
         bg="color2"
@@ -57,7 +57,7 @@ export function HomeTabBar(props: HomeTabBarProps) {
                   </Badge>
                 ) : null}
               </YStack>
-              <Text fontSize={11} lineHeight={14} fontWeight="500" color={ink} numberOfLines={1}>
+              <Text fontSize={10.5} lineHeight={14} fontWeight="500" color={ink} numberOfLines={1}>
                 {tab.label}
               </Text>
             </YStack>

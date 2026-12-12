@@ -65,7 +65,7 @@ async fn rig(env: &Env) -> Rig {
     let proxy = Proxy::to(port).await;
     let flags = ["--worktree-base", base.to_str().unwrap(), "--reconnect"];
     let url = format!("http://127.0.0.1:{}", proxy.port);
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(&url, "w1", &repo, SECRET, &flags));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(crate::binaries::rca_exec(), &url, "w1", &repo, SECRET, &flags));
     let token = svc.mint("terminal flow").await;
     Rig { _svc: svc, _exec: exec, proxy, port, token, _repo: repo, _dir: dir }
 }
@@ -113,13 +113,7 @@ fn assert_contiguous(events: &[Event]) {
 }
 
 async fn eventually_ok(what: &str, mut attempt: impl AsyncFnMut() -> bool) {
-    for _ in 0..300 {
-        if attempt().await {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("{what}");
+    waits::wait_until_async(what, Duration::from_secs(15), async || attempt().await.then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]

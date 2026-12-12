@@ -27,17 +27,17 @@ jobs:
         run: |
           api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs"
           hdr=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json")
-          kept_at=$(curl -fsS "${hdr[@]}" "$api/$KEPT" | jq -r .created_at)
+          kept_at=$(curl --max-time 60 --connect-timeout 15 -fsS "${hdr[@]}" "$api/$KEPT" | jq -r .created_at)
           [ -n "$kept_at" ] && [ "$kept_at" != null ] || { echo "the kept run $KEPT is not readable: nothing is deleted"; exit 1; }
           for id in $IDS; do
             [ "$id" != "$KEPT" ] || { echo "refused $id: it is the kept run"; continue; }
-            code=$(curl -sS -o /tmp/run.json -w '%{http_code}' "${hdr[@]}" "$api/$id")
+            code=$(curl --max-time 300 --connect-timeout 15 -sS -o /tmp/run.json -w '%{http_code}' "${hdr[@]}" "$api/$id")
             if [ "$code" = 404 ]; then echo "run $id is already gone"; continue; fi
             [ "$code" = 200 ] || { echo "run $id: GET answered $code"; exit 1; }
             name=$(jq -r .name /tmp/run.json); status=$(jq -r .status /tmp/run.json); at=$(jq -r .created_at /tmp/run.json)
             case "$name" in "Track contracts"|"Mimic record") ;; *) echo "refused $id: workflow $name"; continue;; esac
             [ "$status" = completed ] || { echo "refused $id: $status"; continue; }
             [[ "$at" < "$kept_at" ]] || { echo "refused $id: newer than the kept run"; continue; }
-            curl -fsS -X DELETE "${hdr[@]}" "$api/$id" > /dev/null
+            curl --max-time 60 --connect-timeout 15 -fsS -X DELETE "${hdr[@]}" "$api/$id" > /dev/null
             echo "deleted $id ($name, $at)"
           done

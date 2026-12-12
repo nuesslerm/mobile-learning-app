@@ -6,20 +6,17 @@ and when that fails the manifest is put back. A version is never replaced: a
 second release of a version is refused before anything is touched, and a fix is
 a new version.
 
-git-sparse: the bucket-sparse layout under registry/ of this repository (crates/, index/, index/config.json): the
-entry is written, committed and pushed to dev, readers fetch it at indexUrl (raw.githubusercontent.com). The checkout must
-hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed.
-bucket-sparse: `cargo package` the crate, upload crates/<name>/<version>.crate
-with an if-absent write, append the version to the crate's sparse index file
-(index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...; the current file is read
-with a plain GET) and write index/config.json, all in the one public bucket. config.json's
-`dl` is <bucket base>/crates/{crate}/{version}.crate, derived from indexUrl; it holds no
-bucket link and no api field. Before anything is touched the release refuses: a HEAD that
+git-sparse: the sparse layout under registry/ of this repository (crates/, index/, index/config.json): `cargo package`
+the crate, store crates/<name>/<version>.crate, append the version to the crate's sparse index file
+(index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...) and write index/config.json; then the
+entry is committed and pushed to dev and readers fetch it at indexUrl (raw.githubusercontent.com). config.json's
+`dl` is <registry base>/crates/{crate}/{version}.crate, derived from indexUrl; it has no api field. The checkout must
+hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed. Before anything is touched the release refuses: a HEAD that
 origin/dev does not hold, a file of the package that git does not track or that differs
 from HEAD, a manifest without an `include` list (a library ships only the paths it names), any
 file with a credential-shaped string (a private key, a GitHub, AWS, Slack or provider key, a
 JWT, a bearer token, a signed link, an Oracle id, a secret-named value assigned a literal) and any
-file holding a value the vault holds (the vault must be readable): the bucket is public, so it may
+file holding a value the vault holds (the vault must be readable): the repository is public, so the registry may
 hold only what the public repository holds. A hit is fixed by reading the value at runtime, never by
 skipping the release. After a release, commit and push the bumped manifest before the next.
 cargo-publish: `cargo publish --registry <alias>` with the registry and its token
@@ -29,7 +26,7 @@ dependency order.
 
 Output: one JSON object on stdout {ok, crate, previous, version, bump, registry,
 publisher, objects, checksum, bytes, warnings}; objects are the keys written
-(bucket-sparse), checksum the sha256 of the .crate. cargo-semver-checks is not
+(git-sparse), checksum the sha256 of the .crate. cargo-semver-checks is not
 run yet; the warning says so. A failure prints {ok: false, error, next}.
 
 Arguments:

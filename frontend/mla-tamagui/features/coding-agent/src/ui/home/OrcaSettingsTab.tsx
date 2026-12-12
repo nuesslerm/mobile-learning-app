@@ -1,6 +1,5 @@
 import { HOME_SETTINGS_SEPARATOR_INSET } from '@lib/skin';
 import { HomeSettingsGroup, HomeSettingsRow, HomeSettingsSpacer } from '@lib/skin/ui';
-import { router } from 'expo-router';
 import { OrcaSettingsScreen } from '../settings/OrcaSettingsScreen';
 
 import {
@@ -9,8 +8,10 @@ import {
 } from '../../domain/settingsMenu';
 import { useCodingAgentPorts } from '../../state/ports';
 import { OrcaAppUpdateSection } from './OrcaAppUpdateSection';
+import { useAgentNav } from '../../state/agentNav';
 
 export function OrcaSettingsTab() {
+  const nav = useAgentNav();
   const { externalLinks } = useCodingAgentPorts();
 
   return (
@@ -22,7 +23,7 @@ export function OrcaSettingsTab() {
             icon={item.icon}
             label={item.label}
             navigates
-            onPress={() => router.push(item.destination)}
+            onPress={() => nav.push(item.destination)}
           />
         ))}
       </HomeSettingsGroup>

@@ -18,4 +18,6 @@ Options:
 Commands:
   serve [options]             Attach to rca and serve a workspace until the
                               channel closes
+  status [--pid <pid>]        List running local executors
+  stop [--pid <pid>]          Gracefully stop running local executors
   help [command]              display help for command

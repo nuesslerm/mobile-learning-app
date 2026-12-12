@@ -19,10 +19,16 @@ mod check;
 mod ci_cache_misses;
 #[path = "flow/ci_comment.rs"]
 mod ci_comment;
+#[path = "flow/ci_dashboard_traces.rs"]
+mod ci_dashboard_traces;
+#[path = "flow/ci_report.rs"]
+mod ci_report;
 #[path = "flow/ci_timings.rs"]
 mod ci_timings;
 #[path = "flow/ci_tests.rs"]
 mod ci_tests;
+#[path = "flow/ci_graph.rs"]
+mod ci_graph;
 #[path = "flow/ci_needs.rs"]
 mod ci_needs;
 #[path = "flow/ci_units.rs"]
@@ -53,8 +59,16 @@ mod e2e_nx_cache;
 mod core_tests_stage_bound;
 #[path = "flow/integration_bundles.rs"]
 mod integration_bundles;
+#[path = "flow/hook_launcher.rs"]
+mod hook_launcher;
 #[path = "flow/layout.rs"]
 mod layout;
+#[path = "flow/library_versions.rs"]
+mod library_versions;
+#[path = "flow/unbounded.rs"]
+mod unbounded;
+#[path = "flow/waits.rs"]
+mod waits;
 #[path = "flow/pipeline.rs"]
 mod pipeline;
 #[path = "flow/publish.rs"]

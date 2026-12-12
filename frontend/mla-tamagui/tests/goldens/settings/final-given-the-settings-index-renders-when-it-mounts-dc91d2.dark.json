@@ -14,21 +14,6 @@
   },
   "summary": {
     "testids": [
-      "AppDrawer",
-      "AppDrawerTitle",
-      "AppDrawerSubtitle",
-      "DrawerItemHome",
-      "DrawerItemHomeLabel",
-      "DrawerItemShowcase",
-      "DrawerItemShowcaseLabel",
-      "DrawerItemCodingAgent",
-      "DrawerItemCodingAgentLabel",
-      "DrawerItemTamil",
-      "DrawerItemTamilLabel",
-      "DrawerItemSettings",
-      "DrawerItemSettingsLabel",
-      "DrawerItemDashboards",
-      "DrawerItemDashboardsLabel",
       "SettingsIndexScreen",
       "SettingsIndexScreenHeader",
       "SettingsIndexScreenHeaderBack",
@@ -63,10 +48,10 @@
       "SettingsRow-AboutLabel",
       "SettingsRow-AboutValue"
     ],
-    "text": "mla-tamagui\nApp #2 · Tamagui\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nSettings\nProfile\nAda Lovelace\nPREFERENCES\nAppearance\niOS Native\nNotifications\nSYSTEM\nStorage\nAbout\n1.0.0"
+    "text": "Settings\nProfile\nAda Lovelace\nPREFERENCES\nAppearance\niOS Native\nNotifications\nSYSTEM\nStorage\nAbout\n1.0.0"
   },
   "timings": {
-    "render_ms": 288
+    "render_ms": 199
   },
   "name": "settings/final-given-the-settings-index-renders-when-it-mounts-dc91d2.dark",
   "image": {

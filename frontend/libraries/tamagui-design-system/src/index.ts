@@ -29,6 +29,8 @@ export {
   type SegmentedControlProps,
 } from './ui/ui/segmented-control';
 export { Switch, type SwitchProps } from './ui/ui/switch';
+export { UnderlineTabs, type UnderlineTabsProps } from './ui/ui/underline-tabs';
+export { RangePills, type RangePillsProps } from './ui/ui/range-pills';
 export {
   Tabs,
   TabsContent,
@@ -166,6 +168,6 @@ export {
 } from './ui/ui/charts/TimeSeriesChart';
 
 export * from './core/theme';
-export { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, compactColors, useCompactColors } from './ui/composites/compact-navigation';
+export { CompactHeader, CompactIconButton, CompactSchemeProvider, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, compactColors, useCompactColors } from './ui/composites/compact-navigation';
 export { SheetPager } from './ui/composites/sheet-pager';
 export { MarqueeLabel } from './ui/composites/marquee-label';

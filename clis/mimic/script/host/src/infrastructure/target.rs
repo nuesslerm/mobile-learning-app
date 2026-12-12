@@ -9,7 +9,7 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The credential in what `t3 auth pairing create --json` printed: its first string among the names a pairing code goes by.
 pub fn credential_of(stdout: &str) -> Result<String, String> {
@@ -105,19 +105,17 @@ impl Drop for Spawned {
 
 /// Polls the server's environment document until it answers, or the child exits, or the time is up.
 fn ready(addr: SocketAddr, child: &mut Child, ms: u64) -> Result<(), String> {
-    let until = Instant::now() + Duration::from_millis(ms);
     let mut transport = TcpTransport::new(addr);
-    while Instant::now() < until {
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            return Err(format!("the server exited with {status} before it served"));
+    let call = mimic_script_core::HttpCall { method: "GET".into(), path: "/.well-known/t3/environment".into(), headers: vec![], body: None };
+    let outcome = waits::wait_until("the server to serve", Duration::from_millis(ms), || {
+        match child.try_wait() {
+            Err(e) => return Some(Err(e.to_string())),
+            Ok(Some(status)) => return Some(Err(format!("the server exited with {status} before it served"))),
+            Ok(None) => {}
         }
-        let call = mimic_script_core::HttpCall { method: "GET".into(), path: "/.well-known/t3/environment".into(), headers: vec![], body: None };
-        if transport.http(&call).is_ok_and(|r| (200..300).contains(&r.status)) {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(250));
-    }
-    Err(format!("the server did not serve {addr} within {ms} ms"))
+        transport.http(&call).is_ok_and(|r| (200..300).contains(&r.status)).then_some(Ok(()))
+    });
+    outcome.unwrap_or_else(|_| Err(format!("the server did not serve {addr} within {ms} ms")))
 }
 
 impl Launch for SpawnLaunch {

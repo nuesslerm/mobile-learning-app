@@ -14,6 +14,7 @@ export interface HostWorkspaceListProps {
   search?: { value: string; onChange: (value: string) => void };
   options?: ReactNode;
   notice?: string;
+  emptyAction?: { description: string; label: string; pending: boolean; onPress: () => void };
   availability?: ReactNode;
   retry?: () => void;
   onBack: () => void;

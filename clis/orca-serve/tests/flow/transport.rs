@@ -151,11 +151,8 @@ fn given_a_peer_that_pings_but_never_authenticates_when_the_deadline_passes_then
     // Given a server with a short handshake deadline and a peer that only pings after the upgrade
     let h = Harness::start_with_deadline(recorded_status(), std::time::Duration::from_millis(300));
     let mut peer = PhoneClient::connect(h.addr, h.host_public);
-    // When it keeps pinging faster than the read timeout
-    let started = std::time::Instant::now();
-    while started.elapsed() < std::time::Duration::from_millis(900) && peer.send_ping() {
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    // When it keeps pinging until the host hangs up on it
+    waits::wait_until("the host hangs up on a peer that only pings", std::time::Duration::from_secs(5), || (!peer.send_ping()).then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
     // Then the host closed it 4002 and nothing reached rca
     let closed = peer.wait_closed();
     assert_eq!((closed.code, closed.reason.as_str()), (4002, "E2EE handshake timeout"));
@@ -241,7 +238,7 @@ fn given_an_accepted_socket_when_the_request_head_arrives_in_parts_then_health_a
     let host = harness();
     let mut socket = std::net::TcpStream::connect(host.addr).unwrap();
     socket.write_all(b"GET /health HTTP/1.1\r\n").unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(60));
+    waits::pace("the request head arrives in two parts", std::time::Duration::from_millis(60));
     socket.write_all(b"Host: localhost\r\n\r\n").unwrap();
     let mut reply = String::new();
     socket.read_to_string(&mut reply).unwrap();

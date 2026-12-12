@@ -376,7 +376,7 @@ fn a_background_job_that_outlives_the_run_is_there_for_the_next_turn_on_both() {
         let (opencode, ask) = Side::both(&a, &b, &[start]);
         both_say("STARTED", &opencode, &ask);
         // When the job has finished and the next turn continues the session and reads its file
-        std::thread::sleep(std::time::Duration::from_secs(16));
+        waits::wait_until("the job to write late.txt", std::time::Duration::from_secs(60), || (!a.read("late.txt").is_empty()).then_some(())).expect("the job did not outlive opencode run");
         assert_eq!(a.read("late.txt").trim(), "late", "the job did not outlive opencode run");
         let (opencode, ask) = Side::both(&a, &b, &["Run `cat late.txt` with your bash tool and reply with its content only.", "-c"]);
         // Then both read it, and the file is in the checkout of `ask` too

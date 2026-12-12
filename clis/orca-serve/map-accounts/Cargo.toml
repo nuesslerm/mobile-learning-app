@@ -12,9 +12,10 @@ doctest = false
 testing = ["orca-core/testing"]
 
 [dependencies]
+waits = { version = "0.2", registry = "mla" }
 orca-core = { path = "../core" }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-accounts = { path = "../../../libraries/agent-api/agent-api-accounts" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-accounts = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]

@@ -191,7 +191,7 @@ jobs:
         run: |
           url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts?name=track-checkpoint-$SET_NAME&per_page=50"
           # only a checkpoint of dev or main (a schedule runs on main): a run of another branch or pull request never feeds this one
-          run_id=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$url" | jq -r '[.artifacts[] | select(.expired == false and (.workflow_run.head_branch == "dev" or .workflow_run.head_branch == "main"))] | first | .workflow_run.id // empty')
+          run_id=$(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$url" | jq -r '[.artifacts[] | select(.expired == false and (.workflow_run.head_branch == "dev" or .workflow_run.head_branch == "main"))] | first | .workflow_run.id // empty')
           echo "an earlier checkpoint of $SET_NAME: run ${run_id:-none}"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
       - name: Restore the checkpoint
@@ -215,6 +215,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           app="${SET_NAME%%-*}"
           case "$app" in t3) ref=t3code ;; orca) ref=orca ;; *) echo "no reference tree for $app"; exit 1 ;; esac
           pin=$(jq -r .commit "tooling/$app-conformance/$app-pin.json")
@@ -222,7 +223,7 @@ jobs:
           rm -rf "references/$ref"; mkdir -p "references/$ref"
           git -C "references/$ref" init -q
           git -C "references/$ref" remote add origin "$url"
-          for try in 1 2 3; do git -C "references/$ref" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$pin" && break; sleep 5; done
+          waits_retry "the fetch of references/$ref at $pin" --attempts 3 --first 5s -- git -C "references/$ref" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$pin"
           git -C "references/$ref" checkout -q FETCH_HEAD
           pnpm install --frozen-lockfile --filter mimic-drivers
           wf mimic coverage --app "$app"
@@ -306,9 +307,9 @@ jobs:
         run: |
           api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions"
           hdr=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json")
-          for set in $(curl -fsS "${hdr[@]}" "$api/runs/$GITHUB_RUN_ID/artifacts?per_page=100" | jq -r '.artifacts[].name | select(startswith("track-set-")) | sub("^track-set-"; "")'); do
-            for id in $(curl -fsS "${hdr[@]}" "$api/artifacts?name=track-checkpoint-$set&per_page=100" | jq -r '.artifacts[].id'); do
-              curl -fsS -X DELETE "${hdr[@]}" "$api/artifacts/$id" > /dev/null
+          for set in $(curl --max-time 60 --connect-timeout 15 -fsS "${hdr[@]}" "$api/runs/$GITHUB_RUN_ID/artifacts?per_page=100" | jq -r '.artifacts[].name | select(startswith("track-set-")) | sub("^track-set-"; "")'); do
+            for id in $(curl --max-time 60 --connect-timeout 15 -fsS "${hdr[@]}" "$api/artifacts?name=track-checkpoint-$set&per_page=100" | jq -r '.artifacts[].id'); do
+              curl --max-time 60 --connect-timeout 15 -fsS -X DELETE "${hdr[@]}" "$api/artifacts/$id" > /dev/null
               echo "dropped checkpoint artifact $id of $set"
             done
           done
@@ -375,6 +376,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           mkdir -p "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/contracts/pins" "$RUNNER_TEMP/contracts/coverage"
           for app in $DRIFTED; do
             wf mimic track bump --app "$app"
@@ -388,7 +390,7 @@ jobs:
             git -C "$dir" init -q
             git -C "$dir" remote add origin "$url"
             # a submodule update races git's background maintenance on a shallow clone ("shallow file has changed")
-            for try in 1 2 3; do git -C "$dir" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$commit" && break; sleep 5; done
+            waits_retry "the fetch of $dir at $commit" --attempts 3 --first 5s -- git -C "$dir" -c gc.auto=0 -c maintenance.auto=false fetch -q --depth 1 origin "$commit"
             git -C "$dir" checkout -q --detach "$commit"
             set +e
             wf mimic coverage --app "$app" > "$RUNNER_TEMP/inputs/coverage-$app.json"

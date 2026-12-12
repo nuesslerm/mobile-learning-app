@@ -90,7 +90,7 @@ const PNPM_PUBLISHES_IOS: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\nd=fronte
     echo '[{\"id\":\"u1\",\"group\":\"g-ios\",\"platform\":\"ios\"}]' > $d/eas-update.json\necho '{\"platform\":\"ios\",\"exportS\":30.1,\"uploadS\":20.2}' > $d/eas-update-export.json\nexit 0";
 const PNPM_FAILS: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\necho \"eas: build failed\" >&2\nexit 3";
 /// `pnpm --filter <app> run publish:eas -- <args>` as pnpm runs it: the app's real publish script, in the app's directory; the script's `pnpm exec nx run <app>:export:eas` runs that target's command (`expo export`) through the npx double.
-const PNPM_RUNS_THE_SCRIPT: &str = "#!/bin/sh\nif [ \"$1\" = exec ]; then exec npx expo export $EXPO_EXPORT_PLATFORM_FLAGS --output-dir dist --clear --source-maps $EXPO_EXPORT_FLAGS; fi\nf=$2; shift 5\ncd frontend/$f && exec node scripts/publish-eas-update.js \"$@\"";
+const PNPM_RUNS_THE_SCRIPT: &str = "#!/bin/sh\nif [ \"$1\" = exec ]; then exec npx expo export $EXPO_EXPORT_PLATFORM_FLAGS --output-dir dist --clear --source-maps $EXPO_EXPORT_FLAGS; fi\nf=$2; shift 5\ncd frontend/$f && exec node scripts/publish-eas-update.cts \"$@\"";
 /// `npx expo export` and `npx eas-cli update`, each taking a moment, with the baked-in env the export saw.
 const NPX_EXPORTS_AND_UPLOADS: &str = "#!/bin/sh\necho \"$* | lab=$EXPO_PUBLIC_DEVICE_LAB backend=$EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL\" >> \"$0.log\"\n\
     case \"$1\" in\n  expo) sleep 0.3; mkdir -p dist/_expo/static/js/android dist/_expo/static/js/ios; cp /dev/null dist/_expo/static/js/ios/entry-1.hbc.map; echo '{\"version\":3}' > dist/_expo/static/js/android/entry-1.hbc.map;;\n\
@@ -162,9 +162,9 @@ fn last_json(r: &RunResult) -> Value {
 
 /// The app's config as the publish reads it: the project id and runtime version the manifest is asked for with.
 fn with_app_config(cwd: &Path, app: &str) -> String {
-    let config = std::fs::read_to_string(repo_root().join("frontend/mla-tamagui/app.config.js")).unwrap();
+    let config = std::fs::read_to_string(repo_root().join("frontend/mla-tamagui/app.config.ts")).unwrap();
     std::fs::create_dir_all(cwd.join("frontend").join(app)).unwrap();
-    std::fs::write(cwd.join("frontend").join(app).join("app.config.js"), &config).unwrap();
+    std::fs::write(cwd.join("frontend").join(app).join("app.config.ts"), &config).unwrap();
     config
 }
 
@@ -195,7 +195,7 @@ fn ship_eas_publishes_the_app_as_an_eas_update_through_its_publish_script() {
             assert_eq!((q.method.as_str(), q.url.as_str()), ("GET", "/5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57/group/g-123"));
             let h = |k: &str| q.headers.get(k).cloned().unwrap_or_default();
             assert_eq!((h("expo-platform"), h("expo-protocol-version"), h("accept")), ("android".into(), "1".into(), "multipart/mixed,application/expo+json,application/json".into()));
-            assert!(config.contains(&format!("runtimeVersion: '{}'", h("expo-runtime-version"))), "the runtime version comes from app.config.js: {:?}", h("expo-runtime-version"));
+            assert!(config.contains(&format!("runtimeVersion: '{}'", h("expo-runtime-version"))), "the runtime version comes from app.config.ts: {:?}", h("expo-runtime-version"));
         }
         // The pointer artifact contains metadata alone, even when the export produced a source map.
         assert_eq!(summary["maps"]["found"], 1, "{summary}");
@@ -367,7 +367,7 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
         with_app_config(&ctx.cwd, "mla-tamagui");
         let scripts = ctx.cwd.join("frontend/mla-tamagui/scripts");
         std::fs::create_dir_all(&scripts).unwrap();
-        std::fs::copy(repo_root().join("frontend/mla-tamagui/scripts/publish-eas-update.js"), scripts.join("publish-eas-update.js")).unwrap();
+        std::fs::copy(repo_root().join("frontend/mla-tamagui/scripts/publish-eas-update.cts"), scripts.join("publish-eas-update.cts")).unwrap();
         // When CI publishes one group for every platform, with the device lab's env and a backend token
         let archive = ctx.cwd.join("sealed-maps");
         let archive_dir = archive.display().to_string();
@@ -416,13 +416,12 @@ fn every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what
     // Given each Dockerfile that copies from clis/ and the crates it builds (a backend image copies no crate of clis/: the shared libraries are
     // registry dependencies), When its COPY lines are compared with the path closure of those crates, Then none lacks or adds a crate
     let root = repo_root();
-    let images: [(&str, &[&str], &[&str]); 6] = [
+    let images: [(&str, &[&str], &[&str]); 5] = [
         ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY]),
         ("infra/mla-map/Dockerfile", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("infra/rca-exec/Dockerfile", &["clis/rca-exec"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
-        ("infra/oracle-cloud/logger-cli/Dockerfile", &["clis/telemetry"], &[]),
     ];
     for (dockerfile, roots, extra) in images {
         assert_eq!(copy_problems(&root, dockerfile, roots, extra).unwrap(), Vec::<String>::new(), "{dockerfile}");

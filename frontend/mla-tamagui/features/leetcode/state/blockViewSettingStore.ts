@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
@@ -25,7 +26,7 @@ export const useBlockViewSettingStore = create<BlockViewSettingState>()(
     {
       name: 'leetcode-block-view',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'block_view_setting')),
       partialize: (state) => ({ blockView: state.blockView }),
       merge: (persisted, current) => ({
         ...current,

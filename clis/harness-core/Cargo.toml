@@ -10,10 +10,12 @@ doctest = false
 
 [dependencies]
 wf-kit = { path = "../wf-kit" }
+device-api = { path = "../device-api" }
 wf-tailnet = { path = "../wf-tailnet" }
 wf-bucket = { path = "../wf-bucket" }
 cdp = { path = "../cdp" }
 rca-core = { version = "0.1", registry = "mla" }
+waits = { version = "0.2", registry = "mla" }
 cli-http = { path = "../http" }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }

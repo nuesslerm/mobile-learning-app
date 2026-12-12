@@ -3,8 +3,8 @@
 import type { RouteBudget } from '@lib/flow-test-harness';
 
 export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
-  'blind75': { path: '/blind75', maxCommits: 3 },
-  'charts-spike': { exempt: 'draws with Skia, which jsdom cannot load (the Skia flow tier covers charts)' },
-  'gallery': { path: '/gallery', maxCommits: 3 },
+  'ds-golden-tests': { path: '/ds-golden-tests', maxCommits: 3 },
+  'settings/index': { path: '/settings', maxCommits: 3 },
+  'settings/mascot': { path: '/settings/mascot', maxCommits: 5 },
   'showcase': { path: '/showcase', maxCommits: 4 },
 };

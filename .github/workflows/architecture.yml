@@ -67,6 +67,22 @@ jobs:
         # Proves shape and edges only; the same verb lefthook runs on a commit that touches a manifest or a package type.
         run: wf check --layout --strict
 
+      - name: Check library versions (registered, monotonic, private-internal TypeScript)
+        # Policy: docs/solutions/architecture/library-versioning.md; the same verb lefthook runs on a manifest or registry change.
+        run: wf check --library-versions
+
+      - name: Check the Zod schemas of the dbs/ packages equal their ts-rs bindings
+        # The bindings against the Rust types need cargo: lefthook runs `wf check --db-drift --bindings` on a change under dbs/.
+        run: wf check --db-drift
+
+      - name: Check no arbitrary waits (sleeps, timer promises, literal test timeouts) outside the helpers
+        # Issue 128; the same scan gates every commit through `wf check --budget` (arbitrary-waits), against the shrink-only waits-known.json.
+        run: wf check --waits
+
+      - name: Check hooks run the checkout's wf-lazy, not the wf on PATH
+        # Policy: docs/solutions/architecture/library-versioning.md (Hook launcher).
+        run: wf check --hook-launcher
+
       - name: Test ESLint plugin (vitest)
         run: pnpm --filter @lib/lint-rules run test
 

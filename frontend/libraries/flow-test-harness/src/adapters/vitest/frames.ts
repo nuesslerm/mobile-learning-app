@@ -1,6 +1,17 @@
+import { pace } from '@lib/waits';
 // jsdom leaves two browser behaviours out that an embedded page (the CodeMirror editor) depends on:
 // it never loads `iframe[srcdoc]`, and cross-frame messages arrive with `source: null`.
 const loaded = new WeakMap<HTMLIFrameElement, string>();
+let inFlight = 0;
+
+let installed = false;
+
+/** No message a frame posted is still on its way to the top window. */
+export const framesQuiet = (): boolean => inFlight === 0;
+
+/** The frame's srcdoc has been written into it (the fidelity's observer runs a microtask after the frame is inserted). */
+export const frameLoaded = (frame: HTMLIFrameElement): boolean =>
+  !installed || !frame.hasAttribute('srcdoc') || loaded.get(frame) === frame.getAttribute('srcdoc');
 
 function loadSrcdoc(frame: HTMLIFrameElement): void {
   const html = frame.getAttribute('srcdoc');
@@ -13,12 +24,15 @@ function loadSrcdoc(frame: HTMLIFrameElement): void {
   Object.defineProperty(win, 'parent', {
     configurable: true,
     value: {
-      postMessage: (data: unknown, origin?: string) =>
-        setTimeout(() => {
+      postMessage: (data: unknown, origin?: string) => {
+        inFlight += 1;
+        void pace('a posted message arrives on the next task', 0).then(() => {
+          inFlight -= 1;
           top.dispatchEvent(
             new MessageEvent('message', { data, origin: origin === '*' ? 'null' : origin, source: win })
           );
-        }, 0),
+        });
+      },
     },
   });
 
@@ -40,6 +54,7 @@ function scan(root: ParentNode): void {
 }
 
 export function installFrameFidelity(): void {
+  installed = true;
   new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'attributes' && record.target instanceof HTMLIFrameElement) {

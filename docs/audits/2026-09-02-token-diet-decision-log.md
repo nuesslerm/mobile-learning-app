@@ -4448,13 +4448,13 @@ The first hosted Terraform validation could install the signed AzAPI archive, bu
 
 ## 2026-11-30 · `wf ci compiler-output`: the compiler's output as a datapoint of every run ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106))
 
-Asked for by the owner after P2: something that shows when the compiler's output gets worse. Decided as a report, not a gate: `wf ci compiler-output <export-dir>` counts call sites in an iOS bundle exported without bytecode (stacks left to the runtime, `.XStack,{` and `.YStack,{`; hoisted styles, `._??(`; views bound to the theme, `_withStableStyle(`; bytes), prints them as JSON, logs one `compiler.output` line that the run comment shows under the job, and writes five readings to `CI_METRICS` as `ci.compiler.output{skin, measure}`. The `eas-update` job runs it after the publish, with `continue-on-error`.
+Asked for by the owner after P2: something that shows when the compiler's output gets worse. Decided as a report, not a gate: `wf ci compiler-output <export-dir>` counts call sites in an iOS bundle exported without bytecode (stacks left to the runtime, `.XStack,{` and `.YStack,{`; hoisted styles, `._??(`; views bound to the theme, `_withStableStyle(`; bytes), prints them as JSON, logs one `compiler.output` line that the run comment shows under the job, and writes five readings to `CI_METRIC` as `ci.compiler.output{skin, measure}`. The `eas-update` job runs it after the publish, with `continue-on-error`.
 
 Measured on the Mac on the bundle of `d2df2242` (n=1): the verb takes 1.3 s on a 13.7 MB bundle and returns 70 + 70 stacks, 365 hoisted styles, 59 theme-bound views, 13,729,697 bytes, the figures of the static half above counted by hand. The export it needs is the cost: 22 to 51 s on a Mac in the earlier entries; on a hosted runner not measured yet, the first run's step time is the number to read.
 
 Why not a unit test of one file: the Metro plugin of Tamagui 3.3.3 lowers a module from a plan it computed for the whole build, so a fixture would test the plugin's internals and not our bundle. Why the counts and not the plugin's own diagnostics: the counts are what the 29 and 30 Nov entries already hold, so the series starts with history.
 
-Decision: ship as a report. To read the series: `wf ci db query "SELECT RUN_ID, NAME, VALUE FROM CI_METRICS WHERE METRIC = 'ci.compiler.output' ORDER BY TS"`. A gate with limits is the next step if a regression ever passes unseen.
+Decision: ship as a report. To read the series: `wf ci db query "SELECT RUN_ID, NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' ORDER BY TS"`. A gate with limits is the next step if a regression ever passes unseen.
 
 ### 2026-11-30 — Verify and publish the Azure RCA release
 
@@ -5088,3 +5088,363 @@ The sealed fixture coverage exported one three-sample iOS frame aggregate and on
 A direct OpenCode smoke run with DeepSeek V4.1 Flash returned a grounded timing suggestion. One request cost $0.000118326 and reported 181 input, 27 output, 116 reasoning and 1,792 cache-read tokens. The CI step now runs OpenCode on its Linux runner.
 
 The Linux redroid job installed Expo Go and reported success in 33.119 s, then its boot step waited until the 18-minute job timeout. The JSON stdout guard now saves its descriptors with close-on-exec. A subprocess test checks that an exec cannot retain the parent output pipe, with zero model calls.
+
+### 2026-12-04 — Keep the Conductor release announcement out of checkpoint fingerprints
+
+The guarded fixture showed a release heading above the same controls. Excluding that heading reproduced the original saved fingerprint exactly. Across five samples of 1,000 calls on the captured snapshot, median fingerprint time was 68.7 µs before and 64.7 µs after, with zero model calls. Keep the exclusion in the Conductor adapter and retain ordinary screen headings in the fingerprint.
+
+### 2026-12-04 — Continue discovery after a rejected browser input
+
+At a restored Settings screen, the original driver stopped on the first rejected tap after about 0.003 s. The regression fixture now rejects that tap once, offers the two remaining controls and verifies one new branch plus the restored prefix in 0.36 s, including the 0.35 s post-tap settle. Both measurements use one run and zero model calls. Keep rejection memory scoped to the screen and preserve only accepted input in the trace and discovery coverage.
+
+### 2026-12-04 — Keep Escape available after a rejected picker input
+
+In the regression fixture, the earlier driver tried a second picker option and failed in 0.36 s. With Escape retained after a rejection, the fixture verifies both planner-selected dismissal and fallback dismissal after two invalid decisions. The two recovery tests ran in 1.08 s, including three 0.35 s post-input settles, with zero model calls. Keep the existing per-screen retry cap and prefer Escape over another picker tap after repeated planner failures.
+
+### 2026-12-04 — Verify native queue delivery across chat tabs
+
+On the pinned stock fixture the shared baseline passed 17 inputs in 14.2 s, and the two-tab variant passed 20 inputs in 21.6 s with zero model calls. The provider observed one interrupt and one follow-up dispatched to the original thread in both runs. The variant showed the draft only in the sibling tab and the recovered reply only in the original tab. Its 715 matched native replies and four unanswered shell-operation calls were recorded, and its sanitized video bundle passed readback. Keep the two-tab variant as a separate stock recording so the original replay retains its input sequence.
+
+### 2026-12-04 — Record native Claude Retry
+
+The guarded Sonnet 4.6 fixture passed six browser inputs in 10.5 s with zero live model calls. The provider observed one failed delivery, then a completed retry carrying the exact user text in the same provider session. The verifier rejects a changed prompt, changed session or second failure. All 556 native calls received replies, and the sanitized recording passed readback. Keep the provider variant in the stock action inventory.
+
+### 2026-12-04 — Check native capture while discovery is running
+
+The Conductor history flow verifies a live request and its matching reply before the cassette exists. It also verifies that the trace omits the native chat and reply payloads. The focused set passed nine flows in 6.31 s with zero model calls. The browser fixture checks pending, answered and closed-without-reply counts without re-reading prior trace lines. Keep final cassette verification after the recorder has drained.
+
+### 2026-12-04 — Reconcile the drained Conductor capture with its cassette
+
+The last input in one guarded Search run showed 172 matched replies. Four additional requests and replies arrived before recorder shutdown. The complete trace and saved cassette agreed on all 176 requests and replies, including the outcome for each command. A regression with equal reply totals and a changed outcome identifies the affected command. Reconciling the recorded files took a median 3.33 ms over five batches of 30 comparisons with zero model calls. Keep the final comparison after recorder shutdown and leave any mismatched segment outside verified coverage.
+
+### 2026-12-04 — Verify Sonnet queue Stop and Resume
+
+The established Sonnet stock fixture passed 13 browser inputs in 18.8 s with zero live model calls. All 748 native invocations received replies, and the sanitized recording passed readback. The first probe did not parse every resume flag form. After the parser correction, the provider verifier proved the queued follow-up was sent once to the original session, and all three user messages remained in the original Conductor chat. Keep Sonnet as a separate stock variant alongside the existing Codex queue cases.
+
+### 2026-12-04 — Protect the dev branch from local rebases
+
+A disposable Git repository verified that both rebase forms targeting `dev` failed without moving its commit. A feature-branch rebase and a merge into `dev` succeeded. The installed Lefthook guard refused five direct calls at a median 525 ms with zero model calls. Keep the guard scoped to `dev`.
+
+### Seed the CI Observatory link on the standing PR
+
+The PR-open workflow ran against a stub GitHub API in 0.20 seconds with zero model calls. The first call produced one commit-scoped link. The second call detected the bot's comment and made no write. CI uses the configured link directly so a Pages probe cannot restore per-workflow comments.
+
+### 2026-12-04 — Keep issue status on the checklist
+
+One pass over 11 open issues compared the live Markdown with the proposed task lists. Combined size went from 406,049 to 33,671 bytes. The local format check verified visible checkboxes and at most one trailing history section per issue. Keep open criteria and blockers on their bullets and use linked evidence and issue edit history for older details.
+
+### Tamil Review local pointer diagnosis (2026-12-04)
+
+Three local iterations per skin agreed on two open commits and one screen and canvas render during Reveal. Tamagui recorded seven full-click commits, with hover, press, release and leave contributing 1, 2, 3 and 1. Orca recorded five, split 1, 1, 2 and 1. Direct activation recorded two and one commits respectively. Zero model calls were used. Keep the end-to-end tap as the headline and publish the input phases in its artifact so the extra interaction work can be traced to press and release.
+
+### 2026-12-04 — Capture configured and failed MCP status
+
+One stock run per state checked the popover and forced refresh through four browser inputs. The configured and error journeys took 2.7 s and 2.8 s in the browser harness, with two matched availability replies and zero provider turns per run. Both videos decoded and both sanitized local bundles passed readback. Keep the two fixtures separate so each native reply sequence can be checked against its own UI state.
+
+### 2026-12-04 — Capture Sonnet reconnect during an active reply
+
+The local stock capture passed 11 inputs in 22.4 s with zero live model calls. A loopback relay dropped one connection after the first response and observed a replacement before the held fixture turn completed. The provider trace and SQLite show one held delivery, completion in the original chat, and a follow-up in the same provider session. Mimic matched all 756 native invocations and the sanitized local bundle passed readback. The run closed its listeners. Use this evidence beside the two stock Codex reconnect references.
+
+### 2026-12-04 — Compare the assistant-reply fork across stock, replay and RCA
+
+One stock capture passed 14 browser inputs in 16.5 s. The fixture verified separate chats and two provider threads. RCA passed the fork in 18.3 s and the reopen in 1.5 s with exactly two provider turns. The scoped transcript path rules moved offline replay from the attachment request to the queued-send SQL insert. It showed the attachment and reached Send, with zero upstream connections. Keep the stock capture fixture and hold parity credit until offline delivery completes.
+
+### 2026-12-04 — Match the encoded transcript path in the fork send
+
+Matching the generated folder inside the URL-encoded transcript path let the 14-input offline assistant fork complete in 18.3 s with zero upstream connections and zero provider turns. The fresh fixture replay still diverged on the outbox insert, with a different numeric queue order. Keep the narrow path rule and require a repeatable pass with the recorded outbox state before adding parity credit.
+
+### 2026-12-04 — Preserve the recorded pre-send outbox during replay
+
+One focused unit test reproduced the extra poll receiving a queued row before Send. All 60 proxy-core tests passed after replay began gating snapshots on the recorded inserts they contain. The previously failing assistant-fork cassette then passed with zero mismatches and upstream connections. A fresh stock and replay pair passed all 14 inputs in 16.7 s and 20.1 s with zero live model calls. Keep the guard scoped to the session outbox query and count the two fork rows using the separate RCA restart receipts.
+
+### 2026-12-04 — Keep startup chat links offscreen
+
+One pinned stock closed-chat launch before and after the focus guard passed the same two browser inputs in 1.2 s and 1.1 s respectively. The old run failed its offscreen receipt because link handling showed the window. The guarded run stayed hidden, reopened the same session and started zero provider turns. The focused launcher flow also rejects non-chat URLs and offscreen links against a fixture prepared before this guard.
+
+### 2026-12-04 — Match redacted Roundhouse credential cache writes
+
+The first artifact-share replay diverged at a refresh write and reported 12 mismatches. A focused unit test reproduced the mismatch between a valid Roundhouse cache write and its recorded redacted value. It passed after normalization recognized only the Roundhouse cache key and valid cache shape, alongside all 60 existing proxy-core tests. A fresh pair using a canonical fixture path passed all 26 inputs with zero mismatches, upstream connections or replay provider turns. Its loopback fixture verified two version uploads and one unpublish in each lane.
+
+### 2026-12-04 — Reopen artifact comments in replay
+
+The attachment path rule cleared six mismatches from generated folder and timestamp values. The next run reached the artifact but could not select the comment because the recorded reply still used the stock ID. A focused test reproduced the stale ID. All 62 proxy-core tests passed after binding the comment ID from the write. A fresh replay passed 25 inputs with zero mismatches, upstream connections or provider turns. RCA restart preserved the deletion.
+
+### 2026-12-04 — Keep closed chat history ordering during replay
+
+The original replay matched the wire but picked the empty chat at the older populated entry’s stock position. It failed after 32.6 seconds. The renderer sorts by last message time or creation time, and replay mixed a live message time with a recorded empty chat creation time. The focused test failed on the recorded creation time. After projecting the live time for the matching new chat row, all 63 proxy-core tests passed and the original cassette completed in 15.8 seconds. A fresh 17-input pair passed with zero mismatches and upstream connections. RCA restart preserved all three original thread identities and the source transcript.
+
+### 2026-12-04 — Preserve tab position through a batched chat read
+
+The shortcut cassette initially moved the populated third tab to second after the reply. Its post-turn `id IN` read returned the recorded creation time after the initial read had returned the live time. The extended regression test failed on that batched reply. All 63 proxy-core tests passed after projecting the same creation time by row ID, including the unrelated row and distinct update time assertions. The original cassette passed in 15.4 seconds with all 13 browser inputs and six keyboard chords, zero mismatches and zero upstream connections. The harness waited for history to close before sending the reopen chord.
+
+- #108 browser Select All. The pinned stock snippet form failed on its first Select All because the browser mapped it to an unsupported Control+A chord. With CDP support for the chord, the same form accepted two Select All inputs and showed the exact replacement name and keyword. The 12 CDP flow tests passed in 6.47 s, including the editing command and modifier checks. Keep the existing browser key and implement its CDP dispatch.
+
+- #108 destination workspace replay. The recorded fork keeps the source branch prefix and checks two refs for the new destination directory. The old CLI replay failed at the first destination ref check after matching all five source setup calls. The rebuilt CLI matched all eight recorded calls with a different destination name, including both ref checks and the exact insert reply, with zero mismatches or upstream connections. Keep the two-probe fork check scoped to its recorded repository and source branch. Full desktop replay still needs to get through the earlier source checkpoint lookup.
+
+- #108 transcript snippet outbox replay. A passing socket trace matched the empty snapshot before the insert, then returned the ready message and dispatched the turn. A stalled trace matched the insert first and then returned the earlier empty snapshot, so the renderer sent no turn query. An offline probe sent those same two requests in the stalled order. The baseline returned zero rows and the rebuilt CLI returned the recorded ready row with zero mismatches or upstream connections. Exclude an earlier empty snapshot once its chat's recorded visible insert has matched.
+
+- #108 workspace checkpoint lookup replay. In the native-workspace cassette, the same source ref was absent before the checkpoint-created notification and present afterward. A failing socket trace consumed the earlier missing result after the notification had already gone out. A seven-call offline probe reproduced the missing result, then matched the expected present result on the rebuilt CLI with zero mismatches or upstream connections. Scope the ordering change to recorded Conductor end-checkpoint probes with a confirmed success after the notification. A later recorded missing result retains its position after the successful read.
+
+- #108 workspace checkpoint restore replay. After the source ref became visible, an extra renderer probe consumed the later missing result while the destination restore was still pending. The recorded socket probe returned that missing result on its third lookup before the fix. On the rebuilt CLI, all three returned the recorded present result, the restore matched and the next lookup returned the recorded missing result. The 11-call replay had zero mismatches or upstream connections.
+
+- #108 focused desktop send and reopen. One full chat-window pass took 34.7 seconds on stock and 37.5 seconds offline. The offline launcher reported four mismatches. The focused command took 14.0 seconds on stock and 14.7 seconds offline with 12 inputs each. Both finished the same send and history checks. The offline launcher reported zero mismatches and upstream connections. Use the focused command for these two rows.
+
+- #108 compound replay IDs. A focused check failed when a bound workspace UUID stayed unchanged at the start of two compound IDs. It passed after rebinding that component while preserving both suffixes and leaving unrelated text intact. All 66 proxy-core tests passed. The pinned terminal cassette moved past the PTY spawn mismatch with the compound binding and a canonical native path. A follow-up with explicit PTY handle bindings matched 318 requests without an upstream connection. The visible output check remained open.
+
+- #108 terminal replay request dependencies. The stock two-terminal attachment took 15.4 seconds. With the existing handle binding alone, all ten output chunks arrived before the first live PTY spawn. The proxy test failed because an idle client received a push before its declared write. With explicit request dependencies, the completed replay took 18.8 seconds and passed 22 browser inputs. Both live handles received their own output and all ten chunks were acknowledged. Replay matched 594 requests with zero mismatches or upstream connections. All 67 proxy-core tests and 50 proxy flows passed. Keep the terminal parity row open until a fresh capture and replay also match the cache write and workspace refresh after the turn.
+
+- #108 terminal attachment fixture. An early capture ended before the final chat-cache write. A subsequent trace showed stock had recorded both checkpoint events but only the first checkpoint's cache update. The fixture now waits for the feed offset after both checkpoints and the workspace refresh. The fresh stock and replay runs took 16.6 and 21.0 seconds, passed 22 inputs each and matched 611 replay WebSocket requests with zero mismatches or upstream connections. Use the checked-in terminal attachment case for the inactive-terminal command row.
+
+- #108 current-terminal attachment. Stock and offline ran the same 16 inputs in 15.8 and 16.3 seconds. Stock verified the active terminal’s checkout path in the file and recorded one provider turn. Offline matched 581 WebSocket requests with zero mismatches, upstream connections or provider turns. The real RCA executor matched the attachment, one provider turn and restart. Keep both active-terminal rows as one journey.
+
+- #108 configured Terra default. The focused run took 13.7 seconds on stock and 15.0 seconds offline with 12 inputs each. The provider verified one Terra turn, and offline replay had zero mismatches or upstream connections. Local RCA passed the model check in 27.2 seconds and confirmed restart in 3.6 seconds with one provider turn in total. Reuse the send-and-reopen journey for the default-model case.
+
+- #108 Sonnet switching and context usage. The 22-input journey took 24.3 seconds on stock and 26.5 seconds offline. Supplying the synthetic organization cache in a verified replay copy let offline complete with zero mismatches and upstream connections. RCA completed in 25.0 seconds and reopened in 2.0 seconds. Both providers recorded one turn each through restart. The combined journey verifies the in-place switch, separate-tab switch and usage readout.
+
+- #108 provider settings and approvals. One 36-input journey verified four rows in 15.8 seconds on stock and 16.0 seconds offline. The stock cassette contained 503 replies for 503 calls, including three acknowledged approval writes. Offline reported zero mismatches and upstream connections. RCA completed in 16.5 seconds and reopened in 1.9 seconds. Both preferences, the draft and the same two chats survived restart, with zero provider turns.
+
+- #108 desktop drag and Codex loadouts. The attached Chromium check failed on the missing Lua drag method and passed in 7.23 seconds after adding it. The page received a trusted mouse drop and the trace recorded both coordinates. Stock and offline drag-to-add took 16.3 seconds each across 15 inputs. Saved favorite selection took 14.1 and 15.7 seconds across 11 inputs. Both offline runs reported zero mismatches and upstream connections. RCA completed each journey and reopened the same chat and favorites with one provider turn in total per case.
+
+- #108 Codex loadout shortcut. A Chromium end-to-end check failed on the missing key and passed in 3.16 seconds with trusted Control–Command–2 events in the input trace. Stock and offline took 12.8 and 15.1 seconds across 13 inputs. Stock matched all 694 native replies. Offline reported zero mismatches and upstream connections. RCA completed in 13.7 seconds and reopened in 1.0 seconds. Stock and RCA used Sol then Terra in one provider conversation, with exactly two turns per live run.
+
+- #108 loadout removal. One 23-input journey verified Delete and drag-to-remove. Stock took 10.9 seconds and recorded all 432 native replies. Offline took 12.2 seconds with zero mismatches and upstream connections. RCA completed in 11.4 seconds and reopened in 1.3 seconds. The Sol draft and original favorite survived with zero provider turns. The cassette verifier also rejected a failed acknowledgment of the final removal.
+
+- #108 saved loadout edits. Stock and offline took 9.2 and 11.7 seconds for Luna replacement, 8.3 and 9.1 seconds for Claude Code replacement, and 9.1 and 10.2 seconds for High and Fast. All three stock cassettes matched all 1,516 native replies. Offline had zero mismatches and upstream connections. RCA completed the three scenarios in 9.6, 8.4 and 9.9 seconds and reopened each after restart. The capture verifier rejected a Terra request with Fast removed.
+
+- #108 loadout reorder. Stock, offline replay and RCA took 15.8, 16.6 and 16.6 seconds across the same 18 inputs. RCA reopened in 1.4 seconds. Stock captured 597 of 601 native replies with four unanswered shell calls. Offline had zero mismatches or upstream connections. One journey verifies the default badge, exact prompt in the new Terra chat and the separate Sol draft. Altering the recorded prompt failed verification.
+
+- #108 loadout sharing. Stock, offline replay and RCA took 7.6, 8.0 and 7.7 seconds across the same 13 inputs. RCA reopened in 1.2 seconds. Stock captured all 356 native replies. Offline had zero mismatches or upstream connections. The same loopback fixture verified two identical POST bodies and exactly one page request in each journey. Changing the default flag in the second request failed receipt verification.
+
+- #108 file-tree attachments. Stock, offline replay and RCA took 25.4, 31.6 and 25.9 seconds across 26 harness inputs and three CDP gestures. RCA reopened in 1.4 seconds. Stock captured all 913 native replies. Offline had zero mismatches and upstream connections. The regression test initially returned a stale ready row after its recorded delete, then passed with the snapshot lifetime check. The cassette verifier also rejects a changed README reference. Use the same journey for both core rows.
+
+- #108 chooser, drop and clipboard. One 27-input journey covered six core rows in 21.3 seconds on stock, 24.1 seconds offline and 22.4 seconds on RCA. RCA reopened in 1.0 seconds. Stock captured all 884 native replies. Offline restored 14 acknowledged local copies and reported zero mismatches or upstream connections. The provider verified all six delivered payloads in each live run. A changed cassette filename and an attempt to restore outside the fixture failed validation.
+
+### 2026-12-04 — Batch desktop issue-picker comparisons
+
+Local Conductor 0.101.2, one run per mode and no model calls. The GitHub stock run took 20.2 s for 24 inputs and 13 issue HTTP exchanges. Its offline run took 22.9 s and replayed all 13 HTTP exchanges with no upstream or native provider. The disconnected picker and plain URL used one 16-input run per mode. Keep keyword search and both exact number lookups in one journey. Capture issue HTTP alongside the native WebSocket so both can replay offline.
+
+The 24-input Linear pair took 22.1 s on stock and 25.6 s offline. All eight issue HTTP exchanges replayed with zero upstream connections and zero mismatches. Restore the disposable Git branch after its recorded rename and use that branch for later reads in the fixture. The existing 27-input clipboard replay also passed with all 14 recorded copies restored.
+
+### 2026-12-04 — Compare linked workspace and directory context in one chat
+
+One local run per mode, no model calls. All three live and replay journeys passed 44 inputs. The stock run took 44.1 s, offline replay 50.1 s, RCA 45.4 s and RCA reopen 1.5 s. One five-turn journey verifies the workspace link and directory picker, including cancellation, duplicate selection, separate unlinking and restart. Wait for each folder chip before the next selection and use distinct paths for the Electron profile and second repository.
+
+### 2026-12-04 — Compare Todos delivery and dictation callbacks
+
+One local run per mode, no model calls. The 11-input Todos case took 9.4 s on stock and 10.6 s offline. The dictation batch took 7.7 s on stock and 7.9 s offline for 14 inputs and one recorded shortcut. RCA dictation took 7.4 s plus 1.4 s to reopen both tabs. Keep denial, cancellation and send together so one provider check detects a stray dispatch. Keep the Todos test branch in a disposable local origin so the renderer can refresh it.
+
+### 2026-12-04 — Compare composer snippet availability and personal edits
+
+One local run per mode, zero planner calls. The disabled case passed seven inputs in 1.9 s on stock, 2.0 s offline and 2.0 s on RCA, plus 1.3 s for restart. The 43-input personal journey took 31.0 s on stock, 33.6 s offline and 32.5 s on RCA, plus 1.0 s for restart. Keep one personal flow covering create, edit, both sends and cancel-then-delete. The separate seven-exchange HTTP cassette preserves snippet responses without recording account sign-in traffic.
+
+One local team run per mode, zero planner calls. The 55-input journey took 34.6 s on stock, 46.1 s offline and 36.1 s on RCA, plus 1.3 s for restart. Keep one journey for the read-only, organization and keyboard variants. The team profile uses privacy settings on the synthetic repository to suppress external chat title generation. Offline consumed all 11 snippet exchanges exactly once.
+
+### 2026-12-04 — Compare MCP status and forced refresh
+
+One local stock, offline and RCA journey per status, zero planner calls. The empty, configured and error journeys took 3.6 s, 3.7 s and 3.6 s on stock, 3.2 s, 2.6 s and 4.0 s offline, and 2.4 s, 2.6 s and 2.6 s on RCA. RCA reopen took 1.2–1.3 s per state. Reuse the same browser journey across variants and verify both terminal replies in the cassette. The native companion must exit cleanly before the RCA restart leg reuses its profile.
+
+### 2026-12-04 — Compare composer menus and the Shift–Enter draft
+
+One local stock, offline and RCA journey, zero planner calls. The stock and offline menu checks passed 19 inputs in 12.0 s and 11.6 s. RCA passed 21 inputs in 12.5 s, then reopened the original draft with three inputs in 1.0 s. The browser integration check took 4.91 s and confirmed a trusted Shift–Enter inserts a newline. Reuse the same menu journey across modes and keep draft content checks in the renderer.
+
+### 2026-12-04 — Replay multiline draft persistence across a cold restart
+
+One local stock and offline run, zero planner calls. Both entered a two-line draft in eight inputs, with 9.3 s of stock renderer time and 9.1 s offline. Each cold restart passed two inputs in 1.0 s. The cold stock fixture records targeted reads of the two known sessions, the workspace and the renderer cache. Replay serves those requests from the cassette so startup timing can vary while the draft remains in the same profile.
+
+### 2026-12-04 — Compare Sonnet Plan and Opus Fast in one journey
+
+One local journey per mode, zero planner calls. The 40-input Claude case took 17.4 s on stock and 25.5 s offline. RCA took 19.3 s plus 1.5 s for restart. Keep model capability and both settings transitions together to verify four delivered prompts and both chat identities in one run. Replay restores renderer paths with their resolved macOS spelling to match recorded event writes.
+
+The Codex shortcut case took 9.9 s on stock and 13.8 s offline for 18 inputs plus five trusted key presses each. RCA took 11.6 s plus 1.0 s for restart. Keep effort, Fast and Plan in one two-turn case so the provider can verify the exact settings sequence on a single thread.
+
+### 2026-12-04 — Verify Stop and Resume from the existing queue cassette
+
+One local journey per mode, zero planner calls. The stock run passed 17 inputs in 13.3 s. Replay of the same cassette passed those inputs in 16.9 s with zero upstream connections. RCA took 14.3 s plus 0.9 s to reopen after restart. The fresh stock and replay pair took 13.9 s and 18.2 s. Reuse the failing cassette to verify each ordering fix and keep a fresh serial pair as a check on timing. Queue reads follow their own chat's writes, and cancellation notifications wait for Stop without waiting for unrelated requests.
+
+### 2026-12-04 — Verify queue isolation in two chats
+
+One local journey per mode, zero planner calls. Both seeded stock and offline runs passed 18 inputs in 20.6 s and 22.5 s. RCA passed 20 inputs in 22.7 s plus five inputs in 1.4 s after restart. Use the same seeded workspace on the stock and offline comparison to control name generation. The original workspace-creation capture remains useful as a second reference. A fail-fast negative probe stopped after one mismatch with zero upstream connections. The earlier replay of that input produced 2,136 mismatches while the client reconnected.
+
+### 2026-12-04 — Verify steering in one held turn
+
+One local journey per mode, zero planner calls. Direct steering took 9.2 s on stock, 12.0 s offline and 11.0 s on RCA, plus 1.0 s for restart. Steering an existing queued row took 15.0 s on stock, 16.7 s offline and 16.5 s on RCA, plus 1.0 s for restart. Reuse the stock cassette when changing replay matching. Check the original provider turn ID and the removal of the queued row in the same journey to catch a missing acknowledgment.
+
+The edit case combined collapse and expand, save and delete, and Save and steer. It took 20.7 s on stock, 22.7 s offline and 22.5 s on RCA, plus 1.0 s for restart. Keep these controls in one journey. The offline run reused the stock cassette while testing that an older queue read cannot drop a newly inserted row or restore an old edit.
+
+### 2026-12-04 — Verify reordered automatic delivery
+
+One local journey per mode, zero planner calls. Stock passed 22 inputs in 20.4 s and offline passed the same 22 in 25.0 s. RCA passed 24 inputs in 22.1 s plus three inputs in 1.0 s after restart. Keep the streamed reply, edit cancellation and drag in one journey. Reuse the stock cassette for replay debugging and tie turn completion to the two reorder writes so the renderer can observe the updated queue before it drains.
+
+### 2026-12-04 — Verify queue shortcuts and failed rows
+
+One accepted local journey per mode, zero planner calls. Navigation and discard took 20.9 s stock, 23.4 s offline and 22.5 s on RCA, plus 1.0 s for restart. Save and steer took 18.8 s stock, 19.9 s offline and 21.1 s on RCA, plus 1.0 s for restart. Failed-row recovery took 19.5 s stock, 19.9 s offline and 21.2 s on RCA, plus 1.1 s for restart. Keep Copy, Discard, Retry and Resume in one failed-row run. Use the existing stock cassette to check the shorter replay quiet interval and keep the default interval for other journeys.
+
+### 2026-12-04 — Compare same-chat Retry and transcript handoff
+
+One accepted local journey per mode, zero planner calls. Codex Retry took 10.5 s stock, 10.9 s offline and 11.3 s on RCA, plus 1.0 s to reopen. Sonnet Retry took 9.7 s stock, 11.5 s offline and 11.6 s on RCA, plus 1.1 s to reopen. Codex transcript handoff took 14.7 s stock, 16.5 s offline and 17.5 s on RCA. Stock and RCA reopened in 1.3 s and 1.4 s. Reuse the stock cassette when changing replay checks. Keep error visibility, exact prompt delivery and the reopened chat in the same comparison so a successful click cannot hide a rejected Retry or missing history row.
+
+### 2026-12-04 — Compare Codex plan approval
+
+One accepted local journey per mode, zero planner calls. Stock took 10.8 s, offline replay took 11.1 s and RCA took 10.7 s plus 1.1 s to reopen. All three live journeys used 12 inputs. Hold the implementation behind the recorded approval response so playback keeps the same user decision even when the renderer takes longer to expose the button.
+
+### 2026-12-04 — Compare unsent Codex plan handoff
+
+One accepted local journey per mode, zero planner calls. Stock took 11.1 s, offline replay took 14.2 s, and RCA took 12.0 s plus 1.5 s to reopen. The three main runs each used 16 inputs. Reuse one journey to verify Home attention and plan handoff. Save the original proposal and attachment checks for reopen so the draft remains unsent throughout.
+
+### 2026-12-04 — Compare explicitly sending the handed-off plan
+
+One accepted local journey per mode, zero planner calls. Stock took 16.9 s, offline replay took 19.6 s, and RCA took 18.0 s plus 1.5 s to reopen. The three main runs each used 19 inputs. Use recorded handoff and Send requests to release their dependent events so offline playback preserves the unread plan before the handoff and leaves the destination unsent until the Send click.
+
+### 2026-12-04 — Compare copying a Codex plan and sending feedback
+
+One accepted local journey per mode, zero planner calls. Stock took 16.2 s, offline replay took 20.0 s, and RCA took 18.2 s plus 1.2 s to reopen. The three main runs each used 15 inputs. Verify clipboard contents and same-chat feedback in the same journey, then reopen the revised approval to catch a repeated send or a changed approval identity.
+
+### 2026-12-04 — Qualify transparent proxy authorization on the Mac
+
+One live loopback redirect and cleanup check took 0.21 s with zero planner calls and zero prompts. The helper ignored cached sudo credentials, redirected the connection, restored the original route, and removed its loopback alias. Require the scoped helper in transparent mode so local qualification and macOS CI can use the same permission boundary.
+
+### 2026-12-04 — Compare transparent Codex approvals and questions
+
+One accepted local journey per mode, zero planner calls. Stock and offline took 21.1 s each for 19 inputs. RCA took 23.8 s for 21 inputs plus 1.0 s to reopen. Keep approval, denial and the blocking question in one journey. Match each card and completion to its recorded cause. Use a zero replay quiet interval for this fixture so the renderer's approval writes can settle before it accepts the click.
+
+### 2026-12-04 — Verify the iOS device-network entry point
+
+One isolated CLI flow took 0.19 s and one live Wi-Fi proxy snapshot took 3.18 s on the Mac. Both used zero planner calls. The previous entry point exited before parsing its command because it looked under the wrong source directory. Verify the import from a separate working directory and keep the live snapshot and certificate checks on the disposable simulator.
+
+### 2026-12-04 — Compare same-user parallel goal replay
+
+The direct goal and Goal picker commands finished concurrently in 25.78 s and 26.84 s with zero planner calls, replay mismatches or upstream connections. Concurrent RCA runs including restart took 45.25 s and 38.85 s and kept one provider turn in each original thread. A 20-second timeout removed a third worker while both siblings completed. Reuse verified serial cassettes for the offline comparison and contain each worker's timeout within its own disposable profile.
+
+### 2026-12-04 — Qualify the managed simulator proxy setup command
+
+One setup help invocation took 0.20 s, the helper's scope and restore test took 0.10 s, and the two managed lifecycle flows took 2.94 s. All used zero planner calls. Require one setup for the selected Mac service and keep its HTTP and HTTPS recovery snapshot under root ownership. A non-interactive setup on the development Mac returned the expected authorization error. The live managed smoke check remains pending installation.
+
+### 2026-12-04 — Check the managed proxy service spelling
+
+Four local setup calls through a stubbed iOS adapter took 0.52 s total with zero planner calls. The default, `wifi` and the existing `Wi-Fi` spelling reached the same macOS service. A custom service name passed through unchanged. The two managed recovery flows took 2.88 s, including recording with `wifi` and restoring with `Wi-Fi` after a forced stop.
+
+### 2026-12-04 — Check combined Mimic proxy setup
+
+The setup help returned in 0.18 s with zero planner calls. The iOS setup flow verified one sudo invocation and both installers inside it. The CLI help suite passed in 2.71 s. Make the combined command the default setup path and keep the individual commands for single-helper jobs. Non-interactive setup on the development Mac returned the expected authorization error before installing either helper.
+
+### 2026-12-04 — Select checkout CLI builds with mise
+
+One shell check entered the checkout, resolved both release binaries, ran Mimic setup help and returned to the installed copies outside the checkout in 0.42 s. A bootstrap fixture took 0.12 s and verified that an existing installed `wf` stayed intact, a broken sibling link became a regular file, and missing siblings were copied. Both used zero planner calls. Put the checkout path in mise so child processes use the same build and the user bin directory survives checkout removal.
+
+### 2026-12-04 — Preview and trace Mimic setup grants
+
+The eight iOS flows took 1.86 s and the transparent grant test took 0.12 s, with zero planner calls. The fixtures verified the preview precedes sudo, the exact rule appears after installation, and stdout contains the JSON result. Keep the setup narrative on stderr so CI and other callers can continue reading JSON.
+
+### 2026-12-05 — Extract shared fuzzer checkpoint and coverage logic
+
+One replay of the four Conductor discovery recovery flows took 1.27 s before extraction and 1.23 s after extraction, with zero live model calls in both runs. Keep the existing checkpoint and coverage formats as the shared library moves out of Mimic and the Conductor fixture.
+
+### 2026-12-05 — Exercise the shared fuzzer driver through wf
+
+One local browser probe started a disposable session, opened the Options fixture, observed both screens around the tap, and closed the session in 4.14 s. The Android observation returned 182 elements from the attached emulator. The Appium driver on the disposable Orca simulator opened the workspace picker and expanded Options, with Branch name and Note visible in the resulting hierarchy. All three checks used zero model calls. Keep the driver on the existing harness verbs so the fuzzer can attach to provisioned mobile fixtures and own disposable browser sessions.
+
+### 2026-12-05 — Choose one visible fixture control with a text model
+
+One live MiniMax decision selected Options and the browser driver reached Branch name in 7.20 s, including provisioning and teardown. Keep the model on the visible subset of caller-approved labels and reserve full path exploration for the checkpoint runner. The Android driver also recorded a tap and the resulting DevTools overlay, then closed the overlay and verified the editor was visible again. A separate Android probe opened the editor console, observed its test case controls, and restored the closed console state.
+
+### 2026-12-05 — Record and reuse fuzzer segments
+
+The local Chromium fixture paired once, saved two actions and three normalized observations, then replayed from the workspace checkpoint in a fresh session. The full check took 8.63 s and verified visible HTML and accessibility records with form values omitted from the saved DOM. The Android console fixture recorded and replayed one action with two observations in 5.09 s and restored the closed console. The Appium Orca fixture recorded and replayed two actions with three observations. All three used zero model calls. Keep observations content-addressed so adjacent steps share the same screen record.
+
+### 2026-12-05 — Run checkpoint segments with boundary checks
+
+One live Chromium comparison over two actions took 7.49 s with step-by-step exploration, four full hierarchy reads and two model calls. Straight replay reached the same destination in 1.97 s with a delayed picker, zero full hierarchy reads and zero model calls. A renamed control stopped after the first action and saved a fresh observation. With recovery enabled, one MiniMax decision picked the approved replacement and produced a separate candidate while preserving the original segment. Keep full hierarchy reads for deviations and use stable landmark checks at segment boundaries.
+
+### 2026-12-05 — Validate feature completion with scoped evidence
+
+One local Chromium and Mimic check took 6.72 s across a rejected and a passing run. The same HTTP route before the run and without the expected query key could not satisfy the validator, and a mock receipt for a different fixture run was rejected. The marked action matched its request, response, mock and visible result. On Orca iOS, the picker path matched the local `worktree.prefetchCreateBase` span and replayed by command. Use scoped fixture evidence and keep request bodies and parameters out of validator reports.
+
+### 2026-12-05 — Check the console fixture's Zustand state
+
+One full-route console flow selected Case 3, tapped Add and verified that the new chip was selected. The flow and two fuzzer state checks took 20.55 s. The Zod-validated receipt showed the store moving from `bundled:2` to `custom:0`. The expected transition passed, and the same receipt reported the observed `custom:0` when the test expected the old `bundled:2`. Keep the projection in fixture code and publish only case IDs and the selected case, with no case input contents.
+
+### 2026-12-05 — Run a feature's cases from verified or generated paths
+
+A local Chromium fixture generated and verified two distinct worktree-option paths in 25.56 s, using three text-planner decisions. A fresh run replayed both in 6.54 s with zero model calls. Renaming one control made the next run assist one case and replay the other, while removing the starting checkpoint made both cases report unmet conditions. Keep generated paths as candidates until a fresh replay passes, and retry one transient model timeout before reporting a finding.
+
+### 2026-12-05 — Trace every request, data call and screen into one local database
+
+A traced port costs 2.4 µs per call with batching and 6.1 µs without it on Node (200 000 calls each; a bare call is under 0.01 µs), mostly the random id; Hermes will be slower, still far below one AsyncStorage read. The production web export, driven through `e2e/app-routes.lua` in 12.1 s against the receiver, put 86 spans in the database: `ui.fcp` and `ui.lcp` for 15 screens plus `db.*` and `http.client` calls. The `screen-budgets` lefthook job ran in 102 s of a commit that staged its budget file (most of it the build) and checked 16 screen timings with no violation. The span-store merge and pruning took the committed database from 56 MB to 36 MB (9.6 MB compressed), well under the 90 MB sealed limit. Keep all of it; the log pipeline gets only screen timings, failures and calls over 100 ms because it has an ingest quota.
+
+### 2026-12-05 — Reuse a Mimic CA for one phone
+
+One local named-CA record and offline replay flow took 0.67 s. One existing disposable-CA flow took 0.75 s. Both used zero model calls. The named flow used two separate proxy processes and reused the first process's public certificate for the second HTTPS exchange after its source stopped. It verified owner-only key storage, zero replay mismatches, and zero upstream connections. Keep the named CA opt-in for runs restricted to a selected phone.
+
+## 2026-12-05 · Local Conductor chat startup
+
+- The fresh physical-iPhone fixture spent 156.4 seconds in the Claude SessionStart dispatcher. The bootstrap built release CLI binaries and pnpm reported 42.3 seconds installing 1,476 packages. The assistant replied about three seconds after the API request.
+- Decision: run config sync once through bootstrap. A local Conductor SessionStart reuses the four installed CLI executables when available. Explicit setup and sessions without a complete toolset retain the CLI bootstrap path.
+- Local benchmark (one run per branch, simulated CLI and Cargo): the reuse branch took 5.37 ms and started zero builds. Missing tools, explicit setup and a cloud session each selected the build branch in 5.55–5.99 ms. These measurements cover branch selection, while a cold dependency install still has its own cost. The hook-runtime unit suite passed 113 tests.
+
+## 2026-12-05 · Discover a fixture path by WebSocket command (#108)
+
+- Decision. Use a named command as a feature completion condition. The runner reads the current Mimic trace, pairs invokes with successful replies on the same connection and request ID, and verifies the command again during replay. Successful replay indexes the path under that command.
+- Local benchmark. The fixture unit case took 0.57 seconds wall time. It rejected stale receipts and a reply on another connection, then indexed the two-action path. All 10 fuzzer unit tests passed.
+- Browser integration. One local loopback fixture used two MiniMax decisions to open the file panel and invoke `get_file_metadata`. Verification in a fresh browser session replayed the two actions with zero model calls. The real Mimic recorder captured two HTTP exchanges and two WebSocket connections. The cassette passed file verification.
+
+## 2026-12-05 · Splitting `wf` into per-verb builds (#126)
+
+- Decision: stop after moving the device command table into `device-api`. Do not split the check gates, the cache shim or the remaining verbs into their own crates.
+- Benchmark (one cold build, empty target, load about 15): `cargo build -p pipeline --bin pipeline` took 21.3 s wall and 167 s of CPU over 283 units. The harness and bucket crates were 18 s of that CPU, about 11 %. The full `wf` added 10.5 s. The split would save roughly 6 s of wall time per cold `check` build and needs the `nx`, `ci_tests`, `ci_units` and `nx_ledger` modules untangled first.
+- Where the pre-commit time went: the hook of the `device-api` commit took 30 s (`verify` 30 s, of which the staged gate 22 s of its 60 s budget; `layout` 7.9 s and `service-architecture` 8.4 s in parallel), and about 20 s of it was compiling in a fresh worktree. Hooks run at load 28 to 44 took 87 s and 46 s.
+- The Nx cache was never written from a Mac whose shell runs another node: Homebrew's node 26.12.0 against the 22.22.0 pin gave `tools-unpinned`. Nx runs of `wf` now put the pinned node and pnpm first on `PATH`. The staged gate under a node 26 shell then wrote no refusal.
+- The Azure write returned HTTP 403 because the local user's role assignment allowed writes only under `v1/macos-*/nx/*` while the driver writes `v1/shared/nx/*`. After widening that condition, one staged-gate run on a changed file reported `puts=1 degraded=no` and no 403 (the same run before it: `puts=0 degraded=credential`).
+- One run each; the measurements are single samples on one machine.
+
+## 2026-12-05 · Continuous iPhone capture and fuzzer prompts (#108)
+
+- Keep the phone's proxy endpoint fixed and switch record, replay, and pass-through at the Mac listener. A ten-case TLS flow suite took 1.66 seconds, with zero model calls. The gateway case observed direct TLS before capture, one captured request, direct TLS with capture paused, and one offline replay with zero upstream connections.
+- Reuse one Appium session for prompted jobs and give the fuzzer boundaries and Mimic events a common epoch-millisecond field. The 11 fuzzer unit tests took 0.93 seconds. The iPhone run passed two queued goals in 27.5 seconds, including opening the relay fixture with one model-selected action. The continuous trace contained 29 HTTP responses and zero WebSocket upgrades at that checkpoint.
+- Let a prose-only goal ask the model to stop and cite observed evidence. The 12-test unit suite took 1.07 seconds. The command-goal case accepted a fresh request and successful reply and rejected reuse of that receipt in a later job.
+
+## 2026-12-05 · Unattended phone recording and queue latency (#108)
+
+- Give the recorder an existing private run root. Each launch creates new output paths and publishes the ready receipt atomically. The 11-case TLS flow suite took 1.81 seconds and verified separate traces and sealed cassettes on successive recorder launches.
+- Use a direct, tool-free MiniMax API request for the queue's short next-action decisions. A minimal M3 decision returned in 0.70 seconds through the direct endpoint after the OpenCode planner hit its 30-second per-attempt limit on the phone queue. Keep explicit provider timeouts and validate the selected index before driving the device.
+- Allow an exploration minimum for prose goals while eligible controls remain. The 13-test fuzzer suite took 0.92 seconds. The command-goal case withheld the unmet option before the minimum and still accepted a verified receipt after one action.
+- Send the iOS accessibility tree to the model when a fixture marker is visible. The 14-test fuzzer suite took 0.94 seconds. The scope test withheld the surrounding picker tree, exposed the anchored fixture tree, masked secure fields, offered a newly visible control and retained the path when the action budget ended.
+- Support an app-level iOS tree scope for sheets that replace the fixture marker. The 15-test suite took 0.97 seconds and proved the model could close a sheet while the configured workspace entry remained selected for navigation.
+- Require a fresh successful receipt for named command goals in prose. The 15-test suite took 0.98 seconds and verified that an ordinary screen label could not be offered as proof of the command.
+- Reuse the deduplicated path observation store for queue actions. The 16-test suite took 0.94 seconds and checked that every test tap points to its pre-tap observation, uses its recorded selector and omits secure iOS field data.
+- Send queue spans to the shared performance receiver. Three real iPhone goals passed. Average elapsed time was 3,513 ms for seven accessibility reads, 1,587 ms for four model decisions, 1,858 ms for four taps, 2.1 ms for screen receipts and 0.3 ms for Mimic lookup. On a paired native-versus-selector check of the same Back button, native lookup took 1,606 ms versus 7,778 ms through the general selector, with both reaching the fixture workspace picker. Keep the whole tree and skip extra reads when Appium can revalidate the visible, enabled button by exact name and label.
+- Reuse the iOS harness for literal fixture text entry and sheet dismissal. The 19-test fuzzer suite ran in 0.95 seconds. It checked the fixture anchor, one-shot input, and that dismissing a queued-message sheet uses the backdrop rather than a row action. On the physical iPhone, the supplied test text appeared under Queued after one Send, and backdrop dismissal returned to the chat with the existing queued messages intact.
+
+## 2026-12-11 · Local RCA stack status
+
+- A single `wf rca status` reported all five local process types in 0.70 seconds on macOS with a warm binary (one sample, zero model calls). Keep one inspection command and require a target for shutdown.
+
+## 2026-12-11 · Local T3 traffic monitoring
+
+- Tap the existing T3 transport only when requested. A disposable T3 server handled twelve measured loopback health requests per mode. Median latency was 10.78 ms with monitoring disabled and 12.41 ms with a reader attached. The reader received the HTTP status line and body bytes and exited after the server stopped. Keep the queue bounded so a slow reader cannot delay requests.
+
+## 2026-12-11 · Local RCA traffic monitoring
+
+- Extend the private socket monitor to Orca, Conductor, the mobile gateway, the executor and the RCA service. A disposable gateway answered 30 measured loopback requests per mode after five warmups. Median / p95 latency was 0.325 / 0.483 ms with monitoring disabled and 0.283 / 0.411 ms with the CLI reader attached. The reader received all 105 traffic records with zero gaps, and graceful shutdown removed the socket. Keep monitoring opt-in and bound the queue so that serving does not wait on the reader.
+
+## 2026-12-11 · Fuzzer crawl frontier
+
+- Reuse the frontier search and restore paths from fixture checkpoints. The 20-case Python suite ran in 0.95 seconds. A disposable browser fixture stopped after one action and resumed in a new browser session, finishing with four visited states, three attempted actions, zero pending, zero blocked, and zero model calls. The browser requested the second root branch before replaying the first branch to visit its child.
+
+## 2026-12-11 · Crawl fingerprints and path validation
+
+- Ignore browser tap indicators, generated UUIDs, timestamps, screen coordinates, and raw markup in the crawl fingerprint. Retain the original path observations as evidence. A disposable browser replay reached the deepest checkpoint in two actions. A second fixture build changed the first branch and invalidated its incoming edge and dependent action. The sibling branch reverified against the archived graph.
+- Automatic tap discovery can use fixture-owned test-ID prefixes. A one-branch fixture exercised discovery and omitted the neighboring control outside the declared prefixes.
+- Reuse the visible Back control for browser and iOS and the system Back action for Android. The populated onboarding fixture reached its workspace list and replayed the four-action path without model calls.
+- Prefer a unique stable label when a discovered control carries a volatile ID. A browser fixture changed its UUID on every request and replayed the same one-action path from a reset checkpoint.
+
+## 2026-12-11 · Coding Agent onboarding retry
+
+- Retry a pasted invite in the code sheet. The pilot reached entry in one tap after a malformed code, down from two. The refreshed crawl completed eight actions with zero blocked and zero pending. Both skin suites passed all 38 T3 Mobile flows.
+
+## 2026-12-11 · Broad browser crawl
+
+- Keep browser control discovery opt-in for resettable fixtures. A single accessibility hierarchy read during the crawl took 1.52 s through the lazy launcher and 0.15 s through the same pinned compiled wf binary (n=1 per variant, with 56 controls in both responses). The budgeted browser sweep reused the compiled binary for repeated harness calls.
+
+## 2026-12-11 · Depth-first browser traversal
+
+- The three-edge fixture reached a two-action branch with one reset under DFS. Breadth-first visited the sibling first and required a fourth physical action to restore the branch in its resume test. Keep BFS as the CLI default and let flow runs opt into DFS.

@@ -295,12 +295,10 @@ async fn given_containers_a_host_and_history_when_the_service_samples_stops_and_
     let scheduler = app.start_sampling(intervals(30, 30));
     let current = eventually(&app, "/api/metrics/current", |c| by(c, "container", "web").contains_key("cpu") && by(c, "container", "cache").contains_key("size_rw") && by(c, "host", "host").len() == 5).await;
     let rows_running = rows(&app).await;
-    tokio::time::sleep(Duration::from_millis(150)).await;
-    let rows_later = rows(&app).await;
-    scheduler.stop();
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    let rows_later = waits::wait_until_async("a later sweep stored more rows", Duration::from_secs(5), async || Some(rows(&app).await).filter(|n| *n > rows_running)).await.unwrap_or(rows_running);
+    scheduler.stopped().await;
     let rows_stopped = rows(&app).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::task::yield_now().await;
     let rows_after_stop = rows(&app).await;
     let health = get(&app, "/health").await;
 
@@ -343,11 +341,13 @@ async fn given_containers_a_host_and_history_when_the_service_samples_stops_and_
 
     drop(app);
     let readings = vec![MEMINFO, "MemTotal:       8000 kB\nMemFree:        1000 kB\n"];
-    let restarted = world.app(Doubles { proc: Proc::new(false, readings, None), clock: TestClock::new(NOW + DAY, 0), socket: Some("/nonexistent/docker.sock".into()), ..Default::default() });
+    let beats = Arc::new(Beats::default());
+    let restarted = world.app(Doubles { proc: Proc::new(false, readings, None), clock: TestClock::new(NOW + DAY, 0), socket: Some("/nonexistent/docker.sock".into()), beats: beats.clone(), ..Default::default() });
     let scheduler = restarted.start_sampling(intervals(30, 3_600_000));
     let current = eventually(&restarted, "/api/metrics/current", |c| by(c, "host", "host").get("memory_used") == Some(&(7000.0 * 1024.0))).await;
     let rows_restarted = rows(&restarted).await;
-    tokio::time::sleep(Duration::from_millis(150)).await;
+    let swept = beats.0.load(std::sync::atomic::Ordering::SeqCst);
+    let _ = waits::wait_until_async("three more host sweeps", Duration::from_secs(5), async || (beats.0.load(std::sync::atomic::Ordering::SeqCst) >= swept + 3).then_some(())).await;
     let health = call(&restarted, Method::GET, "/health").await;
     scheduler.stop();
 
@@ -385,7 +385,7 @@ async fn given_a_database_near_its_budget_when_the_prune_runs_then_only_the_olde
     // When the prune job runs
     let scheduler = app.start_sampling(Intervals { containers: Duration::from_secs(3600), host: Duration::from_secs(3600), runner: Duration::from_secs(3600), storage: Duration::from_secs(3600), prune: Duration::from_millis(30) });
     let series = eventually(&app, "/api/metrics/series?window=1h", |s| s["points"].as_array().unwrap().len() <= 8).await;
-    tokio::time::sleep(Duration::from_millis(150)).await;
+    waits::pace_async("later prune passes to find nothing", Duration::from_millis(150)).await;
     let later = get(&app, "/api/metrics/series?window=1h").await;
     scheduler.stop();
 
@@ -404,16 +404,10 @@ async fn given_a_heartbeat_when_the_host_is_swept_then_it_is_pinged_each_sweep_a
 
     // When it sweeps the host every 30 ms and is then stopped
     let scheduler = app.start_sampling(intervals(30, 3_600_000));
-    for _ in 0..100 {
-        if beats.0.load(std::sync::atomic::Ordering::SeqCst) >= 3 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    scheduler.stop();
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    let _ = waits::wait_until_async("three pings", Duration::from_secs(5), async || (beats.0.load(std::sync::atomic::Ordering::SeqCst) >= 3).then_some(())).await;
+    scheduler.stopped().await;
     let at_stop = beats.0.load(std::sync::atomic::Ordering::SeqCst);
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::task::yield_now().await;
 
     // Then it was pinged at least three times, and the pings ended with the sweeps
     assert!(at_stop >= 3, "pings while running: {at_stop}");
@@ -462,9 +456,7 @@ async fn sweep_into(world: &World, publisher: Arc<SinkPublisher>) -> Value {
     let app = world.app(Doubles { proc: Proc::new(true, vec![MEMINFO], Some((1000.0, 400.0))), clock: TestClock::new(NOW, 1_000), publisher, ..Default::default() });
     let scheduler = app.start_sampling(intervals(30, 3_600_000));
     eventually(&app, "/api/metrics/current", |c| by(c, "host", "host").contains_key("disk_used") && by(c, "container", "plain").contains_key("cpu")).await;
-    tokio::time::sleep(Duration::from_millis(150)).await;
-    scheduler.stop();
-    tokio::time::sleep(Duration::from_millis(150)).await;
+    scheduler.stopped().await;
     get(&app, "/api/metrics/current").await
 }
 
@@ -535,13 +527,8 @@ async fn given_a_runner_that_goes_offline_with_jobs_queued_when_it_is_sampled_th
 
     // When the runner is sampled five times (the other sweeps are an hour apart)
     let scheduler = app.start_sampling(Intervals { containers: Duration::from_secs(3600), host: Duration::from_secs(3600), runner: Duration::from_millis(30), storage: Duration::from_secs(3600), prune: Duration::from_secs(3600) });
-    for _ in 0..200 {
-        if sink.batches().len() >= 5 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    scheduler.stop();
+    let _ = waits::wait_until_async("five runner batches", Duration::from_secs(5), async || (sink.batches().len() >= 5).then_some(())).await;
+    scheduler.stopped().await;
 
     // Then each batch says what GitHub said: unreachable as the only figure when it did not answer, idle seconds counted from the first idle look and reset by work
     let batches = sink.batches();

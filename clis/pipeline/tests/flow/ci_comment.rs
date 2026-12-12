@@ -13,7 +13,7 @@ fn log_cache() -> String {
 fn ci_opts() -> RunOpts {
     let empty = std::env::temp_dir().join("ci-comment-no-workflows");
     std::fs::create_dir_all(&empty).ok();
-    RunOpts::default().env("WF_CI_LABEL", "").env("WF_CI_RUNNER_STATS_DIR", "").env("WF_CI_LEDGERS", "").env("GITHUB_WORKSPACE", &empty.display().to_string())
+    RunOpts::default().env("WF_CI_LABEL", "").env("WF_CI_DASHBOARD_URL", "").env("WF_CI_RUNNER_STATS_DIR", "").env("WF_CI_LEDGERS", "").env("GITHUB_WORKSPACE", &empty.display().to_string())
 }
 
 const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -1069,6 +1069,22 @@ fn preflight_fails_on_a_declared_store_that_is_down_and_names_it_without_its_lin
 }
 
 #[test]
+fn preflight_warns_but_does_not_fail_when_one_of_two_declared_stores_is_down() {
+    // Given a declared list whose first store answers nothing and whose second is a directory that works
+    let dir = std::env::temp_dir().join(format!("preflight-two-{}", std::process::id()));
+    let list = format!("par+http://127.0.0.1:9/p/LINK-SECRET/o/,file://{}", dir.display());
+
+    // When the preflight runs
+    let check = build_cache_check(&list);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // Then the check names the store that is down without its link, and is a warning: the run uses the other store
+    let text = check.to_string();
+    assert!(text.contains("1 of 2 stores answered") && text.contains("par+http://127.0.0.1:9") && !text.contains("LINK-SECRET"), "{check}");
+    assert_eq!(check["required"], false, "{check}");
+}
+
+#[test]
 fn preflight_passes_with_no_store_declared_when_every_entry_is_disabled() {
     // Given a store list whose only entry is disabled
     // When the preflight runs
@@ -1159,6 +1175,47 @@ fn the_live_comment_of_a_run_is_edited_in_place_not_recreated() {
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert_eq!((github.sent("PATCH").len(), github.sent("POST").len(), github.sent("DELETE").len()), (1, 0, 0), "{:?}", github.server.requests());
     assert!(posted_body(&github.sent("PATCH")[0]).contains("flow-tests"));
+}
+
+#[test]
+fn given_a_new_pull_request_link_when_ci_reports_then_it_updates_the_link_and_retires_legacy_comments() {
+    let github = Github::start();
+    let comments = json!([
+        bot(9001, "<!-- ci-live:ci-observatory run:0 -->\nOpen the dashboard"),
+        bot(8000, "<!-- ci-live:mobile-core-lint-pre-release-testing run:77 -->\nLegacy report"),
+        { "id": 8001, "body": "Review", "user": { "login": "another-bot[bot]", "type": "Bot" } }
+    ]);
+    github.server.routes(&[
+        ("GET /repos/o/r/pulls?head=o:dev&state=open&per_page=1", MockReply::json(200, json!([{ "number": 7, "head": { "sha": SHA } }]))),
+        (&format!("GET /repos/o/r/actions/runs?head_sha={SHA}&per_page=100"), MockReply::json(200, json!({ "workflow_runs": [
+            { "id": 77, "name": "mobile_core+lint+pre-release-testing", "status": "in_progress" }
+        ] }))),
+        (&format!("GET {PR_COMMENTS}?per_page=100&page=1"), MockReply::json(200, comments)),
+        ("PATCH /repos/o/r/issues/comments/9001", MockReply::json(200, json!({ "id": 9001 }))),
+        ("DELETE /repos/o/r/issues/comments/8000", MockReply::json(204, json!({}))),
+    ]);
+
+    let r = github.ci_wf_with(&["live", "start"], &[("WF_CI_DASHBOARD_URL", "https://nuesslerm.github.io/mobile-learning-app/")]);
+
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert_eq!((github.sent("PATCH").len(), github.sent("POST").len(), github.sent("DELETE").len()), (1, 0, 1));
+    let body = posted_body(&github.sent("PATCH")[0]);
+    assert!(body.starts_with("<!-- ci-live:ci-observatory run:77 -->"));
+    assert!(body.contains("1 active") && body.contains(&format!("#/commit/{SHA}")));
+}
+
+#[test]
+fn given_the_dashboard_comment_when_a_job_of_a_running_run_starts_then_it_spends_no_api_call() {
+    // Given a run whose pull request carries the dashboard comment (its counts change only when a run starts or ends)
+    let github = Github::start();
+
+    // When a job in the middle of the run refreshes the live comment
+    let r = github.ci_wf_with(&["live"], &[("WF_CI_DASHBOARD_URL", "https://nuesslerm.github.io/mobile-learning-app/")]);
+
+    // Then it exits 0, says why it skipped, and GitHub got no request
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("\"posted\":false") && r.stdout.contains("dashboard"), "{}", r.stdout);
+    assert!(github.server.requests().is_empty(), "{:?}", github.server.requests());
 }
 
 #[test]
@@ -1427,12 +1484,12 @@ fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable(
     std::fs::create_dir(&job).unwrap();
     let db = wf_bucket::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
     db.execute_batch(
-        "INSERT INTO CI_METRICS (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
+        "INSERT INTO CI_METRIC (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
            ('77', 1, 'ci.cache.degraded', 'nx', 'credential', 1),
            ('77', 2, 'ci.nx.tasks', 'flow-tests', 'hit', 3),
            ('77', 3, 'ci.nx.tasks', 'flow-tests', 'ran', 1),
            ('76', 4, 'ci.cache.degraded', 'metro', 'unreachable', 1);
-         INSERT INTO CI_CACHE_EVENTS (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
+         INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
          VALUES ('77', 5, 'core-tests', 'core-tests', '4/6', 'pnpm', 'restore', 'none', 'error', 'HTTP 503');",
     ).unwrap();
     drop(db);
@@ -2217,22 +2274,46 @@ fn a_job_that_still_runs_with_a_red_step_is_a_failing_now_row_at_the_top_of_the_
 const LAST_SHA: &str = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
 const DB_KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
+/// The run profile the fixtures store: `jobs` jobs, the critical path through `path`.
+fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, path: &str) -> wf_bucket::ci_db::RunProfile {
+    wf_bucket::ci_db::RunProfile {
+        run: run.into(),
+        workflow: workflow.into(),
+        wall_s: wall,
+        runner_s: wall,
+        peak_jobs: if jobs == 1 { 1 } else { 2 },
+        avg_jobs: 1.0,
+        queue_s_total: queue,
+        queue_s_max: queue,
+        jobs,
+        critical_path_job: path.into(),
+        critical_path_s: wall,
+        parallel_efficiency: if jobs == 1 { 1.0 } else { 0.5 },
+    }
+}
+
+fn stored_job(run: &str, sha: &str, ts: i64, job: &str, secs: i64, conclusion: &str) -> wf_bucket::ci_db::JobRow {
+    wf_bucket::ci_db::JobRow { run: run.into(), sha: sha.into(), ts, kind: "push".into(), job: job.into(), secs, queued: 0, conclusion: Some(conclusion.into()), started: None, group_key: None, step: None, excerpt: None, queued_s: None, runner: None }
+}
+
+fn stored_step(run: &str, job: &str, no: i64, step: &str, secs: i64) -> wf_bucket::ci_db::StepRow {
+    wf_bucket::ci_db::StepRow { run: run.into(), job: job.into(), step_no: no, step: step.into(), started: Some(0), completed: Some(0), duration_s: Some(secs), conclusion: Some("success".into()) }
+}
+
+fn stored_sampler(run: &str, job: &str) -> wf_bucket::ci_db::JobResources {
+    wf_bucket::ci_db::JobResources {
+        run: run.into(), job: job.into(), cores: 4, samples: 20, cpu_avg: 40.0, cpu_p95: 80.0, cpu_max: 95.0, iowait_avg: 3.0, mem_avg_mb: 2000.0, mem_peak_mb: 3000.0, mem_total_mb: 16000.0, load1_max: 2.5, psi_cpu_max: 5.0, psi_mem_max: 6.0,
+        psi_io_max: 7.0, read_mb: 10.0, write_mb: 20.0, duration_s: 100.0, idle_s: 30.0, saturated_s: 10.0, ..Default::default()
+    }
+}
+
 /// A sealed CI database holding the profile and one job of each run `(run, workflow, wall, queue, ts, conclusion)`, made the way the report job makes it: a job-local file merged in.
 fn sealed_history(dir: &std::path::Path, runs: &[(String, &str, f64, f64, i64, &str)]) -> String {
     let local = dir.join("rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE CI_RUN_PROFILE (RUN_ID TEXT NOT NULL PRIMARY KEY, WORKFLOW TEXT, WALL_S REAL, RUNNER_S REAL, PEAK_JOBS INTEGER, AVG_JOBS REAL, QUEUE_S_TOTAL REAL,
-           QUEUE_S_MAX REAL, JOBS INTEGER, CRITICAL_PATH_JOB TEXT, CRITICAL_PATH_S REAL, PARALLEL_EFFICIENCY REAL);
-         CREATE TABLE CI_JOBS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, KIND TEXT NOT NULL, JOB TEXT NOT NULL, SECS INTEGER NOT NULL, QUEUED INTEGER NOT NULL,
-           CONCLUSION TEXT, PRIMARY KEY (RUN_ID, JOB));",
-    )
-    .unwrap();
     for (run, workflow, wall, queue, ts, conclusion) in runs {
-        conn.execute("INSERT INTO CI_RUN_PROFILE VALUES (?1, ?2, ?3, ?3, 2, 1.0, ?4, ?4, 2, 'plan', ?3, 0.5)", rusqlite::params![run, workflow, wall, queue]).unwrap();
-        conn.execute("INSERT INTO CI_JOBS VALUES (?1, 'abc', ?2, 'push', 'plan', 5, 0, ?3)", rusqlite::params![run, ts, conclusion]).unwrap();
+        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, *queue, 2, "plan")).unwrap();
+        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
     }
-    drop(conn);
     let sealed = dir.join("ci.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
@@ -2245,22 +2326,11 @@ type JobRun = (String, &'static str, f64, i64, Vec<(&'static str, i64)>);
 /// A sealed CI database of earlier successful runs `(run, workflow, wall, ts, jobs as (name, seconds))`, each job a successful row; a job of 0 s is stored as skipped.
 fn sealed_jobs(dir: &std::path::Path, runs: &[JobRun]) -> String {
     let local = dir.join("job-rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE CI_RUN_PROFILE (RUN_ID TEXT NOT NULL PRIMARY KEY, WORKFLOW TEXT, WALL_S REAL, RUNNER_S REAL, PEAK_JOBS INTEGER, AVG_JOBS REAL, QUEUE_S_TOTAL REAL,
-           QUEUE_S_MAX REAL, JOBS INTEGER, CRITICAL_PATH_JOB TEXT, CRITICAL_PATH_S REAL, PARALLEL_EFFICIENCY REAL);
-         CREATE TABLE CI_JOBS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, KIND TEXT NOT NULL, JOB TEXT NOT NULL, SECS INTEGER NOT NULL, QUEUED INTEGER NOT NULL,
-           CONCLUSION TEXT, PRIMARY KEY (RUN_ID, JOB));",
-    )
-    .unwrap();
     for (run, workflow, wall, ts, jobs) in runs {
-        conn.execute("INSERT INTO CI_RUN_PROFILE VALUES (?1, ?2, ?3, ?3, 2, 1.0, 0.0, 0.0, 2, 'plan', ?3, 0.5)", rusqlite::params![run, workflow, wall]).unwrap();
-        for (name, secs) in jobs {
-            let conclusion = if *secs == 0 { "skipped" } else { "success" };
-            conn.execute("INSERT INTO CI_JOBS VALUES (?1, 'abc', ?2, 'push', ?3, ?4, 0, ?5)", rusqlite::params![run, ts, name, secs, conclusion]).unwrap();
-        }
+        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, 0.0, 2, "plan")).unwrap();
+        let rows: Vec<_> = jobs.iter().map(|(name, secs)| stored_job(run, "abc", *ts, name, *secs, if *secs == 0 { "skipped" } else { "success" })).collect();
+        wf_bucket::ci_db::record_jobs_at(&local, &rows).unwrap();
     }
-    drop(conn);
     let sealed = dir.join("jobs.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
@@ -2305,15 +2375,14 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
         }
     });
     let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
-    wf_bucket::frame_history::import(&work.connect().unwrap(), &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("redroid")).unwrap();
+    wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let sealed = dir.path().join("history.sealed");
     std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
-    let path = dir.path().join("ci-db-redroid-performance/rows.sqlite");
-    let conn = wf_bucket::ci_db::open_ledger(&path).unwrap();
-    wf_bucket::frame_history::import(&conn, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("redroid")).unwrap();
+    let path = dir.path().join("ci-db-android-performance/rows.sqlite");
+    wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let github = Github::start();
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({"id":77,"name":"mobile_build+publish"}))));
-    let jobs = json!([job(501, "mobile_build / redroid-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
+    let jobs = json!([job(501, "mobile_build / android-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
     github.serve(&jobs, json!([]), created(), updated());
     let result = github.comment_wf_with(&["--dry-run"], &[
         ("WF_CI_LABEL", "mobile_build+publish"), ("WF_CI_LEDGERS", dir.path().to_str().unwrap()),
@@ -2321,9 +2390,9 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
     ]);
     let output = last_json(&result);
     let body = output["body"].as_str().unwrap();
-    assert!(body.contains("| Android frame time p95 | ci · redroid · this run | 25.00 ms | -3.00 ms | 1 |"), "{body}");
+    assert!(body.contains("| Android frame time p95 | ci · sdk-emulator-480x1040-60hz · this run | 25.00 ms | -3.00 ms | 1 |"), "{body}");
     assert!(body.contains("line [28.000, 25.000]") && body.contains("line [0.000, -0.500]"), "{body}");
-    assert!(!body.contains("No redroid measurements"), "{body}");
+    assert!(!body.contains("No Android measurements"), "{body}");
 }
 
 #[test]
@@ -2556,59 +2625,35 @@ fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_commen
 /// A sealed database of five successful earlier runs of backend_core (wall 400 s, no wait; setup 10 s, install 10 s and tests 80 s per job, so 20% overhead; shard
 /// core-tests-1 replayed 2 of 4 tasks, and 4 of 4 in the first three, so the median is the whole job), made the way the report job makes it.
 fn sealed_actions(dir: &std::path::Path) -> String {
-    sealed_actions_with(dir, &|_| {})
+    sealed_actions_with(dir, &|_, _| {})
 }
 
 /// `sealed_actions` with `more` run on the job-local database before it is merged (extra rows for the previous run, 14).
-fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&rusqlite::Connection)) -> String {
+fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &wf_bucket::ci_db::Connection)) -> String {
     let local = dir.join("actions-rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE CI_RUN_PROFILE (RUN_ID TEXT NOT NULL PRIMARY KEY, WORKFLOW TEXT, WALL_S REAL, RUNNER_S REAL, PEAK_JOBS INTEGER, AVG_JOBS REAL, QUEUE_S_TOTAL REAL,
-           QUEUE_S_MAX REAL, JOBS INTEGER, CRITICAL_PATH_JOB TEXT, CRITICAL_PATH_S REAL, PARALLEL_EFFICIENCY REAL);
-         CREATE TABLE CI_JOBS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, KIND TEXT NOT NULL, JOB TEXT NOT NULL, SECS INTEGER NOT NULL, QUEUED INTEGER NOT NULL,
-           CONCLUSION TEXT, PRIMARY KEY (RUN_ID, JOB));
-         CREATE TABLE CI_STEPS (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, STEP_NO INTEGER NOT NULL, STEP TEXT, STARTED INTEGER, COMPLETED INTEGER, DURATION_S INTEGER, CONCLUSION TEXT,
-           PRIMARY KEY (RUN_ID, JOB, STEP_NO));
-         CREATE TABLE NX_TASKS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, JOB TEXT NOT NULL, TASK TEXT NOT NULL, HASH TEXT NOT NULL, OUTCOME TEXT NOT NULL, MS INTEGER NOT NULL,
-           PASSED INTEGER NOT NULL, STARTED_MS INTEGER, ENDED_MS INTEGER, CPU_S REAL, PRIMARY KEY (RUN_ID, TASK, HASH));
-         CREATE TABLE CI_JOB_RESOURCES (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, WORKFLOW TEXT, RUNNER TEXT, CORES INTEGER, SAMPLES INTEGER, CPU_AVG REAL, CPU_P95 REAL,
-           CPU_MAX REAL, IOWAIT_AVG REAL, MEM_AVG_MB REAL, MEM_PEAK_MB REAL, MEM_TOTAL_MB REAL, SWAP_PEAK_MB REAL, LOAD1_MAX REAL, PSI_CPU_MAX REAL, PSI_MEM_MAX REAL, PSI_IO_MAX REAL,
-           READ_MB REAL, WRITE_MB REAL, DURATION_S REAL, IDLE_S REAL, SATURATED_S REAL, PRIMARY KEY (RUN_ID, JOB));
-         CREATE TABLE CI_STEP_RESOURCES (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, STEP_NO INTEGER NOT NULL, STEP TEXT, DURATION_S REAL, IDLE_S REAL, SATURATED_S REAL,
-           IOWAIT_AVG REAL, PRIMARY KEY (RUN_ID, JOB, STEP_NO));
-         CREATE TABLE CI_CACHE_EVENTS (RUN_ID TEXT NOT NULL, TS INTEGER NOT NULL, ATTEMPT TEXT, WORKFLOW TEXT, JOB TEXT NOT NULL, STAGE TEXT NOT NULL, SHARD TEXT NOT NULL,
-           LAYER TEXT NOT NULL, PHASE TEXT NOT NULL, KEY_REQUESTED TEXT, KEY_MATCHED TEXT, MATCH_KIND TEXT NOT NULL, SIZE_BYTES INTEGER, DURATION_MS INTEGER, OUTCOME TEXT NOT NULL,
-           REASON TEXT, ENTRIES INTEGER, DB_ROWS INTEGER, WAL_BYTES INTEGER, PRIMARY KEY (RUN_ID, JOB, STAGE, SHARD, LAYER, PHASE, TS));",
-    )
-    .unwrap();
+    let conn = wf_bucket::ci_db::Connection::open(&local).unwrap();
+    wf_bucket::ci_db::ensure_store(&local).unwrap();
     for i in 0..5 {
         let run = format!("{}", 10 + i);
-        conn.execute("INSERT INTO CI_RUN_PROFILE VALUES (?1, 'backend_core+publish', 400.0, 400.0, 1, 1.0, 0.0, 0.0, 1, 'core-tests', 400.0, 1.0)", [&run]).unwrap();
-        conn.execute("INSERT INTO CI_JOBS VALUES (?1, ?2, ?3, 'push', 'plan', 5, 0, 'success')", rusqlite::params![run, LAST_SHA, BASE - 7300 + i]).unwrap();
-        for (no, step, secs) in [(1, "Set up job", 10), (2, "Run ./.github/actions/install-test-deps", 10), (3, "Flow tests", 80)] {
-            conn.execute("INSERT INTO CI_STEPS VALUES (?1, 'core-tests (1/3)', ?2, ?3, 0, 0, ?4, 'success')", rusqlite::params![run, no, step, secs]).unwrap();
-        }
+        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(&run, "backend_core+publish", 400.0, 0.0, 1, "core-tests")).unwrap();
+        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(&run, LAST_SHA, BASE - 7300 + i, "plan", 5, "success")]).unwrap();
+        let steps = [(1, "Set up job", 10, 1.0), (2, "Run ./.github/actions/install-test-deps", 10, 6.0), (3, "Flow tests", 80, 40.0)];
+        wf_bucket::ci_db::record_steps_at(&local, &steps.map(|(no, step, secs, _)| stored_step(&run, "core-tests (1/3)", no, step, secs))).unwrap();
+        let sampler = wf_bucket::ci_db::JobResources { workflow: "backend_core+publish".into(), runner: "GitHub Actions 3".into(), ..stored_sampler(&run, "core-tests-1") };
+        wf_bucket::ci_db::record_job_resources_at(&local, &[sampler]).unwrap();
+        let step_resources = steps.map(|(no, step, secs, idle)| wf_bucket::ci_db::StepResources { run: run.clone(), job: "core-tests (1/3)".into(), step_no: no, step: step.into(), duration_s: secs as f64, idle_s: idle, saturated_s: 0.0, iowait_avg: 2.0 });
+        wf_bucket::ci_db::record_step_resources_at(&local, &step_resources).unwrap();
         conn.execute(
-            "INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, WORKFLOW, RUNNER, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, IOWAIT_AVG, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, SWAP_PEAK_MB, LOAD1_MAX, PSI_CPU_MAX, PSI_MEM_MAX, PSI_IO_MAX, READ_MB, WRITE_MB, DURATION_S, IDLE_S, SATURATED_S) \
-             VALUES (?1, 'core-tests-1', 'backend_core+publish', 'GitHub Actions 3', 4, 20, 40.0, 80.0, 95.0, 3.0, 2000.0, 3000.0, 16000.0, 0.0, 2.5, 5.0, 6.0, 7.0, 10.0, 20.0, 100.0, 30.0, 10.0)",
-            [&run],
-        )
-        .unwrap();
-        for (no, step, secs, idle) in [(1, "Set up job", 10.0, 1.0), (2, "Run ./.github/actions/install-test-deps", 10.0, 6.0), (3, "Flow tests", 80.0, 40.0)] {
-            conn.execute("INSERT INTO CI_STEP_RESOURCES VALUES (?1, 'core-tests (1/3)', ?2, ?3, ?4, ?5, 0.0, 2.0)", rusqlite::params![run, no, step, secs, idle]).unwrap();
-        }
-        conn.execute(
-            "INSERT INTO CI_CACHE_EVENTS VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
-            rusqlite::params![run, BASE - 7300 + i, if i == 4 { "error" } else { "ok" }],
+            "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
+            &[json!(run), json!(BASE - 7300 + i), json!(if i == 4 { "error" } else { "ok" })],
         )
         .unwrap();
         for task in 0..4 {
             let outcome = if i < 3 || task < 2 { "hit" } else { "ran" };
-            conn.execute("INSERT INTO NX_TASKS VALUES (?1, 'abc', 1, 'core-tests-1', ?2, ?2, ?3, 10, 1, 0, 0, 0.0)", rusqlite::params![run, format!("t{task}"), outcome]).unwrap();
+            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES (?1, 'abc', 1, 'core-tests-1', ?2, ?2, ?3, 10, 1, 0, 0, 0.0)", &[json!(run), json!(format!("t{task}")), json!(outcome)]).unwrap();
         }
     }
-    more(&conn);
+    more(&local, &conn);
     drop(conn);
     let sealed = dir.join("actions.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
@@ -2645,14 +2690,9 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
         })
         .collect();
     std::fs::write(stats.join("stats-core-tests-1.jsonl"), samples.join("\n")).unwrap();
-    let conn = rusqlite::Connection::open(ledgers.join("rows.sqlite")).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE NX_TASKS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, JOB TEXT NOT NULL, TASK TEXT NOT NULL, HASH TEXT NOT NULL, OUTCOME TEXT NOT NULL, MS INTEGER NOT NULL,
-           PASSED INTEGER NOT NULL, STARTED_MS INTEGER, ENDED_MS INTEGER, CPU_S REAL, PRIMARY KEY (RUN_ID, TASK, HASH));",
-    )
-    .unwrap();
+    let conn = wf_bucket::ci_db::open_ledger(&ledgers.join("rows.sqlite")).unwrap();
     for (task, outcome) in [("t0", "hit"), ("t1", "hit"), ("t2", "hit"), ("t3", "ran")] {
-        conn.execute("INSERT INTO NX_TASKS VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", rusqlite::params![task, outcome]).unwrap();
+        conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", &[json!(task), json!(outcome)]).unwrap();
     }
     dir
 }
@@ -3048,15 +3088,15 @@ fn a_previous_run_with_rows_for_some_sections_only_says_none_recorded_in_the_oth
 #[test]
 fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_before_this_runs_do() {
     // Given a previous run with long halves (200 jobs of steps, 80 runners, tasks, failed restores), and runs of many jobs of their own
-    let more = |conn: &rusqlite::Connection| {
-        for i in 0..200 {
-            conn.execute("INSERT INTO CI_STEPS VALUES ('14', ?1, 1, 'Flow tests', 0, 0, 90, 'success')", [format!("core-tests ({i}/200)")]).unwrap();
-        }
+    let more = |path: &std::path::Path, conn: &wf_bucket::ci_db::Connection| {
+        let steps: Vec<_> = (0..200).map(|i| stored_step("14", &format!("core-tests ({i}/200)"), 1, "Flow tests", 90)).collect();
+        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
+        let samplers: Vec<_> = (0..80).map(|i| stored_sampler("14", &format!("shard-{i}"))).collect();
+        wf_bucket::ci_db::record_job_resources_at(path, &samplers).unwrap();
         for i in 0..80 {
             let job = format!("shard-{i}");
-            conn.execute("INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, IOWAIT_AVG, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, SWAP_PEAK_MB, LOAD1_MAX, PSI_CPU_MAX, PSI_MEM_MAX, PSI_IO_MAX, READ_MB, WRITE_MB, DURATION_S, IDLE_S, SATURATED_S) VALUES ('14', ?1, 4, 20, 40.0, 80.0, 95.0, 3.0, 2000.0, 3000.0, 16000.0, 0.0, 2.5, 5.0, 6.0, 7.0, 10.0, 20.0, 100.0, 30.0, 10.0)", [&job]).unwrap();
-            conn.execute("INSERT INTO CI_CACHE_EVENTS VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", rusqlite::params![BASE - 7000 + i, job, format!("{i}of80")]).unwrap();
-            conn.execute("INSERT INTO NX_TASKS VALUES ('14', 'abc', 1, ?1, ?2, ?2, 'ran', 10, 1, 0, 0, 0.0)", rusqlite::params![job, format!("x{i}")]).unwrap();
+            conn.execute("INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", &[json!(BASE - 7000 + i), json!(job), json!(format!("{i}of80"))]).unwrap();
+            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('14', 'abc', 1, ?1, ?2, ?2, 'ran', 10, 1, 0, 0, 0.0)", &[json!(job), json!(format!("x{i}"))]).unwrap();
         }
     };
     let many = |n: usize| {
@@ -3099,10 +3139,9 @@ fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_bef
 #[test]
 fn a_long_last_run_slowest_steps_half_is_cut_with_its_details_block_closed_so_this_run_stays_outside_it() {
     // Given a previous run with 80 jobs of slow steps, so its collapsed Slowest steps table is over the half's cap
-    let more = |conn: &rusqlite::Connection| {
-        for i in 0..80 {
-            conn.execute("INSERT INTO CI_STEPS VALUES ('14', ?1, 1, 'Flow tests', 0, 0, 90, 'success')", [format!("core-tests ({i}/80)")]).unwrap();
-        }
+    let more = |path: &std::path::Path, _: &wf_bucket::ci_db::Connection| {
+        let steps: Vec<_> = (0..80).map(|i| stored_step("14", &format!("core-tests ({i}/80)"), 1, "Flow tests", 90)).collect();
+        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
     };
     let (db, github) = (tempfile::tempdir().unwrap(), Github::start());
     let sealed = sealed_actions_with(db.path(), &more);

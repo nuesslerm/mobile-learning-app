@@ -11,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 struct Entry {
     info: PreviewInfo,
@@ -110,23 +110,23 @@ impl PreviewTable {
         let mut child = command.spawn().map_err(io)?;
         let pumps = [pump(child.stdout.take().expect("piped"), tail.clone()), pump(child.stderr.take().expect("piped"), tail.clone())];
         let pid = child.id();
-        let deadline = Instant::now() + Duration::from_millis(args.ready_timeout_ms);
-        loop {
-            if let Ok(Some(status)) = child.try_wait() {
+        let ready = waits::wait_until("the server listens or exits", Duration::from_millis(args.ready_timeout_ms), || match child.try_wait() {
+            Ok(Some(status)) => Some(Err(status)),
+            _ => listening(args.port).then_some(Ok(())),
+        });
+        match ready {
+            Ok(Ok(())) => {}
+            Ok(Err(status)) => {
                 kill_group(pid);
                 // The group is dead, so the pipes end and the tail holds everything it printed.
                 pumps.into_iter().for_each(|p| drop(p.join()));
                 return Err(ExecError::new(Code::Io, format!("the server exited ({}) before it listened on port {}: {}", status.code().map_or_else(|| format!("signal {}", status.signal().unwrap_or(0)), |c| format!("code {c}")), args.port, text(&tail).trim())));
             }
-            if listening(args.port) {
-                break;
-            }
-            if Instant::now() >= deadline {
+            Err(_) => {
                 kill_group(pid);
                 let _ = child.wait();
                 return Err(ExecError::new(Code::Io, format!("the server was not listening on port {} after {} ms: {}", args.port, args.ready_timeout_ms, text(&tail).trim())));
             }
-            std::thread::sleep(Duration::from_millis(25));
         }
         let name = args.name.clone().unwrap_or_else(|| id.clone());
         let info = PreviewInfo { id, name, command: args.command.clone(), cwd: shown.to_string(), port: args.port, url: url_of(args.port), pid, state: State::Running, exit_code: None, started_ms: now_ms(), exited_ms: None, tail: String::new() };

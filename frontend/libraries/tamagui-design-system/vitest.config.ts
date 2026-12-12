@@ -8,6 +8,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   root: '../../..',
   test: {
+    testTimeout: 0, hookTimeout: 0,
     include: ['frontend/libraries/tamagui-design-system/**/*.test.{ts,tsx}'],
     environment: 'node',
   },

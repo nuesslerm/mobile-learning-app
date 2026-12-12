@@ -80,5 +80,5 @@ describe('the fake editor against real CodeMirror state and history', () => {
     expect(stats.refused).toBeGreaterThan(200);
     expect(stats.undone).toBeGreaterThan(500);
     expect(stats.redone).toBeGreaterThan(50);
-  }, 120_000);
+  });
 });

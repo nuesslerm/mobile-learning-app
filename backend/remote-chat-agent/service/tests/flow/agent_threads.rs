@@ -69,7 +69,7 @@ async fn chain_in(env: &Env, options: Options, exec_env: &[(String, String)]) ->
     let port = svc.listen().await;
     let host_home = env.home.join("host");
     std::fs::create_dir_all(&host_home).expect("the host's home is made");
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_with_env(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path(), Some(&host_home), exec_env));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_with_env(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path(), Some(&host_home), exec_env));
     let token = svc.mint("flow mapper").await;
     Chain { _svc: svc, port, cli, repo, exec: Some(exec), host_home, token }
 }
@@ -191,15 +191,8 @@ async fn given_a_thread_with_more_events_than_a_socket_queue_holds_when_a_new_so
     let mut first = chain.agent().await;
     create(&mut first, "t1").await;
     start_turn(&mut first, "t1").await;
-    let mut status = json!(null);
-    for _ in 0..600 {
-        status = first.ask("thread.get", json!({"thread": "t1"})).await["result"]["thread"]["status"].clone();
-        if status == json!("idle") {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    assert_eq!(status, json!("idle"));
+    let idle = waits::wait_until_async("the thread is idle", Duration::from_secs(60), async || Some(first.ask("thread.get", json!({"thread": "t1"})).await["result"]["thread"]["status"].clone()).filter(|status| *status == json!("idle"))).await;
+    assert_eq!(idle.map_err(|m| m.to_string()), Ok(json!("idle")));
     // When a new socket subscribes from the start, and asks something else before it reads any event
     let mut late = chain.agent().await;
     let followed = late.ask("thread.subscribe", json!({"thread": "t1", "after_seq": 0})).await;
@@ -252,12 +245,7 @@ async fn given_a_running_turn_when_a_second_starts_and_the_first_is_interrupted_
     assert_eq!(agent.ask("turn.interrupt", json!({"thread": "t1"})).await["error"]["code"], json!("NO_TURN"));
     let again = start_turn(&mut agent, "t1").await;
     assert!(again["result"]["turn"].is_string() && again["result"]["turn"] != json!(turn), "{again}");
-    for _ in 0..200 {
-        if chain.cli.claude_prompts("claude").len() == 2 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
+    let _ = waits::poll_until_async("the second prompt reached the CLI", Duration::from_secs(5), || (chain.cli.claude_prompts("claude").len() == 2).then_some(())).await;
     // (both turns ran on the one process of the thread)
     assert_eq!((chain.cli.claude_prompts("claude").len(), chain.cli.invocations("claude").len()), (2, 1));
     agent.ask("turn.interrupt", json!({"thread": "t1"})).await;
@@ -406,7 +394,7 @@ async fn restarted(old: Chain, env: &Env, options: Options) -> Chain {
     drop(_svc);
     let svc = service_spawning(env, Options { at_workspace: true, ..options });
     let port = svc.listen().await;
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
     Chain { _svc: svc, port, cli, repo, exec: Some(exec), host_home, token }
 }
 
@@ -463,14 +451,12 @@ async fn history_kinds(agent: &mut Agent, thread: &str) -> Vec<(String, Value)> 
 
 /// The history of the thread once it holds `count` finished turns (a subscription replays the finishes of before).
 async fn history_with_finishes(agent: &mut Agent, thread: &str, count: usize) -> Vec<(String, Value)> {
-    for _ in 0..300 {
+    let held = waits::wait_until_async("the thread holds its finished turns", Duration::from_secs(15), async || {
         let kinds = history_kinds(agent, thread).await;
-        if kinds.iter().filter(|(kind, _)| kind == "turn.finished").count() >= count {
-            return kinds;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("the thread never held {count} finished turns");
+        (kinds.iter().filter(|(kind, _)| kind == "turn.finished").count() >= count).then_some(kinds)
+    })
+    .await;
+    held.unwrap_or_else(|m| panic!("{m}: the thread never held {count} finished turns"))
 }
 
 /// A chain whose first service (on a runtime of its own, shut down by the caller to crash it) holds a running opencode turn that announced `ses_queue_1`
@@ -596,8 +582,8 @@ async fn restarted_with_a_late_executor(old: Chain, env: &Env, options: Options,
     drop(_svc);
     let svc = service_spawning(env, Options { at_workspace: true, ..options });
     let port = svc.listen().await;
-    tokio::time::sleep(delay).await;
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
+    waits::pace_async("the executor comes back only after its delay", delay).await;
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &cli.path()));
     Chain { _svc: svc, port, cli, repo, exec: Some(exec), host_home, token }
 }
 
@@ -643,7 +629,7 @@ async fn given_an_executor_that_dies_during_a_tool_call_when_it_is_served_again_
     drop(chain.exec.take());
     let end = agent.events_through("turn.finished").await;
     let port = chain.port;
-    chain.exec = Some(tokio::task::block_in_place(|| RcaExec::serve_on(&format!("http://127.0.0.1:{port}"), "w1", &chain.repo, SECRET, &[], &chain.cli.path())));
+    chain.exec = Some(tokio::task::block_in_place(|| RcaExec::serve_on(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &chain.repo, SECRET, &[], &chain.cli.path())));
     // Then the turn ended failed with the executor gone
     let error = end.iter().find(|e| e.kind == "error").unwrap_or_else(|| panic!("no error event in {:?}", kinds(&end)));
     assert_eq!(error.data["code"], json!("EXECUTOR_GONE"));

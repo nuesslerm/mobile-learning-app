@@ -1,0 +1,27 @@
+[package]
+name = "waits"
+version = "0.3.0"
+edition = "2021"
+publish = false
+description = "Waiting for an event with a named deadline, never for a guessed duration (issue 128)"
+# What a published crate holds: fixtures, cassettes and tests stay out unless named here (`wf lib release` refuses a manifest without it).
+include = ["src/**", "Cargo.toml"]
+
+# Its own workspace and lockfile: every consumer outside clis takes it from the mla registry, like telemetry.
+[workspace]
+
+[features]
+# `wait_until_async` and `retry_async`, for tokio services.
+tokio = ["dep:tokio"]
+
+[dependencies]
+tokio = { version = "1", default-features = false, features = ["time"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["time", "rt", "macros"] }
+waits = { path = ".", features = ["tokio"] }
+serde_json = "1"
+
+[package.metadata.arch]
+type = "rust-lib"
+noConsumerDeps = true

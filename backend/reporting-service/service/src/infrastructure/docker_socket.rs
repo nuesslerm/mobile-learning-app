@@ -1,3 +1,4 @@
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use reporting_core::application::{DockerEngine, PortError};
@@ -26,7 +27,7 @@ impl DockerSocket {
     }
 
     async fn get_text(&self, path: &str) -> Result<String, PortError> {
-        let response = self.client.get(format!("http://docker{path}")).send().await.map_err(PortError::new)?;
+        let response = self.client.get(format!("http://docker{path}")).traced().await.map_err(PortError::new)?;
         let status = response.status();
         let body = response.text().await.map_err(PortError::new)?;
         if !status.is_success() {
@@ -36,7 +37,7 @@ impl DockerSocket {
     }
 
     async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, PortError> {
-        let response = self.client.get(format!("http://docker{path}")).send().await.map_err(PortError::new)?;
+        let response = self.client.get(format!("http://docker{path}")).traced().await.map_err(PortError::new)?;
         let status = response.status();
         let body = response.text().await.map_err(PortError::new)?;
         if !status.is_success() {

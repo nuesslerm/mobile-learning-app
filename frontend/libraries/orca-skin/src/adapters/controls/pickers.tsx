@@ -1,4 +1,4 @@
-import type { ChipProps, Choice, SegmentedControlProps, TabsProps, ToggleGroupProps } from '@lib/skin';
+import { useSkinTheme, type ChipProps, type Choice, type RangePillsProps, type SegmentedControlProps, type TabsProps, type ToggleGroupProps } from '@lib/skin';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { homeRadii } from '../appearance';
@@ -21,6 +21,9 @@ type TrackProps = {
   itemTestID?: string;
   /** Items share the track's width; otherwise each is as wide as its label. */
   stretch?: boolean;
+  /** The chosen item's own look beyond its surface, e.g. a raised shadow. */
+  chosenStyle?: ViewStyle;
+  itemRadius?: number;
 };
 
 /** Orca's one way to offer a few values side by side: a rounded track, the chosen item on a surface of its own. */
@@ -40,7 +43,7 @@ function Track(props: TrackProps) {
               if (!selected) props.onPick(choice.value);
             }}
             testID={props.itemTestID ?? props.testID ? `${props.itemTestID ?? props.testID}-${choice.value}` : undefined}
-            style={[styles.item, { minHeight: props.itemHeight }, props.stretch && styles.stretch, selected && { backgroundColor: props.chosen.backgroundColor }]}
+            style={[styles.item, { minHeight: props.itemHeight }, props.itemRadius === undefined ? null : { borderRadius: props.itemRadius }, props.stretch && styles.stretch, selected && { backgroundColor: props.chosen.backgroundColor }, selected && props.chosenStyle]}
           >
             <Text numberOfLines={1} style={[styles.label, { color: selected ? props.chosen.color : colors.textSecondary }]}>
               {choice.label}
@@ -54,8 +57,31 @@ function Track(props: TrackProps) {
   return props.stretch ? track : <View style={styles.hug}>{track}</View>;
 }
 
+/** The iOS look at 28 pt: a grey track, a raised white thumb (a lighter grey in dark), never the accent. */
+function CompactSegmented(props: SegmentedControlProps) {
+  const { scheme } = useSkinTheme();
+  const dark = scheme === 'dark';
+  const colors = useChatPalette();
+  return (
+    <Track
+      choices={props.options}
+      value={props.value}
+      onPick={props.onChange}
+      role="tab"
+      testID={props.testID}
+      chosen={{ backgroundColor: dark ? '#636366' : '#FFFFFF', color: colors.textPrimary }}
+      chosenStyle={dark ? undefined : styles.raised}
+      track={{ padding: 2, gap: 0, borderRadius: 9, backgroundColor: dark ? 'rgba(118,118,128,0.24)' : 'rgba(118,118,128,0.12)', ...props.trackStyle }}
+      itemHeight={24}
+      itemRadius={7}
+      stretch
+    />
+  );
+}
+
 export function SegmentedControl(props: SegmentedControlProps) {
   const colors = useChatPalette();
+  if (props.size === 'compact') return <CompactSegmented {...props} />;
   const thumb = props.variant === 'thumb';
   const compact = props.density === 'compact';
   return (
@@ -89,8 +115,38 @@ export function ToggleGroup(props: ToggleGroupProps) {
   );
 }
 
+/** Top-level sections: equal-width labels on a hairline, the open one over a bar as wide as its tab. */
+function UnderlineTabs(props: TabsProps) {
+  const colors = useChatPalette();
+  const prefix = props.itemTestID ?? props.testID;
+  return (
+    <View accessibilityRole="tablist" testID={props.testID} style={[styles.underlineBar, { borderColor: colors.borderSubtle }]}>
+      {props.tabs.map((tab) => {
+        const selected = tab.value === props.value;
+        return (
+          <Pressable
+            key={tab.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            aria-selected={selected}
+            onPress={() => {
+              if (!selected) props.onValueChange(tab.value);
+            }}
+            testID={prefix ? `${prefix}-${tab.value}` : undefined}
+            style={({ pressed }) => [styles.underlineItem, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[styles.underlineLabel, { color: selected ? colors.textPrimary : colors.textSecondary }]}>{tab.label}</Text>
+            <View style={[styles.underline, { backgroundColor: selected ? colors.textPrimary : 'transparent' }]} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Tabs(props: TabsProps) {
   const colors = useChatPalette();
+  if (props.variant === 'underline') return <UnderlineTabs {...props} />;
   return (
     <Track
       choices={props.tabs}
@@ -103,6 +159,32 @@ export function Tabs(props: TabsProps) {
       track={{ backgroundColor: colors.bgRaised, borderRadius: homeRadii.control }}
       itemHeight={32}
     />
+  );
+}
+
+export function RangePills(props: RangePillsProps) {
+  const colors = useChatPalette();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={props.accessibilityLabel} testID={props.testID} style={styles.pills}>
+      {props.options.map((option) => {
+        const selected = option.value === props.value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            aria-checked={selected}
+            onPress={() => {
+              if (!selected) props.onChange(option.value);
+            }}
+            testID={props.testID ? `${props.testID}-${option.value}` : undefined}
+            style={({ pressed }) => [styles.pill, { backgroundColor: selected ? colors.fillStrong : 'transparent', opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[styles.pillLabel, { color: selected ? colors.textPrimary : colors.textSecondary, fontWeight: selected ? '700' : '500' }]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -130,9 +212,17 @@ export function Chip(props: ChipProps) {
 const styles = StyleSheet.create({
   track: { flexDirection: 'row', padding: 3, gap: 2 },
   item: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: 9 },
-  stretch: { flex: 1 },
+  stretch: { flexGrow: 1 },
   hug: { flexDirection: 'row' },
   label: { fontSize: 13, fontWeight: '600' },
   chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: homeRadii.pill, borderWidth: StyleSheet.hairlineWidth },
   smallChip: { paddingHorizontal: 10, paddingVertical: 4 },
+  raised: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  underlineBar: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
+  underlineItem: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'flex-end' },
+  underlineLabel: { fontSize: 15, fontWeight: '600', marginBottom: 10 },
+  underline: { alignSelf: 'stretch', height: 2, borderRadius: 1, marginBottom: -1 },
+  pills: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pill: { height: 28, paddingHorizontal: 12, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  pillLabel: { fontSize: 13 },
 });

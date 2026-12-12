@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Samples this runner every 5 s into a JSONL file (usage: sampler.sh <file>). Always: {t, cpu (percent busy over all cores), memUsedMb, memTotalMb, load1}.
 # Also: iowaitPct, swapUsedMb, procsRunning, readBytes/writeBytes (block I/O since the last sample), psiCpu/psiMem/psiIo (kernel pressure avg10, null when
-# the kernel has none); the first sample alone carries cores and runner (RUNNER_NAME, the join key to CI_JOBS.RUNNER).
+# the kernel has none); the first sample alone carries cores and runner (RUNNER_NAME, the join key to CI_JOB.RUNNER).
 out="$1"
 cores=$(nproc 2> /dev/null || echo 0)
 runner="${RUNNER_NAME:-}"

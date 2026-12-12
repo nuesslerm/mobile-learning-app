@@ -6,7 +6,8 @@ use axum::http::{Request, Response};
 use std::time::{Duration, Instant};
 use tower_http::classify::{ServerErrorsAsFailures, SharedClassifier};
 use tower_http::trace::{DefaultOnBodyChunk, DefaultOnEos, DefaultOnFailure, DefaultOnRequest, MakeSpan, OnResponse, TraceLayer};
-use tracing::{field, Span};
+use std::future::Future;
+use tracing::{field, Instrument, Span};
 
 /// A route whose last segment is a `{token}` carries a credential in its URL: log the route, never the path.
 pub fn loggable_path<'a>(route: &'a str, path: &'a str) -> &'a str {
@@ -70,4 +71,26 @@ pub async fn log_request(request: axum::extract::Request, next: axum::middleware
     let latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     tracing::info!(method = %method, path = %path, status = response.status().as_u16(), latencyMs = latency_ms, "http.request");
     response
+}
+
+/// The span of one data-layer operation, named `db.<store>.<op>` (`contracts/spans.json` of the telemetry crate).
+pub fn db_span(store: &str, op: &str) -> Span {
+    tracing::info_span!(
+        "db",
+        otel.name = %format_args!("db.{store}.{op}"),
+        otel.kind = "client",
+        db.store = %store,
+        db.operation = %op,
+        otel.status_code = field::Empty,
+    )
+}
+
+/// Runs `work` inside [`db_span`] and marks the span an error when it fails. Every data-layer adapter's one choke point calls this.
+pub async fn traced_db<T, E>(store: &str, op: &str, work: impl Future<Output = Result<T, E>>) -> Result<T, E> {
+    let span = db_span(store, op);
+    let result = work.instrument(span.clone()).await;
+    if result.is_err() {
+        span.record("otel.status_code", "ERROR");
+    }
+    result
 }

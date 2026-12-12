@@ -166,7 +166,25 @@ pub(crate) fn send(env: &Env, method: &str, url: &str, body: Option<&Value>) -> 
     if let Some(body) = body {
         request = request.json(body);
     }
+    note_api_call(method, url);
     request.send().map_err(|e| format!("{method} {url}: {e}"))
+}
+
+/// One line per GitHub API call in `WF_GITHUB_API_LOG` (the hosted job's own file): the wf command that made it, the method and the path with its
+/// numbers and query dropped, so the job can say which command spends the installation's hourly budget.
+fn note_api_call(method: &str, url: &str) {
+    // only the real API: a job's flow tests run wf against stand-in servers with the same variable set
+    let Some(log) = var("WF_GITHUB_API_LOG").filter(|_| url.starts_with("https://api.github.com/")) else { return };
+    let command: Vec<String> = std::env::args().skip(1).take_while(|a| !a.starts_with('-')).take(3).collect();
+    let line = format!("wf {}\t{method}\t{}\n", command.join(" "), api_path(url));
+    let _ = std::fs::OpenOptions::new().create(true).append(true).open(log).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+}
+
+/// `https://api.github.com/repos/o/r/actions/runs/123/jobs?page=2` reads `/repos/o/r/actions/runs/{n}/jobs`.
+pub(crate) fn api_path(url: &str) -> String {
+    let path = url.split('?').next().unwrap_or(url);
+    let path = path.find("://").map_or(path, |i| path[i + 3..].find('/').map_or("", |j| &path[i + 3 + j..]));
+    path.split('/').map(|part| if !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) { "{n}" } else { part }).collect::<Vec<_>>().join("/")
 }
 
 pub(crate) fn json_of(reply: Response, what: &str) -> Result<Value, String> {
@@ -241,7 +259,21 @@ pub(crate) fn log_lines(log: &str) -> Vec<String> {
 /// prints around every run: they match a marker and are no cause.
 fn is_statistics(line: &str) -> bool {
     static STAGE_LINE: OnceLock<Regex> = OnceLock::new();
-    ["wf: build cache ", "wf: storage guard ", "wf: nx cost ", "wf: sccache ", "wf: compile cache ", "{\"ok\":false,\"stage\":"].iter().any(|p| line.starts_with(p)) || re(&STAGE_LINE, r"^wf: [\w-]+: [\w-]+ in ").is_match(line)
+    [
+        "wf: build cache ",
+        "wf: storage guard ",
+        "wf: nx cost ",
+        "wf: nx ledger ",
+        "wf: nx why ",
+        "wf: sccache ",
+        "wf: compile cache ",
+        "{\"ok\":false,\"stage\":",
+        "{\"schema\":",
+    ]
+    .iter()
+    .any(|p| line.starts_with(p))
+        || (line.starts_with('{') && (line.contains("\"failed_steps\"") || line.contains("\"live\":{\"ok\":")))
+        || re(&STAGE_LINE, r"^wf: [\w-]+: [\w-]+ in ").is_match(line)
 }
 
 /// A line without the label Nx puts before every line a task prints (`crate-wf-login: `, `@backend/reporting-service: `): the marker patterns
@@ -334,12 +366,50 @@ pub(crate) fn read_log(env: &Env, job: &Value) -> Result<String, String> {
     send(env, "GET", &url, None).and_then(|r| if r.ok() { Ok(r.text()) } else { Err(format!("HTTP {}", r.status)) })
 }
 
-/// The failed step of a finished job and the lines of its log that say why, as one short text for the CI database (`CI_JOBS.EXCERPT`): the same causes the run
+fn humanize_cause_line(line: &str) -> Option<String> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() || is_statistics(trimmed) {
+        return None;
+    }
+    if trimmed.starts_with('{') {
+        if let Ok(v) = serde_json::from_str::<Value>(trimmed) {
+            if let Some(err) = v["error"].as_str().filter(|s| !s.is_empty()) {
+                let next = v["next"].as_str().filter(|s| !s.is_empty());
+                return Some(match next {
+                    Some(n) => format!("{err} (next: {n})"),
+                    None => err.to_string(),
+                });
+            }
+        }
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+pub(crate) fn excerpt_of_log(token: &str, job: &Value, log: &str) -> (String, String) {
+    let step = failed_step(job);
+    let job_name = text(job, "name");
+    let raw_causes = analyse(log, token).0;
+    let echo = (!job_name.is_empty() && !step.is_empty()).then(|| format!("{job_name}: {step}"));
+    let mut cleaned: Vec<String> = raw_causes
+        .iter()
+        .filter_map(|line| humanize_cause_line(line))
+        .filter(|line| echo.as_deref() != Some(line.as_str()))
+        .collect();
+    if cleaned.is_empty() {
+        cleaned = raw_causes;
+    }
+    (step, cleaned.join("\n").chars().take(700).collect())
+}
+
+/// The failed step of a finished job and the lines of its log that say why, as one short text for the CI database (`CI_JOB.EXCERPT`): the same causes the run
 /// comment shows, joined, at most 700 characters. Empty when the log cannot be read.
 pub(crate) fn excerpt_of(env: &Env, job: &Value) -> (String, String) {
     let step = failed_step(job);
-    let cause = read_log(env, job).map(|log| analyse(&log, &env.token).0.join("\n")).unwrap_or_default();
-    (step, cause.chars().take(700).collect())
+    match read_log(env, job) {
+        Ok(log) => excerpt_of_log(&env.token, job, &log),
+        Err(_) => (step, String::new()),
+    }
 }
 
 fn failure(env: &Env, job: &Value, log: &Result<String, String>) -> Failure {
@@ -687,7 +757,7 @@ pub(crate) struct RunnerRow {
     pub extra: String,
 }
 
-/// The runners as stored for a finished run (`CI_JOB_RESOURCES`), laid out like the live ones.
+/// The runners as stored for a finished run (the sampler columns of `CI_JOB`), laid out like the live ones.
 pub(crate) fn runner_rows_of(resources: &[wf_bucket::ci_db::JobResources]) -> Vec<RunnerRow> {
     resources
         .iter()
@@ -902,7 +972,7 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     let finished_jobs: Vec<&Value> = shown.iter().map(|(j, _)| *j).collect();
     let gathered = crate::infrastructure::ci_telemetry::gather(env, &finished_jobs, !running && !shown.is_empty());
     let sealed = Some(gathered.workflow.as_str()).filter(|w| w.contains('+')).and_then(|_| crate::infrastructure::ci_trend::Sealed::open(&env.run).ok());
-    if let Some(job) = jobs.iter().find(|job| text(job, "name").rsplit('/').next().is_some_and(|name| name.trim() == "redroid-performance") && job["status"] == "completed" && job["conclusion"] != "skipped") {
+    if let Some(job) = jobs.iter().find(|job| text(job, "name").rsplit('/').next().is_some_and(|name| name.trim() == "android-performance") && job["status"] == "completed" && job["conclusion"] != "skipped") {
         let ledgers = var("WF_CI_LEDGERS");
         out.push_str(&crate::infrastructure::ci_frame_history::section(sealed.as_ref(), ledgers.as_deref().map(std::path::Path::new), &env.run, job["html_url"].as_str().unwrap_or(&run)));
     }
@@ -1182,10 +1252,29 @@ fn pr_comments(env: &Env, pr: u64) -> Result<Vec<Value>, String> {
     Ok(found)
 }
 
-/// The ids of this run's comments of this pipeline on the pull request, lowest first.
+const DASHBOARD_FLAVOR: &str = ":ci-observatory";
+const RETIRED_PIPELINES: &[&str] = &[
+    ":mobile-build-publish-release-testing",
+    ":mobile-core-lint-pre-release-testing",
+    ":backend-build-deploy-release-testing",
+    ":backend-core-lint-pre-release-testing",
+    ":cli-build-publish-release-testing",
+    ":cli-core-lint-pre-release-testing",
+];
+
+fn bot_marker(comment: &Value) -> Option<(String, u64)> {
+    if !crate::infrastructure::ci_prune::is_bot(comment) {
+        return None;
+    }
+    crate::infrastructure::ci_prune::marker_parts(comment["body"].as_str()?)
+}
+
+/// The ids of this pipeline's comments on the pull request, lowest first.
 fn mine_of(env: &Env, comments: &[Value]) -> Vec<u64> {
     let (flavor, run) = (flavor(env), env.run.parse::<u64>().unwrap_or(0));
-    let mut ids: Vec<u64> = comments.iter().filter(|c| crate::infrastructure::ci_prune::is_bot(c)).filter(|c| c["body"].as_str().and_then(crate::infrastructure::ci_prune::marker_parts).is_some_and(|(f, r)| f == flavor && r == run)).filter_map(|c| c["id"].as_u64()).collect();
+    let mut ids: Vec<u64> = comments.iter()
+        .filter(|comment| bot_marker(comment).is_some_and(|(name, id)| name == flavor && (flavor == DASHBOARD_FLAVOR || id == run)))
+        .filter_map(|comment| comment["id"].as_u64()).collect();
     ids.sort_unstable();
     ids
 }
@@ -1200,7 +1289,7 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
     let comments_url = format!("{}/repos/{}/issues/comments", env.api, env.repo);
     let all = pr_comments(env, pr)?;
     let (flavor, run) = (flavor(env), env.run.parse::<u64>().unwrap_or(0));
-    let newer = all.iter().filter(|c| crate::infrastructure::ci_prune::is_bot(c)).any(|c| c["body"].as_str().and_then(crate::infrastructure::ci_prune::marker_parts).is_some_and(|(f, r)| f == flavor && r > run));
+    let newer = all.iter().any(|comment| bot_marker(comment).is_some_and(|(name, id)| name == flavor && id > run));
     if newer {
         // a newer run of this workflow owns the comment: writing would only be pruned and re-posted
         return Ok(("skipped", Value::Null));
@@ -1229,13 +1318,19 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
             ("created", id)
         }
     };
-    if let Some(head) = head {
+    if flavor == DASHBOARD_FLAVOR {
+        for comment in all.iter().filter(|comment| bot_marker(comment).is_some_and(|(name, _)| RETIRED_PIPELINES.contains(&name.as_str()))) {
+            if let Some(id) = comment["id"].as_u64() {
+                delete_comment(env, id)?;
+            }
+        }
+    } else if let Some(head) = head {
         crate::infrastructure::ci_prune::prune_pr(env, pr, head, true, false);
     }
     Ok(result)
 }
 
-fn dashboard_url() -> Option<String> {
+pub(crate) fn dashboard_url() -> Option<String> {
     let url = var("WF_CI_DASHBOARD_URL")?;
     (url == "https://nuesslerm.github.io/mobile-learning-app/").then_some(url)
 }
@@ -1267,14 +1362,8 @@ fn dashboard_comment(mut env: Env, url: &str) -> Result<(Env, String), String> {
     Ok((env, body))
 }
 
-fn dashboard_available(url: &str) -> bool {
-    Request::new("HEAD", &format!("{url}metrics.v1.json"))
-        .timeout(Duration::from_secs(3))
-        .send().is_ok_and(|response| response.ok())
-}
-
 pub(crate) fn update_dashboard_comment(env: &Env, pr: u64, head: Option<&str>, fallback: impl FnOnce(&Env) -> Result<String, String>) -> Result<(&'static str, Value), String> {
-    if let Some(url) = dashboard_url().filter(|url| dashboard_available(url)) {
+    if let Some(url) = dashboard_url() {
         let (env, body) = dashboard_comment(env.clone(), &url)?;
         return sync_live(&env, pr, head, &body);
     }
@@ -1325,9 +1414,11 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "audit" => return crate::infrastructure::ci_audit::run(rest),
         "cache-health" => return crate::infrastructure::ci_cache_health::run(rest),
+        "cost" => return crate::infrastructure::ci_cost::run_verb(rest),
         "cache-misses" => return crate::infrastructure::ci_cache_misses::run(rest),
         "prune" => return crate::infrastructure::ci_prune::run(rest),
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),
+        "cargo-timings" => return crate::infrastructure::ci_cargo_timings::run(rest),
         "db" => return crate::infrastructure::ci_db_verb::run(rest),
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),
@@ -1337,6 +1428,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
         "proven" => return crate::infrastructure::ci_proven::run(verb, rest),
+        "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
         _ => {}
     }
     if verb != "comment" {
@@ -1351,4 +1443,38 @@ pub fn run(args: &[String]) -> Option<i32> {
     });
     println!("{out}");
     Some(0)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_api_path_drops_the_host_the_query_and_the_numbers() {
+        // Given a jobs URL with a run id and a page, when its path is taken, then the numbers read {n} and the query is gone
+        assert_eq!(super::api_path("https://api.github.com/repos/o/r/actions/runs/123/jobs?per_page=100&page=2"), "/repos/o/r/actions/runs/{n}/jobs");
+        assert_eq!(super::api_path("http://127.0.0.1:8080/rate_limit"), "/rate_limit");
+    }
+
+    use super::*;
+
+    #[test]
+    fn given_noisy_telemetry_json_in_a_failed_job_log_when_excerpt_is_built_then_only_human_errors_remain() {
+        let job = json!({
+            "name": "react-performance (tamagui)",
+            "steps": [{"name": "Measure screen commits", "conclusion": "failure"}]
+        });
+        let log = concat!(
+            "2026-12-04T14:12:00.0Z error: unexpected argument '--report' found\n",
+            "2026-12-04T14:12:01.0Z wf: nx ledger {\"tasks\":[{\"task\":\"crate-wf-mimic:cargo-flow\",\"outcome\":\"ran\",\"ms\":64875,\"passed\":false}]}\n",
+            "2026-12-04T14:12:01.1Z wf: nx why {\"schema\":2,\"ok\":true,\"run\":\"47350429517\",\"misses\":[]}\n",
+            "2026-12-04T14:12:02.0Z {\"ok\":true,\"run\":\"47350429517\",\"job\":\"react-performance (tamagui)\",\"failed_steps\":[\"Measure screen commits\"],\"live\":{\"ok\":false}}\n",
+            "2026-12-04T14:12:03.0Z ##[error]react-performance (tamagui): Measure screen commits\n"
+        );
+        let (step, excerpt) = excerpt_of_log("tok", &job, log);
+        assert_eq!(step, "Measure screen commits");
+        assert!(excerpt.contains("error: unexpected argument '--report' found"), "{excerpt}");
+        assert!(!excerpt.contains("nx ledger"), "{excerpt}");
+        assert!(!excerpt.contains("nx why"), "{excerpt}");
+        assert!(!excerpt.contains("failed_steps"), "{excerpt}");
+        assert!(!excerpt.contains("react-performance (tamagui): Measure screen commits"), "{excerpt}");
+    }
 }

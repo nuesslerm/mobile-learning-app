@@ -1,0 +1,13 @@
+id: application-uses-no-io-crate
+valid:
+  - "use crate::domain::Run;"
+  - "use tokio::sync::watch;"
+  - "use std::sync::Arc;"
+invalid:
+  - "use std::{fs, io};"
+  - "use sea_orm::EntityTrait;"
+  - "use sea_orm_migration::prelude::*;"
+  - "use sqlx::SqlitePool;"
+  - "use reqwest::Client;"
+  - "use tokio::fs::File;"
+  - "fn f(c: axum::Router) {}"

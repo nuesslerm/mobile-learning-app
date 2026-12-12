@@ -58,16 +58,16 @@ pub fn latest_pointer(branch: &str) -> Result<serde_json::Value, String> {
     serde_json::from_str(&body).map_err(|e| format!("{key} is not JSON: {e}"))
 }
 
-/// A string field of the app's `app.config.js` (`projectId`, `runtimeVersion`), read as text.
+/// A string field of the app's `app.config.ts` (`projectId`, `runtimeVersion`), read as text.
 pub fn config_field(app: &Path, name: &str) -> Option<String> {
-    let config = std::fs::read_to_string(app.join("app.config.js")).ok()?;
+    let config = std::fs::read_to_string(app.join("app.config.ts")).ok()?;
     regex::Regex::new(&format!(r#"{name}:\s*['"]([^'"]+)['"]"#)).ok()?.captures(&config)?.get(1).map(|m| m.as_str().to_string())
 }
 
 /// Polls the group's manifest as a device asks for it until EAS serves it: `s` is the seconds after the upload returned.
 pub fn served(app: &Path, group: &str, platform: &str) -> serde_json::Value {
     let (Some(project), Some(runtime)) = (config_field(app, "projectId"), config_field(app, "runtimeVersion")) else {
-        return serde_json::json!({ "platform": platform, "error": format!("{} names no projectId or runtimeVersion", app.join("app.config.js").display()) });
+        return serde_json::json!({ "platform": platform, "error": format!("{} names no projectId or runtimeVersion", app.join("app.config.ts").display()) });
     };
     let base = std::env::var("WF_EAS_UPDATES_URL").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| UPDATES_URL.to_string());
     let url = format!("{}/{project}/group/{group}", base.trim_end_matches('/'));
@@ -86,7 +86,7 @@ pub fn served(app: &Path, group: &str, platform: &str) -> serde_json::Value {
             Ok(r) => last = format!("HTTP {}", r.status),
             Err(e) => last = e,
         }
-        std::thread::sleep(Duration::from_secs(1));
+        waits::pace("the update server is asked again", Duration::from_secs(1));
     }
     serde_json::json!({ "platform": platform, "runtimeVersion": runtime, "url": url, "error": format!("not served within {} s, last answer: {last}", timeout.as_secs()) })
 }

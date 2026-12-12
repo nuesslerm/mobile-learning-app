@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   routerHarness,
   screen,
@@ -7,6 +8,7 @@ import {
 } from '@lib/flow-test-harness';
 import { describe, expect, it, vi } from 'vitest';
 import { app } from '../../__tests__/flowApp';
+import { pageContext } from '../../state/pageContextStore';
 import { createSettingsPortDoubles } from '../../testing/settingsPorts';
 import { createWorkspaceTabsApi } from '../../data/t3/workspaceTabs';
 import type { WorkspaceLayout, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
@@ -196,6 +198,11 @@ describe('Orca chat with the T3 transport', () => {
     await userEvent.click(screen.getByRole('button', { name: 'View workspaces' }));
     expect(await screen.findByText('No workspaces.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mobile checkout' })).toBeNull();
+    expect(screen.getByText('Open a project in Orca on your computer, then refresh this list.')).toBeTruthy();
+    workspaces.mockResolvedValue(await api.workspaces(pair, new AbortController().signal));
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh workspaces' }));
+    expect(await screen.findByRole('button', { name: 'Mobile checkout' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh workspaces' })).toBeNull();
   });
 
   it('Given a saved checkout link, when the gateway cannot resolve it, then only a confirmed missing checkout reports removal', async () => {
@@ -281,12 +288,14 @@ describe('Orca chat with the T3 transport', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Pair desktop' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Paste code instead' }));
+    expect(screen.queryByRole('button', { name: 'Paste code instead' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     await userEvent.type(screen.getByTestId('MobilePairCode'), 'bad-invite');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Not a valid pairing code/)).toBeTruthy();
     expect(exchanges).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Scan QR code' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Paste code instead' }));
     await userEvent.type(screen.getByTestId('MobilePairCode'), 'https://fixture.invalid/pair#token=fixture-code');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('button',{name:'Open Fixture Mac'})).toBeTruthy();
@@ -775,6 +784,21 @@ describe('Orca chat with the T3 transport', () => {
     expect(sent).toEqual([]);
     await userEvent.click(screen.getByRole('button', {name: 'Done'}));
     expect(screen.queryByRole('button', {name: /^Default/})).toBeNull();
+  });
+
+  it('Given a tapped page element, when a message is sent, then the agent gets the element named first and the chip goes', async () => {
+    const port = backend();
+    const open = port.open;
+    const sent: string[] = [];
+    port.open = async (...args) => ({ ...await open(...args), send: async (_id, text) => { sent.push(text); } });
+    await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: port } } });
+    const field = await screen.findByPlaceholderText('Ask anything, @ to mention files, / for commands') as HTMLTextAreaElement;
+    act(() => pageContext.set({ route: '/library', tag: 'button', label: 'Buy' }));
+    expect(await screen.findByTestId('ComposerPageContext')).toBeTruthy();
+    await userEvent.type(field, 'Make it blue');
+    await userEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await waitFor(() => expect(sent).toEqual(['[Page context: button “Buy” on /library]\nMake it blue']));
+    await waitFor(() => expect(screen.queryByTestId('ComposerPageContext')).toBeNull());
   });
 
   it('Given a structured chat, when picking or submitting /resume, then the notice preserves the draft and sends no turn', async () => {

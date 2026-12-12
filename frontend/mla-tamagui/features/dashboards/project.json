@@ -191,6 +191,19 @@
         "cwd": "frontend/mla-tamagui"
       }
     },
+    "lint:testing": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/testing/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/dashboards/testing",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
     "test:unit:di": {
       "executor": "nx:run-commands",
       "cache": true,
@@ -209,9 +222,9 @@
   "namedInputs": {
     "unitShared": [
       "{workspaceRoot}/frontend/mla-tamagui/vitest*.ts",
-      "{workspaceRoot}/frontend/mla-tamagui/babel.config.js",
+      "{workspaceRoot}/frontend/mla-tamagui/babel.config.ts",
       "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json",
-      "{workspaceRoot}/frontend/mla-tamagui/features/packages.mjs",
+      "{workspaceRoot}/frontend/mla-tamagui/features/packages.ts",
       "{workspaceRoot}/frontend/mla-tamagui/package.json",
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/nx.json",

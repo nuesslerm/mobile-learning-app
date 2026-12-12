@@ -13,6 +13,11 @@ android                      The Android harness: the CI emulator, driven over a
   test                       Runs one Lua script against the Android device (adb by --device, ANDROID_SERI
   start-device               Boots the SDK emulator as a local process at serial emulator-5554 and waits fo
   stop-device                Kills the local emulator process.
+buoy                         Buoy's device and app tools from the shell: tools, call, devices, doctor
+  call                       Call one Buoy tool and print one JSON line
+  devices                    The apps Buoy sees
+  doctor                     What buoy_doctor reports
+  tools                      List the tools the Buoy server offers
 browser                      The browser harness: Chromium framed as a phone, driven through the browser daem
   check-taps                 A post-run check that every tap in a recording's input log (default <video>.inpu
   debug-eval                 Evaluates an expression in the paused top frame; a throw fails (exit 1). Browser
@@ -46,6 +51,8 @@ exec                         The executor of an rca workspace: attaches a direct
 flow                         The flow harness: vitest over the app's *.flow.test.tsx (harness doubles, jsdom)
   goldens                    The flow harness's golden pass, with no device (`wf flow run` calls it after vite
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
+fuzzer                       Observe and exercise a fixture using its platform harness
+  probe                      Read the hierarchy before and after an optional tap
 log                          Emit structured log lines to BetterStack (`wf log emit`, also shipped as the sta
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
 agent-config                 The .agents/ contract rendered into every tool's config
@@ -384,7 +391,7 @@ Options:
   --expo-go              install Expo Go 58.0.5 once booted
   --dry-run              print the script in result.script instead of running it
 
-Result: {name, provider, expoGo}; with --dry-run {dryRun: true, script}
+Result: {name, expoGo}; with --dry-run {dryRun: true, script}
 ```
 
 </details>
@@ -612,7 +619,7 @@ screens: [{id, label, viewport: {width, height}, dpr, ...}]}
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames (the editor's web view), at most 500. Bounds are clipped to the screen; text is a field's value for an input. Every failed wait writes the same dump as evidence.
 
-Usage: `wf browser hierarchy [--device N] [--interactive] [--diff]`
+Usage: `wf browser hierarchy [--device N] [--interactive] [--diff] [--markup]`
 
 Examples:
 
@@ -620,12 +627,13 @@ Examples:
 wf browser hierarchy
 wf browser hierarchy --device code
 wf browser hierarchy --interactive --diff
+wf browser hierarchy --markup
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser hierarchy [--device N] [--interactive] [--diff]
+Usage: wf browser hierarchy [--device N] [--interactive] [--diff] [--markup]
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element
 with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames
@@ -640,6 +648,10 @@ unnamed controls, with a test id when available. Result: {platform, scope, eleme
 `--diff` compares with the previous diff read for this device and scope. Its first read establishes the baseline. It ignores
 bounds changes and reports visible elements or, with `--interactive`, accessibility controls.
 Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
+
+Use --markup for a bounded HTML fragment on each visible DOM element. The
+fragment contains the opening tag and selector attributes. The visible DOM
+view with markup omits form field values.
 ```
 
 </details>
@@ -1129,10 +1141,14 @@ list, and one entry names one store by its URL scheme:
                                    credential
   dav+https://host:port/o/         the bearer server of `wf bucket serve`
                                    (BLOB_DAV_READ_TOKEN, BLOB_DAV_WRITE_TOKEN)
-  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0
+  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0&credential=r2|b2
                                    Cloudflare R2, Hetzner Object Storage, B2, AWS,
                                    MinIO, over SigV4 (BLOB_S3_READ_CREDENTIAL and
-                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY)
+                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY).
+                                   credential=r2 or credential=b2 gives that entry its own pair
+                                   (BLOB_S3_{READ,WRITE}_CREDENTIAL_{R2,B2}), so one list can mix accounts
+  azure://account/container/prefix an Azure Blob container, signed with the token of the signed-in
+                                   `az` CLI (`azure/login` in CI); no key is stored
   file:///dir                      a directory on this machine
 A credential is never part of a URL (one that is gets the entry refused) and never
 printed. region defaults to auto; path_style=1 puts the bucket in the path instead
@@ -1140,8 +1156,12 @@ of the host name; plain http is accepted only for a loopback host.
 With several entries every one is a real member: a read tries them in order and
 returns the first hit, a write goes to every one. The write list names the same
 stores in the same order as the read list, and it resolves only where a write is
-allowed (a push to dev). It is not a fallback chain: a declared store that is
-unreachable is an error that names it, and `wf ci preflight` fails on it.
+allowed (a push to dev). A store that fails is passed over: a read comes from the
+stores that answer, a write counts when any store took it, and a store that fails
+five calls in a row is left out for the rest of the run (one stderr line says so).
+Only when no store answers is it an error, and that error names the store. A list
+of one store therefore fails as before. `wf ci preflight` probes each store and
+fails only when none answers; with some down it warns and names them.
 An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
 which is the same as not declared: nothing contacts it. A list whose entries are
 all disabled declares no store, which is what WF_BLOB_CACHE=off means. With
@@ -1264,7 +1284,7 @@ Options:
 
 #### `wf cache event`
 
-Record one restore or save of a CI cache layer in CI_CACHE_EVENTS; loud when it failed, never a failed job
+Record one restore or save of a CI cache layer in CI_CACHE_EVENT; loud when it failed, never a failed job
 
 Usage: `wf cache event [options] <layer> <phase>`
 
@@ -1279,7 +1299,7 @@ wf cache event nx restore --outcome error --key "$KEY" --reason "actions/cache/r
 ```text
 Usage: wf cache event [options] <layer> <phase>
 
-Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENTS in
+Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENT in
 the job's database (the report job merges it into the sealed one), a `cache.event`
 line on stderr, the gauges ci.cache.events{layer,phase-outcome} and, for a problem,
 ci.cache.problems{layer,reason}. The cache actions call it right after
@@ -1312,7 +1332,7 @@ For the nx layer a restore also takes a snapshot of Nx's local cache (the entrie
 ~/.nx/*/cache, the hashes in the cache_outputs table of ~/.nx/*/databases/*.db, the
 size of the -wal file) into $RUNNER_TEMP/nx-cache.restore.json and exports
 WF_CACHE_RESTORE_FILE, WF_CACHE_STAGE and WF_CACHE_RESTORED_KEY to the job. A task
-that ran later is recorded (NX_TASKS) with whether its hash was in the restored
+that ran later is recorded (CI_TASK) with whether its hash was in the restored
 directory and in the table, which is what tells "the entry was there and Nx ran the
 task anyway" from "the entry was never there".
 
@@ -1389,7 +1409,7 @@ It does not save when ~/.nx/*/cache and ~/.nx/*/databases together exceed --max-
 (a warning; and an error annotation when tasks ran, see `wf cache event`), or when
 nothing changed.
 
-Every skip is recorded as a row of CI_CACHE_EVENTS (phase save, outcome skipped,
+Every skip is recorded as a row of CI_CACHE_EVENT (phase save, outcome skipped,
 the reason); a save carries its reason through the action's `Record the save` step
 (the step output `why`). A skip while tasks ran and passed prints
 `::error title=cache save skipped::` (problem save-skipped-tasks-ran).
@@ -1751,6 +1771,28 @@ Options:
   --ts-packages      JSON list of the TypeScript packages outside frontend/;
                      fails on one not in clis/pipeline/data/ts-packages.json or
                      an entry with no package.json (the list only shrinks)
+  --library-versions JSON report of every library's versioning: a Rust library
+                     (libraries.json entry, or a crate under libraries/ or taken
+                     by path from another workspace) must be registered, its
+                     manifest version the latest in registry/index, released one
+                     step at a time; a TypeScript library (frontend/libraries,
+                     feature-kit, dbs) is private at 0.0.0 with workspace:*
+                     siblings. Fails on a finding not in clis/pipeline/data/
+                     library-versions-known.json or an entry that no longer
+                     occurs (the list only shrinks); --write-known rewrites it.
+                     Policy: docs/solutions/architecture/library-versioning.md
+  --db-drift         JSON report of the dbs/<name> packages: the Zod schemas
+                     under ts/src/schema must equal what bindings/*.ts generate
+                     (one file per binding, bigint is z.number(), a stale,
+                     missing or orphaned one fails); --write regenerates them;
+                     --bindings also re-exports the bindings from the Rust types
+                     (cargo test) and fails when bindings/ differs
+  --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
+                     stale release build) instead of ${CARGO_TARGET_DIR:-clis/
+                     target}/debug/wf-lazy: a bare `wf` command or `command -v
+                     wf` in a lefthook.yml job or an .lefthook script. Fails on
+                     one not in clis/pipeline/data/hook-launcher-known.json
+                     (each entry has a reason; the list only shrinks)
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a
@@ -1823,6 +1865,7 @@ Commands:
                        findings and their next steps; never fails a push.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
+  cost         What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
@@ -1867,10 +1910,10 @@ its jobs read to $GITHUB_OUTPUT.
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
   shard-weights [--write] [--sealed-file <path>] [--out <path>]
                          the flow, typecheck, integration, cli-e2e, browser and Android units' costs as the CI database measured them (the shard runner's own
-                         spans, `CI_UNITS`; a unit with none falls back to its Nx tasks, `NX_TASKS`; the median over runs, in seconds), merged into
+                         spans, `CI_UNIT`; a unit with none falls back to its Nx tasks, `CI_TASK`; the median over runs, in seconds), merged into
                          data/shard-weights.json; without --write it only prints them.
   shard-weights --report [--run <id>] [--send] [--sealed-file <path>]
-                         the split of one run (default the newest in CI_UNITS) set against what it measured: per stage and re-dealt shard (spans do not
+                         the split of one run (default the newest in CI_UNIT) set against what it measured: per stage and re-dealt shard (spans do not
                          record their shard) the seconds the committed weights predicted and the seconds the units took, as JSON and a markdown `table`; --send also gives them as the gauges
                          ci.shard.predicted_s and ci.shard.actual_s. The run's comment carries the same table.
   shard-keys --stage <s> --count <n> --plan <file> [--units]
@@ -2080,6 +2123,10 @@ this run's is edited in place and made when the run has none. Every job of the C
 calls it when it starts, the wf-build job first (`start` is the same, spelled for
 that job), and the report job ends the run with `wf ci comment`.
 
+With WF_CI_DASHBOARD_URL set the comment is the dashboard link with the
+counts of the commit's runs, which change only when a run starts or ends: then
+only `start` posts, and `wf ci live` without it makes no API call.
+
 Nothing is posted when the branch has no open pull request. A failure to comment
 is reported on stderr and never fails the step: exit 0 either way.
 
@@ -2174,7 +2221,7 @@ Usage: wf ci timings [--run <id>] [--send]
 
 What a run's jobs took, from the Actions API: for each finished job its duration, the time it waited for a
 runner and its steps of 5 seconds or more; for each stage with several shards the spread (the slowest shard less
-the fastest) and the slowest shard; the run's wall time; the run's profile (runner seconds, peak and average concurrent jobs, queue waits, critical path, parallel efficiency). Prints one JSON line {ok, run, sent, timings, profile}. The jobs (with queued_s and the runner), every step and the profile are kept as rows of CI_JOBS, CI_STEPS and CI_RUN_PROFILE. With
+the fastest) and the slowest shard; the run's wall time; the run's profile (runner seconds, peak and average concurrent jobs, queue waits, critical path, parallel efficiency). Prints one JSON line {ok, run, sent, timings, profile}. The jobs (with queued_s and the runner), every step and the profile are kept as rows of CI_JOB, CI_STEP and CI_RUN. With
 --send the same numbers go as gauges to the Better Stack source of the cache gauges (ci.job.duration_s,
 ci.job.queue_s, ci.step.duration_s, ci.stage.spread_s, ci.run.wall_s, ci.run.runner_s, peak_jobs, avg_jobs, queue_s_total, queue_s_max, critical_path_s, parallel_efficiency), best effort: a refusing or missing source
 costs a log line and never fails the run. In a CI run the run, repository and token are the run's own; elsewhere
@@ -2184,6 +2231,42 @@ Options:
   --run <id>  the run to read (default GITHUB_RUN_ID)
   --send      also send the gauges
   -h, --help  display help for command
+```
+
+</details>
+
+### `wf ci cargo-timings`
+
+The crates a cargo --timings build compiled, as one CI unit each
+
+Usage: `wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]`
+
+Examples:
+
+```sh
+"$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms"
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
+
+The crates a `cargo build --timings` compiled, as one CI_UNIT span each in the
+job-local database, so the report breaks a long build step down by crate.
+Every target of a crate (lib, build script, its run) is one span, from its
+first start to its last end; a crate shorter than --min-s seconds is left out.
+
+<cargo-timing.html> is cargo's page under <target-dir>/cargo-timings/.
+--started-ms is the epoch milliseconds the build began (`date +%s%3N` just
+before cargo). The row's job is WF_CI_JOB_NAME (else GITHUB_JOB), its stage
+--stage (default wf-build). Without GITHUB_RUN_ID nothing is recorded.
+
+Output: one JSON line {ok, stage, job, crates, recorded, slowest: [{crate, s}]};
+exit 1 with {ok:false, error, next} when the page cannot be read.
+
+Example:
+  wf ci cargo-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"
 ```
 
 </details>
@@ -2236,15 +2319,15 @@ wf ci resources --stats "$RUNNER_TEMP/runner-stats" --send
 Usage: wf ci resources [--stats <dir>] [--ledgers <dir>] [--run <id>] [--send]
 
 What each job's runner did while it ran, from the sampler's stats-<job>.jsonl files (the report job downloads them to
-WF_CI_RUNNER_STATS_DIR): one row per job in CI_JOB_RESOURCES (cores, CPU average / p95 / max, I/O wait, memory and swap
+WF_CI_RUNNER_STATS_DIR): one row per job in CI_JOB, in its sampler columns (cores, CPU average / p95 / max, I/O wait, memory and swap
 peaks, load, PSI cpu / memory / io peaks, disk read and write MB, duration, idle_s with the CPU under 25%, saturated_s with
-the CPU over 90% or CPU pressure over 20). The tasks Nx ran in a job (the NX_TASKS rows in the job's own database,
+the CPU over 90% or CPU pressure over 20). The tasks Nx ran in a job (the CI_TASK rows in the job's own database,
 <--ledgers>/ci-db-<job>/rows.sqlite, default $RUNNER_TEMP/ci-db) are joined with the samples over their interval:
-CI_TASK_RESOURCES holds, per task, seconds, its share of the stage's CPU seconds (Nx reports CPU per run, so it is split by
+the same rows get, per task, seconds, its share of the stage's CPU seconds (Nx reports CPU per run, so it is split by
 milliseconds), cores_used, how many tasks ran at once, and the CPU average and memory peak the job showed meanwhile. The
-steps `wf ci timings` kept in the job-local database (CI_STEPS of the run) are laid over the same samples (a sample covers
-the seconds before its timestamp): CI_STEP_RESOURCES holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
-iowait_avg; a step no sample covers has no row, and a database with no CI_STEPS yet gives none. The job's samples are the
+steps `wf ci timings` kept in the job-local database (CI_STEP of the run) are laid over the same samples (a sample covers
+the seconds before its timestamp): CI_STEP holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
+iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none. The job's samples are the
 file named after the job (`core-tests (1/3)` is stats-core-tests-1.jsonl). The job is the artifact's name, taken from the
 data. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
 Prints one JSON line {ok, run, sent, jobs, tasks, steps}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
@@ -2290,6 +2373,58 @@ Options:
   --phase <start|end>  where in the run the reading is taken (default start)
   --run <id>           the run the row belongs to (default GITHUB_RUN_ID)
   -h, --help           display help for command
+```
+
+</details>
+
+### `wf ci graph`
+
+The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
+
+Usage: `wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]`
+
+Examples:
+
+```sh
+wf ci graph ci-hosted-mobile-core.yml --format mermaid
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
+                   [--merge [--share <job,...>]] [--simulate [--costs <file>] [--cap <n>]]
+       wf ci graph --diff <before.json> <after.json>
+
+The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
+(`uses: ./.github/workflows/x.yml`) is replaced by its own jobs, named `<caller> / <job>`, and the caller's `with:` inputs
+are put into the callee's `if:` conditions: a job that is false for them (a `stages: core` run of the shared pipeline) is
+dropped and its dependencies joined to its dependents; a condition that needs run state (`needs.*`, `github.*`, `vars.*`)
+stays. Without a workflow name it reads every `ci-hosted-*.yml`.
+
+Prints one JSON line {ok, graphs: [{workflow, nodes, edges, metrics}]}: a node is {id, name, workflow, steps, matrix,
+reusable, runs_on, active}, an edge [from, to], and the metrics {jobs, steps, matrix_jobs, edges, depth, max_width,
+critical_path} (depth and the critical path count jobs, not time). `--format mermaid` prints one `flowchart LR` per workflow, `--format html` one self-contained dark page with a layered
+drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff` reads two saved JSON outputs and prints
+{ok, before, after, delta, workflows}: the metrics summed over the workflows (depth and width: the largest) and per workflow.
+
+`--merge` draws the workflows as one graph (their jobs prefixed `<workflow>: `); `--share wf-build,plan` keeps the named jobs
+once, joined to every workflow's neighbours. `--simulate` adds metrics.simulation: a list schedule of the graph under the
+runner cap (default 20), longest remaining chain first, from the median job durations in data/ci-graph-costs.json (or
+--costs): {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does not list was not
+run in the recent green runs and costs 0; it is named under `uncosted`.
+
+Options:
+  --format <json|mermaid|html>  the output (default json)
+  --diff                   compare two saved outputs (two files)
+  --merge                  one graph of all the workflows
+  --share <jobs>           with --merge: jobs kept once, by name (wf-build,plan,report)
+  --simulate               add the predicted run time and runner time
+  --costs <file>           the job durations (default data/ci-graph-costs.json)
+  --cap <n>                concurrent runner slots (default 20)
+  --dir <path>             the workflows directory (default .github/workflows)
+  --keep-inactive          keep the jobs that are false for their inputs
+  -h, --help               display help for command
 ```
 
 </details>
@@ -2365,6 +2500,44 @@ Options:
   --run <id>       the run (default GITHUB_RUN_ID)
   --notify         post to CI_FAILURE_HOOK_URL
   -h, --help       display help for command
+```
+
+</details>
+
+### `wf ci cost`
+
+What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line.
+
+Usage: `wf ci cost`
+
+Examples:
+
+```sh
+wf ci cost
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci cost
+
+What the three build-cache providers cost this month, as one JSON line:
+{ok, schemaVersion, generatedAt, providers: [{provider, ok, source, currency,
+spend, storedBytes, egressBytes, freeTier}]}. The CI dashboard publishes it
+beside metrics.v1.json.
+
+  azure   the billed amount of Cost Management for the cache's resource group
+          (needs `az` signed in with Cost Management Reader), and the storage
+          account's egress and size.
+  r2      Cloudflare's own usage (GraphQL analytics) priced at list price above
+          the free tier (10 GB, 1M Class A, 10M Class B). Needs
+          CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
+  b2      the bucket's size priced at $6 a TB-month above 10 GB; Backblaze has no
+          billing API, so the source says `estimate`. Needs
+          BLOB_S3_READ_CREDENTIAL_B2.
+
+A provider that cannot be read reports ok false with its reason. The exit code is
+always 0.
 ```
 
 </details>
@@ -2448,9 +2621,9 @@ say how often a hash that had already been executed replayed. Run it in the
 report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
 the sealed CI database (CI_DB_KEY, or WF_CI_SEALED_FILE), merges this run's job
 files over it in a private copy, and decides each reason from what the jobs
-recorded (NX_TASKS: workflow, cache stage, whether the restored cache directory
-and Nx's cache_outputs table held the hash; CI_CACHE_EVENTS: the restores and
-saves). `wf ci db merge` stores the same reasons in NX_TASKS.MISS_REASON and
+recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
+and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and
+saves). `wf ci db merge` stores the same reasons in CI_TASK.miss_reason and
 MISS_DETAIL.
 
 Reasons (one per task that ran):
@@ -2519,7 +2692,7 @@ Counted as call sites in the JavaScript:
 labels the build the bundle came from (EXPO_PUBLIC_SKIN).
 
 The counts also go to the job's log as one line (`compiler.output`), which the
-run comment shows under the job, and to CI_METRICS as ci.compiler.output{skin,
+run comment shows under the job, and to CI_METRIC as ci.compiler.output{skin,
 measure} (the job-local database, merged by `wf ci db merge`).
 
 Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
@@ -2536,19 +2709,19 @@ Example:
 
 The sealed CI database on the state ref: what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-file <path>] ...`
+Usage: `wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--sealed-file <path>] ...`
 
 Examples:
 
 ```sh
-wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOBS GROUP BY JOB"
+wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOB GROUP BY JOB"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--sealed-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs), kept as one SQLite
@@ -2557,7 +2730,8 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
 
   merge <rows.sqlite>...   fold the jobs' local databases into the sealed one
                            and push it (the report job); a row already held is
-                           kept once
+                           kept once; each task that ran in the merged runs is
+                           given its reason (CI_TASK.miss_reason, MISS_DETAIL)
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
@@ -2565,14 +2739,33 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
   query <sql>              run one statement on an unsealed copy and print its
                            rows as JSON
   dashboard                emit the curated versioned dashboard snapshot
+  report [--out <file>] [--baseline <file>]
+                           emit the report document the app dashboards read (the newest 70 runs with their
+                           jobs and every step, commands for the newest 10 runs, a per-step aggregate
+                           with p50, p95 and the newer half of the runs against the older, and the cache
+                           hit rate of each job; schema 2 in @db/ci-store); --out writes it to a file,
+                           replaced atomically, and prints a summary (the Pages job publishes it as
+                           ci/report.json); each step carries the units the shard runner ran inside it
+                           (CI_UNIT, joined by WF_CI_JOB_NAME and the step's window) and the document lists
+                           the long steps (p50 >= 2 min) with no breakdown (`uncovered`); --baseline <file>
+                           (a JSON array of `job / step` keys) fails when one is not in it (`newUncovered`);
+                           `tests` holds, per kind (flow, integration, e2e), the newest 12 test runs with
+                           their counts and the jobs and steps they ran in, and at most 200 tests with
+                           their time per run, failure, steps, and the slowest, failing, newly failing and
+                           flaky lists
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
 Tables (real columns, so plain SQL works): TEST_RESULTS (one row per published
 test run: verdict, duration_s, harness, suite_or_runbook, sha, tests_total...),
-WF_USAGE (one per wf command: command, exit_code, duration_ms, error), NX_TASKS
-(one per Nx task of a run: task, hash, outcome ran or hit, ms, passed) and
-CI_JOBS (one per job: secs, queued). A JSON key with no column is kept in EXTRA.
+WF_USAGE (one per wf command: command, exit_code, duration_ms, error), CI_TASK
+(one per Nx task of a run: task, hash, outcome ran or hit, ms, passed; workflow, gh_job, cache_stage, attempt, restored_key, dir_has_hash, db_has_hash;
+and for a task that ran its miss_reason and miss_detail: `wf ci cache-misses --help`), CI_CACHE_EVENT (one per restore or save of a cache layer: run,
+job, workflow, stage, shard, layer, phase, key_requested, key_matched, match_kind, size_bytes, duration_ms, outcome ok|miss|timeout|error|skipped, reason, entries,
+db_rows, wal_bytes; `wf cache event --help`) and
+CI_JOB (one per job: secs, queued, queued_s, runner, and the sampler columns below), CI_METRIC (every gauge reading both transports received) and CI_UNIT (one per test unit of a
+weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TEST (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported, and a failed test's failure, location and stack), CI_TEST_STEP (a test's steps: idx, name, t0_ms, ms, outcome; e2e units), CI_TEST_TOTAL (a test binary's passed, failed, skipped and ms). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
+the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
 
 Options:
   --sealed-file <path>     read and write a sealed file instead of the state ref
@@ -2806,7 +2999,7 @@ Requires Python 3.11 or newer.
 
 ## device commands
 
-The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-case, generated from the command table (`clis/harness-core/src/infrastructure/device/device_api.rs`): `wf <noun> <verb> --help` prints one in full, `wf <noun> test --api` the Lua side (`--json` the table itself). Each prints one JSON line: `{ok, command, platform, device, ms, result}` and exit 0; a failure `{ok:false, error, evidence, verdict, met_after_ms, next}` and exit 1; a usage error exit 2; an Android lease conflict exit 3. The browser's own verbs (devices, hierarchy, check-taps, the debugger, the tailnet and the daemon) are under [browser](#browser), Android's (devices, hierarchy, lease, adb) under [android](#android).
+The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-case, generated from the command table (`clis/device-api/src/domain/device_api.rs`): `wf <noun> <verb> --help` prints one in full, `wf <noun> test --api` the Lua side (`--json` the table itself). Each prints one JSON line: `{ok, command, platform, device, ms, result}` and exit 0; a failure `{ok:false, error, evidence, verdict, met_after_ms, next}` and exit 1; a usage error exit 2; an Android lease conflict exit 3. The browser's own verbs (devices, hierarchy, check-taps, the debugger, the tailnet and the daemon) are under [browser](#browser), Android's (devices, hierarchy, lease, adb) under [android](#android).
 
 | Verb | Maestro | Platforms | Result |
 |---|---|---|---|
@@ -2867,21 +3060,46 @@ Options:
 Commands:
   serve [options]             Attach to rca and serve a workspace until the
                               channel closes
+  status [--pid <pid>]        List running local executors
+  stop [--pid <pid>]          Gracefully stop running local executors
   help [command]              display help for command
 ```
 
 </details>
 
+### `wf exec status`
+
+```text
+Usage: wf exec status [--pid <pid>]
+
+Report local rca-exec processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf exec stop`
+
+```text
+Usage: wf exec stop [--pid <pid>]
+
+Request graceful shutdown of local rca-exec processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
+
 ### `wf exec serve`
 
 Attach this directory to the rca service as an executor: open
 
-Usage: `wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME]`
+Usage: `wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME] [--traffic-dir <dir>]`
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME]
+Usage: wf exec serve --rca-url <url> --workspace <id> --root <dir> [--executor <id>] [--worktree-base <dir>] [--browse-allow <dirs>] [--reconnect] [--reconnect-for <secs>] [--git-hooks] [--secret-env NAME] [--traffic-dir <dir>]
 
 Attach this directory to the rca service as an executor: open
 GET /exec/v2/executors?workspace=<id> (a WebSocket, Authorization: Bearer) and
@@ -2915,6 +3133,7 @@ Options:
                               (commit, merge, rebase, checkout, ...); off by default
   --secret-env <NAME>         The environment variable holding the bearer (default
                               CHAT_AGENT_API_SECRET); the value is never printed
+  --traffic-dir <dir>        New private directory for wf rca traffic --exec
   -h, --help                  display help for command
 
 Environment only (no option):
@@ -3033,6 +3252,191 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 
 </details>
 
+## fuzzer
+
+### `wf fuzzer`
+
+Run from the checkout. The driver uses the existing platform harness verbs and
+returns structured UI observations. The iOS and Android fixtures must already
+be provisioned.
+
+```sh
+wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --tap-text '^Options$'
+```
+
+```text
+Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--recover]
+       wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+
+Observe a fixture through a platform harness. Optionally open its URL and tap
+one element, then observe again. The result is one JSON object with the
+fuzzer-probe/1 schema and the native harness observations.
+
+Explore uses MiniMax through OpenCode to choose one visible control from
+the approved labels. It reports the chosen action and the result using
+fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+
+Record saves a verified segment from a JSON plan. Replay looks up that segment
+by fixture, platform, starting checkpoint and feature. Provision the fixture
+at the requested checkpoint before replay. Replay checks that the starting
+and ending landmarks settle. It reports deviations when an action fails or
+the destination differs. An approved recovery can save a separate candidate.
+
+Completion plans can combine current UI landmarks, Mimic HTTP evidence,
+fixture mock calls, named Orca spans and state projections with all or any. Record indexes
+validated command names, and replay can search by command.
+
+Crawl starts from a resettable fixture. Breadth-first traversal is the default.
+Use --traversal dfs to follow a verified branch before trying its siblings.
+Both orders can resume the same graph and retain screen and action evidence. The
+catalog contains fixtures with an id, a reset URL, and safe actions. Supply
+tap-on actions with strategy id or text and an exact selector. Use input-text
+with a selector and a synthetic text value. The optional discover list names
+safe test-ID prefixes for automatic tap discovery. Generated IDs use a unique
+stable label when available. Gestures are back, dismiss, and
+scroll. Browser fixtures can opt into discoverVisible to discover named,
+uniquely selectable controls in the viewport. excludeLabels lists exact
+labels to skip during visible-control discovery. Use an isolated fixture
+with resettable data and mocked side effects for broad discovery.
+Back uses system Back on Android and a visible Back control on
+browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
+resumes from the graph for the supplied build and fixture, and reports
+blocked and pending actions. --from-build compares against an earlier graph.
+--replay-to verifies the shortest saved path to the specified fingerprint.
+--recover offers available fixture actions to the planner after a rejection.
+The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
+projection, screenshots, and a sanitized Mimic trace. Screenshots include
+the starting checkpoint and each reached screen.
+
+Test runs the catalog's cases for the named feature. It replays verified
+segments first and uses the text planner for uncovered cases. New paths
+are promoted after verification in a fresh fixture. Each case reports
+replayed, passed-with-assistance, or condition-unmet.
+
+Options:
+  --device NAME       Attach to a provisioned device or browser session.
+                      Browser creates and closes a disposable session when omitted.
+  --ios-driver NAME   Select appium or idb for iOS.
+  --open URL          Open the fixture URL before observation.
+  --tap-id PATTERN    Tap by test ID.
+  --tap-text PATTERN  Tap by text or accessibility label.
+  --goal TEXT         Describe what to reach with explore.
+  --candidate-text T  Approve one visible label for explore. Repeat for more.
+  --store DIRECTORY   Path store for record and replay.
+  --fixture NAME      Fixture identity for record and replay.
+  --feature NAME      Feature reached by the segment.
+  --command NAME      Find the shortest verified replay for an observed command.
+  --plan FILE         JSON recording plan with start and steps.
+  --checkpoint NAME   Starting screen to use for replay.
+  --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
+  --validate FILE      JSON completion plan and fixture evidence sources.
+  --catalog FILE       Feature catalog for test (default fuzzer-features.json).
+```
+
+Record a segment by naming its starting screen, selectors and destination
+landmarks. The replay starts from the named checkpoint.
+
+```json
+{
+  "start": {"screen": "workspace-list", "visible": [{"id": "new-workspace"}]},
+  "steps": [
+    {
+      "tap": {"id": "new-workspace"},
+      "arrive": {"screen": "workspace-picker", "visible": [{"id": "workspace-options"}]}
+    }
+  ]
+}
+```
+
+```sh
+wf fuzzer record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
+wf fuzzer replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
+```
+
+Completion plans combine `all` and `any` groups with `visible`, `http`,
+`mock`, `rpc` and `state` checks. Source paths are relative to the plan file.
+Run Mimic with a fixture-owned `--trace` JSONL stream and match the route
+and optional query key as they appear in the sanitized trace. Mock events
+carry `kind: "mock"`, `name` and the fixture's `runId`. For Orca RPCs,
+write the local OTLP trace batches as JSONL and match the method name.
+The runner reads evidence appended after opening the fixture and excludes
+RPC spans started before the run window. When a background call shares
+an HTTP route, include a query key that identifies the expected fixture action.
+
+```json
+{
+  "sources": {"mimic": "traffic.jsonl", "fixture": "mock.jsonl"},
+  "runId": "workspace-fixture-run",
+  "conditions": {"all": [
+    {"visible": {"text": "^Branch name$"}},
+    {"http": {"source": "mimic", "method": "GET", "route": "/health", "status": 200, "queryKey": "format"}},
+    {"mock": {"source": "fixture", "name": "fixture.created"}}
+  ]}
+}
+```
+
+A successful `rpc` condition indexes the recorded segment by method. Use
+`wf fuzzer replay --command worktree.prefetchCreateBase` with the fixture,
+platform, checkpoint and store to replay the shortest verified segment for
+that command.
+
+A `state` check compares the requested fields of the latest projection
+with the matching `runId` and projection name. Supply `before` and `after`
+to check a transition, or just `after` to check the resulting state. The
+LeetCode console fixture uses the exported Zod schemas in
+`features/leetcode/testing/consoleCasesProjection.ts` to publish a
+versioned receipt from the Zustand store. It projects the problem ID, the
+custom case IDs and the selected case ID. The flow can write JSONL evidence
+when run with `WF_FUZZER_STATE_FILE` and `WF_FUZZER_RUN_ID`.
+
+```json
+{
+  "sources": {"console": "state.jsonl"},
+  "runId": "console-fixture",
+  "conditions": {"state": {
+    "source": "console",
+    "projection": "leetcode.console-cases/1",
+    "before": {"selectedCaseId": "bundled:2"},
+    "after": {"customCaseIds": ["custom:0"], "selectedCaseId": "custom:0"}
+  }}
+}
+```
+
+Run cases by the feature goal in a fixture catalog. The optional
+`--open` URL places a fresh harness session at the case's starting screen.
+The catalog names the fixture and cases, defines start and destination
+landmarks, and lists the controls the text planner can use.
+
+```sh
+wf fuzzer test feature "open worktree options" --platform browser --open "$FIXTURE_URL" --store .context/paths --catalog .context/fuzzer-features.json
+```
+
+```json
+{
+  "features": {
+    "open worktree options": {
+      "fixture": "workspace-fixture",
+      "cases": [
+        {
+          "name": "workspace picker",
+          "goal": "Open the workspace picker and expand Options.",
+          "start": {"screen": "workspace-list", "visible": [{"text": "^New workspace$"}]},
+          "end": {"screen": "workspace-options", "visible": [{"text": "^Branch name$"}]},
+          "approved": ["New workspace", "Options", "Advanced options"]
+        }
+      ]
+    }
+  }
+}
+```
+
+A case can include a `validate` completion plan relative to the catalog
+and a `maxActions` limit. A new path is saved as a candidate and verified
+in a fresh fixture before it is saved for later replay. When a saved path
+diverges, the result records the first failed action and its recovery.
+The run evaluates every case and exits 1 if any condition remains unmet.
+
 ## ios
 
 ### `wf ios`
@@ -3119,25 +3523,33 @@ from; a registry is data there, never a code or manifest rewrite:
   {"registries": [{"alias", "kind", "url", "tokenEnv", "publish", "indexUrl"}],
    "libraries":  [{"name", "kind", "path", "registry"}]}
 kind is cargo-sparse, crates-io, npm or npm-tarball. url may be `env:NAME`, read
-from that variable (the environment, then the vault), because a pre-authenticated
-link is a credential and is never printed or committed. tokenEnv names the
-variable holding the publish credential. indexUrl (bucket registries) is the literal
-base of the bucket's public sparse index (`https://objectstorage.<region>.oraclecloud.com/n/<ns>/b/<bucket>/o/index/`),
+from that variable (the environment, then the vault), because a link carrying a
+credential is never printed or committed. tokenEnv names the
+variable holding the publish credential. indexUrl (git-sparse registries) is the literal
+base of the registry's public sparse index (`https://raw.githubusercontent.com/<owner>/<repo>/dev/registry/index/`),
 not a secret: Cargo records it in Cargo.lock, and the index is read from it with a plain GET.
-tokenEnv is then only the bucket's write link. publish names the adapter that releases
-there: bucket-sparse (our bucket: a static Cargo sparse registry),
+publish names the adapter that releases
+there: git-sparse (our registry/ directory of this repository: a static Cargo sparse registry),
 cargo-publish (`cargo publish --registry <alias>`: crates.io and any registry with
 Cargo's publish API), or null for a read-only registry. npm-publish and
 npm-tarball are named but not built yet.
 
-The bucket registry (alias mla) is a public bucket (read without listing) that holds only the
-index at index/ (config.json and one file per crate) and the .crate files at
-crates/<name>/<version>.crate. The libraries are public source, so a release publishes only
-files git tracks, committed, from a HEAD origin/dev already holds, that the manifest's `include` names, with no
-credential-shaped string and no vault value in them; anything else stops the release before it uploads. Readers (Cargo, `status`)
+The git registry (alias mla) is the registry/ directory of this repository: the
+index at registry/index/ (config.json and one file per crate) and the .crate files at
+registry/crates/<name>/<version>.crate. The libraries are public source, so a release publishes only
+files git tracks, committed, from a HEAD origin/dev already holds, with no credential-shaped
+string in them; anything else stops the release before it uploads. Readers (Cargo, `status`)
 fetch it with a plain GET (indexUrl); Cargo's config.json sends downloads to
-<bucket>/crates/. Writers (`release`, `prune`) write with LIBS_INDEX_WRITE_PAR_URL (a
-pre-authenticated write link ending in /o/). `prune` also needs the operator's `oci` CLI and ~/.oci.
+<registry>/crates/. `release` commits and pushes the entry to dev; no link is needed.
+
+Every service and CLI depends on a library by version and registry (`telemetry = { version =
+"0.1", registry = "mla" }`), never by path; `wf check` refuses a path dependency on a library
+(budget versioned-library-path-deps). Only a library's own manifest names a sibling by path,
+beside its version and registry. A service adopts a release by raising that version and
+committing its Cargo.lock, so a library edit with no release moves no image. To edit a
+library against a service without a release, patch it for one cargo call and do not commit the
+lockfile change: `cargo test --config 'patch.mla.service-kit.path="../service-kit"'` run in the
+service's workspace. Release in dependency order (telemetry, then service-kit).
 
 Every verb prints one JSON object on stdout and never prompts. A failure prints
 {ok: false, error, next} and exits 1; a malformed line exits 2.
@@ -3149,7 +3561,8 @@ Commands:
   release <library> <bump>    Bump the crate, publish it, write its index
   status                      Per library: the latest release and the version
                               each service pins
-  prune [options]             Delete released versions nothing on dev pins
+  outdated [options]          Per library: manifest, latest release and the
+                              consumers pinned below it
   retarget <library> <alias>  Point every consumer of a library at a registry
   help [command]              display help for command
 ```
@@ -3173,20 +3586,17 @@ and when that fails the manifest is put back. A version is never replaced: a
 second release of a version is refused before anything is touched, and a fix is
 a new version.
 
-git-sparse: the bucket-sparse layout under registry/ of this repository (crates/, index/, index/config.json): the
-entry is written, committed and pushed to dev, readers fetch it at indexUrl (raw.githubusercontent.com). The checkout must
-hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed.
-bucket-sparse: `cargo package` the crate, upload crates/<name>/<version>.crate
-with an if-absent write, append the version to the crate's sparse index file
-(index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...; the current file is read
-with a plain GET) and write index/config.json, all in the one public bucket. config.json's
-`dl` is <bucket base>/crates/{crate}/{version}.crate, derived from indexUrl; it holds no
-bucket link and no api field. Before anything is touched the release refuses: a HEAD that
+git-sparse: the sparse layout under registry/ of this repository (crates/, index/, index/config.json): `cargo package`
+the crate, store crates/<name>/<version>.crate, append the version to the crate's sparse index file
+(index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...) and write index/config.json; then the
+entry is committed and pushed to dev and readers fetch it at indexUrl (raw.githubusercontent.com). config.json's
+`dl` is <registry base>/crates/{crate}/{version}.crate, derived from indexUrl; it has no api field. The checkout must
+hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed. Before anything is touched the release refuses: a HEAD that
 origin/dev does not hold, a file of the package that git does not track or that differs
 from HEAD, a manifest without an `include` list (a library ships only the paths it names), any
 file with a credential-shaped string (a private key, a GitHub, AWS, Slack or provider key, a
 JWT, a bearer token, a signed link, an Oracle id, a secret-named value assigned a literal) and any
-file holding a value the vault holds (the vault must be readable): the bucket is public, so it may
+file holding a value the vault holds (the vault must be readable): the repository is public, so the registry may
 hold only what the public repository holds. A hit is fixed by reading the value at runtime, never by
 skipping the release. After a release, commit and push the bumped manifest before the next.
 cargo-publish: `cargo publish --registry <alias>` with the registry and its token
@@ -3196,7 +3606,7 @@ dependency order.
 
 Output: one JSON object on stdout {ok, crate, previous, version, bump, registry,
 publisher, objects, checksum, bytes, warnings}; objects are the keys written
-(bucket-sparse), checksum the sha256 of the .crate. cargo-semver-checks is not
+(git-sparse), checksum the sha256 of the .crate. cargo-semver-checks is not
 run yet; the warning says so. A failure prints {ok: false, error, next}.
 
 Arguments:
@@ -3241,36 +3651,39 @@ Options:
 
 </details>
 
-### `wf lib prune`
+### `wf lib outdated`
 
-Delete released versions from the bucket registry. A version is deleted only if
+Per library: the manifest version, the latest release and which consumers lag.
 
-Usage: `wf lib prune [options]`
+Usage: `wf lib outdated [options]`
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf lib prune [options]
+Usage: wf lib outdated [options]
 
-Delete released versions from the bucket registry. A version is deleted only if
-no Cargo.lock at origin/dev names it (any lock entry of that crate and version,
-path entries included), it is not the latest version of its crate, and it is
-older than the grace period. Never the latest, never a pinned one. A deleted
-version is first marked yanked in the index, so a new resolution never picks it,
-then its .crate is removed. A registry whose adapter cannot delete (crates.io) is
-skipped and listed with the reason. It runs `git fetch origin dev` first, because
-a stale ref could hide a pin; --no-fetch skips that. Needs the operator's `oci` CLI
-and ~/.oci, and LIBS_INDEX_WRITE_PAR_URL (the yank is written to index/ through it).
+Per library: the manifest version, the latest release and which consumers lag.
+Built on `status`: the index is read with a plain GET at the registry's public
+indexUrl, every tracked Cargo.lock is read for the pins and every tracked
+Cargo.toml for the `version` requirements on a registry dependency. Reads only;
+a lagging consumer is a finding in the output, not a failure.
 
-Output: one JSON object on stdout {ok, dryRun, graceDays, deleted | wouldDelete:
-[{crate, version, bytes, ageDays}], freedBytes, kept: [{crate, version, reason}],
-skipped: [{library, registry, why}]}. reason is latest, pinned or grace.
+Output: one JSON object on stdout:
+  {ok, error, summary: {libraries, withLaggingConsumers, manifestMismatches},
+   libraries: [{name, manifest, latest, manifestMatchesLatest,
+     pinnedBelowLatest: [{service, pinned, behind}],
+     requirements: [{manifest, req, matchesLatest}], note}],
+   thirdParty: {checked, note}}
+manifestMatchesLatest is false when the crate's manifest is not the latest
+release (a release leaves them equal; see
+docs/solutions/architecture/library-versioning.md). thirdParty.checked is
+always false: a crates.io lookup per dependency is not cheap, so run
+`cargo outdated` in a library's workspace for those. ok is false, with exit 1,
+when the registry's index could not be read.
 
 Options:
-  --dry-run           print what would be deleted and delete nothing
-  --grace-days <n>    minimum age in days (default 30)
-  --no-fetch          do not fetch origin/dev first
-  -h, --help          display help for command
+  --json      accepted and ignored: the output is always JSON
+  -h, --help  display help for command
 ```
 
 </details>
@@ -3292,7 +3705,7 @@ crates-io registry, loses it (a line left as just a version becomes `name = "1.2
 Path and git dependencies and lines that inherit from the workspace are left and
 listed. The `[registries.<alias>] index` entry of each changed workspace's
 .cargo/config.toml is regenerated from libraries.json, written literally from
-indexUrl (the bucket's public index, so no credential); a registry with no indexUrl whose url is
+indexUrl (the registry's public index, so no credential); a registry with no indexUrl whose url is
 `env:NAME` (a credential) gets nothing written and the output says which
 CARGO_REGISTRIES_<ALIAS>_INDEX to build with. libraries.json records the new
 alias. Idempotent. npm libraries and .npmrc are not handled yet.
@@ -3307,6 +3720,184 @@ Arguments:
 
 Options:
   -h, --help  display help for command
+```
+
+</details>
+
+### `wf buoy`
+
+Buoy's device and app tools from the shell, with no MCP client in between: it starts the pinned Buoy MCP server, calls one tool and prints one JSON line.
+
+Usage: `wf buoy [options] [command]`
+
+Examples:
+
+```sh
+wf buoy devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy [options] [command]
+
+Buoy's device and app tools from the shell, with no MCP client in between: it
+starts the pinned Buoy MCP server, calls one tool and prints one JSON line.
+Steps and open items: docs/runbooks/buoy.md
+
+Options:
+  -h, --help                  display help for command
+
+Commands:
+  tools [options]             List the tools the Buoy server offers.
+  call [options] <tool> [arguments]
+                              Call one tool with its arguments as one JSON
+                              object (list_devices, run_flow, screen_recording).
+  devices [options]           Shorthand for `call list_devices`.
+  doctor [options]            Shorthand for `call buoy_doctor`.
+  help [command]              display help for command
+```
+
+</details>
+
+### `wf buoy tools`
+
+List the tools the pinned Buoy MCP server offers, each with the first line of its description.
+
+Usage: `wf buoy tools [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy tools
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy tools [options]
+
+List the tools the pinned Buoy MCP server offers, each with the first line of
+its description. Prints {ok, command, tool, ms, result:{count, tools}}.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy call`
+
+Call one Buoy tool and print {ok, command, tool, ms, result}; the arguments are one JSON object.
+
+Usage: `wf buoy call [options] <tool> [arguments]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy call list_devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy call [options] <tool> [arguments]
+
+Call one Buoy tool and print {ok, command, tool, ms, result}. The result is the
+tool's own JSON; text the server adds beside it comes back as `notices`. The
+arguments are one JSON object, e.g. wf buoy call run_flow '{"steps":[...]}'.
+It exits 1 with the server's message when the tool fails or does not answer.
+
+The server is started from the app's folder (frontend/mla-tamagui), where it
+reads EXPO_PUBLIC_BUOY_KEY from its environment or .env.local, and the
+`--wait-ms` pause gives it time to admit the account before the request.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy devices`
+
+The apps Buoy sees, as `wf buoy call list_devices` prints them.
+
+Usage: `wf buoy devices [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy devices [options]
+
+The apps Buoy sees, as `wf buoy call list_devices` prints them.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy doctor`
+
+What `buoy_doctor` reports: versions, the broker, whether an account was admitted, the apps and phones, and the Desktop log.
+
+Usage: `wf buoy doctor [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy doctor
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy doctor [options]
+
+What `buoy_doctor` reports: versions, the broker, whether an account was
+admitted, the apps and phones, and the Desktop log. Start here when `devices`
+is empty.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
 ```
 
 </details>
@@ -3390,7 +3981,10 @@ Run the render-budget and unmount leak flow tests from the app and its feature p
 
 ```text
 wf perf renders [--skin tamagui|orca] [--json]
+wf perf renders --journey tamil-review [--skin tamagui|orca] [--out <report.json>] [--json]
 ```
+
+Tamil Review uses the same flow benchmark locally and in CI. The artifact records open and Reveal counts and breaks pointer input into hover, press, release and leave.
 
 ### `wf perf frames`
 
@@ -3401,7 +3995,7 @@ wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [-
 wf perf frames --platform ios|android --device <id> --url <base> --journey tamil-review [--baseline <report.json>] [--out <dir>] [--runs <n>] --json
 ```
 
-Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or redroid settings and build mode fixed between runs. The comparison is report-only.
+Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or emulator settings and build mode fixed between runs. The comparison is report-only.
 
 On the local Mac, run `wf test prepare-ios --fresh wf-perf-tamil-review --expo-go` and use the returned UDID. If idb returns an empty accessibility tree, use the harness's XCTest driver:
 
@@ -3411,19 +4005,46 @@ export WF_IOS_XCTEST_DRIVER=1
 wf test prepare-ios --device "$UDID"
 ```
 
-The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `redroid-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
+The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `android-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
 
 ### `wf perf history`
 
-Successful Tamil Review benchmarks write individual samples, summaries and memory series to `APP_FRAME_METRICS` in `.performance/history.sqlite` locally and to the job ledger in CI. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
+Successful Tamil Review benchmarks write one run (`PERF_RUN`) with its metrics, samples and memory series (`PERF_FRAMES`) through `perf-store` to `clis/app-bench/history.sqlite` locally and to the job ledger in CI. The span receiver of `wf --performance` writes the same file. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
 
 ```sh
 wf perf history --sync
 wf perf history --import path/to/frames.json
-sqlite3 .performance/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED_AT, MEDIAN FROM APP_FRAME_METRICS ORDER BY RECORDED_AT'
+sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, JOURNEY, RECORDED_AT, METRICS_JSON FROM PERF_RUN JOIN PERF_FRAMES ON PERF_RUN_ID = ID ORDER BY RECORDED_AT'
 ```
 
 `--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.
+
+### `wf perf report`
+
+One call that says what the recorded measurements show, so an agent can optimise from it and see progress over time. Each run is compared with `--baseline` (`previous`, the run before it measured the same way; `main`, the newest earlier hosted run measured the same way; or a perf run id), and every metric that moved more than `--threshold` percent is `regressed` or `improved`. The regressions are stored through `perf-store` as well, so the dashboard reads them. Exits 2 when nothing matches.
+
+```text
+wf perf report [--run <ci-run-id> | --journey <name> --platform <ios|android|react|...>] [--baseline <perf-run-id|previous|main>] [--threshold <pct>] [--trend <n>] [--out <path>] [--json]
+```
+
+`--out <path>` also writes the JSON document to that file (parent directories are created, the file is replaced atomically), whatever the print mode is. The CI Pages job writes `perf/report.json` this way for the perf dashboard.
+
+`--json` prints one document: `schema` (1), `generatedAt` (epoch seconds), `source` (the database path), `summary` (`regressed`, `improved`, `same`) and `reports`, one per journey and platform with `run`, `frames` (with its `metrics` series), `profile` (screen and interaction summaries), `resources`, `spans` (flattened depth first, each with a `depth`), `baseline`, `regressions` (`metric`, `baseline`, `value`, `delta_pct`, `verdict`) and `trend` (metric to its newest `--trend` points `run_id`, `sha`, `recorded_at`, `value`, oldest first). The types are in `dbs/perf-store/bindings/`.
+
+### `wf test run --performance --serve`
+
+Runs the OTLP receiver of `wf --performance` until interrupted, for an app on a phone or simulator to export spans to; each session is one `app-session` run in the local database. `--host` (default `127.0.0.1`) and `--port` (default 4318) choose the address. It prints one JSON line with the endpoint. See `docs/runbooks/performance-traces.md`.
+
+### `wf perf seal`
+
+`wf perf seal install` registers a git clean/smudge filter in this repository and routes `clis/app-bench/history.sqlite` through it in `.gitattributes`. The working tree keeps the plain database, and git stores it sealed with XChaCha20-Poly1305 under `CI_DB_KEY`. The same database always seals to the same bytes, so an unchanged file never shows as modified. A commit stops when the key is missing, so the plain file is never committed. A checkout without the key leaves the file sealed and warns.
+
+```sh
+wf perf seal install
+wf perf seal install --path other.sqlite --wf /path/to/wf
+```
+
+`clean` and `smudge` are the filter's two steps, reading stdin and writing stdout.
 
 ## bench
 
@@ -3755,12 +4376,112 @@ Commands:
                            sync-pricing
   sessions                 The sessions the rca service keeps: rm
   bearers                  The rca service's device bearers: mint, list, revoke
+  status                   Inspect the local service, executor, and mappers
+  start                    Start a local executor or mapper
+  stop                     Stop the selected local service, executor, or mapper
+  pair                     Mint a T3 or Orca pairing link
+  traffic                  Follow live traffic from a local RCA process
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
 ```
 
 </details>
+
+### `wf rca status`
+
+```text
+Usage: wf rca status [--service | --exec | --serve <t3|orca|conductor>] [--pid <pid>]
+
+Report local RCA processes for the current account. With no selector, report
+the service, executor, and all three mappers under targets in one JSON object.
+Select a target to filter the report by PID. Listening addresses appear when
+lsof is available. The report also shows loaded RCA Local macOS launch agents.
+```
+
+### `wf rca stop`
+
+```text
+Usage: wf rca stop <--service | --exec | --serve <t3|orca|conductor>> [--pid <pid>]
+
+Gracefully stop the selected local service, executor, or mapper. The command
+requires exactly one target. Add --pid to stop a single instance. A selected
+RCA Local macOS launch agent is unloaded to prevent an immediate restart.
+```
+
+### `wf rca start`
+
+```text
+Usage: wf rca start <--exec | --serve <t3|orca|conductor>> [options]
+
+Start the selected executor or mapper in the foreground. Put the selector
+first, followed by that program's serve options. Add --help after the selector
+to see those options.
+```
+
+### `wf rca pair`
+
+```text
+Usage: wf rca pair --serve <t3|orca> [options]
+
+Mint a pairing link through the selected T3 or Orca mapper. Put the selector
+first, followed by that program's pairing options.
+```
+
+### `wf rca traffic`
+
+```text
+Usage: wf rca traffic <--serve t3|orca|conductor|rca | --exec | --service> --traffic-dir <dir>
+
+Follow live traffic over a Unix socket in an owner-only directory. Start T3,
+Orca, Conductor or the executor with --traffic-dir <dir>. For the first-party
+gateway, use wf rca-serve serve --traffic-dir <dir> with --serve rca. For the
+RCA service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
+directory for each process. One reader can follow each socket at a time.
+
+The JSONL stream starts with ready. Traffic rows carry atMs, connection,
+local and peer addresses, protocol, direction, bytes, part, last, and either
+text or base64. T3, Orca and the executor expose HTTP bytes and WebSocket
+message payloads. Orca payloads retain the app's end-to-end encryption.
+Conductor, the first-party gateway and the RCA service expose raw TCP bytes,
+including HTTP and WebSocket framing. For the executor, incoming tool calls
+are requests and their outbound results are responses. A gap row reports
+dropped records if the reader falls behind.
+
+Traffic is available only while a reader is attached. The server stores no
+capture. Raw payloads can contain credentials and private content.
+```
+
+### `wf rca service`
+
+```text
+Usage: wf rca service <status|stop> [--pid <pid>]
+
+Inspect or stop the RCA service on this host.
+```
+
+### `wf rca service status`
+
+```text
+Usage: wf rca service status [--pid <pid>]
+
+Report local rca-service processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf rca service stop`
+
+```text
+Usage: wf rca service stop [--pid <pid>]
+
+Request graceful shutdown of local rca-service processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
 
 ### `wf rca ask`
 
@@ -4470,14 +5191,67 @@ Commands:
   electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
   electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
+  status [--state-dir <dir>]     Show running jobs, listeners, connections, recent traffic, and saved gateways
+  stop [--pid <pid>]             Shut down Mimic proxies for the current account
+  setup [--service <name>]        Install both macOS proxy helpers with one administrator authorization
+  proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
+  proxy gateway [options]  Keep one phone proxy endpoint across capture runs
+  proxy mode <record|replay|pass-through>  Select the gateway route for new connections
   proxy restore [options]  Recover device settings after an interrupted Mimic run
   proxy check [options] <set> --addr <host:port>  Check a server against what a recorded client and its reference said
   help [command]              display help for command
 ```
 
 </details>
+
+### `wf mimic status`
+
+```text
+Usage: wf mimic status [--state-dir <dir>]
+
+Report live Mimic jobs, their process owner, listen addresses, open TCP sockets,
+and last event on their readable activity traces. A listening proxy is ready
+to accept traffic; a connected proxy has an open TCP socket. Trace activity
+is independent and may be absent, even while a proxy is running.
+
+Include saved phone gateways even when stopped, and effective macOS system
+proxy settings when available. This reads the Mac or Linux host only; it does
+not inspect a phone's Wi-Fi settings or change any routes. Install lsof to
+include socket evidence.
+
+Options:
+  --state-dir <dir>  look here for saved gateways (default: wf-mimic under XDG_STATE_HOME or ~/.local/state)
+
+Output (schema mimic-status/1):
+  {schema, ok, checkedAtMs, jobs, savedGateways, macSystemProxy, warnings, next}
+Exit 0 report read, including when no jobs are running. Exit 2 if the OS process
+table cannot be read.
+```
+
+### `wf mimic stop`
+
+```text
+Usage: wf mimic stop [--pid <pid>]
+
+Stop the current account's Mimic gateway, recorder, replay and observer
+processes. Stop gateways first, unload loaded Mimic macOS launch agents,
+and let each proxy finish its own cleanup. Wait up to 30 seconds per phase
+for process exit. Report jobs that remain. Safe to repeat on an idle host.
+
+On a physical phone using a fixed gateway, turn off its manual Wi-Fi proxy
+to resume direct access after shutdown. Saved recordings and manually
+installed phone certificates remain available.
+
+Options:
+  --pid <pid>  stop just this Mimic proxy and its launch agent, if any
+
+Output (schema mimic-stop/1):
+  {schema, ok, stopped, unloadedServices, remaining, remainingServices, errors, warnings, next}
+Exit 0 when selected proxies are down. Exit 1 for an incomplete shutdown.
+Exit 2 if the command cannot read the process or service table.
+```
 
 ### `wf mimic record`
 
@@ -5421,16 +6195,37 @@ once before recording. Requires Python 3.11 or later, Node 22.12 or later, and p
 Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.
 ```
 
+### `wf mimic conductor setup-transparent`
+
+```text
+Usage: wf mimic electron conductor setup-transparent [--noninteractive]
+
+Install or update the required macOS helper for Mimic's --transparent runs.
+Setup authorizes exactly the installed loopback helper for your macOS account.
+Use --noninteractive on a macOS CI runner with administrator access via sudo.
+```
+
+### `wf mimic electron conductor setup-transparent`
+
+```text
+Usage: wf mimic electron conductor setup-transparent [--noninteractive]
+
+Install or update the required macOS helper for Mimic's --transparent runs.
+Setup authorizes exactly the installed loopback helper for your macOS account.
+Use --noninteractive on a macOS CI runner with administrator access via sudo.
+```
+
 ### `wf mimic conductor run`
 
 ```text
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
-       [--journey-driver <executable>]
+       [--journey-driver <executable>] [--transparent]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5441,6 +6236,10 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--transparent uses a temporary macOS PF lease for record, replay or mapper.
+It requires the loopback helper installed by wf mimic conductor setup-transparent.
+--startup-link passes a copied Conductor workspace chat URL to the private
+fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
 The expression returns true when ready and false while the fixture loads.
 Reference mode with --record-set routes native traffic through Mimic. The
@@ -5450,6 +6249,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
@@ -5461,10 +6261,11 @@ Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
-       [--journey-driver <executable>]
+       [--journey-driver <executable>] [--transparent]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5475,6 +6276,10 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--transparent uses a temporary macOS PF lease for record, replay or mapper.
+It requires the loopback helper installed by wf mimic conductor setup-transparent.
+--startup-link passes a copied Conductor workspace chat URL to the private
+fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
 The expression returns true when ready and false while the fixture loads.
 Reference mode with --record-set routes native traffic through Mimic. The
@@ -5484,6 +6289,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
@@ -5588,6 +6394,41 @@ Exit 0 clean, 1 a connection failed, 2 a usage or environment error.
 
 </details>
 
+### `wf mimic setup`
+
+```text
+Usage: wf mimic setup [--service <Mac network service>] [--noninteractive]
+
+Install the transparent desktop and managed simulator proxy helpers together
+on macOS with one administrator authorization. Subsequent capture and restore
+commands use their scoped helpers without a password prompt.
+
+The managed simulator helper defaults to wifi, the macOS Wi-Fi service.
+Use --service to select a custom macOS network service. On hosted macOS CI,
+pass --noninteractive when the runner already has sudo access.
+
+Output (schema mimic-setup/1): {ok, service, transparent, managed_proxy} or {ok: false, error}.
+```
+
+### `wf mimic proxy setup`
+
+```text
+Usage: wf mimic proxy setup [--service <Mac network service>] [--noninteractive]
+
+Install the managed simulator proxy helper on macOS. Setup needs administrator
+access once per Mac and authorized account. The default `wifi` selects the macOS
+Wi-Fi service. You can also pass a custom macOS network service name.
+The helper changes HTTP and HTTPS settings only on the selected network service.
+It accepts loopback proxy addresses and restores only its own protected snapshot.
+
+Use `--proxy-service wifi` for managed record, replay, and restore on Wi-Fi.
+For a custom service, use its name in setup and in those commands.
+These commands reuse the installed helper without asking for a password.
+On hosted macOS CI, use --noninteractive when the runner already has sudo access.
+
+Output (schema mimic-proxy-setup/1): {ok, service} or {ok: false, error}.
+```
+
 ### `wf mimic proxy record`
 
 Record a client against its server as a replayable cassette set
@@ -5604,7 +6445,7 @@ wf mimic proxy record --set /tmp/t3-open-chat --upstream http://127.0.0.1:18498 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf mimic proxy record [options] --set <dir> (--upstream <url> | --allow-host <host,...> --ca-out <file>)
+Usage: wf mimic proxy record [options] (--set <dir> | --run-root <dir>) (--upstream <url> | --allow-host <host,...>)
 
 Record a client against the server it is configured for, as a cassette set a
 replay can answer from. The proxy is the same loopback reverse proxy as
@@ -5676,6 +6517,7 @@ A new set recorded with --preset t3 gets [proxy.replay] ignore_keys =
 ["httpSnapshotFallback", "afterSequence"] in its mimic.toml (see
 `wf mimic proxy replay`).
 
+Run `wf mimic proxy setup --service <name>` once before a managed simulator session.
 The managed simulator session journals its previous proxy and trust before
 changing them. The proxy restores that state on exit or SIGTERM. If the
 process is killed, use `wf mimic proxy restore` with the same device and
@@ -5684,16 +6526,28 @@ proxy service.
 With --client-ip, the explicit listener accepts only that peer and refuses
 hosts outside --allow-host. Bind a specific private or link-local address
 with --listen and configure the phone's proxy manually.
+Use --ca-name to keep the phone's CA in private Mac state across runs.
+Install and trust its public certificate once, then reuse the same name.
+For a fixed phone endpoint with direct forwarding outside the selected
+hosts, put `wf mimic proxy gateway` in front of this loopback recorder.
+For unattended restarts, give the recorder an existing private directory
+with --run-root. Every launch creates a separate cassette, live trace and,
+for explicit capture, public CA file under it. A stable --ready file points
+to the current cassette and trace. With --set, explicit capture still needs
+--ca-out.
 
 Options:
   --set <dir>             the cassette set to write
+  --run-root <dir>        create separate private recording paths on each launch
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
+  --upstream-source <IP> bind outgoing connections to this loopback address
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
   --device <UDID>        manage trust and proxy for this disposable simulator
   --proxy-service <name> with --device: Mac network service to change and restore
   --client-ip <IPv4>     restrict a private explicit listener to one phone IP
   --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
+  --ca-name <name>       with --client-ip: reuse a Mac-local CA across record and replay
   --upstream-ca <pem>     with --allow-host: one more CA a real server's certificate may chain to
   --listen <addr>         where to listen (default 127.0.0.1:0)
   --preset default|t3     the rules a new set gets (default: ids and times;
@@ -5794,6 +6648,7 @@ exits 1, and "mismatches" names the route or method, why, the request as
 received (credentials masked) and the nearest recording with its place in the
 cassette (interactions.jsonl:<line>, step <n>) and the fields that differ.
 
+Run `wf mimic proxy setup --service <name>` once before a managed simulator session.
 The managed simulator session journals its previous proxy and trust before
 changing them. The proxy restores that state on exit or SIGTERM. If the
 process is killed, use `wf mimic proxy restore` with the same device and
@@ -5802,6 +6657,7 @@ proxy service.
 With --client-ip, the explicit listener accepts only that peer and refuses
 hosts outside --allow-host. Bind a specific private or link-local address
 with --listen and configure the phone's proxy manually.
+Use the same --ca-name as the recording to keep the phone's existing trust.
 
 Options:
   --listen <addr>         where to listen (default 127.0.0.1:0)
@@ -5814,6 +6670,7 @@ Options:
   --client-ip <IPv4>     restrict a private explicit listener to one phone IP
   --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
+  --ca-name <name>       with --client-ip: reuse a Mac-local CA across record and replay
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
   --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
   --suite <name>          write $WF_TEST_OUTPUT_DIR/<name>/report.json
@@ -5829,6 +6686,53 @@ Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment err
 
 </details>
 
+### `wf mimic proxy gateway`
+
+Keep one phone proxy endpoint across capture runs.
+
+```text
+Usage: wf mimic proxy gateway --listen <Mac IPv4:port> --client-ip <phone IPv4>
+                             --allow-host <host[:port],...> --recorder <loopback:port>
+                             [--replay <loopback:port>] [--mode-file <file>] [--ready <file>]
+
+Set the phone's Wi-Fi proxy to the gateway address once. Keep the gateway
+and recorder running across fuzzer jobs. In record mode, connections go
+directly to public destinations when the recorder is down. While it is up,
+only new connections to the selected hosts go to the recorder. Other
+HTTPS traffic remains encrypted end to end. The gateway writes no traffic
+files and does not change the phone's network settings.
+
+Run a capture on the named loopback address, with the same hosts and
+`--client-ip 127.0.0.1` for an IPv4 loopback recorder. Use the existing
+`--ca-name` and trusted profile. The trace is written during capture, and
+stopping the recorder seals the replayable cassette.
+
+Initialize a private --mode-file with `wf mimic proxy mode record --mode-file <file>`.
+Use the same command with `pass-through` to skip interception or `replay`
+to route the selected hosts to the dedicated replay endpoint. If that
+endpoint is down, replay requests fail without reaching the origin.
+Switching modes closes connections to the selected hosts so they reconnect
+through the new route. For isolated verification of zero upstream
+connections use the offline replay listener directly.
+
+The Mac must be awake and reachable at the configured Wi-Fi address.
+```
+
+### `wf mimic proxy mode`
+
+Select the gateway route for new connections.
+
+```text
+Usage: wf mimic proxy mode <record|replay|pass-through> --mode-file <file>
+
+Set the mode for the gateway listening on the phone's configured endpoint.
+Point the gateway at the same file. Changing the mode reconnects selected
+hosts through the new route. Other connections continue uninterrupted.
+Record forwards the selected hosts to the recorder when it is running.
+Replay forwards those hosts to the replay listener and never falls back
+to the origin. Pass-through sends traffic directly without interception.
+```
+
 ### `wf mimic proxy restore`
 
 Recover device settings after an interrupted Mimic run.
@@ -5839,7 +6743,8 @@ Usage: wf mimic proxy restore --device <UDID> --proxy-service <name> [--allow-ho
 Restore the HTTP and HTTPS proxy settings and CA trust from an interrupted
 managed simulator recording or replay. Use the same simulator, network
 service and XDG_STATE_HOME as the original run. On a developer Mac, specify
---allow-host-proxy. An active run holds the journal lock.
+--allow-host-proxy. Keep the helper installed for the configured network service.
+An active run holds the journal lock.
 
 Output (schema mimic-proxy-restore/1):
   {schema, ok, restored, device_session: {device, proxy_service}}
@@ -6684,8 +7589,8 @@ Usage: `wf secret registry sync [options]`
 ```text
 Usage: wf secret registry sync [options]
 
-Rebuild wf after editing registry.json (the registry is compiled into it), then
-re-run the same drift check the pre-commit hook runs
+Rewrite service-kit's derived copy of registry.json, rebuild wf (the registry is
+compiled into it), then re-run the same drift check the pre-commit hook runs
 
 Options:
   -h, --help  display help for command
@@ -7173,10 +8078,81 @@ Options:
 Commands:
   serve [options]             Run the server (default 127.0.0.1:3774)
   pair [options]              Mint a one-time pairing code and its URL
+  status [--pid <pid>]        List running local T3 servers
+  stop [--pid <pid>]          Gracefully stop running local T3 servers
   help [command]              display help for command
 ```
 
 </details>
+
+### `wf t3 status`
+
+```text
+Usage: wf t3 status [--pid <pid>]
+
+Report local t3-serve processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf t3 stop`
+
+```text
+Usage: wf t3 stop [--pid <pid>]
+
+Request graceful shutdown of local t3-serve processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
+
+### `wf orca-serve status`
+
+```text
+Usage: wf orca-serve status [--pid <pid>]
+
+Report local orca-serve processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf orca-serve stop`
+
+```text
+Usage: wf orca-serve stop [--pid <pid>]
+
+Request graceful shutdown of local orca-serve processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
+
+### `wf conductor-serve status`
+
+```text
+Usage: wf conductor-serve status [--pid <pid>]
+
+Report local conductor-serve processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.
+```
+
+### `wf conductor-serve stop`
+
+```text
+Usage: wf conductor-serve stop [--pid <pid>]
+
+Request graceful shutdown of local conductor-serve processes owned by the current
+account and wait up to 15 seconds for exit. Unload the known macOS launch agent
+when selected. Use --pid to stop one instance.
+Exit 0 when the selected processes are gone, including if none were running.
+Exit 1 if shutdown is incomplete.
+```
 
 ### `wf t3 serve`
 
@@ -7270,6 +8246,9 @@ Output: one JSON line when it listens:
    orchestrationProtocolVersion}
 then it runs. ok is false, with exit 1, when it cannot listen or open the store.
 
+With --traffic-dir, the listening line includes trafficSocket. Follow it with
+wf rca traffic --serve t3 using the same directory.
+
 Options:
   --bind <address>     interface to listen on (T3_BIND; default 127.0.0.1)
   --port <n>           port (T3_PORT; default 3774; 0 picks a free one)
@@ -7278,6 +8257,7 @@ Options:
   --catalog <file>     model catalog JSON (T3_CATALOG_FILE)
   --rca-url <url>      the rca service, http://host:port (T3_RCA_URL)
   --rca-workspace <id> the rca workspace turns and files act in (T3_RCA_WORKSPACE)
+  --traffic-dir <dir>  create a new private directory for the optional traffic socket
   -h, --help           display help for command
 
 Environment only (no option):
@@ -7465,13 +8445,13 @@ Actions:
                          pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
                          .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
                          declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; the weekly audit runs it
-  publish <dir>          upload one run as a run bundle to the verification-artifacts bucket under
-                         verification/test-runs/<runId>/ and post its test_runs row with the bundle's report as report_path:
+  publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
+                         CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir
-                         (result.json). bundle.json (schema 1) lists every file's public URL, report {html,json},
+                         (result.json). bundle.json (schema 1) lists every file's path in the bundle, report {html,json},
                          screenshots[], recordings[], debug, timing, traces[] (the method-hit traces, trace.json, of an
                          integration chain: `wf mimic coverage --traces` reads them), metrics, and the run's screen, warning
-                         count and timingSummary; every recording and the report page are read back from the bucket (readBack). `cache`
+                         count and timingSummary. `cache`
                          is what the build-cache shim did in the runs that stopped in the last 15 minutes and no bundle carried yet:
                          {runs, hits, misses, puts, skipped, requests, bytes, degraded, latencyMs: {get, put, exists: {n, sumMs, avgMs, maxMs}}}, null when none did.
                          verification/test-runs/index.json lists the newest 500 runs (read through the public URL and merged,

@@ -1,7 +1,7 @@
 //! `orchestration.launchThread` through the socket: a new task in one call, a retry that writes nothing, the workspaces this
 //! server builds (the project root, an existing worktree, a reused empty thread) and the launches it refuses.
 use super::support::*;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use t3_core::ports::{AgentError, AgentEventKind, EventStore, Op, SetupBatch, SetupEvent};
 
 /// The launch the phone sends for a new task on the project root (`startThreadTurn` with a thread draft).
@@ -203,14 +203,13 @@ fn setup(ok: bool) -> SetupBatch {
 
 /// The thread's projection once its first run is `status`, within 5 s.
 fn run_is(rpc: &mut Rpc, thread: &str, status: &str) -> Value {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let projection = success(&rpc.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-        if projection["runs"][0]["status"] == status || Instant::now() > deadline {
-            return projection;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let mut last = Value::Null;
+    let reached = waits::wait_until(&format!("{thread}'s first run is {status}"), Duration::from_secs(5), || {
+        last = success(&rpc.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
+        (last["runs"][0]["status"] == status).then(|| last.clone())
+    });
+    // the caller's assertion names the status it got instead
+    reached.unwrap_or(last)
 }
 
 fn worktree_ops(h: &Harness) -> Vec<Op> {

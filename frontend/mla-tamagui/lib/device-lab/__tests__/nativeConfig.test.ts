@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const appDir = path.resolve(__dirname, '../../..');
 const repo = path.resolve(appDir, '../..');
 const pkg = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
-const config = (require('../../../app.config.js') as { expo?: Record<string, unknown> } | (() => { expo: Record<string, unknown> }));
+const config = (require('../../../app.config.ts') as { expo?: Record<string, unknown> } | (() => { expo: Record<string, unknown> }));
 const expo = (typeof config === 'function' ? config() : config).expo as { plugins?: Array<string | [string, unknown]>; runtimeVersion?: string };
 
 /** Dependencies that ship a config plugin this app deliberately does not list, and why. */

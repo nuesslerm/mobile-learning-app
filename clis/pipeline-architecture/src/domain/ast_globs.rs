@@ -7,8 +7,11 @@ use std::path::Path;
 /// A package as the generator sees it: its directory, its declared type and its `[package.metadata.arch]` table.
 pub(crate) struct Typed<'a> {
     pub dir: &'a str,
+    pub name: &'a str,
     pub ty: Option<&'a str>,
     pub options: &'a Json,
+    /// The `.rs` files directly in `src`, named by the caller (the domain does no I/O).
+    pub root_files: &'a [String],
 }
 
 fn strings(value: &Json) -> Vec<String> {
@@ -28,6 +31,9 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
     let pure_override = entry["pureOverride"].as_bool() == Some(true);
     let ring_files = entry["ringFiles"].as_bool() == Some(true);
     let skip = strings(&entry["skipRings"]);
+    let all_types = entry["allTypes"].as_bool() == Some(true);
+    let excluded = strings(&entry["excludePackages"]);
+    let excluded_types = strings(&entry["excludeTypes"]);
     let all_rings = entry["rings"].as_str() == Some("*");
     let rings = strings(&entry["rings"]);
     // ast-grep matches a glob against the path from the directory of its sgconfig.yml (`backend/` for `backend/arch-rules`), so a package
@@ -38,7 +44,10 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
         let shown = p.dir.strip_prefix(base).map(|r| r.trim_start_matches('/')).filter(|_| !base.is_empty()).unwrap_or(p.dir);
         let Some(ty) = p.ty.filter(|t| types.get(*t).is_some_and(|s| s["ecosystem"] == "rust")) else { continue };
         let by_option = entry["option"].as_str().is_some_and(|name| p.options[name].as_bool() == Some(true));
-        let by_type = wanted.iter().any(|t| t == ty) || by_option;
+        if excluded.iter().any(|n| n == p.name) || excluded_types.iter().any(|t| t == ty) {
+            continue;
+        }
+        let by_type = wanted.iter().any(|t| t == ty) || by_option || all_types;
         let selected = if rings.is_empty() && !all_rings { by_type || (pure_override && p.options["pure"].as_bool() == Some(true)) } else { wanted.is_empty() || by_type };
         if !selected {
             continue;
@@ -52,7 +61,16 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
                 globs.insert(format!("**/{shown}/src/**/*.rs"));
                 continue;
             }
-            for root_file in ["lib.rs", "ports.rs"].into_iter().filter(|f| src.join(f).is_file()) {
+            if all_types {
+                // a glob's `*` crosses `/`, so the crate root files are named one by one
+                for file in p.root_files {
+                    globs.insert(format!("**/{shown}/src/{file}"));
+                }
+                if src.join("bin").is_dir() {
+                    globs.insert(format!("**/{shown}/src/bin/**/*.rs"));
+                }
+            }
+            for root_file in ["lib.rs", "ports.rs"].into_iter().filter(|f| !all_types && src.join(f).is_file()) {
                 globs.insert(format!("**/{shown}/src/{root_file}"));
             }
             for ring in types[ty]["rings"].as_object().into_iter().flat_map(|r| r.keys()).filter(|r| !skip.contains(r) && src.join(r).is_dir()) {
@@ -96,10 +114,25 @@ mod tests {
         }
         let types = json!({ "svc": { "ecosystem": "rust", "rings": { "domain": [], "api": [] } } });
         let options = json!({});
-        let packages: Vec<Typed> = ["backend/b", "backend/a", "backend/c"].into_iter().map(|dir| Typed { dir, ty: Some("svc"), options: &options }).collect();
+        let packages: Vec<Typed> = ["backend/b", "backend/a", "backend/c"].into_iter().map(|dir| Typed { dir, name: dir, ty: Some("svc"), options: &options, root_files: &[] }).collect();
         let entry = json!({ "file": "backend/arch-rules/x.yml", "types": ["svc"], "rings": ["domain"] });
         let globs = render(&root, &entry, &types, &packages);
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(globs, "  - \"**/a/src/domain/**/*.rs\"\n  - \"**/b/src/domain/**/*.rs\"\n");
+    }
+
+    #[test]
+    fn given_an_excluded_type_when_a_whole_src_is_asked_for_then_only_the_other_types_get_a_glob() {
+        let root = std::env::temp_dir().join(format!("ast-globs-types-{}", std::process::id()));
+        for dir in ["clis/a/src", "dbs/b/src"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        let types = json!({ "cli": { "ecosystem": "rust", "rings": {} }, "db": { "ecosystem": "rust", "rings": {} } });
+        let options = json!({});
+        let packages = [Typed { dir: "clis/a", name: "a", ty: Some("cli"), options: &options, root_files: &[] }, Typed { dir: "dbs/b", name: "b", ty: Some("db"), options: &options, root_files: &[] }];
+        let entry = json!({ "file": "x/rules/y.yml", "allTypes": true, "excludeTypes": ["db"] });
+        let globs = render(&root, &entry, &types, &packages);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(globs, "  - \"**/clis/a/src/**/*.rs\"\n");
     }
 }

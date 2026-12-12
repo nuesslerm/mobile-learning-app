@@ -165,7 +165,7 @@ jobs:
           test "$(uname -m)" = arm64
           root="$RUNNER_TEMP/native-conductor"
           mkdir -p "$root/vendor"
-          curl -fsSL --retry 2 -o "$root/conductor.tar.gz" \
+          curl --max-time 300 --connect-timeout 15 -fsSL --retry 2 -o "$root/conductor.tar.gz" \
             'https://cdn.crabnebula.app/asset/01M8CB8WB848TETSBSB0ZWNKVY'
           printf '%s  %s\n' 48630bd92b5dff746f5ee31c0bde8af0406c427567d04fb1a762794561a5103b "$root/conductor.tar.gz" | shasum -a 256 -c -
           tar -xzf "$root/conductor.tar.gz" -C "$root/vendor"

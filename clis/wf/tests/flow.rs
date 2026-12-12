@@ -7,6 +7,8 @@ mod support;
 mod agents;
 #[path = "flow/check.rs"]
 mod check;
+#[path = "flow/content.rs"]
+mod content;
 #[path = "flow/harness.rs"]
 mod harness;
 #[path = "flow/pipeline.rs"]
@@ -17,3 +19,5 @@ mod report;
 mod surface;
 #[path = "flow/performance.rs"]
 mod performance;
+#[path = "flow/perf_report.rs"]
+mod perf_report;

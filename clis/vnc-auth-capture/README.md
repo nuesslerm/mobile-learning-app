@@ -20,7 +20,7 @@ capture|done|launch-url` (the control channel) and `wf secret login listener` (t
 The image does not carry `wf`. Its listener is `vnc-auth-listener` (`listener/`): a crate
 that depends on `clis/wf-login` and `clis/wf-kit` by path and so builds the crates of their cargo closure
 (`clis/secrets` for the vault, `clis/wf-tailnet` for the tailnet, `clis/cdp`, `clis/http`, `libraries/rca-core` and the
-shared `clis/telemetry`), with its own lockfile, in the Dockerfile's `listener` stage. A change to the rest of wf neither
+shared `libraries/logging/rust`), with its own lockfile, in the Dockerfile's `listener` stage. A change to the rest of wf neither
 rebuilds nor redeploys this image: the vnc-auth-session leg in `clis/pipeline/src/infrastructure/legs.rs` triggers on this package
 and on exactly the directories that stage copies, and the flow test
 `ship::the_ship_plan_deploys_what_changed_since_each_service_s_running_commit` keeps the Dockerfile, that leg and

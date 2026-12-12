@@ -6,6 +6,15 @@
     { "file": "docs/solutions/architecture/package-shapes.md", "region": "shape-table" },
     { "file": "frontend/mla-tamagui/features/feature-map.cjs", "region": "feature-map", "scope": "frontend/mla-tamagui/features" },
     { "file": "frontend/feature-kit/depcruise.presets.cjs", "region": "rings" },
+    { "file": "frontend/feature-kit/depcruise.presets.cjs", "region": "ring-content" },
+    { "file": "backend/arch-rules/domain-uses-no-io-crate.yml", "region": "ast-grep-files", "rings": ["domain"], "ringFiles": true },
+    { "file": "backend/arch-rules/domain-uses-no-io-crate.yml", "region": "ast-grep-forbid", "ring": "domain" },
+    { "file": "backend/arch-rules/application-uses-no-io-crate.yml", "region": "ast-grep-files", "rings": ["application"] },
+    { "file": "backend/arch-rules/application-uses-no-io-crate.yml", "region": "ast-grep-forbid", "ring": "application" },
+    { "file": "backend/arch-rules/entities-and-migrations-live-in-infrastructure.yml", "region": "ast-grep-files", "allTypes": true, "excludeTypes": ["db-package"] },
+    { "file": "backend/arch-rules/entities-and-migrations-live-in-infrastructure.yml", "region": "ast-grep-forbid", "exclusive": true },
+    { "file": "backend/arch-rules/store-infrastructure-stays-inside-its-crate.yml", "region": "ast-grep-files", "allTypes": true, "excludePackages": ["ci-store", "perf-store"] },
+    { "file": "backend/arch-rules/store-infrastructure-stays-inside-its-crate.yml", "region": "ast-grep-forbid", "surface": true },
     { "file": "backend/arch-rules/domain-depends-on-nothing-outer.yml", "region": "ast-grep-files", "rings": ["domain"], "ringFiles": true },
     { "file": "backend/arch-rules/application-does-not-reach-outward.yml", "region": "ast-grep-files", "rings": ["application"] },
     { "file": "backend/arch-rules/api-does-not-use-infrastructure.yml", "region": "ast-grep-files", "rings": ["api"] },
@@ -18,6 +27,10 @@
     { "file": "backend/arch-rules/core-crate-does-no-io.yml", "region": "ast-grep-files", "pureOverride": true, "skipRings": ["testing"] },
     { "file": "clis/arch-rules/core-does-no-io.yml", "region": "ast-grep-files", "option": "flat" }
   ],
+  "crateSurfaces": [
+    { "package": "ci-store", "crate": "ci_store", "consumersMayNotImport": ["infrastructure"] },
+    { "package": "perf-store", "crate": "perf_store", "consumersMayNotImport": ["infrastructure"] }
+  ],
   "types": {
     "rust-service": {
       "ecosystem": "rust",
@@ -28,7 +41,17 @@
       "requiredFiles": ["lib.rs|main.rs"],
       "requiredAnyOf": [["domain", "application", "api", "infrastructure"]],
       "allowedRoot": ["lib.rs", "main.rs", "compose.rs", "ports.rs", "testing.rs"],
-      "mayDependOn": ["rust-service", "rust-lib"],
+      "ringContent": {
+        "rings": {
+          "domain": { "holds": "types, rules and ports of the crate's own language; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "application": { "holds": "use cases over domain and the crate's own ports; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio::fs", "tokio::net", "tokio::process", "tokio::signal", "tokio::io", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "infrastructure": { "holds": "adapters of the ports, SeaORM entities and migrations, the I/O crates" },
+          "testing": { "holds": "doubles and fixtures behind the testing feature" },
+          "api": { "holds": "the transport of the service: routes, handlers, wire mapping" }
+        },
+        "exclusiveTo": [{ "ring": "infrastructure", "names": ["DeriveEntityModel", "DeriveMigrationName", "MigrationTrait", "MigratorTrait"], "paths": ["sea_orm::entity", "sea_orm_migration"] }]
+      },
+      "mayDependOn": ["rust-service", "rust-lib", "db-package"],
       "mayDevDependOn": ["rust-lib"],
     "lsLint": [
       {"path": "src", "rules": {".dir": "regex:(src|domain|application|infrastructure|api|testing)", ".rs": "regex:(lib|main|compose|ports|testing)"}},
@@ -45,12 +68,46 @@
       "requiredFiles": ["lib.rs"],
       "requiredAnyOf": [["domain", "application", "infrastructure", "testing"]],
       "allowedRoot": ["lib.rs", "testing.rs", "bin"],
-      "mayDependOn": ["rust-lib", "rust-service"],
+      "ringContent": {
+        "rings": {
+          "domain": { "holds": "types, rules and ports of the crate's own language; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "application": { "holds": "use cases over domain and the crate's own ports; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio::fs", "tokio::net", "tokio::process", "tokio::signal", "tokio::io", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "infrastructure": { "holds": "adapters of the ports, SeaORM entities and migrations, the I/O crates" },
+          "testing": { "holds": "doubles and fixtures behind the testing feature" }
+        },
+        "exclusiveTo": [{ "ring": "infrastructure", "names": ["DeriveEntityModel", "DeriveMigrationName", "MigrationTrait", "MigratorTrait"], "paths": ["sea_orm::entity", "sea_orm_migration"] }]
+      },
+      "mayDependOn": ["rust-lib", "rust-service", "db-package"],
       "mayDevDependOn": ["rust-lib"],
     "lsLint": [
       {"path": "src", "rules": {".dir": "regex:(src|domain|application|infrastructure|testing|bin)", ".rs": "regex:(lib|testing)"}},
       {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
       {"path": "src/bin", "rules": {".dir": "kebab-case", ".rs": "kebab-case"}}
+    ]
+    },
+    "db-package": {
+      "ecosystem": "rust",
+      "pure": false,
+      "ringRoots": ["src"],
+      "rings": { "domain": [], "application": ["domain"], "infrastructure": ["application", "domain"], "testing": ["domain", "application", "infrastructure"] },
+      "ringTests": { "domain": "unit", "application": "unit", "infrastructure": "contract" },
+      "requiredFiles": ["lib.rs", "domain", "application", "infrastructure"],
+      "allowedRoot": ["lib.rs", "testing.rs"],
+      "ringContent": {
+        "rings": {
+          "domain": { "holds": "pure records of the tables, the ts-rs export; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "application": { "holds": "ports, report assembly, regression rules and the open() constructor traits; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio::fs", "tokio::net", "tokio::process", "tokio::signal", "tokio::io", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "infrastructure": { "holds": "SeaORM entities, migrations and the repositories that implement the ports; the only place SeaORM entity and migration code may live" },
+          "testing": { "holds": "in-memory doubles and fixtures behind the testing feature" }
+        },
+        "exclusiveTo": [{ "ring": "infrastructure", "names": ["DeriveEntityModel", "DeriveMigrationName", "MigrationTrait", "MigratorTrait"], "paths": ["sea_orm::entity", "sea_orm_migration"] }]
+      },
+      "mayDependOn": ["db-package", "rust-lib"],
+      "mayDevDependOn": ["rust-lib"],
+    "lsLint": [
+      {"path": "src", "rules": {".dir": "regex:(src|domain|application|infrastructure|testing)", ".rs": "regex:(lib|testing)"}},
+      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
+      {"path": "src/*/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
     ]
     },
     "rust-cli": {
@@ -61,7 +118,18 @@
       "ringTests": { "domain": "unit", "infrastructure": "contract", "bin": "flow" },
       "requiredFiles": ["lib.rs|main.rs"],
       "allowedRoot": ["*"],
-      "mayDependOn": ["rust-cli", "rust-lib", "rust-service"],
+      "ringContent": {
+        "rings": {
+          "domain": { "holds": "types, rules and ports of the crate's own language; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "application": { "holds": "use cases over domain and the crate's own ports; no I/O crate", "forbidUse": ["std::fs", "std::net", "std::process", "std::env", "tokio::fs", "tokio::net", "tokio::process", "tokio::signal", "tokio::io", "sea_orm", "sea_orm_migration", "sqlx", "reqwest", "axum"] },
+          "infrastructure": { "holds": "adapters of the ports, SeaORM entities and migrations, the I/O crates" },
+          "testing": { "holds": "doubles and fixtures behind the testing feature" }
+        },
+        "exclusiveTo": [{ "ring": "infrastructure", "names": ["DeriveEntityModel", "DeriveMigrationName", "MigrationTrait", "MigratorTrait"], "paths": ["sea_orm::entity", "sea_orm_migration"] }],
+        "rootFiles": ["lib.rs", "main.rs", "testing.rs"],
+        "rootDirs": ["bin"]
+      },
+      "mayDependOn": ["rust-cli", "rust-lib", "rust-service", "db-package"],
       "mayDevDependOn": ["rust-lib"]
     },
     "ts-feature": {
@@ -81,7 +149,19 @@
       "requiredFiles": ["index.ts|index.tsx"],
       "requiredAnyOf": [["domain", "data", "state", "ui", "di", "routes"]],
       "allowedRoot": ["index.ts", "index.tsx", "__tests__", "__mocks__", "project.json"],
-      "mayDependOn": ["ts-lib"],
+      "ringContent": {
+        "rings": {
+          "domain": { "holds": "pure types and functions; no framework, no I/O library" },
+          "data": { "holds": "adapters of the ports: storage, network, the device", "io": true, "tsx": true },
+          "state": { "holds": "stores and query hooks, and the context providers beside them", "io": true, "tsx": true },
+          "ui": { "holds": "components and screens", "tsx": true },
+          "di": { "holds": "the composition root and its providers", "tsx": true },
+          "routes": { "holds": "route files that mount screens", "tsx": true },
+          "testing": { "holds": "doubles and render helpers", "tsx": true }
+        },
+        "ioLibraries": ["expo-file-system", "react-native-fs", "expo-secure-store", "@react-native-async-storage/async-storage", "axios", "ky"]
+      },
+      "mayDependOn": ["ts-lib", "db-ts"],
       "mayDevDependOn": ["config"]
     },
     "ts-lib": {
@@ -100,6 +180,25 @@
       "requiredAnyOf": [["ports", "core", "adapters", "ui"]],
       "allowedRoot": ["index.ts", "index.tsx", "index.mjs", "index.d.mts"],
       "mayDependOn": ["ts-lib"],
+      "mayDevDependOn": ["config"]
+    },
+    "db-ts": {
+      "ecosystem": "ts",
+      "pure": false,
+      "ringRoots": ["src"],
+      "rings": { "schema": [], "testing": ["schema"] },
+      "ringTests": { "schema": "unit" },
+      "requiredFiles": ["index.ts"],
+      "requiredAnyOf": [["schema"]],
+      "allowedRoot": ["index.ts"],
+      "ringContent": {
+        "rings": {
+          "schema": { "holds": "Zod schemas generated from the ts-rs bindings of the Rust package and the types inferred from them; no I/O library" },
+          "testing": { "holds": "fixtures that parse against the schemas" }
+        },
+        "ioLibraries": []
+      },
+      "mayDependOn": [],
       "mayDevDependOn": ["config"]
     },
     "ts-tool": {
@@ -130,7 +229,7 @@
       "requiredFiles": [],
       "requiredAnyOf": [["app", "lib"]],
       "allowedRoot": ["*"],
-      "mayDependOn": ["ts-feature", "ts-lib"],
+      "mayDependOn": ["ts-feature", "ts-lib", "db-ts"],
       "mayDevDependOn": ["config"]
     },
     "config": {

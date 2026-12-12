@@ -3,7 +3,7 @@
 //! running is followed to its end. An agent event is folded once: its receipt in the event store says so, so a replay writes nothing twice.
 use super::engine::Engine;
 use crate::domain::decider::{Launch, Outcome, RunStep};
-use crate::application::ports::{AgentApi, AgentError, AgentEvent, AgentEventKind, AgentThread, AgentTurn, Follow, Log, MetaStore, Op, StoreError};
+use crate::application::ports::{AgentApi, AgentError, AgentEvent, AgentEventKind, AgentThread, AgentTurn, Follow, Log, MetaStore, Op, StoreError, Waiter};
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,6 +20,7 @@ pub struct Runner {
     engine: Arc<Engine>,
     meta: Arc<dyn MetaStore>,
     log: Arc<dyn Log>,
+    waiter: Arc<dyn Waiter>,
     stops: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Threads whose queue a forced stop holds: nothing queued is followed until the phone starts one or resumes the queue.
     held: Mutex<HashSet<String>>,
@@ -45,8 +46,8 @@ fn observed_run(thread: &str, turn: &str) -> String {
 }
 
 impl Runner {
-    pub fn new(agent: Arc<dyn AgentApi>, engine: Arc<Engine>, meta: Arc<dyn MetaStore>, log: Arc<dyn Log>) -> Runner {
-        Runner { agent, engine, meta, log, stops: Mutex::new(HashMap::new()), held: Mutex::new(HashSet::new()), draining: Mutex::new(HashSet::new()), detached_cursors: Mutex::default() }
+    pub fn new(agent: Arc<dyn AgentApi>, engine: Arc<Engine>, meta: Arc<dyn MetaStore>, log: Arc<dyn Log>, waiter: Arc<dyn Waiter>) -> Runner {
+        Runner { agent, engine, meta, log, waiter, stops: Mutex::new(HashMap::new()), held: Mutex::new(HashSet::new()), draining: Mutex::new(HashSet::new()), detached_cursors: Mutex::default() }
     }
 
     pub fn agent(&self) -> &dyn AgentApi {
@@ -75,13 +76,7 @@ impl Runner {
     /// The turn of a run the phone names after it started, which can be a moment before the link is written: waits for the link, and gives
     /// up after half a second, when the name is not a run of ours at all.
     pub fn turn_of_started_run(&self, run: &str) -> Option<String> {
-        for _ in 0..50 {
-            if let Some(turn) = self.turn_of_run(run) {
-                return Some(turn);
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        None
+        self.waiter.until("the run's link is written", std::time::Duration::from_millis(500), || self.turn_of_run(run))
     }
 
     fn set<'a>(&self, which: &'a Mutex<HashSet<String>>) -> std::sync::MutexGuard<'a, HashSet<String>> {

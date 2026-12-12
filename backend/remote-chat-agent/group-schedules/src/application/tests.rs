@@ -56,13 +56,10 @@ fn summary(event: &Event) -> (String, Value) {
 }
 
 async fn settled(rig: &Rig, schedule: &str, status: RunStatus) {
-    for _ in 0..200 {
-        if rig.schedules.list().unwrap().iter().any(|t| t.id == schedule && t.last_run_status == status) {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
+    let reached = waits::poll_until_async("the schedule settles", Duration::from_secs(1), || rig.schedules.list().unwrap().iter().any(|t| t.id == schedule && t.last_run_status == status).then_some(())).await;
+    if reached.is_err() {
+        panic!("{schedule} never reached {status:?}: {:?}", rig.schedules.list());
     }
-    panic!("{schedule} never reached {status:?}: {:?}", rig.schedules.list());
 }
 
 #[test]

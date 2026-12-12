@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { TestCase } from '../../../domain/run/execution';
 import type { JudgePayload } from '../../runner/judgeProtocol';
@@ -7,7 +7,6 @@ import { judge, startJudge, watched } from './support/judgeRun';
 import { spawnNodeWorker } from './support/nodeWorkerSpawn';
 import { signal } from './support/signal';
 
-vi.setConfig({ testTimeout: 60_000 });
 
 const CASE_MS = 5000;
 const payload = (code: string, cases: TestCase[], extra: Partial<JudgePayload> = {}): JudgePayload => ({ code, methodName: 'twoSum', testCases: cases, ...extra });

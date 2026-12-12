@@ -16,7 +16,7 @@ Every URL or deep link shared with the user is a markdown link with a short labe
 
 ## Act, don't ask
 
-Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`bws secret list`, `env`, `~/.oci`, `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
+Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`wf secret get`; on the Mac the vault tokens are Keychain items named `BWS_*_ACCESS_TOKEN`, not shell env vars; `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
 
 ## Code architecture
 
@@ -36,7 +36,7 @@ Pushing to `dev` runs one pipeline, the reusable `pipeline.yml`, called by `ci-h
 
 ## Commit by batch, never wait on CI
 
-One commit per verified batch (a track or round of slices), never per slice. Land it: `git fetch origin dev && git rebase origin/dev`, push; within an hour, a restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; a newer push supersedes it, a red run is one more item of work.
+One commit per verified batch (a track or round of slices), never per slice. On `dev`, fetch, merge `origin/dev` if needed, then push. Never rebase `dev`. Within an hour, a restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; a newer push supersedes it, a red run is one more item of work.
 
 ## Parallel agents in the sandbox
 
@@ -44,7 +44,7 @@ Work independent issue items in parallel, at most 2 agents at once, one per git 
 
 ## Track long work in one issue
 
-Goal, numbered decisions, `###` items (Local/CI boxes, Do, Proof, State), Blocked, Done; edit the body only, never comments: `docs/solutions/workflow/work-tracking-issue.md`.
+Use visible checklists with inline status and one `📍 Currently here` marker. Update the live issue at checkpoints. See `docs/solutions/workflow/work-tracking-issue.md`.
 
 ## Land on dev
 
@@ -76,8 +76,8 @@ Name them `<What> clock (<cadence>)` and fire a one-sentence tick into the persi
 
 ## Tooling rules that bite
 
-- Devices: the agent sandbox runs the Android emulator only in CI (never `wf android start-device|stop-device|lease` by hand). On the user's own Mac the local iOS Simulator and Android emulator are fine via `wf` (`wf perf frames`), never raw `simctl`.
-- `wf` only, never raw `simctl`; browser verification is `wf browser` against a local `expo export --platform web` (`wf test prepare --web`).
+- Devices: use `wf`, never raw `simctl`. Sandbox Android emulators run only in CI. On a Mac use `wf perf frames` locally. Follow “Drive an owner's iPhone” in `docs/runbooks/record-and-replay-a-mobile-run.md`.
+- Browser verification uses `wf browser` with a local web export (`wf test prepare --web`).
 - RTK: call `rtk <tool>` directly; never append `| head`, `| tail` or `| cat` (the hook blocks it and names the command): `docs/solutions/tooling-decisions/rtk-usage.md`.
 - Background processes: keep the PID from launch (`setsid nohup … & echo $! > .agents/tmp/<name>.pid`); `pgrep -f`/`pkill -f` match your own shell.
 - Long cross-builds run in the background with raw output to a log file.

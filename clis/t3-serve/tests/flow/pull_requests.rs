@@ -640,15 +640,11 @@ fn expect_guide_reads(h: &Harness) {
 
 /// The guide the phone reads, once its run is over: waits for the run to end.
 fn finished_guide(rpc: &mut Rpc) -> Value {
-    for _ in 0..200 {
-        let read = rpc.call("pullRequests.reviewGuide", pr_ref(12));
-        let read = success(&read).clone();
-        if read["run"].is_null() || read["run"]["_tag"] == "Failed" {
-            return read;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
-    panic!("the review guide run never ended");
+    waits::wait_until("the review guide run ends", std::time::Duration::from_secs(5), || {
+        let read = success(&rpc.call("pullRequests.reviewGuide", pr_ref(12))).clone();
+        (read["run"].is_null() || read["run"]["_tag"] == "Failed").then_some(read)
+    })
+    .unwrap_or_else(|missed| panic!("{missed}"))
 }
 
 #[test]
@@ -706,12 +702,8 @@ fn a_review_guide_is_refused_while_guides_are_off_or_no_model_is_set_a_second_as
     let second = rpc.call("pullRequests.generateReviewGuide", pr_ref(12));
     // Then the first starts a run and the second finds it and starts none
     assert_eq!((success(&first)["started"].clone(), success(&second)["started"].clone(), success(&second)["run"]["_tag"].clone()), (json!(true), json!(false), json!("Running")));
-    for _ in 0..200 {
-        if !h.agent.turns.lock().unwrap().is_empty() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    waits::wait_until("the review guide run starts a turn", std::time::Duration::from_secs(5), || (!h.agent.turns.lock().unwrap().is_empty()).then_some(()))
+        .unwrap_or_else(|missed| panic!("{missed}"));
     assert_eq!(h.agent.turns.lock().unwrap().len(), 1);
     // When that turn fails, and a model answers a new head with something that is no guide
     h.agent.append(&h.agent.turns.lock().unwrap()[0].thread_id, Some("u1"), AgentEventKind::Failure("the model is out of credit".into()));

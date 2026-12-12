@@ -87,6 +87,7 @@ export function DashboardsIndexScreen() {
         <InsetGroup testID="DashboardsIndexScreen-Group">
           <DashboardRow icon="cpu" label="Infrastructure" href={'/dashboards/infra' as Href} testID="DashboardsRow-Infrastructure" />
           <DashboardRow icon="bot" label="Agents" href={'/dashboards/agents' as Href} testID="DashboardsRow-Agents" />
+          <DashboardRow icon="clock" label="Performance" href={'/dashboards/perf' as Href} testID="DashboardsRow-Performance" />
         </InsetGroup>
         <Text variant="muted" marginX="lg" testID="DashboardsIndexScreen-DataAgeLine">
           {dataAgeLine(dataAge)}

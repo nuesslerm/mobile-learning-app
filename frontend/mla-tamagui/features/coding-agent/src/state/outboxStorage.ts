@@ -15,6 +15,7 @@
 // `coding-agent.outbox`, is intentionally co-located with the other
 // coding-agent keys (`coding-agent.token`) so the AsyncStorage namespace
 // for the feature stays under one prefix.
+import { tracedPort } from '@lib/tracing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Logger } from '@lib/logging';
 import {
@@ -33,7 +34,7 @@ export type OutboxStorageOptions = {
   storage?: OutboxStorage;
 };
 
-const defaultStorage: OutboxStorage = AsyncStorage;
+const defaultStorage: OutboxStorage = tracedPort(AsyncStorage, 'outbox');
 
 function isOutboxItem(value: unknown): value is OutboxItem {
   return OutboxItemSchema.safeParse(value).success;

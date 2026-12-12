@@ -369,7 +369,9 @@ impl Inner {
         let weak: Weak<Inner> = Arc::downgrade(self);
         let tick = (self.idle / 4).clamp(Duration::from_millis(50), Duration::from_secs(5));
         std::thread::spawn(move || loop {
-            std::thread::sleep(tick);
+            if waits::wait_until("the browser is dropped", tick, || (weak.strong_count() == 0).then_some(())).is_ok() {
+                return;
+            }
             let Some(inner) = weak.upgrade() else { return };
             let mut state = inner.lock();
             inner.reap_locked(&mut state);

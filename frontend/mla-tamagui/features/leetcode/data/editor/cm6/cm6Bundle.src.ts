@@ -23,6 +23,7 @@ import {
   syntaxHighlighting,
   defaultHighlightStyle,
   HighlightStyle,
+  ensureSyntaxTree,
 } from '@codemirror/language';
 import {
   Compartment,
@@ -56,6 +57,15 @@ import {
   type SelRange,
 } from '@lib/code-editor-api';
 import { tags } from '@lezer/highlight';
+import {
+  CANVAS_FONT_SCALE,
+  CANVAS_GUTTER_ELEMENT_MIN_WIDTH,
+  CANVAS_GUTTER_TEXT_END,
+  CANVAS_LINE_HEIGHT_SCALE,
+  CANVAS_LINE_INSET,
+  CANVAS_LINE_INSET_END,
+} from '../../../domain/editor/canvasMetrics';
+import { CONTRAST_SYNTAX } from '../../../domain/editor/overlayHighlight';
 import { Logger } from '@lib/logging';
 import { createPageTransport } from '@lib/webview-rpc';
 import { createCm6Host, revisionField, selectionOf, setRevisionBase, typingCalls } from './cm6Host';
@@ -73,6 +83,8 @@ declare global {
   };
   interface Window {
     ReactNativeWebView?: ReactNativeWebViewBridge;
+    /** set by the page html before the bundle runs: the page's clock at the start of its script */
+    __cm6T0?: number;
     /** the typed editor API: the same engine the host reaches over the rpc channel */
     __editorEngine__?: EditorEngine;
     /** set by the page html in tests only */
@@ -245,23 +257,21 @@ const completionFor = (language: string) =>
     entries: currentCompletion.entries,
     onOpenChange: (open) => core?.ingestCompletion(open),
   });
-const CANVAS_FONT_SCALE = 1.055;
-const CANVAS_LINE_HEIGHT_SCALE = 0.982;
 const EDITOR_FONT = "'Menlo', 'Courier New', monospace";
-const CANVAS_LINE_INSET = '9px';
+const CANVAS_LINE_INSET_PX = `${CANVAS_LINE_INSET}px`;
 const CONTRAST_ACTIVE_LINE = '#0f0f15';
-const CONTRAST_FUNCTION = '#40A990';
-const CONTRAST_COMMENT = '#57606D';
-const CONTRAST_TYPE = '#65DCC3';
+const CONTRAST_FUNCTION = CONTRAST_SYNTAX.function;
+const CONTRAST_COMMENT = CONTRAST_SYNTAX.comment;
+const CONTRAST_TYPE = CONTRAST_SYNTAX.type;
 
 const contrastHighlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.definitionKeyword, tags.controlKeyword], color: '#FF3B91' },
+  { tag: [tags.keyword, tags.definitionKeyword, tags.controlKeyword], color: CONTRAST_SYNTAX.keyword },
   { tag: [tags.className, tags.typeName], color: CONTRAST_TYPE },
   { tag: tags.function(tags.variableName), color: CONTRAST_FUNCTION },
-  { tag: [tags.null, tags.bool, tags.number, tags.propertyName], color: '#AC64FA' },
-  { tag: [tags.string, tags.regexp], color: '#9ACC78' },
+  { tag: [tags.null, tags.bool, tags.number, tags.propertyName], color: CONTRAST_SYNTAX.literal },
+  { tag: [tags.string, tags.regexp], color: CONTRAST_SYNTAX.string },
   { tag: [tags.comment, tags.docComment], color: CONTRAST_COMMENT },
-  { tag: [tags.punctuation, tags.operator], color: '#A0ABB9' },
+  { tag: [tags.punctuation, tags.operator], color: CONTRAST_SYNTAX.punctuation },
 ]);
 
 function buildConfigExtensions(cfg: EditorConfig) {
@@ -278,14 +288,14 @@ function buildConfigExtensions(cfg: EditorConfig) {
         fontFamily: EDITOR_FONT,
         height: '100%',
         backgroundColor: cfg.backgroundColor,
-        ...(contrast ? { color: '#F1F1F4' } : {}),
+        ...(contrast ? { color: CONTRAST_SYNTAX.text } : {}),
       },
       '.cm-content': {
         padding: canvas ? '0 0 12px' : '12px 0',
         caretColor: cursorColor,
       },
       '.cm-line': {
-        padding: canvas ? `0 6px 0 ${CANVAS_LINE_INSET}` : '0 12px',
+        padding: canvas ? `0 ${CANVAS_LINE_INSET_END}px 0 ${CANVAS_LINE_INSET_PX}` : '0 12px',
       },
       ...(canvas ? { '.cm-lineWrapping': { whiteSpace: 'pre-wrap' } } : {}),
       '.cm-scroller': {
@@ -305,7 +315,7 @@ function buildConfigExtensions(cfg: EditorConfig) {
       ...(contrast ? {
         '&.cm-focused .cm-activeLine': {
           background: canvas
-            ? `linear-gradient(90deg, #0000 ${CANVAS_LINE_INSET}, ${CONTRAST_ACTIVE_LINE} ${CANVAS_LINE_INSET})`
+            ? `linear-gradient(90deg, #0000 ${CANVAS_LINE_INSET_PX}, ${CONTRAST_ACTIVE_LINE} ${CANVAS_LINE_INSET_PX})`
             : CONTRAST_ACTIVE_LINE,
         },
         '.cm-activeLineGutter': { backgroundColor: 'transparent' },
@@ -319,8 +329,8 @@ function buildConfigExtensions(cfg: EditorConfig) {
         color: cfg.gutterColor,
       },
       '.cm-lineNumbers .cm-gutterElement': {
-        padding: '0 8px 0 4px',
-        minWidth: canvas ? '42px' : '28px',
+        padding: `0 ${CANVAS_GUTTER_TEXT_END}px 0 4px`,
+        minWidth: canvas ? `${CANVAS_GUTTER_ELEMENT_MIN_WIDTH}px` : '28px',
       },
       '&.cm-focused': {
         outline: 'none',
@@ -427,16 +437,15 @@ function buildState(cfg: EditorConfig, doc: string, selection?: SelRange) {
       Logger.withError(error).warn('editor.api.ingest_failed');
     }
   });
-  // CodeMirror drops the mouse events a browser emits after a touch (for two seconds) and waits for the browser to move the caret.
-  // A tap that focuses the editor and is followed at once by typing can beat that, and the letters land at the old caret.
-  // So the tap's own position is taken here, the moment the emulated mouse event arrives.
+  // In the web page (an iframe) CodeMirror drops the mouse events after a touch and the browser may place the caret only after typing began,
+  // so the tap's own position is taken on that emulated mousedown. A native WebView places its own caret: taking it there put typed text at the line start on Android.
   let lastTouchAt = 0;
   const touchHandler = EditorView.domEventHandlers({
     touchstart: () => {
       lastTouchAt = Date.now();
     },
     mousedown: (event, v) => {
-      const anchor = Date.now() - lastTouchAt < 2000 && v.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+      const anchor = window.parent !== window && Date.now() - lastTouchAt < 2000 && v.posAtCoords({ x: event.clientX, y: event.clientY }, false);
       if (anchor !== false && anchor !== null && v.state.selection.main.empty) v.dispatch({ selection: { anchor }, userEvent: 'select.pointer' });
       return false;
     },
@@ -540,6 +549,7 @@ function createEditor(cfg: EditorConfig) {
   view?.destroy();
   currentConfig = cfg;
   setRevisionBase(0);
+  const createStart = performance.now();
   view = new EditorView({
     state: buildState(cfg, cfg.initialText),
     parent: (() => {
@@ -569,11 +579,55 @@ function createEditor(cfg: EditorConfig) {
   disableTextAssist(document.body);
   disableTextAssist(view.contentDOM);
   if (!cfg.noAutoFocus) view.focus();
+  const createMs = performance.now() - createStart;
   postToRN({
     type: 'hydrated',
     text: view.state.doc.toString(),
     ...getEditorState(view),
   });
+  traceHighlight(view, createStart, createMs);
+}
+
+/**
+ * Says when the first highlighted frame is on the page: how long the view took to build, how long a full parse of the text takes
+ * (parseMs, 0 when the parse had already finished), whether the tree covers the text and how many spans carry a highlight class one frame
+ * after the build. The host adds where this lands on its own clock; see 'editor.highlight'.
+ */
+function traceHighlight(editor: EditorView, createStart: number, createMs: number) {
+  const parseStart = performance.now();
+  const tree = ensureSyntaxTree(editor.state, editor.state.doc.length, 1000);
+  const parseMs = performance.now() - parseStart;
+  requestAnimationFrame(() => {
+    const paintMs = performance.now() - createStart;
+    postToRN({
+      type: 'highlighted',
+      createMs,
+      parseMs,
+      paintMs,
+      treeCovered: tree !== null && tree.length >= editor.state.doc.length,
+      styledSpans: editor.dom.querySelectorAll('.cm-line span[class]').length,
+      docLength: editor.state.doc.length,
+      pageMs: performance.now() - (window.__cm6T0 ?? createStart),
+      geometry: pageGeometry(editor),
+    });
+  });
+}
+
+/** Where the first line of text sits and how big it is, for comparing with the native startup overlay it replaces. */
+function pageGeometry(editor: EditorView) {
+  const root = editor.dom.getBoundingClientRect();
+  const line = editor.dom.querySelector('.cm-line');
+  const rect = line?.getBoundingClientRect();
+  const style = line ? getComputedStyle(line) : null;
+  return {
+    textLeft: rect && style ? rect.left - root.left + parseFloat(style.paddingLeft) : 0,
+    firstLineTop: rect ? rect.top - root.top : 0,
+    lineHeight: rect?.height ?? 0,
+    fontSize: style ? parseFloat(style.fontSize) : 0,
+    fontFamily: style?.fontFamily.split(',')[0] ?? '',
+    gutterWidth: editor.dom.querySelector('.cm-gutters')?.getBoundingClientRect().width ?? 0,
+    contentHeight: editor.contentHeight,
+  };
 }
 
 // ─── Typed editor API ─────────────────────────────────────────────────────────
@@ -603,6 +657,8 @@ window.addEventListener('message', (event) => {
     }
     case 'blur':
       view?.contentDOM.blur();
+      // Android keeps drawing its caret handle over a blurred editor until the page's own selection is gone.
+      window.getSelection()?.removeAllRanges();
       break;
   }
 });

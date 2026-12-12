@@ -80,3 +80,9 @@ variable "tailnet" {
   })
   default = null
 }
+
+variable "browser" {
+  description = "Turn on the rca browser group (RCA_BROWSER=1): the phone's Browser tab and live preview. Off by default because Chromium needs memory."
+  type        = bool
+  default     = false
+}

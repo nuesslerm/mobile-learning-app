@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -43,10 +45,10 @@
       "InfraWindowSelectorControl-30d",
       "InfraDashboardScreen-NotConfigured"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nInfrastructure\n1h\n24h\n7d\n30d\nReporting service is not configured, so there is nothing to chart."
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nInfrastructure\n1h\n24h\n7d\n30d\nReporting service is not configured, so there is nothing to chart."
   },
   "timings": {
-    "render_ms": 196
+    "render_ms": 198
   },
   "name": "featurebaselines/final-given-a-build-made-for-the-skin-when-the-infras-2ef74f.dark",
   "image": {

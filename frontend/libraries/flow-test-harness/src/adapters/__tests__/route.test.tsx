@@ -8,7 +8,6 @@ import {
   useNavigation,
   usePathname,
 } from 'expo-router';
-import type { Context } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { describe, expect, it } from 'vitest';
 
@@ -20,6 +19,7 @@ import {
   userEvent,
   within,
 } from '../../index';
+import { drawerNavigationContext } from '../flowRouterState';
 import { renderRoute } from '../route';
 
 function OuterLayout() {
@@ -69,9 +69,7 @@ function MenuScreen() {
   );
 }
 
-type DrawerNavigation = { dispatch(action: { type: string }): void };
-const drawerNavigation = (): Context<DrawerNavigation | undefined> =>
-  (globalThis as { __flowDrawerNavigation?: Context<DrawerNavigation | undefined> }).__flowDrawerNavigation!;
+const drawerNavigation = () => drawerNavigationContext;
 
 describe('renderRoute', () => {
   it('given two Stack layouts and a screen reading the id param, when mounted via renderRoute, then both wrappers and the id render', () => {

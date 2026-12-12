@@ -74,14 +74,8 @@ async fn given_the_database_when_the_service_runs_then_it_keeps_talking_to_it_as
     // Given an ORDS endpoint, and a host sweep every 100 ms
     let (service, _files, ords) = start_with(100).await;
     // When the service has run for a moment
-    let mut seen = 0;
-    for _ in 0..50 {
-        seen = ords.statements.lock().unwrap().len();
-        if seen >= 4 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    let _ = waits::poll_until_async("four requests at the database", Duration::from_secs(5), || (ords.statements.lock().unwrap().len() >= 4).then_some(())).await;
+    let seen = ords.statements.lock().unwrap().len();
     // Then it kept sending requests (setting the table up and then writing each sweep), every one authenticated as health_rpt
     assert!(seen >= 4, "only {seen} requests reached the database\n{}", service.logs());
     let expected = format!("Basic {}", base64_of("health_rpt:not-a-secret"));

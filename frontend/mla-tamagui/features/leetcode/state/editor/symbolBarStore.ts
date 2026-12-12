@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
@@ -67,7 +68,7 @@ export const useSymbolBarStore = create<SymbolBarState>()(
     {
       name: 'leetcode-symbol-bar',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'symbol_bar')),
       partialize: (state) => ({ shown: state.shown, groups: state.groups, railStyle: state.railStyle }),
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as { shown?: unknown; groups?: unknown; railStyle?: unknown };

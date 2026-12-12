@@ -1,0 +1,85 @@
+import { act, createFlowApp, fireEvent, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { BrowserConnection, WorkspaceLayout, WorkspaceTab, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
+import { CodingAgentContainer, CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
+import { createFixturePorts } from '../../testing/fixturePorts';
+import { pageContext } from '../../state/pageContextStore';
+import { SkinHarness } from '../../testing/SkinHarness';
+import { BrowserTab } from './BrowserTab';
+
+const layout: WorkspaceLayout = { checkout: 'c', directory: '/d', threadId: 't', active: 'b', tabs: [] };
+const tab: WorkspaceTab = { id: 'b', resource: 'r', title: 'Browser', kind: 'browser' };
+
+const asked: { x: number; y: number }[] = [];
+const clicks: { x: number; y: number }[] = [];
+let answer: ((element: unknown) => void) | undefined;
+
+const api = {
+  async browser(_pair, _layout, _tab, _frame, _failed, _navigation, _focus, _pick, element) {
+    answer = element;
+    const connection: Partial<BrowserConnection> = {
+      inspect: (x, y) => void asked.push({ x, y }),
+      click: (x, y) => void clicks.push({ x, y }),
+      resize: () => {},
+      close: () => {},
+    };
+    return connection as BrowserConnection;
+  },
+} as Partial<WorkspaceTabsPort> as WorkspaceTabsPort;
+
+function Host() {
+  return (
+    <CodingAgentContainer>
+      <BrowserTab api={api} pair={{ endpoint: 'http://x', token: 't' }} layout={layout} tab={tab} color="#000" fullscreen={false} toggleFullscreen={() => {}} />
+    </CodingAgentContainer>
+  );
+}
+
+const app = createFlowApp({
+  routes: { '../../routes/index.tsx': { default: Host } },
+  routesRoot: '../../routes/',
+  basePath: '/coding-agent',
+  wrapper: SkinHarness,
+});
+
+const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OVERRIDES.name]: createFixturePorts() } });
+
+afterEach(() => {
+  asked.length = 0;
+  clicks.length = 0;
+  answer = undefined;
+  act(() => pageContext.clear());
+});
+
+const tapViewport = () => {
+  const viewport = screen.getByLabelText('Desktop browser viewport');
+  fireEvent.mouseDown(viewport, { clientX: 40, clientY: 30 });
+  fireEvent.mouseUp(viewport, { clientX: 40, clientY: 30 });
+};
+
+describe('The Browser tab picks an element for the message', () => {
+  it('Given Pick is on, when the page is tapped, then the point is inspected instead of clicked and the answer becomes a chip', async () => {
+    await render();
+    await userEvent.click(screen.getByLabelText('Pick an element to add to the message'));
+    tapViewport();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(clicks).toHaveLength(0);
+    act(() => answer?.({ route: '/library', tag: 'button', label: 'Buy', text: 'Buy now' }));
+    expect((await screen.findByTestId('PageContextChip')).textContent).toContain('button “Buy” on /library');
+  });
+
+  it('Given a chip, when it is tapped, then the context is dropped', async () => {
+    await render();
+    act(() => pageContext.set({ route: '/', tag: 'div' }));
+    await userEvent.click(await screen.findByTestId('PageContextChip'));
+    await waitFor(() => expect(screen.queryByTestId('PageContextChip')).toBeNull());
+  });
+
+  it('Given Pick is off, when the page is tapped, then it is a click', async () => {
+    await render();
+    tapViewport();
+    await waitFor(() => expect(clicks).toHaveLength(1));
+    expect(asked).toHaveLength(0);
+  });
+});

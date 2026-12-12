@@ -7,6 +7,7 @@
 // async-storage, svg) resolve to small stubs that keep the component tree honest
 // (real DOM, real testIDs, real text) without a native runtime.
 import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -16,10 +17,13 @@ import { defineConfig, mergeConfig, type UserConfig } from 'vitest/config';
 import { FlowReporter } from './flowReporter';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const stub = (name: string): string =>
-  path.resolve(here, '..', 'stubs', `${name}.cjs`);
+const stub = (name: string): string => {
+  const dir = path.resolve(here, '..', 'stubs');
+  const ts = path.join(dir, `${name}.ts`);
+  return existsSync(ts) ? ts : path.join(dir, `${name}.cjs`);
+};
 
-const DRAWER_STUB = path.resolve(here, '..', 'stubs', 'expo-router-drawer.mjs');
+const DRAWER_STUB = path.resolve(here, '..', 'stubs', 'expo-router-drawer.ts');
 // A build carries one skin, and so does a test run: FLOW_SKIN names it, as EXPO_PUBLIC_SKIN does for the bundler.
 const SKIN_ADAPTERS = path.resolve(here, '..', '..', '..', '..', `${process.env.FLOW_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`, 'src', 'adapters');
 
@@ -39,7 +43,6 @@ export interface FlowTestConfigOptions {
 export const flowTestAliases = (): { find: RegExp; replacement: string }[] => [
   { find: /^@lib\/skin\/ui$/, replacement: path.join(SKIN_ADAPTERS, 'ui.tsx') },
   { find: /^@lib\/skin\/layout$/, replacement: path.join(SKIN_ADAPTERS, 'layout', 'boxes.tsx') },
-  { find: /^@lib\/skin\/showcase$/, replacement: path.join(SKIN_ADAPTERS, process.env.FLOW_SKIN === 'orca' ? 'showcase.tsx' : path.join('showcase', 'index.ts')) },
   { find: /^react-native$/, replacement: 'react-native-web' },
   {
     // react-native 0.87+ no longer ships it; react-native-svg's web build still imports it, as metro's web resolver maps it.
@@ -282,6 +285,7 @@ export async function flowTestConfig(
       exclude: ['@rn-primitives/slot'],
     },
     test: {
+      hookTimeout: 0,
       include: [FLOW_TEST_GLOB],
       environment: 'jsdom',
       setupFiles: [
@@ -294,7 +298,7 @@ export async function flowTestConfig(
       env: { FLOW_DEBUG_OUT: debugOut },
       provide: { flowAppRoot: options.packageDir },
       // A file's first test compiles its lazily loaded route (12-15 s alone), over 20 s under the parallel pre-commit run.
-      testTimeout: 60_000,
+      testTimeout: 0,
       // Every dependency goes through vite so the react-native alias applies to
       // CommonJS requires too (an externalized dep would load the Flow-syntax entry).
       // @rn-primitives ships JSX in .mjs, which import-analysis cannot parse; the

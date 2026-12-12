@@ -10,6 +10,7 @@ test = false
 doctest = false
 
 [dependencies]
+serve-lifecycle = { path = "../../serve-lifecycle" }
 flate2 = "1"
 tracing = "0.1"
 t3-core = { path = "../core" }

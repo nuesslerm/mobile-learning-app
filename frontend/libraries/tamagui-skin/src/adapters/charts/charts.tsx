@@ -1,18 +1,31 @@
-import type { BarChartProps, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
+import type { BarChartProps, LaneChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from '@lib/skin';
+import { BarChartView, LaneChartView, LineChartView, SparklineView } from '@lib/skin/charts';
 import {
-  BarChart as DesignBarChart,
-  LineChart as DesignLineChart,
   PieChart as DesignPieChart,
   StackedBarChart as DesignStackedBarChart,
   TimeSeriesChart as DesignTimeSeriesChart,
 } from '@lib/tamagui-design-system';
 
+import { RangePills } from '../controls/pickers';
+import { PlacedText } from '../layout/layout';
+
+const INK = { Text: PlacedText };
+const LANE_INK = { Text: PlacedText, RangePills };
+
 export function BarChart(props: BarChartProps) {
-  return <DesignBarChart data={props.data} height={props.height} variant={props.variant} emptyLabel={props.emptyLabel} testID={props.testID} />;
+  return <BarChartView {...props} ink={INK} />;
 }
 
 export function LineChart(props: LineChartProps) {
-  return <DesignLineChart data={props.data} color={props.color} height={props.height} emptyLabel={props.emptyLabel} testID={props.testID} />;
+  return <LineChartView {...props} ink={INK} />;
+}
+
+export function LaneChart(props: LaneChartProps) {
+  return <LaneChartView {...props} ink={LANE_INK} />;
+}
+
+export function Sparkline(props: SparklineProps) {
+  return <SparklineView {...props} />;
 }
 
 export function PieChart(props: PieChartProps) {

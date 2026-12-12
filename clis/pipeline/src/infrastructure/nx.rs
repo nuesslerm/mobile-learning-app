@@ -30,6 +30,9 @@ fn command(nx: &Path, root: &Path, target: &str, projects: &[String], parallel: 
         cmd.env("NX_VERBOSE_LOGGING", "true").env("NX_PERF_LOGGING", "true");
     }
     cmd.envs(env.iter().map(|(k, v)| (*k, v.as_str())));
+    if let Some(path) = wf_bucket::pins::pinned_path(root) {
+        cmd.env("PATH", path);
+    }
     cmd
 }
 
@@ -75,18 +78,17 @@ fn traced_status(cmd: &mut Command, capture: Option<&std::sync::Arc<std::sync::M
 }
 
 fn wait_traced(child: &mut std::process::Child, trace: bool) -> bool {
-    let mut waited = 0u32;
+    let started = std::time::Instant::now();
     loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return status.success(),
-            Ok(None) => {}
-            Err(_) => return false,
-        }
-        std::thread::sleep(std::time::Duration::from_millis(500));
-        waited += 1;
-        if trace && waited.is_multiple_of(60) {
-            let table = Command::new("ps").args(["-eo", "pid,ppid,etime,stat,wchan:16,args", "--sort=-etime"]).output().map(|o| String::from_utf8_lossy(&o.stdout).lines().take(14).collect::<Vec<_>>().join("\n")).unwrap_or_default();
-            eprintln!("wf: nx still running after {}s\n{table}", waited / 2);
+        // a trace names what still runs every 30 s; the end of the child is what ends the wait
+        let within = if trace { std::time::Duration::from_secs(30) } else { std::time::Duration::MAX };
+        match waits::wait_until("nx ends", within, || child.try_wait().transpose()) {
+            Ok(Ok(status)) => return status.success(),
+            Ok(Err(_)) => return false,
+            Err(_) => {
+                let table = Command::new("ps").args(["-eo", "pid,ppid,etime,stat,wchan:16,args", "--sort=-etime"]).output().map(|o| String::from_utf8_lossy(&o.stdout).lines().take(14).collect::<Vec<_>>().join("\n")).unwrap_or_default();
+                eprintln!("wf: nx still running after {}s\n{table}", started.elapsed().as_secs());
+            }
         }
     }
 }

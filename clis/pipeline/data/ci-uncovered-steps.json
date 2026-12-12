@@ -1,0 +1,18 @@
+[
+  "iOS simulator sample 1 / Run learner journeys",
+  "android-performance / Measure app screens",
+  "iOS simulator sample 1 / Boot the pinned simulator",
+  "iOS simulator sample 1 / Start the LeetCode backend and a desktop to pair with",
+  "eas-update / Publish the EAS Update",
+  "wf-build / Measure RCA through Orca and T3 and check latency budgets",
+  "eas-update-e2e / Publish the EAS Update the Android e2e tests load",
+  "browser-e2e-tests (2/2) / Export the web app",
+  "browser-e2e-tests (1/2) / Export the web app",
+  "eas-update-ios / Publish this revision for the iOS simulator",
+  "build (orca-serve) / Build and push the images",
+  "build (t3-serve) / Build and push the images",
+  "iOS simulator sample 1 / Build Darwin wf",
+  "native T3 recordings / Build the pinned T3 simulator app",
+  "native T3 recordings / Record and replay on fresh iOS simulators",
+  "native T3 recordings / Build wf and Mimic"
+]

@@ -436,7 +436,7 @@ fn the_repos_android_tests_run_against_the_update_and_the_browser_ones_against_t
     for platform in ["android", "ios"] {
         assert_eq!(names(platform, "update", true), ["leetcode-native", "rca-native", "tamil-native"], "{rows:?}");
     }
-    assert_eq!(names("android", "update", false), ["stop-probe"], "{rows:?}");
+    assert_eq!(names("android", "update", false), ["agent-dock-android", "console-sheet-android", "editor-highlight", "stop-probe"], "{rows:?}");
     assert!(rows.iter().all(|r| r.2 != "metro"), "a test is still against the dev Metro: {rows:?}");
     assert!(rows.contains(&("debugger-probe", "browser", "export", false)) && !rows.iter().any(|r| r.0 == "debugger-probe" && r.1 == "android"), "{rows:?}");
     assert!(!rows.iter().any(|r| r.0 == "metro-smoke"), "the Metro smoke is retired: {rows:?}");
@@ -997,7 +997,7 @@ fn given_the_pipeline_when_the_report_job_reads_the_plan_then_the_shard_keys_of_
     // Given the pipeline workflow
     let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/pipeline.yml")).unwrap();
     let report = pipeline_job(&text, "report");
-    // When the two steps that write CI_JOBS rows and the comment are read
+    // When the two steps that write CI_JOB rows and the comment are read
     // Then each is given the keys of the integration, core and cli e2e shards, which the recorded group strings are built from
     for var in ["WF_CI_SHARD_KEYS: ${{ needs.plan.outputs.integration_shard_keys }}", "WF_CI_CORE_SHARD_KEYS: ${{ needs.plan.outputs.core_shard_keys }}", "WF_CI_CLI_E2E_SHARD_KEYS: ${{ needs.plan.outputs.cli_e2e_shard_keys }}"] {
         assert_eq!(report.matches(var).count(), 2, "{var}");

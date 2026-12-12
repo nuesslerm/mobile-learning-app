@@ -1,1 +1,1 @@
-export { default } from '@feature/settings/routes/storage';
+export { default } from '@/features/storage/routes/storage';

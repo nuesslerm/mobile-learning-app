@@ -19,13 +19,13 @@ async-trait.workspace = true
 base64.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-catalog = { path = "../../../libraries/agent-api/agent-api-catalog" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-catalog = { version = "0.1", registry = "mla" }
 rca-agent-core = { path = "../agent-core" }
 rca-exec-channel = { path = "../exec-channel" }
-exec-proto = { path = "../../../libraries/agent-api/exec-proto" }
-exec-fs = { path = "../../../libraries/agent-api/exec-fs" }
-exec-proc = { path = "../../../libraries/agent-api/exec-proc" }
+exec-proto = { version = "0.1", registry = "mla" }
+exec-fs = { version = "0.1", registry = "mla" }
+exec-proc = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
 tokio.workspace = true

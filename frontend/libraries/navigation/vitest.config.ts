@@ -8,6 +8,7 @@ const alias = [{ find: /^expo-router$/, replacement: path.join(path.dirname(file
 export default defineConfig({
   resolve: { alias },
   test: {
+    testTimeout: 0, hookTimeout: 0,
     alias,
     environment: 'node',
   },

@@ -26,6 +26,8 @@ mod projects_verb;
 mod electron;
 #[path = "proxy_verb.rs"]
 mod proxy_verb;
+#[path = "proxy_gateway_verb.rs"]
+mod proxy_gateway_verb;
 #[path = "proxy_record_verb.rs"]
 mod proxy_record_verb;
 #[path = "proxy_replay_verb.rs"]
@@ -54,6 +56,8 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
+const STATUS: Spec = Spec { values: &["state-dir"], positional: Positional::None, ..Spec::NONE };
+const STOP: Spec = Spec { values: &["pid"], positional: Positional::None, ..Spec::NONE };
 const RECORD: Spec = Spec { values: &["target", "seed", "recorded-on", "source", "stand-in", "chunk", "batch", "write-chunk", "stability", "max-minutes"], flags: &["keep-raw", "allow-nondeterministic", "resume", "fresh"], positional: Positional::Exactly(1), ..Spec::NONE };
 const REPLAY: Spec = Spec { values: &["target", "candidate", "only", "rows", "gaps", "allowlist", "suite", "addr", "workspace", "mint", "cli-dir", "work-root", "root"], positional: Positional::Exactly(1), ..Spec::NONE };
 const DIFF: Spec = Spec { values: &["allowlist"], positional: Positional::Exactly(2), ..Spec::NONE };
@@ -68,8 +72,11 @@ const RECORD_PROJECTS: Spec = Spec { values: &["run-id", "stale-minutes", "state
 const SCAN: Spec = Spec { values: &["clis"], positional: Positional::Any, ..Spec::NONE };
 const FETCH: Spec = Spec { values: &["set", "root"], positional: Positional::Exactly(1), ..Spec::NONE };
 const VERIFY: Spec = Spec { values: &["root", "fixtures", "rules"], flags: &["all", "live", "files"], positional: Positional::Any, ..Spec::NONE };
-const PROXY_RECORD: Spec = Spec { values: &["set", "upstream", "allow-host", "client-ip", "ca-out", "upstream-ca", "listen", "duration", "max-events", "ready", "trace", "preset", "secret-env", "mask", "source", "recorded-on", "device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
-const PROXY_REPLAY: Spec = Spec { values: &["listen", "duration", "ready", "suite", "settle-ms", "mask", "reply-path", "allow-host", "client-ip", "ca-out", "device", "proxy-service"], flags: &["fail-fast", "allow-host-proxy"], positional: Positional::Exactly(1), ..Spec::NONE };
+const PROXY_RECORD: Spec = Spec { values: &["set", "run-root", "upstream", "upstream-source", "allow-host", "client-ip", "ca-out", "ca-name", "upstream-ca", "listen", "duration", "max-events", "ready", "trace", "preset", "secret-env", "mask", "source", "recorded-on", "device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
+const PROXY_REPLAY: Spec = Spec { values: &["listen", "duration", "ready", "suite", "settle-ms", "mask", "reply-path", "allow-host", "client-ip", "ca-out", "ca-name", "device", "proxy-service"], flags: &["fail-fast", "allow-host-proxy"], positional: Positional::Exactly(1), ..Spec::NONE };
+const PROXY_SETUP: Spec = Spec { values: &["service"], flags: &["noninteractive"], positional: Positional::None, ..Spec::NONE };
+const PROXY_GATEWAY: Spec = Spec { values: &["listen", "client-ip", "recorder", "replay", "allow-host", "ready", "mode-file"], positional: Positional::None, ..Spec::NONE };
+const PROXY_MODE: Spec = Spec { values: &["mode-file"], positional: Positional::Exactly(1), ..Spec::NONE };
 const PROXY_RESTORE: Spec = Spec { values: &["device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
 const PROXY_CHECK: Spec = Spec { values: &["addr", "bind-env", "settle-ms", "suite", "allowlist"], positional: Positional::Exactly(1), ..Spec::NONE };
 const PROXY: Spec = Spec { values: &["upstream", "out", "listen", "duration", "max-events", "ready"], positional: Positional::None, ..Spec::NONE };
@@ -97,9 +104,44 @@ fn finish(schema: &str, done: Done) -> Option<i32> {
     Some(code)
 }
 
+fn setup(args: &[String], include_transparent: bool) -> Option<i32> {
+    let setup = parse_spec(args, &PROXY_SETUP)?;
+    let service = proxy_session_verb::mac_service_name(setup.val("service").unwrap_or("wifi"));
+    let mut command = std::process::Command::new("wf");
+    command.args(["ios", "proxy", "setup", "--service", service]);
+    if setup.flag("noninteractive") {
+        command.arg("--noninteractive");
+    }
+    if include_transparent {
+        command.args(["--transparent-helper-source", electron::PF_LEASE_SOURCE]);
+    }
+    let schema = if include_transparent { "mimic-setup/1" } else { "mimic-proxy-setup/1" };
+    match command.status() {
+        Ok(status) => Some(status.code().unwrap_or(1)),
+        Err(error) => finish(schema, Err(fail(error.to_string(), "make wf available on PATH"))),
+    }
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
+        "setup" => setup(rest, true),
+        "status" => {
+            let parsed = parse_spec(rest, &STATUS)?;
+            let report = crate::adapters::status::report(parsed.val("state-dir"))
+                .map(|value| (value, 0)).map_err(|error| fail(error, "wf mimic status --help"));
+            finish("mimic-status/1", report)
+        }
+        "stop" => {
+            let parsed = parse_spec(rest, &STOP)?;
+            let targeted = parsed.val("pid").map(|pid| {
+                pid.parse::<u32>().ok().filter(|pid| *pid > 1)
+                    .ok_or("Expected a process ID greater than 1 for --pid")
+            }).transpose();
+            let done = targeted.and_then(crate::adapters::stop::stop)
+                .map_err(|error| fail(error, "wf mimic status"));
+            finish("mimic-stop/1", done)
+        }
         "coverage" => coverage_verb::coverage(rest),
         "scan-release" => release_scan::run(rest),
         "track" => coverage_verb::track(rest),
@@ -126,6 +168,9 @@ pub fn run(args: &[String]) -> Option<i32> {
             electron::run(profile, args)
         }
         "proxy" => match rest.split_first() {
+            Some((sub, more)) if sub == "setup" => setup(more, false),
+            Some((sub, more)) if sub == "gateway" => finish("mimic-proxy-gateway/1", proxy_gateway_verb::gateway(&parse_spec(more, &PROXY_GATEWAY)?)),
+            Some((sub, more)) if sub == "mode" => finish("mimic-proxy-mode/1", proxy_gateway_verb::mode(&parse_spec(more, &PROXY_MODE)?)),
             Some((sub, more)) if sub == "record" => finish("mimic-proxy-record/1", proxy_record_verb::record_verb(&parse_spec(more, &PROXY_RECORD)?)),
             Some((sub, more)) if sub == "replay" => finish("mimic-proxy-replay/1", proxy_replay_verb::replay_verb(&parse_spec(more, &PROXY_REPLAY)?)),
             Some((sub, more)) if sub == "restore" => finish("mimic-proxy-restore/1", proxy_session_verb::restore(&parse_spec(more, &PROXY_RESTORE)?)),

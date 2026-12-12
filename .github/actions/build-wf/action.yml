@@ -18,6 +18,7 @@ inputs:
 runs:
   using: composite
   steps:
+    - uses: ./.github/actions/mla-registry
     - name: This commit's wf
       uses: ./.github/actions/install-wf
       with:

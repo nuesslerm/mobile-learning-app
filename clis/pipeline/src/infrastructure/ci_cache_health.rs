@@ -202,22 +202,24 @@ pub(crate) fn assess_events(events: &[wf_bucket::ci_db::CacheEvent], replay: &[(
     }
 }
 
-fn ledger_metrics(db: &wf_bucket::ci_db::Connection, run: &str, job: &str, health: &mut Health) -> Result<(), String> {
-    let mut metrics = db.prepare(
-        "SELECT METRIC, SCOPE, NAME, CASE WHEN METRIC = 'ci.cache.step_seconds' THEN MAX(VALUE) ELSE SUM(VALUE) END
-           FROM CI_METRICS WHERE RUN_ID = ?1 AND (
-             METRIC IN ('ci.cache.degraded', 'ci.cache.seeded', 'ci.nx.tasks')
-             OR (METRIC = 'ci.cache.requests' AND NAME = 'dropped-put')
-             OR (METRIC = 'ci.cache.step_seconds' AND SCOPE = 'pnpm' AND NAME = 'save'))
-           GROUP BY METRIC, SCOPE, NAME",
-    ).map_err(|error| error.to_string())?;
-    let rows = metrics.query_map([run], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, f64>(3)?)))
-        .map_err(|error| error.to_string())?;
+fn ledger_metrics(file: &std::path::Path, run: &str, job: &str, health: &mut Health) -> Result<(), String> {
+    const STEP_SECONDS: &str = "ci.cache.step_seconds";
+    let wanted = |metric: &str, scope: &str, name: &str| {
+        matches!(metric, "ci.cache.degraded" | "ci.cache.seeded" | "ci.nx.tasks")
+            || (metric == "ci.cache.requests" && name == "dropped-put")
+            || (metric == STEP_SECONDS && scope == "pnpm" && name == "save")
+    };
+    // the slowest save of a run counts once, every other reading adds up
+    let mut grouped: BTreeMap<(String, String, String), f64> = BTreeMap::new();
+    for reading in wf_bucket::ci_db::metrics_of_run(file, run)?.into_iter().filter(|r| wanted(&r.metric, &r.scope, &r.name)) {
+        let slowest = reading.metric == STEP_SECONDS;
+        grouped.entry((reading.metric, reading.scope, reading.name)).and_modify(|v| *v = if slowest { v.max(reading.value) } else { *v + reading.value }).or_insert(reading.value);
+    }
+    let rows = grouped.into_iter().map(|((metric, scope, name), value)| (metric, scope, name, value));
     let mut stages: BTreeMap<String, (u64, u64)> = BTreeMap::new();
     let mut seeded: BTreeMap<String, (f64, f64)> = BTreeMap::new();
     let mut flag = |kind, detail| health.findings.push(Finding { kind, job: job.to_string(), detail });
-    for row in rows {
-        let (metric, scope, name, value) = row.map_err(|error| error.to_string())?;
+    for (metric, scope, name, value) in rows {
         health.events += 1;
         match (metric.as_str(), name.as_str()) {
             ("ci.cache.degraded", reason) if value > 0.0 => flag("degraded", format!("{scope} went cold ({reason})")),
@@ -246,13 +248,12 @@ fn from_ledgers(reason: &str) -> Option<Health> {
     health.notes.push(format!("GitHub job logs were unavailable ({reason}). This partial verdict uses published job ledgers."));
     for (job, file) in crate::infrastructure::ci_telemetry::ledger_files() {
         let read = || {
-            let db = wf_bucket::ci_db::open_ledger(&file)?;
-            let mut events = wf_bucket::ci_db::cache_events_in(&db, Some(&run))?;
+            let mut events = wf_bucket::ci_db::cache_events_of(&file, Some(&run))?;
             events.retain(|event| event.attempt == attempt || (attempt == "1" && event.attempt.is_empty()));
             let mut job_health = assess_events(&events, &[]);
             // Older metric rows identify the run but cannot distinguish rerun attempts.
             if attempt == "1" {
-                ledger_metrics(&db, &run, &job, &mut job_health)?;
+                ledger_metrics(&file, &run, &job, &mut job_health)?;
             }
             Ok::<_, String>(job_health)
         };

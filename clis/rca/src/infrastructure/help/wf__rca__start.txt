@@ -1,0 +1,5 @@
+Usage: wf rca start <--exec | --serve <t3|orca|conductor>> [options]
+
+Start the selected executor or mapper in the foreground. Put the selector
+first, followed by that program's serve options. Add --help after the selector
+to see those options.

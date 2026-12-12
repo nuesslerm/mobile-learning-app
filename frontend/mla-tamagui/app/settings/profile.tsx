@@ -1,1 +1,1 @@
-export { default } from '@feature/settings/routes/profile';
+export { default } from '@/features/profile/routes/profile';

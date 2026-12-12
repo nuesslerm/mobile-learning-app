@@ -20,7 +20,7 @@ Every job runs the pipeline's own command cold, saves the layer with `actions/ca
 | `rust-compile (baseline)` | `wf test run --stage flow-tests --plan <plan> --parallel 2 --shard 5/6 --fresh`, nothing cached | none | none: the cold run is the baseline |
 | `rust-compile (sccache)` | the same, with `RUSTC_WRAPPER=sccache`, `CARGO_INCREMENTAL=0`, `SCCACHE_DIR`, `SCCACHE_CACHE_SIZE=3G` | `SCCACHE_DIR` | the same command with an empty target directory after a one-line comment appended to a crate source; `sccache --show-stats` hits and misses in the line |
 | `rust-compile (target)` | the same, nothing cached | the cargo target directory (a fixed `CARGO_TARGET_DIR`, not saved over 6000 MB) | the same command after every tracked file was touched (a new job's checkout is newer than the restored artifacts) and a comment was appended to a crate source |
-| `nx` | `wf test run --stage typecheck-lint-unit-tests` and `--stage flow-tests` over a plan of three TypeScript packages (`@lib/logging`, `@lib/app-config`, `@lib/gesture-geometry`: typecheck, lint, unit) and the `telemetry` crate's `cargo-flow` (telemetry has its own `[workspace]`, so its source is found with `cargo metadata` on `clis/telemetry/Cargo.toml` and its target directory `clis/telemetry/target` is wiped) | `~/.nx/*/cache` and `~/.nx/*/databases` | the same commands after a comment appended to one TypeScript file and one crate source (variant `narrow-change`), and again unchanged (variant `identical-rerun`); the replayed and rerun task counts are in the line |
+| `nx` | `wf test run --stage typecheck-lint-unit-tests` and `--stage flow-tests` over a plan of three TypeScript packages (`@lib/logging`, `@lib/app-config`, `@lib/gesture-geometry`: typecheck, lint, unit) and the `telemetry` crate's `cargo-flow` (telemetry has its own `[workspace]`, so its source is found with `cargo metadata` on `libraries/logging/rust/Cargo.toml` and its target directory `libraries/logging/rust/target` is wiped) | `~/.nx/*/cache` and `~/.nx/*/databases` | the same commands after a comment appended to one TypeScript file and one crate source (variant `narrow-change`), and again unchanged (variant `identical-rerun`); the replayed and rerun task counts are in the line |
 | `metro` | `nx run mla-tamagui:typecheck --skip-nx-cache` and `nx run mla-tamagui:export:web --skip-nx-cache`, backends at `http://127.0.0.1:1` | `frontend/mla-tamagui/node_modules/.cache/app-build` (Metro's transform cache and tsc's build info) | the same commands after a comment appended to one app source file |
 
 Details that decide what a number means:
@@ -37,7 +37,7 @@ Agents cannot dispatch workflows, and GitHub generally refuses to dispatch a NEW
 
 ```
 git commit --allow-empty -m "[cache-bench] measure the cache layers"
-git fetch origin dev && git rebase origin/dev && git push origin dev
+git fetch origin dev && git merge origin/dev && git push origin dev
 ```
 
 `ci-hosted-backend-core.yml` starts no pipeline run for an empty commit, so the bench does not displace a queued run. The cost of the push trigger: every normal push to `dev` leaves one skipped bench job on the checks list. That is accepted until `main` has the file; then the `workflow_dispatch` route (a `[cache-bench]` entry in `scheduled-triggers.yml` that dispatches `cache-bench.yml` with `message` and `sha`) can be used and the push trigger removed. `scheduled-triggers.yml` does not list the tag today, so a tagged commit starts exactly one run.

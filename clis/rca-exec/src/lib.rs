@@ -10,7 +10,12 @@ use infrastructure::verbs;
 pub use infrastructure::help_table::HELP;
 
 /// What the thin binary mounts: `rca-exec exec serve` and, as the binary's own spelling, `rca-exec serve`.
-pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("exec", verbs::run), ("serve", verbs::serve_alone)];
+pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
+    ("exec", verbs::run),
+    ("serve", verbs::serve_alone),
+    ("status", verbs::status),
+    ("stop", verbs::stop),
+];
 
 pub use infrastructure::verbs::run;
 

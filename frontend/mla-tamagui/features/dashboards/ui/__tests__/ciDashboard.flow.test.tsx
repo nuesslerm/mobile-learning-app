@@ -1,0 +1,269 @@
+import { act, routerHarness, screen, userEvent, waitFor, within } from '@lib/flow-test-harness';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { createFixtureCiGateway, createHttpCiGateway } from '../../data/ciGateway';
+import { ciReportEnvelopeSchema, type CiReportDocument } from '@db/ci-store';
+import { realCiReportDocument } from '@db/ci-store/testing';
+
+import { app } from '../../../../tests/flow/app';
+
+const real: CiReportDocument = ciReportEnvelopeSchema.parse(realCiReportDocument);
+const NEWEST = '48221136618';
+
+function open(doc: CiReportDocument, route = '/dashboards/ci') {
+  return app.render(route, { overrides: { dashboards: { ciGateway: createFixtureCiGateway(doc) } } });
+}
+
+/** The viewport react-native-web reads its window width from; jsdom has none of its own. */
+function viewport(width: number) {
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: width });
+  window.dispatchEvent(new Event('resize'));
+}
+
+afterEach(() => act(() => viewport(0)));
+
+const text = (id: string) => screen.getByTestId(id).textContent;
+
+describe('CI home (fixture gateway, no network)', () => {
+  it('given the real report, when the CI tab opens, then the window strip, the run tiles, the step leaderboard and the run history show', async () => {
+    await open(real);
+
+    await waitFor(() => expect(screen.getByTestId('CiLeaderboard')).toBeTruthy());
+
+    expect(text('CiWindow-Count')).toBe('3 runs');
+    expect(text('CiTiles-runs-Value')).toBe('3');
+    expect(text('CiTiles-average-Value')).toBe('25m 20s');
+    expect(text('CiTiles-failed-Value')).toBe('2');
+    expect(screen.getByTestId(`CiRun-${NEWEST}`)).toBeTruthy();
+    expect(screen.getByTestId('CiCacheCard')).toBeTruthy();
+  });
+
+  it('given the step aggregates, when the leaderboard sorts by change, then the step that moved most leads with its previous to current p50 and a trend line', async () => {
+    viewport(1280);
+    await open(real);
+
+    await waitFor(() => expect(screen.getByTestId('CiLeader-0')).toBeTruthy());
+
+    expect(text('CiLeader-0-Step')).toBe('Run the e2e tests');
+    expect(text('CiLeader-0-Change')).toBe('+1806%');
+    expect(text('CiLeader-0-Prev')).toBe('52s → 16m 31s');
+    expect(text('CiLeader-0-N')).toBe('8');
+    expect(text('CiLeader-1-Change')).toBe('-95%');
+    expect(screen.getByTestId('CiLeader-0-Spark').querySelector('polyline')).toBeTruthy();
+  });
+
+  it('given the leaderboard, when p95 is picked, then the longest p95 leads', async () => {
+    await open(real);
+    await waitFor(() => expect(screen.getByTestId('CiLeader-0')).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId('CiLeaderboard-Sort-p95'));
+
+    await waitFor(() => expect(text('CiLeader-0-Step')).toBe('Run learner journeys'));
+    expect(text('CiLeader-0-P95')).toContain('39m 09s');
+  });
+
+  it('given a step whose previous p50 is under 5 s, when the leaderboard renders, then it is hidden behind the toggle and marked low signal once shown', async () => {
+    const doc = structuredClone(real);
+    doc.stepAggregates.push({ ...doc.stepAggregates[0]!, key: 'plan / Set up job', job: 'plan', step: 'Set up job', previousP50: 2, currentP50: 120, changePct: 5900 });
+    await open(doc);
+    await waitFor(() => expect(screen.getByTestId('CiLeaderboard-LowSignal')).toBeTruthy());
+
+    expect(screen.queryByText('Set up job')).toBeNull();
+    expect(text('CiLeaderboard-LowSignal')).toBe('Show 1 short steps');
+
+    await userEvent.click(screen.getByTestId('CiLeaderboard-LowSignal'));
+
+    await waitFor(() => expect(screen.getByText('Set up job')).toBeTruthy());
+    expect(text('CiLeader-0-Step')).toBe('Set up job');
+    expect(screen.getByTestId('CiLeader-0-LowSignal').textContent).toBe('low signal');
+  });
+
+  it('given a desktop width and the whole history, when two bars of the strip are tapped on the newest stretch, then the window holds one run and the leaderboard is recomputed from it', async () => {
+    viewport(1280);
+    await open(real);
+    await waitFor(() => expect(screen.getByTestId('CiWindow-Bucket-23')).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId('CiWindow-Bucket-20'));
+    await userEvent.click(screen.getByTestId('CiWindow-Bucket-23'));
+
+    await waitFor(() => expect(text('CiWindow-Count')).toBe('1 runs'));
+    expect(text('CiTiles-runs-Value')).toBe('1');
+    expect(screen.queryByTestId(`CiRun-48228128453`)).toBeNull();
+    expect(text('CiLeaderboard-Note')).toMatch(/^\d+ steps with a previous p50 under 5s, or none, are hidden/);
+  });
+
+  it('given a desktop width and a narrowed window, when the start handle takes Home and the All chip is pressed, then the whole history is back', async () => {
+    viewport(1280);
+    await open(real);
+    await waitFor(() => expect(screen.getByTestId('CiWindow-End')).toBeTruthy());
+
+    screen.getByTestId('CiWindow-End').focus();
+    await userEvent.keyboard('{Home}');
+    await waitFor(() => expect(text('CiWindow-Count')).toBe('1 runs'));
+    expect(screen.getByTestId('CiWindow-End').getAttribute('aria-valuenow')).toBe('0');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByTestId('CiWindow-End').getAttribute('aria-valuenow')).toBe('1');
+
+    await userEvent.click(screen.getByTestId('CiWindow-All'));
+
+    await waitFor(() => expect(text('CiWindow-Count')).toBe('3 runs'));
+  });
+
+  it('given a phone width, when the CI tab opens, then range pills replace the strip with All picked, and a pill narrows the window', async () => {
+    viewport(390);
+    const doc = structuredClone(real);
+    const oldest = doc.runs.reduce((a, b) => (a.ts < b.ts ? a : b));
+    oldest.ts -= 3 * 86_400;
+    await open(doc);
+    await waitFor(() => expect(screen.getByTestId('CiWindow-Range')).toBeTruthy());
+
+    expect(screen.queryByTestId('CiWindow-Bucket-0')).toBeNull();
+    expect(screen.getByTestId('CiWindow-Range-all').getAttribute('aria-checked')).toBe('true');
+    expect(text('CiWindow-Count')).toBe('3 runs');
+
+    await userEvent.click(screen.getByTestId('CiWindow-Range-12h'));
+
+    await waitFor(() => expect(screen.getByTestId('CiWindow-Range-12h').getAttribute('aria-checked')).toBe('true'));
+    expect(Number(text('CiTiles-runs-Value'))).toBeLessThan(3);
+    expect(text('CiWindow-Count')).toBe(`${text('CiTiles-runs-Value')} runs`);
+  });
+
+  it('given the runtime chart, when a bar is hovered and then pressed, then the readout names that run, its run detail route is opened and no readout is left behind', async () => {
+    const router = routerHarness();
+    await open(real);
+    await waitFor(() => expect(screen.getByTestId('CiRuntime-Chart-Bar-2')).toBeTruthy());
+
+    expect(text('CiRuntime-Chart-Summary')).toContain('3 runs, oldest first');
+    await userEvent.hover(screen.getByTestId('CiRuntime-Chart-Bar-2'));
+    await waitFor(() => expect(screen.getByTestId('CiRuntime-Chart-Readout')).toBeTruthy());
+    expect(text('CiRuntime-Chart-Readout')).toBe('1h 02m');
+
+    await userEvent.click(screen.getByTestId('CiRuntime-Chart-Bar-2'));
+
+    expect(router.lastPush()).toBe(`/dashboards/ci/run/${NEWEST}`);
+    await waitFor(() => expect(screen.queryByTestId('CiRuntime-Chart-Readout')).toBeNull());
+  });
+
+  it('given the run history, when a run is pressed, then its run detail route is opened', async () => {
+    const router = routerHarness();
+    await open(real);
+    await waitFor(() => expect(screen.getByTestId(`CiRun-${NEWEST}`)).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId(`CiRun-${NEWEST}`));
+
+    expect(router.lastPush()).toBe(`/dashboards/ci/run/${NEWEST}`);
+  });
+
+  it('given a report with no run, when the tab renders, then it says the window holds none', async () => {
+    await open({ ...real, runs: [] });
+
+    await waitFor(() => expect(screen.getByTestId('CiTab-Empty')).toBeTruthy());
+  });
+
+  it('given the Perf route, when the CI tab of the underline tabs is tapped, then it is the selected tab and the CI leaderboard replaces the perf cards', async () => {
+    await app.render('/dashboards/perf', { overrides: { dashboards: { ciGateway: createFixtureCiGateway(real) } } });
+    await waitFor(() => expect(screen.getByTestId('DashboardsTabs-ci')).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId('DashboardsTabs-ci'));
+
+    await waitFor(() => expect(screen.getByTestId('CiLeaderboard')).toBeTruthy());
+    expect(screen.getByTestId('DashboardsTabs-ci').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('DashboardsTabs-perf').getAttribute('aria-selected')).toBe('false');
+    expect(screen.queryByTestId('PerfTab-Content')).toBeNull();
+  });
+});
+
+describe('CI run detail (fixture gateway, no network)', () => {
+  it('given a desktop width, when a run opens, then its jobs are a waterfall with the critical path flagged and the step panel waits for a pick', async () => {
+    viewport(1280);
+    await open(real, `/dashboards/ci/run/${NEWEST}`);
+
+    await waitFor(() => expect(screen.getByTestId('CiWaterfall')).toBeTruthy());
+
+    expect(text('CiRunFact-wall-Value')).toBe('1h 02m');
+    expect(text('CiRunSummary-CriticalPath')).toBe('Critical path, in the accent: trigger → wf-build → plan → eas-update-ios → iOS simulator sample 1');
+    expect(screen.getByTestId('CiWaterfall-Job-iOS simulator sample 1')).toBeTruthy();
+    expect(screen.queryByTestId('CiWaterfall-Job-cli-e2e-tests')).toBeNull();
+    expect(text('CiRunSummary-Hidden')).toBe('12 jobs hidden: 11 skipped, 1 without step times.');
+    expect(screen.getByTestId('CiStepPanel-Hint')).toBeTruthy();
+    expect(screen.queryByTestId('CiJobSections')).toBeNull();
+  });
+
+  it('given the waterfall, when a step bar is picked, then the side panel shows its timing, idle against busy time and its commands', async () => {
+    viewport(1280);
+    await open(real, `/dashboards/ci/run/${NEWEST}`);
+    await waitFor(() => expect(screen.getByTestId('CiWaterfall-Step-plan#3')).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId('CiWaterfall-Step-plan#3'));
+
+    await waitFor(() => expect(text('CiStepPanel-Name')).toBe('Run ./.github/actions/setup-job'));
+    expect(text('CiStepPanel-IdleBusyText')).toBe('busy 28s · idle 6s · saturated 0s');
+    expect(within(screen.getByTestId('CiStepPanel')).getByText('the tailnet joins')).toBeTruthy();
+    expect(text('CiStepPanel-Timing')).toMatch(/^Starts at \+\d/);
+  });
+
+  it('given a run older than the newest ten, when a step is picked, then the panel explains that its commands were not kept', async () => {
+    viewport(1280);
+    const doc = structuredClone(real);
+    doc.runs[0]!.commandsKept = false;
+    await open(doc, `/dashboards/ci/run/${NEWEST}`);
+    await waitFor(() => expect(screen.getByTestId('CiWaterfall-Step-plan#3')).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId('CiWaterfall-Step-plan#3'));
+
+    await waitFor(() => expect(text('CiStepPanel-NotKept')).toContain('newest 10 runs'));
+    expect(screen.queryByText('the tailnet joins')).toBeNull();
+  });
+
+  it('given a phone width, when a run opens, then its jobs are collapsible sections with the slowest open, and a picked step shows its detail inline', async () => {
+    viewport(390);
+    await open(real, `/dashboards/ci/run/${NEWEST}`);
+    await waitFor(() => expect(screen.getByTestId('CiJobSections')).toBeTruthy());
+
+    expect(screen.queryByTestId('CiWaterfall')).toBeNull();
+    expect(screen.getByTestId('CiJob-iOS simulator sample 1-Steps')).toBeTruthy();
+    expect(screen.queryByTestId('CiJob-plan-Steps')).toBeNull();
+    expect(text('CiJob-iOS simulator sample 1-Duration')).toBe('53m 38s');
+
+    await userEvent.click(screen.getByTestId('CiJob-plan-Header'));
+    await waitFor(() => expect(screen.getByTestId('CiStep-plan#3')).toBeTruthy());
+    expect(text('CiStep-plan#3-Duration')).toBe('34s');
+    await userEvent.click(screen.getByTestId('CiStep-plan#3'));
+
+    await waitFor(() => expect(text('CiStepPanel-Name')).toBe('Run ./.github/actions/setup-job'));
+  });
+
+  it('given a run id the report does not hold, when the route opens, then it says the run is not in the report', async () => {
+    await open(real, '/dashboards/ci/run/1');
+
+    await waitFor(() => expect(text('CiRunScreen-Missing')).toBe('Run 1 is not in the report: it keeps the newest 3 runs.'));
+  });
+});
+
+describe('CI tab over HTTP', () => {
+  it('given no CI report URL, when the screen renders, then it says the report is not configured', async () => {
+    await app.render('/dashboards/ci', { overrides: { dashboards: { ciGateway: createHttpCiGateway(undefined) } } });
+
+    await waitFor(() => expect(screen.getByTestId('CiTab-NotConfigured')).toBeTruthy());
+  });
+
+  it('given a CI report URL, when the screen renders, then that exact URL is fetched and the report shows', async () => {
+    const urls: string[] = [];
+    const served = createHttpCiGateway('http://ci.test/ci/report.json', async (url) => {
+      urls.push(url);
+      return new Response(JSON.stringify(realCiReportDocument), { status: 200 });
+    });
+    await app.render('/dashboards/ci', { overrides: { dashboards: { ciGateway: served } } });
+
+    await waitFor(() => expect(screen.getByTestId('CiLeaderboard')).toBeTruthy());
+
+    expect(urls).toEqual(['http://ci.test/ci/report.json']);
+  });
+
+  it('given a body the schema rejects, when the screen renders, then it shows the unreachable state', async () => {
+    const bad = createHttpCiGateway('http://ci.test/ci/report.json', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    await app.render('/dashboards/ci', { overrides: { dashboards: { ciGateway: bad } } });
+
+    await waitFor(() => expect(screen.getByTestId('CiTab-Unreachable').textContent).toContain('schema_failed'));
+  });
+});

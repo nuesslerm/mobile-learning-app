@@ -264,7 +264,7 @@ impl Client {
         let mut last = Error::new(code::DISCONNECTED, "the socket is closed");
         for attempt in 1..=attempts {
             if attempt > 1 {
-                std::thread::sleep(wait);
+                waits::pace("the reconnect backoff", wait);
                 wait = (wait * 2).min(max);
             }
             tracing::info!(event = "agent_api_client.reconnecting", url = %self.config.url, attempt);

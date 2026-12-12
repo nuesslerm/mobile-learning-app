@@ -9,7 +9,6 @@ use agent_api_hosted::all_specs;
 use exec_hosted::testing::fixtures;
 use exec_testkit::{HostedClis, Rule, TempRepo};
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
 
 struct Rig {
     _svc: Service,
@@ -27,7 +26,7 @@ async fn rig(env: &Env) -> Rig {
     let port = svc.listen().await;
     let url = format!("http://127.0.0.1:{port}");
     let path = clis.path();
-    let exec = tokio::task::block_in_place(|| exec_testkit::RcaExec::serve_on(&url, "w1", &repo, SECRET, &[], &path));
+    let exec = tokio::task::block_in_place(|| exec_testkit::RcaExec::serve_on(crate::binaries::rca_exec(), &url, "w1", &repo, SECRET, &[], &path));
     let token = svc.mint("hosted flow").await;
     Rig { _svc: svc, _exec: exec, port, token, repo, clis }
 }
@@ -59,13 +58,10 @@ async fn ok(agent: &mut Agent, method: &str, params: Value) -> Value {
 }
 
 async fn wait_for(agent: &mut Agent, method: &str, params: Value, state: &str) -> Value {
-    let deadline = Instant::now() + WAIT;
-    loop {
-        let answer = ok(agent, method, params.clone()).await;
-        if answer["state"] == state || Instant::now() > deadline {
-            return answer;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
+    let reached = waits::wait_until_async(state, WAIT, async || Some(ok(agent, method, params.clone()).await).filter(|answer| answer["state"] == state)).await;
+    match reached {
+        Ok(answer) => answer,
+        Err(_) => ok(agent, method, params).await,
     }
 }
 
@@ -172,10 +168,7 @@ async fn given_a_clone_when_a_phone_starts_it_then_the_executor_clones_into_the_
     assert_eq!((first.seq, first.data["state"].clone(), second.seq, second.data["state"].clone()), (1, json!("running"), 2, json!("done")));
     // And a clone that hangs is cancelled: gh was started, and the clone is cancelled and stays so
     let hung = ok(&mut agent, "clone.start", w(json!({"repo": "octo/big", "dest": "big"}))).await["clone"].as_str().unwrap().to_string();
-    let deadline = Instant::now() + WAIT;
-    while rig.clis.starts("gh").len() < 2 && Instant::now() < deadline {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    let _ = waits::poll_until_async("gh was started for the hung clone", WAIT, || (rig.clis.starts("gh").len() >= 2).then_some(())).await;
     let cancelled = ok(&mut agent, "clone.cancel", w(json!({"clone": hung}))).await;
     assert_eq!((cancelled["state"].clone(), cancelled["cancelled"].clone()), (json!("cancelled"), json!(true)));
     let status = ok(&mut agent, "clone.status", w(json!({"clone": hung}))).await;

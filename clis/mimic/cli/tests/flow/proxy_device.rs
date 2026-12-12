@@ -1,4 +1,5 @@
 use crate::proxy_support::Tool;
+use crate::support::mimic;
 use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -19,12 +20,22 @@ def val(flag):
 assert val("--device") == "4A870D23-C9FC-471B-A279-F5BF2736C28B"
 result = None
 if command == "proxy":
-    assert val("--service") == "Fixture Network"
+    assert val("--service") == os.environ["IOS_FIXTURE_SERVICE"]
+    session = val("--managed-session")
+    assert len(session) == 64 and "--allow-host-proxy" in args
     if action == "get":
         result = state["proxy"]
+    elif action == "set":
+        assert "protected" not in state
+        state["protected"] = [session, state["proxy"]]
+        state["proxy"] = {"address": val("--address")}
     else:
-        assert "--allow-host-proxy" in args
-        state["proxy"] = {"address": val("--address")} if action == "set" else json.load(sys.stdin)
+        point = state.pop("protected", None)
+        if point:
+            assert point[0] == session
+            state["proxy"] = point[1]
+        assert not sys.stdin.read()
+        result = {"restored": point is not None, "proxy": state["proxy"]}
 elif command == "trust":
     if action == "add":
         cert = sys.stdin.buffer.read()
@@ -61,8 +72,10 @@ fn exercise(crash: bool) {
         ("WF_IOS_HARNESS_BIN", bin.to_str().unwrap()),
         ("IOS_FIXTURE_STATE", config.to_str().unwrap()),
         ("XDG_STATE_HOME", dir.path().to_str().unwrap()),
+        ("IOS_FIXTURE_SERVICE", if crash { "Wi-Fi" } else { SERVICE }),
     ];
-    let scope = ["--device", DEVICE, "--proxy-service", SERVICE, "--allow-host-proxy"];
+    let service = if crash { "wifi" } else { SERVICE };
+    let scope = ["--device", DEVICE, "--proxy-service", service, "--allow-host-proxy"];
 
     // When a managed recording changes proxy settings and installs its own public CA.
     let mut args = vec!["record", "--set", set.to_str().unwrap(), "--allow-host", "api.fixture.test", "--ca-out", ca.to_str().unwrap()];
@@ -73,7 +86,11 @@ fn exercise(crash: bool) {
     assert_eq!(during["trusted"].as_array().unwrap().len(), 2);
 
     let restore = || {
-        let out = Command::new(env!("CARGO_BIN_EXE_wf-mimic")).args(["mimic", "proxy", "restore"]).args(scope).envs(env).output().unwrap();
+        let recovery_service = if crash { "Wi-Fi" } else { service };
+        let out = Command::new(env!("CARGO_BIN_EXE_wf-mimic")).args([
+            "mimic", "proxy", "restore", "--device", DEVICE,
+            "--proxy-service", recovery_service, "--allow-host-proxy",
+        ]).envs(env).output().unwrap();
         let result: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert!(out.status.success(), "{result}");
         result
@@ -83,7 +100,9 @@ fn exercise(crash: bool) {
         assert_eq!(state(&config), during);
         assert_eq!(restore()["restored"], true);
     } else {
-        let result = proxy.stop();
+        let stopped = mimic(&["stop", "--pid", &proxy.pid().to_string()], &[]);
+        assert_eq!(stopped.code, 0, "{} {}", stopped.json, stopped.stderr);
+        let result = proxy.wait();
         assert_eq!(result.code, 0, "{}", result.stdout);
         assert_eq!(result.json["device_session"]["restored"], true);
         assert_eq!(state(&config), before);
@@ -110,6 +129,6 @@ fn given_a_managed_proxy_when_killed_then_a_new_process_restores_the_device_from
 }
 
 #[test]
-fn given_a_managed_proxy_when_sent_sigterm_then_it_restores_the_device_automatically() {
+fn given_a_managed_proxy_when_stopped_then_it_restores_the_device_automatically() {
     exercise(false);
 }

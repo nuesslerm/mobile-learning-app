@@ -6,6 +6,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Arc;
 use wf_testkit::MockHttps;
@@ -104,6 +105,98 @@ fn echo() -> SocketAddr {
 }
 
 #[test]
+fn given_a_private_run_root_when_a_recorder_restarts_then_each_launch_keeps_its_own_cassette_and_trace() {
+    // Given an HTTPS fixture and a private parent for unattended runs
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    let run_root = dir.path().join("runs");
+    std::fs::create_dir(&run_root).unwrap();
+    std::fs::set_permissions(&run_root, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let request = "GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+
+    // When the same launch configuration starts two successive recordings
+    let mut runs = Vec::new();
+    for _ in 0..2 {
+        let mut record = Tool::start(dir.path(), &["record", "--run-root", &text(&run_root), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca)], &[]);
+        let ready: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.path().join("ready-record.json")).unwrap()).unwrap();
+        let set = Path::new(ready["set"].as_str().unwrap());
+        let run = set.parent().unwrap();
+        let ca = run.join("ca.pem");
+        let trace = Path::new(ready["trace"].as_str().unwrap());
+        assert!(https(record.addr, upstream.port, &ca, request).unwrap().starts_with("HTTP/1.1 200"));
+        let result = record.stop();
+        assert_eq!((result.code, &result.json["http"]), (0, &json!(1)), "{}", result.stdout);
+
+        // Then the receipt names the live trace and the sealed cassette in its private run
+        assert_eq!(std::fs::metadata(run).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(trace.parent(), Some(run));
+        assert!(std::fs::read_to_string(trace).unwrap().contains("\"kind\":\"http.response\""));
+        assert!(set.join("cassette.json").is_file());
+        runs.push(run.to_path_buf());
+    }
+    assert_ne!(runs[0], runs[1]);
+    assert!(runs[0].join("cassette/cassette.json").is_file());
+}
+
+#[test]
+fn given_a_fixed_gateway_when_a_recorder_starts_and_stops_then_only_approved_connections_switch_routes() {
+    // Given a fixed gateway and a stopped recorder
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    upstream.reply(&json!({"accepted": true}).to_string());
+    let other = echo();
+    let (set, ca) = (dir.path().join("set"), dir.path().join("mimic-ca.pem"));
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let recorder = port.local_addr().unwrap().to_string();
+    drop(port);
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let replay_endpoint = port.local_addr().unwrap().to_string();
+    drop(port);
+    let mode = dir.path().join("mode");
+    let change_mode = |value| {
+        let changed = run(&["mode", value, "--mode-file", &text(&mode)]);
+        assert_eq!(changed.code, 0, "{}", changed.stdout);
+    };
+    change_mode("record");
+    let mut gateway = Tool::start(dir.path(), &["gateway", "--recorder", &recorder, "--replay", &replay_endpoint, "--client-ip", "127.0.0.1", "--allow-host", &host, "--mode-file", &text(&mode)], &[]);
+
+    // When the recorder starts and then stops, the client uses the same address throughout
+    let request = "GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+    let before = https(gateway.addr, upstream.port, &upstream.ca, request).unwrap();
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca), "--listen", &recorder], &[]);
+    let during = https(gateway.addr, upstream.port, &ca, request).unwrap();
+    let mut through = tunnel(gateway.addr, &other.to_string()).unwrap();
+    through.write_all(b"unread").unwrap();
+    let mut read = [0; 6];
+    through.read_exact(&mut read).unwrap();
+    drop(through);
+    change_mode("pass-through");
+    let bypass = https(gateway.addr, upstream.port, &upstream.ca, request).unwrap();
+    let mut previous = tunnel(gateway.addr, &host).unwrap();
+    previous.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+    change_mode("replay");
+    assert_eq!(previous.read(&mut read).unwrap(), 0);
+    assert_eq!(tunnel(gateway.addr, &host).unwrap_err(), 502);
+    let captured = record.stop();
+    let replay_ca = dir.path().join("replay.pem");
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host, "--ca-out", &text(&replay_ca), "--listen", &replay_endpoint], &[]);
+    let replayed = https(gateway.addr, upstream.port, &replay_ca, request).unwrap();
+    let replay_result = replay.stop();
+    change_mode("record");
+    let after = https(gateway.addr, upstream.port, &upstream.ca, request).unwrap();
+
+    // Then only the approved TLS request made while recording appears in the cassette
+    assert!([before, during, bypass, replayed, after].iter().all(|answer| answer.starts_with("HTTP/1.1 200")));
+    assert_eq!(&read, b"unread");
+    assert_eq!(upstream.requests().len(), 4);
+    assert_eq!((captured.code, &captured.json["http"]), (0, &json!(1)), "{}", captured.stdout);
+    assert_eq!((replay_result.code, &replay_result.json["upstream_connections"]), (0, &json!(0)), "{}", replay_result.stdout);
+    assert_eq!(gateway.stop().code, 0);
+}
+
+#[test]
 fn given_an_approved_https_host_when_a_client_uses_the_explicit_proxy_then_it_is_recorded_under_the_test_ca_and_the_rest_is_named_as_gaps() {
     // Given an HTTPS fixture server, another server nobody approved, and a recording that may read the fixture host only
     let dir = tempfile::tempdir().unwrap();
@@ -190,6 +283,31 @@ fn given_a_recording_made_through_the_explicit_proxy_when_it_is_replayed_with_th
 }
 
 #[test]
+fn given_a_client_still_in_its_handshake_when_the_recorder_is_stopped_then_the_stop_waits_for_it_and_names_its_gap() {
+    // Given an approved host and a client that holds a tunnel open without finishing the TLS handshake
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    let (set, ca) = (dir.path().join("set"), dir.path().join("mimic-ca.pem"));
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca)], &[]);
+    let held = tunnel(record.addr, &host).expect("a tunnel");
+
+    // When the recorder is told to stop and the client gives up only after the proxy no longer accepts connections
+    record.terminate();
+    while TcpStream::connect(record.addr).is_ok() {
+        std::thread::yield_now();
+    }
+    let ended_early = !record.running();
+    drop(held);
+    let ended = record.wait();
+
+    // Then the recorder had waited for that connection, so its rejection is in the gaps
+    assert!(!ended_early, "the recorder ended with a client still in its handshake");
+    assert_eq!(ended.code, 0, "{}", ended.stdout);
+    assert_eq!(ended.json["gaps"]["rejected_ca"][&host], 1, "{}", ended.stdout);
+}
+
+#[test]
 fn peer_scoped_proxy_restricts_ca_downloads_and_recording_to_the_selected_device() {
     // Given a fixture server and a listener restricted to its test device.
     let dir = tempfile::tempdir().unwrap();
@@ -225,6 +343,55 @@ fn peer_scoped_proxy_restricts_ca_downloads_and_recording_to_the_selected_device
     assert_eq!(replayed.code, 0, "{}", replayed.stdout);
     assert_eq!(replayed.json["upstream_connections"], 0);
     assert_eq!(replayed.json["mismatch_count"], 0);
+}
+
+#[test]
+fn a_named_phone_ca_is_reused_by_separate_record_and_replay_processes() {
+    // Given one enrolled phone and a fixture HTTPS origin.
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    upstream.reply(&json!({"accepted": true}).to_string());
+    let (set, ca, trust, replay_ca) = (
+        dir.path().join("set"), dir.path().join("ca.pem"), dir.path().join("trust.pem"),
+        dir.path().join("replay-ca.pem"),
+    );
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let state = text(dir.path());
+    let env = [("XDG_STATE_HOME", state.as_str())];
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host,
+        "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca), "--client-ip", "127.0.0.1",
+        "--ca-name", "fixture-phone"], &env);
+    enroll(dir.path(), "record", record.addr, &ca, &trust);
+    assert!(https(record.addr, upstream.port, &trust, &ingest()).unwrap().starts_with("HTTP/1.1 200"));
+    let port = upstream.port;
+    assert_eq!(record.stop().code, 0);
+    drop(upstream);
+    let ca_state = dir.path().join("wf/mimic-cas");
+    assert_eq!(std::fs::metadata(&ca_state).unwrap().permissions().mode() & 0o777, 0o700);
+    assert_eq!(std::fs::metadata(ca_state.join("fixture-phone.json")).unwrap().permissions().mode() & 0o777, 0o600);
+
+    // When a fresh replay process starts, then the original trust still works with the source stopped.
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host,
+        "--ca-out", &text(&replay_ca), "--client-ip", "127.0.0.1", "--ca-name", "fixture-phone"], &env);
+    assert_eq!(std::fs::read(&ca).unwrap(), std::fs::read(&replay_ca).unwrap());
+    assert!(!std::fs::read_to_string(&replay_ca).unwrap().contains("PRIVATE KEY"));
+    assert!(https(replay.addr, port, &trust, &ingest()).unwrap().starts_with("HTTP/1.1 200"));
+    let replayed = replay.stop();
+    assert_eq!(replayed.code, 0, "{}", replayed.stdout);
+    assert_eq!(replayed.json["mismatch_count"], 0);
+    assert_eq!(replayed.json["upstream_connections"], 0);
+}
+
+#[test]
+fn a_named_ca_requires_a_single_selected_peer() {
+    let dir = tempfile::tempdir().unwrap();
+    let set = dir.path().join("set");
+    let ca = dir.path().join("ca.pem");
+    let result = run(&["record", "--set", &text(&set), "--allow-host", "fixture.test",
+        "--ca-out", &text(&ca), "--ca-name", "fixture-phone"]);
+    assert_eq!(result.code, 2, "{}", result.stdout);
+    assert!(result.json["error"].as_str().unwrap().contains("--client-ip"));
+    assert!(!ca.exists());
 }
 
 #[test]

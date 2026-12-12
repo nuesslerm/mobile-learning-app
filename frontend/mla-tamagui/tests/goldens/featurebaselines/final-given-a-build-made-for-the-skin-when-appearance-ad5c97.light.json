@@ -8,9 +8,9 @@
     "height": 852
   },
   "screen": {
-    "width": 378,
-    "height": 1090,
-    "page_height": 1090
+    "width": 393,
+    "height": 1118,
+    "page_height": 1118
   },
   "summary": {
     "testids": [
@@ -32,6 +32,9 @@
       "AppearanceSettingsScreen-Design",
       "AppearanceSettingsScreen-DesignLabel",
       "AppearanceSettingsScreen-DesignName",
+      "AppearanceSettingsScreen-SkinControl",
+      "AppearanceSettingsScreen-SkinControl-tamagui",
+      "AppearanceSettingsScreen-SkinControl-orca",
       "AppearanceSettingsScreen-DesignHint",
       "AppearanceSettingsScreen-ThemeGrid",
       "AppearanceSettingsScreen-ThemeTile-ios-native",
@@ -70,20 +73,17 @@
       "AppearanceSettingsScreen-ThemeTilePress-forest-fresh",
       "AppearanceSettingsScreen-ThemeTileSwatches-forest-fresh",
       "AppearanceSettingsScreen-ThemeTilePrimary-forest-fresh",
-      "AppearanceSettingsScreen-ThemeTileAccent-forest-fresh",
-      "AppearanceSettingsScreen-ThemeTileColor6-forest-fresh",
-      "AppearanceSettingsScreen-ThemeTileLabelRow-forest-fresh",
-      "AppearanceSettingsScreen-ThemeTileLabel-forest-fresh"
+      "AppearanceSettingsScreen-ThemeTileAccent-forest-fresh"
     ],
-    "text": "Appearance\nSystem\nLight\nDark\nNative headers\nUse the iOS system header. Turn off for the app's own header.\nOff\nOn\nDesign\nApp\nThe design is part of the build: App is this app's own look, Orca mirrors the Orca app. Another design is another build of the app.\niOS Native\nMonochrome Pro\nClassic Duolingo\nOcean Breeze\nForest Fresh\nDesert Dawn\nPastel Pop\nMidnight Neon\nRoyal Purple\nChess Wood\nSunset Vibes\nL"
+    "text": "Appearance\nSystem\nLight\nDark\nNative headers\nUse the iOS system header. Turn off for the app's own header.\nOff\nOn\nDesign\nApp\nApp\nOrca\nSwitching the design restarts the app into that skin: App is this app’s own look, Orca mirrors the Orca app.\niOS Native\nMonochrome Pro\nClassic Duolingo\nOcean Breeze\nForest Fresh\nDesert Dawn\nPastel Pop\nMidnight Neon\nRoyal Purple\nChess Wood\nSunset Vibes\nLeetCode Slate"
   },
   "timings": {
-    "render_ms": 211
+    "render_ms": 213
   },
   "name": "featurebaselines/final-given-a-build-made-for-the-skin-when-appearance-ad5c97.light",
   "image": {
     "width": 360,
-    "height": 1038
+    "height": 1024
   },
   "tolerance": {
     "threshold": 0.1,

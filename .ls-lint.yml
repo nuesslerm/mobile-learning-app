@@ -271,6 +271,12 @@ ls:
   clis/orca-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
+  clis/serve-lifecycle/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  clis/serve-lifecycle/src/*:
+    .dir: snake_case
+    .rs: snake_case
   clis/t3-serve/contracts/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -286,15 +292,6 @@ ls:
   clis/t3-serve/core/src/*/*:
     .dir: snake_case
     .rs: snake_case
-  clis/telemetry/src:
-    .dir: regex:(src|domain|application|infrastructure|testing|bin)
-    .rs: regex:(lib|testing)
-  clis/telemetry/src/*:
-    .dir: snake_case
-    .rs: snake_case
-  clis/telemetry/src/bin:
-    .dir: kebab-case
-    .rs: kebab-case
   clis/wf-kit/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -305,6 +302,24 @@ ls:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
   clis/wf-testkit/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  dbs/ci-store/src:
+    .dir: regex:(src|domain|application|infrastructure|testing)
+    .rs: regex:(lib|testing)
+  dbs/ci-store/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  dbs/ci-store/src/*/*:
+    .dir: snake_case
+    .rs: snake_case
+  dbs/perf-store/src:
+    .dir: regex:(src|domain|application|infrastructure|testing)
+    .rs: regex:(lib|testing)
+  dbs/perf-store/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  dbs/perf-store/src/*/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-accounts/src:
@@ -365,6 +380,12 @@ ls:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-proto/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  libraries/agent-api/agent-api-runs/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/agent-api/agent-api-runs/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-schedules/src:
@@ -454,6 +475,15 @@ ls:
   libraries/agent-api/exec-testkit/src/bin:
     .dir: kebab-case
     .rs: kebab-case
+  libraries/logging/rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/logging/rust/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  libraries/logging/rust/src/bin:
+    .dir: kebab-case
+    .rs: kebab-case
   libraries/rca-core/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -464,6 +494,12 @@ ls:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
   libraries/rca-core/plugins/ladder/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  libraries/waits/rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/waits/rust/src/*:
     .dir: snake_case
     .rs: snake_case
   # END generated:ls-lint

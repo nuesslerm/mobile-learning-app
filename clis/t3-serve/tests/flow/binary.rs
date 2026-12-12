@@ -45,6 +45,13 @@ impl Server {
     }
 }
 
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
 fn run(args: &[&str]) -> (i32, String, String) {
     let out = Command::new(BIN).args(args).stdin(Stdio::null()).output().unwrap();
     (out.status.code().unwrap(), String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
@@ -62,6 +69,56 @@ fn pair(state: &std::path::Path, extra: &[&str]) -> Value {
 fn socket_for(server: &Server, token: &str) -> Rpc {
     let t = ticket(server.addr(), token);
     open_socket(server.addr(), &format!("orchestrationProtocol=2&wsTicket={}", t.body["ticket"].as_str().unwrap())).expect("socket")
+}
+
+#[test]
+fn traffic_monitor_receives_http_bytes_and_exact_websocket_messages() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // Given a server started with a private traffic directory and a paired client
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
+    let traffic = dir.path().join("traffic");
+    let mut server = Server::start(dir.path(), &["--traffic-dir", traffic.to_str().unwrap()]);
+    assert_eq!(traffic.metadata().unwrap().permissions().mode() & 0o077, 0);
+    let token = bearer_of(server.addr(), pair(dir.path(), &[])["code"].as_str().unwrap());
+    let mut rpc = socket_for(&server, &token);
+    let socket = std::os::unix::net::UnixStream::connect(traffic.join("traffic.sock")).unwrap();
+    socket.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+    let mut monitor = BufReader::new(socket).lines();
+    let ready: Value = serde_json::from_str(&monitor.next().unwrap().unwrap()).unwrap();
+    assert_eq!(ready["event"], "ready");
+
+    // When the HTTP client asks for health and the existing socket sends an RPC
+    assert_eq!(http(server.addr(), "GET", "/health", &[], "").status, 200);
+    let request = r#"{ "_tag":"Request", "id":"monitored", "tag":"server.getConfig", "payload":{}, "headers":[] }"#;
+    rpc.send_raw(request);
+    let response = rpc.recv();
+    assert_eq!(response["requestId"], "monitored");
+
+    // Then the monitor sees both directions, including the unmodified RPC text
+    let mut seen = Vec::new();
+    for row in monitor.by_ref().take(16) {
+        let row: Value = serde_json::from_str(&row.unwrap()).unwrap();
+        let answered = row["protocol"] == "websocket" && row["direction"] == "response";
+        seen.push(row);
+        if answered { break; }
+    }
+    let request_row = seen.iter().find(|row| row["text"] == request).unwrap();
+    assert_eq!(request_row["direction"], "request");
+    assert_eq!(request_row["local"], server.addr().to_string());
+    assert!(request_row["peer"].as_str().unwrap().starts_with("127.0.0.1:"));
+    let response_row = seen.last().unwrap();
+    assert_eq!(response_row["connection"], request_row["connection"]);
+    assert_eq!(serde_json::from_str::<Value>(response_row["text"].as_str().unwrap()).unwrap(), response);
+    assert!(seen.iter().any(|row| row["protocol"] == "http" && row["text"].as_str().is_some_and(|text| text.starts_with("GET /health "))));
+    assert!(seen.iter().any(|row| row["protocol"] == "http" && row["text"].as_str().is_some_and(|text| text.starts_with("HTTP/1.1 200"))));
+
+    drop(monitor);
+    assert_eq!(rpc.call("server.getConfig", json!({}))["_tag"], "Success");
+    let (exit, _, _) = run(&["t3", "stop", "--pid", &server.child.id().to_string()]);
+    assert_eq!(exit, 0);
+    assert!(server.child.wait().unwrap().success());
+    assert!(!traffic.exists());
 }
 
 #[test]
@@ -106,12 +163,15 @@ fn a_code_minted_while_serve_runs_pairs_a_client_once_and_a_wrong_or_expired_cod
     let minted = pair(dir.path(), &["--label", "phone"]);
     let code = minted["code"].as_str().unwrap();
     let short = pair(dir.path(), &["--ttl", "1"]);
+    // minted before this instant, so it has expired once a second has passed from here
+    let short_expires = std::time::Instant::now() + std::time::Duration::from_secs(short["ttlSeconds"].as_u64().unwrap());
 
     // When the code is exchanged, the same code again, a wrong code, and the one-second code after it ran out
     let first = exchange(server.addr(), code);
     let reused = exchange(server.addr(), code);
     let wrong = exchange(server.addr(), "ZZZZZZZZZZZZ");
-    std::thread::sleep(std::time::Duration::from_millis(1300));
+    waits::wait_until("the one-second code expires", std::time::Duration::from_secs(5), || (std::time::Instant::now() > short_expires).then_some(()))
+        .unwrap_or_else(|missed| panic!("{missed}"));
     let expired = exchange(server.addr(), short["code"].as_str().unwrap());
 
     // Then the first pairs, the others are 401, and the server's own log shows each attempt arrived with its reason

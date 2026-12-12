@@ -18,6 +18,7 @@ import { createContainer } from '@lib/browser-client';
 
 import { GENERATED_GLYPHS as ALL_GLYPHS } from '../features/tamil-writing/domain/glyphs.generated';
 import type { Point } from '../features/tamil-writing/domain/strokes';
+import { pace } from '@lib/waits';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = resolve(HERE, '..', '..', '..', '.agents', 'tmp');
@@ -103,7 +104,7 @@ async function capture(): Promise<void> {
   await container.startDaemon({});
   await container.openBrowser({ name: 'tamil-glyphs', renderMode: 'plain' });
   await container.navigate({ name: 'tamil-glyphs', url: `file://${SVG}` });
-  await new Promise((done) => setTimeout(done, 800));
+  await pace('the glyphs to render before the screenshot', 800);
   const shot = await container.screenshot({ name: 'tamil-glyphs' });
   console.log(`wrote ${shot?.path ?? '(no screenshot)'}`);
   await container.stopDaemon();

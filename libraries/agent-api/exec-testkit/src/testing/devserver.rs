@@ -1,24 +1,12 @@
-//! The stand-in for a workspace's dev server: the program `fake-devserver`, built once per process (or the one `EXEC_TESTKIT_DEVSERVER` names).
+//! The stand-in for a workspace's dev server: the fake `fake-devserver`, hosted by the test process (`fakes`).
 //! It listens on the `PORT` it is given and answers with the environment it saw (see the program's own docs for its flags).
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
-
-/// Names a built `fake-devserver` so a suite builds it once for everyone.
-pub const ENV_DEVSERVER: &str = "EXEC_TESTKIT_DEVSERVER";
+use std::path::Path;
 
 /// The program's path.
 pub fn binary() -> &'static Path {
-    static BINARY: OnceLock<PathBuf> = OnceLock::new();
-    BINARY.get_or_init(|| match std::env::var_os(ENV_DEVSERVER) {
-        Some(path) => {
-            let path = PathBuf::from(path);
-            assert!(path.is_file(), "{ENV_DEVSERVER}={} is no file", path.display());
-            path
-        }
-        None => crate::testing::cli::build("fake-devserver"),
-    })
+    crate::testing::fakes::program(crate::testing::fakes::Role::Devserver)
 }
 
 /// The shell command that starts the program with `flags`, as a request to `preview_start` gives it.

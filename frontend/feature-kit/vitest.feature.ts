@@ -22,6 +22,8 @@ export function createFeatureVitestConfig(): ReturnType<typeof defineConfig> {
   return defineConfig({
     resolve: { alias: stubAliases },
     test: {
+      testTimeout: 0,
+      hookTimeout: 0,
       include: ['src/**/*.test.{ts,tsx}'],
       exclude: ['**/*.flow.test.*', '**/node_modules/**'],
       environment: 'node',

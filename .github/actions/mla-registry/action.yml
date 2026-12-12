@@ -1,0 +1,15 @@
+name: mla registry at this commit
+description: >-
+  Cargo reads the mla registry (libraries.json) from registry/ at the checked-out commit instead of the dev branch URL the lockfiles record.
+  The dev URL is CDN-cached for minutes, so a lockfile bump pushed right after its release failed to resolve (9 Dec); this commit's own
+  registry/ already lists every version it locks.
+runs:
+  using: composite
+  steps:
+    - name: Read the mla registry at this commit
+      shell: bash
+      run: |
+        dir="${CARGO_HOME:-$HOME/.cargo}"; mkdir -p "$dir"
+        grep -q '^\[source.mla-pinned\]' "$dir/config.toml" 2>/dev/null && exit 0
+        base="https://raw.githubusercontent.com/$GITHUB_REPOSITORY"
+        printf '\n[source.mla-dev]\nregistry = "sparse+%s/dev/registry/index/"\nreplace-with = "mla-pinned"\n\n[source.mla-pinned]\nregistry = "sparse+%s/%s/registry/index/"\n' "$base" "$base" "$GITHUB_SHA" >> "$dir/config.toml"

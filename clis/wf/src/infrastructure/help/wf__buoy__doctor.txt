@@ -1,0 +1,11 @@
+Usage: wf buoy doctor [options]
+
+What `buoy_doctor` reports: versions, the broker, whether an account was
+admitted, the apps and phones, and the Desktop log. Start here when `devices`
+is empty.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command

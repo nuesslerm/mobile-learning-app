@@ -1,0 +1,24 @@
+{
+  "keys": [
+    { "name": "sessionCookie", "sensitive": true },
+    { "name": "X_API_KEY", "sensitive": true },
+    { "name": "BWS_ACCESS_TOKEN", "sensitive": true },
+    { "name": "private_key", "sensitive": true },
+    { "name": "event", "sensitive": false },
+    { "name": "key", "sensitive": false }
+  ],
+  "scrub": [
+    { "what": "a known secret inside text is replaced and the rest survives", "secrets": ["hunter2-hunter2"], "input": "login hunter2-hunter2 ok", "output": "login [REDACTED] ok" },
+    { "what": "text without a secret is untouched", "secrets": ["hunter2-hunter2"], "input": "nothing here", "output": "nothing here" },
+    { "what": "a secret that contains another goes whole", "secrets": ["abcdefgh", "abcdefgh-and-more"], "input": "x abcdefgh-and-more y", "output": "x [REDACTED] y" },
+    { "what": "a value shorter than 8 characters is not a secret", "secrets": ["abc"], "input": "abc", "output": "abc" },
+    { "what": "an email is replaced", "secrets": [], "input": "from a.b@example.com", "output": "from [REDACTED]" },
+    { "what": "a JWT is replaced", "secrets": [], "input": "t eyJhbGciOi.eyJzdWIiOi.abcdefghij end", "output": "t [REDACTED] end" },
+    { "what": "a card number with spaces is replaced", "secrets": [], "input": "card 4111 1111 1111 1111", "output": "card [REDACTED]" },
+    { "what": "an ordinary number is kept", "secrets": [], "input": "took 1200 ms", "output": "took 1200 ms" }
+  ],
+  "fields": [
+    { "what": "a credential-looking name is replaced whole", "key": "password", "value": "hunter2", "output": "[REDACTED]" },
+    { "what": "any other name is scrubbed like text", "key": "note", "value": "mail a.b@example.com", "output": "mail [REDACTED]" }
+  ]
+}

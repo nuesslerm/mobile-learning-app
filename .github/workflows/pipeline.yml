@@ -15,7 +15,7 @@ on:
         type: string
         default: default
       cache_drivers:
-        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure, and sccache_half_day_shard can shorten a core shard's archive rotation.
+        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure ('azure') or into the R2, B2 and Azure store list ('stores'), and sccache_half_day_shard can shorten a core shard's archive rotation.
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
@@ -94,6 +94,9 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && fromJSON(inputs.deploy_runner) || fromJSON(inputs.runner) }}
     # a cold cache builds wf here (up to an hour)
     timeout-minutes: 70
+    env:
+      # the build's crate units name the job as the report sees it
+      WF_CI_JOB_NAME: wf-build${{ matrix.arch == 'arm64' && ' (arm64)' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -142,6 +145,12 @@ jobs:
           WF_PERFORMANCE_DB: .performance/history.sqlite
           WF_PERFORMANCE_PROFILE: ubuntu24-x64-debug
         run: wf test run --performance
+      - name: Check the screen budgets of the committed app sessions
+        if: inputs.stages == 'cli' && matrix.arch == 'x64'
+        timeout-minutes: 5
+        run: |
+          wf perf seal open clis/app-bench/history.sqlite
+          wf test run --performance --check-screens
       - name: Exercise each Orca, T3 and RCA API and verify capture
         if: always() && inputs.stages == 'cli' && matrix.arch == 'x64' && hashFiles('.performance/history.sqlite') != ''
         timeout-minutes: 30
@@ -257,7 +266,9 @@ jobs:
           else
             echo 'run=true' >> "$GITHUB_OUTPUT"
           fi
+      # the six pipelines of a push start together and would read the same slots six times (about 21 API calls each): one of them reads it
       - name: Mark the start of the run for the concurrency record
+        if: startsWith(github.workflow, 'backend_core')
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -290,7 +301,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          tip=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/dev" | jq -r .sha || true)
+          tip=$(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/dev" | jq -r .sha || true)
           if [ "$GITHUB_REF" != refs/heads/dev ] || [ "$tip" = "$GITHUB_SHA" ] || [ -z "$tip" ]; then v=true; else v=false; fi
           echo "commit $GITHUB_SHA, head of dev $tip: is_head=$v"
           echo "is_head=$v" >> "$GITHUB_OUTPUT"
@@ -407,7 +418,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
-          for _ in $(seq 1 300); do [ -f "$RUNNER_TEMP/preflight.rc" ] && break; sleep 1; done
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+          waits_until "the preflight wrote its exit code" --within 5m -- test -f "$RUNNER_TEMP/preflight.rc" || true
           [ ! -f "$RUNNER_TEMP/preflight.out" ] || cat "$RUNNER_TEMP/preflight.out"
           rc=$(cat "$RUNNER_TEMP/preflight.rc" 2>/dev/null || echo missing)
           if [ "$rc" != 0 ]; then echo "::error title=preflight::wf ci preflight exited $rc"; exit 1; fi
@@ -491,6 +503,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.core_run_shards) }}
+    env:
+      # the job's display name: its unit rows (CI_UNIT) join this shard's step in the CI report
+      WF_CI_JOB_NAME: core-tests${{ needs.plan.outputs.shard_count > 1 && format(' ({0}/{1})', matrix.shard, needs.plan.outputs.shard_count) || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -572,15 +587,16 @@ jobs:
           MEMGUARD_FLOOR_MB: '1200'
           # the two stages share one cgroup limited to this share of the machine's memory: a test that allocates without end is killed inside it, named in the log, instead of starving the runner agent with it
           STAGE_MEMORY_PCT: '80'
-          # the guard (only) posts the machine's state to a check run of the commit every 30 s; the token leaves the environment before any stage starts
+          # the guard (only) posts the machine's state to a check run of the commit every 60 s; the token leaves the environment before any stage starts
           HEARTBEAT_TOKEN: ${{ github.token }}
           HEARTBEAT_NAME: ${{ github.workflow }} core-tests ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}
         # two tasks at a time per stage, two stages: four tasks on the 4 vCPUs
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           fresh=()
           [ "${FRESH:-}" != true ] || fresh=(--fresh)
           logs="$RUNNER_TEMP/stages"; mkdir -p "$logs"
-          pids=(); names=(); tails=(); snaps=()
+          pids=(); names=(); tails=(); stage_tails=(); snaps=()
           cgroot="${CGROUP_ROOT:-/sys/fs/cgroup}"
           sudo=""; [ "$(id -u)" = 0 ] || [ -w "$cgroot" ] || sudo="sudo -n"
           export SUDO_FOR_CGROUP="$sudo"
@@ -600,10 +616,11 @@ jobs:
           guard="${GITHUB_WORKSPACE:-.}/.github/actions/hosted-setup/memguard.sh"; guardpid=""
           if [ -f "$guard" ]; then
             : > "$logs/memguard.log"
-            tail -n +1 -f -s 0.2 "$logs/memguard.log" 2>/dev/null &
-            tails+=("$!")
             GH_TOKEN="${HEARTBEAT_TOKEN:-}" setsid bash "$guard" "$MEMGUARD_FLOOR_MB" "$logs/memguard.log" "$logs" > /dev/null 2>&1 &
             guardpid=$!
+            # --pid: the tail prints the last lines and exits once its writer has, the event the steps below wait for
+            tail -n +1 -f -s 0.2 --pid="$guardpid" "$logs/memguard.log" 2>/dev/null &
+            tails+=("$!")
           fi
           unset HEARTBEAT_TOKEN
           # a stage gets its own session (setsid) under timeout, its output goes to a file that tail streams into the log, and 10 seconds before the limit a snapshot of its process tree is taken, which is gone once the stage is killed
@@ -611,11 +628,11 @@ jobs:
             local name=$1 pid d
             shift
             : > "$logs/$name.log"
-            tail -n +1 -f -s 0.2 "$logs/$name.log" 2>/dev/null &
-            tails+=("$!")
             # shellcheck disable=SC2016
             setsid timeout -k "$STAGE_KILL_S" "$STAGE_LIMIT_S" bash -c 'if [ -n "$STAGE_CGROUP" ]; then echo $$ | $SUDO_FOR_CGROUP tee "$STAGE_CGROUP/cgroup.procs" > /dev/null 2>&1 || true; fi; exec "$@"' stage "$@" > "$logs/$name.log" 2>&1 &
             pid=$!; pids+=("$pid"); names+=("$name")
+            tail -n +1 -f -s 0.2 --pid="$pid" "$logs/$name.log" 2>/dev/null &
+            tails+=("$!"); stage_tails+=("$!")
             d=$((STAGE_LIMIT_S / 2 < 10 ? STAGE_LIMIT_S / 2 : 10))
             ( sleep "$((STAGE_LIMIT_S - d))"; ps --sid "$pid" -o pid=,ppid=,etime=,args= > "$logs/$name.flat" 2>&1; ps --sid "$pid" -o pid,ppid,pgid,stat,etime,wchan:20,cmd --forest > "$logs/$name.snapshot" 2>&1 ) > /dev/null 2>&1 &
             snaps+=("$!")
@@ -632,8 +649,9 @@ jobs:
             stage_rc=0
             wait "${pids[$i]}" || stage_rc=$?
             pkill -P "${snaps[$i]}" 2>/dev/null || true; kill "${snaps[$i]}" 2>/dev/null || true
+            wait "${snaps[$i]}" 2>/dev/null || true
             if [ "$stage_rc" = 124 ] || { [ "$stage_rc" = 137 ] && [ -s "$logs/$name.snapshot" ]; }; then
-              sleep 1
+              wait "${stage_tails[$i]}" 2>/dev/null || true
               echo "::error title=stage timed out::$name did not finish in ${STAGE_LIMIT_S} s and was killed"
               echo "--- $name: its process tree shortly before the limit (pid ppid pgid stat etime wchan cmd)"
               cat "$logs/$name.snapshot" 2>/dev/null || echo "(no snapshot)"
@@ -653,7 +671,7 @@ jobs:
             kill "$guardpid" 2>/dev/null || true
             wait "$guardpid" 2>/dev/null || true
           fi
-          sleep 1
+          wait "${tails[@]}" 2>/dev/null || true
           if [ -n "$cg" ]; then
             oom=$(awk '$1 == "oom_kill" { print $2 }' "$cg/memory.events" 2> /dev/null || echo 0)
             peak=$(( $(cat "$cg/memory.peak" 2> /dev/null || echo 0) / 1048576 ))
@@ -682,8 +700,11 @@ jobs:
               echo "::warning title=left behind::pid $pid held this step's output open: $cmd"
             fi
           done
-          [ "${#holders[@]}" -eq 0 ] || kill -KILL "${holders[@]}" 2>/dev/null || true
-          sleep 1
+          if [ "${#holders[@]}" -gt 0 ]; then
+            kill -KILL "${holders[@]}" 2>/dev/null || true
+            # shellcheck disable=SC2016
+            waits_until "the processes left behind exited" --within 10s -- sh -c 'for p in "$@"; do kill -0 "$p" 2>/dev/null && exit 1; done; exit 0' _ "${holders[@]}" || true
+          fi
           exit $rc
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
@@ -828,7 +849,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Sign in with the Azure test VM deployment identity
         run: |
-          token=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          token=$(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api%3A%2F%2FAzureADTokenExchange" | jq -er .value)
           az login --service-principal --username "$AZURE_TEST_CLIENT" --tenant "$AZURE_TEST_TENANT" --federated-token "$token" --allow-no-subscriptions --output none
       - name: Start the Azure test VM
@@ -974,11 +995,11 @@ jobs:
           [ -n "$detail" ] || detail=$(grep -E '^wf:|^error|returned HTTP' "$log" 2>/dev/null | tail -6 | cut -c1-300 || true)
           [ -n "$detail" ] || detail="no error line captured; see the run"
           api="https://api.github.com/repos/${{ github.repository }}"
-          pr=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$api/pulls?head=${{ github.repository_owner }}:${GITHUB_REF_NAME}&state=open" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(a[0]?a[0].number:"")})')
+          pr=$(curl --max-time 60 --connect-timeout 15 -s -H "Authorization: Bearer $GH_TOKEN" "$api/pulls?head=${{ github.repository_owner }}:${GITHUB_REF_NAME}&state=open" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(a[0]?a[0].number:"")})')
           [ -n "$pr" ] || exit 0
           # shellcheck disable=SC2016
           body=$(APP="$APP" STEP="$STEP" RUN_URL="$RUN_URL" SHA="$GITHUB_SHA" DETAIL="$detail" node -e 'console.log(JSON.stringify({body:`deploy (${process.env.APP}) failed in ${process.env.STEP} at ${process.env.SHA.slice(0,8)}: ${process.env.RUN_URL}\n\n\`\`\`\n${process.env.DETAIL}\n\`\`\``}))')
-          curl -s -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$pr/comments" -d "$body"
+          curl --max-time 300 --connect-timeout 15 -s -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$pr/comments" -d "$body"
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:
@@ -1003,6 +1024,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.integration_run_shards) }}
+    env:
+      # the job's display name: its unit rows (CI_UNIT) join this shard's step in the CI report
+      WF_CI_JOB_NAME: integration-tests${{ needs.plan.outputs.shard_count > 1 && format(' ({0}/{1})', matrix.shard, needs.plan.outputs.shard_count) || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -1027,9 +1051,16 @@ jobs:
       - name: Select the integration compiler cache
         env:
           INTEGRATION_SCCACHE_AZURE: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'azure' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
-        run: echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
+          INTEGRATION_SCCACHE_STORES: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'stores' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
+        run: |
+          echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
+          echo "INTEGRATION_SCCACHE_STORES=$INTEGRATION_SCCACHE_STORES" >> "$GITHUB_ENV"
+          if [ "$INTEGRATION_SCCACHE_STORES" = true ]; then
+            # the workflow switches the blob shim off unless a driver is blob; these shards serve compiles through it. The store list is the vault's BUILD_CACHE_{READ,WRITE}_STORES
+            echo "WF_BLOB_CACHE=on" >> "$GITHUB_ENV"
+          fi
       - uses: ./.github/actions/sccache-cache
-        if: env.INTEGRATION_SCCACHE_AZURE != 'true'
+        if: env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'
         timeout-minutes: 5
         continue-on-error: true
         with:
@@ -1037,12 +1068,15 @@ jobs:
           mode: restore
           stage: integration-tests
           shard: ${{ matrix.shard }}
+      - uses: ./.github/actions/install-sccache
+        if: env.INTEGRATION_SCCACHE_STORES == 'true'
+        continue-on-error: true
       - uses: ./.github/actions/azure-nx-cache
         continue-on-error: true
         timeout-minutes: 2
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
-          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          sccache-driver: ${{ env.INTEGRATION_SCCACHE_STORES == 'true' && 'blob' || fromJSON(inputs.cache_drivers).sccache }}
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
@@ -1061,6 +1095,7 @@ jobs:
         env:
           PROBE_SHARD: ${{ matrix.shard }}
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure
           probe=$(mktemp -d "$RUNNER_TEMP/sccache-check-XXXXXX")
           mkdir "$probe/first" "$probe/second"
@@ -1068,10 +1103,7 @@ jobs:
           compiler=(sccache rustc --crate-name pilot_probe --crate-type lib --emit=link "$probe/probe.rs")
           azure='first(.stats.multi_level[] | select(.name | contains("azblob")))'
           "${compiler[@]}" --out-dir "$probe/first"
-          for _ in {1..10}; do
-            if sccache --show-stats --stats-format json | jq -ce "$azure | select(.writes > 0)" > "$probe/write.json"; then break; fi
-            sleep 1
-          done
+          waits_until "sccache counted the azure write" --within 10s -- sh -c 'sccache --show-stats --stats-format json | jq -ce "$1 | select(.writes > 0)" > "$2"' _ "$azure" "$probe/write.json"
           test -s "$probe/write.json"
           cat "$probe/write.json"
           (
@@ -1097,7 +1129,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' }}
+        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true' }}
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
@@ -1173,6 +1205,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.cli_e2e_run_shards) }}
+    env:
+      # the job's display name: its unit rows (CI_UNIT) join this shard's step in the CI report
+      WF_CI_JOB_NAME: cli-e2e-tests${{ needs.plan.outputs.shard_count > 1 && format(' ({0}/{1})', matrix.shard, needs.plan.outputs.shard_count) || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -1450,7 +1485,7 @@ jobs:
           NX_DAEMON: "false"
         run: pnpm exec nx run mla-tamagui:export:eas --skip-nx-cache
       # a report, never a gate: the iOS bundle once more without bytecode, where the compiler's call sites can be counted;
-      # the counts go to the run comment (the line this step logs) and to CI_METRICS as ci.compiler.output
+      # the counts go to the run comment (the line this step logs) and to CI_METRIC as ci.compiler.output
       - name: Report what the Tamagui compiler left in the iOS bundle
         if: ${{ success() }}
         continue-on-error: true
@@ -1685,13 +1720,16 @@ jobs:
         with:
           job: react-performance-${{ matrix.skin }}
           tailnet: 'false'
-      - name: Measure Tamil Review screen commits
+      - name: Measure screen commits
         env:
           FLOW_SKIN: ${{ matrix.skin }}
           WF_REACT_PERF_REPORT: ${{ runner.temp }}/review-performance.json
+          WF_SCREEN_PERF_REPORT: ${{ runner.temp }}/screen-commits.json
         run: |
-          pnpm --dir frontend/mla-tamagui exec vitest run --config vitest.flow.config.ts --configLoader runner features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx
+          wf perf renders --journey tamil-review --skin "$FLOW_SKIN" --out "$WF_REACT_PERF_REPORT" --json
           wf ci db record-react "$WF_REACT_PERF_REPORT"
+          wf perf renders --skin "$FLOW_SKIN" --report "$WF_SCREEN_PERF_REPORT" --json
+          wf ci db record-react "$WF_SCREEN_PERF_REPORT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -1704,7 +1742,7 @@ jobs:
           mode: upload
           job: react-performance-${{ matrix.skin }}
 
-  redroid-performance:
+  android-performance:
     needs: [plan, wf-build, eas-update-e2e]
     if: ${{ !cancelled() && needs.eas-update-e2e.result == 'success' && needs.wf-build.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -1714,8 +1752,8 @@ jobs:
       actions: read
       contents: read
     env:
-      WF_ANDROID_SERIAL: 127.0.0.1:5556
-      WF_FRAME_PROFILE: redroid-14-x64-guest-720x1280-60hz
+      WF_ANDROID_SERIAL: emulator-5554
+      WF_FRAME_PROFILE: sdk-emulator-480x1040-60hz
       WF_USAGE: 'off'
       WF_NATIVE_UPDATE_BRANCH: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}
     steps:
@@ -1726,7 +1764,7 @@ jobs:
           install: 'false'
           keep-android: 'true'
           tailnet: 'false'
-          job: redroid-performance
+          job: android-performance
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: eas-pointer
@@ -1734,42 +1772,56 @@ jobs:
       - name: Boot the benchmark device
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/redroid-performance"
-          if ! modinfo binder_linux >/dev/null 2>&1 && [ ! -d /sys/module/binder_linux ]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
-          fi
-          platform_tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools"
-          export PATH="$platform_tools:$PATH"
-          if ! command -v adb >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y adb
-          fi
-          adb version
-          echo "$platform_tools" >> "$GITHUB_PATH"
-          wf android start-device --provider redroid --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
-      - name: Measure Tamil Review
+          mkdir -p "$RUNNER_TEMP/android-performance"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PATH"
+          echo "$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator" >> "$GITHUB_PATH"
+          booted=$(date +%s)
+          wf android start-device --expo-go | tee "$RUNNER_TEMP/android-performance/device.json"
+          echo "$(( $(date +%s) - booted ))" > "$RUNNER_TEMP/android-performance/boot-seconds.txt"
+      - name: Measure app screens
         shell: bash
+        env:
+          WF_REVIEW_REPORT_DIR: ${{ runner.temp }}/android-performance/review
         run: |
           base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
-          wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
-          jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/redroid-performance/frames.json"
+          wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/android-performance/frames.json"
+          jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/android-performance/frames.json"
+          for j in home leetcode-settings leetcode-collection leetcode-editor tamil-library tamil-write coding-agent dashboards settings; do
+            wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey "$j" --runs 2 --json > "$RUNNER_TEMP/android-performance/frames-$j.json" || true
+          done
+      - name: Record what the emulator cost
+        if: always()
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/android-performance"
+          pid=$(pgrep -f 'qemu-system' | head -1 || true)
+          rss=""; cpu=""
+          if [ -n "$pid" ]; then
+            rss=$(awk '/VmHWM/{print $2}' "/proc/$pid/status")
+            cpu=$(awk '{print ($14+$15)/100}' "/proc/$pid/stat")
+          fi
+          jq -n --arg boot "$(cat "$dir/boot-seconds.txt" 2>/dev/null || true)" --arg rss "$rss" --arg cpu "$cpu" \
+            --arg mem "$(free -m | awk '/Mem:/{print $2}')" \
+            '{bootSeconds: $boot, emulatorPeakRssKb: $rss, emulatorCpuSeconds: $cpu, runnerMemTotalMb: $mem}' | tee "$dir/emulator-cost.json"
       - name: Stop the benchmark device
         if: always()
-        run: wf android stop-device --provider redroid
+        run: wf android stop-device
       - name: Publish the benchmark report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: redroid-performance
-          path: ${{ runner.temp }}/redroid-performance
+          name: android-performance
+          path: ${{ runner.temp }}/android-performance
           if-no-files-found: ignore
           retention-days: 10
       - uses: ./.github/actions/hosted-stats
         if: always()
         with:
           mode: upload
-          job: redroid-performance
+          job: android-performance
 
   eas-update-ios:
     needs: [plan, wf-build]
@@ -1838,7 +1890,7 @@ jobs:
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, redroid-performance, react-performance]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, android-performance, react-performance]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15
@@ -1893,7 +1945,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SHA: ${{ github.sha }}
         run: wf ci comment
-      # what every job and step of the run took, as gauges (Better Stack) and one JSON line in this log; and each job a row of CI_JOBS for the merge below; best effort, never a failure
+      # what every job and step of the run took, as gauges (Better Stack) and one JSON line in this log; and each job a row of CI_JOB for the merge below; best effort, never a failure
       - name: Timings
         continue-on-error: true
         timeout-minutes: 3

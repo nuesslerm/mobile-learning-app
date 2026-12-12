@@ -123,6 +123,8 @@ def prepare(udid):
             "com.apple.CoreSimulator.CoreSimulatorBridge-->exp", "-string", EXPO)
         quiet_dev_menu(udid)
         sim("launch", udid, EXPO)
+    else:
+        boot(udid)
     manifest = simulator_manifest(udid)
     if os.getenv("WF_IOS_XCTEST_DRIVER") == "1":
         import xcui
@@ -394,6 +396,7 @@ def main():
     target.add_argument("--fresh", metavar="NAME")
     prepare_verb.add_argument("--shutdown", action="store_true")
     prepare_verb.add_argument("--orientation", choices=("portrait", "landscape-left", "landscape-right"))
+    prepare_verb.add_argument("--reduce-motion", choices=("on", "off"))
     prepare_verb.add_argument("--expo-go", action="store_true")
     prepare_verb.add_argument("--apps-from", metavar="DEVICE")
     prepare_verb.add_argument("--app", action="append", default=[], metavar="BUNDLE")
@@ -420,6 +423,14 @@ def main():
             session = json.loads(xcui.state_file(args.device).read_text())
             xcui.call(Path(session["folder"]), "orientation", value=args.orientation)
             print(json.dumps({"device": args.device, "orientation": args.orientation}))
+            return 0
+        if args.reduce_motion:
+            if not args.device:
+                parser.error("--reduce-motion requires --device UDID")
+            # An app reads the setting at launch: relaunch it afterwards.
+            sim("spawn", args.device, "defaults", "write", "com.apple.Accessibility", "ReduceMotionEnabled",
+                "-bool", "true" if args.reduce_motion == "on" else "false")
+            print(json.dumps({"device": args.device, "reduceMotion": args.reduce_motion == "on"}))
             return 0
         if args.stop_automation:
             try:

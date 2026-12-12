@@ -1,7 +1,7 @@
 {
   "name": "@lib/gesture-geometry",
   "arch": { "type": "ts-lib" },
-  "version": "1.0.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",

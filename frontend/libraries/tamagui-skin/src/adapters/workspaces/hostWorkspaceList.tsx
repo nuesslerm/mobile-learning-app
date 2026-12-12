@@ -127,6 +127,14 @@ export function HostWorkspaceList(props: HostWorkspaceListProps) {
             {props.notice}
           </Text>
         ) : null}
+        {props.emptyAction ? (
+          <YStack mx="4" gap="3" items="flex-start">
+            <Text variant="muted">{props.emptyAction.description}</Text>
+            <Button disabled={props.emptyAction.pending} pressLog="off" onPress={props.emptyAction.onPress}>
+              {props.emptyAction.label}
+            </Button>
+          </YStack>
+        ) : null}
         {props.retry ? (
           <Button variant="ghost" glass={false} self="flex-start" mx="2" pressLog="off" onPress={props.retry} testID="skin-workspaces-retry">
             Try again

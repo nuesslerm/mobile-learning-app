@@ -33,7 +33,7 @@ async fn rig(env: &Env) -> Rig {
     let svc = service(env, Options::default());
     let port = svc.listen().await;
     let flags = ["--worktree-base", base.to_str().unwrap(), "--browse-allow", shared.to_str().unwrap()];
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &flags));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_with(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &flags));
     let token = svc.mint("workspace flow").await;
     Rig { _svc: svc, _exec: exec, repo, base, shared, port, token, _dirs: dirs }
 }
@@ -55,13 +55,7 @@ async fn ok(agent: &mut Agent, method: &str, params: Value) -> Value {
 }
 
 async fn until(what: &str, mut ready: impl FnMut() -> bool) {
-    for _ in 0..300 {
-        if ready() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    panic!("{what}");
+    waits::poll_until_async(what, Duration::from_secs(6), || ready().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]
@@ -142,7 +136,7 @@ async fn given_a_setup_that_is_running_when_it_is_cancelled_over_the_socket_then
     assert_eq!(cancelled, json!({"workspace": "wt", "cancelled": true}));
     let last = events.last().unwrap();
     assert_eq!((last.data["ok"].clone(), last.data["cancelled"].clone()), (json!(false), json!(true)));
-    tokio::time::sleep(Duration::from_millis(3500)).await;
+    waits::pace_async("the cancelled setup command's sleep would have ended by now", Duration::from_millis(3500)).await;
     assert!(!wt.join("finished.txt").exists(), "the executor ran the command after the cancelled one");
     // And a second cancel finds it over
     assert_eq!(ok(&mut agent, "worktree.setup.cancel", json!({"workspace": "wt"})).await["cancelled"], json!(false));

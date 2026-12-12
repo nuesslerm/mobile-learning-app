@@ -21,6 +21,7 @@ import TerminalIcon from 'lucide-react-native/dist/esm/icons/terminal.mjs';
 import TroubleshootingIcon from 'lucide-react-native/dist/esm/icons/wrench.mjs';
 import UsageIcon from 'lucide-react-native/dist/esm/icons/gauge.mjs';
 import VoiceIcon from 'lucide-react-native/dist/esm/icons/mic.mjs';
+import MenuIcon from 'lucide-react-native/dist/esm/icons/menu.mjs';
 import type { HomeIconKind } from '@lib/skin';
 
 /**
@@ -30,6 +31,7 @@ import type { HomeIconKind } from '@lib/skin';
  * the bundle, these cost a fraction of that.
  */
 export const homeIcons: Record<HomeIconKind, LucideIcon> = {
+  menu: MenuIcon,
   search: SearchIcon,
   options: OptionsIcon,
   add: AddIcon,

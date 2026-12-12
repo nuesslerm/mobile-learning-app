@@ -165,15 +165,6 @@ export function TamilCourseScreen(): React.ReactElement {
           </Row>
           <MasteryBar ratio={overall.ratio} testID="TamilCourseOverallBar" />
           <Button
-            label="Write it large · letters and words"
-            size="regular"
-            testID="TamilCourseTracks"
-            onPress={() => {
-              Logger.info('tamil.tracks.list_open', {});
-              router.push('/tamil/tracks');
-            }}
-          />
-          <Button
             label="Write from memory"
             size="regular"
             emphasis="primary"

@@ -203,37 +203,52 @@ pub struct Tool {
 }
 
 impl Tool {
+    pub fn pid(&self) -> u32 {
+        self.child.as_ref().expect("the verb runs").id()
+    }
+
     pub fn start(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Tool {
         let ready = dir.join(format!("ready-{}.json", args[0]));
         let _ = std::fs::remove_file(&ready);
         let beside = Path::new(env!("CARGO_BIN_EXE_wf-mimic")).parent().expect("a directory").display().to_string();
         let mut command = Command::new(binary());
-        command.arg("mimic").arg("proxy").args(args).arg("--listen").arg("127.0.0.1:0").arg("--ready").arg(&ready);
+        command.arg("mimic").arg("proxy").args(args);
+        if !args.contains(&"--listen") {
+            command.args(["--listen", "127.0.0.1:0"]);
+        }
+        command.arg("--ready").arg(&ready);
         command.env("PATH", format!("{beside}:{}", std::env::var("PATH").unwrap_or_default())).env_remove("WF_TEST_OUTPUT_DIR").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         for (name, value) in env {
             command.env(name, value);
         }
         let mut child = command.spawn().expect("the verb starts");
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let addr = loop {
-            if let Ok(text) = std::fs::read_to_string(&ready) {
-                let listen: Value = serde_json::from_str(&text).expect("the ready file is JSON");
-                break listen["listen"].as_str().expect("a listen address").parse().expect("an address");
-            }
-            if let Ok(Some(_)) = child.try_wait() {
-                let out = child.wait_with_output().expect("the verb ended");
-                panic!("the verb ended before it listened: {} {}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-            }
-            assert!(Instant::now() < deadline, "the verb did not come up");
-            std::thread::sleep(Duration::from_millis(20));
+        let came_up = waits::wait_until("the verb writes its ready file or ends", Duration::from_secs(20), || match std::fs::read_to_string(&ready) {
+            Ok(text) if serde_json::from_str::<Value>(&text).is_ok() => Some(Some(text)),
+            _ => matches!(child.try_wait(), Ok(Some(_))).then_some(None),
+        });
+        let Some(text) = came_up.unwrap_or_else(|missed| panic!("{missed}")) else {
+            let out = child.wait_with_output().expect("the verb ended");
+            panic!("the verb ended before it listened: {} {}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         };
+        let listen: Value = serde_json::from_str(&text).expect("the ready file is JSON");
+        let addr = listen["listen"].as_str().expect("a listen address").parse().expect("an address");
         Tool { child: Some(child), addr }
     }
 
     pub fn stop(&mut self) -> Ended {
+        self.terminate();
+        self.wait()
+    }
+
+    /// Signals the stop without waiting for the verb to end.
+    pub fn terminate(&self) {
         let child = self.child.as_ref().expect("the verb runs");
         let _ = Command::new("kill").arg("-TERM").arg(child.id().to_string()).status();
-        self.wait()
+    }
+
+    /// Whether the verb is still running.
+    pub fn running(&mut self) -> bool {
+        self.child.as_mut().is_some_and(|child| child.try_wait().is_ok_and(|status| status.is_none()))
     }
 
     pub fn wait(&mut self) -> Ended {

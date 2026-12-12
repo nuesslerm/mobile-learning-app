@@ -1,4 +1,5 @@
 (() => {
+  const eachFrame = fn => { const tick = () => { fn(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
   const update = () => {
     const heading = [...document.querySelectorAll("span,div,p")]
       .find(node => node.textContent.trim() === "Add chat transcripts:" && node.getBoundingClientRect().height > 0);
@@ -11,6 +12,6 @@
     });
     if (label) label.dataset.wfTranscriptSuggestion = "true";
   };
-  setInterval(update, 100);
+  eachFrame(update);
   return true;
 })()

@@ -1,3 +1,8 @@
+exec_testkit::fake_entry!();
+
+#[path = "integration/binaries.rs"]
+mod binaries;
+
 use agent_api_agent::{
     HistoryParams, HistoryResult, SubscribeParams, THREAD_HISTORY, THREAD_SUBSCRIBE,
 };
@@ -32,8 +37,8 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
     let worktrees = dirs.path().join("worktrees");
     std::fs::create_dir(&worktrees).unwrap();
     let secret = "conductor-fixture-only";
-    let service = RcaService::start(secret, &cli.path());
-    let _executor = RcaExec::serve_on(
+    let service = RcaService::start(binaries::rca_service(), secret, &cli.path());
+    let _executor = RcaExec::serve_on(binaries::rca_exec(), 
         &service.url(),
         "fixture-repo",
         &repo,
@@ -303,8 +308,8 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let worktrees = dirs.path().join("worktrees");
     std::fs::create_dir(&worktrees).unwrap();
     let secret = "conductor-fixture-only";
-    let service = RcaService::start(secret, &cli.path());
-    let _executor = RcaExec::serve_on(
+    let service = RcaService::start(binaries::rca_service(), secret, &cli.path());
+    let _executor = RcaExec::serve_on(binaries::rca_exec(), 
         &service.url(),
         "fixture-repo",
         &repo,
@@ -546,14 +551,10 @@ CONDUCTOR_EOF_fixture",
         .parse()
         .unwrap();
     let storage = Store::open(&state).unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(1);
-    while storage.cursor("c-chat").unwrap() < delivered {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "gateway did not persist its delivery cursor"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    waits::wait_until("the gateway persists its delivery cursor", Duration::from_secs(1), || {
+        (storage.cursor("c-chat").unwrap() >= delivered).then_some(())
+    })
+    .unwrap_or_else(|missed| panic!("{missed}"));
     drop(socket);
     drop(first);
 

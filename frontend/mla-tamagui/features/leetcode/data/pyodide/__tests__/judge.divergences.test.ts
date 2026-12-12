@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import type { JudgePayload } from '../../runner/judgeProtocol';
 import { bootNodeJudge, type NodeJudge } from './support/nodePyodide';
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 const named = JSON.parse(readFileSync(join(__dirname, 'fixtures/named.json'), 'utf8')) as Record<string, string>;
 const twoSumCases = (n: number) => (ProblemCatalog.getById('two-sum')?.testCases ?? []).slice(0, n);

@@ -15,16 +15,17 @@ testing = ["orca-core/testing"]
 orca-map-browser = { path = "../map-browser" }
 orca-core = { path = "../core" }
 orca-map-workspace = { path = "../map-workspace" }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-terminal = { path = "../../../libraries/agent-api/agent-api-terminal" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-terminal = { version = "0.1", registry = "mla" }
 orca-map-state = { path = "../map-state" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla" }
 orca-core = { path = "../core", features = ["testing"] }
 orca-map-workspace = { path = "../map-workspace", features = ["testing"] }
 orca-map-terminal = { path = ".", features = ["testing"] }
-agent-api-terminal = { path = "../../../libraries/agent-api/agent-api-terminal", features = ["testing"] }
+agent-api-terminal = { version = "0.1", registry = "mla", features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-cli"

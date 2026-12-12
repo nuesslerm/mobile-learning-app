@@ -14,13 +14,7 @@ fn write(path: &str, content: &str) -> Value {
 }
 
 async fn until_idle(agent: &mut crate::mapper::Agent, thread: &str) {
-    for _ in 0..300 {
-        if agent.ask("thread.get", json!({"thread": thread})).await["result"]["thread"]["status"] == json!("idle") {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("{thread} never became idle");
+    waits::wait_until_async(thread, Duration::from_secs(15), async || (agent.ask("thread.get", json!({"thread": thread})).await["result"]["thread"]["status"] == json!("idle")).then_some(())).await.unwrap_or_else(|m| panic!("{m}: never became idle"));
 }
 
 fn turns_started(events: &[Event]) -> Vec<String> {
@@ -131,7 +125,7 @@ async fn given_a_forced_stop_when_the_turn_ends_then_the_queue_waits_until_it_is
     // When the turn is force stopped
     let stopped = agent.ask("thread.forceStop", json!({"thread": "t1", "turn": turn})).await;
     let ended = agent.events_through("turn.finished").await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    waits::pace_async("a queue that was not held would have started its prompt by now", Duration::from_millis(300)).await;
     // Then the process was killed, the queue is held with its prompt in it, and the prompt did not start by itself
     assert_eq!((stopped["result"]["outcome"].clone(), stopped["result"]["turn"].clone()), (json!("killed"), json!(turn)));
     assert!(kinds(&ended).contains(&"thread.force_stopped") && kinds(&ended).contains(&"queue.held"), "{:?}", kinds(&ended));

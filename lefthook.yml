@@ -19,37 +19,76 @@
 # permissions deny entry blocks the `LEFTHOOK=0` env-prefix form — so the agent
 # always runs this hook.
 
+pre-rebase:
+  scripts:
+    keep-dev-history.sh:
+      runner: sh
+
 pre-commit:
-  parallel: true
   jobs:
-    - name: verify
-      # Lint per owning package, simplicity budget, bundle freshness, and affected typecheck/test:unit.
-      # 8GB heap: type-aware linting of a huge staged set OOMs at Node's default; it is a limit, not a reservation.
-      # Through the lazy launcher: it builds the `wf` of the checked-out tree (cargo's own freshness), so the gate is never an older build on PATH.
-      run: NODE_OPTIONS=--max-old-space-size=8192 cargo run -q --locked --manifest-path clis/Cargo.toml -p wf-lazy -- check --staged
+    - name: launcher
+      # Built once before the parallel jobs run it: cargo re-links `debug/wf-lazy` on every `cargo run`, even a fresh one, so jobs that each ran it
+      # raced, and one started a binary that was missing or being replaced (ENOENT, or a process stalled before `main`).
+      run: cargo build -q --locked --manifest-path clis/Cargo.toml -p wf-lazy
+    # A checkout without a finished install (a fresh worktree) is installed here, once: left alone, every parallel job that runs pnpm installs it by itself
+    # (pnpm 11 installs before `pnpm run`; the service-architecture job alone took 138 s that way).
+    - name: install
+      run: '[ -f node_modules/.modules.yaml ] || pnpm install --prefer-offline --frozen-lockfile'
 
-    - name: secrets
-      # Registry drift and a scope on every key (the secrets flow tests `secrets::registry_scope_...`), plus guard coverage and no vault key in .env.defaults (the secrets flow test `secrets::the_value_revealing_subcommands_...`); each half runs only when its own files are staged.
-      glob: '{clis/secrets/src/data/registry.json,libraries/hook-runtime/src/deny.json,libraries/hook-runtime/src/guards/block-secret-exposure.mjs,**/.env.defaults,.env.defaults}'
-      run: >-
-        staged="$(printf '%s\n' {staged_files})" &&
-        { ! printf '%s\n' "$staged" | grep -qx 'clis/secrets/src/data/registry.json' ||
-          { wf secret doctor --backend bitwarden --if-available &&
-            WF_BIN="$(command -v wf)" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::registry_scope; }; } &&
-        { ! printf '%s\n' "$staged" | grep -qxE 'libraries/hook-runtime/src/deny\.json|libraries/hook-runtime/src/guards/block-secret-exposure\.mjs|(.*/)?\.env\.defaults' ||
-          WF_BIN="$(command -v wf)" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::the_value_revealing; }
+    - group:
+        parallel: true
+        jobs:
+        - name: verify
+          # Lint per owning package, simplicity budget, bundle freshness, and affected typecheck/test:unit.
+          # 8GB heap: type-aware linting of a huge staged set OOMs at Node's default; it is a limit, not a reservation.
+          # Through the lazy launcher: it builds the `wf` of the checked-out tree (cargo's own freshness), so the gate is never an older build on PATH.
+          run: NODE_OPTIONS=--max-old-space-size=8192 ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --staged
 
-    - name: service-architecture
-      # Folder layout (ls-lint) and the direction of imports between the layers (ast-grep) of the Rust services, and the purity of the wire-contract
-      # crates and of rca-exec's domain module (their rules and rule tests); well under a second.
-      glob: '{backend/**/*.rs,libraries/agent-api/**/*.rs,clis/**/*.rs,.ls-lint.yml,backend/sgconfig.yml,backend/arch-rules/**,backend/arch-utils/**,backend/arch-tests/**,libraries/rca-core/**/*.rs,clis/sgconfig.yml,clis/arch-rules/**,clis/arch-utils/**,clis/rule-tests/**,libraries/hook-runtime/src/**,tooling/browser-harness/*/src/**,scripts/**}'
-      run: pnpm run arch:services
+        - name: screen-budgets
+          # A staged measurement database must not hold an app session whose screens are over their budgets (clis/app-bench/scenarios/app-screens.json) or slower than the session before.
+          glob: 'clis/app-bench/{history.sqlite,scenarios/app-screens.json}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy test run --performance --check-screens
 
-    - name: layout
-      # Every package declares a package type, sits and depends the way the type says (`wf check --layout`); a finding not in the shrink-only
-      # clis/pipeline/data/layout-known.json fails, and so does a known entry that no longer occurs.
-      glob: '{**/Cargo.toml,**/package.json,**/project.json,clis/pipeline/data/*.json,.ls-lint.yml,**/src/*,docs/solutions/architecture/package-shapes.md,backend/arch-rules/*.yml,clis/arch-rules/*.yml,frontend/feature-kit/*.cjs,frontend/mla-tamagui/features/*.cjs}'
-      run: cargo run -q --locked --manifest-path clis/Cargo.toml -p wf-lazy -- check --layout --strict
+        - name: secrets
+          # Registry drift and a scope on every key (the secrets flow tests `secrets::registry_scope_...`), plus guard coverage and no vault key in .env.defaults (the secrets flow test `secrets::the_value_revealing_subcommands_...`); each half runs only when its own files are staged. Through the lazy launcher, never the `wf` on PATH (a release build nothing rebuilds).
+          glob: '{clis/secrets/src/data/registry.json,libraries/hook-runtime/src/deny.json,libraries/hook-runtime/src/guards/block-secret-exposure.mjs,**/.env.defaults,.env.defaults}'
+          run: >-
+            staged="$(printf '%s\n' {staged_files})" &&
+            { ! printf '%s\n' "$staged" | grep -qx 'clis/secrets/src/data/registry.json' ||
+              { ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy secret doctor --backend bitwarden --if-available &&
+                WF_BIN="$PWD/${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::registry_scope; }; } &&
+            { ! printf '%s\n' "$staged" | grep -qxE 'libraries/hook-runtime/src/deny\.json|libraries/hook-runtime/src/guards/block-secret-exposure\.mjs|(.*/)?\.env\.defaults' ||
+              WF_BIN="$PWD/${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::the_value_revealing; }
+
+        - name: service-architecture
+          # Folder layout (ls-lint) and the direction of imports between the layers (ast-grep) of the Rust services, and the purity of the wire-contract
+          # crates and of rca-exec's domain module (their rules and rule tests); well under a second.
+          glob: '{backend/**/*.rs,libraries/agent-api/**/*.rs,clis/**/*.rs,.ls-lint.yml,backend/sgconfig.yml,backend/arch-rules/**,backend/arch-utils/**,backend/arch-tests/**,libraries/rca-core/**/*.rs,clis/sgconfig.yml,clis/arch-rules/**,clis/rule-tests/**,clis/pipeline/data/package-types.json,libraries/hook-runtime/src/**,tooling/browser-harness/*/src/**,scripts/**}'
+          run: pnpm run arch:services
+
+        - name: layout
+          # Every package declares a package type, sits and depends the way the type says (`wf check --layout`); a finding not in the shrink-only
+          # clis/pipeline/data/layout-known.json fails, and so does a known entry that no longer occurs.
+          glob: '{**/Cargo.toml,**/package.json,**/project.json,clis/pipeline/data/*.json,.ls-lint.yml,**/src/*,docs/solutions/architecture/package-shapes.md,backend/arch-rules/*.yml,clis/arch-rules/*.yml,frontend/feature-kit/*.cjs,frontend/mla-tamagui/features/*.cjs}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --layout --strict
+
+        - name: library-versions
+          # Every library is registered and released one step at a time, or private-internal at 0.0.0 (`wf check --library-versions`); a finding not in
+          # the shrink-only clis/pipeline/data/library-versions-known.json fails. Policy: docs/solutions/architecture/library-versioning.md.
+          glob: '{**/Cargo.toml,frontend/libraries/*/package.json,frontend/feature-kit/package.json,dbs/*/ts/package.json,libraries.json,registry/**,clis/pipeline/data/library-versions-known.json}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --library-versions
+
+        - name: db-drift
+          # A dbs/<name> package's Zod schemas equal what its ts-rs bindings generate, and the bindings equal what its Rust types export (`wf check --db-drift --bindings`,
+          # which runs the package's export tests); `wf check --db-drift --bindings --write` regenerates both. Docs: hexagonal-architecture-by-package-type.md, db-package.
+          glob: 'dbs/**/{*.rs,Cargo.toml,bindings/*.ts,ts/src/**/*.ts}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --db-drift --bindings
+
+        - name: hook-launcher
+          # A hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH (`wf check --hook-launcher`); an exemption is recorded with its reason in
+          # the shrink-only clis/pipeline/data/hook-launcher-known.json.
+          glob: '{lefthook.yml,.lefthook/**,clis/pipeline/data/hook-launcher-known.json}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --hook-launcher
 
 post-land:
   parallel: true

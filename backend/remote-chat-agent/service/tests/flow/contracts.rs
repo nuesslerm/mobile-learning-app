@@ -178,10 +178,11 @@ fn every_contract_crate_that_ships_recordings_has_them_among_the_inputs_of_this_
             assert!(manifest.contains(&format!("libraries/agent-api/{name}/{dir}/**")), "{name}'s {dir} are not in [package.metadata.flow] inputs");
         }
     }
-    // And the scripted CLI's cassette set, which the translation test above reads, is an input too
-    let kit = exec_testkit::recordings::set_dir();
-    let dir = kit.parent().unwrap().strip_prefix(exec_testkit::recordings::root()).unwrap().display().to_string();
-    assert!(manifest.contains(&format!("libraries/agent-api/exec-testkit/{dir}/**")), "the exec-testkit cassettes are not in [package.metadata.flow] inputs");
+    // And the scripted CLI's cassette set, which the translation test above reads, is the one released with the kit: a new set arrives as a
+    // lockfile change, so the kit's directory in this repository is no input
+    let repo = root.join("../../..").canonicalize().unwrap();
+    assert!(!exec_testkit::recordings::set_dir().canonicalize().unwrap().starts_with(&repo), "the exec-testkit cassettes are read from the checkout, not the release");
+    assert!(!manifest.contains("libraries/agent-api/exec-testkit/"), "an exec-testkit directory is among the [package.metadata.flow] inputs");
 }
 
 type Socket = WebSocketStream<TcpStream>;

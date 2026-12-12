@@ -24,12 +24,12 @@ test = false
 uses = ["mimic-core"]
 inputs = ["cassettes/**", "../../docs/plans/rca-parity/coverage/t3-methods.json", "../../libraries/agent-api/agent-api-service/tests/fixtures/**", "../../libraries/agent-api/agent-api-workspace/tests/fixtures/**", "../../libraries/agent-api/agent-api-agent/tests/fixtures/**", "../../libraries/agent-api/agent-api-terminal/tests/fixtures/**", "../../libraries/agent-api/agent-api-git/tests/fixtures/**", "../../libraries/agent-api/agent-api-accounts/tests/fixtures/**", "../../libraries/agent-api/agent-api-hosted/tests/fixtures/**", "../../libraries/agent-api/agent-api-schedules/tests/fixtures/**", "../../libraries/agent-api/agent-api-attachments/tests/fixtures/**", "../../libraries/agent-api/agent-api-preview/tests/fixtures/**", "../../libraries/agent-api/agent-api-catalog/tests/fixtures/**"]
 
-# The integration chain (tests/integration.rs) runs the built binaries t3-serve, rca-service and rca-exec against each other, and the scripted CLI
-# that exec-testkit builds from its own workspace: a change to any of the last three reruns it (`uses`, with their workspaces' manifests and
+# The integration chain (tests/integration.rs) runs the built binaries t3-serve, rca-service and rca-exec against each other, with the scripted CLI
+# of exec-testkit (a registry version) hosted by the test binary: a change to either of the last two reruns it (`uses`, with their workspaces' manifests and
 # lockfile slices), and so does a change to the methods list it names its rows from and to the cassettes its replay reads. The flow task reads
 # neither the crates it uses nor these files.
 [package.metadata.integration]
-uses = ["rca-service", "rca-exec", "exec-testkit", "wf-mimic", "mimic-core"]
+uses = ["rca-service", "rca-exec", "wf-mimic", "mimic-core"]
 # the crate files the chain reads: the binary's sources, its own tests and the client they share with the flow tests; a flow test, the Dockerfile and the compose file are not
 sources = ["src/**", "tests/integration.rs", "tests/integration/**", "tests/flow/support/**"]
 inputs = ["cassettes/**", "../../tooling/t3-conformance/t3-pin.json", "../../docs/plans/rca-parity/coverage/t3-methods.json", "../../docs/plans/orca-mobile-interface/reference/t3/native-open-chat/**"]
@@ -44,43 +44,45 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync",
 tracing = "0.1"
 base64 = "0.22"
 wf-kit = { path = "../wf-kit" }
+serve-lifecycle = { path = "../serve-lifecycle" }
 t3-contracts = { path = "contracts" }
 t3-core = { path = "core" }
 t3-store = { path = "store" }
 t3-http = { path = "http" }
-agent-api-accounts = { path = "../../libraries/agent-api/agent-api-accounts" }
+agent-api-accounts = { version = "0.1", registry = "mla" }
 agent-api-agent = { workspace = true }
-agent-api-catalog = { path = "../../libraries/agent-api/agent-api-catalog" }
+agent-api-catalog = { version = "0.1", registry = "mla" }
 agent-api-client = { workspace = true }
 agent-api-proto = { workspace = true }
-agent-api-service = { path = "../../libraries/agent-api/agent-api-service" }
-agent-api-state = { path = "../../libraries/agent-api/agent-api-state" }
-agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal" }
-agent-api-git = { path = "../../libraries/agent-api/agent-api-git" }
-agent-api-hosted = { path = "../../libraries/agent-api/agent-api-hosted" }
-agent-api-schedules = { path = "../../libraries/agent-api/agent-api-schedules" }
-agent-api-attachments = { path = "../../libraries/agent-api/agent-api-attachments" }
-agent-api-preview = { path = "../../libraries/agent-api/agent-api-preview" }
+agent-api-service = { version = "0.1", registry = "mla" }
+agent-api-state = { version = "0.1", registry = "mla" }
+agent-api-terminal = { version = "0.1", registry = "mla" }
+agent-api-git = { version = "0.1", registry = "mla" }
+agent-api-hosted = { version = "0.1", registry = "mla" }
+agent-api-schedules = { version = "0.1", registry = "mla" }
+agent-api-attachments = { version = "0.1", registry = "mla" }
+agent-api-preview = { version = "0.1", registry = "mla" }
 agent-api-workspace = { workspace = true }
-exec-git = { path = "../../libraries/agent-api/exec-git" }
-exec-fs = { path = "../../libraries/agent-api/exec-fs" }
+exec-git = { version = "0.1", registry = "mla" }
+exec-fs = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 getrandom = "0.3"
+waits = { version = "0.2", registry = "mla" }
 
 [dev-dependencies]
 telemetry = { version = "0.1", registry = "mla", features = ["service"] }
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 t3-serve = { path = ".", features = ["testing"] }
-agent-api-accounts = { path = "../../libraries/agent-api/agent-api-accounts", features = ["testing"] }
+agent-api-accounts = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-agent = { workspace = true, features = ["testing"] }
-agent-api-service = { path = "../../libraries/agent-api/agent-api-service", features = ["testing"] }
+agent-api-service = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-workspace = { workspace = true, features = ["testing"] }
-agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal", features = ["testing"] }
-agent-api-git = { path = "../../libraries/agent-api/agent-api-git", features = ["testing"] }
-agent-api-hosted = { path = "../../libraries/agent-api/agent-api-hosted", features = ["testing"] }
-agent-api-schedules = { path = "../../libraries/agent-api/agent-api-schedules", features = ["testing"] }
-agent-api-attachments = { path = "../../libraries/agent-api/agent-api-attachments", features = ["testing"] }
-agent-api-preview = { path = "../../libraries/agent-api/agent-api-preview", features = ["testing"] }
+agent-api-terminal = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-git = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-hosted = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-schedules = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-attachments = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-preview = { version = "0.1", registry = "mla", features = ["testing"] }
 exec-testkit = { workspace = true }
 mimic-core = { version = "0.1.2", registry = "mla" }
 mimic-script-core = { version = "0.1.7", registry = "mla" }

@@ -22,7 +22,7 @@ Published EAS Updates of `frontend/mla-tamagui` are loadable in Expo Go, but eve
 flow-test only. Open items that need eyes on a device:
 - Black screen on a real iPhone after a clean JS boot (`useFonts` error-hang fix shipped, never re-tried).
 - Liquid Glass (`expo-glass-effect`, iOS 26 only) drawing correctly in the `glass` Material tier.
-- Tamil tracing pad gesture and glyphs (`frontend/mla-tamagui/e2e/verify-tamil.mjs` is Playwright on web).
+- Tamil tracing pad gesture and glyphs (`frontend/mla-tamagui/e2e/verify-tamil.mts` is Playwright on web).
 - Voice-edit `AbortController` timeout fix (replaced `AbortSignal.timeout`, missing on Hermes).
 - Whether a newly published EAS Update reaches a phone that already has the app open, without reopening it.
 Server-side logs stop at JS; a native crash or blank render after JS boot is invisible server-side.

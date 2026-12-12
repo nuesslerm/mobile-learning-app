@@ -129,9 +129,27 @@ fn azure_compiler_cache_is_opt_in_for_selected_trusted_integration_shards() {
     assert!(job[proof..compile].contains("[sccache-azure-checkpoint]"));
 
     // Then only the configured shards skip their GitHub compiler archives and use Azure
-    assert!(job[..azure].contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+    assert!(job.contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'"));
     assert!(job[azure..compile].contains("if: env.INTEGRATION_SCCACHE_AZURE == 'true'"));
-    assert!(job[compile..].contains("!cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+    assert!(job[compile..].contains("!cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'"));
+}
+
+#[test]
+fn the_store_list_compiler_cache_is_opt_in_for_the_same_trusted_shards_and_runs_through_the_wf_blob_driver() {
+    // Given the hosted integration job
+    let workflow = read(".github/workflows/pipeline.yml");
+    let job = job_block(&workflow, "integration-tests");
+
+    // When the workflow selects the R2, B2 and Azure store list
+    let selection = job.lines().find(|line| line.contains("INTEGRATION_SCCACHE_STORES:")).expect("select the store list per shard");
+    for required in ["integration_sccache == 'stores'", "integration_sccache_shards", "matrix.shard)", "github.event_name == 'push'", "github.ref == 'refs/heads/dev'", "runner.arch == 'X64'", "needs.plan.outputs.fresh != 'true'"] {
+        assert!(selection.contains(required), "{selection}");
+    }
+
+    // Then those shards install sccache and hand wf the blob driver, instead of an archive or direct Azure
+    assert!(job.contains("sccache-driver: ${{ env.INTEGRATION_SCCACHE_STORES == 'true' && 'blob' || fromJSON(inputs.cache_drivers).sccache }}"));
+    assert!(job.contains("uses: ./.github/actions/install-sccache\n        if: env.INTEGRATION_SCCACHE_STORES == 'true'"));
+    assert!(job.contains("echo \"WF_BLOB_CACHE=on\" >> \"$GITHUB_ENV\""), "the blob shim is off at workflow level and these shards need it");
 }
 
 #[test]
@@ -183,7 +201,7 @@ fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_i
     let start_block = &text[start..export];
     assert!(start_block.contains("setsid nohup") && start_block.contains("chromium.rc") && start_block.contains("env -u RUNNER_TRACKING_ID"));
     let join_block = &text[join..run];
-    assert!(join_block.contains("until [ -f \"$RUNNER_TEMP/chromium.rc\" ]") && !join_block.contains("pnpm --filter @lib/browser-client exec playwright install"));
+    assert!(join_block.contains("waits_until \"the Chromium install wrote its exit code\"") && !join_block.contains("pnpm --filter @lib/browser-client exec playwright install"));
     assert!(join_block.contains("@tooling/browser-harness run build") && join_block.contains("wf browser stop"));
     // And the install is the cached one: the cache restores before the detached start, the browser harness job saves after the join (shard 1 only), and no copy of the install is left
     let restore = text.find("name: Start the Chromium install").and_then(|at| text[..at].rfind("playwright-cache")).expect("a restore before the start");
@@ -331,7 +349,7 @@ fn every_job_that_runs_a_weighted_stage_hands_its_database_rows_to_the_report_jo
         // Then each uploads the rows (the Nx tasks and unit spans its wf commands kept) under its own name
         assert!(block.contains("./.github/actions/hosted-stats\n        if: ${{ always() }}\n        with:\n          mode: upload"), "{job}");
     }
-    // And so does the e2e workflow, once per platform and shard: its tests never reached CI_UNITS or NX_TASKS before this step existed
+    // And so does the e2e workflow, once per platform and shard: its tests never reached CI_UNIT or CI_TASK before this step existed
     assert!(e2e.contains("./.github/actions/hosted-stats\n        if: ${{ always() }}\n        with:\n          mode: upload\n          job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}"));
     // And the name matches the one the job's sampler started under (setup-job), so the samples and the rows pair up
     let name = "job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}";

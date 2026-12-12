@@ -1,0 +1,179 @@
+id: store-infrastructure-stays-inside-its-crate
+language: rust
+severity: error
+message: A consumer of a store crate imports its domain and application only; the infrastructure ring (SQL adapter) is wired by the store crate's own constructor.
+files:
+  # BEGIN generated:ast-grep-files
+  - "**/clis/agent-config-sync/src/**/*.rs"
+  - "**/clis/blob-cache/src/**/*.rs"
+  - "**/clis/cdp/src/**/*.rs"
+  - "**/clis/conductor-serve/src/**/*.rs"
+  - "**/clis/deploy/src/**/*.rs"
+  - "**/clis/device-api/src/**/*.rs"
+  - "**/clis/electron-run/src/**/*.rs"
+  - "**/clis/harness-android/src/**/*.rs"
+  - "**/clis/harness-browser/src/**/*.rs"
+  - "**/clis/harness-core/src/**/*.rs"
+  - "**/clis/harness-flow/src/**/*.rs"
+  - "**/clis/http/src/**/*.rs"
+  - "**/clis/knowledge/src/**/*.rs"
+  - "**/clis/lib/src/**/*.rs"
+  - "**/clis/mimic/cli/src/**/*.rs"
+  - "**/clis/mimic/core/src/**/*.rs"
+  - "**/clis/mimic/coverage/src/**/*.rs"
+  - "**/clis/mimic/plan/src/**/*.rs"
+  - "**/clis/mimic/proxy-core/src/**/*.rs"
+  - "**/clis/mimic/script/core/src/**/*.rs"
+  - "**/clis/mimic/script/host/src/**/*.rs"
+  - "**/clis/mimic/script/net/src/**/*.rs"
+  - "**/clis/mimic/script/orca/src/**/*.rs"
+  - "**/clis/orca-serve/core/src/**/*.rs"
+  - "**/clis/orca-serve/crypto/src/**/*.rs"
+  - "**/clis/orca-serve/map-accounts/src/**/*.rs"
+  - "**/clis/orca-serve/map-agent/src/**/*.rs"
+  - "**/clis/orca-serve/map-browser/src/**/*.rs"
+  - "**/clis/orca-serve/map-git/src/**/*.rs"
+  - "**/clis/orca-serve/map-hosted/src/**/*.rs"
+  - "**/clis/orca-serve/map-mobile/src/**/*.rs"
+  - "**/clis/orca-serve/map-schedules/src/**/*.rs"
+  - "**/clis/orca-serve/map-settings/src/**/*.rs"
+  - "**/clis/orca-serve/map-state/src/**/*.rs"
+  - "**/clis/orca-serve/map-terminal/src/**/*.rs"
+  - "**/clis/orca-serve/map-workspace/src/**/*.rs"
+  - "**/clis/orca-serve/src/**/*.rs"
+  - "**/clis/pipeline-architecture/src/**/*.rs"
+  - "**/clis/pipeline-reporting/src/**/*.rs"
+  - "**/clis/pipeline/src/**/*.rs"
+  - "**/clis/rca-code/src/**/*.rs"
+  - "**/clis/rca-exec/src/**/*.rs"
+  - "**/clis/rca-serve/core/src/**/*.rs"
+  - "**/clis/rca-serve/src/**/*.rs"
+  - "**/clis/rca/src/**/*.rs"
+  - "**/clis/secrets/src/**/*.rs"
+  - "**/clis/serve-lifecycle/src/**/*.rs"
+  - "**/clis/t3-serve/contracts/src/**/*.rs"
+  - "**/clis/t3-serve/core/src/**/*.rs"
+  - "**/clis/t3-serve/http/src/**/*.rs"
+  - "**/clis/t3-serve/src/**/*.rs"
+  - "**/clis/t3-serve/store/src/**/*.rs"
+  - "**/clis/vnc-auth-capture/listener/src/**/*.rs"
+  - "**/clis/wf-bench/src/**/*.rs"
+  - "**/clis/wf-bucket/src/**/*.rs"
+  - "**/clis/wf-harness/src/**/*.rs"
+  - "**/clis/wf-kit/src/**/*.rs"
+  - "**/clis/wf-lazy/src/**/*.rs"
+  - "**/clis/wf-login/src/**/*.rs"
+  - "**/clis/wf-tailnet/src/**/*.rs"
+  - "**/clis/wf-testkit/src/**/*.rs"
+  - "**/clis/wf/src/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/core/src/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/service/src/**/*.rs"
+  - "**/leetcode-backend/core/src/**/*.rs"
+  - "**/leetcode-backend/service/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-accounts/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-agent/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-attachments/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-browser/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-catalog/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-client/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-git/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-hosted/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-preview/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-proto/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-runs/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-schedules/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-service/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-state/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-terminal/src/**/*.rs"
+  - "**/libraries/agent-api/agent-api-workspace/src/**/*.rs"
+  - "**/libraries/agent-api/exec-browser/src/**/*.rs"
+  - "**/libraries/agent-api/exec-fs/src/**/*.rs"
+  - "**/libraries/agent-api/exec-git/src/**/*.rs"
+  - "**/libraries/agent-api/exec-hosted/src/**/*.rs"
+  - "**/libraries/agent-api/exec-preview/src/**/*.rs"
+  - "**/libraries/agent-api/exec-proc/src/**/*.rs"
+  - "**/libraries/agent-api/exec-proto/src/**/*.rs"
+  - "**/libraries/agent-api/exec-pty/src/**/*.rs"
+  - "**/libraries/agent-api/exec-testkit/src/**/*.rs"
+  - "**/libraries/logging/rust/src/**/*.rs"
+  - "**/libraries/rca-core/plugins/ladder/src/**/*.rs"
+  - "**/libraries/rca-core/src/**/*.rs"
+  - "**/libraries/waits/rust/src/**/*.rs"
+  - "**/remote-chat-agent/agent-core/src/**/*.rs"
+  - "**/remote-chat-agent/cli-driver/src/**/*.rs"
+  - "**/remote-chat-agent/core/src/**/*.rs"
+  - "**/remote-chat-agent/exec-channel/src/**/*.rs"
+  - "**/remote-chat-agent/group-accounts/src/**/*.rs"
+  - "**/remote-chat-agent/group-agent/src/**/*.rs"
+  - "**/remote-chat-agent/group-attachments/src/**/*.rs"
+  - "**/remote-chat-agent/group-browser/src/**/*.rs"
+  - "**/remote-chat-agent/group-catalog/src/**/*.rs"
+  - "**/remote-chat-agent/group-gateway/src/**/*.rs"
+  - "**/remote-chat-agent/group-git/src/**/*.rs"
+  - "**/remote-chat-agent/group-hosted/src/**/*.rs"
+  - "**/remote-chat-agent/group-preview/src/**/*.rs"
+  - "**/remote-chat-agent/group-schedules/src/**/*.rs"
+  - "**/remote-chat-agent/group-state/src/**/*.rs"
+  - "**/remote-chat-agent/group-terminal/src/**/*.rs"
+  - "**/remote-chat-agent/group-workspace/src/**/*.rs"
+  - "**/remote-chat-agent/host/src/**/*.rs"
+  - "**/remote-chat-agent/opencode/src/**/*.rs"
+  - "**/remote-chat-agent/render/src/**/*.rs"
+  - "**/remote-chat-agent/service-core/src/**/*.rs"
+  - "**/remote-chat-agent/service/src/**/*.rs"
+  - "**/remote-chat-agent/speech/src/**/*.rs"
+  - "**/reporting-service/core/src/**/*.rs"
+  - "**/reporting-service/service/src/**/*.rs"
+  - "**/service-kit/src/**/*.rs"
+  # END generated:ast-grep-files
+# BEGIN generated:ast-grep-forbid
+rule:
+  any:
+    - kind: scoped_identifier
+      regex: '^ci_store::infrastructure\b'
+    - kind: scoped_type_identifier
+      regex: '^ci_store::infrastructure\b'
+    - kind: scoped_use_list
+      regex: '^ci_store::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^infrastructure$'
+            - kind: scoped_identifier
+              regex: '^infrastructure::'
+            - kind: scoped_use_list
+              regex: '^infrastructure::'
+            - kind: use_wildcard
+              regex: '^infrastructure::'
+            - kind: use_as_clause
+              regex: '^infrastructure\b'
+    - kind: scoped_identifier
+      regex: '^perf_store::infrastructure\b'
+    - kind: scoped_type_identifier
+      regex: '^perf_store::infrastructure\b'
+    - kind: scoped_use_list
+      regex: '^perf_store::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^infrastructure$'
+            - kind: scoped_identifier
+              regex: '^infrastructure::'
+            - kind: scoped_use_list
+              regex: '^infrastructure::'
+            - kind: use_wildcard
+              regex: '^infrastructure::'
+            - kind: use_as_clause
+              regex: '^infrastructure\b'
+  not:
+    inside:
+      kind: mod_item
+      stopBy: end
+      has:
+        field: name
+        regex: '^tests?$'
+# END generated:ast-grep-forbid

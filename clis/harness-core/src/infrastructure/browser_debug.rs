@@ -209,10 +209,7 @@ impl Debugger {
     /// Source maps load asynchronously after a script is parsed: lets them settle (bounded) before a file is judged unknown
     /// or a location reported unmapped.
     fn settle_maps(&self) {
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while Instant::now() < deadline && self.state.lock().map(|s| s.pending_maps > 0).unwrap_or(false) {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        let _ = waits::wait_until("the source maps to load", Duration::from_secs(3), || self.state.lock().map(|s| s.pending_maps == 0).unwrap_or(true).then_some(()));
     }
 
     /// Arms `file:line`; fails with the files the page has maps for when none knows it.

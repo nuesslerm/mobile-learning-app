@@ -1,0 +1,12 @@
+Usage: wf perf seal install [--path <file>] [--wf <command>]   (default command: this checkout's own wf, built on demand)
+       wf perf seal open <file>
+       wf perf seal clean|smudge
+
+Keeps the local measurement database (clis/app-bench/history.sqlite by default)
+plain in the working tree and sealed in git. install registers the git filter
+in this repository and routes the file through it in .gitattributes. clean and
+smudge are the filter's two steps, reading stdin and writing stdout. The seal is
+XChaCha20-Poly1305 under CI_DB_KEY and is the same bytes for the same database.
+open replaces a sealed file with the plain database where it is (for a hosted job that checked out the sealed blob); a plain file is left as it is.
+A commit stops when the key is missing. A checkout without the key leaves the
+file sealed and warns. install prints one JSON object.

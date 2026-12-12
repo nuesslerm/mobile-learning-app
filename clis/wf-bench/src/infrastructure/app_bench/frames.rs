@@ -6,11 +6,32 @@ use super::domain::summarize;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::process::Command;
-use std::thread::sleep;
 use std::time::Duration;
 
 type Res<T> = Result<T, String>;
 pub(super) const TAMIL_REVIEW_VERSION: u32 = 2;
+pub(super) const SCREEN_JOURNEY_VERSION: u32 = 1;
+pub(super) const SCREEN_JOURNEYS: &[&str] = &[
+    "home",
+    "leetcode-collection",
+    "leetcode-editor",
+    "leetcode-settings",
+    "tamil-library",
+    "tamil-write",
+    "coding-agent",
+    "dashboards",
+    "settings",
+];
+
+pub(super) fn journey_version(journey: &str) -> Option<u32> {
+    if journey == "tamil-review" {
+        Some(TAMIL_REVIEW_VERSION)
+    } else if SCREEN_JOURNEYS.contains(&journey) {
+        Some(SCREEN_JOURNEY_VERSION)
+    } else {
+        None
+    }
+}
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Gfx {
@@ -107,7 +128,7 @@ fn sh(program: &str, args: &[&str]) -> Res<String> {
 }
 
 fn pause(ms: u64) {
-    sleep(Duration::from_millis(ms));
+    waits::pace("the next step of the run", Duration::from_millis(ms));
 }
 
 trait Target {
@@ -242,21 +263,33 @@ fn target(params: &Value) -> Res<Box<dyn Target>> {
     }
 }
 
-fn review_phase(params: &Value, phase: &str, recording: Option<&Path>) -> Res<()> {
+fn review_phase(params: &Value, journey: &str, phase: &str, recording: Option<&Path>) -> Res<()> {
     let url = format!("base={}", text(params, "url")?.trim_end_matches('/'));
     let phase_arg = format!("phase={phase}");
+    let script = if journey == "tamil-review" { "e2e/tamil-review-perf.lua" } else { "e2e/screen-perf.lua" };
+    let journey_arg = format!("journey={journey}");
     let mut command = Command::new("wf");
-    command.args([text(params, "platform")?, "test", "e2e/tamil-review-perf.lua", "--device", text(params, "device")?, "--env", &url, "--env", &phase_arg, "--speed", "1"]);
+    command.args([text(params, "platform")?, "test", script, "--device", text(params, "device")?, "--env", &url, "--env", &phase_arg]);
+    if journey != "tamil-review" {
+        command.args(["--env", &journey_arg]);
+    }
+    command.args(["--speed", "1"]);
     match recording {
         Some(dir) => command.arg("--test-output-dir").arg(dir),
         None => command.arg("--no-record"),
     };
+    // CI sets WF_REVIEW_REPORT_DIR so a phase that fails leaves its report and timeout screenshot in the job's artifact
+    if recording.is_none() {
+        if let Ok(dir) = std::env::var("WF_REVIEW_REPORT_DIR") {
+            command.arg("--test-output-dir").arg(Path::new(&dir).join(phase));
+        }
+    }
     let output = command.current_dir(wf_kit::root::repo_root()).env("WF_TEST_PUBLISH", "0").output()
-        .map_err(|e| format!("cannot run Tamil Review benchmark phase {phase}: {e}"))?;
+        .map_err(|e| format!("cannot run {journey} benchmark phase {phase}: {e}"))?;
     if output.status.success() {
         Ok(())
     } else {
-        Err(format!("Tamil Review benchmark phase {phase} exited with {}: {}\n{}", output.status, String::from_utf8_lossy(&output.stdout).trim(), String::from_utf8_lossy(&output.stderr).trim()))
+        Err(format!("{journey} benchmark phase {phase} exited with {}: {}\n{}", output.status, String::from_utf8_lossy(&output.stdout).trim(), String::from_utf8_lossy(&output.stderr).trim()))
     }
 }
 
@@ -278,22 +311,22 @@ fn video_frame_metrics(path: &Path) -> Res<FrameMetrics> {
     Ok(vec![("capturedFrames", "frames", timestamps.len() as f64), ("captureGapP95Ms", "ms", p95)])
 }
 
-fn review_sample(params: &Value, target: &mut dyn Target, recording: &Path) -> Res<(FrameMetrics, Vec<f64>)> {
+fn review_sample(params: &Value, journey: &str, target: &mut dyn Target, recording: &Path) -> Res<(FrameMetrics, Vec<f64>)> {
     let settle = params["reviewSettleMs"].as_u64().unwrap_or(600);
-    review_phase(params, "prepare", None)?;
+    review_phase(params, journey, "prepare", None)?;
     pause(settle);
     let frames = if params["platform"] == "ios" {
-        review_phase(params, "scroll", Some(recording))?;
+        review_phase(params, journey, "scroll", Some(recording))?;
         video_frame_metrics(&recording.join("run.mp4"))?
     } else {
         target.begin_frames(15)?;
-        review_phase(params, "scroll", None)?;
+        review_phase(params, journey, "scroll", None)?;
         target.end_frames(&std::env::temp_dir())?
     };
     let mut memory = Vec::new();
     for cycle in 0..=5 {
         if cycle > 0 {
-            review_phase(params, "cycle", None)?;
+            review_phase(params, journey, "cycle", None)?;
         }
         pause(settle);
         memory.push(target.memory_bytes()?);
@@ -301,7 +334,7 @@ fn review_sample(params: &Value, target: &mut dyn Target, recording: &Path) -> R
     Ok((frames, memory))
 }
 
-fn run_review(params: &Value, runs: f64) -> Res<Value> {
+fn run_review(params: &Value, journey: &str, version: u32, runs: f64) -> Res<Value> {
     let platform = text(params, "platform")?;
     let cooldown = params["reviewCooldownMs"].as_u64().unwrap_or(2000);
     let mut target = target(params)?;
@@ -312,7 +345,7 @@ fn run_review(params: &Value, runs: f64) -> Res<Value> {
     if std::fs::read_dir(&evidence).map_err(|e| e.to_string())?.next().is_some() {
         return Err(format!("benchmark output directory must be empty: {}", evidence.display()));
     }
-    review_sample(params, target.as_mut(), &evidence.join("warmup"))?;
+    review_sample(params, journey, target.as_mut(), &evidence.join("warmup"))?;
     pause(cooldown);
     let mut values: Map<String, Value> = Map::new();
     let mut series: Vec<(&str, &str, Vec<f64>)> = Vec::new();
@@ -321,7 +354,7 @@ fn run_review(params: &Value, runs: f64) -> Res<Value> {
         if run > 0 {
             pause(cooldown);
         }
-        let (mut frames, memory) = review_sample(params, target.as_mut(), &evidence.join(format!("sample-{}", run + 1)))?;
+        let (mut frames, memory) = review_sample(params, journey, target.as_mut(), &evidence.join(format!("sample-{}", run + 1)))?;
         frames.push(("loopGrowthBytes", "bytes", memory[5] - memory[0]));
         for (name, unit, value) in frames {
             match series.iter_mut().find(|(metric, _, _)| *metric == name) {
@@ -338,15 +371,16 @@ fn run_review(params: &Value, runs: f64) -> Res<Value> {
         "suite": "frames",
         "metrics": values,
         "memorySamplesBytes": memory_samples,
-        "env": { "platform": platform, "device": params["device"], "url": params["url"], "journey": "tamil-review", "journeyVersion": TAMIL_REVIEW_VERSION, "discardedWarmups": 1 }
+        "env": { "platform": platform, "device": params["device"], "url": params["url"], "journey": journey, "journeyVersion": version, "discardedWarmups": 1 }
     }))
 }
 
 /// One run: scroll every route while frames are recorded, then cycle two routes and measure the footprint growth.
 pub fn run(scenario: &Value, runs: f64, _tmp: &Path) -> Res<Value> {
     let params = &scenario["params"];
-    if params["journey"] == "tamil-review" {
-        return run_review(params, runs);
+    if let Some(journey) = params["journey"].as_str() {
+        let version = journey_version(journey).ok_or_else(|| format!("unknown frames journey: {journey}"))?;
+        return run_review(params, journey, version, runs);
     }
     let platform = text(params, "platform")?.to_string();
     let mut values: Vec<(String, String, Vec<f64>)> = Vec::new();

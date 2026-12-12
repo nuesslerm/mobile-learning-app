@@ -54,13 +54,15 @@ impl MockServer {
     /// `port` pins the port a CLI under test already has in its fixtures; `None` lets the system pick one.
     pub fn start(port: Option<u16>) -> Self {
         // A pinned port may still be closing after the previous test's server dropped.
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        let server = loop {
-            match tiny_http::Server::http(("127.0.0.1", port.unwrap_or(0))) {
-                Ok(server) => break Arc::new(server),
-                Err(e) if port.is_none() || std::time::Instant::now() > deadline => panic!("the mock server did not start (port {port:?} taken?): {e}"),
-                Err(_) => std::thread::sleep(Duration::from_millis(50)),
-            }
+        let bound = waits::wait_until("the mock server's port", Duration::from_secs(5), || match tiny_http::Server::http(("127.0.0.1", port.unwrap_or(0))) {
+            Ok(server) => Some(Ok(server)),
+            Err(e) if port.is_none() => Some(Err(e)),
+            Err(_) => None,
+        });
+        let server = match bound {
+            Ok(Ok(server)) => Arc::new(server),
+            Ok(Err(e)) => panic!("the mock server did not start (port {port:?} taken?): {e}"),
+            Err(_) => panic!("the mock server did not start (port {port:?} taken?)"),
         };
         let bound = server.server_addr().to_ip().expect("ip address").port();
         let state = Arc::new(Mutex::new(State::default()));
@@ -86,7 +88,7 @@ impl MockServer {
                         };
                         (queued.or_else(|| state.routes.get(&key).cloned()).unwrap_or_else(|| MockReply::json(404, serde_json::json!({ "message": "no route" }))), state.delay)
                     };
-                    std::thread::sleep(delay);
+                    waits::pace("the scripted reply delay", delay);
                     if reply.drop {
                         // Behind a `MockTailnet` the marker makes the proxy end the connection; a direct client sees an empty 200.
                         let marker = tiny_http::Header::from_bytes(DROP_MARKER.as_bytes(), &b"1"[..]).expect("a valid header");

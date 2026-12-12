@@ -77,7 +77,7 @@ run = runpy.run_path(launcher)["run"]
 config = run.__globals__
 (root / "fixture.json").write_text(json.dumps({
     "version": config["profile"].VERSION, "pin": config["profile"].PIN, "offscreenFixture": True,
-    "offscreenFatalExit": True,
+    "offscreenFatalExit": True, "offscreenFocusGuard": True,
 }))
 script = root / "journey.lua"
 script.touch()
@@ -88,17 +88,20 @@ del legacy["offscreenFatalExit"]
 manifest.write_text(json.dumps(legacy))
 try:
     run(argparse.Namespace(mode="reference", root=root, journey_driver=None, set=None, listener=None, record_set=None,
-        reply_path=None, mask=None, account_listener=None, offscreen=True))
+        reply_path=None, mask=None, account_listener=None, offscreen=True, startup_link=None,
+        settle_ms=None, transparent=False))
 except ValueError as error:
     assert str(error) == "Reprepare the fixture to enable non-interactive offscreen error handling"
 else:
     raise AssertionError("A legacy offscreen fixture could display a native dialog")
 manifest.write_text(current)
+startup_link = "conductor://workspace?id=00000000-0000-4000-8000-000000000001&session=00000000-0000-4000-8000-000000000002"
 for offscreen in (True, False):
     args = argparse.Namespace(mode="reference", root=root, script=script,
         out=root / "report", offscreen=offscreen, set=None, listener=None,
         record_set=None, reply_path=None, mask=None, account_listener=None,
-        prepare_js=None, publish=False, journey_driver=None)
+        prepare_js=None, publish=False, journey_driver=None, startup_link=startup_link,
+        settle_ms=None, transparent=False)
     process = Mock(side_effect=RuntimeError("captured launch"))
     with patch.dict(os.environ, {"WF_JOURNEY_PLANNER": "/synthetic/planner.sock"}), patch.dict(
             config, {"checked": lambda _: None, "process": process}):
@@ -107,10 +110,31 @@ for offscreen in (True, False):
         except RuntimeError as error:
             assert str(error) == "captured launch", error
         launch, env = process.call_args.args
+        assert launch[-1] == startup_link, launch
         assert "WF_JOURNEY_PLANNER" not in env
         assert ("--disable-gpu-shader-disk-cache" in launch) == offscreen, launch
         assert ("WF_CONDUCTOR_OFFSCREEN_PROOF" in env) == offscreen
         assert ("WF_CONDUCTOR_OFFSCREEN_ERROR" in env) == offscreen
+
+args.offscreen = True
+args.startup_link = "file:///synthetic/file"
+try:
+    run(args)
+except ValueError as error:
+    assert str(error) == "Use a Conductor workspace chat link"
+else:
+    raise AssertionError("The launcher accepted a non-Conductor link")
+
+args.startup_link = startup_link
+manifest.write_text(json.dumps({key: value for key, value in json.loads(current).items() if key != "offscreenFocusGuard"}))
+try:
+    run(args)
+except ValueError as error:
+    assert str(error) == "Reprepare the fixture to keep startup links offscreen"
+else:
+    raise AssertionError("The legacy fixture could show its window on a startup link")
+manifest.write_text(current)
+args.startup_link = None
 
 @contextmanager
 def process(_launch, env, graceful):
@@ -220,6 +244,163 @@ assert opener.methods == ["open", "eval"], opener.methods
 "#])
         .arg(include_str!("../../src/electron/launcher.py"))
         .arg(include_str!("../../src/conductor/profile.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn conductor_transparent_recording_preserves_the_native_endpoint() {
+    // Given a native companion and a recorder that announce different ports.
+    let result = Command::new("python3")
+        .args(["-c", r#"
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+import sys
+import tempfile
+from unittest.mock import Mock
+
+source = sys.argv[1]
+sys.argv = ["launcher.py", "wf", "wf-mimic", sys.argv[2], "", "", ""]
+module = {"__name__": "launcher_test"}
+exec(source, module)
+
+with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+    root = Path(directory)
+    (root / "native-port").write_text("49161")
+    record = Mock()
+    record.poll.return_value = None
+    native = Mock()
+    native.poll.return_value = None
+    transport = Mock(source="127.127.1.1")
+    fake = Mock()
+
+    @contextmanager
+    def process(command, _env, **_options):
+        fake(command)
+        (root / "record-ready").write_text('{"listen":"127.0.0.1:49162"}')
+        yield record
+
+    module["process"] = process
+    # When the recorder starts under the transparent lease.
+    module["start_recorder"](native, stack, {}, root, root / "cassette", "", False, transport)
+
+    # Then only the readiness barrier is released and the original port reaches Electron.
+    assert (root / "record-port").read_text() == "49161"
+    transport.redirect.assert_called_once_with(49161, 49162)
+    command = fake.call_args.args[0]
+    assert command[command.index("--upstream-source") + 1] == "127.127.1.1"
+"#])
+        .arg(include_str!("../../src/electron/launcher.py"))
+        .arg(include_str!("../../src/conductor/profile.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn transparent_lease_uses_the_installed_helper_without_prompting() {
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import io
+import sys
+from unittest.mock import MagicMock, patch
+
+# Given that the Mac administrator has installed the loopback helper.
+module = {"__name__": "lease_test"}
+exec(sys.argv[1], module)
+helper = "/Library/PrivilegedHelperTools/wf-mimic-loopback.py"
+worker = MagicMock(stdin=io.BytesIO())
+worker.wait.return_value = 0
+
+# When a transparent run opens a lease from a background process.
+with patch.object(module["os"].path, "isfile", side_effect=lambda path: path == helper), \
+        patch.object(module["subprocess"], "Popen") as launch, \
+        patch.dict(module, {"read_line": lambda *_: "127.127.1.1"}):
+    launch.return_value.__enter__.return_value = worker
+    with module["lease"]() as lease:
+        assert lease.source == "127.127.1.1"
+
+# Then it invokes only the installed helper with noninteractive authorization and closes its pipe.
+assert launch.call_args.args[0] == [
+    "/usr/bin/sudo", "-n", "-k", "/usr/bin/python3", "-I", helper,
+], launch.call_args.args[0][:5]
+assert worker.stdin.closed
+
+# Given that the helper has not been installed, a run reports the setup command before invoking sudo.
+with patch.object(module["os"].path, "isfile", return_value=False), \
+        patch.object(module["subprocess"], "Popen") as launch:
+    try:
+        with module["lease"]():
+            raise AssertionError("A transparent lease started without the installed helper")
+    except ValueError as error:
+        assert "wf mimic conductor setup-transparent" in str(error), error
+    launch.assert_not_called()
+"#])
+        .arg(include_str!("../../src/electron/pf_lease.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn the_transparent_lease_restores_its_own_network_changes_after_worker_loss() {
+    // Given a lease that owns one loopback alias and one packet-filter anchor.
+    let result = Command::new("python3")
+        .args(["-c", r#"
+from contextlib import redirect_stdout
+import io
+import sys
+from unittest.mock import patch
+
+source = sys.argv[1]
+module = {"__name__": "lease_test"}
+exec(source, module)
+
+for disruption in ("eof", "timeout", "install failure"):
+    calls = []
+
+    def command(*args, rule=None):
+        calls.append((args, rule))
+        if args == ("/sbin/pfctl", "-E"):
+            return "Token : 42"
+        if disruption == "install failure" and args[-2:] == ("-f", "-"):
+            raise ValueError("PF rejected the redirect")
+        return ""
+
+    def wait_for_worker(_stream, _deadline):
+        if not any(args[-2:] == ("-f", "-") for args, _ in calls):
+            return "49161 49162"
+        if disruption == "timeout":
+            raise TimeoutError("lease expired")
+        return ""
+
+    # When the worker pipe closes, the lease expires, or installation fails partway through.
+    with patch.dict(module, {"command": command, "read_line": wait_for_worker,
+                             "free_alias": lambda: "127.127.1.1"}), patch.multiple(
+            sys, platform="darwin", argv=["lease", "1"]), patch.object(
+            module["os"], "geteuid", return_value=0), patch.object(
+            module["signal"], "signal"), redirect_stdout(io.StringIO()) as output:
+        try:
+            module["serve"]()
+        except (ValueError, TimeoutError):
+            assert disruption != "eof"
+        else:
+            assert disruption == "eof"
+
+    # Then only this lease's anchor, enable reference and alias are released.
+    install, rule = calls[2]
+    assert install[0:2] == ("/sbin/pfctl", "-a")
+    assert install[2].startswith("com.apple/mimic-loopback-")
+    assert rule == "rdr pass on lo0 inet proto tcp from 127.0.0.1 to 127.0.0.1 port 49161 -> 127.0.0.1 port 49162\n"
+    assert calls[3:] == [
+        (("/sbin/pfctl", "-a", install[2], "-F", "nat"), None),
+        (("/sbin/pfctl", "-X", "42"), None),
+        (("/sbin/ifconfig", "lo0", "inet", "127.127.1.1", "-alias"), None),
+    ]
+    assert ("active" in output.getvalue()) == (disruption != "install failure")
+"#])
+        .arg(include_str!("../../src/electron/pf_lease.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
@@ -337,4 +518,38 @@ fn electron_checkpoint_contract_round_trips_state_and_checks_routes() {
     // When the checkpoint contract tests restore it, then only the expected state and inputs are applied.
     let output = Command::new("python3").arg("-B").arg(script).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn given_transparent_setup_when_the_rule_is_installed_then_the_trace_names_the_exact_grant() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/electron/pf_lease.py");
+    let script = r#"
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json, os, runpy, sys
+from unittest.mock import patch
+
+install = runpy.run_path(sys.argv[1])["install"]
+out, trace = StringIO(), StringIO()
+written = []
+def install_file(path, data, mode, check=None):
+    if check:
+        assert "NOPASSWD" not in trace.getvalue()
+    written.append((path, mode, check))
+with patch.dict(install.__globals__, {"install_file": install_file}), \
+     patch.dict(os.environ, {"SUDO_USER": "fixture"}), patch.object(os, "geteuid", return_value=0), \
+     patch.object(sys, "platform", "darwin"), redirect_stdout(out), redirect_stderr(trace):
+    install(b"fixture")
+assert [item[1] for item in written] == [0o644, 0o440]
+assert written[1][2] == ("/usr/sbin/visudo", "-cf")
+assert "Validated and installed /private/etc/sudoers.d/wf-mimic-loopback" in trace.getvalue()
+assert "fixture ALL=(root) NOPASSWD: /usr/bin/python3 -I /Library/PrivilegedHelperTools/wf-mimic-loopback.py" in trace.getvalue()
+assert json.loads(out.getvalue())["ok"]
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", script])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }

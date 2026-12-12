@@ -99,7 +99,7 @@ struct Shared {
 }
 
 /// How often, and how far apart, a resume refused because the thread's last server has not let go of it yet is asked again (3 s in all).
-const WRITER_RETRIES: usize = 10;
+const WRITER_ATTEMPTS: usize = 11;
 const WRITER_RETRY_EVERY: std::time::Duration = std::time::Duration::from_millis(300);
 
 pub struct CodexSessions {
@@ -166,6 +166,17 @@ impl CodexSessions {
         Ok(())
     }
 
+    /// One resume of `id`, unarchiving the thread first when the server says it is archived.
+    async fn resume_once(&self, server: &Arc<Server>, id: &str) -> Result<Value, String> {
+        match server.request(|n| codex::thread_resume(n, id)).await {
+            Err(why) if why.contains("archived") || why.contains("unarchive") => {
+                server.request(|n| codex::thread_unarchive(n, id)).await?;
+                server.request(|n| codex::thread_resume(n, id)).await
+            }
+            other => other,
+        }
+    }
+
     /// The thread of the session the request's thread runs in, and whether it is a new conversation (its id is to be announced).
     async fn thread_of(&self, server: &Arc<Server>, req: &TurnRequest) -> Result<(String, bool), String> {
         if let Some((on, codex)) = self.live(&req.thread_id) {
@@ -175,20 +186,14 @@ impl CodexSessions {
         }
         let (codex, fresh, profile) = match &req.resume {
             Some(id) => {
-                let mut resumed = match server.request(|n| codex::thread_resume(n, id)).await {
-                    Err(why) if why.contains("archived") || why.contains("unarchive") => {
-                        server.request(|n| codex::thread_unarchive(n, id)).await?;
-                        server.request(|n| codex::thread_resume(n, id)).await
-                    }
-                    other => other,
-                };
                 // a server closed a moment ago still holds the thread's writer until its process has ended: the resume waits for it, for a bounded time
-                for _ in 0..WRITER_RETRIES {
+                let mut resumed = self.resume_once(server, id).await;
+                for _ in 1..WRITER_ATTEMPTS {
                     if !matches!(&resumed, Err(why) if why.contains("already has an active writer")) {
                         break;
                     }
-                    tokio::time::sleep(WRITER_RETRY_EVERY).await;
-                    resumed = server.request(|n| codex::thread_resume(n, id)).await;
+                    waits::pace_async("the closed server lets go of the thread's writer", WRITER_RETRY_EVERY).await;
+                    resumed = self.resume_once(server, id).await;
                 }
                 let profile = resumed.map_err(|why| format!("codex could not resume thread {id}: {why}"))?;
                 (id.clone(), false, profile)
@@ -318,7 +323,7 @@ impl Server {
                 (self.kill)();
                 return;
             }
-            tokio::time::sleep(wait.max(Duration::from_millis(5))).await;
+            waits::pace_async("the idle watch looks again", wait.max(Duration::from_millis(5))).await;
         }
     }
 
@@ -746,9 +751,8 @@ impl SessionDriver for CodexSessions {
         // A server that does not end the turn is taken down, so the thread is never left running for ever
         let grace = Duration::from_millis(self.shared.interrupt_grace_ms.load(Ordering::SeqCst));
         tokio::spawn(async move {
-            tokio::time::sleep(grace).await;
-            let still = server.inner().threads.get(&codex).is_some_and(|t| t.tx.is_some() && t.turn.as_deref() == Some(turn.as_str()));
-            if still {
+            let still = || server.inner().threads.get(&codex).is_some_and(|t| t.tx.is_some() && t.turn.as_deref() == Some(turn.as_str()));
+            if waits::poll_until_async("the interrupted turn ends", grace, || (!still()).then_some(())).await.is_err() {
                 server.shut("the Codex app-server did not end the interrupted turn");
             }
         });
@@ -866,13 +870,7 @@ mod tests {
     }
 
     async fn until(what: &str, mut ok: impl FnMut() -> bool) {
-        for _ in 0..400 {
-            if ok() {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        panic!("timed out waiting for {what}");
+        waits::poll_until_async(what, Duration::from_secs(4), || ok().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
     }
 
     fn methods(linker: &ScriptedLinker) -> Vec<(usize, String)> {
@@ -1244,7 +1242,7 @@ mod tests {
         });
         let refused = CodexSessions::default().turn("w1", linker.as_ref(), &request("t1", "hello", Some("th-1"))).await.err().unwrap();
         assert!(refused.contains("could not resume thread th-1") && refused.contains("active writer"), "{refused}");
-        assert_eq!(linker.received_of("thread/resume").len(), 1 + WRITER_RETRIES);
+        assert_eq!(linker.received_of("thread/resume").len(), 1 + (WRITER_ATTEMPTS - 1));
     }
 
     #[tokio::test]

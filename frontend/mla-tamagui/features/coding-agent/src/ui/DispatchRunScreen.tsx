@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import { buildDispatchRunFeed } from '../domain';
 import { ScreenHeader, Spinner, Text } from '@lib/skin/ui';
 
 import { useDispatchRun } from '../state/useDispatchRuns';
 import { ThreadFeed } from './feed/ThreadFeed';
+import { useAgentNav } from '../state/agentNav';
 
 const COST_FORMAT = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 4,
@@ -39,6 +39,7 @@ export type DispatchRunScreenProps = {
 export function DispatchRunScreen({
   runId,
 }: DispatchRunScreenProps): React.ReactElement {
+  const nav = useAgentNav();
   const { detail, status, error } = useDispatchRun(runId);
 
   const feedView = useMemo(() => {
@@ -67,7 +68,7 @@ export function DispatchRunScreen({
         title={title}
         subtitle={subtitle}
         onBack={() => {
-          router.back();
+          nav.back();
         }}
         testID="DispatchRunHeader"
       />

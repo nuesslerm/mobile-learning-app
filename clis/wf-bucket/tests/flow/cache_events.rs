@@ -1,9 +1,9 @@
-//! `wf cache event`: every restore and save of a CI cache layer is a row of CI_CACHE_EVENTS, and a failed one is shouted (an error annotation, a red summary line,
+//! `wf cache event`: every restore and save of a CI cache layer is a row of CI_CACHE_EVENT, and a failed one is shouted (an error annotation, a red summary line,
 //! a gauge) without ever failing the job. The verb is entered through the thin `wf-bucket` binary's argv; the job's database is a temp file, the step summary and
 //! `GITHUB_ENV` are temp files the runner would own, the metrics source a loopback double.
 use crate::support::otlp::{gauges, Gauge};
 use crate::support::{last_json, run_wf, MockServer, RunOpts, RunResult};
-use rusqlite::Connection;
+use wf_bucket::ci_db::Connection;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -54,25 +54,7 @@ impl Job {
     }
 
     fn rows(&self, sql: &str) -> Vec<Value> {
-        let conn = Connection::open(self.path("rows.sqlite")).unwrap();
-        let mut stmt = conn.prepare(sql).unwrap();
-        let names: Vec<String> = stmt.column_names().iter().map(|n| n.to_string()).collect();
-        stmt.query_map([], |r| {
-            let mut row = serde_json::Map::new();
-            for (i, name) in names.iter().enumerate() {
-                row.insert(name.clone(), match r.get_ref(i)? {
-                    rusqlite::types::ValueRef::Null => Value::Null,
-                    rusqlite::types::ValueRef::Integer(n) => json!(n),
-                    rusqlite::types::ValueRef::Real(f) => json!(f),
-                    rusqlite::types::ValueRef::Text(t) => json!(String::from_utf8_lossy(t)),
-                    rusqlite::types::ValueRef::Blob(_) => Value::Null,
-                });
-            }
-            Ok(Value::Object(row))
-        })
-        .unwrap()
-        .map(Result::unwrap)
-        .collect()
+        Connection::open(&self.path("rows.sqlite")).unwrap().query(sql).unwrap()
     }
 
     fn gauges(&self) -> Vec<Gauge> {
@@ -88,10 +70,10 @@ impl Job {
             std::fs::create_dir_all(cache.join(e)).unwrap();
             std::fs::write(cache.join(e).join("terminalOutput"), "x").unwrap();
         }
-        let conn = Connection::open(databases.join("abc-v3.db")).unwrap();
+        let conn = Connection::open(&databases.join("abc-v3.db")).unwrap();
         conn.execute_batch("CREATE TABLE cache_outputs (hash TEXT PRIMARY KEY, code INTEGER, created_at TEXT)").unwrap();
         for h in db_hashes {
-            conn.execute("INSERT INTO cache_outputs VALUES (?1, 0, '2026-11-22 01:00:00')", [h]).unwrap();
+            conn.execute("INSERT INTO cache_outputs VALUES (?1, 0, '2026-11-22 01:00:00')", &[json!(h)]).unwrap();
         }
     }
 }
@@ -120,10 +102,10 @@ fn given_a_restore_that_failed_when_it_is_recorded_then_the_job_stays_green_and_
     assert_eq!((out["outcome"].clone(), out["problem"].clone(), out["recorded"].clone()), (json!("error"), json!("restore-error"), json!(true)), "{out}");
 
     // And the database holds one row with the lineage, the key, the outcome and the reason
-    let rows = job.rows("SELECT RUN_ID, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, OUTCOME, REASON, DURATION_MS FROM CI_CACHE_EVENTS");
+    let rows = job.rows("SELECT RUN_ID, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, OUTCOME, REASON, DURATION_MS FROM CI_CACHE_EVENT");
     assert_eq!(
         rows,
-        vec![json!({ "RUN_ID": "4242", "ATTEMPT": "1", "WORKFLOW": "CI core", "JOB": "core-tests", "STAGE": "core-tests", "SHARD": "1of3", "LAYER": "nx", "PHASE": "restore", "KEY_REQUESTED": KEY, "KEY_MATCHED": null, "MATCH_KIND": "none", "OUTCOME": "error", "REASON": "Failed to restore: HTTP 503 from the cache service", "DURATION_MS": 2100 })]
+        vec![json!({ "run_id": "4242", "attempt": "1", "workflow": "CI core", "job": "core-tests", "stage": "core-tests", "shard": "1of3", "layer": "nx", "phase": "restore", "key_requested": KEY, "key_matched": null, "match_kind": "none", "outcome": "error", "reason": "Failed to restore: HTTP 503 from the cache service", "duration_ms": 2100 })]
     );
 
     // And the step summary has a red line, the log line is a warn event with the reason, and the source got the problem gauge
@@ -146,9 +128,9 @@ fn given_a_restore_cancelled_by_its_time_limit_when_it_is_recorded_then_it_is_a_
     // Then the annotation is an error naming the layer, the row says timeout with a reason that says why, and the stage is split from the layer
     assert_eq!(r.exit_code, 0, "{r:?}");
     assert!(r.stdout.lines().next().unwrap().starts_with("::error title=cache restore failed::layer=sccache key=sccache-flow-tests-Linux-X64-2026-W47-abc reason=the cache step was cancelled"), "{r:?}");
-    let rows = job.rows("SELECT LAYER, STAGE, SHARD, OUTCOME, REASON, DURATION_MS > 0 AS timed FROM CI_CACHE_EVENTS");
-    assert_eq!((rows[0]["LAYER"].clone(), rows[0]["STAGE"].clone(), rows[0]["OUTCOME"].clone(), rows[0]["timed"].clone()), (json!("sccache"), json!("flow-tests"), json!("timeout"), json!(1)), "{rows:?}");
-    assert!(rows[0]["REASON"].as_str().unwrap().contains("time limit"), "{rows:?}");
+    let rows = job.rows("SELECT LAYER, STAGE, SHARD, OUTCOME, REASON, DURATION_MS > 0 AS timed FROM CI_CACHE_EVENT");
+    assert_eq!((rows[0]["layer"].clone(), rows[0]["stage"].clone(), rows[0]["outcome"].clone(), rows[0]["timed"].clone()), (json!("sccache"), json!("flow-tests"), json!("timeout"), json!(1)), "{rows:?}");
+    assert!(rows[0]["reason"].as_str().unwrap().contains("time limit"), "{rows:?}");
     assert_eq!(has(&job.gauges(), "ci.cache.problems", "sccache", "restore-timeout"), Some(1.0));
 }
 
@@ -164,8 +146,8 @@ fn given_a_restore_that_matched_a_key_when_it_is_recorded_then_nx_s_directory_an
     // Then there is no annotation, and the row is a restore-key match with its entries and rows
     assert_eq!(r.exit_code, 0, "{r:?}");
     assert!(!r.stdout.contains("::error") && !r.stdout.contains("::warning"), "{r:?}");
-    let rows = job.rows("SELECT MATCH_KIND, KEY_MATCHED, OUTCOME, ENTRIES, DB_ROWS, SIZE_BYTES > 0 AS sized FROM CI_CACHE_EVENTS");
-    assert_eq!(rows, vec![json!({ "MATCH_KIND": "restore-key", "KEY_MATCHED": "nx-core-tests-1of3-Linux-X64-CI-core-4000-1", "OUTCOME": "ok", "ENTRIES": 2, "DB_ROWS": 2, "sized": 1 })]);
+    let rows = job.rows("SELECT MATCH_KIND, KEY_MATCHED, OUTCOME, ENTRIES, DB_ROWS, SIZE_BYTES > 0 AS sized FROM CI_CACHE_EVENT");
+    assert_eq!(rows, vec![json!({ "match_kind": "restore-key", "key_matched": "nx-core-tests-1of3-Linux-X64-CI-core-4000-1", "outcome": "ok", "entries": 2, "db_rows": 2, "sized": 1 })]);
 
     // And the snapshot holds the hashes of both, and the job's environment names it, its stage and the matched key
     let snapshot: Value = serde_json::from_str(&read(&job.path("temp/nx-cache.restore.json"))).unwrap();
@@ -189,7 +171,7 @@ fn given_a_restore_that_matched_but_restored_no_entries_when_it_is_recorded_then
     assert!(r.stdout.lines().next().unwrap().contains("::error title=cache restore failed::layer=nx key="), "{r:?}");
     assert!(r.stdout.lines().next().unwrap().contains("matched nx-core-tests-1of3-Linux-X64-CI-core-4000-1 and restored 0 entries"), "{r:?}");
     assert_eq!(last_json(&r)["problem"], "restore-empty");
-    assert_eq!(job.rows("SELECT OUTCOME FROM CI_CACHE_EVENTS"), vec![json!({ "OUTCOME": "error" })]);
+    assert_eq!(job.rows("SELECT OUTCOME FROM CI_CACHE_EVENT"), vec![json!({ "outcome": "error" })]);
 }
 
 #[test]
@@ -198,7 +180,7 @@ fn given_a_save_skipped_while_tasks_ran_and_passed_when_it_is_recorded_then_it_i
     let job = Job::new();
     let conn = wf_bucket::ci_db::open_ledger(&job.path("rows.sqlite")).unwrap();
     for (task, outcome) in [("a:test", "ran"), ("b:test", "ran"), ("c:test", "hit")] {
-        conn.execute("INSERT INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('4242', 's', 1, 'core-tests', ?1, 'h', ?2, 5, 1)", [task, outcome]).unwrap();
+        conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('4242', 's', 1, 'core-tests', ?1, 'h', ?2, 5, 1)", &[json!(task), json!(outcome)]).unwrap();
     }
     drop(conn);
 
@@ -236,7 +218,7 @@ fn given_a_clean_miss_when_it_is_recorded_then_it_is_a_row_and_nothing_is_shoute
 
     // Then the row is a miss with no match, and no annotation or summary line was written
     assert!(!r.stdout.contains("::"), "{r:?}");
-    assert_eq!(job.rows("SELECT LAYER, STAGE, MATCH_KIND, OUTCOME, REASON FROM CI_CACHE_EVENTS"), vec![json!({ "LAYER": "metro", "STAGE": "app-web", "MATCH_KIND": "none", "OUTCOME": "miss", "REASON": null })]);
+    assert_eq!(job.rows("SELECT LAYER, STAGE, MATCH_KIND, OUTCOME, REASON FROM CI_CACHE_EVENT"), vec![json!({ "layer": "metro", "stage": "app-web", "match_kind": "none", "outcome": "miss", "reason": null })]);
     assert_eq!(read(&job.path("summary.md")), "");
 }
 
@@ -288,10 +270,10 @@ impl Job {
         let databases = self.home().join(".nx/ws/databases");
         std::fs::create_dir_all(&databases).unwrap();
         std::fs::create_dir_all(self.home().join(".nx/ws/cache")).unwrap();
-        let conn = Connection::open(databases.join("abc-v3.db")).unwrap();
+        let conn = Connection::open(&databases.join("abc-v3.db")).unwrap();
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE IF NOT EXISTS cache_outputs (hash TEXT PRIMARY KEY, code INTEGER, size INTEGER, created_at TEXT)").unwrap();
         for (hash, created) in rows {
-            conn.execute("INSERT OR REPLACE INTO cache_outputs VALUES (?1, 0, 1, ?2)", [hash, created]).unwrap();
+            conn.execute("INSERT OR REPLACE INTO cache_outputs VALUES (?1, 0, 1, ?2)", &[json!(hash), json!(created)]).unwrap();
         }
         conn
     }
@@ -304,7 +286,7 @@ impl Job {
 
     fn ran(&self, task: &str, outcome: &str, passed: bool) {
         let conn = wf_bucket::ci_db::open_ledger(&self.path("rows.sqlite")).unwrap();
-        conn.execute("INSERT INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('4242', 's', 1, 'core-tests', ?1, 'h1', ?2, 5, ?3)", rusqlite::params![task, outcome, passed as i64]).unwrap();
+        conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('4242', 's', 1, 'core-tests', ?1, 'h1', ?2, 5, ?3)", &[json!(task), json!(outcome), json!(passed as i64)]).unwrap();
     }
 }
 
@@ -329,7 +311,7 @@ fn given_a_task_that_re_ran_over_an_entry_the_restore_held_when_the_gate_decides
     assert!(output.contains("save=true") && output.contains("why=1 task(s) ran and passed"), "{output}");
 
     // And no skipped row exists for the loop to hide in
-    assert_eq!(job.rows("SELECT OUTCOME FROM CI_CACHE_EVENTS WHERE PHASE = 'save'"), Vec::<Value>::new());
+    assert_eq!(job.rows("SELECT OUTCOME FROM CI_CACHE_EVENT WHERE PHASE = 'save'"), Vec::<Value>::new());
     assert!(!r.stdout.contains("::error"), "{r:?}");
 }
 
@@ -340,7 +322,7 @@ fn given_a_row_rewritten_in_place_and_no_ledger_when_the_gate_decides_then_the_m
     job.entry("h1");
     let conn = job.wal_db(&[("h1", "2026-11-22 01:00:00")]);
     job.restored();
-    conn.execute("INSERT OR REPLACE INTO cache_outputs VALUES ('h1', 0, 1, '2026-11-22 02:30:00')", []).unwrap();
+    conn.execute("INSERT OR REPLACE INTO cache_outputs VALUES ('h1', 0, 1, '2026-11-22 02:30:00')", &[]).unwrap();
 
     // When the save gate decides
     let (_, out) = job.gate(&[]);
@@ -383,11 +365,11 @@ fn given_every_task_replayed_and_nothing_changed_when_the_gate_decides_then_it_s
     assert_eq!(out["save"], json!(false), "{out}");
     assert!(read(&job.path("github.output")).contains("save=false"));
 
-    // And the skip is a row of CI_CACHE_EVENTS with the reason and the entry counts, and not an error because no task ran
-    let rows = job.rows("SELECT PHASE, OUTCOME, ENTRIES, KEY_REQUESTED, REASON FROM CI_CACHE_EVENTS WHERE PHASE = 'save'");
+    // And the skip is a row of CI_CACHE_EVENT with the reason and the entry counts, and not an error because no task ran
+    let rows = job.rows("SELECT PHASE, OUTCOME, ENTRIES, KEY_REQUESTED, REASON FROM CI_CACHE_EVENT WHERE PHASE = 'save'");
     assert_eq!(rows.len(), 1, "{rows:?}");
-    assert_eq!((rows[0]["PHASE"].clone(), rows[0]["OUTCOME"].clone(), rows[0]["ENTRIES"].clone(), rows[0]["KEY_REQUESTED"].clone()), (json!("save"), json!("skipped"), json!(1), json!(KEY)), "{rows:?}");
-    assert!(rows[0]["REASON"].as_str().unwrap().starts_with("nothing new"), "{rows:?}");
+    assert_eq!((rows[0]["phase"].clone(), rows[0]["outcome"].clone(), rows[0]["entries"].clone(), rows[0]["key_requested"].clone()), (json!("save"), json!("skipped"), json!(1), json!(KEY)), "{rows:?}");
+    assert!(rows[0]["reason"].as_str().unwrap().starts_with("nothing new"), "{rows:?}");
     assert!(!r.stdout.contains("::error") && !r.stdout.contains("::warning"), "{r:?}");
     assert!(read(&job.path("summary.md")).contains("not saving, nothing new"), "{}", read(&job.path("summary.md")));
 }
@@ -398,9 +380,9 @@ fn given_rows_still_in_the_wal_when_the_gate_decides_then_they_are_flushed_into_
     let job = Job::new();
     job.entry("h1");
     let conn = job.wal_db(&[("h1", "2026-11-22 01:00:00")]);
-    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)", []).ok();
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)", &[]).ok();
     job.restored();
-    conn.execute("INSERT INTO cache_outputs VALUES ('h2', 0, 1, '2026-11-22 02:00:00')", []).unwrap();
+    conn.execute("INSERT INTO cache_outputs VALUES ('h2', 0, 1, '2026-11-22 02:00:00')", &[]).unwrap();
     let db = job.home().join(".nx/ws/databases/abc-v3.db");
     let wal = job.home().join(".nx/ws/databases/abc-v3.db-wal");
     assert!(std::fs::metadata(&wal).map_or(0, |m| m.len()) > 0, "the row must start in the WAL");
@@ -414,7 +396,7 @@ fn given_rows_still_in_the_wal_when_the_gate_decides_then_they_are_flushed_into_
     let alone = job.path("alone.db");
     std::fs::copy(&db, &alone).unwrap();
     let copy = Connection::open(&alone).unwrap();
-    let hashes: Vec<String> = copy.prepare("SELECT hash FROM cache_outputs ORDER BY hash").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let hashes: Vec<String> = copy.query("SELECT hash FROM cache_outputs ORDER BY hash").unwrap().iter().map(|r| r["hash"].as_str().unwrap().to_string()).collect();
     assert_eq!(hashes, vec!["h1".to_string(), "h2".to_string()]);
 }
 
@@ -436,7 +418,7 @@ fn given_tasks_that_ran_but_a_cache_over_the_limit_when_the_gate_decides_then_th
     let annotation = r.stdout.lines().find(|l| l.starts_with("::error title=cache save skipped::")).unwrap_or_else(|| panic!("no error annotation: {r:?}"));
     assert!(annotation.contains("over the size limit") && annotation.contains("1 task(s) ran and passed, and their results are not saved"), "{annotation}");
     assert_eq!(out["event"]["problem"], json!("save-skipped-tasks-ran"), "{out}");
-    assert_eq!(job.rows("SELECT OUTCOME FROM CI_CACHE_EVENTS WHERE PHASE = 'save'"), vec![json!({ "OUTCOME": "skipped" })]);
+    assert_eq!(job.rows("SELECT OUTCOME FROM CI_CACHE_EVENT WHERE PHASE = 'save'"), vec![json!({ "outcome": "skipped" })]);
 }
 
 #[test]

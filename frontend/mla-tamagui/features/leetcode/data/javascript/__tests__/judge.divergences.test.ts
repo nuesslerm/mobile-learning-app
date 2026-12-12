@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import type { TestCase } from '../../../domain/run/execution';
@@ -10,7 +10,6 @@ import { judge, startJudge, watched } from './support/judgeRun';
 import { spawnNodeWorker } from './support/nodeWorkerSpawn';
 import { signal } from './support/signal';
 
-vi.setConfig({ testTimeout: 60_000 });
 
 const named = JSON.parse(readFileSync(join(__dirname, 'fixtures/named.json'), 'utf8')) as Record<string, string>;
 const source = (key: string): string => named[key] ?? '';

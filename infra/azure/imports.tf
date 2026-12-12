@@ -51,3 +51,8 @@ import {
   to = azapi_resource.budget
   id = "${local.subscription}/providers/Microsoft.Consumption/budgets/${local.budget_name}?api-version=2024-08-01"
 }
+
+import {
+  to = azapi_resource.github_pages
+  id = "${local.group_id}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/${local.identities.nx}/federatedIdentityCredentials/github-pages?api-version=2023-01-31"
+}

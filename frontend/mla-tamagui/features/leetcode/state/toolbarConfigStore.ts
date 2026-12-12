@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import {
   DEFAULT_TOOLBAR_ITEMS,
   toolbarConfigSchema,
@@ -151,7 +152,7 @@ export const useToolbarConfigStore = create<ToolbarConfigState>()(
           ),
         } as ToolbarConfigState;
       },
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'toolbar_config')),
       partialize: (state) => ({
         items: state.items,
       }),

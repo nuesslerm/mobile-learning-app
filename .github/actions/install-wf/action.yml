@@ -43,7 +43,7 @@ runs:
         root=$RUNNER_TOOL_CACHE/clis; sudo=$([ "$(id -u)" = 0 ] || echo sudo)
         dir=$root/$tree
         # External commands use the binaries beside wf.
-        bins="t3-serve conductor-serve rca-serve rca-exec wf-mimic wf"
+        bins="t3-serve conductor-serve orca-serve rca-serve rca-exec wf-mimic wf"
         complete=true; for bin in $bins; do [ -x "$dir/$bin" ] || complete=false; done
         if [ "$complete" = false ]; then
           target=$(uname -m)-unknown-linux-musl
@@ -51,7 +51,7 @@ runs:
           { command -v cc && command -v musl-gcc; } >/dev/null || $sudo dpkg --configure -a
           command -v cc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq build-essential; }
           command -v musl-gcc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq musl-tools; }
-          command -v cargo >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          command -v cargo >/dev/null || curl --max-time 300 --connect-timeout 15 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
           pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
           cargo --version >/dev/null 2>&1 || { rustup toolchain uninstall "$pin" || true; rustup toolchain install --profile minimal; }
@@ -59,7 +59,8 @@ runs:
           # the clis/ tree, not the commit, so a commit that leaves clis/ alone neither rebuilds nor reinstalls
           export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
           packages=(); for bin in $bins; do packages+=(-p "$bin"); done
-          (cd clis && cargo build --profile deploy "${packages[@]}" --target "$target")
+          started_ms=$(date +%s%3N)
+          (cd clis && cargo build --profile deploy --timings "${packages[@]}" --target "$target")
           mkdir -p "$root" && tmp=$(mktemp -d "$root/.new-XXXXXX")
           for bin in $bins; do cp "$CARGO_TARGET_DIR/$target/deploy/$bin" "$tmp/$bin" && chmod 755 "$tmp/$bin"; done
           chmod 755 "$tmp"
@@ -67,6 +68,9 @@ runs:
           rm -rf "$dir"
           mv -T "$tmp" "$dir" 2>/dev/null || rm -rf "$tmp"
         fi
+        # the crates this build compiled, one CI unit each, so the report breaks the step down (U5e); best effort
+        page="$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html"
+        if [ -n "${started_ms:-}" ] && [ -f "$page" ]; then "$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms" || true; fi
         echo "$dir" >> "$GITHUB_PATH"
         echo "wf $tree at $dir"
     - if: ${{ steps.bins.outputs.cache-hit != 'true' }}

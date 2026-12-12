@@ -251,17 +251,15 @@ fn agent_run(lua: &Lua, serial: Option<&str>, opts: mlua::Table) -> LRes<mlua::T
         (o, e)
     });
     let mut timed_out = false;
-    let code = loop {
-        match child.try_wait() {
-            Ok(Some(st)) => break st.code().unwrap_or(1),
-            Ok(None) if started.elapsed() > Duration::from_secs(timeout) => {
-                let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGKILL);
-                let _ = child.wait();
-                timed_out = true;
-                break 124;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
-            Err(e) => return Err(LErr::runtime(format!("agent.run: {e}"))),
+    let exited = waits::wait_until("the agent to exit", Duration::from_secs(timeout).saturating_sub(started.elapsed()), || child.try_wait().transpose());
+    let code = match exited {
+        Ok(Ok(st)) => st.code().unwrap_or(1),
+        Ok(Err(e)) => return Err(LErr::runtime(format!("agent.run: {e}"))),
+        Err(_) => {
+            let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGKILL);
+            let _ = child.wait();
+            timed_out = true;
+            124
         }
     };
     let (text, stderr) = reader.join().unwrap_or_default();
@@ -305,7 +303,7 @@ fn sleep_for(lua: &Lua, ms: u64) -> LRes<()> {
     let end = Instant::now() + Duration::from_millis(ms);
     while Instant::now() < end {
         crate::infrastructure::run_stop::check().map_err(LErr::runtime)?;
-        std::thread::sleep(end.saturating_duration_since(Instant::now()).min(Duration::from_millis(100)));
+        waits::pace("the next stop check", end.saturating_duration_since(Instant::now()).min(Duration::from_millis(100)));
     }
     Ok(())
 }

@@ -27,6 +27,7 @@ export {
   type RouterHarness,
   type RouterCall,
 } from './adapters/router';
+export { drawerNavigationContext, flowRouterState } from './adapters/flowRouterState';
 export { storageHarness, resetStorageHarness, type StorageHarness } from './adapters/storage';
 export { createFakeAudioRecorder, type FakeAudioRecorder } from './adapters/doubles/fakeAudioRecorder';
 export {

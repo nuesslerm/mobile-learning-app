@@ -26,12 +26,13 @@ Since the move to the public `nuesslerm/mobile-learning-app` (decisions: `docs/a
 
 ## The clocks
 
-Two Claude clocks, both created by the owner or a live session against this repository, never by a code change:
+Three Claude clocks, all created by the owner or a live session against this repository, never by a code change:
 
 | Clock | Cron | Fires into | Standing steps |
 | --- | --- | --- | --- |
 | `Nightly audit clock (daily)` | `CRON_TZ=Europe/Berlin 41 5 * * *` | `session_01MdgrcdJGE5MkZS29xApR9c` | `docs/runbooks/nightly-audit.md`, which ends with the contract-tracker follow-up (`docs/runbooks/contract-tracker.md`) |
 | `Test report clock (every 6 h)` | `43 */6 * * *` | `session_01MdgrcfVk6KdjZ7thCpM7kp` | `docs/runbooks/test-report-routine.md` |
+| `Library update check clock (weekly)` | `CRON_TZ=Europe/Berlin 17 6 * * 1` | `session_01MdgrcdJGE5MkZS29xApR9c` | `docs/runbooks/library-update-check.md`; to be created by the owner or a live session, prompt: `Scheduled tick: the weekly library update check is due. Do your standing steps for it (docs/runbooks/library-update-check.md; one-line reply).` |
 
 The two persistent sessions (`schedules`, `reports`) were created on 12 Nov 2026 with this repository as their source; ids are in the table. They need push access to `dev` under the repository ruleset (unconfirmed until the first trial tick).
 

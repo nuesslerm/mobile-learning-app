@@ -1,10 +1,13 @@
-//! Why an Nx task ran when it could have replayed. A miss gets exactly one reason, decided from facts the jobs recorded (`NX_TASKS`, `CI_CACHE_EVENTS`):
+//! Why an Nx task ran when it could have replayed. A miss gets exactly one reason, decided from facts the jobs recorded (`CI_TASK`, `CI_CACHE_EVENT`):
 //! whether the cache restore worked, whether the task's hash was in the restored `cache/` directory and in Nx's own `cache_outputs` table, and which
 //! earlier runs executed this very hash, in which workflow and shard, and whether their save landed. `classify` is the one decision (the job log's
 //! `wf: nx why` and the report job's `wf ci cache-misses` both call it); `classify_db` gathers the facts from the CI database; `hit_rates` is the
 //! per-stage view of how often an exact hash seen before replayed.
-use rusqlite::Connection;
+use super::ci_db;
+use super::ledger_store;
+use ci_store::domain::records::{CiCacheEvent, CiMissReason};
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// The targets Nx is told not to cache (`cache: false` in `tooling/nx/cargo-crates.js`): their tasks always run, by design.
 const UNCACHED_TARGETS: &[&str] = &["cargo-verify-deployed"];
@@ -201,10 +204,6 @@ pub struct Miss {
     pub detail: String,
 }
 
-fn sql(e: rusqlite::Error) -> String {
-    format!("ci database: {e}")
-}
-
 fn stage_key(stage: &str, shard: &str) -> String {
     if shard.is_empty() {
         stage.to_string()
@@ -220,14 +219,12 @@ struct Event {
     reason: Option<String>,
 }
 
-fn events_of(conn: &Connection, run: &str, phase: &str) -> Result<Vec<Event>, String> {
-    let mut stmt = conn
-        .prepare("SELECT STAGE, SHARD, OUTCOME, KEY_MATCHED, REASON FROM CI_CACHE_EVENTS WHERE RUN_ID = ?1 AND LAYER = 'nx' AND PHASE = ?2 ORDER BY TS")
-        .map_err(sql)?;
-    let rows = stmt
-        .query_map([run, phase], |r| Ok(Event { stage_key: stage_key(&r.get::<_, String>(0)?, &r.get::<_, String>(1)?), outcome: r.get(2)?, matched: r.get(3)?, reason: r.get(4)? }))
-        .map_err(sql)?;
-    rows.collect::<Result<_, _>>().map_err(sql)
+fn events_of(events: &[CiCacheEvent], phase: &str) -> Vec<Event> {
+    events
+        .iter()
+        .filter(|e| e.layer == "nx" && e.phase == phase)
+        .map(|e| Event { stage_key: stage_key(&e.stage, &e.shard), outcome: e.outcome.clone(), matched: e.key_matched.clone(), reason: e.reason.clone() })
+        .collect()
 }
 
 /// The event of the cache stage `stage`, or the run's only one when the stage is not known.
@@ -264,60 +261,46 @@ fn save_of(events: &[Event], restores: &[Event], stage: Option<&str>) -> Save {
     }
 }
 
-/// Classifies the tasks that ran (`ran` rows of `NX_TASKS`) of `run`, or of every run when `None`. With `store`, a row that has no reason yet is given one
-/// in `MISS_REASON` and `MISS_DETAIL` and rows that have one are left alone; without it every `ran` row is classified and nothing is written.
-pub fn classify_db(conn: &Connection, run: Option<&str>, store: bool) -> Result<Vec<Miss>, String> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT n.RUN_ID, n.TS, n.JOB, n.TASK, n.HASH, n.MS, COALESCE(n.WORKFLOW, p.WORKFLOW), n.CACHE_STAGE, n.RESTORED_KEY, n.DIR_HAS_HASH, n.DB_HAS_HASH
-             FROM NX_TASKS n LEFT JOIN CI_RUN_PROFILE p ON p.RUN_ID = n.RUN_ID
-             WHERE n.OUTCOME = 'ran' AND (?1 IS NULL OR n.RUN_ID = ?1) AND (?2 = 0 OR n.MISS_REASON IS NULL) ORDER BY n.TS",
-        )
-        .map_err(sql)?;
-    type Row = (String, i64, String, String, String, i64, Option<String>, Option<String>, Option<String>, Option<i64>, Option<i64>);
-    let ran: Vec<Row> = stmt
-        .query_map(rusqlite::params![run, i64::from(store)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?)))
-        .map_err(sql)?
-        .collect::<Result<_, _>>()
-        .map_err(sql)?;
-    drop(stmt);
-    let mut earlier_stmt = conn
-        .prepare(
-            "SELECT e.RUN_ID, COALESCE(e.WORKFLOW, p.WORKFLOW), e.CACHE_STAGE FROM NX_TASKS e LEFT JOIN CI_RUN_PROFILE p ON p.RUN_ID = e.RUN_ID
-             WHERE e.TASK = ?1 AND e.HASH = ?2 AND e.PASSED = 1 AND e.OUTCOME = 'ran' AND e.RUN_ID <> ?3 AND e.TS <= ?4 ORDER BY e.TS DESC LIMIT 20",
-        )
-        .map_err(sql)?;
-    let mut cache: BTreeMap<(String, &'static str), std::rc::Rc<Vec<Event>>> = BTreeMap::new();
-    let mut events = |run: &str, phase: &'static str| -> Result<std::rc::Rc<Vec<Event>>, String> {
-        if let Some(found) = cache.get(&(run.to_string(), phase)) {
-            return Ok(found.clone());
+/// Classifies the tasks that ran (`ran` rows of `CI_TASK`) of `run`, or of every run when `None`, in the ledger file at `ledger`. With `store`, a row that has no reason yet is given one
+/// in `miss_reason` and `miss_detail` and rows that have one are left alone; without it every `ran` row is classified and nothing is written.
+pub fn classify_db(ledger: &Path, run: Option<&str>, store: bool) -> Result<Vec<Miss>, String> {
+    // a task row with no workflow of its own takes its run's profile
+    let profiles = ci_db::run_workflows(ledger);
+    let workflow_of = |own: &Option<String>, run: &str| own.clone().or_else(|| profiles.get(run).cloned());
+    ledger_store::with_store(ledger, async |db| {
+        let ran: Vec<_> = db.tasks(run, Some("ran")).await?.into_iter().filter(|t| !store || t.miss_reason.is_none()).collect();
+        let mut cache: BTreeMap<String, std::rc::Rc<Vec<CiCacheEvent>>> = BTreeMap::new();
+        let mut out = Vec::new();
+        let mut reasons = Vec::new();
+        for t in ran {
+            let mut events_of_run = async |run: &str| -> Result<std::rc::Rc<Vec<CiCacheEvent>>, ci_store::application::ports::StoreError> {
+                if let Some(found) = cache.get(run) {
+                    return Ok(found.clone());
+                }
+                let loaded = std::rc::Rc::new(db.cache_events(Some(run)).await?);
+                cache.insert(run.to_string(), loaded.clone());
+                Ok(loaded)
+            };
+            let workflow = workflow_of(&t.workflow, &t.run_id);
+            let restores = events_of(&events_of_run(&t.run_id).await?, "restore");
+            let restore = pick(&restores, t.cache_stage.as_deref()).map(|e| Restore { outcome: e.outcome.clone(), matched_key: e.matched.clone().or_else(|| t.restored_key.clone()), reason: e.reason.clone() });
+            let mut earlier = Vec::new();
+            for their in db.earlier_executions(&t.task, &t.hash, &t.run_id, t.ts, 20).await? {
+                let their_events = events_of_run(&their.run_id).await?;
+                let (saves, their_restores) = (events_of(&their_events, "save"), events_of(&their_events, "restore"));
+                let their_workflow = workflow_of(&their.workflow, &their.run_id);
+                earlier.push(Earlier { relation: relation((&workflow, &t.cache_stage), (&their_workflow, &their.cache_stage)), save: save_of(&saves, &their_restores, their.cache_stage.as_deref()), run: their.run_id });
+            }
+            let facts = Facts { task: t.task.clone(), restore, dir_has_hash: t.dir_has_hash.map(|v| v != 0), db_has_hash: t.db_has_hash.map(|v| v != 0), earlier };
+            let (reason, detail) = classify(&facts);
+            reasons.push(CiMissReason { run_id: t.run_id.clone(), task: t.task.clone(), hash: t.hash.clone(), reason: reason.as_str().to_string(), detail: detail.clone() });
+            out.push(Miss { run: t.run_id, job: t.job, cache_stage: t.cache_stage, task: t.task, hash: t.hash, ms: t.ms, reason, detail });
         }
-        let loaded = std::rc::Rc::new(events_of(conn, run, phase)?);
-        cache.insert((run.to_string(), phase), loaded.clone());
-        Ok(loaded)
-    };
-    let mut out = Vec::new();
-    for (run_id, ts, job, task, hash, ms, workflow, cache_stage, restored_key, dir, db) in ran {
-        let restores = events(&run_id, "restore")?;
-        let restore = pick(&restores, cache_stage.as_deref()).map(|e| Restore { outcome: e.outcome.clone(), matched_key: e.matched.clone().or_else(|| restored_key.clone()), reason: e.reason.clone() });
-        let mut earlier = Vec::new();
-        let candidates: Vec<(String, Option<String>, Option<String>)> = earlier_stmt
-            .query_map(rusqlite::params![task, hash, run_id, ts], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-            .map_err(sql)?
-            .collect::<Result<_, _>>()
-            .map_err(sql)?;
-        for (their_run, their_wf, their_stage) in candidates {
-            let (saves, their_restores) = (events(&their_run, "save")?, events(&their_run, "restore")?);
-            earlier.push(Earlier { relation: relation((&workflow, &cache_stage), (&their_wf, &their_stage)), save: save_of(&saves, &their_restores, their_stage.as_deref()), run: their_run });
-        }
-        let facts = Facts { task: task.clone(), restore, dir_has_hash: dir.map(|v| v != 0), db_has_hash: db.map(|v| v != 0), earlier };
-        let (reason, detail) = classify(&facts);
         if store {
-            conn.execute("UPDATE NX_TASKS SET MISS_REASON = ?1, MISS_DETAIL = ?2 WHERE RUN_ID = ?3 AND TASK = ?4 AND HASH = ?5", rusqlite::params![reason.as_str(), detail, run_id, task, hash]).map_err(sql)?;
+            db.set_miss_reasons(&reasons).await?;
         }
-        out.push(Miss { run: run_id, job, cache_stage, task, hash, ms, reason, detail });
-    }
-    Ok(out)
+        Ok(out)
+    })
 }
 
 /// A stage's tasks over the last runs.
@@ -344,19 +327,10 @@ impl StageRate {
     }
 }
 
-/// The stages of the last `runs` runs of the ledger, each with its tasks split by why they missed or that they replayed.
-pub fn hit_rates(conn: &Connection, runs: usize) -> Result<Vec<StageRate>, String> {
-    let mut stmt = conn
-        .prepare(
-            "WITH recent AS (SELECT RUN_ID FROM NX_TASKS GROUP BY RUN_ID ORDER BY MAX(TS) DESC LIMIT ?1)
-             SELECT n.JOB, COUNT(*), COALESCE(SUM(n.OUTCOME = 'hit'), 0),
-               COALESCE(SUM(n.OUTCOME = 'ran' AND NOT EXISTS (SELECT 1 FROM NX_TASKS e WHERE e.TASK = n.TASK AND e.HASH = n.HASH AND e.PASSED = 1 AND e.OUTCOME = 'ran' AND e.RUN_ID <> n.RUN_ID AND e.TS <= n.TS)), 0),
-               COALESCE(SUM(n.OUTCOME = 'ran' AND EXISTS (SELECT 1 FROM NX_TASKS e WHERE e.TASK = n.TASK AND e.HASH = n.HASH AND e.PASSED = 1 AND e.OUTCOME = 'ran' AND e.RUN_ID <> n.RUN_ID AND e.TS <= n.TS)), 0)
-             FROM NX_TASKS n WHERE n.RUN_ID IN (SELECT RUN_ID FROM recent) GROUP BY n.JOB ORDER BY n.JOB",
-        )
-        .map_err(sql)?;
-    let rows = stmt.query_map([runs as i64], |r| Ok(StageRate { stage: r.get(0)?, tasks: r.get(1)?, replayed: r.get(2)?, inputs_changed: r.get(3)?, seen_before: r.get(4)? })).map_err(sql)?;
-    rows.collect::<Result<_, _>>().map_err(sql)
+/// The stages of the last `runs` runs of the ledger file at `ledger`, each with its tasks split by why they missed or that they replayed.
+pub fn hit_rates(ledger: &Path, runs: usize) -> Result<Vec<StageRate>, String> {
+    let rows = ledger_store::with_store(ledger, async |db| db.job_hit_rates(runs as u64).await)?;
+    Ok(rows.into_iter().map(|r| StageRate { stage: r.job, tasks: r.tasks, replayed: r.replayed, inputs_changed: r.new_hash, seen_before: r.seen_before }).collect())
 }
 
 /// Misses grouped by reason: (reason, tasks, seconds), the worst first.

@@ -1,6 +1,6 @@
 {
   "name": "@lib/tamagui-skin",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -8,8 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ui": "./src/adapters/ui.tsx",
-    "./layout": "./src/adapters/layout/boxes.tsx",
-    "./showcase": "./src/adapters/showcase/index.ts"
+    "./layout": "./src/adapters/layout/boxes.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -36,6 +35,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@lib/logging": "workspace:*",
     "@lib/skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*"
   },

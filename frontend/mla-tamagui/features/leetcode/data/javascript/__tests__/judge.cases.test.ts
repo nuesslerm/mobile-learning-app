@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { TestCase } from '../../../domain/run/execution';
 import type { HarnessConfig } from '../workerProtocol';
 import { runCasesInWorker } from './support/nodeWorkerSpawn';
 
-vi.setConfig({ testTimeout: 30_000 });
 
 const config = (over: Partial<HarnessConfig> = {}): HarnessConfig => ({ methodName: 'twoSum', paramTypes: {}, returnType: null, inPlace: null, harness: null, ...over });
 const plain = (inputs: Record<string, unknown>, expected: unknown, compareMode?: TestCase['compareMode']): TestCase => ({ inputs, expected, ...(compareMode ? { compareMode } : {}) });

@@ -1,0 +1,6 @@
+dofile("clis/conductor-serve/tests/fixtures/conductor/composer-controls-draft.lua").open()
+run_flow("Given a Codex stream completed after reconnect, when the chat reopens, then the original replies remain", function()
+  device:assert_visible({text = "^Fixture first item before reconnect[.]$"})
+  device:assert_visible({text = "^Fixture final item after reconnect[.]$"})
+  device:assert_visible({text = "^Fixture middle item during outage[.]$"})
+end)

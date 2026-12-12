@@ -67,27 +67,28 @@ fn given_a_list_of_two_stores_when_written_and_read_then_writes_reach_both_and_r
 }
 
 #[test]
-fn given_a_declared_store_that_is_unreachable_when_read_or_written_then_the_error_names_it_and_the_others_are_not_a_fallback() {
+fn given_a_declared_store_that_is_unreachable_when_read_or_written_then_the_other_store_still_answers_and_a_list_of_one_still_errors() {
     // Given a list whose first store is closed and whose second is a working bucket
     let s3 = S3Fake::start();
     let closed = closed_url();
     let list = format!("par+{closed},{}", s3_entry(&s3));
     let stores = open(&with_credentials(both(&list)), true).unwrap().unwrap();
 
-    // When a key is read, then written
-    let read = stores.get(&key("k"));
+    // When a key is written, then read
     let put = stores.put(&key("k"), b"v", false);
+    let read = stores.get(&key("k"));
 
-    // Then both fail as unreachable, naming the closed store without its link, and the read never fell back to the second store
+    // Then the write counts because the reachable store took it, and the read comes from that store instead of failing on the closed one
+    assert_eq!(put, Ok(PutOutcome::Stored));
+    assert_eq!(read, Ok(Some(b"v".to_vec())));
+
+    // And a list whose only store is closed still fails, naming the store without its link or token
+    let alone = open(&with_credentials(both(&format!("par+{closed}"))), true).unwrap().unwrap();
     let named = closed.split("/p/").next().unwrap();
-    for error in [read.unwrap_err(), put.unwrap_err()] {
+    for error in [alone.get(&key("k")).unwrap_err(), alone.put(&key("k"), b"v", false).unwrap_err()] {
         assert!(matches!(error, StoreError::Unreachable(_)), "{error}");
         assert!(error.to_string().contains(&format!("par+{named}")) && !error.to_string().contains(TOKEN), "{error}");
     }
-
-    // And the write still filled the reachable store, so one store down does not leave the other empty
-    let only = open(&with_credentials(both(&s3_entry(&s3))), true).unwrap().unwrap();
-    assert_eq!(only.get(&key("k")), Ok(Some(b"v".to_vec())));
 }
 
 #[test]
@@ -171,10 +172,20 @@ fn given_a_bearer_store_and_a_directory_store_when_listed_then_each_works_and_a_
     assert_eq!((wrote, read), (Ok(PutOutcome::Stored), Ok(Some(b"v".to_vec()))));
     assert!(on_disk > 0 && dav.authorizations.lock().unwrap().iter().all(|a| a.as_deref() == Some(&format!("Bearer {BEARER}"))));
 
-    // And a wrong token is a credential error that does not repeat the token
+    // And a wrong token on the bearer store is passed over for the directory store, so the read still answers
     let mut wrong = values.clone();
     wrong.insert(stores::DAV_READ_TOKEN.into(), "WRONG-TOKEN-VALUE".into());
-    let error = open(&wrong, false).unwrap().unwrap().get(&key("k")).unwrap_err();
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let both_stores = open(&wrong, true).unwrap().unwrap();
+    both_stores.put(&key("k2"), b"v", false).unwrap();
+    assert_eq!(both_stores.get(&key("k2")), Ok(Some(b"v".to_vec())));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // And a list whose only store has the wrong token is a credential error that does not repeat the token
+    let mut alone = config(&both(&format!("dav+{}", dav.url)));
+    alone.insert(stores::DAV_READ_TOKEN.into(), "WRONG-TOKEN-VALUE".into());
+    alone.insert(stores::DAV_WRITE_TOKEN.into(), BEARER.to_string());
+    let error = open(&alone, false).unwrap().unwrap().get(&key("k")).unwrap_err();
     assert!(matches!(error, StoreError::Credential(_)) && !error.to_string().contains("WRONG-TOKEN-VALUE"), "{error}");
 }
 

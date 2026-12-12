@@ -1,3 +1,4 @@
+import { tracedFetch } from '@lib/tracing';
 import { appConfig } from '@lib/app-config';
 import type {
   InterpretResponse,
@@ -105,7 +106,7 @@ async function sendJson<T>(
 
 async function getJson<T>(endpoint: Endpoint, url: string): Promise<T> {
   return sendJson<T>(endpoint, 'GET', () =>
-    fetch(
+    tracedFetch(
       url,
       withTraceparent(
         url,
@@ -123,7 +124,7 @@ async function postJson<T>(
   body: unknown
 ): Promise<T> {
   return sendJson<T>(endpoint, 'POST', () =>
-    fetch(
+    tracedFetch(
       url,
       withTraceparent(
         url,

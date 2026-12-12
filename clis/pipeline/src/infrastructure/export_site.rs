@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn only_the_files_a_bundle_is_made_of_are_inputs() {
         // Given paths of sources the bundle contains, a library's built dist among them
-        let sources = ["frontend/mla-tamagui/app/_layout.tsx", "frontend/mla-tamagui/metro.config.js", "libraries/browser-client/src/index.ts", "pnpm-lock.yaml", "frontend/mla-tamagui/assets/icon.png"];
+        let sources = ["frontend/mla-tamagui/app/_layout.tsx", "frontend/mla-tamagui/metro.config.ts", "libraries/browser-client/src/index.ts", "pnpm-lock.yaml", "frontend/mla-tamagui/assets/icon.png"];
         // and paths of tests, stories, docs and the export's own output
         let others = ["frontend/mla-tamagui/dist/index.html", "frontend/mla-tamagui/dist.rejected/index.html", "frontend/mla-tamagui/tests/flow/a.flow.test.tsx", "frontend/libraries/x/src/__tests__/a.ts", "frontend/libraries/x/src/a.test.ts", "frontend/libraries/x/README.md", "frontend/mla-tamagui/vitest.config.ts"];
         // When each is asked whether it is an input

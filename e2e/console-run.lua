@@ -15,6 +15,7 @@ features: leetcode
 -- wf test run --platform browser console-run   (wf browser test e2e/console-run.lua --env base=http://127.0.0.1:8800/mla-tamagui)
 -- wf android test e2e/console-run.lua --env base=exp://u.expo.dev/<projectId>/group/<group>/--
 local android = device.platform == "android"
+local focus_editor_with = dofile("e2e/support/focus-editor.lua")
 local base = env.base or (not android and "http://127.0.0.1:8800/mla-tamagui" or nil)
 assert_true(base, "pass --env base=<update link>; wf test run does")
 device:add_network_stub("POST", "*/api/leetcode/run", { body_file = "e2e/stubs/leetcode-run-two-sum.json", headers = { ["content-type"] = "application/json" } })
@@ -81,6 +82,12 @@ local function open(path, id, secs)
   device:assert_visible({id=id}, {timeout=5000, label='route ready'})
 end
 
+local function tap_outside_editor()
+  local row = bounds('ProblemEditorDiffRow')
+  if row then device:tap_on({point=('%d,%d'):format((row.left + row.right) // 2, (row.top + row.bottom) // 2)}) end
+end
+local function focus_editor(dev, selector) return focus_editor_with(dev, selector, {blur=tap_outside_editor}) end
+
 local function lower_keyboard()
   if android then
     if device:get_device_state('keyboard').visible then
@@ -91,7 +98,13 @@ local function lower_keyboard()
   end
   if device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=3000, optional=true} then
     local row, rail = bounds('ProblemEditorDiffRow'), bounds('EditorHelperRails')
-    device:tap_on({point=('%d,%d'):format((row.left + row.right) // 2, (row.top + math.min(row.bottom, rail.top - 4)) // 2)})
+    local point = ('%d,%d'):format((row.left + row.right) // 2, (row.top + math.min(row.bottom, rail.top - 4)) // 2)
+    -- A blur tap that lands while the editor is still settling is lost, as the focus tap is (focus-editor.lua).
+    for _ = 1, 2 do
+      device:tap_on({point=point})
+      if device:extended_wait_until{not_visible={id='EditorHelperRails'}, timeout=3000, optional=true} then return end
+    end
+    device:tap_on({point=point})
     device:assert_not_visible({id='EditorHelperRails'})
   end
 end
@@ -110,7 +123,7 @@ local function open_editor(code)
 end
 
 local function choose_device()
-  open("/blind75", 'LeetcodeListRunnerRow')
+  open("/leetcode/settings", 'LeetcodeListRunnerRow')
   if android then
     device:tap_on({id='LeetcodeListRunnerDevice'})
     return
@@ -126,7 +139,10 @@ end
 
 local function open_sheet()
   local b = bounds('ConsoleBarOpen')
-  device:tap_on({point=('%d,%d'):format(b.right - 6, (b.top + b.bottom) // 2)})
+  for _ = 1, 3 do -- a tap before the dock's handler is attached is lost (hosted runner)
+    device:tap_on({point=('%d,%d'):format(b.right - 6, (b.top + b.bottom) // 2)})
+    if device:extended_wait_until{visible={id='ConsoleSheet'}, timeout=5000, optional=true} then break end
+  end
   device:extended_wait_until{visible={id='ConsoleSheet'}, timeout=15000, label='the sheet'}
   device:extended_wait_until{condition=function()
     local b, s = bounds('ConsoleSheet'), screen()
@@ -223,8 +239,7 @@ local ok, failure = pcall(function()
 
   run_flow("the rail's Run above the keyboard lowers it and runs", function()
     -- the first line: the open result sheet covers the middle of the editor
-    device:tap_on({css='.cm-line'})
-    device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=15000, label='the rail'}
+    focus_editor(device, {css='.cm-line'})
     device:extended_wait_until{not_visible={id='ConsoleSheet'}, timeout=15000, label='the sheet closed for the editor'}
     local run, rail = bounds('ConsoleBarRun'), bounds('EditorHelperRails')
     assert_true(run and rail and run.top >= rail.top and run.bottom <= rail.bottom, "ConsoleBarRun is not inside the rail")
@@ -258,8 +273,7 @@ local ok, failure = pcall(function()
   end)
 
   run_flow("a run that never ends ends in Time Limit Exceeded", function()
-    device:tap_on({css='.cm-line'})
-    device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=15000, label='the rail'}
+    focus_editor(device, {css='.cm-line'})
     device:press_key('Ctrl+End')
     device:input_text('\nHANG = True')
     local starts = count_logged('editor_v2.console.run_start')

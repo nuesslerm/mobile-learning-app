@@ -20,50 +20,19 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
+COPY clis/serve-lifecycle ./clis/serve-lifecycle
 
 COPY clis/t3-serve ./clis/t3-serve
-# The wire contracts are copied one crate at a time: `wf` hashes the image from the crates its Dockerfile names, and a whole-directory COPY
-# would be dropped from the hash because that directory holds a workspace manifest. Their tests are not in the context (.dockerignore).
-COPY libraries/agent-api/agent-api-accounts ./libraries/agent-api/agent-api-accounts
-COPY libraries/agent-api/agent-api-agent ./libraries/agent-api/agent-api-agent
-COPY libraries/agent-api/agent-api-browser ./libraries/agent-api/agent-api-browser
-COPY libraries/agent-api/agent-api-client ./libraries/agent-api/agent-api-client
-COPY libraries/agent-api/agent-api-proto ./libraries/agent-api/agent-api-proto
-COPY libraries/agent-api/agent-api-service ./libraries/agent-api/agent-api-service
-COPY libraries/agent-api/agent-api-state ./libraries/agent-api/agent-api-state
-COPY libraries/agent-api/agent-api-terminal ./libraries/agent-api/agent-api-terminal
-COPY libraries/agent-api/agent-api-git ./libraries/agent-api/agent-api-git
-COPY libraries/agent-api/agent-api-hosted ./libraries/agent-api/agent-api-hosted
-COPY libraries/agent-api/agent-api-schedules ./libraries/agent-api/agent-api-schedules
-COPY libraries/agent-api/agent-api-attachments ./libraries/agent-api/agent-api-attachments
-COPY libraries/agent-api/agent-api-catalog ./libraries/agent-api/agent-api-catalog
-COPY libraries/agent-api/agent-api-preview ./libraries/agent-api/agent-api-preview
-COPY libraries/agent-api/agent-api-workspace ./libraries/agent-api/agent-api-workspace
-COPY libraries/agent-api/exec-browser ./libraries/agent-api/exec-browser
-COPY libraries/agent-api/exec-fs ./libraries/agent-api/exec-fs
-COPY libraries/agent-api/exec-git ./libraries/agent-api/exec-git
-COPY libraries/agent-api/exec-hosted ./libraries/agent-api/exec-hosted
-COPY libraries/agent-api/exec-preview ./libraries/agent-api/exec-preview
-COPY libraries/agent-api/exec-proc ./libraries/agent-api/exec-proc
-COPY libraries/agent-api/exec-proto ./libraries/agent-api/exec-proto
-# The test kit is a dev-dependency cargo resolves but the build never compiles: its manifest and an empty library are all it needs here.
-COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
-RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
+# The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
 WORKDIR /src/clis
-RUN sed -i 's|^members = .*|members = ["wf-kit", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http"]|' Cargo.toml
+RUN sed -i 's|^members = .*|members = ["wf-kit", "serve-lifecycle", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin t3-serve
-# The contract crates as the dependency layer sees them: each manifest and an empty library. Cargo needs their paths to exist, but the recipe
-# does not hold them, so an edit to their sources must not reach the layer below.
-RUN set -eu; for crate in /src/libraries/agent-api/*/; do \
-      name="$(basename "$crate")"; mkdir -p "/skel/$name/src"; cp "$crate/Cargo.toml" "/skel/$name/Cargo.toml"; : > "/skel/$name/src/lib.rs"; \
-    done
 
 FROM chef AS builder
 WORKDIR /src/clis
 COPY --from=planner /recipe.json /recipe.json
-COPY --from=planner /skel /src/libraries/agent-api
 # No --locked: the recipe's lockfile is cut to this binary's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
@@ -82,7 +51,7 @@ RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
     --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
     --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
-    find /src/clis /src/libraries -not -path '/src/clis/target*' -name '*.rs' -exec touch {} + \
+    find /src/clis -not -path '/src/clis/target*' -name '*.rs' -exec touch {} + \
     && cargo-sccache build --release --locked -p t3-serve --bin t3-serve \
     && cp target/release/t3-serve /t3-serve
 

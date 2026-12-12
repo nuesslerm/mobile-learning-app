@@ -43,7 +43,7 @@ local function capture(skin, sections)
   for _, scheme in ipairs({"light", "dark"}) do
     for _, section in ipairs(sections) do
       run_flow(("When the %s section opens in %s, then the %s skin draws it as its golden"):format(section, scheme, skin), function()
-        device:open_link(("%s/gallery?section=%s&scheme=%s&skin=%s"):format(base, section, scheme, skin))
+        device:open_link(("%s/ds-golden-tests?section=%s&scheme=%s&skin=%s"):format(base, section, scheme, skin))
         device:assert_visible({id='SkinGallery-' .. section}, {timeout=60000})
         settled()
         -- recorded on macOS, replayed on the Linux runners: a screen of large text differs by a little over the default 5 % there
@@ -57,7 +57,7 @@ end
 local function capture_explorer(skin)
   for _, scheme in ipairs({"light", "dark"}) do
     run_flow(("When the session's file explorer opens in %s, then the %s skin draws it as its golden"):format(scheme, skin), function()
-      device:open_link(("%s/gallery?section=chat&scheme=%s"):format(base, scheme))
+      device:open_link(("%s/ds-golden-tests?section=chat&scheme=%s"):format(base, scheme))
       device:assert_visible({id='SkinGallery-chat'}, {timeout=60000})
       device:tap_on({css='[aria-label="More actions"]'})
       device:tap_on({css='[aria-label="File explorer"]'})

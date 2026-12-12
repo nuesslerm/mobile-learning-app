@@ -88,14 +88,12 @@ async fn trigger(app: &Router) -> Answer {
 /// A trigger once the previous attempt has let go: its last notice is sent a moment before it clears its running flag, and
 /// a trigger in that gap is answered 200 "alreadyRunning".
 async fn trigger_when_idle(app: &Router) -> StatusCode {
-    for _ in 0..100 {
-        let answer = trigger(app).await;
-        if answer.status != StatusCode::OK {
-            return answer.status;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    StatusCode::OK
+    waits::wait_until_async("the previous attempt to let go", Duration::from_secs(10), async || {
+        let status = trigger(app).await.status;
+        (status != StatusCode::OK).then_some(status)
+    })
+    .await
+    .unwrap_or(StatusCode::OK)
 }
 
 fn session_cookies() -> Vec<Cookie> {
@@ -148,14 +146,12 @@ async fn given_callers_with_and_without_the_secret_when_they_trigger_then_only_p
     let registering = eventually(|| events.all() == ["backend.register"]).await;
     let while_running = trigger(&app).await;
     backend.gate.add_permits(1);
-    let mut after = trigger(&app).await;
-    for _ in 0..100 {
-        if after.status == StatusCode::ACCEPTED {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-        after = trigger(&app).await;
-    }
+    let after = waits::wait_until_async("a trigger to be accepted", Duration::from_secs(10), async || {
+        let answer = trigger(&app).await;
+        (answer.status == StatusCode::ACCEPTED).then_some(answer)
+    })
+    .await
+    .unwrap_or_else(|_| panic!("no trigger was accepted"));
     backend.gate.add_permits(1);
     let mut limited = Vec::new();
     for _ in 0..30 {
@@ -338,12 +334,12 @@ async fn given_the_real_adapters_when_attempts_run_remote_and_then_local_then_th
     backend.reply(|_| (409, json!({ "expiresAt": 4242 }).to_string()));
     local_answers.push(trigger_when_idle(&local).await);
     let already_active_registered = eventually(|| backend.seen().len() == remote_backend.len() + 1).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    waits::pace_async("a refused registration to stay quiet", Duration::from_millis(200)).await;
     let after_already_active = (daemon.seen().len(), notifier.seen().len());
     backend.reply(|_| (500, json!({ "expiresAt": 0 }).to_string()));
     local_answers.push(trigger_when_idle(&local).await);
     let refused_registered = eventually(|| backend.seen().len() == remote_backend.len() + 2).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    waits::pace_async("a refused registration to stay quiet", Duration::from_millis(200)).await;
     let after_refused_registration = (daemon.seen().len(), notifier.seen().len());
     script.lock().unwrap().evals = 0;
     backend.reply(registered_then((500, json!("boom"))));

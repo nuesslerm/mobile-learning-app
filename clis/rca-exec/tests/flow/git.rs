@@ -806,7 +806,7 @@ fn git_watch_sends_the_status_at_the_start_and_on_each_change_until_cancelled() 
     };
     // When it has sent its first status, a file changes, and nothing else does
     wait_for("the first event", || !events.lock().unwrap().is_empty());
-    std::thread::sleep(Duration::from_millis(350));
+    waits::pace("three watch intervals pass with the status unchanged", Duration::from_millis(350));
     assert_eq!(events.lock().unwrap().len(), 1, "an unchanged status is not sent again");
     put(r.path(), "a.txt", "two\n");
     wait_for("the change", || events.lock().unwrap().len() == 2);

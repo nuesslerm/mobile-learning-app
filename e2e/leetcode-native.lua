@@ -39,6 +39,11 @@ local function output(expected)
   local control = device:get_element({id="ConsoleFooterRun"}) and "ConsoleFooterRun" or "ConsoleBarRun"
   tap(control)
   device:extended_wait_until{condition=function()
+    -- the CI emulator's WebView start can block Expo Go's UI thread past 5 s: Android's "isn't responding" dialog covers the screen (8 Dec, javascript case); Wait is what a user taps
+    if device:get_element({id="android:id/aerr_wait"}) then
+      log("Expo Go ANR dialog shown while the runner started: tapping Wait")
+      device:tap_on({id="android:id/aerr_wait"})
+    end
     return device:get_element({text="(Output|Compile Error|Runtime Error)"}) ~= nil
   end, timeout=60000}
   device:assert_visible({id="ConsoleResultOutput(-Toggle)?", text=expected})
@@ -119,7 +124,7 @@ cases.resume = function()
   visible("AlgorithmsResume")
 end
 local function enable_list_setting(id)
-  open("/blind75", "LeetcodeListMenuButton(Compact)?")
+  open("/leetcode/settings", "LeetcodeListSettingsScreen")
   local screen = device:get_device_state("screen")
   local x, y = math.floor(screen.width*.5), math.floor(screen.height*.52)
   local step = math.floor(screen.height*.18)

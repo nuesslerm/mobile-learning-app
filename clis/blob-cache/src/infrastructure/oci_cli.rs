@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// `${name_prefix}-build-cache` of `infra/oracle-cloud/build-cache.tf`.
 pub const BUCKET: &str = "mobile-learning-build-cache";
@@ -60,16 +60,14 @@ impl OciCli {
         };
         let out = drain(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
         let err = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if Instant::now() >= deadline => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(StoreError::Unreachable(format!("oci {verb}: {STOPPED}")));
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(10)),
-                Err(error) => return Err(StoreError::Unreachable(format!("oci {verb}: {error}"))),
+        let exited = waits::wait_until("the oci command to exit", deadline.saturating_duration_since(Instant::now()), || child.try_wait().transpose());
+        let status = match exited {
+            Ok(Ok(status)) => status,
+            Ok(Err(error)) => return Err(StoreError::Unreachable(format!("oci {verb}: {error}"))),
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(StoreError::Unreachable(format!("oci {verb}: {STOPPED}")));
             }
         };
         let (stdout, stderr) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
@@ -305,7 +303,7 @@ fn utc_text(ms: i64) -> String {
 }
 
 /// `2026-08-27T10:37:58.582000+00:00`, as the oci CLI prints a creation time; a `Z` or any other offset is read too.
-fn parse_utc_ms(text: &str) -> Option<i64> {
+pub(crate) fn parse_utc_ms(text: &str) -> Option<i64> {
     let (date, rest) = text.split_once('T')?;
     let mut date = date.split('-').map(|part| part.parse::<i64>().ok());
     let (year, month, day) = (date.next()??, date.next()??, date.next()??);

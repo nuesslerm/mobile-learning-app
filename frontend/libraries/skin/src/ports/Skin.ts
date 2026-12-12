@@ -13,6 +13,7 @@ import type {
   ChipProps,
   IconButtonProps,
   NoticeProps,
+  RangePillsProps,
   SegmentedControlProps,
   SeparatorProps,
   SpinnerProps,
@@ -52,7 +53,7 @@ import type {
   CollapsingHeaderProps,
   GlassFillProps,
 } from './Chrome';
-import type { BarChartProps, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
+import type { BarChartProps, LaneChartProps, LineChartProps, PieChartProps, SparklineProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
 
 export interface OnboardingChoiceProps {
@@ -118,7 +119,8 @@ export type HomeIconKind =
   | 'troubleshooting'
   | 'about'
   | 'privacyPolicy'
-  | 'support';
+  | 'support'
+  | 'menu';
 
 export interface HomeTabDescriptor {
   id: HomeTabId;
@@ -152,6 +154,8 @@ export interface HomeTabHeaderAction {
 
 export interface HomeTabHeaderProps {
   title: string;
+  /** Set on a root screen under the drawer: draws the drawer button in the top left. */
+  onMenu?: () => void;
   /** The header's icon actions; the original allows at most two. */
   actions?: readonly HomeTabHeaderAction[];
 }
@@ -360,6 +364,7 @@ export interface Skin {
   SegmentedControl: ComponentType<SegmentedControlProps>;
   ToggleGroup: ComponentType<ToggleGroupProps>;
   Tabs: ComponentType<TabsProps>;
+  RangePills: ComponentType<RangePillsProps>;
   Separator: ComponentType<SeparatorProps>;
   Textarea: ComponentType<TextareaProps>;
   Card: ComponentType<CardProps>;
@@ -402,6 +407,8 @@ export interface Skin {
   SearchPill: ComponentType<SearchPillProps>;
   BarChart: ComponentType<BarChartProps>;
   LineChart: ComponentType<LineChartProps>;
+  Sparkline: ComponentType<SparklineProps>;
+  LaneChart: ComponentType<LaneChartProps>;
   PieChart: ComponentType<PieChartProps>;
   StackedBarChart: ComponentType<StackedBarChartProps>;
   TimeSeriesChart: ComponentType<TimeSeriesChartProps>;

@@ -191,5 +191,5 @@ describe('PlanTab flow', () => {
     });
     expect(editor.text()).toBe(typed);
     expect(screen.getByTestId('ProblemPlanStep-0-Status').textContent).toBe('pending');
-  }, 60_000);
+  });
 });

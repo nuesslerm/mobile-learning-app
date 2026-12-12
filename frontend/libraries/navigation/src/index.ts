@@ -6,4 +6,4 @@ export { createNativeHeaderStore, DEFAULT_NATIVE_HEADERS, NATIVE_HEADERS_STORAGE
 export { nativeHeaderActive, type HeaderEnv } from './core/headerEnv';
 export { MenuTouchCaptureContext } from './adapters/menuTouchCapture';
 export { useNativeHeaderStore } from './adapters/nativeHeaderStore';
-export { useHeaderEnv, useNativeHeaderPath } from './adapters/useHeaderEnv';
+export { InNativeStack, useHeaderEnv, useNativeHeaderPath } from './adapters/useHeaderEnv';

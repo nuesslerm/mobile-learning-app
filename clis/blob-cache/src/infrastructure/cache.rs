@@ -308,7 +308,7 @@ impl<S: BlobStore> Cache<S> {
                 }
                 Err(StoreError::Unreachable(_)) if tries < 2 => {
                     tries += 1;
-                    std::thread::sleep(std::time::Duration::from_millis(200 * tries));
+                    waits::pace("the generation pointer retry", std::time::Duration::from_millis(200 * tries));
                 }
                 Err(error) => {
                     self.failed(&error);

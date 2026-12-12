@@ -16,7 +16,7 @@ The scheduled task itself is "Nightly audit clock (daily)" (cron `CRON_TZ=Europe
 
 - `findings[]`: `{kind, run, subject, hard, wasteSeconds, message, next}`. `hard` marks a correctness fault (the cache did not serve a result it held, refused a write, lost an entry, served a poisoned pass); the rest are cost over a threshold. `next` is the step to take.
 - What it judges: CPU-seconds per run against the ledger and `cpuSecondsThreshold`, the cache layers' health (`wf ci cache-health`'s findings), a pnpm store packed by any job other than `flow-tests`, the replay ratio of every Nx stage over the window, hash drift, slower-than-history tasks, runner waits, idle gaps, I/O stalls and, for a forced cold run, jobs slower than the recent cold runs. After it the job reruns the two package stages through the cache and with `--fresh`: a kind that passes cached and fails fresh is a `cache-poisoned` finding, and the cache moves to a new generation (`wf cache purge nx`).
-- Each judged run is recorded in the ledger (`HEALTH_RPT.CI_TASKS` and `CI_JOBS`) for the next night.
+- Each judged run is recorded in the ledger for the next night: `CI_TASK` and `CI_JOB` of the sealed CI database when `CI_DB_KEY` is readable (`wf ci db query` reads them), else `HEALTH_RPT.CI_TASKS` and `CI_JOBS` through ORDS.
 - Where the verdict lands: the artifact `ci-audit` (file `ci-audit.json`) and the job summary of the "CI audit" workflow run. A run with `ok: null` could not list the runs (read `reason`).
 - The thresholds are in `.github/ci-audit.json` (`WF_CI_AUDIT_FILE` names another file).
 
@@ -34,7 +34,7 @@ The scheduled task itself is "Nightly audit clock (daily)" (cron `CRON_TZ=Europe
 1. **Check the earlier fixes first.** For each fix the log lists as applied in the last 7 days, compare the number it promised (minutes per run, CPU-seconds per run, replay ratio of a stage) with the measured numbers of the runs since. A fix that did not help, or made a number worse, is reverted the same night (a revert commit through the normal gate) and logged as such.
 2. **Read the verdict.** Correctness (`hard`) findings first, then cost findings by `wasteSeconds` and by how many runs repeat them. One run's outlier is a note, not a finding to fix.
 3. **Pick at most two fixes**, the largest avoidable cost first, only from what is safe (below). Each fix states the number it should move.
-4. **Land them** through the normal gate: work on `dev` (never a session branch, never delete a branch), run the lefthook suite (never bypass), `git fetch origin dev && git rebase origin/dev`, push; confirm the remote head equals the pushed commit. Deploy is automatic. A later night checks the result (step 1).
+4. **Land them** through the normal gate: work on `dev` (never a session branch, never delete a branch), run the lefthook suite (never bypass), `git fetch origin dev && git merge origin/dev`, push; confirm the remote head equals the pushed commit. Deploy is automatic. A later night checks the result (step 1).
 5. **Record what you cannot fix** in issue #80, section "H. Owner" (#79 is closed), as one new checkbox per problem:
 
    `- [ ] YYYY-MM-DD [audit] what is wrong — evidence (run id, sha or file) — why it was not fixed`

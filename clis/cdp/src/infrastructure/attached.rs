@@ -6,6 +6,12 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 use std::time::Duration;
 
+/// Two rendered frames: a layout the page was just asked for has been applied.
+const TWO_FRAMES: &str = "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))";
+/// Resolves once the swipe's scroller has not moved for three rendered frames, or 2.5 s of frames have passed (a fling coasts,
+/// a wheel scroll animates).
+const SCROLL_STILL: &str = "new Promise(done => { const s = window.__wfSwipeScroller, began = performance.now(); let last = [s.scrollLeft, s.scrollTop], still = 0; const frame = () => { const now = [s.scrollLeft, s.scrollTop]; still = now[0] === last[0] && now[1] === last[1] ? still + 1 : 0; last = now; if (still >= 3 || performance.now() - began > 2500) done(true); else requestAnimationFrame(frame); }; requestAnimationFrame(frame); })";
+
 const SNAPSHOT_JS: &str = include_str!("snapshot.js");
 const MEASURE_LAUNCH_JS: &str = include_str!("measure_launch.js");
 const INDICATORS_JS: &str = include_str!("js/indicators.js");
@@ -210,7 +216,7 @@ fn answer_fetch(routes: &Routes, event: Value, fire: crate::Fire) {
     }
     if let Some(stub) = routes.stubs.lock().ok().and_then(|s| matching_stub(&s, method, url)) {
         if stub.delay_ms > 0 {
-            std::thread::sleep(std::time::Duration::from_millis(stub.delay_ms));
+            waits::pace("a stubbed route's configured delay", std::time::Duration::from_millis(stub.delay_ms));
         }
         let mut headers: Vec<Value> = stub.headers.iter().map(|(k, v)| json!({ "name": k, "value": v })).collect();
         // a cross-origin page reads a stubbed answer as it would read a server that allows it
@@ -352,16 +358,8 @@ impl Attached {
     }
 
     fn wait_for_new_document(&mut self, what: &str) -> Result<(), String> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
-            if self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)) {
-                return Ok(());
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(format!("page.{what}: the page did not finish loading within 30 s"));
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        waits::wait_until("the new document loaded", Duration::from_secs(30), || self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)).then_some(()))
+            .map_err(|_| format!("page.{what}: the page did not finish loading within 30 s"))
     }
 
     /// One raw pointer event (`Input.dispatchMouseEvent` params), for callers that track the pointer themselves.
@@ -404,18 +402,13 @@ impl Attached {
         if reply["loaderId"].as_str().is_none_or(str::is_empty) {
             return Ok(());
         }
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
-            if self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)) {
-                return Ok(());
-            }
-            if std::time::Instant::now() >= deadline {
-                // what the page was doing when the wait ended: still the old document (the navigation never committed) or a new one that never loaded
-                let state = self.eval_page("JSON.stringify({ href: location.href, readyState: document.readyState, leaving: !!window.__wfLeaving })").ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| "the page did not answer".to_string());
-                return Err(format!("page.goto: {url} did not finish loading within 30 s (page state: {state})"));
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        let loaded = waits::wait_until("the new document loaded", Duration::from_secs(30), || self.eval_page("!window.__wfLeaving && document.readyState === 'complete'").is_ok_and(|v| v == json!(true)).then_some(()));
+        if loaded.is_err() {
+            // what the page was doing when the wait ended: still the old document (the navigation never committed) or a new one that never loaded
+            let state = self.eval_page("JSON.stringify({ href: location.href, readyState: document.readyState, leaving: !!window.__wfLeaving })").ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| "the page did not answer".to_string());
+            return Err(format!("page.goto: {url} did not finish loading within 30 s (page state: {state})"));
         }
+        Ok(())
     }
 
     /// Makes `eval` run in `frame` (or back in the main frame with `None`).
@@ -463,18 +456,25 @@ impl Attached {
             params["clip"] = json!({ "x": 0, "y": 0, "width": size["width"], "height": size["height"], "scale": 1 });
         }
         // a capture that comes back tiled (the gap in tiled.rs) is taken again, a little later, up to five times
-        let mut png = Vec::new();
-        for attempt in 0..5 {
-            if attempt > 0 {
-                std::thread::sleep(Duration::from_millis(150));
+        let mut failed = None;
+        let policy = waits::Backoff { first: Duration::from_millis(150), longest: Duration::from_millis(150), attempts: 5 };
+        let taken = waits::retry("an untiled capture", policy, || {
+            let png = self.page_call("Page.captureScreenshot", params.clone()).and_then(|reply| {
+                crate::BASE64.decode(reply["data"].as_str().ok_or("Page.captureScreenshot returned no data")?).map_err(|e| e.to_string())
+            });
+            match png {
+                Err(e) => {
+                    failed = Some(e);
+                    Ok(Vec::new())
+                }
+                Ok(png) if crate::infrastructure::tiled::png_is_tiled(&png) => Err(png),
+                Ok(png) => Ok(png),
             }
-            let reply = self.page_call("Page.captureScreenshot", params.clone())?;
-            png = crate::BASE64.decode(reply["data"].as_str().ok_or("Page.captureScreenshot returned no data")?).map_err(|e| e.to_string())?;
-            if !crate::infrastructure::tiled::png_is_tiled(&png) {
-                break;
-            }
+        });
+        if let Some(e) = failed {
+            return Err(e);
         }
-        Ok(png)
+        Ok(taken.unwrap_or_else(|tiled| tiled.last))
     }
 
     /// The viewport as a JPEG: what a remote viewer polls, far smaller than a PNG of the same pixels.
@@ -534,7 +534,7 @@ impl Attached {
         self.page_call("Emulation.clearDeviceMetricsOverride", json!({}))?;
         let mut pre = self.viewport()?;
         for _ in 0..8 {
-            std::thread::sleep(Duration::from_millis(40));
+            self.eval(TWO_FRAMES)?;
             let next = self.viewport()?;
             if next == pre {
                 break;
@@ -1013,11 +1013,10 @@ impl Attached {
         if self.armed_files.is_none() {
             return;
         }
-        let deadline = std::time::Instant::now() + Duration::from_millis(ms);
-        while std::time::Instant::now() < deadline && self.armed_files.is_some() {
+        let _ = waits::wait_until("the file chooser was answered", Duration::from_millis(ms), || {
             self.track_contexts();
-            std::thread::sleep(Duration::from_millis(10));
-        }
+            self.armed_files.is_none().then_some(())
+        });
     }
 
     /// Arms `paths` for the next file chooser, answers one that is already open, or clears the arming. Returns what is
@@ -1073,15 +1072,17 @@ impl Attached {
     /// The frame named `name`, waiting up to `timeout` for it to appear (the harness names its app frame
     /// `device-frame-app`).
     pub fn find_frame_named(&mut self, name: &str, timeout: Duration) -> Result<Option<Frame>, String> {
-        let deadline = std::time::Instant::now() + timeout;
-        loop {
-            if let Some(f) = self.frames()?.into_iter().find(|f| f.name == name) {
-                return Ok(Some(f));
+        let mut failed = None;
+        let found = waits::wait_until(&format!("the frame {name}"), timeout, || match self.frames() {
+            Ok(frames) => frames.into_iter().find(|f| f.name == name).map(Some),
+            Err(e) => {
+                failed = Some(e);
+                Some(None)
             }
-            if std::time::Instant::now() >= deadline {
-                return Ok(None);
-            }
-            std::thread::sleep(Duration::from_millis(50));
+        });
+        match failed {
+            Some(e) => Err(e),
+            None => Ok(found.ok().flatten()),
         }
     }
 
@@ -1339,13 +1340,19 @@ impl Attached {
     pub fn drag(&mut self, reference: &str, dx: f64, dy: f64, steps: u32, step_delay_ms: u64) -> Result<(), String> {
         let ([x, y, w, h], _) = self.bounding_box("drag", reference)?;
         let (sx, sy) = (x + w / 2.0, y + h / 2.0);
+        self.drag_points((sx, sy), (sx + dx, sy + dy), steps, step_delay_ms)
+    }
+
+    pub fn drag_points(&mut self, from: (f64, f64), to: (f64, f64), steps: u32, step_delay_ms: u64) -> Result<(), String> {
+        let (sx, sy) = from;
+        let (dx, dy) = (to.0 - sx, to.1 - sy);
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mouseMoved", "x": sx, "y": sy }))?;
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mousePressed", "x": sx, "y": sy, "button": "left", "buttons": 1, "clickCount": 1 }))?;
         for i in 1..=steps {
             let (mx, my) = (sx + dx * f64::from(i) / f64::from(steps), sy + dy * f64::from(i) / f64::from(steps));
             self.page_call("Input.dispatchMouseEvent", json!({ "type": "mouseMoved", "x": mx, "y": my, "button": "left", "buttons": 1 }))?;
             if step_delay_ms > 0 {
-                std::thread::sleep(Duration::from_millis(step_delay_ms));
+                waits::pace("the spacing of a drag's steps", Duration::from_millis(step_delay_ms));
             }
         }
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mouseReleased", "x": sx + dx, "y": sy + dy, "button": "left", "clickCount": 1 }))?;
@@ -1382,7 +1389,7 @@ impl Attached {
         }
         let pause = |ms: f64| {
             if ms > 0.0 {
-                std::thread::sleep(Duration::from_secs_f64(ms / 1000.0));
+                waits::pace("a stroke's planned pause", Duration::from_secs_f64(ms / 1000.0));
             }
         };
         let mut drawn = Drawn { ms: 0, moves: samples.len() - 1, sent: 0, max_move_ms: 0 };
@@ -1485,7 +1492,7 @@ impl Attached {
             let hold = (70.0 + 70.0 * random_unit()).round() as u64;
             let point = json!([{ "x": x, "y": y, "radiusX": 7, "radiusY": 7, "force": 0.6, "id": 1 }]);
             self.page_call("Input.dispatchTouchEvent", json!({ "type": "touchStart", "touchPoints": point }))?;
-            std::thread::sleep(Duration::from_millis(hold));
+            waits::pace("a touch is held", Duration::from_millis(hold));
             self.page_call("Input.dispatchTouchEvent", json!({ "type": "touchEnd", "touchPoints": [] }))?;
             hold
         } else {
@@ -1567,14 +1574,14 @@ impl Attached {
                 due = start + frame as f64 * FRAME_MS;
                 let wait = due - epoch_ms();
                 if wait > 0.0 {
-                    std::thread::sleep(Duration::from_secs_f64(wait / 1000.0));
+                    waits::pace("a gesture frame is due", Duration::from_secs_f64(wait / 1000.0));
                 }
                 finger(self, "touchMove", Some((fx + dx * progress, fy + dy * progress)), due)?;
             }
             let lift = due + if rest_ms > 0.0 { rest_ms } else { FRAME_MS / 2.0 };
             let wait = lift - epoch_ms();
             if wait > 0.0 {
-                std::thread::sleep(Duration::from_secs_f64(wait / 1000.0));
+                waits::pace("the finger rests before it lifts", Duration::from_secs_f64(wait / 1000.0));
             }
             finger(self, "touchEnd", None, lift)?;
         } else {
@@ -1583,14 +1590,8 @@ impl Attached {
         }
         let ms = began.elapsed().as_millis() as u64;
         // A fling coasts and a wheel scroll animates: wait for the content to stop.
-        let mut after = position(self)?;
-        let (mut still, deadline) = (0, std::time::Instant::now() + Duration::from_millis(2500));
-        while still < 3 && std::time::Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(50));
-            let now = position(self)?;
-            still = if now == after { still + 1 } else { 0 };
-            after = now;
-        }
+        self.eval(SCROLL_STILL)?;
+        let after = position(self)?;
         self.eval("delete window.__wfSwipeScroller")?;
         self.mark("drag", json!({ "startX": fx, "startY": fy, "endX": fx + dx, "endY": fy + dy }));
         Ok(Swiped { from: (fx.round() as i64, fy.round() as i64), to: ((fx + dx).round() as i64, (fy + dy).round() as i64), ms, scrolled: (after.0 - before.0, after.1 - before.1) })
@@ -1681,10 +1682,6 @@ impl Attached {
 
     /// Whether the focused control requests a software keyboard, including editors in child frames.
     pub fn software_keyboard_focus(&mut self) -> Result<bool, String> {
-        self.software_keyboard_focus_in(&self.session, None)
-    }
-
-    fn software_keyboard_focus_in(&self, session: &str, context: Option<i64>) -> Result<bool, String> {
         const CHECK: &str = r#"(() => {
             let el = document.activeElement;
             while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
@@ -1694,7 +1691,32 @@ impl Attached {
             return !el.disabled && !el.readOnly && (el.tagName === 'TEXTAREA' ||
                 (el.tagName === 'INPUT' && ['text','email','number','password','search','tel','url'].includes(el.type)));
         })()"#;
-        let mut params = json!({ "expression": CHECK });
+        self.focus_in(&self.session, None, CHECK)
+    }
+
+    /// Whether the element the page's focus ends on, followed through frames, is an input, textarea, contenteditable or
+    /// textbox. A frame's own `hasFocus()` is not asked: it reads false for a focused editor frame a script put in.
+    pub fn focused_editable(&mut self) -> Result<bool, String> {
+        const CHECK: &str = r#"(() => {
+            let el = document.activeElement;
+            for (;;) {
+                while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+                if (!el) return false;
+                if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') break;
+                let doc = null;
+                try { doc = el.contentDocument; } catch {}
+                if (!doc) return el;
+                el = doc.activeElement;
+            }
+            const tag = el.tagName.toLowerCase();
+            return tag === 'input' || tag === 'textarea' || el.isContentEditable || el.getAttribute('role') === 'textbox';
+        })()"#;
+        self.focus_in(&self.session, None, CHECK)
+    }
+
+    /// Runs `check` in a document; one that returns a frame element (a cross-origin frame) is asked again inside it.
+    fn focus_in(&self, session: &str, context: Option<i64>, check: &str) -> Result<bool, String> {
+        let mut params = json!({ "expression": check });
         if let Some(context) = context {
             params["contextId"] = json!(context);
         }
@@ -1711,7 +1733,7 @@ impl Attached {
         };
         let world = self.cdp.call_on("Page.createIsolatedWorld", json!({ "frameId": frame, "worldName": "wf-keyboard-focus" }), Some(session));
         if let Some(context) = world.ok().and_then(|world| world["executionContextId"].as_i64()) {
-            return self.software_keyboard_focus_in(session, Some(context));
+            return self.focus_in(session, Some(context), check);
         }
         // Out-of-process frames have their own target and are absent from this session’s frame tree.
         let targets = self.cdp.call("Target.getTargets", json!({ "filter": [{ "type": "iframe" }] }))?;
@@ -1725,7 +1747,7 @@ impl Attached {
         let Some(child_session) = child["sessionId"].as_str() else {
             return Err("Target.attachToTarget returned no sessionId".to_string());
         };
-        let focused = self.software_keyboard_focus_in(child_session, None);
+        let focused = self.focus_in(child_session, None, check);
         let _ = self.cdp.call("Target.detachFromTarget", json!({ "sessionId": child_session }));
         focused
     }
@@ -1734,7 +1756,9 @@ impl Attached {
     pub fn press_key(&mut self, key: &str) -> Result<(), String> {
         let (key, modifiers) = match key {
             "Control+End" => ("End", 2),
+            "Control+Meta+2" => ("2", 6),
             "Shift+Enter" => ("Enter", 8),
+            "Control+a" => ("a", 2),
             "Meta+a" => ("a", 4),
             "Meta+f" => ("f", 4),
             "Meta+g" => ("g", 4),
@@ -1744,7 +1768,7 @@ impl Attached {
         };
         let (code, vk, text, command) = match (key, modifiers) {
             ("Enter", 0 | 8) => ("Enter", 13, Some("\r"), None),
-            ("a", 4) => ("KeyA", 65, None, Some("selectAll")),
+            ("a", 2 | 4) => ("KeyA", 65, None, Some("selectAll")),
             ("Backspace", 0) => ("Backspace", 8, None, Some("deleteBackward")),
             ("Tab", 0) => ("Tab", 9, None, None),
             ("f", 4) => ("KeyF", 70, None, None),
@@ -1758,6 +1782,7 @@ impl Attached {
             ("End", 0) => ("End", 35, None, Some("moveToEndOfLine")),
             ("Home", 0) => ("Home", 36, None, Some("moveToBeginningOfLine")),
             ("End", 2) => ("End", 35, None, Some("moveToEndOfDocument")),
+            ("2", 6) => ("Digit2", 50, None, None),
             _ => return Err(format!("unsupported key {key}")),
         };
         let mut down = json!({ "type": if text.is_some() { "keyDown" } else { "rawKeyDown" }, "key": key, "code": code, "modifiers": modifiers, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk });

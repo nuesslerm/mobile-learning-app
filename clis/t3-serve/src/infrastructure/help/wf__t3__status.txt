@@ -1,0 +1,6 @@
+Usage: wf t3 status [--pid <pid>]
+
+Report local t3-serve processes owned by the current account. The JSON
+includes whether a process is active, each PID, listening addresses when lsof
+is available, and whether the known macOS launch agent is loaded.
+Exit 0 for an empty or populated report.

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RpcTransport } from '../../ports/transport';
 import { PROTOCOL_VERSION, RpcError, decode, encode } from '../protocol';
 import { createRpcServer } from '../server';
+import { waitUntil } from '@lib/waits';
 
 function pair() {
   const sent: string[] = [];
@@ -21,7 +22,7 @@ function pair() {
 }
 
 const request = (id: number, method: string, params?: unknown) => encode({ v: PROTOCOL_VERSION, kind: 'req', id, method, params });
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const answered = (sent: readonly unknown[], count = 1) => waitUntil(`${count} answer(s) sent`, { deadlineMs: 5000 }, () => (sent.length >= count ? true : undefined));
 const reply = (raw: string | undefined) => {
   const decoded = decode(raw ?? '');
   return decoded.type === 'message' ? decoded.message : undefined;
@@ -33,7 +34,7 @@ describe('rpc server', () => {
     createRpcServer(t.transport, { add: (p) => (p as number[]).reduce((a, b) => a + b, 0) });
 
     t.receive(request(7, 'add', [1, 2]));
-    await flush();
+    await answered(t.sent);
 
     expect(reply(t.sent[0])).toEqual({ v: PROTOCOL_VERSION, kind: 'res', id: 7, ok: true, result: 3 });
   });
@@ -43,7 +44,7 @@ describe('rpc server', () => {
     createRpcServer(t.transport, {});
 
     t.receive(request(1, 'toString'));
-    await flush();
+    await answered(t.sent);
 
     expect(reply(t.sent[0])).toMatchObject({ ok: false, error: { code: 'unknown-method' } });
   });
@@ -61,7 +62,7 @@ describe('rpc server', () => {
 
     t.receive(request(1, 'typed'));
     t.receive(request(2, 'plain'));
-    await flush();
+    await answered(t.sent, 2);
 
     expect(t.sent.map(reply)).toMatchObject([{ error: { code: 'timeout', message: 'slow', data: 5 } }, { error: { code: 'remote', message: 'bad' } }]);
   });
@@ -71,7 +72,7 @@ describe('rpc server', () => {
     createRpcServer(t.transport, { big: () => 1n });
 
     t.receive(request(3, 'big'));
-    await flush();
+    await answered(t.sent);
 
     expect(reply(t.sent[0])).toMatchObject({ id: 3, ok: false, error: { code: 'remote' } });
   });
@@ -82,9 +83,11 @@ describe('rpc server', () => {
 
     t.receive('hello');
     t.receive(encode({ v: PROTOCOL_VERSION, kind: 'evt', topic: 'x' }));
-    await flush();
+    // a real request after them: answers go out in order, so anything answered to the foreign messages would come first
+    t.receive(request(9, 'x'));
+    await answered(t.sent);
 
-    expect(t.sent).toEqual([]);
+    expect(t.sent.map(reply)).toMatchObject([{ id: 9, ok: true }]);
   });
 
   it('given a server, when it emits and closes, then an event is sent and listening stops', () => {
@@ -104,7 +107,7 @@ describe('rpc server', () => {
     createRpcServer(broken, { x: () => 1 }, { onError: (e) => errors.push(e) });
 
     t.receive(request(1, 'x'));
-    await flush();
+    await answered(errors);
 
     expect(errors).toHaveLength(1);
   });

@@ -11,6 +11,13 @@ pub mod testing;
 pub use infrastructure::help_table::HELP;
 
 /// What the thin binary mounts.
-pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("serve", verbs::serve), ("pair", verbs::pair), ("api", verbs::api)];
+pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
+    ("orca-serve", verbs::run),
+    ("serve", verbs::serve),
+    ("pair", verbs::pair),
+    ("api", verbs::api),
+    ("status", verbs::status),
+    ("stop", verbs::stop),
+];
 
 pub use infrastructure::{transport, wiring};

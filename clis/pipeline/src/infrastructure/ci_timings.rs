@@ -4,7 +4,7 @@
 //! spread of each stage's shards (the slowest shard less the fastest, the number the weighted split exists to shrink) and the run's wall time. They go
 //! to Better Stack as gauges (`--send`; best effort, never a failure) and are printed, so a person or an agent reads the same rows. `progress` reads
 //! a running run: which jobs are not done, which step each is in and for how long, against what the same job took in the last green run of the branch.
-use crate::infrastructure::ci_comment::{epoch_of, excerpt_of, json_of, list_jobs_of, redact, send, text, var, Env};
+use crate::infrastructure::ci_comment::{epoch_of, excerpt_of, excerpt_of_log, json_of, list_jobs_of, read_log, redact, send, text, var, Env};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -157,11 +157,17 @@ pub(crate) fn group_of(stage: &str, shard: &str) -> Option<String> {
     Some(format!("{prefix}-{}-{index}-{}{fresh}", var("GITHUB_WORKFLOW").unwrap_or_default(), keys.get(index)?))
 }
 
-/// Each finished job into the CI database's `CI_JOBS` (the job-local file the report job merges): how it ended, how long it ran, how long it waited
+/// Each finished job into the CI database's `CI_JOB` (the job-local file the report job merges): how it ended, how long it ran, how long it waited
 /// (a job cancelled while pending ran 0 s, never started, and waited until it was replaced), and the concurrency group it queued in. Best effort like the gauges.
 fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
     let sha = run["head_sha"].as_str().unwrap_or_default().to_string();
     let ts = now();
+    let mut logs: BTreeMap<String, String> = BTreeMap::new();
+    for j in jobs.iter().filter(|j| j["conclusion"].is_string() && j["conclusion"] != "skipped") {
+        if let (Some(name), Ok(log)) = (j["name"].as_str(), read_log(env, j)) {
+            logs.insert(name.to_string(), log);
+        }
+    }
     let rows: Vec<wf_bucket::ci_db::JobRow> = jobs
         .iter()
         .filter_map(|j| {
@@ -176,7 +182,14 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
                 _ => 0,
             };
             let red = matches!(conclusion.as_str(), "failure" | "timed_out");
-            let (step, excerpt) = if red { crate::infrastructure::ci_comment::excerpt_of(env, j) } else { (String::new(), String::new()) };
+            let (step, excerpt) = if red {
+                logs.get(name).map_or_else(
+                    || (crate::infrastructure::ci_comment::failed_step(j), String::new()),
+                    |log| excerpt_of_log(&env.token, j, log),
+                )
+            } else {
+                (String::new(), String::new())
+            };
             Some(wf_bucket::ci_db::JobRow {
                 run: run_id.to_string(),
                 sha: sha.clone(),
@@ -186,8 +199,8 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
                 job: name.to_string(),
                 secs,
                 queued,
-                conclusion,
-                started,
+                conclusion: Some(conclusion),
+                started: Some(started),
                 step: Some(step).filter(|s| !s.is_empty() && s != "-"),
                 excerpt: Some(excerpt).filter(|e| !e.is_empty()),
                 queued_s: created.filter(|_| started > 0).map(|c| (started - c).max(0)),
@@ -201,9 +214,13 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
     if let Err(why) = wf_bucket::ci_db::record_steps_local(&step_rows(run_id, jobs)) {
         wf_kit::wf_err!("wf: ci steps not recorded: {why}");
     }
+    let cmds = command_rows(run_id, jobs, &logs);
+    if let Err(why) = wf_bucket::ci_db::record_commands_local(&cmds) {
+        wf_kit::wf_err!("wf: ci commands not recorded: {why}");
+    }
 }
 
-/// Every step of every finished job (`CI_STEPS`), so the fixed per-runner overhead (checkout, toolchain, cache restore) is a query.
+/// Every step of every finished job (`CI_STEP`), so the fixed per-runner overhead (checkout, toolchain, cache restore) is a query.
 pub(crate) fn step_rows(run_id: &str, jobs: &[Value]) -> Vec<wf_bucket::ci_db::StepRow> {
     let mut out = Vec::new();
     for j in jobs.iter().filter(|j| j["conclusion"].is_string()) {
@@ -220,6 +237,325 @@ pub(crate) fn step_rows(run_id: &str, jobs: &[Value]) -> Vec<wf_bucket::ci_db::S
                 duration_s: started.zip(completed).map(|(a, b)| (b - a).max(0)),
                 conclusion: s["conclusion"].as_str().map(str::to_string),
             });
+        }
+    }
+    out
+}
+
+pub(crate) fn epoch_ms_of(stamp: &str) -> Option<i64> {
+    let secs = epoch_of(stamp)?;
+    let ms = stamp
+        .split_once('.')
+        .map(|(_, tail)| tail.trim_end_matches('Z').chars().take(3).collect::<String>())
+        .and_then(|digits| {
+            let mut buf = digits;
+            while buf.len() < 3 {
+                buf.push('0');
+            }
+            buf.parse::<i64>().ok()
+        })
+        .unwrap_or(0);
+    Some(secs * 1000 + ms)
+}
+
+/// Assigns `(category, subcategory)` for a command or step so every recorded execution rolls up cleanly.
+pub(crate) fn classify_command(parent_step: &str, command: &str) -> (&'static str, &'static str) {
+    let p = parent_step.to_lowercase();
+    let c = command.to_lowercase();
+    let combined = format!("{p} {c}");
+
+    if p.starts_with("post ") || p == "complete job" || c.starts_with("post ") {
+        let sub = if combined.contains("checkout") {
+            "post-checkout"
+        } else if combined.contains("cache") || combined.contains("pnpm") || combined.contains("sccache") {
+            "post-cache-save"
+        } else if combined.contains("stats") || combined.contains("upload") {
+            "stats-upload"
+        } else {
+            "complete-job"
+        };
+        return ("teardown", sub);
+    }
+    if c.contains("actions/checkout") || p.contains("checkout") || matches!(c.as_str(), "fetching the repository" | "checking out the ref" | "setting up auth" | "initializing the repository" | "getting git version info") {
+        let sub = if c.contains("fetching") {
+            "git-fetch"
+        } else if c.contains("checking out") {
+            "git-checkout"
+        } else if c.contains("auth") {
+            "git-auth"
+        } else if c.contains("submodule") {
+            "git-submodules"
+        } else {
+            "git-checkout"
+        };
+        return ("checkout", sub);
+    }
+    if combined.contains("cache") || combined.contains("sccache") || combined.contains("azure-nx-cache") || combined.contains("azure/login") {
+        let sub = if combined.contains("pnpm") {
+            "pnpm-cache"
+        } else if combined.contains("sccache") {
+            "sccache"
+        } else if combined.contains("nx") || combined.contains("azure") {
+            "nx-cache"
+        } else if combined.contains("playwright") {
+            "playwright-cache"
+        } else if combined.contains("metro") {
+            "metro-cache"
+        } else if combined.contains("references") {
+            "references-cache"
+        } else if combined.contains("cargo") {
+            "cargo-cache"
+        } else {
+            "cache-misc"
+        };
+        return ("cache", sub);
+    }
+    if p == "set up job" || c.contains("setup-job") || c.contains("hosted-setup") || c.contains("hosted-dns") || c.contains("hosted-apt") || c.contains("hosted-stats") || c.contains("tailscale") || c.contains("rustup") || c.contains("setup-node") || c.contains("setup-bun") || c.contains("pnpm/action-setup") || c.contains("install-bws") || c.contains("install-wf") || c.contains("clis-bin") || c.contains("wf ci live") || c.contains("rm -rf /usr/share/dotnet") {
+        let sub = if combined.contains("tailscale") {
+            "tailnet"
+        } else if combined.contains("rustup") {
+            "toolchain-rust"
+        } else if combined.contains("setup-node") {
+            "toolchain-node"
+        } else if combined.contains("setup-bun") {
+            "toolchain-bun"
+        } else if combined.contains("pnpm/action-setup") {
+            "toolchain-pnpm"
+        } else if combined.contains("bws") {
+            "bws"
+        } else if combined.contains("clis") || combined.contains("install-wf") || combined.contains("download-artifact") {
+            "wf-binary"
+        } else if combined.contains("dns") {
+            "dns"
+        } else if combined.contains("apt") {
+            "apt-packages"
+        } else if combined.contains("rm -rf") || combined.contains("disk") {
+            "disk-cleanup"
+        } else if combined.contains("stats") {
+            "runner-telemetry"
+        } else if combined.contains("wf ci live") {
+            "live-comment"
+        } else {
+            "runner-setup"
+        };
+        return ("setup", sub);
+    }
+    if combined.contains("pnpm install") || combined.contains("install-test-deps") || combined.contains("playwright") && combined.contains("install") || combined.contains("install-ffmpeg") {
+        let sub = if combined.contains("pnpm install") {
+            "pnpm-install"
+        } else if combined.contains("playwright") {
+            "playwright-install"
+        } else if combined.contains("install-test-deps") {
+            "install-test-deps"
+        } else {
+            "deps-misc"
+        };
+        return ("install", sub);
+    }
+    if combined.contains("eas") && (combined.contains("update") || combined.contains("promote")) || combined.contains("deploy-pages") || combined.contains("upload-pages") || combined.contains("upload-artifact") || combined.contains("download-artifact") {
+        let sub = if combined.contains("eas") {
+            "eas-update"
+        } else if combined.contains("pages") {
+            "gh-pages"
+        } else if combined.contains("artifact") {
+            "artifact-transfer"
+        } else {
+            "deploy-misc"
+        };
+        return ("deploy", sub);
+    }
+    if combined.contains("flow") || combined.contains("test") || combined.contains("typecheck") || combined.contains("lint") || combined.contains("e2e") || combined.contains("perf") || combined.contains("benchmark") || combined.contains("verify") {
+        let sub = if combined.contains("flow") {
+            "flow-tests"
+        } else if combined.contains("integration") {
+            "integration-tests"
+        } else if combined.contains("cli-e2e") || combined.contains("cli e2e") {
+            "cli-e2e-tests"
+        } else if combined.contains("browser") {
+            "browser-e2e-tests"
+        } else if combined.contains("android") {
+            "android-e2e-tests"
+        } else if combined.contains("ios") {
+            "ios-e2e-tests"
+        } else if combined.contains("react") || combined.contains("render") || combined.contains("perf") {
+            "perf-bench"
+        } else if combined.contains("typecheck") || combined.contains("lint") || combined.contains("unit") {
+            "lint-typecheck-unit"
+        } else {
+            "tests-misc"
+        };
+        return ("test", sub);
+    }
+    if combined.contains("build") || combined.contains("docker") || combined.contains("cargo") || combined.contains("export") {
+        let sub = if combined.contains("wf-build") || combined.contains("build-wf") || combined.contains("build wf") {
+            "wf-build"
+        } else if combined.contains("docker") || combined.contains("image") {
+            "docker-build"
+        } else if combined.contains("cargo") {
+            "cargo-build"
+        } else if combined.contains("expo") || combined.contains("export") {
+            "expo-export"
+        } else {
+            "ts-build"
+        };
+        return ("build", sub);
+    }
+    let sub = if combined.contains("plan") || combined.contains("shard") {
+        "ci-plan"
+    } else if combined.contains("report") || combined.contains("comment") || combined.contains("metrics") || combined.contains("dashboard") {
+        "ci-report"
+    } else {
+        "misc"
+    };
+    ("other", sub)
+}
+
+fn strip_sha(s: &str) -> String {
+    match s.split_once('@') {
+        Some((head, tail)) if tail.len() >= 12 && tail.bytes().all(|b| b.is_ascii_hexdigit()) => head.to_string(),
+        _ => s.to_string(),
+    }
+}
+
+fn clean_command_name(raw_group: &str) -> Option<String> {
+    let title = raw_group.trim();
+    if matches!(
+        title,
+        "Runner Image Provisioner"
+            | "Operating System"
+            | "Runner Image"
+            | "GITHUB_TOKEN Permissions"
+            | "Inputs"
+            | "Environment details"
+            | "Secret source: Actions"
+            | "Prepare workflow directory"
+            | "Prepare all required actions"
+            | "Getting action download info"
+            | "Complete job name"
+    ) {
+        return None;
+    }
+    if let Some(rest) = title.strip_prefix("Run ") {
+        let rest = rest.trim();
+        if rest.starts_with("./.github/actions/setup-job") || rest.starts_with("./.github/actions/hosted-setup") || rest.starts_with("./.github/actions/install-test-deps") || rest.starts_with("actions/checkout@") {
+            return None;
+        }
+        if rest.starts_with("./.github/actions/") {
+            return Some(rest.trim_start_matches("./.github/actions/").to_string());
+        }
+        if rest.contains('/') && !rest.starts_with("./") && !rest.starts_with('$') && !rest.contains(' ') {
+            return Some(strip_sha(rest));
+        }
+        // Normalize bash snippet headlines into recognizable command names
+        let line = rest.trim_start_matches('#').trim();
+        if line.contains("rustup toolchain install") {
+            return Some("rustup toolchain install".to_string());
+        }
+        if line.contains("pnpm install") {
+            return Some("pnpm install --frozen-lockfile".to_string());
+        }
+        if line.contains("wf ci live") {
+            return Some("wf ci live".to_string());
+        }
+        if line.contains("rm -rf /usr/share/dotnet") {
+            return Some("free runner disk".to_string());
+        }
+        if line.contains("pnpm store path") {
+            return Some("pnpm store path".to_string());
+        }
+        if line.contains("bws") {
+            return Some("install bws".to_string());
+        }
+        let first_cmd = line.split_whitespace().take(3).collect::<Vec<_>>().join(" ");
+        return (!first_cmd.is_empty()).then_some(first_cmd.chars().take(72).collect());
+    }
+    if matches!(title, "Fetching the repository" | "Checking out the ref" | "Setting up auth" | "Initializing the repository" | "Getting Git version info" | "Running self-installer...") {
+        return Some(title.trim_end_matches("...").to_string());
+    }
+    None
+}
+
+/// Extracts granular categorized `CI_COMMAND` rows per job using log `##[group]` millisecond timestamps when logs exist, falling back to `CI_STEP`.
+pub(crate) fn command_rows(run_id: &str, jobs: &[Value], logs: &BTreeMap<String, String>) -> Vec<wf_bucket::ci_db::CommandRow> {
+    let mut out = Vec::new();
+    for j in jobs.iter().filter(|j| j["conclusion"].is_string() && j["conclusion"] != "skipped") {
+        let Some(job) = j["name"].as_str() else { continue };
+        let log_groups: Vec<(i64, String)> = logs
+            .get(job)
+            .map(|log| {
+                log.lines()
+                    .filter_map(|raw| {
+                        let clean = raw.trim().trim_start_matches('\u{feff}');
+                        let (stamp_str, body) = clean.split_once("##[group]")?;
+                        let ts_ms = epoch_ms_of(stamp_str.trim())?;
+                        let cmd = clean_command_name(body)?;
+                        Some((ts_ms, cmd))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        for (index, s) in j["steps"].as_array().map(Vec::as_slice).unwrap_or_default().iter().enumerate() {
+            let parent_step = s["name"].as_str().unwrap_or_default();
+            if parent_step.is_empty() {
+                continue;
+            }
+            let step_no = s["number"].as_i64().unwrap_or(index as i64 + 1);
+            let started_ms = s["started_at"].as_str().and_then(epoch_ms_of);
+            let completed_ms = s["completed_at"].as_str().and_then(epoch_ms_of);
+            let step_dur_ms = started_ms.zip(completed_ms).map_or(0, |(a, b)| (b - a).max(0));
+            let outcome = s["conclusion"].as_str().map(str::to_string);
+
+            let children: Vec<(i64, &str)> = match (started_ms, completed_ms) {
+                (Some(from), Some(to)) => log_groups
+                    .iter()
+                    .filter(|(ts, _)| *ts >= from - 1000 && *ts <= to)
+                    .map(|(ts, cmd)| ((*ts).max(from), cmd.as_str()))
+                    .collect(),
+                _ => Vec::new(),
+            };
+
+            if children.is_empty() {
+                let (cat, sub) = classify_command(parent_step, parent_step);
+                out.push(wf_bucket::ci_db::CommandRow {
+                    run: run_id.to_string(),
+                    job: job.to_string(),
+                    step_no,
+                    seq: 0,
+                    parent_step: parent_step.to_string(),
+                    command: strip_sha(parent_step),
+                    category: cat.to_string(),
+                    subcategory: sub.to_string(),
+                    source: "gh-step".to_string(),
+                    started_ms,
+                    ended_ms: completed_ms,
+                    duration_ms: step_dur_ms,
+                    outcome,
+                });
+                continue;
+            }
+
+            let step_end = completed_ms.unwrap_or_else(|| children.last().map_or(0, |(t, _)| *t));
+            for (seq, win) in children.iter().enumerate() {
+                let end = children.get(seq + 1).map_or(step_end, |(next_t, _)| *next_t).max(win.0);
+                let dur = (end - win.0).max(0);
+                let (cat, sub) = classify_command(parent_step, win.1);
+                out.push(wf_bucket::ci_db::CommandRow {
+                    run: run_id.to_string(),
+                    job: job.to_string(),
+                    step_no,
+                    seq: seq as i64,
+                    parent_step: parent_step.to_string(),
+                    command: win.1.to_string(),
+                    category: cat.to_string(),
+                    subcategory: sub.to_string(),
+                    source: "gh-log-group".to_string(),
+                    started_ms: Some(win.0),
+                    ended_ms: Some(end),
+                    duration_ms: dur,
+                    outcome: outcome.clone(),
+                });
+            }
         }
     }
     out
@@ -513,5 +849,37 @@ mod tests {
     fn given_job_names_when_split_then_the_stage_and_the_shard_are_those_of_the_last_part() {
         assert_eq!((stage_name("run / flow-tests (3/6)"), shard_of("run / flow-tests (3/6)")), ("flow-tests".to_string(), "3/6".to_string()));
         assert_eq!((stage_name("run / wf-build"), shard_of("run / wf-build")), ("wf-build".to_string(), "all".to_string()));
+    }
+
+    #[test]
+    fn given_setup_job_log_groups_when_extracted_then_each_command_has_category_subcategory_and_duration() {
+        let jobs = vec![json!({
+            "name": "core-tests (1/6)",
+            "conclusion": "success",
+            "steps": [{
+                "number": 3,
+                "name": "Run ./.github/actions/setup-job",
+                "started_at": "2026-12-04T14:09:57.700Z",
+                "completed_at": "2026-12-04T14:10:15.000Z",
+                "conclusion": "success"
+            }]
+        })];
+        let mut logs = BTreeMap::new();
+        logs.insert(
+            "core-tests (1/6)".to_string(),
+            concat!(
+                "2026-12-04T14:09:57.782Z ##[group]Run ./.github/actions/setup-job\n",
+                "2026-12-04T14:09:58.532Z ##[group]Run ./.github/actions/hosted-dns\n",
+                "2026-12-04T14:10:05.873Z ##[group]Run rustup toolchain install --profile minimal\n",
+                "2026-12-04T14:10:14.439Z ##[group]Run actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093\n",
+            )
+            .to_string(),
+        );
+
+        let rows = command_rows("900", &jobs, &logs);
+        assert_eq!(rows.len(), 3);
+        assert_eq!((rows[0].command.as_str(), rows[0].category.as_str(), rows[0].subcategory.as_str(), rows[0].duration_ms), ("hosted-dns", "setup", "dns", 7341));
+        assert_eq!((rows[1].command.as_str(), rows[1].category.as_str(), rows[1].subcategory.as_str(), rows[1].duration_ms), ("rustup toolchain install", "setup", "toolchain-rust", 8566));
+        assert_eq!((rows[2].command.as_str(), rows[2].category.as_str(), rows[2].subcategory.as_str(), rows[2].duration_ms), ("actions/download-artifact", "deploy", "artifact-transfer", 561));
     }
 }

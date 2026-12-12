@@ -1,0 +1,8 @@
+id: ords-calls-are-traced
+valid:
+  - "async fn run(&self, s: &str) -> R { traced_db(\"store\", \"select\", async { 1 }).await }"
+  - "fn send(&self) -> R { rt.block_on(service_kit::trace::traced_db(\"s\", \"get\", async { 1 })) }"
+  - "fn helper(&self) -> R { 1 }"
+invalid:
+  - "async fn run(&self, s: &str) -> R { client.post(url).traced().await }"
+  - "fn send(&self) -> R { rt.block_on(async { 1 }) }"

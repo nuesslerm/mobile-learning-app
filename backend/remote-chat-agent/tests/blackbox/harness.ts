@@ -8,6 +8,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { waitUntil } from '@lib/waits';
 
 export const API_SECRET = 'bot-secret';
 /** The release build of the service: the harness's default command. */
@@ -93,13 +94,12 @@ export async function startService(
   let exited = false;
   child.on('exit', () => (exited = true));
 
-  const deadline = Date.now() + 30_000;
-  while (!(await accepts(port))) {
-    if (exited || Date.now() > deadline) {
-      throw new Error(`service did not start:\n${output}`);
-    }
-    await new Promise((r) => setTimeout(r, 25));
-  }
+  await waitUntil('the service accepts connections', { deadlineMs: 30_000 }, async () => {
+    if (exited) throw new Error(`service exited before it started:\n${output}`);
+    return (await accepts(port)) ? true : undefined;
+  }).catch((error: unknown) => {
+    throw new Error(`service did not start (${error instanceof Error ? error.message : String(error)}):\n${output}`);
+  });
 
   const base = `http://127.0.0.1:${port}`;
   return {

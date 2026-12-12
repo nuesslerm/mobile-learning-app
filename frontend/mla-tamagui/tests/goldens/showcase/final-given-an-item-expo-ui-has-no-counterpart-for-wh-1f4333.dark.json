@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -28,14 +30,22 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
       "ShowcaseNavigation",
       "ShowcaseNavigationBack",
       "ShowcaseNavigationTitle",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
       "ShowcaseItemButton",
       "ShowcaseItemTitle",
       "ShowcaseBadge",
-      "ShowcaseBadge-TamaguiLabel",
-      "ShowcaseBadge-Tamagui",
+      "ShowcaseBadge-SkinLabel",
+      "ShowcaseBadge-Skin",
       "BadgeDefault",
       "BadgePrimary",
       "BadgeSuccess",
@@ -44,10 +54,10 @@
       "ShowcaseBadge-ExpoUiLabel",
       "ShowcaseBadge-NoExpoUi"
     ],
-    "text": "Learning workspace\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nDesign system\nBrowse components\nBasics\nBadge\nTamagui\ndefault\nprimary\nsuccess\ndestructive\noutline\nExpo UI\nNo Expo UI equivalent."
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nBasics\nBadge\nApp\ndefault\nprimary\nsuccess\ndestructive\noutline\nExpo UI\nNo Expo UI equivalent."
   },
   "timings": {
-    "render_ms": 218
+    "render_ms": 235
   },
   "name": "showcase/final-given-an-item-expo-ui-has-no-counterpart-for-wh-1f4333.dark",
   "image": {

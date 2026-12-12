@@ -38,7 +38,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          files=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" | jq '.files | length')
+          files=$(curl --max-time 60 --connect-timeout 15 -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" | jq '.files | length')
           echo "the commit $GITHUB_SHA changes $files file(s)"
           if [ "$files" = 0 ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
@@ -59,7 +59,7 @@ jobs:
           started=0
           start() {
             body=$(jq -cn --arg message "$MESSAGE" --arg sha "$GITHUB_SHA" --argjson extra "${2:-{\}}" '{ref: "dev", inputs: ({message: $message, sha: $sha} + $extra)}')
-            curl -fsS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" -d "$body" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/$1/dispatches" \
+            curl --max-time 60 --connect-timeout 15 -fsS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" -d "$body" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/$1/dispatches" \
               && echo "started $1" && started=$((started + 1)) \
               || echo "::error::could not start $1"
           }

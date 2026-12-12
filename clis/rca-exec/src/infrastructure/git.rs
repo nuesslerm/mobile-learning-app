@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(300);
@@ -155,17 +155,18 @@ impl Repo {
             }
             kept
         });
-        let deadline = Instant::now() + o.timeout;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if Instant::now() >= deadline => {
-                    kill_group(pid);
-                    let _ = child.wait();
-                    return Err(ExecError::new(Code::Io, format!("git {} timed out after {} s", subcommand(args), o.timeout.as_secs())));
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(5)),
-                Err(e) => return Err(io("git wait", e)),
+        let ended = waits::wait_until("git exits", o.timeout, || match child.try_wait() {
+            Ok(Some(status)) => Some(Ok(status)),
+            Ok(None) => None,
+            Err(e) => Some(Err(e)),
+        });
+        let status = match ended {
+            Ok(Ok(status)) => status,
+            Ok(Err(e)) => return Err(io("git wait", e)),
+            Err(_) => {
+                kill_group(pid);
+                let _ = child.wait();
+                return Err(ExecError::new(Code::Io, format!("git {} timed out after {} s", subcommand(args), o.timeout.as_secs())));
             }
         };
         kill_group(pid);
@@ -895,10 +896,8 @@ impl Repo {
                     return Ok(Watched { events: sent, cancelled: false });
                 }
             }
-            let until = Instant::now() + interval;
-            while Instant::now() < until && !cancelled.load(Ordering::SeqCst) {
-                std::thread::sleep(Duration::from_millis(10));
-            }
+            // The status has no change event: it is looked at again when the watch was not cancelled within `interval`.
+            let _ = waits::wait_until("the watch is cancelled", interval, || cancelled.load(Ordering::SeqCst).then_some(()));
         }
         Ok(Watched { events: sent, cancelled: true })
     }

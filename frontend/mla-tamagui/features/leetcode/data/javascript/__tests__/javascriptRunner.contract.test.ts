@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { runParamsFor } from '../../../domain/run/runParams';
@@ -12,7 +12,6 @@ import { spawnNodeWorker } from './support/nodeWorkerSpawn';
 import { loadReferenceCorpus, referenceFor } from './support/referenceCorpus';
 import { signal } from './support/signal';
 
-vi.setConfig({ testTimeout: 60_000 });
 
 /** Arrays in both forms, two pointers, a stack, binary search, linked lists, a cycle, trees, a graph, a design class, a tree round trip and an in-place matrix. */
 const CHAIN = [

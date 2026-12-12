@@ -97,6 +97,100 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
 }
 
 #[test]
+fn appium_finds_sized_views_that_xcuitest_marks_hidden() {
+    // Given an Expo Go tree on Xcode 27, where XCUITest reports labelled views hidden, one of them half off screen.
+    let sandbox = SlotSandbox::new("wf-ios-appium-hidden-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    let xml = r#"<AppiumAUT><XCUIElementTypeApplication name="Expo Go" label="Expo Go" visible="true" x="0" y="0" width="100" height="200"/><XCUIElementTypeOther name="" label="" visible="true" x="0" y="0" width="100" height="200"/><XCUIElementTypeButton name="" label="Open the agent. Agent idle" visible="false" x="-20" y="100" width="40" height="40"/><XCUIElementTypeOther name="" label="Gone" visible="false" x="0" y="0" width="0" height="0"/></AppiumAUT>"#;
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"fixture"}}))),
+        ("GET /session/fixture/source", MockReply::json(200, json!({"value":xml}))),
+        ("GET /session/fixture/window/rect", MockReply::json(200, json!({"value":{"width":100,"height":200}}))),
+        ("POST /session/fixture/execute/sync", MockReply::json(200, json!({"value":{"scale":3}}))),
+    ]);
+    let options = ["--device", "fixture-sim", "--driver", "appium"];
+    let element = |text: &str| {
+        let run = sandbox.run(&[["ios", "get-element", "--text", text].as_slice(), &options].concat(), &[("WF_IOS_APPIUM_URL", url.as_str())]);
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+        serde_json::from_str::<Value>(run.stdout.trim()).unwrap()["result"].clone()
+    };
+
+    // When the CLI looks the sized button and the empty view up by their labels.
+    let mascot = element("Open the agent.*");
+    let gone = element("Gone");
+
+    // Then the sized button is found with its on-screen part, and the empty view is not.
+    assert_eq!(mascot["bounds"]["left"], json!(0));
+    assert_eq!(mascot["bounds"]["right"], json!(20));
+    assert_eq!(gone, Value::Null);
+}
+
+#[test]
+fn appium_taps_an_observed_button_without_another_accessibility_tree() {
+    // Given Appium can find the one visible and enabled button by exact name and label.
+    let sandbox = SlotSandbox::new("wf-ios-appium-observed-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"fixture"}}))),
+        ("POST /session/fixture/elements", MockReply::json(200, json!({"value":[{"element-6066-11e4-a52e-4f735466cecf":"button"}]}))),
+        ("POST /session/fixture/element/button/click", MockReply::json(200, json!({"value":null}))),
+    ]);
+
+    // When the caller taps the button from its last observation.
+    let run = sandbox.run(&["ios", "tap-button", "--name", "fixture-id", "--label", "Fixture", "--device", "fixture-sim", "--driver", "appium"],
+                          &[("WF_IOS_APPIUM_URL", &url)]);
+
+    // Then Appium checks the exact target and clicks it without pulling a second tree.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
+    assert_eq!(reply["result"]["tapped"], true);
+    let calls = service.requests();
+    assert_eq!(calls.iter().map(|call| call.url.as_str()).collect::<Vec<_>>(),
+               ["/session", "/session/fixture/elements", "/session/fixture/element/button/click"]);
+    let predicate: Value = serde_json::from_str(&calls[1].body).unwrap();
+    assert_eq!(predicate["value"], "type == 'XCUIElementTypeButton' AND name == \"fixture-id\" AND label == \"Fixture\" AND visible == 1 AND enabled == 1");
+}
+
+#[test]
+fn appium_starts_a_new_session_when_the_saved_one_lost_its_simulator() {
+    // Given a saved Appium session whose WebDriverAgent died when the simulator rebooted.
+    let sandbox = SlotSandbox::new("wf-ios-appium-rebooted-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    let temp = sandbox.file("runner-temp/.keep", "");
+    let temp = std::path::Path::new(&temp).parent().unwrap().display().to_string();
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("RUNNER_TEMP", temp.as_str())];
+    let press = ["ios", "press-key", "Ctrl+End", "--device", "rebooted-sim", "--driver", "appium"];
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"before"}}))),
+        ("POST /session/before/execute/sync", MockReply::json(200, json!({"value":true}))),
+    ]);
+    assert_eq!(sandbox.run(&press, &env).exit_code, 0);
+    service.clear();
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"after"}}))),
+        ("POST /session/before/execute/sync", MockReply::json(500, json!({"value":{"error":"unknown error",
+            "message":"Could not proxy command to the remote server. Original error: connect ECONNREFUSED 127.0.0.1:8100"}}))),
+        ("POST /session/after/execute/sync", MockReply::json(200, json!({"value":true}))),
+    ]);
+
+    // When the next command runs.
+    let run = sandbox.run(&press, &env);
+
+    // Then it starts a new session and the command goes through on it.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let calls = service.requests();
+    let urls: Vec<&str> = calls.iter().map(|call| call.url.as_str()).collect();
+    assert_eq!(urls[..2], ["/session/before/execute/sync", "/session"]);
+    assert!(urls[2..].iter().all(|url| *url == "/session/after/execute/sync"), "{urls:?}");
+}
+
+#[test]
 fn appium_sends_ios_shortcuts_as_keyboard_events() {
     // Given a focused field and a visible keyboard on a selected Appium simulator.
     let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
@@ -185,6 +279,58 @@ error("recorder never started")"#,
 }
 
 #[test]
+fn prepare_ios_boots_a_named_simulator_that_is_shut_down() {
+    // Given a local iPhone 17 simulator with Expo Go that is shut down, as after `--stop-automation --shutdown`.
+    let sandbox = SlotSandbox::new("wf-ios-prepare-boot-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    let app = sandbox.file(
+        "Exponent.app/Info.plist",
+        r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>58.0.7</string></dict></plist>"#,
+    );
+    let app = std::path::Path::new(&app).parent().unwrap().display().to_string();
+    sandbox.stub(
+        "xcrun",
+        &format!(
+            r#"echo "$*" >> "$(dirname "$0")/xcrun.log"
+state=Shutdown; [ -f "$(dirname "$0")/booted" ] && state=Booted
+case "$2" in
+  list) printf '{{"devices":{{"com.apple.CoreSimulator.SimRuntime.iOS-27-0":[{{"udid":"local-sim","name":"agent","state":"%s","deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17"}}]}}}}' "$state" ;;
+  boot) touch "$(dirname "$0")/booted" ;;
+  get_app_container) echo "{app}" ;;
+esac"#
+        ),
+    );
+    sandbox.stub("xcodebuild", "echo 'Xcode 27.0'");
+
+    // When the simulator is prepared by its UDID.
+    let run = sandbox.run(&["test", "prepare-ios", "--device", "local-sim"], &[("WF_USAGE", "off")]);
+
+    // Then it is booted once and its manifest is printed.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(sandbox.calls("xcrun").iter().filter(|c| c.starts_with("simctl boot ")).count(), 1);
+    assert!(run.stdout.contains(r#""udid": "local-sim""#), "{}", run.stdout);
+}
+
+#[test]
+fn prepare_ios_switches_reduce_motion_on_a_named_simulator() {
+    // Given a local simulator.
+    let sandbox = SlotSandbox::new("wf-ios-reduce-motion-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    sandbox.stub("xcrun", r#"echo "$*" >> "$(dirname "$0")/xcrun.log""#);
+
+    // When Reduce Motion is switched on.
+    let run = sandbox.run(&["test", "prepare-ios", "--device", "local-sim", "--reduce-motion", "on"], &[("WF_USAGE", "off")]);
+
+    // Then the simulator's accessibility setting is written and the answer says so.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(sandbox.calls("xcrun"), ["simctl spawn local-sim defaults write com.apple.Accessibility ReduceMotionEnabled -bool true"]);
+    let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
+    assert_eq!(reply, json!({"device": "local-sim", "reduceMotion": true}));
+}
+
+#[test]
 fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_exists_in_the_crate() {
     // Given the Python entry the CI step `wf test prepare-ios --stop-automation` runs, which adds crate folders to its import path
     let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -199,4 +345,133 @@ fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_
 
     // Then none is missing: a moved folder fails here and not on the simulator runner after the tests passed
     assert_eq!(missing, Vec::<&str>::new());
+}
+
+#[test]
+fn given_the_ios_network_entry_when_started_from_another_directory_then_the_proxy_commands_load() {
+    let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B"])
+        .arg(crate_dir.join("src/infrastructure/ios/device_network.py"))
+        .args(["proxy", "--help"])
+        .current_dir(std::env::temp_dir())
+        .output()
+        .unwrap();
+
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(String::from_utf8_lossy(&result.stdout).contains("{setup,get,set,restore}"));
+}
+
+#[test]
+fn given_managed_proxy_setup_when_a_session_ends_then_only_its_saved_settings_can_be_restored() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/infrastructure/ios/managed_proxy.py");
+    let test = r#"
+from pathlib import Path
+import runpy, sys, tempfile
+handle = runpy.run_path(sys.argv[1])["handle"]
+previous = {"HTTPProxy": "old.fixture", "HTTPPort": 8080, "HTTPEnable": 1}
+current = previous
+def configure(service, new=None):
+    global current
+    assert service == "Wi-Fi"
+    if new is not None:
+        current = new
+    return current
+def rejects(request):
+    try:
+        handle(request, "Wi-Fi", journal, configure)
+    except ValueError:
+        return
+    raise AssertionError("an invalid proxy change was accepted")
+with tempfile.TemporaryDirectory() as work:
+    journal = Path(work) / "restore.json"
+    owner = {"service": "Wi-Fi", "session": "a" * 64}
+    # Given an existing network snapshot, reserve the service and set loopback.
+    rejects(dict(owner, action="set", address="192.0.2.1:8080"))
+    rejects(dict(owner, action="set", address="127.0.0.1:8080", service="Ethernet"))
+    active = handle(dict(owner, action="set", address="127.0.0.1:9001"), "Wi-Fi", journal, configure)
+    assert active["HTTPPort"] == active["HTTPSPort"] == 9001 and journal.is_file()
+    # When a different session or a caller-provided snapshot tries to restore.
+    rejects(dict(owner, action="restore", session="b" * 64))
+    rejects(dict(owner, action="restore", snapshot={"HTTPProxy": "other.fixture"}))
+    assert current == active and journal.is_file()
+    # Then only the owning session can recover the exact saved values.
+    assert handle(dict(owner, action="restore"), "Wi-Fi", journal, configure)["restored"]
+    assert current == previous and not journal.exists()
+    assert not handle(dict(owner, action="restore"), "Wi-Fi", journal, configure)["restored"]
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", test])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn given_combined_mimic_setup_when_requested_then_both_installers_use_one_sudo_invocation() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/infrastructure/ios/device_network.py");
+    let test = r#"
+from argparse import Namespace
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import runpy, subprocess, sys
+from unittest.mock import patch
+
+setup = runpy.run_path(sys.argv[1])["setup"]
+args = Namespace(service="Wi-Fi", noninteractive=True, transparent_helper_source="transparent fixture")
+preview = StringIO()
+def authorize(command):
+    assert "Managed simulator proxy on 'Wi-Fi'" in preview.getvalue()
+    assert "Transparent desktop proxy" in preview.getvalue()
+    return subprocess.CompletedProcess(command, 0)
+with patch.object(subprocess, "run", side_effect=authorize) as run, redirect_stderr(preview):
+    assert setup(args) == 0
+    run.assert_called_once()
+    command = run.call_args.args[0]
+    assert command[:5] == ["/usr/bin/sudo", "-n", "/usr/bin/python3", "-I", "-c"]
+    assert command[6:8] == ["--install", "Wi-Fi"]
+    assert "def handle(" in command[8] and "func networkProxy(" in command[9]
+    assert command[10:] == ["transparent fixture"]
+
+import json, os, stat, tempfile
+from pathlib import Path
+from types import SimpleNamespace
+installer = runpy.run_path(str(Path(sys.argv[1]).with_name("managed_proxy.py")))["main"]
+with tempfile.TemporaryDirectory() as work:
+    # Drive the elevated program with a private stand-in for its root-owned state directory.
+    class State:
+        def mkdir(self, **options):
+            pass
+        def lstat(self):
+            return SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=0)
+        def __truediv__(self, path):
+            return Path(work) / path
+
+    out = StringIO()
+    trace = StringIO()
+    with patch.dict(installer.__globals__, {"STATE": State(), "settings": lambda name: None}), \
+         patch.dict(os.environ, {"SUDO_USER": "fixture"}), patch.object(os, "geteuid", return_value=0), \
+         patch.object(sys, "platform", "darwin"), patch.object(sys, "argv", ["-c", *command[6:]]), \
+         patch.object(subprocess, "run") as run, redirect_stdout(out), redirect_stderr(trace):
+        with patch.dict(installer.__globals__, {"install_file": lambda *args: None}):
+            installer()
+        run.assert_called_once()
+        assert run.call_args.args[0] == [
+            "/usr/bin/python3", "-I", "-c", "transparent fixture", "--install", "transparent fixture"
+        ]
+    assert "Validated and installed /private/etc/sudoers.d/wf-mimic-ios-proxy" in trace.getvalue()
+    assert "fixture ALL=(root) NOPASSWD: /usr/bin/python3 -I /Library/PrivilegedHelperTools/wf-mimic-ios-proxy.py" in trace.getvalue()
+    assert json.loads(out.getvalue()) == {
+        "schema": "mimic-setup/1", "ok": True, "service": "Wi-Fi", "transparent": True, "managed_proxy": True,
+    }
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", test])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }

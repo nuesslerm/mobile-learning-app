@@ -13,6 +13,8 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { pace } from '@lib/waits';
+
 import { freshSession, json, startService } from './harness.js';
 
 const RUNS = Number(process.env['BENCH_RUNS'] ?? 5);
@@ -65,7 +67,7 @@ async function coldStart(port: number): Promise<number> {
       try {
         if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) return performance.now() - spawned;
       } catch {
-        await new Promise((resolve) => setTimeout(resolve, 1));
+        await pace('the next health probe, every millisecond to time the cold start', 1);
       }
     }
   } finally {
@@ -84,7 +86,7 @@ async function once(): Promise<Run> {
   try {
     svc.setSession(freshSession());
     svc.leetcode.reply(json(200, { data: { userStatus: { isSignedIn: true, username: 'bench' } } }));
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await pace('the service to idle before its memory is read', 500);
     const idle = memory(pid).rss;
 
     const time = async (calls: number, call: () => Promise<{ status: number }>): Promise<number> => {
@@ -138,5 +140,5 @@ describe('leetcode-backend service benchmark', () => {
       writeFileSync(OUT, `${JSON.stringify(record, null, 2)}\n`);
     }
     expect(medians['healthMs']).toBeGreaterThan(0);
-  }, 120_000);
+  });
 });

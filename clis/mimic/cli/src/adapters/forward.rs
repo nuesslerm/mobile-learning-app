@@ -10,12 +10,15 @@ use mimic_proxy_core::domain::host_policy::{HostPolicy, Route, Seen};
 use mimic_proxy_core::domain::traffic::{Event, Failure};
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(5);
+/// How often a gateway's mode file is read again.
+const MODE_LOOK: Duration = Duration::from_millis(100);
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 const BAD_GATEWAY: &[u8] = b"HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
 pub(super) const FORBIDDEN: &[u8] = b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
@@ -47,6 +50,48 @@ pub struct Forward {
     accepting: Option<JoinHandle<()>>,
 }
 
+pub struct Gateway {
+    pub recorder: SocketAddr,
+    pub replay: Option<SocketAddr>,
+    pub mode_file: Option<PathBuf>,
+    pub policy: HostPolicy,
+    pub public_only: bool,
+}
+
+impl Gateway {
+    fn backend(&self) -> Option<(Option<SocketAddr>, bool)> {
+        let mode = match &self.mode_file {
+            Some(path) => std::fs::read_to_string(path).ok()?,
+            None => String::from("record"),
+        };
+        match mode.trim() {
+            "record" => Some((Some(self.recorder), true)),
+            "replay" => Some((self.replay, false)),
+            "pass-through" => Some((None, true)),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Default)]
+struct GatewayRoutes {
+    backend: Option<(Option<SocketAddr>, bool)>,
+    clients: Vec<Weak<TcpStream>>,
+}
+
+impl GatewayRoutes {
+    fn refresh(&mut self, gateway: &Gateway) {
+        let next = gateway.backend();
+        if next != self.backend {
+            for client in self.clients.drain(..).filter_map(|client| client.upgrade()) {
+                let _ = client.shutdown(Shutdown::Both);
+            }
+            self.backend = next;
+        }
+        self.clients.retain(|client| client.strong_count() > 0);
+    }
+}
+
 struct Live(Arc<AtomicU32>);
 
 impl Drop for Live {
@@ -57,28 +102,63 @@ impl Drop for Live {
 
 impl Forward {
     pub fn listen(addr: SocketAddr, setup: Arc<Setup>, stop: Arc<AtomicBool>) -> io::Result<Forward> {
+        Self::accept(addr, setup.client_ip, stop, move |client, stop| {
+            if serve(client, &setup, stop).is_err() {
+                (setup.sink)(Event::Failed { failure: Failure::Incomplete });
+            }
+        })
+    }
+
+    pub fn gateway(addr: SocketAddr, peer: IpAddr, gateway: Gateway, stop: Arc<AtomicBool>) -> io::Result<Forward> {
+        let gateway = Arc::new(gateway);
+        let routes = Arc::new(Mutex::new(GatewayRoutes::default()));
+        let accepted = {
+            let (gateway, routes) = (gateway.clone(), routes.clone());
+            Self::accept(addr, Some(peer), stop.clone(), move |client, _| {
+                let _ = gateway_connection(client, &gateway, &routes);
+            })?
+        };
+        if gateway.mode_file.is_some() {
+            std::thread::spawn(move || {
+                // The mode file has no change event here: it is read again when the forward has not stopped within MODE_LOOK.
+                loop {
+                    routes.lock().unwrap_or_else(|e| e.into_inner()).refresh(&gateway);
+                    if waits::wait_until("the forward stops", MODE_LOOK, || stop.load(Ordering::SeqCst).then_some(())).is_ok() {
+                        break;
+                    }
+                }
+            });
+        }
+        Ok(accepted)
+    }
+
+    fn accept(
+        addr: SocketAddr,
+        peer: Option<IpAddr>,
+        stop: Arc<AtomicBool>,
+        handle: impl Fn(TcpStream, &AtomicBool) + Send + Sync + 'static,
+    ) -> io::Result<Forward> {
         let listener = TcpListener::bind(addr)?;
-        listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
         let live = Arc::new(AtomicU32::new(0));
         let accepting = {
             let (stop, live) = (stop.clone(), live.clone());
+            let handle = Arc::new(handle);
             std::thread::spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
-                        Ok((_, peer)) if setup.client_ip.is_some_and(|ip| ip != peer.ip()) => continue,
+                        // The connection that woke a stopped loop is dropped unserved
+                        Ok(_) if stop.load(Ordering::SeqCst) => return,
+                        Ok((_, remote)) if peer.is_some_and(|ip| ip != remote.ip()) => continue,
                         Ok((client, _)) => {
-                            let (setup, stop) = (setup.clone(), stop.clone());
+                            let (handle, stop) = (handle.clone(), stop.clone());
                             live.fetch_add(1, Ordering::SeqCst);
                             let guard = Live(live.clone());
                             std::thread::spawn(move || {
-                                let _ = guard;
-                                if serve(client, &setup, &stop).is_err() {
-                                    (setup.sink)(Event::Failed { failure: Failure::Incomplete });
-                                }
+                                let _live = guard;
+                                handle(client, &stop);
                             });
                         }
-                        Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(POLL),
                         Err(_) => return,
                     }
                 }
@@ -99,6 +179,7 @@ impl Forward {
 impl Drop for Forward {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        super::conn::wake(self.addr);
         if let Some(accepting) = self.accepting.take() {
             let _ = accepting.join();
         }
@@ -134,10 +215,81 @@ fn reach(host: &str, port: u16) -> io::Result<TcpStream> {
     Ok(stream)
 }
 
+fn gateway_connection(mut client: TcpStream, gateway: &Gateway, routes: &Mutex<GatewayRoutes>) -> io::Result<()> {
+    client.set_nonblocking(false)?;
+    client.set_read_timeout(Some(READ_TIMEOUT))?;
+    client.set_write_timeout(Some(READ_TIMEOUT))?;
+    let (mut head, early) = read_head(&mut client)?;
+    let (method, target) = start_line(&head.start);
+    let connect = method == "CONNECT";
+    let destination = if connect {
+        host_port(&target, 443).map(|(host, port)| (host, port, String::new()))
+    } else {
+        absolute(&target)
+    };
+    let Some((host, port, path)) = destination else { return client.write_all(FORBIDDEN) };
+
+    let approved = gateway.policy.route(&host, port) == Route::Intercept;
+    let _mode_guard = if approved && gateway.mode_file.is_some() { Some(Arc::new(client.try_clone()?)) } else { None };
+    if approved {
+        let route = {
+            let mut routes = routes.lock().unwrap_or_else(|e| e.into_inner());
+            routes.refresh(gateway);
+            if let Some(client) = &_mode_guard {
+                routes.clients.push(Arc::downgrade(client));
+            }
+            routes.backend
+        };
+        let Some((backend, fallback)) = route else { return client.write_all(BAD_GATEWAY) };
+        if let Some(mut capture) = backend.and_then(|addr| TcpStream::connect_timeout(&addr, READ_TIMEOUT).ok()) {
+            capture.set_write_timeout(Some(READ_TIMEOUT))?;
+            capture.write_all(&whole(format!("{}\r\n", head.text(&|key| key == "proxy-authorization")), &early))?;
+            return blind(client, capture);
+        }
+        if !fallback {
+            return client.write_all(BAD_GATEWAY);
+        }
+    }
+
+    let addresses = (host.as_str(), port).to_socket_addrs();
+    let Ok(addresses) = addresses else { return client.write_all(BAD_GATEWAY) };
+    let mut destinations = addresses.filter(|addr| !gateway.public_only || public_destination(addr.ip())).peekable();
+    if destinations.peek().is_none() {
+        return client.write_all(FORBIDDEN);
+    }
+    let Some(mut upstream) = destinations.find_map(|addr| dial(addr).ok()) else { return client.write_all(BAD_GATEWAY) };
+    upstream.set_write_timeout(Some(READ_TIMEOUT))?;
+    if connect {
+        client.write_all(ESTABLISHED)?;
+        upstream.write_all(&early)?;
+    } else {
+        head.start = format!("{method} {path} HTTP/1.1");
+        let skip = |key: &str| matches!(key, "connection" | "proxy-connection" | "proxy-authorization");
+        upstream.write_all(&whole(format!("{}Connection: close\r\n\r\n", head.text(&skip)), &early))?;
+    }
+    blind(client, upstream)
+}
+
+fn public_destination(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(ip) => {
+            let [first, second, ..] = ip.octets();
+            !(ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_documentation()
+                || first == 0 || first >= 224 || first == 100 && (64..=127).contains(&second)
+                || first == 198 && (18..=19).contains(&second))
+        }
+        IpAddr::V6(ip) => ip.segments()[0] & 0xe000 == 0x2000,
+    }
+}
+
 fn serve(mut client: TcpStream, setup: &Setup, stop: &AtomicBool) -> io::Result<()> {
     client.set_nonblocking(false)?;
     client.set_read_timeout(Some(READ_TIMEOUT))?;
     client.set_write_timeout(Some(READ_TIMEOUT))?;
+    // A connection that closes before sending a byte is a probe, not a request that failed.
+    if matches!(client.peek(&mut [0u8]), Ok(0)) {
+        return Ok(());
+    }
     let Ok((head, rest)) = read_head(&mut client) else {
         (setup.sink)(Event::Failed { failure: Failure::RequestHead });
         return Ok(());

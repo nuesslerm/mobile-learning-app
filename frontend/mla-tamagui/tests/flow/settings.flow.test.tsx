@@ -1,4 +1,5 @@
 import {
+  act,
   routerHarness,
   screen,
   userEvent,
@@ -7,13 +8,15 @@ import {
   useNativeHeaderStore,
   usePresetThemeStore,
 } from '@lib/tamagui-design-system';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { getMascotChoice, preloadMascotRenderer, resetMascotChoice } from '@lib/skin/mascot';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from './app';
 
 const ROWS: { label: string; href: string }[] = [
   { label: 'Profile', href: '/settings/profile' },
   { label: 'Appearance', href: '/settings/appearance' },
+  { label: 'Mascot', href: '/settings/mascot' },
   { label: 'Notifications', href: '/settings/notifications' },
   { label: 'Storage', href: '/settings/storage' },
   { label: 'About', href: '/settings/about' },
@@ -26,11 +29,45 @@ const opaqueBackground = (testID: string): boolean => {
 };
 
 describe('Settings flow (index and appearance screens)', () => {
+  // The mascot renderer loads on its own clock; load it up front so a test waits for drawing, not for a module.
+  beforeAll(() => preloadMascotRenderer());
   beforeEach(() => {
     usePresetThemeStore.setState({ themeMode: 'system', activeThemeId: null });
   });
+  afterEach(() => act(() => resetMascotChoice()));
 
-  it('given the settings index renders, when it mounts, then all five rows are present and each carries the href the contract names', async () => {
+  it('given the Mascot screen with Pip chosen, when Bolt is tapped, then Bolt carries the check and the index row names it', async () => {
+    await app.render('/settings/mascot');
+    expect(screen.getByTestId('MascotSettingsScreen-Check-pip')).toBeTruthy();
+    expect(screen.getAllByTestId(/^MascotSettingsScreen-Choice-[a-z]+$/)).toHaveLength(5);
+
+    await userEvent.click(screen.getByTestId('MascotSettingsScreen-Choice-bolt'));
+
+    await waitFor(() => expect(screen.getByTestId('MascotSettingsScreen-Check-bolt')).toBeTruthy());
+    expect(screen.queryByTestId('MascotSettingsScreen-Check-pip')).toBeNull();
+    expect(getMascotChoice()).toEqual({ style: 'vector', id: 'bolt' });
+
+    await app.render('/settings');
+    expect(screen.getByTestId('SettingsRow-MascotValue').textContent).toBe('Bolt · Vector');
+  });
+
+  it('given the Mascot screen, when Brew from the Rendered set is tapped, then the choice is the rendered Brew and its figure draws the Blender layers', async () => {
+    await app.render('/settings/mascot');
+    expect(screen.getAllByTestId(/^MascotSettingsScreen-Choice-[a-z]+-rendered$/)).toHaveLength(5);
+
+    await userEvent.click(screen.getByTestId('MascotSettingsScreen-Choice-brew-rendered'));
+
+    await waitFor(() => expect(screen.getByTestId('MascotSettingsScreen-Check-brew-rendered')).toBeTruthy());
+    expect(getMascotChoice()).toEqual({ style: 'rendered', id: 'brew' });
+    const layers = () => [...screen.getByTestId('MascotSettingsScreen-Choice-brew-rendered-Content').querySelectorAll('image')].map((node) => String(node.getAttribute('href')));
+    await waitFor(() => expect(layers().some((href) => href.includes('brew/body'))).toBe(true));
+    expect(layers().some((href) => href.includes('brew/mouth-grin'))).toBe(true);
+
+    await app.render('/settings');
+    expect(screen.getByTestId('SettingsRow-MascotValue').textContent).toBe('Brew · Rendered');
+  });
+
+  it('given the settings index renders, when it mounts, then all six rows are present and each carries the href the contract names', async () => {
     await app.render('/settings');
     const router = routerHarness();
 

@@ -1,5 +1,6 @@
 .agents/AGENTS.md
 .agents/CLAUDE.md
+.agents/mcp_config.json
 .agents/skills/vend-skill/SKILL.md
 .claude/commands/hello.md
 .claude/commands/vend.md

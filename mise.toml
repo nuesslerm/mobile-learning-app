@@ -8,6 +8,10 @@
 # `wf test drift --pins` fails when the installed node or pnpm, a `node-version:` of a workflow or
 # the root `packageManager` is not the pin below.
 
+[env]
+# `wf` is this checkout's launcher (`.agents/setup.sh` installs it), which rebuilds from this checkout on each call.
+_.path = ["{{config_root}}/.agents/tmp/bin"]
+
 [tools]
 # Nx hashes `node --version` and `pnpm --version` into every task, and the shared build cache
 # writes only from these two: the sandbox and every CI job run this node, so they replay each other.

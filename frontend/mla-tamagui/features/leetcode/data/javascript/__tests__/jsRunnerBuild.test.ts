@@ -8,7 +8,7 @@ import { JS_PAGE_HTML } from '../jsPageHtml';
 
 type Build = { buildPrelude(): Promise<string>; buildPage(options: { prelude: string; entry?: string }): Promise<string> };
 
-const SCRIPT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../../../scripts/js-runner-build.mjs');
+const SCRIPT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../../../scripts/js-runner-build.mts');
 const build = (): Promise<Build> => import(/* @vite-ignore */ pathToFileURL(SCRIPT).href) as Promise<Build>;
 
 const dirs: string[] = [];

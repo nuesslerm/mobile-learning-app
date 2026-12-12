@@ -1,15 +1,10 @@
-//! The composition root: which adapter serves which registry, and where the links come from (the environment, then the vault).
-use crate::infrastructure::bucket_sparse::BucketSparse;
+//! The composition root: which adapter serves which registry, and where the values come from (the environment, then the vault).
 use crate::infrastructure::cargo_publish::CargoPublish;
 use crate::infrastructure::git_sparse::GitSparse;
 use crate::infrastructure::index_source::PublicIndex;
 use crate::domain::libraries::{Catalog, Registry};
 use crate::domain::ports::{Failure, IndexSource, Publisher};
-use blob_cache::infrastructure::OciParStore;
-use blob_cache::ports::BlobStore;
-
-/// `${name_prefix}-libs-index` of `infra/oracle-cloud/build-cache.tf`: the public bucket of the index and the crates.
-pub const LIBS_BUCKET: &str = "mobile-learning-libs-index";
+use blob_cache::infrastructure::{Auth, HttpStore, Side};
 
 pub fn resolve(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty()).or_else(|| secrets::load_values(&[name]).get(name).cloned().flatten())
@@ -31,26 +26,14 @@ fn token_of(registry: &Registry) -> Result<Option<String>, Failure> {
     }
 }
 
-/// The public libs bucket, index and crates alike: read at the registry's public `url`, written through the registry's token (its
-/// write link) when `write`.
-pub fn libs_store(registry: &Registry, write: bool) -> Result<Box<dyn BlobStore>, Failure> {
-    let link = if write { token_of(registry)? } else { None };
-    let read = url_of(registry).ok().flatten().or_else(|| link.clone()).ok_or_else(|| Failure::new(format!("registry {} has no url or write link", registry.alias)).next("set the registry's url in libraries.json, or LIBS_WRITE_PAR_URL"))?;
-    Ok(Box::new(OciParStore::new(&read, link.as_deref())))
-}
-
 /// The registry's index as readers see it: a public GET at `indexUrl`.
 pub fn index_source(registry: &Registry) -> Result<Box<dyn IndexSource>, Failure> {
-    let url = registry.index_url.as_deref().ok_or_else(|| Failure::new(format!("registry {} has no indexUrl", registry.alias)).next("set indexUrl to the bucket's public `<base>/index/` in libraries.json"))?;
-    Ok(Box::new(PublicIndex::new(Box::new(OciParStore::new(url, None)))))
+    let url = registry.index_url.as_deref().ok_or_else(|| Failure::new(format!("registry {} has no indexUrl", registry.alias)).next("set indexUrl to the registry's public `<base>/index/` in libraries.json"))?;
+    Ok(Box::new(PublicIndex::new(Box::new(HttpStore::new(Side::new(url, Auth::None), None)))))
 }
 
 pub fn publisher(registry: &Registry) -> Result<Box<dyn Publisher>, Failure> {
     match registry.publish.as_deref() {
-        Some("bucket-sparse") => {
-            let index_url = registry.index_url.as_deref().ok_or_else(|| Failure::new(format!("registry {} has no indexUrl", registry.alias)).next("set indexUrl to the bucket's public `<base>/index/` in libraries.json"))?;
-            Ok(Box::new(BucketSparse::new(libs_store(registry, true)?, index_source(registry)?, index_url)?))
-        }
         Some("git-sparse") => {
             let index_url = registry.index_url.as_deref().ok_or_else(|| Failure::new(format!("registry {} has no indexUrl", registry.alias)).next("set indexUrl to the registry's public `<base>/registry/index/` in libraries.json"))?;
             Ok(Box::new(GitSparse::new(wf_kit::root::repo_root(), index_url)?))
@@ -65,15 +48,7 @@ pub fn publisher(registry: &Registry) -> Result<Box<dyn Publisher>, Failure> {
     }
 }
 
-pub fn publisher_can_delete(id: &str) -> bool {
-    id == "bucket-sparse"
-}
-
-/// The first registry whose index readers can fetch from us: a bucket or the repository itself.
+/// The first registry whose index readers can fetch from us: the repository itself.
 pub fn first_indexed(catalog: &Catalog) -> Option<&Registry> {
-    catalog.registries.iter().find(|r| matches!(r.publish.as_deref(), Some("bucket-sparse" | "git-sparse")))
-}
-
-pub fn first_bucket(catalog: &Catalog) -> Option<&Registry> {
-    catalog.registries.iter().find(|r| r.publish.as_deref() == Some("bucket-sparse"))
+    catalog.registries.iter().find(|r| r.publish.as_deref() == Some("git-sparse"))
 }

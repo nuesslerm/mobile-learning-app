@@ -22,12 +22,13 @@ reqwest.workspace = true
 reporting-service-core = { path = "../core" }
 serde.workspace = true
 serde_json.workspace = true
-service-kit = { version = "0.1", registry = "mla" }
+service-kit = { version = "0.1", registry = "mla", features = ["outbound"] }
 telemetry = { version = "0.1", registry = "mla", features = ["metrics"] }
 tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt-multi-thread", "signal"] }
 tracing.workspace = true
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 telemetry = { version = "0.1", registry = "mla", features = ["metrics", "testing"] }
 service-kit = { version = "0.1", registry = "mla", features = ["e2e", "blackbox"] }
 http-body-util.workspace = true

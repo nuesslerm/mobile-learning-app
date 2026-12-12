@@ -11,7 +11,9 @@
     ".": "./src/index.tsx",
     "./package.json": "./package.json",
     "./routes/*": "./src/routes/*.tsx",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./AgentDock": "./src/ui/dock/AgentDock.tsx",
+    "./CodingAgentContainer": "./src/di/CodingAgentContainer.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -31,6 +33,7 @@
     "@lib/navigation": "workspace:*",
     "@lib/skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",
+    "@lib/tracing": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@tanstack/react-query": "5.108.4",
     "@xterm/xterm": "6.0.0",
@@ -41,6 +44,7 @@
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.8",
     "expo-file-system": "~58.0.14",
+    "expo-haptics": "~58.0.8",
     "expo-image-picker": "~58.0.10",
     "expo-media-library": "~58.0.14",
     "expo-secure-store": "~58.0.3",

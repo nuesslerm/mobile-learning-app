@@ -22,7 +22,9 @@ test = false
 
 [dependencies]
 tracing = "0.1"
+waits = { version = "0.2", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
+serve-lifecycle = { path = "../serve-lifecycle" }
 secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }
 rca-core = { version = "0.1", registry = "mla" }
@@ -41,15 +43,15 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
 tempfile = "3"
-exec-testkit = { path = "../../libraries/agent-api/exec-testkit" }
+exec-testkit = { version = "0.1", registry = "mla" }
 libc = "0.2"
 
 # The live-model e2e suite is one Nx task per group (`cargo-e2e-<group>`, tooling/nx/cargo-crates.js), each keyed by its own test file,
 # the files below and the crates it builds on: a change to the batch, runbook, pricing or worker code reruns none of them.
 [package.metadata.e2e]
 groups = ["ask", "compare", "compare_features", "compare_capabilities"]
-# the suite starts the rca-service binary and exec-testkit's opencode server on the runner (tests/e2e/rca.rs), so Nx keys the tasks on both
-uses = ["rca-service", "exec-testkit"]
+# the suite starts the rca-service binary (tests/e2e/rca.rs), so Nx keys the tasks on it; exec-testkit is a registry version the lockfile pins
+uses = ["rca-service"]
 # `compare_support.rs` holds the helpers every group imports; the opencode Dockerfile pins the opencode version the options are compared with
 shared = ["tests/e2e/compare_support.rs", "tests/e2e/rca.rs", "tests/flow/support/**", "../../backend/remote-chat-agent/opencode-server/server-config.json", "../../.opencode/agents/read-only.md", "../../backend/remote-chat-agent/opencode-server/Dockerfile"]
 src = ["src/lib.rs", "src/bin/**", "src/infrastructure/dispatch.rs", "src/infrastructure/dispatch_run.rs", "src/infrastructure/rca_client.rs", "src/domain/run_format.rs", "src/infrastructure/help_table.rs", "src/help/**"]

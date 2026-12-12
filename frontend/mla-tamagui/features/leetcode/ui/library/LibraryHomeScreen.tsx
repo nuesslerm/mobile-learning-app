@@ -1,4 +1,4 @@
-import { useSkinTheme, type IconName } from '@lib/skin';
+import { dockScrollPaddingBottom, useSkinTheme, type IconName } from '@lib/skin';
 import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
 import { libraryArtwork } from './libraryArtwork';
@@ -39,8 +39,7 @@ export function LibraryHomeScreen() {
   const groups = useMemo(() => Array.from(new Set(libraryContent.studyPlan.map((entry) => entry.group))), [libraryContent]);
   const bannerWidth = Math.round(width * 0.835);
   const select = (name: string) => {
-    if (name === 'Blind 75') pushRoute('/blind75' as Href);
-    else if (name === 'Database') void Linking.openURL('https://leetcode.com/problemset/database/');
+    if (name === 'Database') void Linking.openURL('https://leetcode.com/problemset/database/');
     else pushRoute(collectionRoute(name));
   };
   const heading = (name: string) => <PlacedText accessibilityRole="header" style={[styles.section, { color: colors.foreground }]}>{name}</PlacedText>;
@@ -54,7 +53,7 @@ export function LibraryHomeScreen() {
       <CompactIconButton label="Open app menu" icon="menu" testID="LibraryHomeMenuButton" onPress={() => navigation.dispatch({ type: 'OPEN_DRAWER' })} />
       <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>Library</PlacedText>
     </View>
-    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottom + 150 }}>
+    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: dockScrollPaddingBottom(bottom) }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={bannerWidth + 10}
         contentContainerStyle={styles.rail}>
         <Pressable accessibilityRole="button" accessibilityLabel="Weekly Contest" onPress={() => pushRoute('/leetcode/library/contest' as Href)}

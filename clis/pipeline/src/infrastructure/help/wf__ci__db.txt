@@ -1,4 +1,4 @@
-Usage: wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--sealed-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs), kept as one SQLite
@@ -8,7 +8,7 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
   merge <rows.sqlite>...   fold the jobs' local databases into the sealed one
                            and push it (the report job); a row already held is
                            kept once; each task that ran in the merged runs is
-                           given its reason (NX_TASKS.MISS_REASON, MISS_DETAIL)
+                           given its reason (CI_TASK.miss_reason, MISS_DETAIL)
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
@@ -16,19 +16,33 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
   query <sql>              run one statement on an unsealed copy and print its
                            rows as JSON
   dashboard                emit the curated versioned dashboard snapshot
+  report [--out <file>] [--baseline <file>]
+                           emit the report document the app dashboards read (the newest 70 runs with their
+                           jobs and every step, commands for the newest 10 runs, a per-step aggregate
+                           with p50, p95 and the newer half of the runs against the older, and the cache
+                           hit rate of each job; schema 2 in @db/ci-store); --out writes it to a file,
+                           replaced atomically, and prints a summary (the Pages job publishes it as
+                           ci/report.json); each step carries the units the shard runner ran inside it
+                           (CI_UNIT, joined by WF_CI_JOB_NAME and the step's window) and the document lists
+                           the long steps (p50 >= 2 min) with no breakdown (`uncovered`); --baseline <file>
+                           (a JSON array of `job / step` keys) fails when one is not in it (`newUncovered`);
+                           `tests` holds, per kind (flow, integration, e2e), the newest 12 test runs with
+                           their counts and the jobs and steps they ran in, and at most 200 tests with
+                           their time per run, failure, steps, and the slowest, failing, newly failing and
+                           flaky lists
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
 Tables (real columns, so plain SQL works): TEST_RESULTS (one row per published
 test run: verdict, duration_s, harness, suite_or_runbook, sha, tests_total...),
-WF_USAGE (one per wf command: command, exit_code, duration_ms, error), NX_TASKS
+WF_USAGE (one per wf command: command, exit_code, duration_ms, error), CI_TASK
 (one per Nx task of a run: task, hash, outcome ran or hit, ms, passed; workflow, gh_job, cache_stage, attempt, restored_key, dir_has_hash, db_has_hash;
-and for a task that ran its miss_reason and miss_detail: `wf ci cache-misses --help`), CI_CACHE_EVENTS (one per restore or save of a cache layer: run,
+and for a task that ran its miss_reason and miss_detail: `wf ci cache-misses --help`), CI_CACHE_EVENT (one per restore or save of a cache layer: run,
 job, workflow, stage, shard, layer, phase, key_requested, key_matched, match_kind, size_bytes, duration_ms, outcome ok|miss|timeout|error|skipped, reason, entries,
 db_rows, wal_bytes; `wf cache event --help`) and
-CI_JOBS (one per job: secs, queued, queued_s, runner), CI_METRICS (every gauge reading both transports received) and CI_UNITS (one per test unit of a
-weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TESTS (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
-CI_JOB_RESOURCES, CI_TASK_RESOURCES, CI_STEPS, CI_STEP_RESOURCES (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_RUN_PROFILE and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
+CI_JOB (one per job: secs, queued, queued_s, runner, and the sampler columns below), CI_METRIC (every gauge reading both transports received) and CI_UNIT (one per test unit of a
+weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TEST (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported, and a failed test's failure, location and stack), CI_TEST_STEP (a test's steps: idx, name, t0_ms, ms, outcome; e2e units), CI_TEST_TOTAL (a test binary's passed, failed, skipped and ms). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
+the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
 
 Options:
   --sealed-file <path>     read and write a sealed file instead of the state ref

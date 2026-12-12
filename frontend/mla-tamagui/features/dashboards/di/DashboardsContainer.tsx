@@ -1,8 +1,11 @@
+import { tracedPort } from '@lib/tracing';
 import { appConfig } from '@lib/app-config';
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 
+import { createHttpCiGateway } from '../data/ciGateway';
+import { createHttpPerfGateway } from '../data/perfGateway';
 import { createHttpReportingGateway } from '../data/reportingGateway';
 import type { DashboardsPorts } from '../domain/ports';
 import { DashboardsPortsProvider } from '../state/ports';
@@ -12,7 +15,9 @@ export const DASHBOARDS_OVERRIDES = overrideKey<DashboardsPorts>('dashboards');
 
 export function createDefaultPorts(overrides: Partial<DashboardsPorts> = {}): DashboardsPorts {
   return {
-    reportingGateway: overrides.reportingGateway ?? createHttpReportingGateway(appConfig.reportingBaseUrl),
+    reportingGateway: tracedPort(overrides.reportingGateway ?? createHttpReportingGateway(appConfig.reportingBaseUrl), 'reporting_gateway'),
+    perfGateway: tracedPort(overrides.perfGateway ?? createHttpPerfGateway(appConfig.perfReportUrl), 'perf_gateway'),
+    ciGateway: tracedPort(overrides.ciGateway ?? createHttpCiGateway(appConfig.ciReportUrl), 'ci_gateway'),
   };
 }
 

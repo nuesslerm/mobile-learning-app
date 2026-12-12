@@ -1,5 +1,5 @@
 import { Button, ScreenHeader, Spinner, Text } from '@lib/skin/ui';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useAgentNav, useAgentParams } from '../state/agentNav';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chatRoute } from '../domain/workspaceCatalog';
@@ -9,15 +9,13 @@ import { T3SourceControl } from './T3SourceControl';
 
 export function ChatSourceControl() {
   const { t3Mobile: api } = useCodingAgentPorts();
-  const { thread, checkoutId } = useLocalSearchParams<{
-    thread?: string;
-    checkoutId?: string;
-  }>();
+  const nav = useAgentNav();
+  const { thread, checkoutId } = useAgentParams();
   const { target, error, reload } = useChatCheckout(api, thread, checkoutId);
   function back() {
-    if (router.canGoBack()) router.back();
+    if (nav.canGoBack()) nav.back();
     else
-      router.replace(
+      nav.replace(
         thread
           ? chatRoute(thread, target?.row.name, checkoutId)
           : '/coding-agent'

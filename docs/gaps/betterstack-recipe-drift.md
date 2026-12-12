@@ -4,7 +4,7 @@ area: logging
 paths:
   - "docs/solutions/workflow/betterstack-query-recipes.md"
   - "docs/archive/README.md"
-  - "clis/telemetry/**"
+  - "libraries/logging/rust/**"
 opened: 2026-08-20
 last_verified: 2026-10-20
 links: []
@@ -38,5 +38,5 @@ Out of date above:
 - Point 1 ("The `curl -X POST ... -d` form fails ... Code: 62 Empty query") did not reproduce through wf. `wf vm logs` sends the docs' ✅ shape, POST with a `Content-Type: plain/text` raw body (vm_logs.rs:188-196), and returned rows on 20 Oct. At most, the failure applies to a POST without that header; a direct curl test was blocked here.
 - "`wf vm logs` should use the same shape": it already reads module/service from the nested paths (vm_logs.rs:112-113, 209-240) and lifts nested `attributes` into its output (vm_logs.rs:266-271). Only the two docs need the fix.
 - "The top-level path returns zero rows" holds for module, service and metadata. Backend rows do carry top-level `level` and `message` (wf vm logs printed INFO and the message from them, vm_logs.rs:272-280), so the docs' level/message extraction is correct.
-- frontmatter `paths: clis/telemetry/**`: the query code is clis/deploy/src/infrastructure/vm_logs.rs, so add that.
+- frontmatter `paths: libraries/logging/rust/**`: the query code is clis/deploy/src/infrastructure/vm_logs.rs, so add that.
 - last_verified 2026-10-04: re-verified 2026-10-20.

@@ -133,7 +133,7 @@ fn call(url: &str, method: &str, args: Value) -> Result<Value, String> {
         match call_once(url, method, &args) {
             Err(e) if e.contains("Cannot find context") && attempt < 8 => {
                 attempt += 1;
-                std::thread::sleep(Duration::from_millis(400));
+                waits::pace("the daemon's execution context to return", Duration::from_millis(400));
             }
             other => return other,
         }
@@ -246,7 +246,7 @@ pub struct Script {
 
 impl Page {
     pub fn settle(&self) {
-        std::thread::sleep(self.settle);
+        waits::pace("the page to settle", self.settle);
     }
 
     pub fn load(&self, path: &str) -> Result<(), String> {

@@ -15,6 +15,7 @@ doctest = false
 testing = []
 
 [dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 futures-util.workspace = true
 serde_json.workspace = true
@@ -24,3 +25,4 @@ uuid.workspace = true
 [package.metadata.arch]
 type = "rust-service"
 pure = true
+[dev-dependencies]

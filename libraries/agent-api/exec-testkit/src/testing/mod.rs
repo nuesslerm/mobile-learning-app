@@ -4,6 +4,7 @@ pub mod claude;
 pub mod cli;
 pub mod devserver;
 pub mod executor;
+pub mod fakes;
 pub mod hosted;
 pub mod model;
 pub mod opencode;

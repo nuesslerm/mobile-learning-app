@@ -1,14 +1,17 @@
 //! The chain's processes and the phone that drives them. The service, the executor and the mapper are real processes; the executor and the mapper
 //! reach the service through a `Tap`, so every agent API call the mapper makes and every tool the service asks the executor is seen.
+#[path = "binaries.rs"]
+mod binaries;
 use crate::support::*;
 use exec_testkit::{Case, RcaExec, RcaService, ScriptedCli, Suite, Tap, TempRepo};
+use binaries::{rca_exec, rca_service};
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub static SUITE: Suite = Suite::new("t3-serve-integration", "t3");
 
@@ -67,14 +70,7 @@ impl Direct {
 
     /// The first event of `kind` once rca has logged one.
     pub fn wait_event(&mut self, thread: &str, kind: &str) -> Value {
-        let deadline = Instant::now() + SETTLE;
-        loop {
-            if let Some(event) = self.events(thread, kind).into_iter().next() {
-                return event;
-            }
-            assert!(Instant::now() < deadline, "rca never logged {kind} on {thread}");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        waits::wait_until(&format!("rca logs {kind} on {thread}"), SETTLE, || self.events(thread, kind).into_iter().next()).unwrap_or_else(|missed| panic!("{missed}"))
     }
 }
 
@@ -138,7 +134,7 @@ impl Chain {
         let real = real_from_env().unwrap_or_else(|e| panic!("the real CLIs of this chain: {e}"));
         let cli = ScriptedCli::install();
         let repo = TempRepo::new();
-        let service = RcaService::start_with_env(SECRET, &cli.path(), env);
+        let service = RcaService::start_with_env(rca_service(), SECRET, &cli.path(), env);
         let tap = Tap::to(service.addr());
         let dirs = tempfile::Builder::new().prefix("t3-serve-dirs-").tempdir().unwrap();
         let root = std::fs::canonicalize(dirs.path()).unwrap();
@@ -150,7 +146,7 @@ impl Chain {
         let flags = ["--worktree-base", base.to_str().unwrap(), "--browse-allow", shared.to_str().unwrap()];
         let executor_env: Vec<_> = env.iter().filter(|(k,_)| k.starts_with("RCA_EXEC_") || *k=="PLAYWRIGHT_BROWSERS_PATH").map(|(k,v)|(k.to_string(),v.to_string())).collect();
         let exec = match &real {
-            None => RcaExec::serve_with_env(&tap.url(), "w1", &repo, SECRET, &flags, &cli.path(), None, &executor_env),
+            None => RcaExec::serve_with_env(rca_exec(), &tap.url(), "w1", &repo, SECRET, &flags, &cli.path(), None, &executor_env),
             Some(real) => {
                 // the real binaries come first on the executor's PATH and the scripted ones stay behind them for the names not run for real
                 let path = std::env::join_paths(std::iter::once(real.bin.clone()).chain(std::env::split_paths(&cli.path()))).expect("a PATH of two directories");
@@ -160,7 +156,7 @@ impl Chain {
                 if std::process::Command::new("id").arg("-u").output().is_ok_and(|o| o.stdout.starts_with(b"0\n")) {
                     env.push(("IS_SANDBOX".into(), "1".into()));
                 }
-                RcaExec::serve_with_env(&tap.url(), "w1", &repo, SECRET, &flags, &path, Some(&real.home), &env)
+                RcaExec::serve_with_env(rca_exec(), &tap.url(), "w1", &repo, SECRET, &flags, &path, Some(&real.home), &env)
             }
         };
         let bearer = service.mint("t3 chain");
@@ -316,28 +312,22 @@ impl Phone {
 
     /// The thread's projection once none of its runs is running.
     pub fn settled(&mut self, thread: &str) -> Value {
-        let deadline = Instant::now() + SETTLE;
-        loop {
-            let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-            let running = projection["runs"].as_array().is_some_and(|runs| runs.iter().any(|r| r["status"] == "running"));
-            if !running || Instant::now() > deadline {
-                return projection;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        let mut last = Value::Null;
+        let settled = waits::wait_until(&format!("{thread} has no running run"), SETTLE, || {
+            last = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
+            (!last["runs"].as_array().is_some_and(|runs| runs.iter().any(|r| r["status"] == "running"))).then(|| last.clone())
+        });
+        // the caller's assertion names what is still running
+        settled.unwrap_or(last)
     }
 
     /// Waits until the provider's turn has shown something on the thread's rows: a steer is refused before that, as T3 refuses it.
     pub fn begun(&mut self, thread: &str) {
-        let deadline = Instant::now() + SETTLE;
-        loop {
+        waits::wait_until(&format!("{thread}'s turn shows output"), SETTLE, || {
             let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-            if projection["turnItems"].as_array().is_some_and(|items| items.iter().any(|i| i["type"] == "assistant_message")) {
-                return;
-            }
-            assert!(Instant::now() < deadline, "{thread}'s turn never showed output");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+            projection["turnItems"].as_array().is_some_and(|items| items.iter().any(|i| i["type"] == "assistant_message")).then_some(())
+        })
+        .unwrap_or_else(|missed| panic!("{missed}"));
     }
 
     /// A message to `thread` as one call of the trace, which ends when the run it started has: served when the command was accepted and the
@@ -369,14 +359,12 @@ impl Phone {
         let row = format!("command:{kind}");
         case.call(&chain.tap, &rows(&["rpc:orchestration.dispatchCommand", &row]), || {
             let exit = self.calls.call("orchestration.dispatchCommand", command);
-            let deadline = Instant::now() + SETTLE;
-            loop {
-                let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-                if expect(&projection) || Instant::now() > deadline {
-                    return (exit["_tag"] == "Success" && expect(&projection), projection);
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
+            let mut last = Value::Null;
+            let reached = waits::wait_until(&format!("{thread} reaches the expected state after {kind}"), SETTLE, || {
+                last = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
+                expect(&last).then_some(())
+            });
+            (exit["_tag"] == "Success" && reached.is_ok(), last)
         })
     }
 
@@ -394,15 +382,11 @@ impl Phone {
 
     /// The thread's newest run id, once it has one.
     pub fn run_of(&mut self, thread: &str) -> String {
-        let deadline = Instant::now() + SETTLE;
-        loop {
+        waits::wait_until(&format!("{thread} gets a run"), SETTLE, || {
             let projection = success(&self.calls.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-            if let Some(id) = projection["runs"].as_array().and_then(|r| r.last()).and_then(|r| r["id"].as_str()) {
-                return id.to_string();
-            }
-            assert!(Instant::now() < deadline, "{thread} never got a run");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+            projection["runs"].as_array().and_then(|r| r.last()).and_then(|r| r["id"].as_str()).map(str::to_string)
+        })
+        .unwrap_or_else(|missed| panic!("{missed}"))
     }
 
     /// A project on the repository the executor serves, and a thread on it that runs Claude Code (the scripted `claude`).

@@ -1,5 +1,5 @@
-//! The real rca service as a test of what talks to it starts it: the `rca-service` binary, built from `backend/remote-chat-agent` once per
-//! process (or the one `RCA_SERVICE_BIN` names), on a free port with a secret, a home directory of its own and a `PATH` that finds the
+//! The real rca service as a test of what talks to it starts it: the `rca-service` binary the test names (its own crate builds or locates
+//! it), on a free port with a secret, a home directory of its own and a `PATH` that finds the
 //! scripted CLIs before any other. It is the only way a mapper reaches an agent API, so what the mapper's trace says it did, this process did.
 use serde_json::{json, Value};
 use std::ffi::OsString;
@@ -7,58 +7,15 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::OnceLock;
-use std::time::{Duration, Instant};
-
-/// Names an `rca-service` that is already built, so a suite builds it once for everyone (CI, or a developer's shell).
-pub const ENV_BIN: &str = "RCA_SERVICE_BIN";
+use std::time::Duration;
 
 /// How long the service may take to answer `/health` after it starts.
 const BIND_ATTEMPTS: usize = 5;
 const START_WAIT: Duration = Duration::from_secs(60);
 
-/// `<target>/<profile>/deps/<test binary>` is where a test runs from, so the target directory is three levels up.
-fn target_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("CARGO_TARGET_DIR") {
-        return dir.into();
-    }
-    let exe = std::env::current_exe().expect("the test binary has a path");
-    exe.ancestors().nth(3).expect("the test binary sits under a target directory").to_path_buf()
-}
-
-/// Builds `rca-service` from its own workspace into `<target>/rca-service-build`, a build directory of its own so the cargo that runs the tests
-/// (which holds the lock of its own) is not waited for. A lock file keeps two test binaries that start together from building at once.
-fn build() -> PathBuf {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../backend/remote-chat-agent/Cargo.toml");
-    let build_dir = target_dir().join("rca-service-build");
-    std::fs::create_dir_all(&build_dir).unwrap_or_else(|e| panic!("{}: {e}", build_dir.display()));
-    let lock = std::fs::File::create(build_dir.join(".build.lock")).expect("a lock file");
-    lock.lock().expect("the build lock");
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let status = Command::new(cargo).args(["build", "--locked", "--quiet", "-p", "rca-service", "--bin", "rca-service", "--manifest-path"]).arg(&manifest).arg("--target-dir").arg(&build_dir).status().expect("cargo starts");
-    assert!(status.success(), "building rca-service failed");
-    build_dir.join("debug").join("rca-service")
-}
-
-/// The program `named` (the value of `RCA_SERVICE_BIN`) points at, or else the one `build` makes.
-fn resolve(named: Option<OsString>, build: impl FnOnce() -> PathBuf) -> PathBuf {
-    match named {
-        Some(path) => {
-            let path = PathBuf::from(path);
-            assert!(path.is_file(), "{ENV_BIN}={} is no file", path.display());
-            path
-        }
-        None => build(),
-    }
-}
-
-fn binary() -> &'static Path {
-    static BINARY: OnceLock<PathBuf> = OnceLock::new();
-    BINARY.get_or_init(|| resolve(std::env::var_os(ENV_BIN), build))
-}
-
 /// A running `rca-service`, stopped when dropped; its output is in `logs`.
 pub struct RcaService {
+    bin: PathBuf,
     child: Child,
     addr: SocketAddr,
     secret: String,
@@ -104,19 +61,19 @@ fn read_response(stream: &mut TcpStream) -> std::io::Result<String> {
 }
 
 impl RcaService {
-    /// Starts the service with `secret` (the executor channel's and the operator's) and `path` as the `PATH` its CLIs are found on, and
+    /// Starts the service `bin` with `secret` (the executor channel's and the operator's) and `path` as the `PATH` its CLIs are found on, and
     /// returns once `/health` answers. It knows nothing else of the environment: its home is a directory of its own.
-    pub fn start(secret: &str, path: &OsString) -> RcaService {
-        RcaService::start_with_env(secret, path, &[])
+    pub fn start(bin: &Path, secret: &str, path: &OsString) -> RcaService {
+        RcaService::start_with_env(bin, secret, path, &[])
     }
 
     /// `start`, with the environment variables `env` set as well (such as the address of the model API the service writes commit messages with).
-    pub fn start_with_env(secret: &str, path: &OsString, env: &[(&str, &str)]) -> RcaService {
+    pub fn start_with_env(bin: &Path, secret: &str, path: &OsString, env: &[(&str, &str)]) -> RcaService {
         // The port is chosen by binding port 0 and letting go of it, so another process (a test starting beside this one, a client's own
         // ephemeral port) can take it before the service binds: that is a lost race for the port, not a failure of the service, and a new
         // port settles it. Nothing else is tried again.
         for _ in 0..BIND_ATTEMPTS {
-            match RcaService::try_start(secret, path, env) {
+            match RcaService::try_start(bin, secret, path, env) {
                 Ok(service) => return service,
                 Err(log) if log.contains("server.bind.failed") => continue,
                 Err(log) => panic!("{log}"),
@@ -126,32 +83,30 @@ impl RcaService {
     }
 
     /// One start: the service, or what went wrong as text (the service's log when it ended before it served).
-    fn try_start(secret: &str, path: &OsString, env: &[(&str, &str)]) -> Result<RcaService, String> {
+    fn try_start(bin: &Path, secret: &str, path: &OsString, env: &[(&str, &str)]) -> Result<RcaService, String> {
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).expect("a free port").port();
         let home = tempfile::Builder::new().prefix("rca-service-home-").tempdir().expect("a home for the service");
         let env: Vec<(String, String)> = env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        let child = RcaService::spawn(secret, path, &env, port, home.path(), false);
+        let child = RcaService::spawn(bin, secret, path, &env, port, home.path(), false);
         let addr = SocketAddr::from(([127, 0, 0, 1], port));
-        let mut service = RcaService { child, addr, secret: secret.to_string(), home, path: path.clone(), env };
-        let deadline = Instant::now() + START_WAIT;
-        loop {
+        let mut service = RcaService { bin: bin.to_path_buf(), child, addr, secret: secret.to_string(), home, path: path.clone(), env };
+        let served = waits::wait_until("rca-service serves /health", START_WAIT, || {
             if let Ok(Some(status)) = service.child.try_wait() {
-                return Err(format!("rca-service ended with {status} before it served /health:\n{}", service.logs()));
+                return Some(Err(format!("rca-service ended with {status} before it served /health:\n{}", service.logs())));
             }
-            if http(addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200) {
-                return Ok(service);
-            }
-            if Instant::now() >= deadline {
-                return Err(format!("rca-service did not serve /health within {START_WAIT:?}:\n{}", service.logs()));
-            }
-            std::thread::sleep(Duration::from_millis(50));
+            http(addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200).then_some(Ok(()))
+        });
+        match served {
+            Ok(Ok(())) => Ok(service),
+            Ok(Err(ended)) => Err(ended),
+            Err(_) => Err(format!("rca-service did not serve /health within {START_WAIT:?}:\n{}", service.logs())),
         }
     }
 
     /// One process of the service over `home` on `port`, its output appended to the home's `service.log`.
-    fn spawn(secret: &str, path: &OsString, env: &[(String, String)], port: u16, home: &Path, append: bool) -> Child {
+    fn spawn(bin: &Path, secret: &str, path: &OsString, env: &[(String, String)], port: u16, home: &Path, append: bool) -> Child {
         let log = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(home.join("service.log")).expect("a log file");
-        Command::new(binary())
+        Command::new(bin)
             .env_clear()
             .envs(std::env::vars_os().filter(|(name, _)| name == "WF_PERFORMANCE_ENDPOINT" || name == "WF_PERFORMANCE_FIXTURE"))
             .env("PATH", path)
@@ -174,18 +129,14 @@ impl RcaService {
     pub fn restart(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        self.child = RcaService::spawn(&self.secret, &self.path, &self.env, self.addr.port(), self.home.path(), true);
-        let deadline = Instant::now() + START_WAIT;
-        loop {
+        self.child = RcaService::spawn(&self.bin, &self.secret, &self.path, &self.env, self.addr.port(), self.home.path(), true);
+        let served = waits::wait_until("rca-service serves /health again", START_WAIT, || {
             if let Ok(Some(status)) = self.child.try_wait() {
                 panic!("rca-service ended with {status} before it served /health again:\n{}", self.logs());
             }
-            if http(self.addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200) {
-                return;
-            }
-            assert!(Instant::now() < deadline, "rca-service did not serve /health again within {START_WAIT:?}:\n{}", self.logs());
-            std::thread::sleep(Duration::from_millis(50));
-        }
+            http(self.addr, "GET", "/health", &[], "").is_ok_and(|(status, _)| status == 200).then_some(())
+        });
+        assert!(served.is_ok(), "rca-service did not serve /health again within {START_WAIT:?}:\n{}", self.logs());
     }
 
     pub fn addr(&self) -> SocketAddr {
@@ -222,26 +173,6 @@ impl Drop for RcaService {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn given_a_prebuilt_service_named_or_not_when_resolved_then_the_named_one_is_used_without_a_build_and_none_builds() {
-        // Given a file standing for a prebuilt service
-        let dir = tempfile::tempdir().unwrap();
-        let prebuilt = dir.path().join("rca-service");
-        std::fs::write(&prebuilt, "").unwrap();
-        // When RCA_SERVICE_BIN names it, Then it is the program and nothing is built
-        assert_eq!(resolve(Some(prebuilt.clone().into_os_string()), || panic!("built though a program was named")), prebuilt);
-        // And when it names nothing, the build's program is
-        assert_eq!(resolve(None, || PathBuf::from("/built/rca-service")), PathBuf::from("/built/rca-service"));
-        // And a name that is no file stops the run saying which variable
-        let stopped = std::panic::catch_unwind(|| resolve(Some(dir.path().join("missing").into_os_string()), PathBuf::new)).unwrap_err();
-        assert!(stopped.downcast_ref::<String>().is_some_and(|message| message.contains("RCA_SERVICE_BIN=") && message.contains("is no file")));
-    }
-}
-
-#[cfg(test)]
 mod http_tests {
     use super::*;
 
@@ -255,10 +186,10 @@ mod http_tests {
             let mut buf = [0u8; 1024];
             let _ = conn.read(&mut buf);
             conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 6\r\n\r\n<html>").unwrap();
-            std::thread::sleep(Duration::from_secs(15));
+            waits::pace("the server holds the socket open past the probe", Duration::from_secs(15));
         });
         // When it is probed
-        let started = Instant::now();
+        let started = std::time::Instant::now();
         let result = http(addr, "GET", "/app", &[], "");
         // Then the status comes back without waiting for the socket to close
         assert_eq!(result.unwrap().0, 200);

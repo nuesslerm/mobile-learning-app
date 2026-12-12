@@ -60,17 +60,12 @@ impl RcaAgent {
 
     /// Retries only an rca that does not answer (a tailnet node that is still joining resolves no names yet); a protocol or group mismatch is final.
     pub fn check_waiting(&self, attempts: u32, pause: std::time::Duration) -> Result<(), String> {
-        let mut last = self.check();
-        for _ in 1..attempts {
-            match &last {
-                Err(e) if e.contains("did not answer its agent API") => {
-                    std::thread::sleep(pause);
-                    last = self.check();
-                }
-                _ => break,
-            }
-        }
-        last
+        let policy = waits::Backoff { first: pause, longest: pause, attempts };
+        let checked = waits::retry("the rca answers its agent API", policy, || match self.check() {
+            Err(e) if e.contains("did not answer its agent API") => Err(e),
+            other => Ok(other),
+        });
+        checked.unwrap_or_else(|spent| Err(spent.last))
     }
 
     /// Refuses at startup a service that speaks another protocol or lacks a group this server needs, instead of failing on the first request.

@@ -29,6 +29,7 @@ fn given_an_attach_whose_socket_drops_after_two_events_when_followed_then_all_th
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let authority = listener.local_addr().unwrap().to_string();
     let seen = Arc::new(Mutex::new(Vec::new()));
+    let (read_one, reads) = std::sync::mpsc::channel::<()>();
     let server = {
         let seen = seen.clone();
         std::thread::spawn(move || {
@@ -38,7 +39,9 @@ fn given_an_attach_whose_socket_drops_after_two_events_when_followed_then_all_th
             ws.send(Message::Text(json!({"id": request.id, "result": {"offset": 0}}).to_string().into())).unwrap();
             push(&mut ws, 0, b"hello");
             push(&mut ws, 5, b"abcd");
-            std::thread::sleep(Duration::from_millis(150));
+            for _ in 0..2 {
+                reads.recv_timeout(Duration::from_secs(5)).expect("the follower reads both events before the drop");
+            }
             let _ = ws.get_ref().shutdown(Shutdown::Both);
             let (stream, _) = listener.accept().unwrap();
             let mut ws = tungstenite::accept(stream).unwrap();
@@ -54,6 +57,7 @@ fn given_an_attach_whose_socket_drops_after_two_events_when_followed_then_all_th
     let mut events = vec![];
     while events.len() < 3 {
         events.push(stream.next(Duration::from_secs(5)).unwrap().expect("an event before the wait ran out"));
+        let _ = read_one.send(());
     }
     drop(stream);
     server.join().unwrap();

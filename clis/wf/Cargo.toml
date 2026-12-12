@@ -7,7 +7,7 @@ publish = false
 # The test kit hides every registry secret; the surface test compares each help text with wf-cli.md, mcp-guard reads
 # agent-config-sync's golden, and the dispatch test reads the binaries install-wf puts beside wf.
 [package.metadata.flow]
-inputs = ["../secrets/src/data/registry.json", "../../docs/reference/wf-cli.md", "../agent-config-sync/tests/flow/golden-guard-deny.json", "../../.github/actions/install-wf/action.yml"]
+inputs = ["../fuzzer/**/*.py", "../secrets/src/data/registry.json", "../../docs/reference/wf-cli.md", "../agent-config-sync/tests/flow/golden-guard-deny.json", "../../.github/actions/install-wf/action.yml"]
 
 # The integration tests are one flow binary (tests/flow.rs) driving the built `wf`; the binary's own unit tests run with `--bins`.
 [[bin]]
@@ -33,6 +33,7 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 agent-config-sync = { path = "../agent-config-sync" }
 cli-http = { path = "../http" }
 telemetry = { version = "0.1", registry = "mla", features = ["cli"] }
+waits = { version = "0.2", registry = "mla" }
 tempfile = "3"
 
 [dev-dependencies]

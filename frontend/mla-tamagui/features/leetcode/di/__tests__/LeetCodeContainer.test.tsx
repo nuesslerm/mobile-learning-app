@@ -1,3 +1,4 @@
+import { configureTracer, createTracer, memoryExporter } from '@lib/tracing';
 import { DependencyOverridesProvider } from '@lib/app-di';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,8 +44,8 @@ describe('createDefaultContainer', () => {
   });
 
   it('Given an override for every port, When createDefaultContainer called, Then returns the overrides verbatim', () => {
-    const fakeGateway = {} as LeetCodeGatewayPort;
-    const fakeVoice = {} as VoiceEditTransportPort;
+    const fakeGateway = { userStatus: () => 'from-the-fake-gateway' } as unknown as LeetCodeGatewayPort;
+    const fakeVoice = { transcribe: () => 'from-the-fake-voice' } as unknown as VoiceEditTransportPort;
     const fakeAudio = {} as AudioRecordingPort;
 
     const ports = createDefaultContainer({
@@ -53,8 +54,9 @@ describe('createDefaultContainer', () => {
       audio: fakeAudio,
     });
 
-    expect(ports.gateway).toBe(fakeGateway);
-    expect(ports.voice).toBe(fakeVoice);
+    // the data ports are traced, so they are the overrides' behavior rather than the same objects
+    expect(ports.gateway.userStatus()).toBe('from-the-fake-gateway');
+    expect((ports.voice.transcribe as () => unknown)()).toBe('from-the-fake-voice');
     expect(ports.audio).toBe(fakeAudio);
     expect(useExpoAudioRecordingPortMock).not.toHaveBeenCalled();
   });
@@ -97,7 +99,7 @@ describe('createDefaultContainer', () => {
   });
 
   it('Given DependencyOverridesProvider with a fake gateway and audio, When LeetCodeLiveContainer renders, Then the overrides reach useLeetCodePorts and voice stays live', () => {
-    const fakeGateway = {} as LeetCodeGatewayPort;
+    const fakeGateway = { userStatus: () => 'from-the-fake-gateway' } as unknown as LeetCodeGatewayPort;
     const fakeAudio = {} as AudioRecordingPort;
     let seen: LeetCodePorts | undefined;
     function Probe() {
@@ -115,9 +117,24 @@ describe('createDefaultContainer', () => {
       </DependencyOverridesProvider>
     );
 
-    expect(seen?.gateway).toBe(fakeGateway);
+    expect(seen?.gateway.userStatus()).toBe('from-the-fake-gateway');
     expect(seen?.audio).toBe(fakeAudio);
     expect(seen?.voice.transcribe).toBeTypeOf('function');
+  });
+});
+
+describe('the data ports of the container', () => {
+  it('Given a configured tracer, When a gateway and a drafts method are called through the container, Then each is a db span named by its store and method', () => {
+    const exporter = memoryExporter();
+    configureTracer(createTracer({ exporter, nowMs: () => 1, randomHex: (bytes) => 'f'.repeat(bytes * 2), onExportError: () => undefined }));
+    const gateway = { userStatus: () => 'ok' } as unknown as LeetCodeGatewayPort;
+    const codeDrafts = { read: () => null } as unknown as LeetCodePorts['codeDrafts'];
+
+    const ports = createDefaultContainer({ gateway, codeDrafts, audio: {} as AudioRecordingPort });
+    void ports.gateway.userStatus();
+    (ports.codeDrafts as unknown as { read: () => unknown }).read();
+
+    expect(exporter.spans.map((span) => span.name)).toEqual(['db.leetcode_gateway.userStatus', 'db.code_drafts.read']);
   });
 });
 

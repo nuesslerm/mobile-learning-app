@@ -12,7 +12,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub const SERVER_ARGS: &str = "serve";
 
@@ -183,10 +183,7 @@ impl Server {
     fn play_step(&self, step: &Step, session: &str, directory: &str, message: &str) -> bool {
         match step {
             Step::Sleep { ms } => {
-                let until = Instant::now() + Duration::from_millis(*ms);
-                while Instant::now() < until && !self.aborted(session) {
-                    std::thread::sleep(Duration::from_millis(5));
-                }
+                let _ = waits::wait_until("the session aborts", Duration::from_millis(*ms), || self.aborted(session).then_some(()));
             }
             Step::Line { text } => {
                 let Ok(line) = serde_json::from_str::<Value>(text) else { return true };
@@ -287,9 +284,7 @@ impl Server {
             std::process::exit(turn.exit_code);
         }
         if turn.hang && ended {
-            while !self.aborted(session) {
-                std::thread::sleep(Duration::from_millis(5));
-            }
+            let _ = waits::wait_until("the session aborts", Duration::MAX, || self.aborted(session).then_some(()));
         }
         if self.aborted(session) {
             self.emit(directory, "session.error", json!({"sessionID": session, "error": {"name": "MessageAbortedError", "data": {"message": "The operation was aborted."}}}));

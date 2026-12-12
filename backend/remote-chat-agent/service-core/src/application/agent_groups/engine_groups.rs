@@ -131,13 +131,7 @@ impl Rig {
     }
 
     async fn until(&self, what: &str, mut done: impl FnMut(&Rig) -> bool) {
-        for _ in 0..500 {
-            if done(self) {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        panic!("never happened: {what}");
+        waits::poll_until_async(what, Duration::from_secs(5), || done(self).then_some(())).await.unwrap_or_else(|m| panic!("never happened: {m}"));
     }
 
     async fn idle(&self, thread: &str) {
@@ -343,7 +337,7 @@ async fn given_a_forced_stop_when_the_turn_ends_then_its_queue_is_held_until_res
     assert_eq!(rig.kinds("t").iter().filter(|k| k.starts_with("thread.force") || *k == "queue.held").count(), 2);
     assert_eq!(rig.events("t").iter().rev().find(|e| e.kind == "turn.finished").unwrap().data["reason"], json!("interrupted"));
     // And the queued prompt did not start by itself, and the list says the queue is held
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    waits::pace_async("a queue that was not held would have started its prompt by now", Duration::from_millis(100)).await;
     assert_eq!(rig.spawner.prompts().len(), 1);
     assert_eq!(rig.ok("queue.list", json!({"thread": "t"})).await["held"], json!(true));
     // When the queue is resumed
@@ -931,7 +925,7 @@ async fn given_a_claude_turn_that_was_interrupted_when_another_starts_before_the
     rig.start_claude("t", "hold").await;
     rig.ok("turn.interrupt", json!({"thread": "t"})).await;
     let ends = async {
-        tokio::time::sleep(Duration::from_millis(150)).await;
+        waits::pace_async("the CLI ends the interrupted turn a moment later", Duration::from_millis(150)).await;
         let uuid = user_messages(&rig)[0]["uuid"].clone();
         linker.emit(json!({"type": "result", "subtype": "error_during_execution", "is_error": true, "terminal_reason": "aborted_streaming", "user_message_uuids": [uuid]}).to_string());
     };

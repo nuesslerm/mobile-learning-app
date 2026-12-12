@@ -7,13 +7,14 @@ import sqlite3
 import sys
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parents[3] / "mimic/cli/src/electron"))
-import checkpoints
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from fuzzer import checkpoints
 from discovery_coverage import screen
 
 
 def checkpoint_screen(snapshot):
-    lines = (line for line in snapshot.splitlines() if not line.lstrip().startswith('- button "More details →"'))
+    announcement = ('- heading "Conductor is back"', '- button "More details →"')
+    lines = (line for line in snapshot.splitlines() if not line.lstrip().startswith(announcement))
     return screen("\n".join(lines))
 
 
@@ -65,7 +66,7 @@ class ConductorState:
                     "activeIndex": str(open_chats.index(active))}
 
     @staticmethod
-    def restore(fixture, params):
+    def restore(fixture, params, *, make_id=uuid4):
         if set(params) != {"openChats", "closedChats", "activeIndex"}:
             raise checkpoints.CheckpointError("Unexpected Conductor checkpoint parameters")
         try:
@@ -81,7 +82,7 @@ class ConductorState:
             projects = db.execute("SELECT id, name FROM repos").fetchall()
             if len(projects) != 1 or projects[0][1] != "conductor-fixture":
                 raise checkpoints.CheckpointError("Checkpoint restore requires the disposable repository")
-            workspace = str(uuid4())
+            workspace = str(make_id())
             directory = "fixture-workspace"
             checkout = fixture.worktrees / directory
             branch = "fixture-workspace/seed"
@@ -97,7 +98,7 @@ class ConductorState:
                 VALUES (?, ?, ?, ?, ?, ?, 'ready', 'in-progress', 'fixture-target', 'fixture-target',
                         ?, 'write', 0, 0, datetime('now'), datetime('now'), datetime('now'))
             """, (workspace, workspace, projects[0][0], directory, branch, branch, str(checkout)))
-            chats = [str(uuid4()) for _ in range(open_chats + closed_chats)]
+            chats = [str(make_id()) for _ in range(open_chats + closed_chats)]
             db.executemany("""
                 INSERT INTO sessions
                     (id, workspace_id, status, agent_type, model, permission_mode, codex_thinking_level,

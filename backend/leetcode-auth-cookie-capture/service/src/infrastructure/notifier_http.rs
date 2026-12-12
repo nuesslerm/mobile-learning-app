@@ -1,3 +1,4 @@
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use capture_core::application::ports::{Notifier, PortError};
 use reqwest::Client;
@@ -25,7 +26,7 @@ impl Notifier for HttpNotifier {
             .post(format!("{}/notify", self.base_url))
             .header("X-Notify-Secret", self.secret.expose_secret())
             .json(&json!({ "text": text }))
-            .send()
+            .traced()
             .await
             .map_err(|e| PortError::new(e.to_string()))?;
         if response.status().is_success() {

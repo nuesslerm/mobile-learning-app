@@ -7,6 +7,7 @@ import {
   Gauge,
   Globe,
   Info,
+  Menu,
   LifeBuoy,
   MessageSquare,
   Mic,
@@ -42,4 +43,5 @@ export const homeIcons: Record<HomeIconKind, LucideIcon> = {
   about: Info,
   privacyPolicy: Shield,
   support: LifeBuoy,
+  menu: Menu,
 };

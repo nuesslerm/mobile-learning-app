@@ -7,7 +7,7 @@ use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn call(ex: &LocalExecutor, tool: &str, args: Value) -> ExecResult<Value> {
     execute(ex, "id-1", tool, &args, &mut |_: Stream, _: &str| {}, &mut |_| {})
@@ -31,11 +31,7 @@ fn alive(pid: i32) -> bool {
 }
 
 fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
-    while !done() {
-        assert!(Instant::now() < end, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(25));
-    }
+    waits::wait_until(what, Duration::from_secs(10), || done().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 fn root() -> (tempfile::TempDir, LocalExecutor) {

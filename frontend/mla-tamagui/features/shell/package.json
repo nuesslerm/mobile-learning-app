@@ -10,8 +10,14 @@
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
+    "./drawerHistory": "./src/state/drawerHistory.ts",
     "./BuoyPreviewTools": "./src/ui/BuoyPreviewTools.tsx",
-    "./labSkins": "./src/ui/skin/labSkins.ts"
+    "./labSkins": "./src/ui/skin/labSkins.ts",
+    "./multiUi": "./src/ui/skin/multiUi.tsx",
+    "./multiLayout": "./src/ui/skin/multiLayout.tsx",
+    "./routes/*": "./src/routes/*.tsx",
+    "./singleTamaguiUi": "./src/ui/skin/singleTamaguiUi.tsx",
+    "./singleOrcaUi": "./src/ui/skin/singleOrcaUi.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -19,6 +25,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@expo/ui": "~58.0.29",
+    "@lib/app-platform": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/skin": "workspace:*",
@@ -27,7 +35,10 @@
     "@buoy-gg/core": "7.0.103",
     "@buoy-gg/license": "7.0.103",
     "@buoy-gg/shared-ui": "7.0.103",
+    "expo-file-system": "~58.0.14",
+    "expo-glass-effect": "~58.0.5",
     "expo-router": "~58.0.32",
+    "expo-updates": "~58.0.22",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-reanimated": "4.7.1",

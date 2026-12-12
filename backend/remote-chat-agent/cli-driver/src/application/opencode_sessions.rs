@@ -296,7 +296,7 @@ impl Server {
                 (self.kill)();
                 return;
             }
-            tokio::time::sleep(wait.max(Duration::from_millis(5))).await;
+            waits::pace_async("the idle watch looks again", wait.max(Duration::from_millis(5))).await;
         }
     }
 
@@ -502,9 +502,8 @@ impl SessionDriver for OpencodeSessions {
         // A server that does not end the turn is taken down, so the thread is never left running for ever
         let grace = Duration::from_millis(self.shared.interrupt_grace_ms.load(Ordering::SeqCst));
         tokio::spawn(async move {
-            tokio::time::sleep(grace).await;
-            let still = server.inner().threads.get(&session).is_some_and(|t| t.tx.is_some() && t.turn == turn);
-            if still {
+            let still = || server.inner().threads.get(&session).is_some_and(|t| t.tx.is_some() && t.turn == turn);
+            if waits::poll_until_async("the interrupted turn ends", grace, || (!still()).then_some(())).await.is_err() {
                 server.shut("the opencode server did not end the interrupted turn");
             }
         });
@@ -599,13 +598,7 @@ mod tests {
     }
 
     async fn until(what: &str, mut ok: impl FnMut() -> bool) {
-        for _ in 0..400 {
-            if ok() {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        panic!("timed out waiting for {what}");
+        waits::poll_until_async(what, Duration::from_secs(4), || ok().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
     }
 
     fn calls(linker: &ScriptedLinker) -> Vec<(usize, String, String)> {

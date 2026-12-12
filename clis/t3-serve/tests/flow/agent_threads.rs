@@ -199,11 +199,7 @@ fn a_history_read_catches_the_rows_up_with_a_turn_that_ended_while_t3_was_down_a
 
 /// Waits up to 5 s for `done`, which is then true.
 fn wait_until(mut done: impl FnMut() -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !done() && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert!(done(), "not within 5 s");
+    waits::wait_until("the condition holds", std::time::Duration::from_secs(5), || done().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 #[test]
@@ -334,7 +330,7 @@ fn the_queue_stays_pending_when_its_first_subscription_fails_and_can_be_followed
     h.agent.append("t1", Some(&queued), AgentEventKind::Text("the existing reply".into()));
     h.agent.append("t1", Some(&queued), AgentEventKind::TurnFinished(Finish::Completed));
     let engine = Arc::new(Engine::open(h.store.clone(), h.clock.clone(), h.ids.clone()).unwrap());
-    let runner = Runner::new(h.agent.clone(), engine.clone(), h.store.clone(), h.log.clone());
+    let runner = Runner::new(h.agent.clone(), engine.clone(), h.store.clone(), h.log.clone(), std::sync::Arc::new(t3_serve::infrastructure::PollingWaiter));
     let attempts = || h.agent.calls.lock().unwrap().iter().filter(|method| **method == "thread.subscribe").count();
 
     // When the first attempt to follow fails before reading the queued turn.

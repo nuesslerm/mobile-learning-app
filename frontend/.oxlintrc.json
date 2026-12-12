@@ -92,7 +92,9 @@
         // a catch block logs or rethrows: a swallowed error is a silent failure on a device
         "mobile-learn/no-unhandled-catch": "error",
         // headers come from the design system (ScreenHeader, useScreenHeaderOptions): one place owns the native bar
-        "mobile-learn/no-direct-screen-header": "error"
+        "mobile-learn/no-direct-screen-header": "error",
+        // every request and persisted write is a span: tracedFetch instead of fetch, tracedPort around a storage
+        "mobile-learn/no-untraced-io": "error"
       }
     },
     {
@@ -113,8 +115,8 @@
       }
     },
     {
-      // the lab gallery shows both skins, a feature's test harness stands in for the root, and one test compares the two skins
-      "files": ["**/features/shell/src/ui/skin/labSkins.ts", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
+      // the lab gallery shows both skins, the single-skin builds name the one they bundle, a feature's test harness stands in for the root, and one test compares the two skins
+      "files": ["**/features/shell/src/ui/skin/labSkins.ts", "**/features/shell/src/ui/skin/single{Orca,Tamagui}Ui.tsx", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
       "rules": { "mobile-learn/only-root-names-a-skin": "off" }
     },
     {
@@ -126,6 +128,12 @@
       // the design system's native-header composite builds the header options, and tests plant them
       "files": ["**/composites/native-header/**", "**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**"],
       "rules": { "mobile-learn/no-direct-screen-header": "off" }
+    },
+    {
+      // the tracing library cannot trace its own export (a span for the export would export a span), tests drive fetch directly, and
+      // the WebView page bundles and Node scripts run outside the app's tracer
+      "files": ["**/libraries/tracing/**", "**/libraries/logging/ts-tracing/**", "mla-tamagui/lib/tracing.ts", "**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**", "**/testing/**", "**/e2e/**", "**/scripts/**", "**/pyodidePage.src.ts", "**/*.config.{js,cjs,mjs,ts}"],
+      "rules": { "mobile-learn/no-untraced-io": "off" }
     },
     {
       // test infrastructure: its catches report through the test run
@@ -148,7 +156,7 @@
     },
     {
       // Node scripts and verification drivers report to a terminal
-      "files": ["mla-tamagui/e2e/**/*.mjs", "mla-tamagui/scripts/**", "**/*.config.{js,cjs,mjs,ts}", "**/scripts/**"],
+      "files": ["mla-tamagui/e2e/**/*.{mjs,mts}", "mla-tamagui/scripts/**", "**/*.config.{js,cjs,mjs,ts}", "**/scripts/**", "**/testing/node/**"],
       "rules": { "no-console": "off" }
     },
     {

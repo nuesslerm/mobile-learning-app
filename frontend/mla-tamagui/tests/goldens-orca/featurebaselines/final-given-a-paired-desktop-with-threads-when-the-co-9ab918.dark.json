@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -38,7 +40,7 @@
       "HomeTab-usage",
       "HomeTab-automations"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nFeed\nConnect your desktop\nPair with Orca on your computer to check on your agents, jump into any terminal, and drive work from your phone.\n1\nOpen Orca desktop\nGo to Settings → Mobile and generate a pairing QR code.\n2\nScan the code\nTap Pair desktop below, then point your camera at the QR code on yo"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nFeed\nConnect your desktop\nPair with Orca on your computer to check on your agents, jump into any terminal, and drive work from your phone.\n1\nOpen Orca desktop\nGo to Settings → Mobile and generate a pairing QR code.\n2\nScan the code\nTap Pair desktop below, then point your camera at t"
   },
   "timings": {
     "render_ms": 207

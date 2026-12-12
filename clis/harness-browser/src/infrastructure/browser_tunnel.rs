@@ -3,8 +3,6 @@
 //! `http://localhost:<port>` URLs. Foreground on purpose: a backgrounded tunnel outlives its task and then serves a stale
 //! mapping after a VM recreate. Ctrl-C is the teardown.
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
 struct Mapping {
     name: &'static str,
@@ -85,15 +83,10 @@ pub fn run(args: &[String]) -> Option<i32> {
         return Some(0);
     }
     println!("\nForwarding. Press Ctrl-C to stop.");
-    let stop = std::sync::Arc::new(AtomicBool::new(false));
-    for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
-        if signal_hook::flag::register(signal, std::sync::Arc::clone(&stop)).is_err() {
-            wf_kit::wf_err!("wf: cannot install the stop handler for signal {signal}");
-            return Some(1);
-        }
-    }
-    while !stop.load(Ordering::SeqCst) {
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    let Ok(mut signals) = signal_hook::iterator::Signals::new([signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM]) else {
+        wf_kit::wf_err!("wf: cannot install the stop handler for SIGINT and SIGTERM");
+        return Some(1);
+    };
+    signals.forever().next();
     Some(130)
 }

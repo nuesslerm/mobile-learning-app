@@ -3,7 +3,6 @@ status: open
 area: leetcode
 paths:
   - "frontend/mla-tamagui/features/leetcode/ui/MermaidDiagram.tsx"
-  - "frontend/mla-tamagui/features/leetcode/ui/ProblemListScreen.tsx"
   - "frontend/mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx"
   - "frontend/mla-tamagui/features/leetcode/domain/**"
   - "frontend/mla-tamagui/.dependency-cruiser.cjs"

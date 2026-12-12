@@ -4,7 +4,7 @@ date: 2026-10-25
 category: conventions
 tags: [logging, telemetry, call-site, contract, rust, black-box-test]
 problem_type: convention
-module: clis/telemetry
+module: libraries/logging/rust
 ---
 
 ## Context
@@ -15,7 +15,7 @@ exception stacks with source maps. See [Logging](logging.md).
 
 ## The rule
 
-`clis/telemetry/contract/callsite.json` is the contract, and the Rust package owns it. A record carries:
+`libraries/logging/callsite.json` is the contract (beside the spec and the shared redaction cases). A record carries:
 
 - `file`: the source path relative to the cargo workspace, such as `telemetry/src/x.rs`.
 - `line`: the 1-based line of the logging call.
@@ -29,7 +29,7 @@ A fixture source marks each logging call with a trailing `// @site <case> fn=<na
 markers and compares them with the records the implementation emitted, and it fails a case that is missing, duplicated or unmarked.
 Adding a case is writing a marker.
 
-`clis/telemetry/tests/flow.rs` runs `tests/fixtures/callsite.rs` through
+`libraries/logging/rust/tests/flow.rs` runs `tests/fixtures/callsite.rs` through
 `record!` and checks the resulting console lines.
 
 ## Not yet done

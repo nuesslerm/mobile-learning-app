@@ -25,8 +25,8 @@ function setup(javascript: FakePageScript = {}) {
     format: vi.fn(async (p: { lang: string; code: string }) => p.code),
     loginCaptureStatus: vi.fn(async () => ({ active: false, expiresAt: null })),
   };
-  const python: FakePageHost = createFakePageHost({ readyAfterMs: 5 });
-  const js: FakePageHost = createFakePageHost({ readyAfterMs: 5, ...javascript });
+  const python: FakePageHost = createFakePageHost();
+  const js: FakePageHost = createFakePageHost(javascript);
   const deviceRunner = createDeviceRunnerRouter({
     python3: createPyodideRunner({ host: python, limits: LIMITS }),
     javascript: createJavaScriptRunner({ host: js, limits: LIMITS }),

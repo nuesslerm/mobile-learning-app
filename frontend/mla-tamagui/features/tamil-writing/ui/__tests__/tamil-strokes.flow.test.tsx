@@ -1,5 +1,5 @@
-import { screen, userEvent, waitFor, type FlowSession, type StrokeTransform } from '@lib/flow-test-harness';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, userEvent, waitFor, type FlowSession, type StrokeTransform } from '@lib/flow-test-harness';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
 
@@ -55,21 +55,31 @@ describe('Tamil writing stroke guide', () => {
   );
 });
 
+// The demo steps on its own clock; the test moves that clock, so each stroke is observed by itself, never raced.
+const STEP_MS = 650;
+const nextStroke = () => act(async () => { vi.advanceTimersByTime(STEP_MS); });
+
 describe('Tamil writing stroke demo', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('given a letter of two strokes, when the demo plays, then each stroke is shown in turn and the demo ends by itself', async () => {
     const session = await app.render('/tamil/write/uyir-a');
     await session.layout('TamilWriteCanvas', padSize);
     await session.layout(surfaceId, padSize);
     const surface = session.getByTestId(surfaceId);
     expect(surface.getAttribute('data-active-guide')).toBe('');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    await userEvent.click(screen.getByLabelText('Play stroke demo'));
+    fireEvent.click(screen.getByLabelText('Play stroke demo'));
     const first = surface.getAttribute('data-active-guide');
     expect(first).not.toBe('');
-    await waitFor(() => expect(surface.getAttribute('data-active-guide')).not.toBe(first), { timeout: 2000 });
+    await nextStroke();
+    expect(surface.getAttribute('data-active-guide')).not.toBe(first);
+    expect(surface.getAttribute('data-active-guide')).not.toBe('');
     expect(screen.getByLabelText('Stop demo')).toBeTruthy();
 
-    await waitFor(() => expect(screen.getByLabelText('Play stroke demo')).toBeTruthy(), { timeout: 2000 });
+    await nextStroke();
+    expect(screen.getByLabelText('Play stroke demo')).toBeTruthy();
     expect(surface.getAttribute('data-active-guide')).toBe('');
   });
 

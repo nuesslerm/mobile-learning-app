@@ -1,4 +1,4 @@
-//! `wf cache event <layer> <restore|save>`: one restore or save of a cache layer of a CI job, recorded in the CI database (`CI_CACHE_EVENTS`), logged
+//! `wf cache event <layer> <restore|save>`: one restore or save of a cache layer of a CI job, recorded in the CI database (`CI_CACHE_EVENT`), logged
 //! (`cache.event`), counted (`ci.cache.events`, `ci.cache.problems`) and, when it failed, shouted: an `::error title=cache restore failed::` annotation and a
 //! red line in the step summary. The actions run it after `actions/cache`, whose step is `continue-on-error` so a failed restore never fails the job; this
 //! is where the failure stops being silent. It exits 0 whatever it finds.

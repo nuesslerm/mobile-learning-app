@@ -786,9 +786,9 @@ jobs:
             }' > "$RUNNER_TEMP/plan.json"
           jq -r '.stages | to_entries[] | "\(.key): \(.value | length) test(s)"' "$RUNNER_TEMP/plan.json"
           # telemetry has its own [workspace] (not a member of clis/Cargo.toml): ask its own manifest
-          tsf=$(ts_leaf frontend/libraries/logging/src)
+          tsf=$(ts_leaf libraries/logging/ts/src)
           [ -n "$tsf" ] || { echo "::error::no TypeScript file to change"; exit 1; }
-          crs=$(BENCH_MANIFEST=clis/telemetry/Cargo.toml leaf_crate_source telemetry) || { echo "::error::no crate source to change"; exit 1; }
+          crs=$(BENCH_MANIFEST=libraries/logging/rust/Cargo.toml leaf_crate_source telemetry) || { echo "::error::no crate source to change"; exit 1; }
           printf '%s\n%s\n' "$tsf" "$crs" > "$BENCH_DIR/narrow.txt"
           cat "$BENCH_DIR/narrow.txt"
           cat > "$BENCH_DIR/nx.sh" <<'EOS'
@@ -827,12 +827,12 @@ jobs:
             ~/.nx/*/cache
             ~/.nx/*/databases
           key: bench-${{ github.run_id }}-${{ env.BENCH_NAME }}-cache
-      - name: Wipe the local copy and the crate's target directories (telemetry builds in its own clis/telemetry/target)
+      - name: Wipe the local copy and the crate's target directories (telemetry builds in its own libraries/logging/rust/target)
         shell: bash
         run: |
           # shellcheck source=/dev/null
           . "$BENCH_LIB"
-          rm -rf "$HOME/.nx" clis/target clis/telemetry/target
+          rm -rf "$HOME/.nx" clis/target libraries/logging/rust/target
           mark restore
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: rst

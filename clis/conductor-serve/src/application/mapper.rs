@@ -174,7 +174,7 @@ impl Mapper<'_> {
                     rca_turn: id_at(&result, "/turn")?,
                 })
             }
-            Operation::Steer { chat, user_message, prompt } => {
+            Operation::Steer { rpc_id, chat, user_message, prompt } => {
                 let Some(mapped) = self.state.result(Write::Chat, &chat)? else {
                     return Ok(Mapped::Forward);
                 };
@@ -193,7 +193,7 @@ impl Mapper<'_> {
                     ..Default::default()
                 };
                 self.write(Write::Steer, &key, TURN_STEER, params.to_value(), Value::Null)?;
-                Ok(Mapped::Reply(Value::Null))
+                Ok(rpc_id.map_or(Mapped::Reply(Value::Null), |id| Mapped::SidecarReply(id, json!({}))))
             }
             Operation::QuestionReply { id, answers } => {
                 let key = id.to_string();

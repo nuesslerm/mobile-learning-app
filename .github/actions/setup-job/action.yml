@@ -46,6 +46,8 @@ runs:
         echo "WF_TAILNET_SOCKS=" >> "$GITHUB_ENV"
         echo "BWS_SERVER_URL=https://vault.bitwarden.eu" >> "$GITHUB_ENV"
 
+    - uses: ./.github/actions/mla-registry
+
     - uses: ./.github/actions/hosted-dns
     - uses: ./.github/actions/hosted-apt
       if: ${{ inputs.apt-packages != '' }}

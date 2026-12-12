@@ -2,6 +2,7 @@
 //! and the server-sent `/event` stream. The server is on the compose network, so there is no TLS here. `Http` is the real transport,
 //! the `Opencode` port; `rca_service_core::application::opencode_client::Client` is what the features call.
 
+use service_kit::outbound::TracedSend;
 use remote_chat_agent_core::application::ports::{DataStream, Reply};
 use rca_service_core::application::opencode_client::FETCH_TIMEOUT;
 use remote_chat_agent_core::application::ports::Opencode;
@@ -46,14 +47,14 @@ impl Http {
 impl Opencode for Http {
     async fn request(&self, method: &str, path: &str, body: Option<&Value>, timeout: Duration) -> Result<Reply, String> {
         let method = Method::from_bytes(method.as_bytes()).unwrap_or(Method::GET);
-        let response = self.builder(method, path, body).timeout(timeout).send().await.map_err(|e| e.to_string())?;
+        let response = self.builder(method, path, body).timeout(timeout).traced().await.map_err(|e| e.to_string())?;
         let status = response.status().as_u16();
         let body = response.bytes().await.map_err(|e| e.to_string())?.to_vec();
         Ok(Reply { status, body })
     }
 
     async fn open_stream(&self, path: &str) -> Result<DataStream, String> {
-        let response = self.builder(Method::GET, path, None).send().await.map_err(|e| e.to_string())?;
+        let response = self.builder(Method::GET, path, None).traced().await.map_err(|e| e.to_string())?;
         if !response.status().is_success() {
             return Err(format!("opencode {path} responded with {}", response.status().as_u16()));
         }

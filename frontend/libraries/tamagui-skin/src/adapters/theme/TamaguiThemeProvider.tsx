@@ -1,8 +1,9 @@
 import {
   SkinThemeProvider,
   useAppearancePreference,
+  useHydratedColorScheme,
 } from '@lib/skin';
-import { compactColors } from '@lib/tamagui-design-system';
+import { CompactSchemeProvider, compactColors } from '@lib/tamagui-design-system';
 import { Theme, useTheme } from '@lib/tamagui-design-system/primitives';
 import {
   getDefaultTheme,
@@ -11,7 +12,6 @@ import {
   usePresetThemeStore,
 } from '@lib/tamagui-design-system/theme';
 import { useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { agentThemeFrom } from '../../core/agentTheme';
 
@@ -29,17 +29,20 @@ export function TamaguiThemeProvider({ children }: { children: ReactNode }) {
   const { preference } = useAppearancePreference();
   const activeThemeId = usePresetThemeStore((state) => state.activeThemeId);
   const themeMode = usePresetThemeStore((state) => state.themeMode);
-  const system = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const system = useHydratedColorScheme() === 'dark' ? 'dark' : 'light';
   const name = resolveActiveThemeName(
     activeThemeId,
     preference === 'system' ? themeMode : preference,
     system
   );
+  const resolvedScheme = name.endsWith('_dark') ? 'dark' : 'light';
   return (
     <Theme name={name}>
-      <SkinThemeBridge scheme={name.endsWith('_dark') ? 'dark' : 'light'} appearanceName={((activeThemeId && getPresetThemeById(activeThemeId)) || getDefaultTheme()).name}>
-        {children}
-      </SkinThemeBridge>
+      <CompactSchemeProvider value={resolvedScheme}>
+        <SkinThemeBridge scheme={resolvedScheme} appearanceName={((activeThemeId && getPresetThemeById(activeThemeId)) || getDefaultTheme()).name}>
+          {children}
+        </SkinThemeBridge>
+      </CompactSchemeProvider>
     </Theme>
   );
 }

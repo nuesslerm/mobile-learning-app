@@ -242,14 +242,16 @@ The harness holds only stubs and its driver API. It never ships a feature's doub
 `requestPermission()` answers with `promptAnswer` (allow by default) and moves `recorder.permission` to `'granted'` or
 `'denied'`; `start()` before that rejects as a phone does.
 
-### A stub (`src/adapters/stubs/<package>.cjs`, or `.mjs` for default-only exports)
+### A stub (`src/adapters/stubs/<package>.ts`)
 
 - **Add it once**, as an alias in `flowTestAliases()` (`src/adapters/vitest/flowTestConfig.ts`),
   so every package gets it. Never alias per package.
-- **Shape rule.** The module object is the default export, with named exports as
-  own properties. Vite's CJS interop can hand `import X from` the whole module,
-  and it builds named imports by enumerating own keys, so a bare Proxy breaks
-  them.
+- **Shape rule.** A typed ES module: the module object is the default export and every named export is declared, so
+  `import X from` and `import { a } from` both work. Check the object with `satisfies StubOf<typeof import('<package>')>`
+  (`stubs/types.ts`): a name the real package does not export fails `tsc`, so a rename or removal upstream shows up here.
+  Only a module that must answer any name (`lucide-react-native`, a Proxy) stays `.cjs`; it is on the Z1 allowlist.
+- **Shared state** (the router's calls and params, the drawer's navigation context) lives in
+  `src/adapters/flowRouterState.ts`, imported by the stub and the harness alike, never on `globalThis`.
 - **Inert where it can't be faithful, faithful where tests look.** Pass children
   and testIDs through. Drive real callbacks from DOM events, as the
   gesture-handler stub does from pointer events.

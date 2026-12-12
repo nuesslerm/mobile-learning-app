@@ -346,7 +346,7 @@ fn given_a_subscription_when_the_log_grows_then_the_phone_gets_a_snapshot_then_a
     // When a turn starts and the assistant answers
     rig.agent.request("turn.start", json!({"thread": "claude_rec", "workspace": "main", "driver": "claudeAgent", "prompt": "again"})).unwrap();
     rig.threads.push("claude_rec", json!({"type": "message.delta", "role": "assistant", "text": "done"}));
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("the stream's poll interval passes", Duration::from_millis(300));
     let frames: Vec<Value> = rig.conn.poll().iter().map(|f| serde_json::from_str(f).unwrap()).collect();
     // Then one batch follows whose cursor is the new head and whose items are only those the new events changed
     assert_eq!(frames.len(), 1, "{frames:?}");
@@ -539,7 +539,7 @@ fn given_queued_prompts_when_a_page_a_catch_up_and_a_stream_are_read_then_each_c
     assert_eq!(cards(&opening[0]["result"]), want);
     // And a prompt queued afterwards arrives in the next batch as the whole list
     rig.ok("agentSession.send", json!({"envelope": env("claude_q", "add9", "f"), "delivery": "queue-if-active", "body": body("four")}));
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("the stream's poll interval passes", Duration::from_millis(300));
     let frames: Vec<Value> = rig.conn.poll().iter().map(|f| serde_json::from_str(f).unwrap()).collect();
     assert_eq!(cards(&frames[0]["result"]).iter().map(|c| c.2.clone()).collect::<Vec<_>>(), vec!["one", "two", "three", "four"]);
     // And after a forced stop holds the queue, no card is next and the pause is published
@@ -1362,7 +1362,7 @@ fn given_a_native_chat_subscription_when_the_chat_grows_then_the_phone_gets_the_
     // When a turn starts and the assistant answers
     rig.agent.request("turn.start", json!({"thread": "claude_rec", "workspace": "main", "driver": "claudeAgent", "prompt": "again"})).unwrap();
     rig.threads.push("claude_rec", json!({"type": "message.delta", "role": "assistant", "text": "done"}));
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("the stream's poll interval passes", Duration::from_millis(300));
     let frames: Vec<Value> = rig.conn.poll().iter().map(|f| serde_json::from_str(f).unwrap()).collect();
     // Then one appended frame carries the changed rows and the chat is working
     assert_eq!(frames.len(), 1, "{frames:?}");
@@ -1398,7 +1398,7 @@ fn given_an_agent_the_host_does_not_run_or_a_chat_rca_lacks_when_subscribed_then
     assert!(waiting.is_empty(), "{waiting:?}");
     // When the chat appears and the stream is polled, Then its snapshot follows
     rig.recorded("claude_later");
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("the stream's poll interval passes", Duration::from_millis(300));
     let frames: Vec<Value> = rig.conn.poll().iter().map(|f| serde_json::from_str(f).unwrap()).collect();
     assert_eq!(frames.iter().filter(|f| f["result"]["type"] == "snapshot" && f["result"]["messages"].as_array().is_some_and(|m| !m.is_empty())).count(), 1, "{frames:?}");
 }
@@ -1467,13 +1467,13 @@ fn given_chats_when_a_capable_client_subscribes_to_the_status_feed_then_it_gets_
     assert_eq!(by("claude_new")["status"], Value::Null);
     // When a turn starts on the empty chat
     rig.agent.request("turn.start", json!({"thread": "claude_new", "workspace": "main", "driver": "claudeAgent", "prompt": "again"})).unwrap();
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("the stream's poll interval passes", Duration::from_millis(300));
     let later: Vec<Value> = conn.poll().iter().map(|f| serde_json::from_str(f).unwrap()).collect();
     // Then exactly one status frame follows, for that chat, now working on the prompt
     assert_eq!(later.len(), 1, "{later:?}");
     assert_eq!((later[0]["result"]["type"].clone(), later[0]["result"]["session"]["sessionId"].clone(), later[0]["result"]["session"]["status"].clone(), later[0]["result"]["session"]["latestPrompt"].clone()), (json!("status"), json!("claude_new"), json!("working"), json!("again")));
     // And with nothing more changing, a later tick sends nothing
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("the stream's poll interval passes", Duration::from_millis(300));
     assert!(conn.poll().is_empty());
 }
 

@@ -84,9 +84,9 @@ fn wf_lists_the_tools_with_a_login_names_them_for_an_unknown_one_and_refuses_the
     // Then every tool with an auth descriptor is printed in registry order with its login mode and the vault key it lands in, the unknown one names them, and the flag is refused
     assert_eq!(
         (list.exit_code, list.stdout.as_str()),
-        (0, "claude: link, vault CLAUDE_CODE_OAUTH_TOKEN\ncodex: link, vault CODEX_OAUTH_JSON_B64\ncodex-ci: link, vault CODEX_CI_OAUTH_JSON_B64\nopencode: vnc\ngemini: vnc\ngcloud: vnc, vault GCLOUD_DRIVE_CREDENTIALS_DB_B64\nleetcode: vnc\n")
+        (0, "claude: link, vault CLAUDE_CODE_OAUTH_TOKEN\ncodex: link, vault CODEX_OAUTH_JSON_B64\ncodex-ci: link, vault CODEX_CI_OAUTH_JSON_B64\nopencode: vnc\ngemini: vnc\ngcloud: vnc, vault GCLOUD_DRIVE_CREDENTIALS_DB_B64\nleetcode: vnc\nmobbin: vnc\n")
     );
-    assert_eq!((unknown.exit_code, unknown.stderr.as_str()), (1, "Unknown tool: nope\nKnown tools: claude, codex, codex-ci, opencode, gemini, gcloud, leetcode\n"));
+    assert_eq!((unknown.exit_code, unknown.stderr.as_str()), (1, "Unknown tool: nope\nKnown tools: claude, codex, codex-ci, opencode, gemini, gcloud, leetcode, mobbin\n"));
     assert!(retired.exit_code == 2 && retired.stderr.contains("--remote was removed") && d.server.requests().is_empty(), "{}", retired.stderr);
 }
 
@@ -303,6 +303,8 @@ fn the_listener_admits_only_the_owner_starts_and_reuses_sessions_and_gates_the_v
     let page = l.gate(&format!("/?t={token}"), &[]);
     let by_cookie = l.gate("/frame", &[("cookie", &format!("vnc_auth_t={token}"))]);
     let elsewhere = l.gate(&format!("/?t={token}"), &[]);
+    let keyboard = l.gate(&format!("/keyboard.js?t={token}"), &[]);
+    let keyboard_refused = l.gate("/keyboard.js", &[]).status;
     // Then every route is 403 without it; with it the viewer is served with an HttpOnly cookie that alone opens it again
     assert_eq!(refused, [403, 403, 403, 403]);
     assert_eq!((page.status, page.header("content-type")), (200, Some("text/html; charset=utf-8")));
@@ -310,6 +312,9 @@ fn the_listener_admits_only_the_owner_starts_and_reuses_sessions_and_gates_the_v
     assert_eq!(page.header("set-cookie"), Some(format!("vnc_auth_t={token}; HttpOnly; Path=/; SameSite=Lax").as_str()));
     assert_eq!(by_cookie.status, 503, "past the gate, and there is no browser yet");
     assert_eq!(elsewhere.status, 200);
+    assert!(page.text().contains("src=\"/keyboard.js\"") && page.text().contains("id=\"mockkb\""), "the viewer loads the shared keyboard");
+    assert_eq!((keyboard_refused, keyboard.status, keyboard.header("content-type")), (403, 200, Some("text/javascript; charset=utf-8")));
+    assert!(keyboard.text().contains("MockKeyboard"), "the keyboard route serves the bundle");
 
     // When a frame, a tap, garbage, an unknown event and an unknown route are asked for with no browser running
     let input = |body: &str| fetch(l.gate, "POST", &format!("/input?t={token}"), &[], Some(body)).status;
@@ -577,6 +582,7 @@ fn a_gcloud_login_mirrors_its_credential_into_the_vault_and_clear_empties_that_s
     // Given a vault that holds the gcloud secret, and a listener that finishes the login with its credential file
     let d = Desk::new();
     d.stub("bws", VAULT_STUB);
+    d.stub("gcloud", "exit 0");
     let content = base64::engine::general_purpose::STANDARD.encode("sqlite-bytes");
     let edit = [("BWS_ADMIN_ACCESS_TOKEN", Some("edit".to_string()))];
     d.server.routes(&[
@@ -599,7 +605,7 @@ fn a_gcloud_login_mirrors_its_credential_into_the_vault_and_clear_empties_that_s
     std::fs::remove_file(d.home.join("bws.log")).unwrap();
     let cleared = d.login(&["gcloud", "--clear"], &edit);
     // Then the secret is first emptied (a value no restore can use as a login), then set again by the new login
-    assert_eq!(cleared.exit_code, 0, "{}", cleared.stderr);
+    assert_eq!(cleared.exit_code, 0, "stdout: {}\nstderr: {}", cleared.stdout, cleared.stderr);
     assert!(cleared.stdout.contains("gcloud: vault secret GCLOUD_DRIVE_CREDENTIALS_DB_B64 cleared"), "{}", cleared.stdout);
     let log = std::fs::read_to_string(d.home.join("bws.log")).unwrap();
     let edits: Vec<&str> = log.lines().filter(|l| l.contains("secret edit")).collect();

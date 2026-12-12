@@ -1,6 +1,12 @@
 Usage: wf content import-tamil <deck.apkg> [--check]
+       wf content render-mascots [--only <id>] [--size 512] [--check]
 
 Generate the bundled offline Tamil course from the approved Anki deck.
 Use --check to compare the checked-in curriculum and Tamil audio byte for byte.
 Prints JSON with notes, topics, tamilAudio and audioBytes.
 Requires Python 3.11 or newer.
+
+render-mascots renders the Rendered mascot set with Blender (headless; WF_BLENDER overrides the path), writes
+the webp layers under frontend/libraries/skin/assets/mascots/rendered and regenerates renderedLayers.ts.
+--check renders nothing: it fails when renderedLayers.ts differs from the layers on disk.
+Prints JSON with ok, rendered, layers and bytes.

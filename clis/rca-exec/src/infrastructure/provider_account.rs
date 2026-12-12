@@ -45,23 +45,22 @@ pub fn update(args: &UpdateProgram, path: &Path, search: &str, home: &Path, limi
         });
     }
     drop(tx);
-    let deadline = Instant::now() + limit;
     let mut out = Vec::new();
-    let status = loop {
+    let ended = waits::wait_until("the update ends", limit, || {
         while let Ok(chunk) = rx.try_recv() {
             out.extend_from_slice(&chunk);
             if out.len() > UPDATE_OUTPUT_MAX * 4 {
                 out.drain(..out.len() - UPDATE_OUTPUT_MAX * 2);
             }
         }
-        if let Some(status) = child.try_wait().map_err(io)? {
-            break status;
-        }
-        if Instant::now() >= deadline {
+        child.try_wait().transpose()
+    });
+    let status = match ended {
+        Ok(status) => status.map_err(io)?,
+        Err(_) => {
             kill_group(&mut child);
             return Err(ExecError::new(Code::Io, format!("the update did not end in {} seconds", limit.as_secs())));
         }
-        std::thread::sleep(Duration::from_millis(20));
     };
     // The pump threads may still hold the last lines of a finished process
     while let Ok(chunk) = rx.recv_timeout(Duration::from_millis(100)) {

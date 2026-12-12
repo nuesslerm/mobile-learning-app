@@ -141,7 +141,7 @@ impl Workspace {
 
     /// The app's EAS project, committed: what an update's base is made of.
     fn commit_eas_project(&self) {
-        self.write("repo/frontend/mla-tamagui/app.config.js", "module.exports = { expo: { runtimeVersion: 'exposdk:57.0.0', extra: { eas: { projectId: 'proj-1' } } } };\n");
+        self.write("repo/frontend/mla-tamagui/app.config.ts", "module.exports = { expo: { runtimeVersion: 'exposdk:57.0.0', extra: { eas: { projectId: 'proj-1' } } } };\n");
         self.commit("the app's EAS project");
     }
 
@@ -739,12 +739,12 @@ fn android_units_load_the_update_ci_published() {
         assert_eq!(std::fs::read_to_string(w.root.join("runner.log")).unwrap().lines().count(), started, "{what}");
     }
     // and an app without an EAS project has no update to open
-    let config = "repo/frontend/mla-tamagui/app.config.js";
+    let config = "repo/frontend/mla-tamagui/app.config.ts";
     let with_project = std::fs::read_to_string(w.path(config)).unwrap();
     w.write(config, "module.exports = { expo: { runtimeVersion: 'exposdk:57.0.0' } };\n");
     serve(&w, pointer("g-1", &head));
     let no_project = run("success", &[]);
-    assert!(Workspace::summary(&no_project)["units"][0]["note"].as_str().unwrap().contains("app.config.js names no projectId"), "{}", no_project.stdout);
+    assert!(Workspace::summary(&no_project)["units"][0]["note"].as_str().unwrap().contains("app.config.ts names no projectId"), "{}", no_project.stdout);
     w.write(config, &with_project);
     // and with no pointer file
     unserve(&w);

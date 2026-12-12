@@ -23,6 +23,10 @@ pub(crate) fn visible_hierarchy() -> String {
     format!("({}).tree", finder(&json!({ "mode": "tree" })))
 }
 
+pub(crate) fn visible_hierarchy_with_markup() -> String {
+    format!("({}).tree", finder(&json!({ "mode": "tree", "markup": true })))
+}
+
 /// The page finder as a function of its spec.
 fn find_fn() -> &'static str {
     FIND.trim().trim_end_matches(';').trim_end_matches("(WF_FIND_SPEC)")
@@ -145,6 +149,7 @@ fn absolute(path: &str) -> String {
 fn dom_key(key: Key) -> &'static str {
     match key {
         Key::Enter => "Enter",
+        Key::ShiftEnter => "Shift+Enter",
         Key::Backspace => "Backspace",
         Key::Tab => "Tab",
         Key::Left => "ArrowLeft",
@@ -152,6 +157,7 @@ fn dom_key(key: Key) -> &'static str {
         Key::Up => "ArrowUp",
         Key::Down => "ArrowDown",
         Key::CtrlEnd => "Control+End",
+        Key::CtrlMeta2 => "Control+Meta+2",
         Key::MetaF => "Meta+f",
         Key::MetaG => "Meta+g",
         Key::MetaShiftG => "Meta+Shift+g",
@@ -330,27 +336,28 @@ if(unknown||t0-w.at<={look_ms}+20)wake();else w.wake=wake;timer=setTimeout(()=>d
         Ok(s)
     }
 
-    /// A page without the device frame's shell: a look every 100 ms.
+    /// A page without the device frame's shell: the element is looked up until it shows (or goes) or `end` passes.
     fn poll_visibility(&self, sel: &Sel, want: bool, end: Instant) -> Result<bool, String> {
-        loop {
-            if self.get_element(sel)?.is_some() == want {
-                return Ok(true);
-            }
-            harness_core::run_stop::check()?;
-            if Instant::now() >= end {
-                return Ok(false);
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        let flipped = waits::wait_until("the element shows or goes", end.saturating_duration_since(Instant::now()), || match self.get_element(sel) {
+            Ok(found) if found.is_some() == want => Some(Ok(true)),
+            Ok(_) => harness_core::run_stop::check().err().map(Err),
+            Err(e) => Some(Err(e)),
+        });
+        flipped.unwrap_or(Ok(false))
     }
 
     fn keyboard(&self) -> Result<Value, String> {
-        let mut framed = self.client.eval(false, KEYBOARD)?;
         // the shell's state flips before the page draws the keyboard, so a read in between has no rectangle yet
-        let end = Instant::now() + Duration::from_secs(3);
-        while framed["visible"] == true && framed["bounds"].is_null() && Instant::now() < end {
-            std::thread::sleep(Duration::from_millis(50));
-            framed = self.client.eval(false, KEYBOARD)?;
+        let undrawn = |k: &Value| k["visible"] == true && k["bounds"].is_null();
+        let mut framed = self.client.eval(false, KEYBOARD)?;
+        if undrawn(&framed) {
+            let drawn = waits::wait_until("the keyboard draws its rectangle", Duration::from_secs(3), || match self.client.eval(false, KEYBOARD) {
+                Ok(k) if undrawn(&k) => None,
+                read => Some(read),
+            });
+            if let Ok(read) = drawn {
+                framed = read?;
+            }
         }
         if framed.is_object() {
             return Ok(framed);
@@ -394,6 +401,15 @@ impl Device for BrowserDevice {
 
     fn swipe(&self, from: (f64, f64), to: (f64, f64), duration_ms: u64) -> Result<(), String> {
         self.client.call("swipe", json!({ "from": { "x": from.0, "y": from.1 }, "dx": to.0 - from.0, "dy": to.1 - from.1, "durationMs": duration_ms, "screen": true })).map(|_| ())
+    }
+
+    fn drag(&self, from: (f64, f64), to: (f64, f64)) -> Result<(), String> {
+        self.client.call("drag", json!({
+            "from": {"x": from.0, "y": from.1},
+            "to": {"x": to.0, "y": to.1},
+            "steps": 20,
+            "stepDelayMs": 20,
+        })).map(|_| ())
     }
 
     fn input_text(&self, text: &str) -> Result<(), String> {
@@ -576,13 +592,8 @@ impl Device for BrowserDevice {
             }
             // a page that answered "not yet" before its slice ran out is asked again only when the slice would have ended
             let slice_end = asked + Duration::from_millis(slice);
-            loop {
-                harness_core::run_stop::check()?;
-                let left = slice_end.saturating_duration_since(Instant::now());
-                if left.is_zero() {
-                    break;
-                }
-                std::thread::sleep(left.min(Duration::from_millis(100)));
+            if let Ok(stopped) = waits::wait_until("the run stops before the slice ends", slice_end.saturating_duration_since(Instant::now()), || harness_core::run_stop::check().err()) {
+                return Err(stopped);
             }
             if Instant::now() >= end {
                 return Ok(false);

@@ -157,7 +157,16 @@ The key stays in Mimic's process. `gaps.intercepted` counts approved connections
 
 ### Manage a simulator session with Mimic
 
-On a disposable simulator, pass `--device <UDID> --proxy-service <Mac service> --allow-host-proxy` to explicit record or replay. Choose the Mac service the simulator uses. If the Mac requires administrator authorization for that service, authenticate with `sudo -v` before starting the session. Mimic saves the HTTP and HTTPS proxy settings and whether its session CA was already trusted before making changes. The ready file is written after setup. The journal stays under `$XDG_STATE_HOME/wf/mimic-proxy` (default `~/.local/state/wf/mimic-proxy`).
+Run `wf mimic setup` on the Mac before the first managed simulator capture. It installs both the transparent desktop helper and the managed simulator helper with one administrator authorization. Use `wf mimic proxy setup` when you only need the simulator helper. The default `wifi` selects the macOS Wi-Fi service. Pass `--service <name>` if the simulator uses a different network service. Setup asks for administrator authentication once for the current account and scopes the helper to that service. On a GitHub-hosted macOS runner with sudo access, pass `--noninteractive` in the job that uses managed capture.
+
+#### Permissions granted by setup
+
+- **Managed simulator proxy.** The helper can point HTTP and HTTPS proxy settings on the selected Mac network service at a loopback listener or restore the original settings from its root-owned journal.
+- **Transparent desktop proxy.** The helper can add a temporary loopback alias and a PF redirect between local TCP ports. It removes both when the lease ends.
+
+Setup previews those scopes before asking for the administrator password. It then traces the installed files, validates each sudoers file, and prints each exact passwordless rule after installing it. The preview and trace go to stderr. Stdout carries the final JSON result.
+
+Pass `--device <UDID> --proxy-service wifi --allow-host-proxy` to explicit record or replay on Wi-Fi. Use the same name you chose at setup for a custom service. The installed helper applies loopback settings and keeps the original HTTP and HTTPS settings in a protected journal. The per-user journal under `$XDG_STATE_HOME/wf/mimic-proxy` (default `~/.local/state/wf/mimic-proxy`) tracks simulator trust and recovery. The ready file is written after both are configured. Complete any active session before installing or changing the selected service.
 
 A normal exit, SIGINT or SIGTERM restores the proxy and removes the newly installed CA. Removing the root restarts a booted simulator so the trust daemon reloads the store. Following a hard kill, run the following with the same state directory, simulator and network service.
 
@@ -169,6 +178,10 @@ Check `restored` and verify that `wf ios proxy get` returns the same result as b
 
 The managed simulator listener is loopback-only. The disposable HTTPS and WebSocket client covers enrollment and replay. The managed session flow covers signal handling and crash recovery against a device double. The simulator CA command was also exercised on a fresh iOS simulator. Physical-iPhone proxy setup is a separate checkpoint.
 
+The desktop transparent loopback helper also redirected Safari on a fresh iOS 27 simulator. Safari kept its original local URL and received the test response from the redirected listener. A separate loopback listener stayed direct. Closing the lease restored the original response. On the same simulator, `wf ios proxy get` read the Wi-Fi snapshot, and the scoped trust commands confirmed a test CA was absent, installed, then absent after removal.
+
+The live managed proxy check used the installed helper on the Mac Wi-Fi service. A disposable HTTPS fixture supplied one intercepted response, one unread tunnel and one rejected CA during recording. Replay refused the unapproved destination and matched the approved response with its server stopped, zero mismatches and zero upstream connections. Normal exits restored the original Wi-Fi snapshot and removed the session CAs. After a forced stop, a fresh `wf mimic proxy restore` restored the same settings and removed the replay CA from the simulator. The cassette passed file verification and the sanitized report is `run-18c6f599a2e25294`.
+
 ### Observe an Orca simulator pairing
 
 Use Orca Mobile 0.0.68 on the disposable simulator and approve its deep-link scheme with `wf test prepare-ios --fresh mimic-proxy --apps-from rca --app com.stably.orca.mobile --scheme orca=com.stably.orca.mobile`. Start a fixture RCA service and executor, then start `orca-serve` with `--mobile-web-dir` pointing at the full mobile web bundle from the installed Orca desktop app. On the Mac trial, Orca Desktop 1.4.255 provided that bundle at `/Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/mobile-web`. A manifest alone let the phone pair but left the app on “The latest app could not be downloaded from this host.”
@@ -176,6 +189,16 @@ Use Orca Mobile 0.0.68 on the disposable simulator and approve its deep-link sch
 Mint a fresh pairing offer at the fixture's address, or give the pairing command the address of a loopback `wf mimic proxy --upstream` observer in front of that fixture. Open the link with the Appium driver, tap **Pair**, complete the first-run preferences, then open the fixture desktop and check its workspace list. Keep the pairing link out of the saved evidence.
 
 The loopback observer saw two HTTP 101 upgrades and 784 WebSocket text frames, 392 in each direction. Appium opened the fixture desktop and saw its workspace picker. The observer found zero named RPC methods in the captured frames. Orca's paired WebSocket carries encrypted application messages. The managed explicit-proxy run collects intercepted, tunnelled, and refused connection counts separately from this direct loopback trace.
+
+The transparent simulator run rebuilt the pinned Orca Mobile 0.0.68 source with Xcode's simulator signing. The unsigned build authenticated to the fixture and failed when SecureStore tried to save pairing. The Xcode-signed build passed the pairing confirmation, onboarding and the Create worktree picker with `fixture-repo` selected. The local reports and recordings are `run-85c552ddcf5fd135`, `run-543b7f891caa2c9d` and `run-a9ca97bd34ccc804`.
+
+The signed run used the fixture's original loopback endpoint. The PF lease redirected two WebSocket upgrades and a separate HTTP health probe to Mimic. The record proxy bound its upstream connection to the lease's loopback alias. The validated cassette contains 435 encrypted frames in each direction and zero visible RPC method names. We closed the lease, stopped the fixture and read the same health response from offline replay with zero mismatches or upstream connections. The encrypted socket entries remained unused. The offline result is `run-4d7106a3846e9865`. The app, proxy and Appium listeners closed and the fixture state directory was removed.
+
+### Drive an owner's iPhone
+
+For live setup and troubleshooting, issue `wf ios` commands directly and choose each action from the current accessibility tree. Keep the Appium server and session running across commands on the selected app. Preserve the app and its state when changing focus. Avoid relaunch or session teardown between observations and actions. Use this approach for pairing, certificate installation and trust, Wi-Fi proxy setup, and restoration.
+
+Use the fuzzer once an isolated fixture and its completion criteria are ready. It drives the same harness to discover or replay repeatable feature journeys. For a Conductor chat test, it can open the fixture chat, send one prompt, and verify the reply and reopened history.
 
 ### Prepare Appium for a physical iPhone
 
@@ -214,6 +237,8 @@ wf mimic proxy record --set "$fixture_set" --allow-host "$fixture_hosts" \
 ```
 
 Save the current iPhone Wi-Fi proxy settings. Open the advertised enrollment URL directly in Safari and follow the CA installation and trust steps above. In the active Wi-Fi network's settings, set **Configure Proxy** to **Manual** with the advertised address and port. Restore the original Wi-Fi proxy settings and remove the CA profile after the trial. Confirm the listener has stopped and the phone no longer trusts the session CA. This setup uses manual device settings. The simulator journal and `wf mimic proxy restore` operate on the simulator and its Mac service.
+
+For repeated captures on the same iPhone, add `--ca-name iphone` to the phone-scoped record and replay commands. Mimic creates the named CA on first use and keeps its key in owner-only state under `${XDG_STATE_HOME:-$HOME/.local/state}/wf/mimic-cas` on the Mac. Install the public certificate on the iPhone once. The same CA works across process and device restarts as long as that state is retained. Restore the Wi-Fi proxy after each capture. Remove the trusted profile when retiring the named CA. Choose a new name to rotate it.
 
 For Conductor's local-workspace remote control, keep the Mac open and pair the same account with the disposable fixture. Conductor documents end-to-end encryption between the phone and the Mac through its relay. Treat observed relay envelopes as transport evidence. Compare workspace and chat behavior against the authorized desktop fixture trace for operations inside the encrypted payload. [Conductor Remote Control](https://www.conductor.build/docs/reference/remote-control)
 

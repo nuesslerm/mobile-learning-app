@@ -1,16 +1,12 @@
-//! The replay double of `gh` and `glab`: one program (`fake-hosted`) installed under both names in a directory of its own, the rules it
+//! The replay double of `gh` and `glab`: one fake (`fake-hosted`) installed under both names in a directory of its own, the rules it
 //! answers by (an argv, and what the real CLI prints for it) and the log of how it was started. The directory goes first on the `PATH`
 //! of the executor under test. Nothing here reads a token or reaches a network.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::path::Path;
 
 pub const PROGRAMS: [&str; 2] = ["gh", "glab"];
-
-/// Names a built `fake-hosted` so a suite builds it once for everyone.
-pub const ENV_HOSTED: &str = "EXEC_TESTKIT_HOSTED";
 
 /// Output of `times` copies of `text`, to stdout, after the rule's own output: what a CLI does with a huge diff.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,18 +76,6 @@ pub struct Rules {
     pub log_env: Vec<String>,
 }
 
-fn binary() -> &'static Path {
-    static BINARY: OnceLock<PathBuf> = OnceLock::new();
-    BINARY.get_or_init(|| match std::env::var_os(ENV_HOSTED) {
-        Some(path) => {
-            let path = PathBuf::from(path);
-            assert!(path.is_file(), "{ENV_HOSTED}={} is no file", path.display());
-            path
-        }
-        None => crate::testing::cli::build("fake-hosted"),
-    })
-}
-
 pub struct HostedClis {
     dir: tempfile::TempDir,
 }
@@ -99,7 +83,7 @@ pub struct HostedClis {
 impl HostedClis {
     /// A directory of its own with the program under `gh` and `glab` (hard links, so it knows its directory from where it was started).
     pub fn install() -> HostedClis {
-        let dir = crate::testing::cli::program_dir("fake-hosted-", binary(), &PROGRAMS);
+        let dir = crate::testing::cli::program_dir("fake-hosted-", crate::testing::fakes::program(crate::testing::fakes::Role::Hosted), &PROGRAMS);
         HostedClis { dir }
     }
 

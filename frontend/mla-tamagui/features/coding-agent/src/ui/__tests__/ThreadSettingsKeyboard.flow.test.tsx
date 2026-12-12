@@ -45,5 +45,5 @@ describe('the thread settings sheet and the keyboard', () => {
 
     // Then the sheet is back where it was
     await waitFor(() => expect(inset()).toBe('0'));
-  }, 60_000);
+  });
 });

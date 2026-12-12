@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const KEYS = ['EXPO_PUBLIC_APP_ENV', 'EXPO_PUBLIC_AGENT_BASE_URL', 'EXPO_PUBLIC_REPORTING_BASE_URL', 'EXPO_PUBLIC_INITIAL_ROUTE'];
+const KEYS = ['EXPO_PUBLIC_APP_ENV', 'EXPO_PUBLIC_AGENT_BASE_URL', 'EXPO_PUBLIC_REPORTING_BASE_URL', 'EXPO_PUBLIC_PERF_REPORT_URL', 'EXPO_PUBLIC_CI_REPORT_URL', 'EXPO_PUBLIC_INITIAL_ROUTE'];
 
 async function load(env: Record<string, string>) {
   vi.resetModules();
@@ -33,5 +33,21 @@ describe('app config', () => {
     const { appConfig } = await load({ EXPO_PUBLIC_APP_ENV: 'production' });
 
     expect(appConfig.initialRoute).toBe('/');
+  });
+
+  it('given no perf report override, when loaded, then the Pages perf report is used, and an override replaces it', async () => {
+    const byDefault = await load({ EXPO_PUBLIC_APP_ENV: 'production' });
+    const overridden = await load({ EXPO_PUBLIC_APP_ENV: 'production', EXPO_PUBLIC_PERF_REPORT_URL: 'https://perf.example/report.json' });
+
+    expect(byDefault.appConfig.perfReportUrl).toBe('https://nuesslerm.github.io/mobile-learning-app/perf/report.json');
+    expect(overridden.appConfig.perfReportUrl).toBe('https://perf.example/report.json');
+  });
+
+  it('given no CI report override, when loaded, then the Pages CI report is used, and an override replaces it', async () => {
+    const byDefault = await load({ EXPO_PUBLIC_APP_ENV: 'production' });
+    const overridden = await load({ EXPO_PUBLIC_APP_ENV: 'production', EXPO_PUBLIC_CI_REPORT_URL: 'https://ci.example/report.json' });
+
+    expect(byDefault.appConfig.ciReportUrl).toBe('https://nuesslerm.github.io/mobile-learning-app/ci/report.json');
+    expect(overridden.appConfig.ciReportUrl).toBe('https://ci.example/report.json');
   });
 });

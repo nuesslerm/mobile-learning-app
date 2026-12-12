@@ -4,7 +4,6 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 pub struct Start {
@@ -92,15 +91,12 @@ pub fn start(spec: &Start) -> Result<Value, String> {
     }
 
     let started = Instant::now();
-    while started.elapsed() < spec.timeout {
-        if cdp_up(spec.cdp_port) {
-            return Ok(json!({
-                "ok": true, "slot": spec.slot, "user": name, "label": label(spec.slot),
-                "cdp": format!("http://127.0.0.1:{}", spec.cdp_port),
-                "listener_port": listener_port(spec.slot),
-            }));
-        }
-        sleep(Duration::from_millis(500).min(spec.timeout.saturating_sub(started.elapsed())));
+    if waits::wait_until("the CDP endpoint", spec.timeout.saturating_sub(started.elapsed()), || cdp_up(spec.cdp_port).then_some(())).is_ok() {
+        return Ok(json!({
+            "ok": true, "slot": spec.slot, "user": name, "label": label(spec.slot),
+            "cdp": format!("http://127.0.0.1:{}", spec.cdp_port),
+            "listener_port": listener_port(spec.slot),
+        }));
     }
     stop(spec.slot).map_err(|error| format!("CDP timed out and cleanup failed: {error}"))?;
     Err("CDP timed out waiting for the debugging endpoint".into())

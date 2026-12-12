@@ -6,15 +6,17 @@ publish = false
 description = "First-party mobile HTTP and WebSocket gateway for RCA"
 
 [dependencies]
+waits = { version = "0.2", registry = "mla" }
+serve-lifecycle = { path = "../serve-lifecycle", features = ["async-traffic"] }
 tower-http = { version = "0.6", features = ["cors"] }
 t3-serve = { path = "../t3-serve" }
 rca-mobile-core = { path = "core" }
 tungstenite = "0.29"
 axum = { version = "0.8", features = ["ws"] }
-tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time", "signal"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rusqlite = { version = "0.37", features = ["bundled"] }
+sqlx = { workspace = true }
 sha2 = "0.10"
 hex = "0.4"
 uuid = { version = "1", features = ["v4"] }

@@ -1,6 +1,6 @@
 [package]
 name = "service-kit"
-version = "0.1.4"
+version = "0.1.7"
 edition = "2021"
 publish = false
 # What a published crate holds: fixtures, cassettes and tests stay out unless named here (`wf lib release` refuses a manifest without it).
@@ -11,7 +11,8 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 governor = { version = "0.8", optional = true }
 memory-stats = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
-telemetry = { version = "0.1", registry = "mla", path = "../../clis/telemetry", features = ["service"] }
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
+telemetry = { version = "0.1", registry = "mla", path = "../../libraries/logging/rust", features = ["service"] }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time", "fs", "io-util", "net", "process", "rt-multi-thread", "signal"] }
 tower-http = { version = "0.6", features = ["catch-panic", "cors", "limit", "trace"] }
 tower_governor = { version = "0.7", optional = true }
@@ -28,6 +29,8 @@ rate-limit = ["dep:governor", "dep:tower_governor"]
 e2e = ["dep:reqwest", "dep:uuid"]
 # What each service's integration test uses to run its built binary as a black box: a free port, a temp dir, a clean environment.
 blackbox = ["dep:reqwest", "dep:tempfile"]
+# The traced outbound HTTP call (`.traced()` in place of `.send()`): one `http.client` span per request.
+outbound = ["dep:reqwest"]
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -1,9 +1,12 @@
 import { useNavigation } from 'expo-router';
 import { useCallback, useSyncExternalStore } from 'react';
 
+import { useAgentFocusOverride } from './agentNav';
+
 const serverFocused = () => true;
 
 export function useRouteFocus(): boolean {
+  const override = useAgentFocusOverride();
   const navigation = useNavigation();
   const subscribe = useCallback((listener: () => void) => {
     const offFocus = navigation.addListener('focus', listener);
@@ -14,5 +17,6 @@ export function useRouteFocus(): boolean {
     };
   }, [navigation]);
   const focused = useCallback(() => navigation.isFocused?.() ?? true, [navigation]);
-  return useSyncExternalStore(subscribe, focused, serverFocused);
+  const routed = useSyncExternalStore(subscribe, focused, serverFocused);
+  return override ?? routed;
 }

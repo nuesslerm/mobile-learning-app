@@ -1,7 +1,7 @@
 //! What Nx's local cache held right after the CI restore: the entries of `~/.nx/<id>/cache` and the rows of the `cache_outputs` table in
 //! `~/.nx/<id>/databases/*.db`, which is what Nx answers a hit from. `wf cache event nx restore` takes the snapshot and leaves it beside the restore
 //! outcome in a file (`WF_CACHE_RESTORE_FILE`); a task that ran is then told apart as "the hash was there and Nx ran it anyway" or "the hash was not there".
-use rusqlite::{Connection, OpenFlags};
+use super::raw_db::Connection;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -50,23 +50,19 @@ pub fn bytes_of(paths: &[PathBuf]) -> u64 {
 
 /// The hashes of one Nx database, `None` with the reason when it has no table of them.
 fn read_db(path: &Path) -> Result<(BTreeSet<String>, i64, Option<String>), String> {
-    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| format!("{}: {e}", path.display()))?;
-    let _ = conn.busy_timeout(std::time::Duration::from_secs(2));
-    let columns: Vec<String> = conn
-        .prepare("SELECT name FROM pragma_table_info('cache_outputs')")
-        .and_then(|mut s| s.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<_, _>>())
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let conn = Connection::open_read_only(path)?;
+    let named = |e: String| format!("{}: {e}", path.display());
+    let columns: Vec<String> = conn.query("SELECT name FROM pragma_table_info('cache_outputs')").map_err(named)?.iter().filter_map(|r| r["name"].as_str().map(str::to_string)).collect();
     if columns.is_empty() {
         return Err(format!("{} has no cache_outputs table", path.display()));
     }
     let Some(hash) = columns.iter().find(|c| c.eq_ignore_ascii_case("hash")) else {
         return Err(format!("{}: cache_outputs has the columns {} and no hash", path.display(), columns.join(",")));
     };
-    let mut stmt = conn.prepare(&format!("SELECT \"{hash}\" FROM cache_outputs")).map_err(|e| format!("{}: {e}", path.display()))?;
-    let hashes: BTreeSet<String> = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?.filter_map(Result::ok).collect();
-    let rows = conn.query_row("SELECT COUNT(*) FROM cache_outputs", [], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())?;
+    let hashes: BTreeSet<String> = conn.query(&format!("SELECT \"{hash}\" AS h FROM cache_outputs")).map_err(named)?.iter().filter_map(|r| r["h"].as_str().map(str::to_string)).collect();
+    let rows = conn.scalar("SELECT COUNT(*) FROM cache_outputs", &[])?.as_i64().unwrap_or(0);
     let created = columns.iter().find(|c| c.eq_ignore_ascii_case("created_at")).and_then(|c| {
-        conn.query_row(&format!("SELECT MAX(CAST(\"{c}\" AS TEXT)) FROM cache_outputs"), [], |r| r.get::<_, Option<String>>(0)).ok().flatten()
+        conn.scalar(&format!("SELECT MAX(CAST(\"{c}\" AS TEXT)) FROM cache_outputs"), &[]).ok().and_then(|v| v.as_str().map(str::to_string))
     });
     Ok((hashes, rows, created))
 }
@@ -85,13 +81,13 @@ pub fn checkpoint(home: &Path) -> Vec<Flush> {
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "db")).collect();
         files.sort();
         for file in files {
-            let result = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_WRITE)
-                .and_then(|conn| {
-                    let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
-                    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(2)?)))
-                })
-                .map_err(|e| e.to_string())
-                .and_then(|(busy, moved)| if busy == 0 { Ok(moved.max(0)) } else { Err("busy: another connection held the WAL".to_string()) });
+            let result = Connection::open_existing(&file)
+                .and_then(|conn| conn.query("PRAGMA wal_checkpoint(TRUNCATE)"))
+                .and_then(|rows| {
+                    let at = |column: &str| rows.first().and_then(|r| r[column].as_i64()).ok_or_else(|| "no answer to the checkpoint".to_string());
+                    let (busy, moved) = (at("busy")?, at("checkpointed")?);
+                    if busy == 0 { Ok(moved.max(0)) } else { Err("busy: another connection held the WAL".to_string()) }
+                });
             out.push(Flush { db: file.display().to_string(), result });
         }
     }

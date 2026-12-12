@@ -1,5 +1,5 @@
 //! `wf ci plan shard-weights` through the built binary, against a sealed CI database made the way the report job makes it (job-local files merged by `wf ci db
-//! merge`): `--write` regenerates the weights file from the shard runner's unit spans (`CI_UNITS`) and falls back to the Nx tasks (`NX_TASKS`), `--report` sets one run's
+//! merge`): `--write` regenerates the weights file from the shard runner's unit spans (`CI_UNIT`) and falls back to the Nx tasks (`CI_TASK`), `--report` sets one run's
 //! split against what it measured.
 use crate::support::{last_json, run_wf, RunOpts};
 use serde_json::{json, Value};
@@ -14,8 +14,7 @@ fn opts() -> RunOpts {
 /// A job-local database with the rows a job leaves, merged into a sealed file the verbs read with `--sealed-file`.
 fn sealed(dir: &std::path::Path, statements: &str) -> String {
     let local = dir.join("rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
-    wf_bucket::ci_db::ensure_ledger(&conn).unwrap();
+    let conn = wf_bucket::ci_db::open_ledger(&local).unwrap();
     conn.execute_batch(statements).unwrap();
     drop(conn);
     let sealed = dir.join("ci.sealed").display().to_string();
@@ -25,11 +24,11 @@ fn sealed(dir: &std::path::Path, statements: &str) -> String {
 }
 
 fn unit(run: &str, stage: &str, name: &str, ms: i64) -> String {
-    format!("INSERT INTO CI_UNITS VALUES ('{run}','{stage}','{stage}','{name}',1,2,{ms},'ran');")
+    format!("INSERT INTO CI_UNIT VALUES ('{run}','{stage}','{stage}','{name}',1,2,{ms},'ran');")
 }
 
 fn task(run: &str, job: &str, task: &str, ms: i64) -> String {
-    format!("INSERT INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('{run}','a',1,'{job}','{task}','h{ms}','ran',{ms},1);")
+    format!("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('{run}','a',1,'{job}','{task}','h{ms}','ran',{ms},1);")
 }
 
 #[test]
@@ -62,7 +61,7 @@ fn the_weights_file_is_regenerated_from_unit_spans_with_nx_tasks_for_units_that_
     let keys: Vec<&str> = flow.as_object().unwrap().keys().map(String::as_str).collect();
     assert_eq!(keys, ["crate-a", "crate-b", "crate-old"], "longest first");
     assert_eq!(last_json(&r)["measuredBy"], json!({"ci_units": 3, "nx_tasks": 4}));
-    assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNITS"), "{file}");
+    assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNIT"), "{file}");
 
     // And without --write the file is left as it was
     let before = std::fs::read_to_string(&seeded).unwrap();
@@ -130,7 +129,7 @@ fn a_report_sets_each_shards_predicted_seconds_from_the_committed_weights_agains
     let statements = [
         unit("9", "flow-tests", heavy, (weight(heavy) + 20) * 1000),
         unit("9", "flow-tests", light, (weight(light) - 30) * 1000),
-        "INSERT INTO CI_JOBS (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED) VALUES ('9','a',1,'flow-tests','flow-tests (1/2)',1,0), ('9','a',1,'flow-tests','flow-tests (2/2)',1,0);".to_string(),
+        "INSERT INTO CI_JOB (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED) VALUES ('9','a',1,'flow-tests','flow-tests (1/2)',1,0), ('9','a',1,'flow-tests','flow-tests (2/2)',1,0);".to_string(),
     ]
     .join("\n");
     let sealed = sealed(dir.path(), &statements);

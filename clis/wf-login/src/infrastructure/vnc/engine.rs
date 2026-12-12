@@ -13,7 +13,12 @@ use std::time::Duration;
 pub const LINK_TTL_MS: i64 = 43_200_000;
 const AUTOFILL_DELAY: Duration = Duration::from_millis(6000);
 /// The email pre-filled into a login page: this desktop is one shared identity, so every login on it is for this account.
-const AUTOFILL_EMAIL: &str = "user@example.com";
+const AUTOFILL_EMAIL_DEFAULT: &str = "user@example.com";
+
+/// The address the login form is prefilled with: `VNC_AUTH_LOGIN_EMAIL`, so no personal address lives in the source.
+fn autofill_email() -> String {
+    std::env::var("VNC_AUTH_LOGIN_EMAIL").ok().filter(|e| !e.is_empty()).unwrap_or_else(|| AUTOFILL_EMAIL_DEFAULT.to_string())
+}
 
 fn random_bytes<const N: usize>() -> [u8; N] {
     let mut bytes = [0u8; N];
@@ -74,7 +79,7 @@ impl Engine {
     fn schedule(&self, delay: Duration, job: impl FnOnce(Arc<Launcher>) + Send + 'static) {
         let launcher = self.launcher.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(delay);
+            waits::pace("the delayed browser step", delay);
             job(launcher);
         });
     }
@@ -115,12 +120,12 @@ impl Engine {
         }
         if let Some(command) = &descriptor.login_cmd {
             self.launcher.run_login(&descriptor.id, command);
-            self.schedule(AUTOFILL_DELAY, |launcher| launcher.prefill_login(AUTOFILL_EMAIL));
+            self.schedule(AUTOFILL_DELAY, |launcher| launcher.prefill_login(&autofill_email()));
         } else if let Some(url) = &descriptor.login_url {
             // A loginUrl tool has no CLI to run: the login IS a web page.
             let (launcher, url) = (self.launcher.clone(), url.clone());
             std::thread::spawn(move || launcher.navigate(&url));
-            self.schedule(AUTOFILL_DELAY, |launcher| launcher.prefill_login(AUTOFILL_EMAIL));
+            self.schedule(AUTOFILL_DELAY, |launcher| launcher.prefill_login(&autofill_email()));
         }
         session
     }

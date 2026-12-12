@@ -8,17 +8,14 @@ publish = false
 # (tests/flow/contracts.rs). Each crate's directory is named: a wildcard over the crates would leave them out of the hash, because Nx
 # drops the crate projects from a glob that spans them. `agent_threads` (tests/flow/agent_threads.rs) runs the real `rca-exec` binary, built from
 # the clis workspace, so a change to it reruns the flow: `uses` declares the edge no `cargo -p` of a package script does.
-# `agent_threads` also builds the scripted CLI of `exec-testkit` in the libraries/agent-api workspace, whose manifest, config and lockfile slice are inputs only through `uses`.
 [package.metadata.flow]
-uses = ["rca-exec", "exec-testkit"]
+uses = ["rca-exec"]
 inputs = [
   "../tests/bench/fixtures/**",
   "../../../libraries/agent-api/agent-api-service/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-state/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-workspace/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-agent/tests/fixtures/**",
-  "../../../libraries/agent-api/exec-testkit/cassettes/**",
-  "../../../libraries/agent-api/exec-testkit/transcripts/**",
   "../../../libraries/agent-api/exec-fs/tests/fixtures/**",
   "../../../libraries/agent-api/exec-proc/tests/fixtures/**",
   "../../../libraries/agent-api/exec-git/tests/fixtures/**",
@@ -31,6 +28,7 @@ inputs = [
   "../../../libraries/agent-api/agent-api-schedules/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-attachments/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-catalog/tests/fixtures/**",
+  "../../../libraries/agent-api/agent-api-runs/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-preview/tests/fixtures/**",
   "../../../libraries/agent-api/exec-preview/tests/fixtures/**",
   "../../../libraries/agent-api/agent-api-browser/tests/fixtures/**",
@@ -47,7 +45,7 @@ path = "src/main.rs"
 
 [dependencies]
 uuid.workspace = true
-agent-api-attachments = { path = "../../../libraries/agent-api/agent-api-attachments" }
+agent-api-attachments = { version = "0.1", registry = "mla" }
 async-trait.workspace = true
 axum.workspace = true
 base64.workspace = true
@@ -56,7 +54,7 @@ percent-encoding.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-service-kit = { version = "0.1", registry = "mla" }
+service-kit = { version = "0.1", registry = "mla", features = ["outbound"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt-multi-thread", "signal"] }
 tokio-stream.workspace = true
@@ -82,40 +80,41 @@ rca-group-terminal = { path = "../group-terminal" }
 rca-group-git = { path = "../group-git" }
 rca-group-accounts = { path = "../group-accounts" }
 rca-group-gateway = { path = "../group-gateway" }
-agent-api-accounts = { path = "../../../libraries/agent-api/agent-api-accounts" }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
+agent-api-accounts = { version = "0.1", registry = "mla" }
+agent-api-proto = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 remote-chat-agent-opencode = { path = "../opencode", features = ["testing"] }
 rca-service-core = { path = "../service-core", features = ["testing"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 remote-chat-agent-core = { path = "../core", features = ["testing"] }
 time = { workspace = true, features = ["macros"] }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto", features = ["testing"] }
+agent-api-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 rca-agent-core = { path = "../agent-core", features = ["testing"] }
 rca-group-agent = { path = "../group-agent", features = ["testing"] }
 rca-group-accounts = { path = "../group-accounts", features = ["testing"] }
-agent-api-accounts = { path = "../../../libraries/agent-api/agent-api-accounts", features = ["testing"] }
+agent-api-accounts = { version = "0.1", registry = "mla", features = ["testing"] }
 rca-cli-driver = { path = "../cli-driver", features = ["testing"] }
 rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
-agent-api-service = { path = "../../../libraries/agent-api/agent-api-service", features = ["testing"] }
-agent-api-state = { path = "../../../libraries/agent-api/agent-api-state", features = ["testing"] }
-agent-api-workspace = { path = "../../../libraries/agent-api/agent-api-workspace", features = ["testing"] }
-agent-api-agent = { path = "../../../libraries/agent-api/agent-api-agent", features = ["testing"] }
-exec-testkit = { path = "../../../libraries/agent-api/exec-testkit" }
-exec-proto = { path = "../../../libraries/agent-api/exec-proto", features = ["testing"] }
-exec-fs = { path = "../../../libraries/agent-api/exec-fs", features = ["testing"] }
-exec-proc = { path = "../../../libraries/agent-api/exec-proc", features = ["testing"] }
-exec-git = { path = "../../../libraries/agent-api/exec-git", features = ["testing"] }
-agent-api-terminal = { path = "../../../libraries/agent-api/agent-api-terminal", features = ["testing"] }
-agent-api-git = { path = "../../../libraries/agent-api/agent-api-git", features = ["testing"] }
-agent-api-hosted = { path = "../../../libraries/agent-api/agent-api-hosted", features = ["testing"] }
-exec-hosted = { path = "../../../libraries/agent-api/exec-hosted", features = ["testing"] }
-agent-api-schedules = { path = "../../../libraries/agent-api/agent-api-schedules", features = ["testing"] }
-agent-api-attachments = { path = "../../../libraries/agent-api/agent-api-attachments", features = ["testing"] }
-agent-api-catalog = { path = "../../../libraries/agent-api/agent-api-catalog", features = ["testing"] }
-agent-api-preview = { path = "../../../libraries/agent-api/agent-api-preview", features = ["testing"] }
-agent-api-browser = { path = "../../../libraries/agent-api/agent-api-browser", features = ["testing"] }
+agent-api-service = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-state = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-workspace = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-agent = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-testkit = { version = "0.1", registry = "mla" }
+exec-proto = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-fs = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-proc = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-git = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-terminal = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-git = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-hosted = { version = "0.1", registry = "mla", features = ["testing"] }
+exec-hosted = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-schedules = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-attachments = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-catalog = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-preview = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-browser = { version = "0.1", registry = "mla", features = ["testing"] }
 rca-group-schedules = { path = "../group-schedules", features = ["testing"] }
 rca-group-gateway = { path = "../group-gateway", features = ["testing"] }
 rca-group-attachments = { path = "../group-attachments", features = ["testing"] }

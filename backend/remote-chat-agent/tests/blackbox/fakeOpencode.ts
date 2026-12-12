@@ -10,6 +10,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import { waitUntil } from '@lib/waits';
 
 export type RecordedRequest = {
   method: string;
@@ -105,7 +106,6 @@ export async function startFakeOpencode(): Promise<FakeOpencode> {
       for (const client of clients)
         client.write(`data: ${JSON.stringify(event)}\n\n`);
   };
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   const handle = async (
     req: IncomingMessage,
@@ -181,9 +181,8 @@ export async function startFakeOpencode(): Promise<FakeOpencode> {
         const seen = connectsAtCreate.get(id) ?? connects;
         const prompt = (body ?? {}) as Record<string, unknown>;
         void (async () => {
-          const deadline = Date.now() + 5_000;
-          while (connects === seen && Date.now() < deadline) await sleep(5);
-          await sleep(100);
+          // the service's event stream connects after the session exists; once it has, writes reach it in order
+          await waitUntil('the event stream connects', { deadlineMs: 5_000 }, () => (connects !== seen ? true : undefined)).catch(() => undefined);
           await script({ sessionID: id, body: prompt, emit });
         })();
         return;

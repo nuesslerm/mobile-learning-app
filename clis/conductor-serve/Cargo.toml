@@ -17,7 +17,7 @@ test = false
 [package.metadata.arch]
 type = "rust-cli"
 [package.metadata.integration]
-uses = ["rca-service", "rca-exec", "exec-testkit"]
+uses = ["rca-service", "rca-exec"]
 sources = ["src/**", "tests/integration.rs"]
 
 [dependencies]
@@ -28,15 +28,17 @@ agent-api-workspace = { workspace = true }
 axum = { version = "0.8", features = ["ws"] }
 cli-http = { path = "../http" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
+sqlx = { workspace = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time", "signal"] }
 tokio-tungstenite = "0.29"
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
+serve-lifecycle = { path = "../serve-lifecycle", features = ["async-traffic"] }
 
 [dev-dependencies]
 exec-testkit = { workspace = true }
 tempfile = "3"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+waits = { version = "0.2", registry = "mla" }

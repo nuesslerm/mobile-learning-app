@@ -407,14 +407,14 @@ fn the_staged_gate_runs_through_nx() {
     git(w.repo.path(), &["add", "frontend/mla-tamagui/features/leetcode/project.json"]);
 
     // Given a change to the editor bundle's inputs, Then its freshness check runs before the gate, and a stale bundle stops it
-    w.put("frontend/libraries/logging/src/z.ts", "export {};\n");
+    w.put("libraries/logging/ts/src/z.ts", "export {};\n");
     let bundle = nx("check:bundle:editor", &["feature-leetcode"]);
     let lint_root = lint(&["root-ws"]);
-    let result = w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], json!([]), &[]);
+    let result = w.staged(&["--files", "libraries/logging/ts/src/z.ts"], json!([]), &[]);
     assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
     let stale = json!([{ "match": "check:bundle:editor", "code": 4 }]);
-    assert_eq!(w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], stale, &[]).exit_code, 4);
+    assert_eq!(w.staged(&["--files", "libraries/logging/ts/src/z.ts"], stale, &[]).exit_code, 4);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
 
     // And so does a change to anything else the page imports: the CodeMirror host and the editor API
@@ -443,7 +443,7 @@ fn the_staged_gate_runs_through_nx() {
     for source in [
         "frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts",
         "frontend/mla-tamagui/features/leetcode/data/javascript/harness/values.ts",
-        "frontend/mla-tamagui/scripts/js-runner-build.mjs",
+        "frontend/mla-tamagui/scripts/js-runner-build.mts",
     ] {
         w.put(source, "export {};\n");
         assert_eq!(w.staged(&["--files", source], json!([]), &[]).exit_code, 0, "{source}");
@@ -769,8 +769,8 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     let r = budget(&[]);
     assert_eq!((r.exit_code, r.stderr.as_str()), (0, ""));
     let out: Vec<&str> = r.stdout.trim().split('\n').collect();
-    assert_eq!(out.len(), 19);
-    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("cargo-task-npm-inputs", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
+    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("cargo-task-npm-inputs", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
+    assert_eq!(out.len(), expected.len());
     for (line, (name, value, limit, gated)) in out.iter().zip(expected) {
         assert!(measured("info", name, value, limit, gated).is_match(line), "{line}");
     }
@@ -781,7 +781,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     assert_eq!(r.exit_code, 1);
     assert!(on(&r, r#"level=warn source=verify\.budget msg="root-claude-md-bytes over budget" value=9217 limit=9216 gated=true"#), "{}", r.stderr);
     assert!(r.stderr.contains("wf: simplicity budget exceeded: root-claude-md-bytes 9217>9216"));
-    assert_eq!(r.stdout.trim().split('\n').count(), 18);
+    assert_eq!(r.stdout.trim().split('\n').count(), expected.len() - 1);
     put(root, "CLAUDE.md", &"x".repeat(9_216));
     let r = budget(&[]);
     assert!(r.exit_code == 0 && on(&r, r#"msg="root-claude-md-bytes" value=9216 "#), "{}", r.stdout);
@@ -884,18 +884,24 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     std::fs::remove_dir_all(root.join("backend")).unwrap();
 
     // Given libraries.json naming service-kit, a service that depends on it by path and a library manifest that does so beside a version and registry
-    put(root, "libraries.json", &json!({ "libraries": [{ "name": "service-kit", "path": "backend/service-kit" }, { "name": "telemetry", "path": "clis/telemetry" }] }).to_string());
+    put(root, "libraries.json", &json!({ "libraries": [{ "name": "service-kit", "path": "backend/service-kit" }, { "name": "telemetry", "path": "libraries/logging/rust" }] }).to_string());
     put(root, "backend/svc/Cargo.toml", "[dependencies]\nservice-kit = { version = \"0.1\", registry = \"mla\" }\n");
-    put(root, "backend/service-kit/Cargo.toml", "[dependencies]\ntelemetry = { version = \"0.1\", registry = \"mla\", path = \"../../clis/telemetry\" }\n");
+    put(root, "backend/service-kit/Cargo.toml", "[dependencies]\ntelemetry = { version = \"0.1\", registry = \"mla\", path = \"../../libraries/logging/rust\" }\n");
     // Then registry dependencies and a library's own sibling path pass
     assert!(on(&budget(&[]), r#"msg="versioned-library-path-deps" value=0 "#));
     // And a path dependency on the library, under its own key or a renamed one, fails the budget naming the manifest
-    put(root, "backend/svc/Cargo.toml", "[dependencies]\nservice-kit = { path = \"../service-kit\" }\nkit = { package = \"telemetry\", path = \"../../clis/telemetry\" }\n");
+    put(root, "backend/svc/Cargo.toml", "[dependencies]\nservice-kit = { path = \"../service-kit\" }\nkit = { package = \"telemetry\", path = \"../../libraries/logging/rust\" }\n");
     let r = budget(&[]);
     assert!(r.exit_code == 1 && on(&r, r#"msg="versioned-library-path-deps over budget" value=2 limit=0 gated=true"#), "{}", r.stderr);
     assert!(r.stderr.contains("backend/svc/Cargo.toml: service-kit") && r.stderr.contains("backend/svc/Cargo.toml: telemetry"), "{}", r.stderr);
     std::fs::remove_dir_all(root.join("backend")).unwrap();
     std::fs::remove_file(root.join("libraries.json")).unwrap();
+
+    // Given a TypeScript library with no version and an empty known list, Then the budget counts it and fails
+    put(root, "frontend/libraries/bare/package.json", r#"{"name":"@lib/bare","private":true}"#);
+    let r = budget(&[]);
+    assert!(r.exit_code == 1 && on(&r, r#"msg="library-version-violations over budget" value=1 limit=0 gated=true"#), "{}", r.stderr);
+    std::fs::remove_dir_all(root.join("frontend")).unwrap();
 
     // Given no CONCEPTS.md, known-gaps or CLAUDE.md, and no pre-commit section, Then each counts as zero
     std::fs::remove_file(root.join("CONCEPTS.md")).unwrap();
@@ -969,7 +975,9 @@ fn the_pre_push_hook_runs_the_sandbox_stages_and_the_agent_cannot_skip_it() {
 
     // Then, while a pre-push section exists (the owner removed it on 9 Nov 2026 while the hosted CI takes over), it runs `wf check --pushed` with git's ref lines on stdin, and `git push --no-verify` is denied
     assert!(section.is_empty() || (section.contains("run: wf check --pushed") && section.contains("use_stdin: true")), "{section}");
-    assert!(deny.contains(r#""args_sequential": ["^push$"], "args_any_of": ["^--no-verify$"]"#), "git push --no-verify is not denied");
+    let rules: Value = serde_json::from_str(&deny).unwrap();
+    let denies_push_no_verify = rules.as_object().unwrap().values().filter_map(Value::as_array).flatten().any(|r| r["command"] == "git" && r["args_sequential"] == serde_json::json!(["^push$"]) && r["args_any_of"] == serde_json::json!(["^--no-verify$"]));
+    assert!(denies_push_no_verify, "git push --no-verify is not denied");
 }
 
 #[test]

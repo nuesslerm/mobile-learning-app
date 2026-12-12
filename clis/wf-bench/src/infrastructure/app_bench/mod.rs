@@ -307,7 +307,7 @@ fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&s
         write_baseline(&with_recorded(&file, record, &snapshot, suite)?, suite)?;
     }
     let mut text = format_snapshot(&scenario, suite, &snapshot).ok_or("a metric cannot be printed")? + "\n";
-    if scenario["params"]["journey"] == "tamil-review" {
+    if scenario["params"]["journey"].is_string() {
         return Ok((text, false, snapshot));
     }
     let (report, ok, count) = compare_suite(suite, false, Some(&result["metrics"])).ok_or("a comparison cannot be printed")?;
@@ -330,29 +330,36 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
         Ok(runs) => runs.map(|count| f64::from(count.get())),
         Err(_) => return failed_with_code("--runs must be a positive integer\n", 2),
     };
-    if let Some(journey) = parsed.val("journey") {
-        if journey != "tamil-review" || parsed.val("record").is_some_and(|record| record != "none") {
-            return failed_with_code("--journey accepts tamil-review, which writes a report-only snapshot\n", 2);
+    let journey_ver = if let Some(journey) = parsed.val("journey") {
+        let Some(version) = frames::journey_version(journey) else {
+            return failed_with_code(&format!("--journey must be tamil-review or one of: {}\n", frames::SCREEN_JOURNEYS.join(", ")), 2);
+        };
+        if parsed.val("record").is_some_and(|record| record != "none") {
+            return failed_with_code("--journey writes a report-only snapshot and cannot be combined with --record\n", 2);
         }
-    }
+        Some((journey, version))
+    } else {
+        None
+    };
     let baseline = if let Some(path) = parsed.val("baseline") {
         let report: Value = match std::fs::read_to_string(path).ok().and_then(|contents| serde_json::from_str(&contents).ok()) {
             Some(report) => report,
             None => return failed_with_code("cannot read --baseline as a JSON benchmark report\n", 2),
         };
-        if parsed.val("journey") != Some("tamil-review")
+        let expected_version = journey_ver.map(|(_, v)| v);
+        if expected_version.is_none()
             || ["platform", "device", "journey"].iter().any(|key| report["env"][*key].as_str() != parsed.val(key))
-            || report["env"]["journeyVersion"] != frames::TAMIL_REVIEW_VERSION
+            || report["env"]["journeyVersion"] != json!(expected_version.unwrap())
             || report["metrics"].as_object().is_none_or(|metrics| metrics.is_empty())
         {
-            return failed_with_code("--baseline must use the same Tamil Review journey version, platform and device\n", 2);
+            return failed_with_code("--baseline must use the same journey, journeyVersion, platform and device\n", 2);
         }
         Some(report)
     } else {
         None
     };
-    if parsed.val("out").is_some() && parsed.val("journey") != Some("tamil-review") {
-        return failed_with_code("--out requires --journey tamil-review\n", 2);
+    if parsed.val("out").is_some() && parsed.val("journey").is_none() {
+        return failed_with_code("--out requires --journey\n", 2);
     }
     let params: Vec<_> = ["platform", "device", "url", "journey", "out"].into_iter().filter_map(|key| parsed.val(key).map(|value| (key, value))).collect();
     match run_suite_command("frames", runs, parsed.val("record").unwrap_or("none"), &params) {
@@ -380,7 +387,7 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
                     snapshot["env"]["profile"] = json!(profile);
                 }
                 if let Some(path) = wf_bucket::frame_history::database_path() {
-                    match wf_bucket::ci_db::open_ledger(&path).and_then(|conn| wf_bucket::frame_history::import(&conn, &snapshot, run.as_deref(), profile.as_deref())) {
+                    match wf_bucket::frame_history::import(&path, &snapshot, run.as_deref(), profile.as_deref()) {
                         Ok(rows) => snapshot["history"] = json!({ "rowsAdded": rows }),
                         Err(error) => {
                             wf_kit::wf_err!("frame history: {error}");

@@ -10,14 +10,13 @@ use crate::application::ports::{AgentError, AgentEventKind, AgentThread, AgentTu
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use t3_contracts::time::iso;
 
 const SCOPE: &str = "t3";
 const OPERATION: &str = "PullRequestOperationError";
 /// How long the model may take before its turn is stopped.
 const TURN_LIMIT: Duration = Duration::from_secs(600);
-const POLL: Duration = Duration::from_millis(200);
 const MAX_EXCERPT_LINES: i64 = 25;
 const ATTENTION_KINDS: [&str; 5] = ["tradeoff", "contract", "product", "risk", "accessibility"];
 
@@ -395,28 +394,28 @@ impl Service {
         let agent_error = |e: AgentError| e.message();
         let mut after = self.agent().ensure_thread(&AgentThread { thread_id: thread.into(), instance_id: instance.into(), model: model.clone(), worktree: None }).map_err(agent_error)?;
         let turn = self.agent().start_turn(&AgentTurn { thread_id: thread.into(), instance_id: instance.into(), model, prompt: prompt.into(), runtime_mode: "approval-required".into(), interaction_mode: "default".into(), attachments: vec![], worktree: None }).map_err(agent_error)?;
-        let deadline = Instant::now() + TURN_LIMIT;
         let (mut said, mut failed) = (String::new(), None);
-        loop {
-            let page = self.agent().history(thread, after, 500).map_err(agent_error)?;
+        let ended = self.waiter().until("the review guide's turn ends", TURN_LIMIT, || {
+            let page = match self.agent().history(thread, after, 500) {
+                Ok(page) => page,
+                Err(e) => return Some(Err(agent_error(e))),
+            };
+            after = page.last_seq.max(after);
             for event in page.events.iter().filter(|e| e.turn.as_deref() == Some(turn.as_str())) {
                 match &event.kind {
                     AgentEventKind::Text(t) => said.push_str(t),
                     AgentEventKind::Failure(why) => failed = Some(why.clone()),
-                    AgentEventKind::TurnFinished(Finish::Completed) => return if said.trim().is_empty() { Err("The model gave no answer.".into()) } else { Ok(said) },
-                    AgentEventKind::TurnFinished(finish) => return Err(failed.unwrap_or_else(|| format!("The model's turn ended {}.", if *finish == Finish::Interrupted { "interrupted" } else { "in failure" }))),
+                    AgentEventKind::TurnFinished(Finish::Completed) => return Some(if said.trim().is_empty() { Err("The model gave no answer.".into()) } else { Ok(said.clone()) }),
+                    AgentEventKind::TurnFinished(finish) => return Some(Err(failed.clone().unwrap_or_else(|| format!("The model's turn ended {}.", if *finish == Finish::Interrupted { "interrupted" } else { "in failure" })))),
                     _ => {}
                 }
             }
-            after = page.last_seq.max(after);
-            if Instant::now() >= deadline {
-                let _ = self.agent().interrupt(thread);
-                return Err("The model did not answer in time.".into());
-            }
-            if !page.more {
-                std::thread::sleep(POLL);
-            }
-        }
+            None
+        });
+        ended.unwrap_or_else(|| {
+            let _ = self.agent().interrupt(thread);
+            Err("The model did not answer in time.".into())
+        })
     }
 }
 

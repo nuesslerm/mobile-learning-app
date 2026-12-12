@@ -1,6 +1,9 @@
 //! The chain's processes and the phone that drives them. The service, the executor and `orca-serve` are real processes; the executor and
 //! `orca-serve` reach the service through a `Tap`, so every agent API call the mapper makes is seen.
+#[path = "binaries.rs"]
+mod binaries;
 use exec_testkit::{Case, RcaExec, RcaService, ScriptedCli, Suite, Tap, TempRepo};
+use binaries::{rca_exec, rca_service};
 use orca_crypto::pairing::PairingOffer;
 use orca_serve::testing::PhoneClient;
 use serde_json::{json, Value};
@@ -100,7 +103,7 @@ impl Chain {
     fn start_full(web: Option<&Path>, env: &[(&str, &str)], reconnect: bool) -> Chain {
         let cli = ScriptedCli::install();
         let repo = TempRepo::new();
-        let service = RcaService::start_with_env(SECRET, &cli.path(), env);
+        let service = RcaService::start_with_env(rca_service(), SECRET, &cli.path(), env);
         let tap = Tap::to(service.addr());
         let base_dir = tempfile::Builder::new().prefix("orca-chain-worktrees-").tempdir().unwrap();
         let base = base_dir.path().to_path_buf();
@@ -108,7 +111,7 @@ impl Chain {
         // What names `RCA_EXEC_` in `env` is the executor's own (the hosts its browser may reach), and where it finds Chromium; the rest the service's.
         let exec_env: Vec<(String, String)> = env.iter().filter(|(k, _)| k.starts_with("RCA_EXEC_") || *k == "PLAYWRIGHT_BROWSERS_PATH").map(|(k, v)| (k.to_string(), v.to_string())).collect();
         let flags: Vec<&str> = ["--worktree-base", base.to_str().unwrap()].into_iter().chain(reconnect.then_some("--reconnect")).collect();
-        let exec = RcaExec::serve_with_env(&tap.url(), "w1", &repo, SECRET, &flags, &hermetic_path(&cli), Some(home.path()), &exec_env);
+        let exec = RcaExec::serve_with_env(rca_exec(), &tap.url(), "w1", &repo, SECRET, &flags, &hermetic_path(&cli), Some(home.path()), &exec_env);
         let bearer = service.mint("orca chain");
         let state = tempfile::Builder::new().prefix("orca-chain-").tempdir().unwrap();
         let errlog = state.path().join("serve.err");
@@ -363,15 +366,7 @@ impl Direct {
 
     /// The first event of `kind` once rca has logged `count` of them.
     pub fn wait_events(&mut self, thread: &str, kind: &str, count: usize) -> Vec<Value> {
-        let deadline = std::time::Instant::now() + SETTLE;
-        loop {
-            let found = self.events(thread, kind);
-            if found.len() >= count {
-                return found;
-            }
-            assert!(std::time::Instant::now() < deadline, "rca never logged {count} {kind} on {thread}");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        waits::wait_until(&format!("rca logs {count} {kind} on {thread}"), SETTLE, || Some(self.events(thread, kind)).filter(|found| found.len() >= count)).unwrap_or_else(|missed| panic!("{missed}"))
     }
 }
 

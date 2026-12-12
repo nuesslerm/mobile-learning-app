@@ -104,6 +104,10 @@ permissions:
   contents: read
   id-token: write
 
+# a called workflow does not inherit the caller's env: without this its jobs' `wf ci live` rebuilt the full report comment (about 9 API calls a job) instead of skipping
+env:
+  WF_CI_DASHBOARD_URL: ${{ vars.CI_DASHBOARD_URL }}
+
 jobs:
   e2e-tests:
     name: ${{ inputs.platform }}-e2e-tests${{ inputs.sample > 1 && format(' sample {0}', inputs.sample) || '' }}${{ inputs.shards > 1 && format(' ({0}/{1})', inputs.shard, inputs.shards) || '' }}
@@ -114,6 +118,8 @@ jobs:
       group: e2e-tests-${{ inputs.platform }}-${{ inputs.shard }}-${{ inputs.sample }}-${{ github.sha }}
       cancel-in-progress: false
     env:
+      # the job's display name: its unit rows (CI_UNIT) join this shard's step in the CI report
+      WF_CI_JOB_NAME: ${{ inputs.platform }}-e2e-tests${{ inputs.sample > 1 && format(' sample {0}', inputs.sample) || '' }}${{ inputs.shards > 1 && format(' ({0}/{1})', inputs.shard, inputs.shards) || '' }}
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
       # CACHE_BACKENDS retains the switch for Metro and model downloads.
       CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
@@ -221,14 +227,13 @@ jobs:
       - name: The speech sidecar's python packages and model
         if: steps.pick.outputs.any == 'true'
         run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
           python3 -m venv "$RUNNER_TEMP/stt-venv"
           "$RUNNER_TEMP/stt-venv/bin/pip" install --quiet -r backend/remote-chat-agent/stt/requirements.txt
           # a download is a network call: asked three times here, so the sidecar's start never is one
-          for attempt in 1 2 3; do
-            "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; download_model("tiny.en")' && break
-            [ "$attempt" = 3 ] && { echo "::error::the Hub gave no speech model in three tries"; exit 1; }
-            sleep $((attempt * 20))
-          done
+          waits_retry "the speech model download from the Hub" --attempts 3 --first 20s --longest 40s -- \
+            "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; download_model("tiny.en")' \
+            || { echo "::error::the Hub gave no speech model in three tries"; exit 1; }
       - name: The backends on this runner
         if: steps.pick.outputs.any == 'true'
         timeout-minutes: 25
@@ -325,7 +330,8 @@ jobs:
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
         timeout-minutes: 10
         run: |
-          until [ -f "$RUNNER_TEMP/chromium.rc" ]; do sleep 2; done
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+          waits_until "the Chromium install wrote its exit code" --within 9m -- test -f "$RUNNER_TEMP/chromium.rc"
           cat "$RUNNER_TEMP/chromium.log"
           [ "$(cat "$RUNNER_TEMP/chromium.rc")" = 0 ] || { echo "::error::the Chromium install failed"; exit 1; }
           # the device-frame page every browser run opens; a fresh runner has none
@@ -363,7 +369,7 @@ jobs:
         timeout-minutes: 10
         shell: bash
         run: |
-          curl --fail --location --retry 2 --output "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.6.0/maestro.zip
+          curl --max-time 300 --connect-timeout 15 --fail --location --retry 2 --output "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.6.0/maestro.zip
           echo "80185105a5d7e227e3b3fbcf225f45b312508ea676a9fc8e1b1aa1cac8b9ff6e  $RUNNER_TEMP/maestro.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/driver-tools"
           export PATH="$RUNNER_TEMP/driver-tools/maestro/bin:$PATH"

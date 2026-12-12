@@ -28,21 +28,19 @@ fn status_names_the_latest_release_and_what_each_service_pins_and_prints_no_link
     assert_eq!((core["name"].as_str(), core["latest"].as_str(), core["released"].clone()), (Some("fixture-core"), Some("0.1.2"), serde_json::json!(["0.1.1", "0.1.2"])));
     let pins: Vec<(&str, &str, &str, serde_json::Value)> = core["pins"].as_array().unwrap().iter().map(|p| (p["service"].as_str().unwrap(), p["version"].as_str().unwrap(), p["source"].as_str().unwrap(), p["behind"].clone())).collect();
     assert_eq!(pins, [("services/a", "0.1.1", "mla", serde_json::json!(1)), ("services/b", "0.1.2", "path", serde_json::Value::Null)]);
-    assert!(!r.stdout.contains("SECRET-PAR-TOKEN"));
 }
 
 #[test]
-fn status_reads_the_index_through_the_proxy_with_no_link_in_the_environment() {
-    // Given two releases and no link of any kind in the environment
+fn status_reads_the_index_through_the_public_reads() {
+    // Given two releases
     let repo = released_twice();
-    let mut opts = repo.opts();
-    opts.env.remove("LIBS_WRITE_PAR_URL");
+    let opts = repo.opts();
     let before = repo.proxy.requests().len();
 
     // When status runs
     let r = repo.lib_with(&["status"], opts);
 
-    // Then it still names the releases, and it asked the public bucket for the crate's index file
+    // Then it still names the releases, and it asked the public reads for the crate's index file
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert_eq!(last_json(&r)["libraries"][0]["released"], serde_json::json!(["0.1.1", "0.1.2"]));
     assert_eq!(repo.proxy.requests()[before..], ["/index/fi/xt/fixture-core"]);

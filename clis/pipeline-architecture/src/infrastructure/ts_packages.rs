@@ -48,7 +48,8 @@ pub(crate) fn manifest_dirs(root: &Path) -> BTreeSet<String> {
 
 fn packages(root: &Path) -> BTreeSet<String> {
     let mut found = manifest_dirs(root);
-    found.retain(|dir| dir != "." && dir != "frontend" && !dir.starts_with("frontend/") && !dir.contains("/tests/fixtures/"));
+    // `dbs/<name>/ts` is the Zod side of a database package (`wf check --db-drift`), a TypeScript package by decision of the owner.
+    found.retain(|dir| dir != "." && dir != "frontend" && !dir.starts_with("frontend/") && !dir.contains("/tests/fixtures/") && !(dir.starts_with("dbs/") && dir.ends_with("/ts")));
     found
 }
 

@@ -64,8 +64,10 @@ fn named_literal(line: &str) -> bool {
     line.match_indices('"').any(|(open, _)| {
         let Some(len) = line[open + 1..].find('"') else { return false };
         let literal = &line[open + 1..open + 1 + len];
-        let before = line[..open].to_lowercase();
-        let assigned = line[..open].trim_end().ends_with(['=', ':', '>']);
+        let head = line[..open].trim_end();
+        let assigned = head.ends_with(['=', ':', '>']);
+        // only the entry the literal is assigned in: a JSON line can say `tokenUsage` long before an id
+        let before = head[head.rfind([',', '{', '[', '(', ';']).map_or(0, |at| at + 1)..].to_lowercase();
         let lower = literal.to_lowercase();
         assigned
             && NAMES.iter().any(|n| before.contains(n))
@@ -104,6 +106,7 @@ mod tests {
             ("https://objectstorage.eu-frankfurt-1.oraclecloud.com/p/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH/n/ns/b/bucket/o/x", "a pre-authenticated or signed link"),
             ("https://h/x?X-Amz-Signature=0123456789abcdef0123456789abcdef", "a pre-authenticated or signed link"),
             ("let api_token = \"abc123def456ghi789\";", "a secret-named value assigned a literal"),
+            ("pub const API_TOKEN: &str = \"abc123def456ghi789jkl\";", "a secret-named value assigned a literal"),
             ("\"password\": \"Zk3j9xQ2m7Lp0vWb\"", "a secret-named value assigned a literal"),
         ];
         for (text, what) in cases {
@@ -113,7 +116,7 @@ mod tests {
 
     #[test]
     fn given_ordinary_source_when_scanned_then_nothing_is_found() {
-        for text in ["fn main() { println!(\"hello\"); }", "let ghp = 1; // ghp_ short", "AKIA short", "eyJ not a token", "task-run", "ask-me-anything-about-it-now-please-ok", "let token = \"test-token-not-a-secret\";", "let token = \"short\";", "let name = \"abc123def456ghi789jkl\";", "Bearer {token}", "Bearer token", "\"envVar\": \"SECRET_ENV_VARIABLE_NAME\""] {
+        for text in ["fn main() { println!(\"hello\"); }", "let ghp = 1; // ghp_ short", "AKIA short", "eyJ not a token", "task-run", "ask-me-anything-about-it-now-please-ok", "let token = \"test-token-not-a-secret\";", "let token = \"short\";", "let name = \"abc123def456ghi789jkl\";", "Bearer {token}", "Bearer token", "\"envVar\": \"SECRET_ENV_VARIABLE_NAME\"", "{\"tokenUsage\":{\"total\":1},\"turnId\":\"01a10004-0b1b-78f0-a41c-b253bded078e\"}"] {
             assert_eq!(find(text), None, "{text}");
         }
     }

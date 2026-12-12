@@ -1,0 +1,44 @@
+{
+  "suite": "settings",
+  "step": "final-given-a-build-made-for-the-skin-when-settings-882497",
+  "scheme": "dark",
+  "snapshot": "settings/final-given-a-build-made-for-the-skin-when-settings-882497.html",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "screen": {
+    "width": 393,
+    "height": 852,
+    "page_height": 852
+  },
+  "summary": {
+    "testids": [
+      "StorageSettingsScreen",
+      "StorageSettingsScreenHeader",
+      "StorageSettingsScreenHeaderBack",
+      "StorageSettingsScreenHeaderTitle",
+      "StorageSettingsScreen-ScrollView",
+      "StorageSettingsScreen-Group",
+      "StorageSettingsScreen-Tiles",
+      "StatTile-Root",
+      "StorageSettingsScreen-ClearRow",
+      "StorageSettingsScreen-ClearCacheButton",
+      "StorageSettingsScreen-Note"
+    ],
+    "text": "Storage\n48.2 MB\nBUNDLE CACHE\n128.7 MB\nIMAGE CACHE\nClear cache\nLocal only — this screen is not connected to an account service."
+  },
+  "timings": {
+    "render_ms": 196
+  },
+  "name": "settings/final-given-a-build-made-for-the-skin-when-settings-882497.dark",
+  "image": {
+    "width": 360,
+    "height": 780
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.0001,
+    "ignore": []
+  }
+}

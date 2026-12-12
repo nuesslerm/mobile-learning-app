@@ -5,9 +5,11 @@ import {
   screen,
   userEvent,
   waitFor, flowSkin } from '@lib/flow-test-harness';
+import { DESIGN_LABELS, resetSkinSelection } from '@lib/skin';
+import { preloadMascotRenderer } from '@lib/skin/mascot';
 import { useKeyboardStore } from '@lib/tamagui-design-system';
 import { Platform } from 'react-native';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 const app = createFlowApp({
   routes: import.meta.glob<{ default: ComponentType }>('../../app/**/*.tsx'),
@@ -20,13 +22,33 @@ const pick = async (id: string) => {
   await userEvent.click(await screen.findByTestId(`ShowcaseItem-${id}`));
 };
 
-describe.runIf(flowSkin === 'tamagui')('Design system showcase', () => {
-  it('given the showcase route, when it renders, then the first item shows its Tamagui and Expo UI versions', async () => {
+describe(`Design system showcase (${flowSkin})`, () => {
+  // The mascot renderer loads on its own clock; load it up front so a test waits for drawing, not for a module.
+  beforeAll(() => preloadMascotRenderer());
+  afterEach(() => {
+    resetSkinSelection(flowSkin === 'orca' ? 'orca' : 'tamagui');
+  });
+
+  it('given the showcase route, when it renders, then the first item shows the active skin and Expo UI versions', async () => {
     await app.render('/showcase');
 
     expect((await screen.findByTestId('ShowcaseItemTitle')).textContent).toBe('Text');
-    expect(screen.getByTestId('ShowcaseText-TamaguiLabel')).toBeTruthy();
+    expect(screen.getByTestId('ShowcaseText-SkinLabel').textContent).toBe(
+      DESIGN_LABELS[flowSkin === 'orca' ? 'orca' : 'tamagui']
+    );
     expect(screen.getByTestId('ShowcaseText-ExpoUi')).toBeTruthy();
+  });
+
+  it('given a dev/lab build, when the inline skin switcher toggles between App and Orca, then Showcase previews switch cleanly', async () => {
+    const session = await app.render('/showcase');
+
+    expect(await screen.findByTestId('ShowcaseSkinSwitch')).toBeTruthy();
+    const other = flowSkin === 'orca' ? 'tamagui' : 'orca';
+    await session.tap(`ShowcaseSkinSwitch-${other}`);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ShowcaseText-SkinLabel').textContent).toBe(DESIGN_LABELS[other]);
+    });
   });
 
   it('given the showcase, when the item button is tapped, then a bottom sheet lists every item under its item type', async () => {
@@ -72,6 +94,36 @@ describe.runIf(flowSkin === 'tamagui')('Design system showcase', () => {
     expect(await screen.findByTestId('Showcase-CodingAgent-DiffView')).toBeTruthy();
   });
 
+  it('given a link to the mascots, when the route renders, then all five are drawn, each in every pose on one canvas', async () => {
+    await app.render('/showcase', { search: { item: 'mascots' } });
+
+    for (const id of ['pip', 'bolt', 'wisp', 'brew', 'sprout']) {
+      const strip = await screen.findByTestId(`ShowcaseMascots-${id}-Strip`);
+      // The strip holds its place until the renderer module loads, so wait for the drawing, not the placeholder.
+      await waitFor(() => expect(strip.querySelectorAll('[data-skia="Group"] > [data-skia="Group"]').length).toBeGreaterThan(0));
+    }
+    expect(screen.getByText('Sprout')).toBeTruthy();
+  });
+
+  it('given a link to one mascot, when the route renders, then its ten poses are labelled in each of the two sets', async () => {
+    await app.render('/showcase', { search: { item: 'mascot-bolt' } });
+
+    for (const label of ['Docked', 'Waving', 'Dangling', 'Needs you', 'Working', 'Idle', 'Celebrating', 'Thinking', 'Sleepy', 'Oops']) {
+      expect(await screen.findAllByText(label)).toHaveLength(2);
+    }
+  });
+
+  it('given a link to one mascot, when the route renders, then it draws the ten poses once in each set, Vector and Rendered', async () => {
+    await app.render('/showcase', { search: { item: 'mascot-bolt' } });
+
+    for (const look of ['vector', 'rendered']) {
+      for (const first of ['docked', 'needs-you', 'celebrating', 'oops']) {
+        expect(await screen.findByTestId(`ShowcaseMascot-bolt-${look}-${first}`)).toBeTruthy();
+      }
+    }
+    expect(screen.getByText('Rendered')).toBeTruthy();
+  });
+
   it('given the navigation drawer example, when the drawer is opened and dismissed, then the example stays selected', async () => {
     const session = await app.render('/showcase', { search: { item: 'drawer' } });
     await session.tap('ShowcaseOpenDrawer');
@@ -114,7 +166,7 @@ describe.runIf(flowSkin === 'tamagui')('Design system showcase', () => {
     expect(await screen.findByRole('radio', { name: 'Approve for me', checked: true })).toBeTruthy();
   });
 
-  it('given the iOS form sheet, when its field opens the keyboard, then the sheet stays anchored', async () => {
+  it.runIf(flowSkin === 'tamagui')('given the iOS form sheet, when its field opens the keyboard, then the sheet stays anchored', async () => {
     const platform = Platform as { OS: string };
     const originalOS = platform.OS;
     try {
@@ -139,7 +191,7 @@ describe.runIf(flowSkin === 'tamagui')('Design system showcase', () => {
     }
   });
 
-  it('given the bottom sheet item, when the scrolling example is opened, then its rows render in the sheet', async () => {
+  it.runIf(flowSkin === 'tamagui')('given the bottom sheet item, when the scrolling example is opened, then its rows render in the sheet', async () => {
     await app.render('/showcase');
     await pick('sheet');
     await userEvent.click(await screen.findByTestId('ShowcaseSheetOpenScroll'));

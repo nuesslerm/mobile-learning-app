@@ -42,6 +42,8 @@ export interface BrowserConnection {
   text(text: string): void;
   key(key: string): void;
   navigate(url: string): void;
+  /** Asks what element is at the point; the answer arrives on the connection's `element` callback. */
+  inspect(x: number, y: number): void;
   history(delta: number): void;
   resize(width: number, height: number, mobile?: boolean): void;
   close(): void;
@@ -98,6 +100,7 @@ export interface WorkspaceTabsPort {
     error: (message: string) => void,
     navigation?: (url: string, back: boolean, forward: boolean) => void,
     textFocus?: (editable: boolean) => void,
-    pickImage?: () => Promise<string | null>
+    pickImage?: () => Promise<string | null>,
+    element?: (element: unknown) => void
   ): Promise<BrowserConnection>;
 }

@@ -177,7 +177,7 @@ impl Attached {
                     }
                 }
                 if let Some(rest) = FRAME_GAP.checked_sub(began.elapsed()) {
-                    std::thread::sleep(rest);
+                    waits::pace("the recording's frame-rate cap", rest);
                 }
             }
         });
@@ -191,9 +191,11 @@ impl Attached {
         // capture and one more (two CAPTURE_WAITs), or it would end empty.
         let (asked, from) = (Instant::now(), recording.frames.load(Ordering::Relaxed));
         let cap = |frames: u64| if frames == 0 { CAPTURE_WAIT * 2 } else { Duration::from_secs(3) };
-        while (asked.elapsed() < Duration::from_millis(400) || recording.frames.load(Ordering::Relaxed) < from + 2) && asked.elapsed() < cap(recording.frames.load(Ordering::Relaxed)) {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        waits::pace("the recording's tail after the last input", Duration::from_millis(400));
+        let _ = waits::wait_until("two more frames are captured", (CAPTURE_WAIT * 2).max(Duration::from_secs(3)).saturating_sub(asked.elapsed()), || {
+            let frames = recording.frames.load(Ordering::Relaxed);
+            (frames >= from + 2 || asked.elapsed() >= cap(frames)).then_some(())
+        });
         recording.stop.store(true, Ordering::Relaxed);
         if let Some(t) = recording.capture.take() {
             let _ = t.join();

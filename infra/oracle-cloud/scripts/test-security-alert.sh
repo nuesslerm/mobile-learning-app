@@ -33,6 +33,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."
 # shellcheck source=lib/oci-cli.sh
 source "$SCRIPT_DIR/lib/oci-cli.sh"
+# shellcheck source=../../../libraries/waits/sh/wait.sh
+source "$SCRIPT_DIR/../../../libraries/waits/sh/wait.sh"
 
 log() { printf '[test-security-alert] %s\n' "$1"; }
 
@@ -64,10 +66,9 @@ log "created $NSG_ID — deleting it immediately"
 oci network nsg delete --nsg-id "$NSG_ID" --force
 log "deleted. Waiting up to ${TIMEOUT_SECONDS}s for the event to land in Audit..."
 
-DEADLINE=$(($(date +%s) + TIMEOUT_SECONDS))
 SEEN_CREATE=false
 
-while true; do
+audit_shows_create() {
   WINDOW_START="$(python3 -c "import datetime; print((datetime.datetime.utcnow()-datetime.timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M:%SZ'))")"
   WINDOW_END="$(python3 -c "import datetime; print((datetime.datetime.utcnow()+datetime.timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%M:%SZ'))")"
 
@@ -81,19 +82,14 @@ sys.exit(0 if any('createnetworksecuritygroup' in t.lower() for t in types) else
 "; then
     SEEN_CREATE=true
   fi
-
-  if $SEEN_CREATE; then
-    log "createnetworksecuritygroup confirmed in Audit."
-    log "This event type is confirmed (via a prior live test) to deliver correctly through the full pipeline — check PagerDuty/email now for an alert."
-    log "If nothing arrived: check the security-alerts ONS topic's subscription state (oci ons subscription list --compartment-id <compartment_ocid>), and the PagerDuty integration's own 'recent events' log for a delivery that arrived but didn't transform into an incident."
-    exit 0
-  fi
-
-  if [[ $(date +%s) -ge $DEADLINE ]]; then
-    log "timed out after ${TIMEOUT_SECONDS}s — createnetworksecuritygroup not seen in Audit"
-    log "Audit itself can lag a few minutes under load; try a longer --timeout-seconds before assuming something's broken."
-    exit 1
-  fi
-
-  sleep 10
-done
+  $SEEN_CREATE
+}
+if waits_until "the Audit log to show createnetworksecuritygroup" --within "${TIMEOUT_SECONDS}s" --every 10s -- audit_shows_create; then
+  log "createnetworksecuritygroup confirmed in Audit."
+  log "This event type is confirmed (via a prior live test) to deliver correctly through the full pipeline — check PagerDuty/email now for an alert."
+  log "If nothing arrived: check the security-alerts ONS topic's subscription state (oci ons subscription list --compartment-id <compartment_ocid>), and the PagerDuty integration's own 'recent events' log for a delivery that arrived but didn't transform into an incident."
+  exit 0
+fi
+log "timed out after ${TIMEOUT_SECONDS}s — createnetworksecuritygroup not seen in Audit"
+log "Audit itself can lag a few minutes under load; try a longer --timeout-seconds before assuming something's broken."
+exit 1

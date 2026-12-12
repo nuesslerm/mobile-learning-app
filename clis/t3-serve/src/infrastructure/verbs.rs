@@ -3,11 +3,11 @@
 //! and then runs until it is stopped; `pair` prints the one-time code, the only place a secret is ever written out.
 use crate::infrastructure::wiring::{self, Settings, DEFAULT_BIND, DEFAULT_PORT};
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use t3_core::usecases::pairing::PairingRequest;
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
-const SERVE: Spec = Spec { values: &["state-dir", "bind", "port", "label", "catalog", "rca-url", "rca-workspace"], flags: &["healthcheck"], positional: Positional::None, ..Spec::NONE };
+const SERVE: Spec = Spec { values: &["state-dir", "bind", "port", "label", "catalog", "rca-url", "rca-workspace", "traffic-dir"], flags: &["healthcheck"], positional: Positional::None, ..Spec::NONE };
 const PAIR: Spec = Spec { values: &["state-dir", "base-url", "ttl", "label", "scope"], positional: Positional::None, ..Spec::NONE };
 
 pub fn run(args: &[String]) -> Option<i32> {
@@ -15,8 +15,18 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "serve" => serve_verb(&parse_spec(rest, &SERVE)?),
         "pair" => pair_verb(&parse_spec(rest, &PAIR)?),
+        "status" => status(rest),
+        "stop" => stop(rest),
         _ => None,
     }
+}
+
+pub fn status(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::T3.control("status", args)
+}
+
+pub fn stop(args: &[String]) -> Option<i32> {
+    serve_lifecycle::LocalService::T3.control("stop", args)
 }
 
 fn failure(verb: &str, error: impl Into<String>, next: &str) -> Option<i32> {
@@ -60,12 +70,20 @@ fn serve_verb(p: &Parsed) -> Option<i32> {
         rca_workspace: setting(p, "rca-workspace", "T3_RCA_WORKSPACE"),
         guest_host: std::env::var("T3_GUEST_HOST").ok().map(|h| h.trim().to_string()).filter(|h| !h.is_empty()),
     };
-    let started = wiring::listen(&settings, (bind.as_str(), port));
+    let started = wiring::listen_with_traffic(&settings, (bind.as_str(), port), p.val("traffic-dir").map(Path::new));
     match started {
         Err(error) => failure("serve", error, "free the port or pick another with --port, and check --state-dir is writable"),
         Ok((running, environment_id)) => {
+            if let Err(error) = serve_lifecycle::stop_on_signal(running.shutdown_flag()) {
+                running.stop();
+                return failure("serve", error.to_string(), "check signal handler availability");
+            }
             let addr = running.addr();
-            println!("{}", json!({"ok": true, "event": "listening", "address": addr.to_string(), "port": addr.port(), "environmentId": environment_id, "stateDir": settings.state_dir.display().to_string(), "orchestrationProtocolVersion": 2}));
+            let mut receipt = json!({"ok": true, "event": "listening", "address": addr.to_string(), "port": addr.port(), "environmentId": environment_id, "stateDir": settings.state_dir.display().to_string(), "orchestrationProtocolVersion": 2});
+            if let Some(socket) = running.traffic_socket() {
+                receipt["trafficSocket"] = json!(socket);
+            }
+            println!("{receipt}");
             running.wait();
             Some(0)
         }

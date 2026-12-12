@@ -1,0 +1,8 @@
+Usage: wf mimic proxy mode <record|replay|pass-through> --mode-file <file>
+
+Set the mode for the gateway listening on the phone's configured endpoint.
+Point the gateway at the same file. Changing the mode reconnects selected
+hosts through the new route. Other connections continue uninterrupted.
+Record forwards the selected hosts to the recorder when it is running.
+Replay forwards those hosts to the replay listener and never falls back
+to the origin. Pass-through sends traffic directly without interception.

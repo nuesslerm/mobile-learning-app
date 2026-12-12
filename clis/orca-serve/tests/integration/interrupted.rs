@@ -5,7 +5,7 @@ use crate::agent_sessions::{answered, asked_nothing_of, create_params};
 use crate::rig::*;
 use exec_testkit::script::{Script, Turn};
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const SESSION: &str = "claude_cut1";
 
@@ -37,13 +37,7 @@ fn a_turn_cut_by_a_service_restart_shows_the_stop_row_and_continue_starts_one_mo
         chain.direct().wait_events(SESSION, "message.delta", 2);
         // When the service is killed and started again over the same state, and the phone reads the chat once rca has settled the turn
         chain.restart_service();
-        let mut page = history(&mut phone, case, &chain);
-        let deadline = Instant::now() + Duration::from_secs(60);
-        while page["latestTurn"]["turn"]["state"] != "interrupted" {
-            assert!(Instant::now() < deadline, "the turn never showed interrupted: {page}\n{}", chain.evidence());
-            std::thread::sleep(Duration::from_millis(200));
-            page = history(&mut phone, case, &chain);
-        }
+        let page = waits::wait_until("the turn shows interrupted", Duration::from_secs(60), || Some(history(&mut phone, case, &chain)).filter(|page| page["latestTurn"]["turn"]["state"] == "interrupted")).unwrap_or_else(|missed| panic!("{missed}\n{}", chain.evidence()));
         // Then the turn is interrupted, the finish rca logged names the restart, and one stop row of the turn names the cause the phone offers Continue for
         let finishes = chain.direct().events(SESSION, "turn.finished");
         assert_eq!((finishes.len(), finishes[0]["reason"].clone(), finishes[0]["cause"].clone()), (1, json!("interrupted"), json!("restart")), "{finishes:?}");
@@ -54,11 +48,7 @@ fn a_turn_cut_by_a_service_restart_shows_the_stop_row_and_continue_starts_one_mo
         assert_eq!(rows[0]["turnScope"]["turnItemId"], turn_item);
         // And the executor has reconnected to the restarted service
         let mut rca = chain.direct();
-        let deadline = Instant::now() + Duration::from_secs(60);
-        while !rca.call("workspace", "repo.list", json!({})).is_ok_and(|r| r["repos"].as_array().is_some_and(|l| l.iter().any(|w| w["workspace"] == "w1" && w["attached"] == true))) {
-            assert!(Instant::now() < deadline, "the executor never reattached\n{}", chain.evidence());
-            std::thread::sleep(Duration::from_millis(200));
-        }
+        waits::wait_until("the executor reattaches", Duration::from_secs(60), || rca.call("workspace", "repo.list", json!({})).is_ok_and(|r| r["repos"].as_array().is_some_and(|l| l.iter().any(|w| w["workspace"] == "w1" && w["attached"] == true))).then_some(())).unwrap_or_else(|missed| panic!("{missed}\n{}", chain.evidence()));
         // When the phone continues the cut turn
         let done = phone.call(case, &chain, &["rpc:agentSession.continueInterrupted"], "agentSession.continueInterrupted", json!({"sessionId": SESSION, "turnItemId": turn_item}));
         // Then rca started a turn, the answer is the accepted one, and the live CLI was sent the host's continue wording

@@ -1,6 +1,6 @@
 //! `wf ci compiler-output <bundle>`: what Tamagui's compiler left in an iOS bundle exported without bytecode
 //! (`expo export --platform ios --no-bytecode`), counted as call sites in the JavaScript. A report, never a gate: the counts go to
-//! stdout as JSON, to the job's log as one event line (the run comment reads it) and to `CI_METRICS` as `ci.compiler.output`.
+//! stdout as JSON, to the job's log as one event line (the run comment reads it) and to `CI_METRIC` as `ci.compiler.output`.
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use wf_bucket::ci_metrics::{event, Gauges};

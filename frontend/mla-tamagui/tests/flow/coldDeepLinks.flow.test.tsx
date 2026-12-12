@@ -8,6 +8,9 @@ const COLD_PATHS: Record<string, string> = {
   '/coding-agent/[threadId]': '/coding-agent/thread-1',
   '/coding-agent/[threadId]/settings': '/coding-agent/thread-1/settings',
   '/coding-agent/runs/[runId]': '/coding-agent/runs/run-1',
+  '/dashboards/ci/run/[id]': '/dashboards/ci/run/48263295634',
+  '/dashboards/ci/step/[id]': '/dashboards/ci/step/iOS%20simulator%20sample%201%20~%20Run%20learner%20journeys',
+  '/dashboards/tests/[id]': '/dashboards/tests/crate-wf%20~%20flow%20~%20pipeline%3A%3Apublished_runs_are_found_by_a_query_over_the_index_and_the_table',
   '/leetcode/[id]': '/leetcode/two-sum',
   '/leetcode/[id]/history': '/leetcode/two-sum/history',
   '/leetcode/[id]/problem': '/leetcode/two-sum/problem',
@@ -15,10 +18,8 @@ const COLD_PATHS: Record<string, string> = {
   '/leetcode/[id]/reset-code': '/leetcode/two-sum/reset-code',
   '/leetcode/[id]/submission/[submissionId]': '/leetcode/two-sum/submission/submission-1',
   '/leetcode/[id]/unsaved': '/leetcode/two-sum/unsaved',
-  '/tamil/[lessonId]': '/tamil/uyir-1',
   '/tamil/lessons/[groupId]/[taskId]': '/tamil/lessons/colors/colors-1',
   '/tamil/lessons/[groupId]/index': '/tamil/lessons/colors',
-  '/tamil/tracks/[trackId]': '/tamil/tracks/vowels',
   '/tamil/write/[subjectId]': '/tamil/write/uyir-a',
 };
 

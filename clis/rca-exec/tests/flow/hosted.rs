@@ -357,10 +357,7 @@ fn given_a_clone_in_progress_when_its_request_is_cancelled_then_the_cli_is_stopp
         move || call(&ex, "clone-1", REPO_CLONE, json!({"provider": "github", "repo": "octo/big", "dest": "big"}))
     });
     // When the clone has started and its request is cancelled
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while b.clis.starts("gh").is_empty() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    waits::wait_until("the clone starts gh", Duration::from_secs(10), || (!b.clis.starts("gh").is_empty()).then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
     assert!(ex.cancel("clone-1"));
     // Then the request ends with the cancellation, and there is nothing left to cancel
     let ended = running.join().unwrap().unwrap_err();

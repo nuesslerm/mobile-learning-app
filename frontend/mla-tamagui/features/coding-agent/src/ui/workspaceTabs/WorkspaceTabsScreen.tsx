@@ -4,7 +4,6 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -30,6 +29,7 @@ import { TerminalTab } from './TerminalTab';
 import { BrowserTab } from './BrowserTab';
 import { MarkdownNoteTab } from './MarkdownNoteTab';
 import { TabText as Text } from './tabParts';
+import { useAgentNav } from '../../state/agentNav';
 
 type Props = {
   api: WorkspaceTabsPort;
@@ -49,6 +49,7 @@ export function WorkspaceTabsScreen({
   showNew,
   onBack,
 }: Props) {
+  const nav = useAgentNav();
   const { layout, error, busy, run, foreground } = useWorkspaceTabs(
     api,
     pair,
@@ -82,7 +83,7 @@ export function WorkspaceTabsScreen({
       return;
     }
     if (await run({ action: 'select', id: null }))
-      router.replace(chatRoute(id, name, checkout));
+      nav.replace(chatRoute(id, name, checkout));
   };
   const startAgent = async (id: string) => {
     setSheet(undefined);
@@ -91,9 +92,9 @@ export function WorkspaceTabsScreen({
     try {
       const next = await api.startAgent(pair, layout, agent);
       await run({ action: 'select', id: null });
-      router.replace(chatRoute(next, name, checkout));
+      nav.replace(chatRoute(next, name, checkout));
     } catch (cause) {
-      Logger.withError(cause).warn('coding_agent.workspace_start_agent_failed');
+      Logger.withError(cause).withMetadata({ reason: cause instanceof Error ? cause.message : String(cause) }).warn('coding_agent.workspace_start_agent_failed');
       setAgentError('Could not start ' + agent.name + ' in this checkout.');
     }
   };
@@ -131,7 +132,7 @@ export function WorkspaceTabsScreen({
               onSelectTab={(id) => void select(id)}
               branch={tabs.length === 1 ? '1 tab' : tabs.length + ' tabs'}
               onOpenSourceControl={() =>
-                router.push(
+                nav.push(
                   `/coding-agent/source-control?checkoutId=${encodeURIComponent(checkout)}`
                 )
               }
@@ -151,7 +152,7 @@ export function WorkspaceTabsScreen({
               reconnecting={error instanceof RcaUnavailable}
               onAction={() =>
                 error instanceof WorktreeMissing
-                  ? router.replace('/coding-agent?host=1')
+                  ? nav.replace('/coding-agent?host=1')
                   : void run()
               }
             />

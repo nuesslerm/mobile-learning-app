@@ -360,7 +360,7 @@ fn a_code_left_by_a_login_that_was_killed_is_never_handed_to_the_next_login() {
     // When a new login starts and the person sends the code for its own link
     let mut first = spawn_wf(&["secret", "login", "claude"], &b.opts(&[]));
     wait_until(Duration::from_secs(15), "the link", || first.out().contains("--code <code>"));
-    std::thread::sleep(Duration::from_millis(500));
+    waits::pace("the login to read a stale code, if it would", Duration::from_millis(500));
     let stale_used = b.logged("claude-code.log");
     let sent = b.login(&["claude", "--code", CODE], &[]);
 

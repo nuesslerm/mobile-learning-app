@@ -28,7 +28,7 @@ pub(crate) struct Telemetry {
     pub concurrency: Option<String>,
     /// The run's shard split against what the shards measured (`shard-weights --report`), from the jobs' unit spans.
     pub shards: Vec<crate::infrastructure::shard_weights::StageReport>,
-    /// Every finished step of the run, and what the job's samples saw during each (`CI_STEP_RESOURCES`, recomputed here like the rows `wf ci resources` keeps).
+    /// Every finished step of the run, and what the job's samples saw during each (the sampler columns of `CI_STEP`, recomputed here like the rows `wf ci resources` keeps).
     pub step_rows: Vec<StepRow>,
     pub steps: Vec<StepResources>,
     /// (job, tasks that ran, tasks a cache replayed) from the jobs' Nx ledgers.

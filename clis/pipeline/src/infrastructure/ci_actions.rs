@@ -6,7 +6,7 @@ use crate::infrastructure::ci_resources::{Pressure, PRESSURE_PSI};
 use crate::ci_insights::span;
 use crate::infrastructure::ci_telemetry::Telemetry;
 use crate::infrastructure::ci_trend::{arrow, key_of, last_of, median, Past, Sealed};
-use wf_bucket::ci_db::{JobResources, RunProfile, StepResources};
+use wf_bucket::ci_db::{self, JobResources, RunProfile, StepResources};
 
 /// The steps the block lists.
 const TOP_STEPS: usize = 5;
@@ -212,16 +212,12 @@ pub(crate) fn overhead_share<'a>(steps: impl Iterator<Item = (&'a str, f64)>) ->
     (all > 0.0).then(|| overhead * 100.0 / all)
 }
 
-pub(crate) fn quoted(runs: &[&str]) -> String {
-    runs.iter().map(|r| format!("'{}'", r.replace('\'', "''"))).collect::<Vec<_>>().join(", ")
-}
-
-/// The overhead share of each of the runs, from their `CI_STEPS` rows in the sealed database.
+/// The overhead share of each of the runs, from their `CI_STEP` rows in the sealed database.
 fn past_overheads(sealed: &Sealed, runs: &[&str]) -> Vec<f64> {
     if runs.is_empty() {
         return Vec::new();
     }
-    let rows = sealed.rows(&format!("SELECT RUN_ID AS run, STEP AS step, DURATION_S AS secs FROM CI_STEPS WHERE DURATION_S IS NOT NULL AND RUN_ID IN ({})", quoted(runs)));
+    let rows = ci_db::step_duration_rows_at(sealed.path(), &runs.iter().map(|r| r.to_string()).collect::<Vec<_>>()).unwrap_or_default();
     runs.iter().filter_map(|run| overhead_share(rows.iter().filter(|r| text(r, "run") == *run).map(|r| (r["step"].as_str().unwrap_or_default(), r["secs"].as_f64().unwrap_or(0.0))))).collect()
 }
 
@@ -234,17 +230,20 @@ fn replay_ceilings(sealed: &Sealed, runs: &[&str]) -> Vec<(String, f64)> {
     if runs.is_empty() {
         return Vec::new();
     }
-    let rows = sealed.rows(&format!(
-        "SELECT JOB AS job, 1.0 * hit / n AS share FROM (SELECT RUN_ID, JOB, SUM(CASE WHEN OUTCOME = 'hit' THEN 1 ELSE 0 END) AS hit, COUNT(*) AS n FROM NX_TASKS WHERE RUN_ID IN ({}) GROUP BY RUN_ID, JOB) WHERE n >= {MIN_CEILING_TASKS}",
-        quoted(runs)
-    ));
     let mut by_job: Vec<(String, Vec<f64>)> = Vec::new();
-    for r in &rows {
-        let Some(share) = r["share"].as_f64() else { continue };
-        let job = text(r, "job");
-        match by_job.iter_mut().find(|e| e.0 == job) {
-            Some(e) => e.1.push(share),
-            None => by_job.push((job, vec![share])),
+    for run in runs {
+        let mut jobs: std::collections::BTreeMap<String, (i64, i64)> = std::collections::BTreeMap::new();
+        for t in wf_bucket::ci_db::tasks_in(sealed.path(), Some(run), None).unwrap_or_default() {
+            let (hit, n) = jobs.entry(t.job).or_default();
+            *hit += i64::from(t.outcome == "hit");
+            *n += 1;
+        }
+        for (job, (hit, n)) in jobs.into_iter().filter(|(_, (_, n))| *n >= MIN_CEILING_TASKS) {
+            let share = hit as f64 / n as f64;
+            match by_job.iter_mut().find(|e| e.0 == job) {
+                Some(e) => e.1.push(share),
+                None => by_job.push((job, vec![share])),
+            }
         }
     }
     by_job.into_iter().filter_map(|(job, shares)| Some((job, median(shares)?))).collect()

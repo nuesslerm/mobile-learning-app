@@ -22,7 +22,7 @@ const RAISED_ROW = { pass: false, input: { nums: [2, 7, 11, 15], target: 9 }, ac
 const FAILED_AT_LINE_4: RunResponse = { ...failingRun(3), results: [RAISED_ROW], runtime_error: 'KeyError: 9', error_at: { line: 4 } };
 
 function deviceRunner(script: FakePageScript = {}): { host: FakePageHost; runner: PyodideRunner } {
-  const host = createFakePageHost({ readyAfterMs: 5, ...script });
+  const host = createFakePageHost(script);
   return { host, runner: createPyodideRunner({ host, limits: LIMITS }) };
 }
 

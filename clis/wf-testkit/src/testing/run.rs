@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The binary under test: `WF_BIN`, else the one cargo built for the package whose tests run (`CARGO_BIN_EXE_<package>`, which
 /// cargo sets at run time as it does at compile time): `wf` for `wf`, the thin `wf-<name>` for each `wf-<name>` crate.
@@ -211,19 +211,23 @@ pub fn run_wf(args: &[&str], opts: &RunOpts) -> RunResult {
         let _ = stdin.write_all(input.as_bytes());
     }
     let (stdout, stderr) = (drain(child.stdout.take().expect("piped")), drain(child.stderr.take().expect("piped")));
-    let deadline = Instant::now() + opts.timeout.unwrap_or(Duration::from_secs(15));
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if Instant::now() >= deadline => {
-                let _ = child.kill();
-                break child.wait().ok();
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(2)),
-            Err(_) => break None,
+    let timeout = opts.timeout.unwrap_or(Duration::from_secs(15));
+    let mut killed = false;
+    let status = match waits::wait_until("the run to exit", timeout, || child.try_wait().transpose()) {
+        Ok(Ok(status)) => Some(status),
+        Ok(Err(_)) => None,
+        Err(_) => {
+            let _ = child.kill();
+            killed = true;
+            child.wait().ok()
         }
     };
-    RunResult { stdout: stdout.join().unwrap_or_default(), stderr: stderr.join().unwrap_or_default(), exit_code: status.and_then(|s| s.code()).unwrap_or(1) }
+    let mut stderr = stderr.join().unwrap_or_default();
+    // a killed run reads as exit 1; say why, or it looks like a silent failure of wf itself
+    if killed {
+        stderr.push_str(&format!("\nwf-testkit: killed after the run's {timeout:?} timeout\n"));
+    }
+    RunResult { stdout: stdout.join().unwrap_or_default(), stderr, exit_code: status.and_then(|s| s.code()).unwrap_or(1) }
 }
 
 /// A `wf` started and left running: its output (both streams) accumulates, and the test signals or waits for it.
@@ -287,22 +291,10 @@ impl Spawned {
 
     /// The exit code once the process ends (waits up to `within`); `None` if it is still running.
     pub fn wait(&mut self, within: Duration) -> Option<i32> {
-        let deadline = Instant::now() + within;
-        loop {
-            match self.child.try_wait() {
-                Ok(Some(status)) => {
-                    // what it wrote just before it ended may still be in the pipes (a loaded CI runner showed an empty error)
-                    let drained = Instant::now() + Duration::from_secs(2);
-                    while self.readers.iter().any(|r| !r.is_finished()) && Instant::now() < drained {
-                        std::thread::sleep(Duration::from_millis(5));
-                    }
-                    return Some(status.code().unwrap_or(-1));
-                }
-                Ok(None) if Instant::now() >= deadline => return None,
-                Ok(None) => std::thread::sleep(Duration::from_millis(20)),
-                Err(_) => return None,
-            }
-        }
+        let status = waits::wait_until("the process to exit", within, || self.child.try_wait().transpose()).ok()?.ok()?;
+        // what it wrote just before it ended may still be in the pipes (a loaded CI runner showed an empty error)
+        let _ = waits::wait_until("the output pipes to close", Duration::from_secs(2), || self.readers.iter().all(|r| r.is_finished()).then_some(()));
+        Some(status.code().unwrap_or(-1))
     }
 
     pub fn kill(&mut self) {
@@ -319,10 +311,8 @@ impl Drop for Spawned {
 
 /// Polls `pred` until it holds; panics after `within`.
 pub fn wait_until(within: Duration, what: &str, mut pred: impl FnMut() -> bool) {
-    let deadline = Instant::now() + within;
-    while !pred() {
-        assert!(Instant::now() < deadline, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(50));
+    if waits::wait_until(what, within, || pred().then_some(())).is_err() {
+        panic!("timed out waiting for {what}");
     }
 }
 

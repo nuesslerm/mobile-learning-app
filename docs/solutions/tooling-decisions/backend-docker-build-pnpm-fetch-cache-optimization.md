@@ -57,7 +57,7 @@ header comments, but for a different reason: the Rust workspace manifest lives i
 `backend/remote-chat-agent/Dockerfile:3-4`, `backend/reporting-service/Dockerfile:3`;
 `clis/deploy/src/domain/build_image.rs:33-37` gives `reporting-service` the context `.`). Each builder copies `backend/Cargo.toml`
 and `backend/Cargo.lock`, every workspace member, and the path crates under `clis/`
-(`clis/telemetry`, `libraries/rca-core`), because Cargo loads every member's manifest even
+(`libraries/logging/rust`, `libraries/rca-core`), because Cargo loads every member's manifest even
 for a `-p` build; no pnpm file is copied. `vm-ops-api` builds from the repo root like
 the others (a removed directory, `clis/deploy/src/domain/build_image.rs:38-42`). Until
 the Node service was retired (Oct 2026) its image built from its own directory

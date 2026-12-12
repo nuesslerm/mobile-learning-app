@@ -1,18 +1,11 @@
-import {
-  getDeviceSpecById,
-  resolveKeyboardStrategy,
-  type ShellState,
-  type ShellInstance,
-} from '@tooling/browser-harness/contracts';
+import { DeviceFrame, KEYBOARD_HEIGHT, MockKeyboard, getDeviceSpecById, resolveKeyboardStrategy, type ScreenAnchor } from '@lib/device-frame';
+import type { ShellState, ShellInstance } from '@tooling/browser-harness/contracts';
 import { registerShell } from '@tooling/browser-harness/data';
 import { buildShellContainer } from '@tooling/browser-harness/di';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { DeviceFrame } from '../core/DeviceFrame.js';
-import { KEYBOARD_HEIGHT, MockKeyboard, type ScreenAnchor } from '../core/MockKeyboard.js';
-
-import './shell.css';
+import '@lib/device-frame/shell.css';
 
 const IFRAME_TIMEOUT_MS = 15_000;
 
@@ -117,10 +110,12 @@ function App() {
           keyboardVisible={state.keyboardVisible}
         />
       )}
-      <MockKeyboard visible={state.keyboardVisible} anchor={screenAnchor} />
+      <MockKeyboard visible={state.keyboardVisible} anchor={screenAnchor} onKey={(key) => shell?.sendKey(key)} />
     </div>
   );
 }
 
-const root = document.getElementById('root');
-if (root) createRoot(root).render(<App />);
+const host = document.getElementById('root');
+/** The mounted shell, so a test can unmount it once it has seen what it waits for. */
+export const mounted = host ? createRoot(host) : undefined;
+mounted?.render(<App />);

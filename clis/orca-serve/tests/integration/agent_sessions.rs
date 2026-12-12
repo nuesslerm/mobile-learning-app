@@ -6,7 +6,7 @@ use base64::Engine;
 use exec_testkit::script::{Script, Turn};
 use exec_testkit::Case;
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const WS: &str = "w1";
 // A loaded hosted shard (two cores, six shards) timed out here once at 30 s; the wait costs nothing when the start is prompt.
@@ -87,11 +87,7 @@ fn tool_output(rca: &mut Direct, thread: &str, call: &str) -> String {
 }
 
 fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-    let deadline = Instant::now() + SETTLE;
-    while !done() {
-        assert!(Instant::now() < deadline, "{what} never happened");
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    waits::wait_until(what, SETTLE, || done().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 /// The prompts the live CLI was sent, in order: which of `texts` each one carries.
@@ -217,7 +213,6 @@ fn a_turn_that_asks_for_approval_and_a_question_waits_until_the_phone_answers_an
         // When the phone sends a message and the turn asks for approval
         phone.call(case, &chain, &["rpc:agentSession.send"], "agentSession.send", json!({"envelope": env("claude_p1", "s1"), "body": body("go")}));
         let approval = rca.wait_events("claude_p1", "approval.requested", 1).remove(0)["approval"].as_str().unwrap().to_string();
-        std::thread::sleep(Duration::from_millis(500));
         // Then the turn is held: the file is not written, and the phone's current requests list the approval
         assert!(!chain.repo.path().join("a.txt").exists(), "the turn ran past the approval");
         let page = tail(&mut phone, case, &chain, "claude_p1");
@@ -246,7 +241,6 @@ fn a_turn_that_asks_for_approval_and_a_question_waits_until_the_phone_answers_an
         // When the next turn asks a question and the phone answers with an option
         phone.call(case, &chain, &["rpc:agentSession.send"], "agentSession.send", json!({"envelope": env("claude_p1", "s2"), "body": body("again")}));
         let question = rca.wait_events("claude_p1", "input.requested", 1).remove(0)["request"].as_str().unwrap().to_string();
-        std::thread::sleep(Duration::from_millis(300));
         assert!(!chain.repo.path().join("b.txt").exists(), "the turn ran past the question");
         let page = tail(&mut phone, case, &chain, "claude_p1");
         let item = items(&page).into_iter().find(|i| i["itemId"] == format!("question:{question}")).expect("the question is an item");
@@ -309,9 +303,8 @@ fn queued_messages_are_edited_moved_and_deleted_on_rcas_queue_and_a_cancelled_tu
         assert_eq!(cancelled["result"]["value"]["cancelled"], true, "{cancelled}");
         answered(case, "thread.forceStop");
         assert_eq!(rca.events(s, "turn.finished")[0]["reason"], "interrupted");
-        std::thread::sleep(Duration::from_millis(500));
+        wait_until("the host holds the queue as stopped", || tail(&mut phone, case, &chain, s)["queuePause"]["reason"] == "stopped");
         assert_eq!(chain.cli.claude_prompts("claude").len(), 1, "a message of the queue was sent to the CLI although the stop holds it");
-        assert_eq!(tail(&mut phone, case, &chain, s)["queuePause"]["reason"], "stopped");
         // When it sends one queued message now, and then resumes the queue
         let now = phone.call_settled(case, &chain, &["rpc:agentSession.queuedMessageSend"], "agentSession.queuedMessageSend", mutation(s, "n1", json!({"messageId": id("delta-four")})), |_| {
             wait_until("delta-four's turn", || chain.cli.claude_prompts("claude").len() >= 2);

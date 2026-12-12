@@ -1,0 +1,380 @@
+{
+  "ok": true,
+  "schema": 1,
+  "generatedAt": 1796792394,
+  "source": "clis/app-bench/history.sqlite",
+  "summary": {
+    "regressed": 3,
+    "improved": 0,
+    "same": 1
+  },
+  "reports": [
+    {
+      "journey": "tamil-review",
+      "platform": "android",
+      "run": {
+        "id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+        "ci_run_id": "48228204823",
+        "job": "app-bench",
+        "journey": "tamil-review",
+        "platform": "android",
+        "device": "emulator-5554",
+        "skin": null,
+        "app_sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+        "boot_ms": null,
+        "outcome": "passed",
+        "recorded_at": 1796790916,
+        "journey_version": 2,
+        "source": "ci",
+        "profile": "sdk-emulator-480x1040-60hz",
+        "build_id": "b8d89a43-09f4-48bd-90b2-dae1ef51d206"
+      },
+      "frames": {
+        "perf_run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+        "frames": 113,
+        "janky_frames": 15,
+        "janky_pct": 13.274336283185843,
+        "p50_ms": 28.0,
+        "p95_ms": 44.0,
+        "p99_ms": 73.0,
+        "loop_growth_bytes": -7069696,
+        "metrics": [
+          {
+            "name": "android.frames",
+            "unit": "frames",
+            "median": 113.0,
+            "min": 109.0,
+            "max": 115.0,
+            "samples": [
+              115.0,
+              109.0,
+              113.0
+            ]
+          },
+          {
+            "name": "android.jankyFrames",
+            "unit": "frames",
+            "median": 15.0,
+            "min": 13.0,
+            "max": 21.0,
+            "samples": [
+              21.0,
+              13.0,
+              15.0
+            ]
+          },
+          {
+            "name": "android.jankyPct",
+            "unit": "percent",
+            "median": 13.274336283185843,
+            "min": 11.926605504587156,
+            "max": 18.26086956521739,
+            "samples": [
+              18.26086956521739,
+              11.926605504587156,
+              13.274336283185843
+            ]
+          },
+          {
+            "name": "android.frameP50Ms",
+            "unit": "ms",
+            "median": 28.0,
+            "min": 28.0,
+            "max": 34.0,
+            "samples": [
+              34.0,
+              28.0,
+              28.0
+            ]
+          },
+          {
+            "name": "android.frameP95Ms",
+            "unit": "ms",
+            "median": 44.0,
+            "min": 36.0,
+            "max": 48.0,
+            "samples": [
+              48.0,
+              36.0,
+              44.0
+            ]
+          },
+          {
+            "name": "android.frameP99Ms",
+            "unit": "ms",
+            "median": 73.0,
+            "min": 48.0,
+            "max": 150.0,
+            "samples": [
+              73.0,
+              48.0,
+              150.0
+            ]
+          },
+          {
+            "name": "android.loopGrowthBytes",
+            "unit": "bytes",
+            "median": -7069696.0,
+            "min": -7282688.0,
+            "max": -4493312.0,
+            "samples": [
+              -4493312.0,
+              -7282688.0,
+              -7069696.0
+            ]
+          }
+        ],
+        "memory_json": "[[252962816.0,246327296.0,247662592.0,248846336.0,246036480.0,248469504.0],[257251328.0,248915968.0,247986176.0,248989696.0,249576448.0,249968640.0],[256878592.0,250943488.0,249202688.0,249354240.0,249980928.0,249808896.0]]"
+      },
+      "profile": [],
+      "resources": null,
+      "spans": [],
+      "baseline": {
+        "id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+        "ci_run_id": "48225529454",
+        "job": "app-bench",
+        "journey": "tamil-review",
+        "platform": "android",
+        "device": "emulator-5554",
+        "skin": null,
+        "app_sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+        "boot_ms": null,
+        "outcome": "passed",
+        "recorded_at": 1796789793,
+        "journey_version": 2,
+        "source": "ci",
+        "profile": "sdk-emulator-480x1040-60hz",
+        "build_id": "cff1f940-8fe8-4e61-823c-751850656399"
+      },
+      "regressions": [
+        {
+          "perf_run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+          "metric": "frame_p95_ms",
+          "baseline_perf_run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+          "baseline": 38.0,
+          "value": 44.0,
+          "delta_pct": 15.789473684210526,
+          "verdict": "regressed"
+        },
+        {
+          "perf_run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+          "metric": "frame_p99_ms",
+          "baseline_perf_run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+          "baseline": 53.0,
+          "value": 73.0,
+          "delta_pct": 37.735849056603776,
+          "verdict": "regressed"
+        },
+        {
+          "perf_run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+          "metric": "janky_pct",
+          "baseline_perf_run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+          "baseline": 6.796116504854369,
+          "value": 13.274336283185843,
+          "delta_pct": 95.32237673830598,
+          "verdict": "regressed"
+        },
+        {
+          "perf_run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+          "metric": "loop_growth_bytes",
+          "baseline_perf_run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+          "baseline": -7003136.0,
+          "value": -7069696.0,
+          "delta_pct": 0.9504313496125164,
+          "verdict": "same"
+        }
+      ],
+      "trend": {
+        "android.frameP50Ms": [
+          {
+            "run_id": "ci/48224719101/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:09:07.391Z/a449da43a9499cd3b15925485f494ead207e5355",
+            "sha": "a449da43a9499cd3b15925485f494ead207e5355",
+            "recorded_at": 1796789347,
+            "value": 24.0
+          },
+          {
+            "run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "recorded_at": 1796789793,
+            "value": 29.0
+          },
+          {
+            "run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "recorded_at": 1796790916,
+            "value": 28.0
+          }
+        ],
+        "android.frameP95Ms": [
+          {
+            "run_id": "ci/48224719101/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:09:07.391Z/a449da43a9499cd3b15925485f494ead207e5355",
+            "sha": "a449da43a9499cd3b15925485f494ead207e5355",
+            "recorded_at": 1796789347,
+            "value": 32.0
+          },
+          {
+            "run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "recorded_at": 1796789793,
+            "value": 38.0
+          },
+          {
+            "run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "recorded_at": 1796790916,
+            "value": 44.0
+          }
+        ],
+        "android.frameP99Ms": [
+          {
+            "run_id": "ci/48224719101/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:09:07.391Z/a449da43a9499cd3b15925485f494ead207e5355",
+            "sha": "a449da43a9499cd3b15925485f494ead207e5355",
+            "recorded_at": 1796789347,
+            "value": 34.0
+          },
+          {
+            "run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "recorded_at": 1796789793,
+            "value": 53.0
+          },
+          {
+            "run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "recorded_at": 1796790916,
+            "value": 73.0
+          }
+        ],
+        "android.frames": [
+          {
+            "run_id": "ci/48224719101/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:09:07.391Z/a449da43a9499cd3b15925485f494ead207e5355",
+            "sha": "a449da43a9499cd3b15925485f494ead207e5355",
+            "recorded_at": 1796789347,
+            "value": 95.0
+          },
+          {
+            "run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "recorded_at": 1796789793,
+            "value": 103.0
+          },
+          {
+            "run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "recorded_at": 1796790916,
+            "value": 113.0
+          }
+        ],
+        "android.jankyFrames": [
+          {
+            "run_id": "ci/48224719101/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:09:07.391Z/a449da43a9499cd3b15925485f494ead207e5355",
+            "sha": "a449da43a9499cd3b15925485f494ead207e5355",
+            "recorded_at": 1796789347,
+            "value": 4.0
+          },
+          {
+            "run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "recorded_at": 1796789793,
+            "value": 7.0
+          },
+          {
+            "run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "recorded_at": 1796790916,
+            "value": 15.0
+          }
+        ],
+        "android.jankyPct": [
+          {
+            "run_id": "ci/48224719101/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:09:07.391Z/a449da43a9499cd3b15925485f494ead207e5355",
+            "sha": "a449da43a9499cd3b15925485f494ead207e5355",
+            "recorded_at": 1796789347,
+            "value": 4.2105263157894735
+          },
+          {
+            "run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "recorded_at": 1796789793,
+            "value": 6.796116504854369
+          },
+          {
+            "run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "recorded_at": 1796790916,
+            "value": 13.274336283185843
+          }
+        ],
+        "android.loopGrowthBytes": [
+          {
+            "run_id": "ci/48224719101/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:09:07.391Z/a449da43a9499cd3b15925485f494ead207e5355",
+            "sha": "a449da43a9499cd3b15925485f494ead207e5355",
+            "recorded_at": 1796789347,
+            "value": -6623232.0
+          },
+          {
+            "run_id": "ci/48225529454/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:16:33.283Z/70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "sha": "70659b93ea99e40e67cbd4713313bf320e45e48f",
+            "recorded_at": 1796789793,
+            "value": -7003136.0
+          },
+          {
+            "run_id": "ci/48228204823/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-09T04:35:16.212Z/41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "sha": "41d39fdc6284d50dbe56e0ee04338005b87d0b73",
+            "recorded_at": 1796790916,
+            "value": -7069696.0
+          }
+        ]
+      }
+    },
+    {
+      "journey": "tamil-review",
+      "platform": "react",
+      "run": {
+        "id": "react/999000001/tamagui/tamil-review",
+        "ci_run_id": "999000001",
+        "job": "react-render-budgets",
+        "journey": "tamil-review",
+        "platform": "react",
+        "device": "vitest",
+        "skin": "tamagui",
+        "app_sha": "",
+        "boot_ms": null,
+        "outcome": "passed",
+        "recorded_at": 1796792201,
+        "journey_version": 1,
+        "source": "ci",
+        "profile": "vitest",
+        "build_id": null
+      },
+      "frames": null,
+      "profile": [
+        {
+          "perf_run_id": "react/999000001/tamagui/tamil-review",
+          "screen": "tamil-review",
+          "interaction": "open",
+          "component": "",
+          "commits": 2,
+          "renders": 0,
+          "actual_ms": null,
+          "max_commits": null
+        },
+        {
+          "perf_run_id": "react/999000001/tamagui/tamil-review",
+          "screen": "tamil-review",
+          "interaction": "reveal",
+          "component": "",
+          "commits": 7,
+          "renders": 0,
+          "actual_ms": null,
+          "max_commits": null
+        }
+      ],
+      "resources": null,
+      "spans": [],
+      "baseline": null,
+      "regressions": [],
+      "trend": {}
+    }
+  ]
+}

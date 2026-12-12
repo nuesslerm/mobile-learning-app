@@ -1,0 +1,71 @@
+import type { ComponentType } from 'react';
+
+export type ShowcaseGroupId =
+  | 'basics'
+  | 'inputs'
+  | 'surfaces'
+  | 'overlays'
+  | 'navigation'
+  | 'charts'
+  | 'coding-agent'
+  | 'mascots';
+
+export type ShowcaseItemMeta = {
+  id: string;
+  group: ShowcaseGroupId;
+  title: string;
+};
+
+export type ShowcaseItem = ShowcaseItemMeta & {
+  Component: ComponentType;
+};
+
+export const SHOWCASE_GROUPS: { id: ShowcaseGroupId; title: string }[] = [
+  { id: 'basics', title: 'Basics' },
+  { id: 'inputs', title: 'Inputs' },
+  { id: 'surfaces', title: 'Lists and surfaces' },
+  { id: 'overlays', title: 'Overlays' },
+  { id: 'navigation', title: 'Navigation' },
+  { id: 'charts', title: 'Charts' },
+  { id: 'coding-agent', title: 'Coding agent' },
+  { id: 'mascots', title: 'Mascots' },
+];
+
+export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
+  { id: 'text', group: 'basics', title: 'Text' },
+  { id: 'badge', group: 'basics', title: 'Badge' },
+  { id: 'button', group: 'basics', title: 'Button' },
+  { id: 'icon-button', group: 'basics', title: 'IconButton' },
+  { id: 'icon', group: 'basics', title: 'Icon' },
+  { id: 'separator', group: 'basics', title: 'Separator' },
+  { id: 'spinner', group: 'basics', title: 'Spinner' },
+  { id: 'text-field', group: 'inputs', title: 'TextField' },
+  { id: 'switch', group: 'inputs', title: 'Switch' },
+  { id: 'segmented-control', group: 'inputs', title: 'SegmentedControl' },
+  { id: 'chip', group: 'inputs', title: 'Chip' },
+  { id: 'range-pills', group: 'inputs', title: 'RangePills' },
+  { id: 'card', group: 'surfaces', title: 'Card' },
+  { id: 'list', group: 'surfaces', title: 'Lists' },
+  { id: 'stat-tile', group: 'surfaces', title: 'StatTile' },
+  { id: 'alert-dialog', group: 'overlays', title: 'AlertDialog' },
+  { id: 'prompt-dialog', group: 'overlays', title: 'PromptDialog' },
+  { id: 'sheet', group: 'overlays', title: 'Bottom sheet' },
+  { id: 'glass-picker', group: 'overlays', title: 'Glass approval picker' },
+  { id: 'compact-navigation', group: 'navigation', title: 'Compact navigation' },
+  { id: 'drawer', group: 'navigation', title: 'Navigation drawer' },
+  { id: 'tabs', group: 'navigation', title: 'Tabs' },
+  { id: 'line-chart', group: 'charts', title: 'LineChart' },
+  { id: 'bar-chart', group: 'charts', title: 'BarChart' },
+  { id: 'sparkline', group: 'charts', title: 'Sparkline' },
+  { id: 'lane-chart', group: 'charts', title: 'LaneChart' },
+  { id: 'code-block', group: 'coding-agent', title: 'CodeBlock' },
+  { id: 'markdown', group: 'coding-agent', title: 'Markdown' },
+  { id: 'diff-view', group: 'coding-agent', title: 'DiffView' },
+  { id: 'composer', group: 'coding-agent', title: 'Composer' },
+  { id: 'mascots', group: 'mascots', title: 'All mascots' },
+  { id: 'mascot-pip', group: 'mascots', title: 'Pip' },
+  { id: 'mascot-bolt', group: 'mascots', title: 'Bolt' },
+  { id: 'mascot-wisp', group: 'mascots', title: 'Wisp' },
+  { id: 'mascot-brew', group: 'mascots', title: 'Brew' },
+  { id: 'mascot-sprout', group: 'mascots', title: 'Sprout' },
+];

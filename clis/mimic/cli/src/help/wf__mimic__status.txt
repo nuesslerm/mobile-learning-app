@@ -1,0 +1,19 @@
+Usage: wf mimic status [--state-dir <dir>]
+
+Report live Mimic jobs, their process owner, listen addresses, open TCP sockets,
+and last event on their readable activity traces. A listening proxy is ready
+to accept traffic; a connected proxy has an open TCP socket. Trace activity
+is independent and may be absent, even while a proxy is running.
+
+Include saved phone gateways even when stopped, and effective macOS system
+proxy settings when available. This reads the Mac or Linux host only; it does
+not inspect a phone's Wi-Fi settings or change any routes. Install lsof to
+include socket evidence.
+
+Options:
+  --state-dir <dir>  look here for saved gateways (default: wf-mimic under XDG_STATE_HOME or ~/.local/state)
+
+Output (schema mimic-status/1):
+  {schema, ok, checkedAtMs, jobs, savedGateways, macSystemProxy, warnings, next}
+Exit 0 report read, including when no jobs are running. Exit 2 if the OS process
+table cannot be read.

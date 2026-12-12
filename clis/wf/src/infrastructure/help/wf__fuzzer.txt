@@ -1,0 +1,108 @@
+Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--recover]
+       wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+       wf fuzzer queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
+       wf fuzzer queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
+       wf fuzzer queue steer NOTE --socket PATH
+       wf fuzzer queue stop --socket PATH
+
+Observe a fixture through a platform harness. Optionally open its URL and tap
+one element, then observe again. The result is one JSON object with the
+fuzzer-probe/1 schema and the native harness observations.
+
+Explore uses MiniMax through OpenCode to choose one visible control from
+the approved labels. It reports the chosen action and the result using
+fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+
+Record saves a verified segment from a JSON plan. Replay looks up that segment
+by fixture, platform, starting checkpoint and feature. Provision the fixture
+at the requested checkpoint before replay. Replay checks that the starting
+and ending landmarks settle. It reports deviations when an action fails or
+the destination differs. An approved recovery can save a separate candidate.
+
+Completion plans can combine current UI landmarks, Mimic HTTP evidence,
+fixture mock calls, named Orca spans and state projections with all or any. Record indexes
+validated command names, and replay can search by command.
+
+Crawl starts from a resettable fixture. Breadth-first traversal is the default.
+Use --traversal dfs to follow a verified branch before trying its siblings.
+Both orders can resume the same graph and retain screen and action evidence. The
+catalog contains fixtures with an id, a reset URL, and safe actions. Supply
+tap-on actions with strategy id or text and an exact selector. Use input-text
+with a selector and a synthetic text value. The optional discover list names
+safe test-ID prefixes for automatic tap discovery. Generated IDs use a unique
+stable label when available. Gestures are back, dismiss, and
+scroll. Browser fixtures can opt into discoverVisible to discover named,
+uniquely selectable controls in the viewport. excludeLabels lists exact
+labels to skip during visible-control discovery. Use an isolated fixture
+with resettable data and mocked side effects for broad discovery.
+Back uses system Back on Android and a visible Back control on
+browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
+resumes from the graph for the supplied build and fixture, and reports
+blocked and pending actions. --from-build compares against an earlier graph.
+--replay-to verifies the shortest saved path to the specified fingerprint.
+--recover offers available fixture actions to the planner after a rejection.
+The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
+projection, screenshots, and a sanitized Mimic trace. Screenshots include
+the starting checkpoint and each reached screen.
+
+Test runs the catalog's cases for the named feature. It replays verified
+segments first and uses the text planner for uncovered cases. New paths
+are promoted after verification in a fresh fixture. Each case reports
+replayed, passed-with-assistance, or condition-unmet.
+
+Queue run keeps one harness session open. Add submits a prose goal, optionally
+with a literal visible label or a successful command from --command-trace.
+Steer gives the active goal a note for its next decision. The events file
+receives ready, started, action, finished
+and stopped JSON lines. Stop drains the queue and closes the runner.
+Use wf --performance fuzzer queue run to capture nested accessibility,
+Mimic, model, screen receipt and tap spans in the shared OTLP receiver.
+Job start and finish carry the same epoch-millisecond clock as Mimic trace
+events, so one continuous recording can be correlated with multiple goals.
+Give the completion condition in the goal text, for example "Find the
+control that invokes get_file_metadata". The model can finish when it cites
+a visible approved fixture label or a successful command in the live trace.
+When the goal names a command such as get_file_metadata, completion requires
+that command's successful receipt. A screen label alone leaves the goal unmet.
+Use --expect-text or --expect-command for an explicit deterministic check.
+With --min-actions N on the runner, the model can finish with evidence at
+any point. It can stop as unmet after N actions or once choices run out.
+On iOS, --fixture-anchor LABEL enables full accessibility-tree observations
+on screens showing that fixture marker. The model can tap discovered
+navigation controls there. Use --candidate-text for the exact entry or
+return controls on surrounding screens.
+Use --ios-app-tree APP_LABEL to discover controls across the named app,
+including sheets and menus that replace the fixture marker. When an
+explicit workspace entry is supplied, use it for the workspace picker.
+An unmet result records its stop reason, attempted path, last eligible
+controls and Mimic evidence. The queue advances to the next goal.
+Each action records the selector, the pre-tap screen and a relative path
+to its saved accessibility or DOM observation.
+For an iOS fixture that needs text input, add --compose TEXT and
+--compose-anchor LABEL to the goal. The model can choose to enter that exact
+text once when the anchor and a unique empty composer are visible.
+
+Options:
+  --device NAME       Attach to a provisioned device or browser session.
+                      Browser creates and closes a disposable session when omitted.
+  --ios-driver NAME   Select appium or idb for iOS.
+  --open URL          Open the fixture URL before observation.
+  --tap-id PATTERN    Tap by test ID.
+  --tap-text PATTERN  Tap by text or accessibility label.
+  --goal TEXT         Describe what to reach with explore.
+  --candidate-text T  Approve one visible label for explore. Repeat for more.
+  --store DIRECTORY   Path store for record and replay.
+  --fixture NAME      Fixture identity for record and replay.
+  --feature NAME      Feature reached by the segment.
+  --command NAME      Find the shortest verified replay for an observed command.
+  --plan FILE         JSON recording plan with start and steps.
+  --checkpoint NAME   Starting screen to use for replay.
+  --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
+  --validate FILE      JSON completion plan and fixture evidence sources.
+  --catalog FILE       Feature catalog for test (default fuzzer-features.json).
+  --find-cmds COMMAND  In test feature, discover a path from the case start
+                       that produces this successful WebSocket command. Repeat for more.
+  --command-trace FILE Live sanitized Mimic trace written by proxy record --trace.
+                       Required with --find-cmds. A command case may omit its end
+                       checkpoint if an approved landmark remains visible.

@@ -1,8 +1,10 @@
 [package]
 name = "agent-api-proto"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 publish = false
+# What a published crate holds: tests and fixtures stay out unless named here (`wf lib release` refuses a manifest without it).
+include = ["src/**", "Cargo.toml"]
 description = "The rca agent API's wire (`/agent/v1`, `docs/plans/rca-client/architecture.md`): request, response and event envelopes, the error codes every group shares, the protocol version, and the group and method names"
 
 [lib]

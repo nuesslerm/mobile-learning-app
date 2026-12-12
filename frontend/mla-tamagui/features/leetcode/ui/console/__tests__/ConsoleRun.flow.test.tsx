@@ -301,7 +301,7 @@ describe('the result cards', () => {
 describe('the error line', () => {
   it('given the device runner on a fake page that raises at line 4, when Run is tapped, then the editor marks line 4, the result shows it, and tapping it closes the sheet and reveals the line', async () => {
     useRunnerSettingStore.setState({ runner: 'device' });
-    const host = createFakePageHost({ readyAfterMs: 5, judge: (call) => answers.caseError(call, 'KeyError: 9', { line: 4 }) });
+    const host = createFakePageHost({ judge: (call) => answers.caseError(call, 'KeyError: 9', { line: 4 }) });
     const session = await openEditor({ route: '/leetcode/two-sum', seed: SEED, deviceRunner: createPyodideRunner({ host, limits: LIMITS }) });
     const editor = await session.editor();
 

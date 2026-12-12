@@ -169,6 +169,34 @@ fn placement(root: &Path, p: &Package, ty: &str, spec: &Json, out: &mut Vec<Find
     }
 }
 
+fn holds_rust(dir: &Path) -> bool {
+    let mut files = Vec::new();
+    walk_files(dir, &mut files);
+    files.iter().any(|f| f.extension().is_some_and(|e| e == "rs"))
+}
+
+/// A Rust package whose type lists `ringContent.rootFiles` keeps its `.rs` files at the crate root only under those names and everything else inside a ring or a root directory the
+/// type lists: the packages of a type whose `allowedRoot` is a wildcard (a hexagonal CLI) have no other check on what sits beside the rings.
+fn content(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
+    let content = &spec["ringContent"];
+    if spec["ecosystem"] != "rust" || !content["rootFiles"].is_array() || !strings(&spec["allowedRoot"]).iter().any(|a| a == "*") {
+        return;
+    }
+    let at = root.join(&p.dir).join("src");
+    let mut allowed = strings(&content["rootFiles"]);
+    allowed.extend(strings(&content["rootDirs"]));
+    allowed.extend(strings(&p.options["dirs"]));
+    allowed.extend(spec["rings"].as_object().into_iter().flat_map(|r| r.keys().flat_map(|k| [k.clone(), format!("{k}.rs")])));
+    let mut names: Vec<(String, bool)> = std::fs::read_dir(&at).into_iter().flatten().flatten().map(|e| (e.file_name().to_string_lossy().to_string(), e.path().is_dir())).collect();
+    names.sort();
+    for (name, is_dir) in names {
+        let rust = if is_dir { holds_rust(&at.join(&name)) } else { name.ends_with(".rs") };
+        if rust && !allowed.iter().any(|a| matches(a, &name)) {
+            out.push(Finding { pass: "content", dir: p.dir.clone(), message: format!("src/{name} is outside the rings and the root files of its type") });
+        }
+    }
+}
+
 /// A feature that opts into layer-scoped checks (`metadata.layerChecks` in its project.json) has a `lint:<ring>` target for every ring directory it holds,
 /// reading exactly that ring: the staged gate lints a touched ring through it, so a ring without one would be skipped silently.
 fn layer_targets(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
@@ -399,13 +427,43 @@ fn ring_map(types: &Json) -> String {
     out + "};\n"
 }
 
+/// What each TypeScript feature type allows in its rings (`ringContent`): the rings that may hold `.tsx` files and the ones that may import an I/O library.
+fn ring_content(types: &Json) -> String {
+    let mut out = String::from("const RING_CONTENT = {\n");
+    for (name, spec) in types.as_object().into_iter().flatten().filter(|(_, s)| s["ecosystem"] == "ts" && s["ringContent"].is_object()) {
+        let with = |flag: &str| -> Vec<String> { spec["ringContent"]["rings"].as_object().into_iter().flatten().filter(|(_, r)| r[flag].as_bool() == Some(true)).map(|(k, _)| k.clone()).collect() };
+        out.push_str(&format!("  '{name}': {{ tsx: {}, io: {}, ioLibraries: {} }},\n", js_list(&with("tsx")), js_list(&with("io")), js_list(&strings(&spec["ringContent"]["ioLibraries"]))));
+    }
+    out + "};\n"
+}
+
 fn cell(items: &[String]) -> String {
     if items.is_empty() { "none".into() } else { items.iter().map(|i| format!("`{}`", i.replace('|', " or "))).collect::<Vec<_>>().join(", ") }
 }
 
+/// What `ringContent` bans or allows per ring, in a few words: the number of paths a Rust ring may not name, the TypeScript rings that may hold `.tsx` or import an I/O library.
+fn ring_content_cell(spec: &Json) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for (ring, rule) in spec["ringContent"]["rings"].as_object().into_iter().flatten() {
+        let banned = strings(&rule["forbidUse"]).len();
+        if banned > 0 {
+            parts.push(format!("`{ring}` names none of {banned} I/O paths"));
+        }
+        for (flag, what) in [("tsx", ".tsx files"), ("io", "I/O libraries")] {
+            if rule[flag].as_bool() == Some(true) {
+                parts.push(format!("`{ring}` may hold {what}"));
+            }
+        }
+    }
+    if spec["ringContent"]["exclusiveTo"].is_array() {
+        parts.push("SeaORM entities and migrations only in `infrastructure`".into());
+    }
+    if parts.is_empty() { "none".into() } else { parts.join("; ") }
+}
+
 /// One table row per package type: the shape the manifest declares, so the doc cannot disagree with the check.
 fn shape_table(types: &Json) -> String {
-    let mut out = String::from("| Type | Ecosystem | Pure | Rings (may import) | Required | At the root | Forbidden | May depend on | May dev-depend on |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+    let mut out = String::from("| Type | Ecosystem | Pure | Rings (may import) | Ring content | Required | At the root | Forbidden | May depend on | May dev-depend on |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
     for (name, spec) in types.as_object().into_iter().flatten() {
         let rings: Vec<String> = spec["rings"].as_object().into_iter().flatten().map(|(k, v)| if strings(v).is_empty() { k.clone() } else { format!("{k} -> {}", strings(v).join(", ")) }).collect();
         let mut required = strings(&spec["requiredFiles"]);
@@ -415,8 +473,9 @@ fn shape_table(types: &Json) -> String {
         let ring_cell = if rings.is_empty() { "none".into() } else { rings.join("; ") };
         let pure = if spec["pure"].as_bool().unwrap_or(false) { "yes" } else { "no" };
         out.push_str(&format!(
-            "| `{name}` | {} | {pure} | {ring_cell} | {} | {} | {} | {} | {} |\n",
+            "| `{name}` | {} | {pure} | {ring_cell} | {} | {} | {} | {} | {} | {} |\n",
             spec["ecosystem"].as_str().unwrap_or(""),
+            ring_content_cell(spec),
             cell(&required),
             cell(&strings(&spec["allowedRoot"])),
             cell(&forbidden),
@@ -428,14 +487,21 @@ fn shape_table(types: &Json) -> String {
 }
 
 /// What a generated region of the given name holds, one line per entry.
-fn render(root: &Path, entry: &Json, types: &Json, packages: &[Package]) -> Option<String> {
+fn render(root: &Path, entry: &Json, manifest: &Json, packages: &[Package]) -> Option<String> {
+    let types = &manifest["types"];
     match entry["region"].as_str()? {
         "types" => Some(types.as_object()?.keys().map(|k| format!("- {k}\n")).collect()),
         "ls-lint" => Some(ls_lint(root, types, packages)),
         "feature-map" => Some(feature_map(root, entry["scope"].as_str()?, types, packages)),
         "rings" => Some(ring_map(types)),
+        "ring-content" => Some(ring_content(types)),
         "shape-table" => Some(shape_table(types)),
-        "ast-grep-files" => Some(crate::domain::ast_globs::render(root, entry, types, &packages.iter().map(|p| crate::domain::ast_globs::Typed { dir: &p.dir, ty: p.ty.as_deref(), options: &p.options }).collect::<Vec<_>>())),
+        "ast-grep-forbid" => Some(crate::domain::ast_forbid::render(entry, manifest)),
+        "ast-grep-files" => {
+            let roots: Vec<Vec<String>> = packages.iter().map(|p| std::fs::read_dir(root.join(&p.dir).join("src")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|f| f.ends_with(".rs")).collect()).collect();
+            let typed: Vec<_> = packages.iter().zip(&roots).map(|(p, root_files)| crate::domain::ast_globs::Typed { dir: &p.dir, name: &p.name, ty: p.ty.as_deref(), options: &p.options, root_files }).collect();
+            Some(crate::domain::ast_globs::render(root, entry, types, &typed))
+        }
         _ => None,
     }
 }
@@ -451,7 +517,7 @@ fn drift(root: &Path, manifest: &Json, packages: &[Package], write: bool, out: &
     for entry in &regions {
         let (file, region) = (entry["file"].as_str().unwrap_or(""), entry["region"].as_str().unwrap_or(""));
         let mut add = |message: String| out.push(Finding { pass: "drift", dir: file.to_string(), message });
-        let Some(want) = render(root, entry, &manifest["types"], packages) else { add(format!("region {region} has no generator")); continue };
+        let Some(want) = render(root, entry, manifest, packages) else { add(format!("region {region} has no generator")); continue };
         let Ok(text) = std::fs::read_to_string(root.join(file)) else { add("the file cannot be read".into()); continue };
         let lines: Vec<&str> = text.lines().collect();
         let Some((b, e)) = region_span(&lines, region) else { add(format!("region {region} has no BEGIN/END generated:{region} marker pair")); continue };
@@ -492,6 +558,7 @@ fn default_reason(pass: &str) -> &'static str {
         "placement" => "layout predates its type: fixed or retyped in a later H item",
         "edges" => "edge predates its type: decided in H6",
         "tests" => "no test of the kind its ring needs yet: issue 117, G1",
+        "content" => "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice",
         _ => "recorded when the known file was created",
     }
 }
@@ -565,6 +632,7 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
                 placement(root, p, t, &types[t], &mut found);
                 layer_targets(root, p, &types[t], &mut found);
                 ring_tests(root, p, &types[t], &mut found);
+                content(root, p, &types[t], &mut found);
             }
         }
     }
@@ -581,7 +649,7 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
         slot.1 += usize::from(!broken.contains(p.dir.as_str()));
     }
     let passing = typed.iter().filter(|p| !broken.contains(p.dir.as_str())).count();
-    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "tests", "drift"].into_iter().map(|p| (p, 0)).collect();
+    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "tests", "content", "drift"].into_iter().map(|p| (p, 0)).collect();
     for f in &found {
         *by_pass.entry(f.pass).or_default() += 1;
     }

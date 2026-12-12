@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 
 import { act } from '@testing-library/react';
+import { pace } from '@lib/waits';
 import { afterEach, vi } from 'vitest';
 
 import { layoutBoxes } from '../interactions/layout';
@@ -46,7 +47,7 @@ async function settle(): Promise<void> {
   const started = Date.now();
   await act(async () => {
     while (Date.now() - last < quiet && Date.now() - started < SETTLE_CAP_MS) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await pace('the next look at the page', 25);
     }
   });
   observers.forEach((o) => o.disconnect());

@@ -70,6 +70,16 @@ type EnvConfig = {
    * Tailscale URL of the Oracle box running backend/reporting-service).
    */
   reportingBaseUrl?: string;
+  /**
+   * URL of the static perf report (`wf perf report --out`, published by the CI Pages job as
+   * perf/report.json). Defaults to the Pages site; override with EXPO_PUBLIC_PERF_REPORT_URL.
+   */
+  perfReportUrl?: string;
+  /**
+   * URL of the static CI report (`wf ci db report --out`, published by the CI Pages job as ci/report.json).
+   * Defaults to the Pages site; override with EXPO_PUBLIC_CI_REPORT_URL.
+   */
+  ciReportUrl?: string;
   /** ORDS auto-REST endpoint of the health-reports table (`EXPO_PUBLIC_HEALTH_REPORTS_ORDS_BASE_URL`); unset until the database is provisioned. */
   healthReportsOrdsBaseUrl?: string;
   /** ORDS basic-auth user; the reader defaults to `health_rpt` when unset. */
@@ -77,21 +87,29 @@ type EnvConfig = {
   /** ORDS basic-auth password (`EXPO_PUBLIC_HEALTH_REPORTS_ORDS_PASSWORD`); never logged. */
   healthReportsOrdsPassword?: string;
 };
+const PAGES_PERF_REPORT_URL = 'https://nuesslerm.github.io/mobile-learning-app/perf/report.json';
+const PAGES_CI_REPORT_URL = 'https://nuesslerm.github.io/mobile-learning-app/ci/report.json';
 const CONFIG: Record<AppEnv, EnvConfig> = {
   development: {
+    perfReportUrl: PAGES_PERF_REPORT_URL,
+    ciReportUrl: PAGES_CI_REPORT_URL,
     agentBaseUrl: 'http://localhost:8787',
     leetcodeBackendBaseUrl: 'http://localhost:8789',
     // Not a secret: the seed a local backend starts with (VM_GATEWAY_AUTH_SEED=local-e2e-token). The override
-    // below replaces it; overrides only seemed to vanish because Metro's cache ignored them (metro.config.js).
+    // below replaces it; overrides only seemed to vanish because Metro's cache ignored them (metro.config.ts).
     leetcodeBackendToken: 'local-e2e-token'
   },
   // Staging/review builds boot at the LeetCode lecture list by default. Use
   // EXPO_PUBLIC_INITIAL_ROUTE for a one-off screen-specific preview.
   staging: {
-    initialRoute: '/'
+    initialRoute: '/',
+    perfReportUrl: PAGES_PERF_REPORT_URL,
+    ciReportUrl: PAGES_CI_REPORT_URL
   },
   production: {
-    initialRoute: '/'
+    initialRoute: '/',
+    perfReportUrl: PAGES_PERF_REPORT_URL,
+    ciReportUrl: PAGES_CI_REPORT_URL
   }
 };
 
@@ -117,6 +135,12 @@ export const appConfig: EnvConfig = {
   ...(process.env.EXPO_PUBLIC_REPORTING_BASE_URL ? {
     reportingBaseUrl: process.env.EXPO_PUBLIC_REPORTING_BASE_URL
   } : {}),
+  ...(process.env.EXPO_PUBLIC_PERF_REPORT_URL ? {
+    perfReportUrl: process.env.EXPO_PUBLIC_PERF_REPORT_URL
+  } : {}),
+  ...(process.env.EXPO_PUBLIC_CI_REPORT_URL ? {
+    ciReportUrl: process.env.EXPO_PUBLIC_CI_REPORT_URL
+  } : {}),
   ...(process.env.EXPO_PUBLIC_HEALTH_REPORTS_ORDS_BASE_URL ? {
     healthReportsOrdsBaseUrl: process.env.EXPO_PUBLIC_HEALTH_REPORTS_ORDS_BASE_URL
   } : {}),
@@ -141,5 +165,7 @@ Logger.info('config.resolve', {
   agentationEndpoint: appConfig.agentationEndpoint ?? null,
   codingAgentWsUrl: appConfig.codingAgentWsUrl ?? null,
   leetcodeBackendBaseUrl: appConfig.leetcodeBackendBaseUrl ?? null,
-  reportingBaseUrl: appConfig.reportingBaseUrl ?? null
+  reportingBaseUrl: appConfig.reportingBaseUrl ?? null,
+  perfReportUrl: appConfig.perfReportUrl ?? null,
+  ciReportUrl: appConfig.ciReportUrl ?? null
 });

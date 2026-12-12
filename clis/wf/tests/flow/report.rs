@@ -137,10 +137,7 @@ fn every_command_posts_one_anonymised_usage_row_and_says_so_when_it_cannot() {
     };
     // The row is posted by a detached copy of wf, so it lands after the command has returned.
     let posted = |n: usize| -> Vec<Value> {
-        let started = std::time::Instant::now();
-        while ords.requests().len() < n && started.elapsed() < Duration::from_secs(15) {
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        let _ = waits::wait_until("the usage row", Duration::from_secs(15), || (ords.requests().len() >= n).then_some(()));
         ords.requests().iter().map(|q| serde_json::from_str(&q.body).unwrap()).collect()
     };
     let failure = home.path().join(".cache/wf/usage.error");
@@ -205,16 +202,13 @@ fn every_command_posts_one_anonymised_usage_row_and_says_so_when_it_cannot() {
     // and with WF_USAGE=off nothing is posted and nothing is said
     let r = wf(&["vm", "logs", "--help"], &[("WF_USAGE", "off")]);
     assert!(!r.stderr.contains("usage row"), "{}", r.stderr);
-    std::thread::sleep(Duration::from_millis(500));
+    waits::pace("a row that must not be posted", Duration::from_millis(500));
     assert!(ords.requests().is_empty());
 
     // Given ORDS rejects the row, Then the next command says the last row was not recorded, once
     ords.routes(&[("POST /ords/health/wf_usage/", MockReply::json(500, json!({ "code": "ServerError" })))]);
     wf(&["vm", "logs", "--help"], &[]);
-    let started = std::time::Instant::now();
-    while !failure.exists() && started.elapsed() < Duration::from_secs(15) {
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    let _ = waits::wait_until("the failure marker", Duration::from_secs(15), || failure.exists().then_some(()));
     ords.routes(&[("POST /ords/health/wf_usage/", MockReply::json(201, json!({})))]);
     let next = wf(&["vm", "logs", "--help"], &[]);
     assert!(next.stderr.contains("wf: the last usage row was not recorded: ORDS answered 500"), "{}", next.stderr);

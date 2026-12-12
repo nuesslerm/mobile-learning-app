@@ -8,7 +8,7 @@ use exec_testkit::devserver::{command, free_port};
 use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The tests share one process, and each counts the browsers it started: one at a time.
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -26,11 +26,7 @@ fn eval(ex: &LocalExecutor, key: &str, expression: &str) -> Value {
 }
 
 fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(15);
-    while !done() {
-        assert!(Instant::now() < end, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    waits::wait_until(what, Duration::from_secs(15), || done().then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
 }
 
 /// Chromium processes this test process started (their profile directory carries its pid).
@@ -315,8 +311,8 @@ fn given_a_page_in_use_when_it_is_closed_or_reaped_then_its_browser_target_is_cl
     let before = page_targets();
     let ex = &rig.ex;
     std::thread::scope(|scope| {
-        let running = scope.spawn(|| eval(ex, "busy", "new Promise(done => setTimeout(() => done('slept'), 1500))"));
-        std::thread::sleep(Duration::from_millis(300));
+        let running = scope.spawn(|| eval(ex, "busy", "localStorage.setItem('busy', 'started'); new Promise(done => setTimeout(() => done('slept'), 1500))"));
+        wait_until("the busy page's call has started", || eval(ex, "keep", "localStorage.getItem('busy')") == json!("started"));
         // When the busy page is closed while the call still holds it
         assert_eq!(typed::<Closed>(ex, BROWSER_CLOSE, json!({"key": "busy"})), Closed { closed: true });
         running.join().unwrap();

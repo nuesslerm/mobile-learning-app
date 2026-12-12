@@ -21,10 +21,11 @@ Commands:
                               report in .flow-report; --publish
   test [options] <action>     e2e tests (e2e/*.lua): plan, run (the focused ones
                               a change reaches), publish a run's bundle
+  fuzzer probe                Inspect a fixture through a platform harness
   ci                          What a CI run says about itself: `ci comment`
                               posts what failed on the pushed commit
   ios                         Drive an explicitly selected iOS simulator and run Lua tests
-  android                     The Android harness, the redroid on the VM:
+  android                     The Android harness, the SDK emulator:
                               Maestro's device verbs, start-device, lease,
                               hierarchy, adb
   browser                     The browser harness, Chromium framed as a phone:
@@ -34,6 +35,8 @@ Commands:
                               terraform, net, ops
   secret                      Secrets and tool logins: list, get, set, env,
                               sync-env, doctor, login
+  buoy                        Buoy's device and app tools from the shell: tools,
+                              call, devices, doctor
   agent-config                The .agents/ contract rendered into every tool's
                               config: sync
   perf                        Render budgets and native frame and memory profiling
@@ -44,9 +47,10 @@ Commands:
   cache                       The build cache in blob storage, shared by the
                               sandbox and CI: status, gc, purge, restore, save
   lib                         Versioned shared libraries and their registries:
-                              release, status, prune, retarget
+                              release, status, outdated, prune, retarget
   rca-serve                   Pair devices and serve the RCA mobile API
   conductor-serve             Serve the Conductor desktop protocol over RCA
+  orca-serve                  Serve the Orca mobile protocol over RCA
   t3                          The T3-compatible server and its pairing codes:
                               serve, pair (the separate binary t3-serve)
   exec                        The executor of an rca workspace: serve (the

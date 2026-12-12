@@ -35,10 +35,14 @@ list, and one entry names one store by its URL scheme:
                                    credential
   dav+https://host:port/o/         the bearer server of `wf bucket serve`
                                    (BLOB_DAV_READ_TOKEN, BLOB_DAV_WRITE_TOKEN)
-  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0
+  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0&credential=r2|b2
                                    Cloudflare R2, Hetzner Object Storage, B2, AWS,
                                    MinIO, over SigV4 (BLOB_S3_READ_CREDENTIAL and
-                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY)
+                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY).
+                                   credential=r2 or credential=b2 gives that entry its own pair
+                                   (BLOB_S3_{READ,WRITE}_CREDENTIAL_{R2,B2}), so one list can mix accounts
+  azure://account/container/prefix an Azure Blob container, signed with the token of the signed-in
+                                   `az` CLI (`azure/login` in CI); no key is stored
   file:///dir                      a directory on this machine
 A credential is never part of a URL (one that is gets the entry refused) and never
 printed. region defaults to auto; path_style=1 puts the bucket in the path instead
@@ -46,8 +50,12 @@ of the host name; plain http is accepted only for a loopback host.
 With several entries every one is a real member: a read tries them in order and
 returns the first hit, a write goes to every one. The write list names the same
 stores in the same order as the read list, and it resolves only where a write is
-allowed (a push to dev). It is not a fallback chain: a declared store that is
-unreachable is an error that names it, and `wf ci preflight` fails on it.
+allowed (a push to dev). A store that fails is passed over: a read comes from the
+stores that answer, a write counts when any store took it, and a store that fails
+five calls in a row is left out for the rest of the run (one stderr line says so).
+Only when no store answers is it an error, and that error names the store. A list
+of one store therefore fails as before. `wf ci preflight` probes each store and
+fails only when none answers; with some down it warns and names them.
 An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
 which is the same as not declared: nothing contacts it. A list whose entries are
 all disabled declares no store, which is what WF_BLOB_CACHE=off means. With
@@ -114,7 +122,7 @@ Commands:
   save <kind>                 Upload the pnpm store after a green install, or
                               the app build directory after a build
   event <layer> <phase>       Record one restore or save of a CI cache layer in
-                              CI_CACHE_EVENTS; loud (an ::error annotation) when
+                              CI_CACHE_EVENT; loud (an ::error annotation) when
                               it failed, never a failed job
   gate <layer>                Decide whether a CI job's Nx cache is saved:
                               a task ran, or Nx's table or entries changed

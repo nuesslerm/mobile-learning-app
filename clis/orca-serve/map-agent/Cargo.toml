@@ -17,14 +17,15 @@ orca-map-workspace = { path = "../map-workspace" }
 orca-map-hosted = { path = "../map-hosted" }
 agent-api-proto = { workspace = true }
 agent-api-agent = { workspace = true }
-agent-api-state = { path = "../../../libraries/agent-api/agent-api-state" }
-agent-api-attachments = { path = "../../../libraries/agent-api/agent-api-attachments" }
-agent-api-catalog = { path = "../../../libraries/agent-api/agent-api-catalog" }
+agent-api-state = { version = "0.1", registry = "mla" }
+agent-api-attachments = { version = "0.1", registry = "mla" }
+agent-api-catalog = { version = "0.1", registry = "mla" }
 base64 = "0.22"
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 
 [dev-dependencies]
+waits = { version = "0.2", registry = "mla" }
 orca-core = { path = "../core", features = ["testing"] }
 orca-map-workspace = { path = "../map-workspace", features = ["testing"] }
 orca-map-agent = { path = ".", features = ["testing"] }

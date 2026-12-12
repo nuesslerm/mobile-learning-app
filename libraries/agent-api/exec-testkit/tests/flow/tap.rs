@@ -127,12 +127,7 @@ fn given_an_executor_when_it_answers_the_tools_the_service_asks_through_the_tap_
     socket.send(Message::text(json!({"id": "a", "stream": "stdout", "data": "x"}).to_string())).unwrap();
     socket.send(Message::text(json!({"id": "a", "ok": true, "result": {}}).to_string())).unwrap();
     socket.send(Message::text(json!({"id": "b", "ok": false, "error": {"code": "NOT_FOUND", "message": "no"}}).to_string())).unwrap();
-    for _ in 0..200 {
-        if tap.since(mark).len() == 2 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    let _ = waits::wait_until("the tap saw both results", Duration::from_secs(2), || (tap.since(mark).len() == 2).then_some(()));
     // Then the service's requests came through unchanged, and the tap saw both tools at their result frames
     assert_eq!(asked.iter().map(|a| a["tool"].as_str().unwrap()).collect::<Vec<_>>(), ["write_file", "read_file"]);
     assert_eq!(tap.since(mark), [Seen::Executor { tool: "write_file".into(), ok: true, code: None }, Seen::Executor { tool: "read_file".into(), ok: false, code: Some("NOT_FOUND".into()) }]);

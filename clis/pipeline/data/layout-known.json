@@ -2,7 +2,183 @@
   "version": 1,
   "note": "Findings of `wf check --layout` that exist today. The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check, except that the commit introducing a new kind of finding (`passes`) records what exists once. `wf check --layout --write-known` rewrites it from the current findings.",
   "passes": [
+    "content",
     "tests"
   ],
-  "known": []
+  "known": [
+    {
+      "pass": "content",
+      "package": "clis/conductor-serve",
+      "message": "src/application is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/electron-run",
+      "message": "src/run.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/adapters is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/bundle_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/capture_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/chain_launch.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/child_env.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/config.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/coverage_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/crawl_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/electron is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/exec_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/help_table.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/leak_scan.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/projects_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/provision.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/provision_phase.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/proxy_check_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/proxy_gateway_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/proxy_record_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/proxy_replay_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/proxy_session_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/proxy_shape.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/proxy_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/real_clis.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/release_scan is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/scan_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/stabilize_verb.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    },
+    {
+      "pass": "content",
+      "package": "clis/mimic/cli",
+      "message": "src/verbs.rs is outside the rings and the root files of its type",
+      "reason": "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice"
+    }
+  ]
 }

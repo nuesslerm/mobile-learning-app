@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     if: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID != '' && vars.CI_DASHBOARD_ENTRA_TENANT_ID != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -26,7 +26,6 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     env:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
       VITE_CI_DASHBOARD_ENTRA_CLIENT_ID: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID }}
@@ -52,8 +51,78 @@ jobs:
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/metrics.v1.json"
           cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
+      - name: Export the perf report
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wf perf history --sync
+          wf perf report --trend 60 --out frontend/ci-dashboard/dist/perf/report.json --json > /dev/null
+          jq -e '.ok and .schema == 1' frontend/ci-dashboard/dist/perf/report.json
+      - name: Export the CI report
+        id: ci_report
+        continue-on-error: true
+        run: |
+          wf ci db report --out frontend/ci-dashboard/dist/ci/report.json --baseline clis/pipeline/data/ci-uncovered-steps.json > "$RUNNER_TEMP/ci-report-summary.json" || true
+          cat "$RUNNER_TEMP/ci-report-summary.json"
+          jq -e '.ok and .schema == 2 and (.runs | length > 0) and (.stepAggregates | length > 0)' frontend/ci-dashboard/dist/ci/report.json
+      # coverage only grows: a long step (p50 >= 2 min) without a breakdown that the baseline does not list fails the build; an unreachable ledger does not
+      - name: Every long step has a breakdown
+        if: ${{ !cancelled() }}
+        run: |
+          f="$RUNNER_TEMP/ci-report-summary.json"
+          [ -s "$f" ] || exit 0
+          if ! jq -e '(.newUncovered // []) | length == 0' "$f" > /dev/null; then
+            jq -r '.newUncovered[] | "::error title=Long step without a breakdown::\(.)"' "$f"
+            jq -r '.next' "$f"
+            exit 1
+          fi
+          jq -r '(.staleBaseline // [])[] | "::notice title=Baseline entry now covered::\(.) (remove it from clis/pipeline/data/ci-uncovered-steps.json)"' "$f"
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        id: azure
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          client-id: ${{ fromJSON(vars.AZURE_NX_CACHE_IDENTITY).clientId }}
+          tenant-id: ${{ fromJSON(vars.AZURE_NX_CACHE_IDENTITY).tenantId }}
+          subscription-id: ${{ vars.AZURE_RCA_TEST_SUBSCRIPTION_ID }}
+      - name: Export the cache provider costs
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          wf ci cost > "$RUNNER_TEMP/costs.v1.json"
+          jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
+          cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: frontend/ci-dashboard/dist
+
+  # A separate job: deploy-pages lists the run's artifacts through an API that lags a just
+  # finalized upload by about a second, so a same-job deploy intermittently found none.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # Runs finish out of order: an older commit's publish overwrote a newer report with the old schema (9 Dec).
+      - name: Publish only the branch's newest commit
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # git, not the REST API: the installation's hourly API budget runs out in push bursts and failed this step (b32d97de1)
+          head=$(git ls-remote "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          [ -n "$head" ] || { echo "::error::could not read the head of $GITHUB_REF_NAME"; exit 1; }
+          if [ "$head" = "$GITHUB_SHA" ]; then go=true; else go=false; echo "$GITHUB_REF_NAME is at $head now; its own run publishes"; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        if: steps.newest.outputs.go == 'true'
         id: deploy

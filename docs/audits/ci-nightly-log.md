@@ -150,3 +150,78 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: no change. t3 pinned 0.1.9, latest 0.1.13; the scheduled run 46726812301 (2026-12-01 19:29 UTC) failed again after 4.5 min (the 8-set cap of the default `[track t3 orca]`, see 2026-11-28). Nothing landed.
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-04 (two ticks delivered together: 2026-12-03 and 2026-12-04)
+
+- No entry was written for 2026-12-03: its tick arrived together with the one of 2026-12-04 at 04:42 UTC. Branch checked first (`dev`, per the new rule of `CLAUDE.md`).
+- Verdict: run 47005927149 (scheduled 2026-12-03 00:45 UTC, about 28 h old, the newest finished one; the run of 2026-12-04 03:23 UTC, 47258769555, was still in progress, so there is no fresh verdict), `ok: false`, 627 findings, 321 hard: 311 `should-have-hit`, 7 `group-overlap`, 7 `cancelled-while-running`, 3 `degraded`, 299 `replayed-nothing`. Up from 212 hard on 2026-12-02. Largest waste: `crate-rca:cargo-e2e-compare_capabilities` (1451 s) and `crate-rca:cargo-e2e-compare_features` (1137 s), then `e2e-skin-gallery:e2e-browser` (1071 s, its fourth night in the top). The audit job runs 80 min.
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; the e2e-skin-gallery cache key and the new `crate-rca` e2e compare stages are the biggest items. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.13; run 47258077516 (2026-12-04 03:17 UTC) again refused the default marker: `11 sets named: at most 8 per commit` (the build of `wf` with `rca-core` from registry `mla` works now). Fourth week of the same failure.
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-05
+
+- Branch `dev`; synced with `git merge --ff-only origin/dev` (the new rule of `CLAUDE.md`: never rebase `dev`).
+- Verdict: run 47258769555 (scheduled 2026-12-04 03:23 UTC, about 25 h old, the newest finished one; no run since), `ok: false`, 469 findings, 281 hard: 255 `should-have-hit`, 25 `group-overlap`, 8 `cancelled-while-running`, 1 `degraded`, 180 `replayed-nothing`. Down from 321 hard (run 47005927149). Largest waste: `e2e-skin-gallery:e2e-browser` (911 s, 827 s; fifth night in the top) and `mla-tamagui:test:flow` (605 s). The `crate-rca:cargo-e2e-compare_*` stages of the previous night are not in the top this time.
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.13; the newest run 47258077516 (2026-12-04 03:17 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-06
+
+- Verdict: run 47511946961 (scheduled 2026-12-05 10:57 UTC, about 18 h old), `ok: false`, 412 findings, 112 hard: 86 `should-have-hit`, 2 `rejected-write`, 20 `degraded`, 4 `group-overlap`, 3 `cancelled-while-running`, 297 `replayed-nothing`. Down from 281 hard (2026-12-05) and the lowest since 2026-11-28 (49). `e2e-skin-gallery:e2e-browser` is gone from the top; the largest waste is back on `crate-t3-serve:replay-t3-core-core` (696 s, 539 s) and `crate-t3-serve:cargo-integration` (363 s).
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.14; the newest run 47511499700 (2026-12-05 10:51 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-07
+
+- Verdict: run 47649830569 (scheduled 2026-12-06 12:32 UTC, about 16 h old), `ok: false`, 1 finding, 0 hard (`replayed-nothing` on `core-tests (2/6)`). A Sunday with almost no runs on `dev` in the 24 h window, so the verdict says little; the number of judged runs, not the cache, explains the drop from 112 hard on 2026-12-06. The earlier scheduled run 47639483977 (2026-12-06 10:37 UTC) took 3 min.
+- Fixes landed: none. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.14; the newest run 47638778628 (2026-12-06 10:30 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-08
+
+- Verdict: run 47813907811 (scheduled 2026-12-07 11:49 UTC, about 17 h old, the job ran 2 min), `ok: false`, 1 finding, 0 hard (`replayed-nothing` on `core-tests (2/6)`), the same one-line verdict as the night before. Two quiet nights after the 112 to 321 hard findings of 2026-12-03 to 2026-12-06. Checked that the audit reads the right workflows (`clis/pipeline/src/infrastructure/ci_audit.rs` lists the six `ci-hosted-*` files that exist in `.github/workflows`); so the empty verdict means few judged runs in the window (the latest `dev` runs include a failing `mobile_core+lint+pre-release-testing`, and a failed job makes the timings not comparable), not a wrong filter.
+- Fixes landed: none. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15 (six releases behind); the newest run 47812746446 (2026-12-07 11:42 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-09
+
+- Verdict: run 48070601347 (scheduled 2026-12-08 13:28 UTC, about 15 h old), `ok: false`, 154 findings, 0 hard (all `replayed-nothing`: integration-tests, core-tests shards, others). The first night with 0 hard findings over a real number of judged runs (154 findings, 45 min job) since 2026-11-20; the `should-have-hit` misses on the cargo and e2e stages did not show. No fix of this session did that; the cause is not traced (a change on `dev`, or a cache generation). Next night: confirm it holds before treating the cache-miss item as closed.
+- Fixes landed: none. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48069487247 (2026-12-08 13:22 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-10
+
+- Verdict: run 48332713516 (scheduled 2026-12-09 15:09 UTC, about 13 h old), `ok: false`, 255 findings, 110 hard: 90 `should-have-hit`, 20 `group-overlap`, 2 `cancelled-while-running`, 143 `replayed-nothing`. The clean night of 2026-12-09 (0 hard) did not hold: it was one night with few overlapping runs. Largest waste: `e2e-skin-gallery:e2e-browser` (1084 s, 826 s; sixth night in the top 3) and `crate-t3-serve:replay-t3-core-core` (688 s).
+- Reading the findings of `e2e-skin-gallery:e2e-browser`: each says the job ran (13 to 18 min) in `browser-e2e-tests (1/2)` "although run 48277995238 (and 48277799854) already produced its result for the same inputs". The inputs in the project graph are fixed files (`e2e/skin-gallery.lua`, the browser goldens, a list of `clis/harness-core/src` files), so a moving key is unlikely; the pattern fits runs that overlap in time (20 `group-overlap` findings, runs of two consecutive pushes within minutes of each other, a 14 to 18 min job): the second run starts before the first has stored its result. Candidate fix, not applied (not measurable from the next runs without the ledger): serialize the push runs with a `concurrency` group so a newer push waits instead of re-running the job, or let the second run skip a job that a live run of the same hash is executing.
+- Fixes landed: none. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48330693860 (2026-12-09 14:59 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; the overlapping push runs (concurrency) behind the `should-have-hit` and `group-overlap` findings.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-11
+
+- No new verdict: the scheduled audit run 48599838634 (2026-12-10 17:00 UTC) failed after 52 s in the build of `wf` with `error: no matching package named 'waits' found` (exit 101), so no `ci-audit` artifact exists. The newest verdict is still run 48332713516 (2026-12-09 15:09 UTC), logged on 2026-12-10 (110 hard). Cause read from the log: the `wf` build resolves crates from the private registry `mla`, and the crate `waits` (added to the registry index on `dev` in `registry/index/wa/it/waits`, today's merge) is not in the registry state the scheduled run builds from. Scheduled workflows run from `main`, which does not have `dev`'s registry changes yet, so a `main` that names `waits` before its index lacks it (or a stale cache of the index) breaks the build. Same shape as the `rca-core` failure of 2026-11-16 to 2026-11-24 in `track-contracts.yml`.
+- Fixes landed: none (the cause sits in the registry or in the `dev` to `main` parity, not in the audit session's scope). Owner item: merge `dev` to `main` so the registry index and the manifests agree, or publish `waits` to `mla` before `main` references it.
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48599087308 (2026-12-10 16:56 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings; the `waits` registry break of the audit run.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).

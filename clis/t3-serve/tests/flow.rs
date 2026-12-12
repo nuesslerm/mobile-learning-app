@@ -67,3 +67,6 @@ mod view_preferences;
 mod voice;
 #[path = "flow/workspace.rs"]
 mod workspace;
+
+#[path = "flow/process_lifecycle.rs"]
+mod process_lifecycle;

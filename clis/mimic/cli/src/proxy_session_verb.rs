@@ -9,6 +9,14 @@ use wf_kit::args::Parsed;
 
 const RESTORE: &str = "wf mimic proxy restore --device <simulator-udid> --proxy-service <name> --allow-host-proxy";
 
+pub(super) fn mac_service_name(service: &str) -> &str {
+    if service.eq_ignore_ascii_case("wifi") {
+        "Wi-Fi"
+    } else {
+        service
+    }
+}
+
 pub(super) struct DeviceSession {
     network: IosNetwork,
     journal: FileJournal,
@@ -17,7 +25,8 @@ pub(super) struct DeviceSession {
 
 impl DeviceSession {
     fn open(p: &Parsed) -> Result<Self, Fail> {
-        let service = p.val("proxy-service").filter(|s| !s.trim().is_empty()).ok_or_else(|| fail("Name the Mac network service with --proxy-service", RESTORE))?;
+        let service = p.val("proxy-service").filter(|s| !s.trim().is_empty()).map(mac_service_name)
+            .ok_or_else(|| fail("Name the Mac network service with --proxy-service", RESTORE))?;
         let device = p.val("device")
             .filter(|s| s.len() == 36 && s.split('-').map(str::len).eq([8, 4, 4, 4, 12]) && s.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
             .ok_or_else(|| fail("--device requires an iOS simulator UDID", RESTORE))?.to_ascii_uppercase();
@@ -30,7 +39,9 @@ impl DeviceSession {
         let service_key = sha256_label(service.to_ascii_lowercase().as_bytes());
         let dir = state.join("wf/mimic-proxy").join(&service_key["sha256:".len()..]);
         let journal = FileJournal::open(&dir, json!([device, service]).to_string()).map_err(|e| fail(e, RESTORE))?;
-        let network = IosNetwork { device, service: service.into() };
+        let canonical_dir = dir.canonicalize().map_err(|error| fail(error.to_string(), RESTORE))?;
+        let session = sha256_label(json!([canonical_dir, &device]).to_string().as_bytes());
+        let network = IosNetwork { device, service: service.into(), session: session["sha256:".len()..].to_string() };
         Ok(Self { network, journal, active: false })
     }
 

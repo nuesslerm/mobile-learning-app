@@ -66,7 +66,7 @@ fn start(model: Model) -> Vec<(&'static str, String)> {
     let (asks, ledger) = (ask_root.join("asks"), ask_root.join("ledger.json"));
     let url = opencode.url();
     let path: OsString = std::env::var_os("PATH").unwrap_or_default();
-    let service = RcaService::start_with_env(SECRET, &path, &[("OPENCODE_SERVER_URL", &url), ("RCA_ASK_ROOT", &asks.to_string_lossy()), ("RCA_LEDGER_FILE", &ledger.to_string_lossy())]);
+    let service = RcaService::start_with_env(crate::support::binaries::rca_service(), SECRET, &path, &[("OPENCODE_SERVER_URL", &url), ("RCA_ASK_ROOT", &asks.to_string_lossy()), ("RCA_LEDGER_FILE", &ledger.to_string_lossy())]);
     let addr = service.addr();
     RUNNING.lock().unwrap().push(Running { service, opencode, model: fake, ask_root });
     EXIT_HOOK.get_or_init(|| unsafe {

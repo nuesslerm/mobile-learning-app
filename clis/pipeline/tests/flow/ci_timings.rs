@@ -124,12 +124,12 @@ fn given_a_finished_run_when_its_timings_are_read_in_a_job_with_a_local_database
     let r = wf(&server, &["timings", "--run", "78"], &[("WF_CI_DB", &local.display().to_string())]);
     let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
 
-    // Then the sealed database holds one CI_JOBS row per job with its seconds and its wait
+    // Then the sealed database holds one CI_JOB row per job with its seconds and its wait
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT KIND, JOB, SECS, QUEUED, SHA, CONCLUSION, GROUP_KEY FROM CI_JOBS ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT KIND, JOB, SECS, QUEUED, SHA, CONCLUSION, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
     assert_eq!(
         line(&q)["rows"],
-        json!([{"KIND": "flow-tests", "JOB": "flow-tests (1/6)", "SECS": 600, "QUEUED": 30, "SHA": "feedbeef", "CONCLUSION": "success", "GROUP_KEY": null}, {"KIND": "wf-build", "JOB": "wf-build", "SECS": 120, "QUEUED": 1, "SHA": "feedbeef", "CONCLUSION": "success", "GROUP_KEY": null}]),
+        json!([{"kind": "flow-tests", "job": "flow-tests (1/6)", "secs": 600, "queued": 30, "sha": "feedbeef", "conclusion": "success", "group_key": null}, {"kind": "wf-build", "job": "wf-build", "secs": 120, "queued": 1, "sha": "feedbeef", "conclusion": "success", "group_key": null}]),
         "{}{}",
         q.stdout,
         q.stderr
@@ -174,10 +174,10 @@ fn given_a_shard_replaced_while_pending_when_the_timings_are_kept_then_it_is_a_c
 
     // Then the replaced shard is a cancelled row with no start, the 240 s it waited and its group, and the shard that ran has its own group
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT JOB, CONCLUSION, STARTED > 0 AS started, SECS, QUEUED, GROUP_KEY FROM CI_JOBS ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT JOB, CONCLUSION, STARTED > 0 AS started, SECS, QUEUED, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
     assert_eq!(
         line(&q)["rows"],
-        json!([{"JOB": "integration-tests (1/2)", "CONCLUSION": "success", "started": 1, "SECS": 540, "QUEUED": 5, "GROUP_KEY": "hosted-integration-CI core-1-k-one"}, {"JOB": "integration-tests (2/2)", "CONCLUSION": "cancelled", "started": 0, "SECS": 0, "QUEUED": 240, "GROUP_KEY": "hosted-integration-CI core-2-k-two"}]),
+        json!([{"job": "integration-tests (1/2)", "conclusion": "success", "started": 1, "secs": 540, "queued": 5, "group_key": "hosted-integration-CI core-1-k-one"}, {"job": "integration-tests (2/2)", "conclusion": "cancelled", "started": 0, "secs": 0, "queued": 240, "group_key": "hosted-integration-CI core-2-k-two"}]),
         "{}{}",
         q.stdout,
         q.stderr
@@ -213,13 +213,13 @@ fn given_a_fresh_run_with_three_keyed_stages_when_the_timings_are_kept_then_each
 
     // Then core and cli e2e carry -fresh and integration does not (its group never did); no group holds the run id
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT JOB, GROUP_KEY FROM CI_JOBS ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT JOB, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
     assert_eq!(
         line(&q)["rows"],
         json!([
-            {"JOB": "cli-e2e-tests (1/2)", "GROUP_KEY": "hosted-cli-e2e-tests-CI core-1-e1-fresh"},
-            {"JOB": "core-tests (2/2)", "GROUP_KEY": "hosted-core-tests-CI core-2-c2-fresh"},
-            {"JOB": "integration-tests (2/2)", "GROUP_KEY": "hosted-integration-CI core-2-i2"}
+            {"job": "cli-e2e-tests (1/2)", "group_key": "hosted-cli-e2e-tests-CI core-1-e1-fresh"},
+            {"job": "core-tests (2/2)", "group_key": "hosted-core-tests-CI core-2-c2-fresh"},
+            {"job": "integration-tests (2/2)", "group_key": "hosted-integration-CI core-2-i2"}
         ]),
         "{}{}",
         q.stdout,
@@ -252,10 +252,10 @@ fn given_a_failed_job_when_the_timings_are_kept_then_the_failed_step_and_the_lin
 
     // Then the row names the red step and holds the panic line
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT CONCLUSION, STEP, EXCERPT FROM CI_JOBS"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT CONCLUSION, STEP, EXCERPT FROM CI_JOB"], &[("CI_DB_KEY", key)]);
     let row = &line(&q)["rows"][0];
-    assert_eq!((row["CONCLUSION"].as_str(), row["STEP"].as_str()), (Some("failure"), Some("Flow tests")), "{row}");
-    assert!(row["EXCERPT"].as_str().is_some_and(|e| e.contains("panicked at src/lib.rs")), "{row}");
+    assert_eq!((row["conclusion"].as_str(), row["step"].as_str()), (Some("failure"), Some("Flow tests")), "{row}");
+    assert!(row["excerpt"].as_str().is_some_and(|e| e.contains("panicked at src/lib.rs")), "{row}");
 }
 
 /// A run whose job on runner "GitHub Actions 7" is running with its test step red; `annotations` is what the check run's annotations route answers (none: no route).
@@ -417,8 +417,8 @@ fn given_a_plan_with_several_empty_shards_when_the_timings_of_two_runs_are_kept_
         let r = wf(&server, &["timings", "--run", id], &[("WF_CI_DB", &local.display().to_string()), ("WF_CI_SHARD_KEYS", &keys), ("GITHUB_WORKFLOW", "CI core")]);
         let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
         assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-        let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT GROUP_KEY FROM CI_JOBS ORDER BY JOB"], &[("CI_DB_KEY", key)]);
-        line(&q)["rows"].as_array().unwrap().iter().map(|r| r["GROUP_KEY"].as_str().unwrap().to_string()).collect()
+        let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+        line(&q)["rows"].as_array().unwrap().iter().map(|r| r["group_key"].as_str().unwrap().to_string()).collect()
     };
     let (first, second) = (groups_of("90"), groups_of("91"));
 
@@ -428,4 +428,57 @@ fn given_a_plan_with_several_empty_shards_when_the_timings_of_two_runs_are_kept_
     assert!(first.iter().any(|g| g.ends_with("-none")), "{first:?}");
     // And the same shard index with the same key in the later run has the same group, so it queues behind the earlier one
     assert_eq!(first, second);
+}
+
+#[test]
+fn given_a_job_with_step_logs_when_timings_are_kept_then_commands_record_category_and_subcategory() {
+    let run = json!({"id": 92, "status": "completed", "created_at": "2026-11-19T10:00:00Z", "run_started_at": "2026-11-19T10:00:00Z", "head_sha": "cafe"});
+    let mut j = job(
+        "run / wf-build",
+        "10:00:00",
+        "10:00:01",
+        "10:01:00",
+        vec![step("Run ./.github/actions/setup-job", "10:00:02", "10:00:20"), step("Build wf", "10:00:20", "10:01:00")],
+    );
+    j["id"] = json!(702);
+    let server = MockServer::start(None);
+    server.routes(&[
+        ("GET /repos/o/r/actions/runs/92", MockReply::json(200, run)),
+        ("GET /repos/o/r/actions/runs/92/jobs?per_page=100&page=1", MockReply::json(200, json!({"total_count": 1, "jobs": [j]}))),
+        (
+            "GET /repos/o/r/actions/jobs/702/logs",
+            MockReply::text(
+                200,
+                concat!(
+                    "2026-11-19T10:00:02.100Z ##[group]Run ./.github/actions/setup-job\n",
+                    "2026-11-19T10:00:03.000Z ##[group]Run ./.github/actions/hosted-dns\n",
+                    "2026-11-19T10:00:11.000Z ##[group]Run rustup toolchain install --profile minimal\n",
+                ),
+            ),
+        ),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let (local, sealed) = (dir.path().join("rows.sqlite"), dir.path().join("ci.sealed"));
+    let key = "0707070707070707070707070707070707070707070707070707070707070707";
+
+    let r = wf(&server, &["timings", "--run", "92"], &[("WF_CI_DB", &local.display().to_string())]);
+    let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+    assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
+
+    let q = wf(
+        &server,
+        &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMAND ORDER BY STEP_NO, SEQ"],
+        &[("CI_DB_KEY", key)],
+    );
+    assert_eq!(
+        line(&q)["rows"],
+        json!([
+            {"command": "hosted-dns", "category": "setup", "subcategory": "dns", "duration_ms": 8000},
+            {"command": "rustup toolchain install", "category": "setup", "subcategory": "toolchain-rust", "duration_ms": 9000},
+            {"command": "Build wf", "category": "build", "subcategory": "wf-build", "duration_ms": 40000}
+        ]),
+        "{}{}",
+        q.stdout,
+        q.stderr
+    );
 }

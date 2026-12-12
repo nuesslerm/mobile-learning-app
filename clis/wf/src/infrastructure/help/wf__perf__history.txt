@@ -1,8 +1,8 @@
 Usage: wf perf history [--import <frames.json> [--ci-run <id>] [--profile <name>]] [--sync] [--share]
 
 Frame benchmark runs record automatically. The local SQLite database is
-.performance/history.sqlite, or WF_PERFORMANCE_DB when set. In hosted jobs the
+clis/app-bench/history.sqlite, or WF_PERFORMANCE_DB when set. In hosted jobs the
 rows join the CI ledger. --import backfills an existing successful JSON report.
---sync imports recent GitHub Actions redroid artifacts using authenticated gh.
+--sync imports recent GitHub Actions android-performance artifacts using authenticated gh.
 --share adds local measurements to the shared CI ledger so they can appear in
 comments when CI_DB_KEY is available. Outputs one JSON object.

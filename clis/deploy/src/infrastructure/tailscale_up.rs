@@ -81,13 +81,7 @@ fn start_daemon() {
 }
 
 fn wait_for(ready: impl Fn() -> bool) -> bool {
-    for _ in 0..MAX_ATTEMPTS {
-        if ready() {
-            return true;
-        }
-        std::thread::sleep(DELAY);
-    }
-    ready()
+    waits::wait_until("tailscale to come up", DELAY * MAX_ATTEMPTS as u32, || ready().then_some(())).is_ok()
 }
 
 fn backend(explicit: Option<&str>) -> String {

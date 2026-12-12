@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { generate, OUTPUT } from '../../../../scripts/voice-edit-schema.mjs';
+import { generate, OUTPUT } from '../../../../scripts/voice-edit-schema.mts';
 import { voiceEditResponseSchema } from '../voiceEditSchema.generated';
 
 const alternative = (commands: unknown[], over: Record<string, unknown> = {}) => ({ id: 'a', label: 'Rename', summary: 'Renames x', confidence: 0.8, commands, ...over });

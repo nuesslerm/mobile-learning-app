@@ -391,7 +391,7 @@ fn a_runbook_looks_up_taps_types_draws_and_records_through_the_uiautomator_dump(
 }
 
 #[test]
-fn the_lesson_pads_as_redroid_shows_them_are_traced_along_the_whole_guide() {
+fn the_lesson_pads_as_the_emulator_shows_them_are_traced_along_the_whole_guide() {
     // Given each real lesson pad as the whole screen, the canvas covering it
     for (pad, (w, h), start, end, min_length, bowl_y) in [("tamil-guide-pad.png", (644, 596), (333.0, 132.0), (557.0, 115.0), 1500.0, 380.0), ("tamil-guide-pad-aa.png", (644, 558), (282.0, 89.0), (459.0, 98.0), 1100.0, 290.0)] {
         let s = sandbox("wf-flow-android-pad-");

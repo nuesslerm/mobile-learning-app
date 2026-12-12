@@ -96,12 +96,14 @@ services:
       VNC_AUTH_LINK_BASE_URL: ${VNC_AUTH_LINK_BASE_URL:-}
       # Loopback-only port of the token-gated viewer that `tailscale serve` points at (the listener serves it itself).
       VNC_AUTH_GATE_PORT: ${VNC_AUTH_GATE_PORT:-3002}
+      # The address the login form is prefilled with; empty keeps the placeholder.
+      VNC_AUTH_LOGIN_EMAIL: ${VNC_AUTH_LOGIN_EMAIL:-}
       PUID: "1000"
       PGID: "1000"
       TZ: ${TZ:-Etc/UTC}
       # Telemetry → BetterStack (buffered forwarder; empty = console-only).
       # BETTERSTACK_OTLP_TOKEN/_HOST -- NOT EXPO_PUBLIC_BETTERSTACK_* -- is
-      # what clis/telemetry's Destination::from_env actually reads for a
+      # what libraries/logging/rust's Destination::from_env actually reads for a
       # backend or CLI process (KTD9: deliberately separate from the mobile
       # app's EXPO_PUBLIC_BETTERSTACK_* pair, which this service never
       # reads). Wiring the wrong pair here silently left this listener

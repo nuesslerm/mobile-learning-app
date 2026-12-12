@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { waitUntil } from '@lib/waits'
 import { repoRoot } from '../lock.ts'
 import { helpCommands } from './t3.ts'
 
@@ -63,18 +64,16 @@ async function descriptorOf(binary: string): Promise<unknown> {
   const port = await freePort()
   const child = spawn(binary, ['serve', '--host', '127.0.0.1', '--port', String(port), '--no-browser', workspace], { env: { PATH: process.env.PATH ?? '', HOME: home, TZ: 'UTC' }, stdio: 'ignore' })
   try {
-    const deadline = Date.now() + 120_000
-    for (;;) {
+    return await waitUntil('the server to answer /.well-known/t3/environment', { deadlineMs: 120_000 }, async () => {
+      if (child.exitCode !== null) throw new Error(`the server exited with ${child.exitCode} before it answered`)
       try {
         const r = await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`)
-        if (r.ok) return await r.json()
+        if (r.ok) return (await r.json()) as unknown
       } catch {
         // not listening yet
       }
-      if (child.exitCode !== null) throw new Error(`the server exited with ${child.exitCode} before it answered`)
-      if (Date.now() > deadline) throw new Error('the server did not answer /.well-known/t3/environment in 120 s')
-      await new Promise((r) => setTimeout(r, 250))
-    }
+      return undefined
+    })
   } finally {
     child.kill()
     rmSync(home, { recursive: true, force: true })

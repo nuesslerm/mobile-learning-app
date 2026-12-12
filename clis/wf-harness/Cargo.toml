@@ -26,6 +26,7 @@ test = false
 testing = ["harness-browser/testing"]
 
 [dependencies]
+waits = { version = "0.2", registry = "mla" }
 tempfile = "3"
 harness-core = { path = "../harness-core" }
 harness-browser = { path = "../harness-browser" }

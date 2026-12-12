@@ -14,61 +14,24 @@ tags: [issue, plan, tracking, state, done, blocked]
 
 # Track long-running work in one GitHub issue
 
-Issue #83 is the model: one issue holds the goal, the decisions, every item with its status, what is blocked and what is done, so a person (on a phone) or an agent (after a compaction) reads one body and knows where the work stands. The issue body is the plan and the record; the code, the tests and the docs hold the detail.
+Use [issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108) as the format for repository issues. The issue shows what is left, the current result or blocker, and what proves the next step. Use `##` headings for work areas and one task-list checkbox per independently verifiable outcome. Keep existing item IDs. For a small issue, one heading and a checklist are enough.
 
-## The shape of the body
+```markdown
+## Desktop capture
 
-In this order, each a `##` heading:
-
-1. **Goal**: what is true when the work is finished, in a paragraph; then **Where it stands** (one paragraph, rewritten at a checkpoint, not appended to), **Order** (the sections in the order they run, and the checkpoints between them), **Item style**, **Closing** and **Rules** (the standing constraints of this work).
-2. **Decisions**: a numbered list, one decision each, with its date and who made it (`owner direction, 18 Nov`). A decision is never silently reversed: add a new numbered one that says it supersedes the old.
-3. **Sections**, one per area of work, lettered (`M`, `R`, `O`, `G`), each with a short intro and a link to its plan doc when it has one.
-4. **Blocked**, **Done** and **Parked** (below).
-
-An **item** is a `###` heading inside a section, named `<letter><number>. <what>`, then a flat list:
-
-```
-- [ ] **Local:** implemented and tested locally (flow test where one can exist)
-- [ ] **CI:** proven in its section's checkpoint run on the `dev` head
-- **Do:** what to build, with the paths and symbols, as imperatives; the decisions it follows.
-- **Proof:** what shows it works, by type (flow, chain, replay, integration, deployed) and what each must show.
-- **Needs:** what must exist first (another item, a sign-off, a resource); omit when nothing.
-- **State:** where it is now, in facts; `not started` until it starts.
+- [x] **🟢 F1 · Discovery.** All three starting seeds passed. [Evidence](https://example.com/run)
+- [ ] **📍 Currently here · F2 · Provider reconnect.** Stock Codex passed. Record the Claude variant and link its verified artifacts.
+- [ ] **🔴 D8 · Simulator proxy.** Network setup needs Mac administrator authentication.
+- [ ] **⚪ E1 · Phone readiness.** Waiting for D8 and desktop acceptance.
 ```
 
-The **Local** box is ticked when the work is done and tested in the sandbox; the **CI** box only by a green checkpoint (below). A todo names its proof; an item with no way to prove it is not an item yet.
+Use a single `📍 Currently here` label on the active bullet. If no item is being worked, leave the marker off. Use `🟢 Verified`, `🟡 In progress`, `🔴 Blocked`, and `⚪ Waiting` as needed, with words in the bullet that explain the state. Keep “what happened” and “what's next” together. Put dependencies, completion criteria, decisions that affect active work and genuine blockers in the visible checklist. Use links that resolve to the evidence or plan. Use at most one optional `<details>` section at the very bottom for historical context and links. Keep the issue free of overview tables, duplicate status sections, and per-attempt logs.
 
-## Adding work
+## Keep the body current
 
-- New work goes in the section it belongs to, or a new lettered section when it is a new area: a `###` item with both boxes unticked, `State: not started`, and its Do, Proof and Needs written before work starts. Research that shapes the plan is summarised into the item and linked (a plan doc under `docs/plans/`); raw notes stay out of the body.
-- A choice the owner made goes in **Decisions** with its date and the words of the choice. A choice that is still the owner's goes in the item as **Open:** with the options and your recommended default; carry on with the default.
-- Change the body only. Never add comments to the issue.
-
-## Updating while working
-
-- Edit an item's **State** line when its status changes, in facts (what landed, what is left), and nothing else. No narrative, no per-commit evidence, no run links while the work is open; the commit log and the checkpoint run hold those.
-- Tick **Local** when the item is implemented and tested locally.
-- A **Rules** or **Decisions** change is its own edit with its date.
-
-## Completing
-
-- A **checkpoint** is one hosted run on the `dev` head that covers the sections it names. Do not start the next section until it is green; a red one is fixed first.
-- With the checkpoint green: tick the **CI** boxes of its items, and for each finished item replace its text with one line under **Done**: `- **<item> (<short name>):** <what landed>: <commit>, <commit>, <run>`, where the run is the hosted run's URL as a markdown link labelled `run <id>`. One run link per line, the run that proved it.
-- The work is finished when every item is done or in **Blocked**, and the last hosted run on the head is green. The final message is a short summary per section of what landed.
-
-## Blocked and parked
-
-- **Blocked** is a list of unticked items: `- [ ] **<area>: <item>.** **Blocked <date> on <who or what>:** what was tried and the real error`, plus what unblocks it. An item is blocked only after a concrete attempt failed with a real error (look for the credential, install the tool first); not for lack of time.
-- **Parked** is work dropped on purpose, one line each with the reason; it is not a to-do list.
-
-## Editing the body from an agent
-
-The body is edited whole through the REST API (the sandbox blocks `gh` GraphQL). Always read, change and write back in one go, so another edit is never overwritten:
-
-```
-gh api repos/<owner>/<repo>/issues/<n> --jq .body > body.md      # read the live body
-# change only the section you mean to, with a script (python, not a hand copy)
-gh api -X PATCH repos/<owner>/<repo>/issues/<n> -F body=@body.md  # write it back
-```
-
-Keep every other section byte for byte. Check the live body afterwards for what you meant to add.
+- Read the live issue body before starting and at each checkpoint. Apply scope and acceptance changes from the issue as written.
+- Edit the body in place when the active item, blocker, or verified result changes. Move the current marker with the work. Replace outdated state and link the accepted evidence in the same bullet. Keep the item open until it meets its stated acceptance criteria.
+- Add new work to its area with a checkbox, proof and any prerequisite. Attribute decisions that change active scope to their source and record their effect in the affected item. Put supporting detail in a linked plan.
+- Honor the issue's own evidence requirements. Where local evidence is the acceptance gate, CI can provide supplemental comparison. Record a hosted gate on the exact revision where the issue calls for it.
+- When work stops, record the last verified result and what remains. A blocker names what was tried and the smallest action that unblocks it. Mark the issue complete only when its required work has been verified.
+- Edit the body only. Re-read it immediately before writing, preserve concurrent edits, then verify the saved body.

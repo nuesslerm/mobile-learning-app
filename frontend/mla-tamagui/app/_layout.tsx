@@ -3,22 +3,28 @@
 // Logger.* call silently no-ops -- and that absence looks exactly like the app
 // simply being quiet. App #1 carries the same comment for the same reason.
 import '../lib/logger';
+import '../lib/tracing';
 // Second, so a throw while the imports below evaluate is still logged as app.crash.
 import '@lib/app-platform/crashHandlerBoot';
 
 import { useLifetime } from '@lib/effects';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
-import { RootProvider } from '@lib/skin/ui';
+import { RootProvider, skinName } from '@lib/skin/ui';
+import { configureMascotStorage } from '@lib/skin/mascot';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
-import { useRef } from 'react';
-import { Platform } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { Platform, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { buoyEnabled } from '@lib/app-platform';
+import { AgentDock } from '@feature/coding-agent/AgentDock';
+import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
@@ -59,7 +65,7 @@ const systemTheme = { getSnapshot: () => 'system' as const, subscribe: () => () 
 
 function observeAppChrome() {
   if (Platform.OS !== 'ios') return;
-  if (process.env.EXPO_PUBLIC_SKIN === 'orca') return observeNativeChrome(systemTheme);
+  if (skinName === 'orca') return observeNativeChrome(systemTheme);
 
   const { usePresetThemeStore } = require('@lib/tamagui-design-system/theme') as typeof import('@lib/tamagui-design-system/theme');
   return observeNativeChrome({
@@ -67,6 +73,8 @@ function observeAppChrome() {
     subscribe: usePresetThemeStore.subscribe,
   });
 }
+
+void configureMascotStorage(AsyncStorage);
 
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled
@@ -78,6 +86,18 @@ function BuoyDevTools() {
   if (!PreviewTools || visualCapture === '1') return null;
   const tools = <PreviewTools />;
   return Platform.OS === 'ios' ? <FullWindowOverlay>{tools}</FullWindowOverlay> : tools;
+}
+
+/** The mascot rides above every screen, native modals included: on iOS those live in a window of their own. */
+function MascotOverlay({ children }: { children: ReactNode }) {
+  if (Platform.OS !== 'ios') return children;
+  return (
+    <FullWindowOverlay>
+      <GestureHandlerRootView style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {children}
+      </GestureHandlerRootView>
+    </FullWindowOverlay>
+  );
 }
 
 function HeaderClearToaster() {
@@ -144,6 +164,7 @@ export default function RootLayout() {
             <DeviceRunnerRoot>
             <PreparedEditorPages getSource={editorPageSource}>
             <ThemeProvider value={navigationTheme}>
+            <AgentDock Container={CodingAgentContainer} Overlay={MascotOverlay}>
             <Stack screenOptions={{ orientation: 'portrait' }}>
               {/* `title` even though the header is hidden: a child route's
                   back button labels itself from its PARENT's title, so without
@@ -151,7 +172,7 @@ export default function RootLayout() {
                   leaking into the UI. */}
               <Stack.Screen
                 name="(app)"
-                options={{ headerShown: false, title: 'Blind 75' }}
+                options={{ headerShown: false, title: 'Library' }}
               />
               <Stack.Screen
                 name="settings"
@@ -172,6 +193,7 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
+            </AgentDock>
             </ThemeProvider>
             </PreparedEditorPages>
             </DeviceRunnerRoot>

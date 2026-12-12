@@ -31,7 +31,7 @@ async fn rig(env: &Env) -> Rig {
     let svc = service(env, Options::default());
     let port = svc.listen().await;
     let executor_path = std::env::join_paths([path.path(), std::path::Path::new("/usr/bin"), std::path::Path::new("/bin")]).unwrap();
-    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(&format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &executor_path));
+    let exec = tokio::task::block_in_place(|| RcaExec::serve_on(crate::binaries::rca_exec(), &format!("http://127.0.0.1:{port}"), "w1", &repo, SECRET, &[], &executor_path));
     let token = svc.mint("flow mapper").await;
     Rig { _svc: svc, _cli: cli, _exec: exec, _path: path, repo, token, port }
 }

@@ -1,6 +1,10 @@
 //! The service's flow tests: each one a caller's journey through the router `main` serves, over in-process doubles of opencode, the
 //! programs the service runs and the HTTP services it posts to. One test binary for the whole service.
 
+exec_testkit::fake_entry!();
+
+#[path = "flow/binaries.rs"]
+mod binaries;
 #[path = "flow/doubles.rs"]
 mod doubles;
 #[path = "flow/harness.rs"]

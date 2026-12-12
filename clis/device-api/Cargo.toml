@@ -1,0 +1,15 @@
+[package]
+name = "device-api"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The device command table (one table for `wf browser|android <verb>` and the Lua `device`) and the verb names of the two device nouns, with no driver behind them"
+
+[lib]
+doctest = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[package.metadata.arch]
+type = "rust-cli"

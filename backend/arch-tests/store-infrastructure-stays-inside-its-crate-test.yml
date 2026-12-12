@@ -1,0 +1,10 @@
+id: store-infrastructure-stays-inside-its-crate
+valid:
+  - "use ci_store::application::ports::CiReader;"
+  - "use perf_store::domain::records::PerfRun;"
+  - "use ci_store::{application::ports::CiWriter, domain::records::CiRun};"
+invalid:
+  - "use ci_store::infrastructure::repo::SqliteCiStore;"
+  - "use perf_store::infrastructure::repo::SqlitePerfStore;"
+  - "use ci_store::{infrastructure::repo::SqliteCiStore, domain::records::CiRun};"
+  - "fn f() { let s = ci_store::infrastructure::repo::SqliteCiStore::open(p); }"

@@ -117,7 +117,7 @@ fn a_program_told_to_hang_prints_its_lines_and_stays_until_it_is_killed_and_was_
     // When its first line has come and a while has passed
     let mut first = String::new();
     BufReader::new(child.stdout.take().unwrap()).read_line(&mut first).unwrap();
-    std::thread::sleep(Duration::from_millis(300));
+    waits::pace("a hanging CLI would have ended by now", Duration::from_millis(300));
     // Then it is still running, and the start is in the log
     assert_eq!((first.trim(), child.try_wait().unwrap().is_none()), (r#"{"type":"system"}"#, true));
     assert_eq!(cli.invocations("claude").len(), 1);
@@ -247,4 +247,17 @@ fn a_program_nobody_scripted_answers_a_version_query_like_the_recording_hosts_st
     // Then each prints its name and 0.0.0-mimic with code 0, as the hermetic host's stubs do, and no start is logged
     assert_eq!(asked.iter().map(|r| (r.stdout.clone(), r.code)).collect::<Vec<_>>(), [(vec!["claude 0.0.0-mimic".to_string()], Some(0)), (vec!["codex 0.0.0-mimic".to_string()], Some(0)), (vec!["opencode 0.0.0-mimic".to_string()], Some(0))]);
     assert!(cli.invocations("claude").is_empty());
+}
+
+#[test]
+fn given_a_symlink_to_an_installed_program_when_it_is_started_then_it_plays_the_script_beside_the_install_and_prints_only_what_the_script_says() {
+    // Given a scripted claude with a version, and a link to it in a directory of its own
+    let cli = ScriptedCli::install();
+    cli.script("claude", &Script::of(vec![Turn::default()]).printing_version("2.1.7 (Claude Code)"));
+    let other = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(cli.dir().join("claude"), other.path().join("claude")).unwrap();
+    // When the link is asked its version
+    let out = Command::new(other.path().join("claude")).arg("--version").output().unwrap();
+    // Then the stdout is exactly the scripted version: the host test binary printed nothing of its own
+    assert_eq!((out.status.code(), String::from_utf8_lossy(&out.stdout).into_owned()), (Some(0), "2.1.7 (Claude Code)\n".to_string()));
 }

@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { waitUntil } from '@lib/waits';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { isJavaScriptLanguage, isPythonLanguage } from '../../../domain/run/runLanguage';
 import { runParamsFor } from '../../../domain/run/runParams';
 import { answers, createFakePageHost, HANG, type FakePageHost, type FakePageScript } from '../../../testing/fakePageHost';
+import { createManualTimers } from '../../../testing/manualTimers';
 import { createPyodideRunner, type RunnerLimits, type RunnerState } from '../../pyodide/pyodideRunner';
 import { createPageRunner } from '../pageRunner';
 
@@ -11,18 +13,33 @@ const problem = ProblemCatalog.getById('two-sum');
 if (!problem) throw new Error('the catalog has no two-sum');
 const params = (code = 'code') => runParamsFor(problem, 'python3', code);
 const FAST: Partial<RunnerLimits> = { readyMs: 1000, pullMs: 1000, bootMs: 1000, waitMs: 1000, runMs: 100, rpcSlackMs: 60, pingMs: 200, idleCheckMs: 60_000 };
-const settled = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Nothing here waits on the clock: the runner's limits run on timers the test fires, and the page's load on gates the test opens.
+const WITHIN = { deadlineMs: 5000 };
+function gate() {
+  let open = () => {};
+  const promise = new Promise<void>((resolve) => (open = resolve));
+  return { promise, open };
+}
 
 function setup(script: FakePageScript = {}, limits: Partial<RunnerLimits> = {}) {
   const host: FakePageHost = createFakePageHost(script);
-  const runner = createPyodideRunner({ host, limits: { ...FAST, ...limits } });
-  return { host, runner };
+  const timers = createManualTimers();
+  const runner = createPyodideRunner({ host, limits: { ...FAST, ...limits }, timers });
+  const armed = (ms: number) => waitUntil(`a ${ms} ms limit armed`, WITHIN, () => (timers.pending.includes(ms) ? true : undefined));
+  const called = (method: string) => waitUntil(`the page called ${method}`, WITHIN, () => (host.calls.some((c) => c.method === method) ? true : undefined));
+  return { host, runner, timers, armed, called };
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe('the Pyodide runner', () => {
   it('Given a page that is not loaded yet, When a run is made, Then it waits for the load and answers Accepted over every case', async () => {
-    const { host, runner } = setup({ readyAfterMs: 20 });
-    const response = await runner.run(params());
+    const ready = gate();
+    const { host, runner } = setup({ ready: ready.promise });
+    const running = runner.run(params());
+    await waitUntil('the page loading', WITHIN, () => (host.loads === 1 ? true : undefined));
+    ready.open();
+    const response = await running;
     expect(response).toMatchObject({ source: 'offline', status_msg: 'Accepted', total_correct: 12, total_testcases: 12 });
     expect(host.loads).toBe(1);
   });
@@ -31,17 +48,21 @@ describe('the Pyodide runner', () => {
     let active = 0;
     let overlapped = false;
     const order: string[] = [];
+    const first = gate();
     const { host, runner } = setup({
       judge: async (call) => {
         active += 1;
         overlapped ||= active > 1;
         order.push(call.payload.code);
-        await settled(15);
+        if (call.payload.code === 'first') await first.promise;
         active -= 1;
         return answers.allPass(call);
       },
     });
-    await Promise.all([runner.run(params('first')), runner.run(params('second'))]);
+    const both = Promise.all([runner.run(params('first')), runner.run(params('second'))]);
+    await waitUntil('the first run on the page', WITHIN, () => (order.length ? true : undefined));
+    first.open();
+    await both;
     expect([overlapped, order, host.loads]).toEqual([false, ['first', 'second'], 1]);
   });
 
@@ -66,17 +87,20 @@ describe('the Pyodide runner', () => {
   });
 
   it('Given a page that never answers, When the whole-run limit passes, Then the verdict is a timeout, the page is thrown away and a fresh one answers the next run', async () => {
-    const { host, runner } = setup({ judge: (call, load) => (load === 1 ? HANG : answers.allPass(call)) });
-    const response = await runner.run(params());
+    const { host, runner, timers, armed } = setup({ judge: (call, load) => (load === 1 ? HANG : answers.allPass(call)) });
+    const running = runner.run(params());
+    await armed(160);
+    timers.fire(160);
+    const response = await running;
     expect(response).toMatchObject({ state: 'FAILURE', status_msg: 'Error', runtime_error: 'Timeout: execution exceeded process limit', total_testcases: 12 });
     expect(await runner.run(params())).toMatchObject({ status_msg: 'Accepted' });
     expect([host.loads, host.closes]).toEqual([2, 1]);
   });
 
   it('Given the page dies while running, When it is reported lost, Then the verdict says the runtime stopped and the next run still works', async () => {
-    const { host, runner } = setup({ judge: (call, load) => (load === 1 ? HANG : answers.allPass(call)) });
+    const { host, runner, called } = setup({ judge: (call, load) => (load === 1 ? HANG : answers.allPass(call)) });
     const running = runner.run(params());
-    await settled(40);
+    await called('judge');
     host.crash('killed');
     expect(await running).toMatchObject({ status_msg: 'Error', runtime_error: expect.stringContaining('stopped') });
     expect(await runner.run(params())).toMatchObject({ status_msg: 'Accepted' });
@@ -99,27 +123,35 @@ describe('the Pyodide runner', () => {
     const { host, runner } = setup();
     await runner.run(params());
     host.crash('process gone');
-    await settled(20);
     expect([runner.state, host.loads]).toEqual(['idle', 1]);
     expect(await runner.run(params())).toMatchObject({ status_msg: 'Accepted' });
     expect(host.loads).toBe(2);
   });
 
   it('Given a load that is slower than a run will wait, When the run gives up, Then it fails at the wait stage while the load carries on and serves the next run', async () => {
-    const { host, runner } = setup({ bootMs: 150 }, { waitMs: 30 });
-    await expect(runner.run(params())).rejects.toMatchObject({ kind: 'unavailable', stage: 'wait' });
-    await settled(200);
+    const boot = gate();
+    const { host, runner, timers, armed } = setup({ boot: boot.promise }, { waitMs: 30 });
+    const gaveUp = expect(runner.run(params())).rejects.toMatchObject({ kind: 'unavailable', stage: 'wait' });
+    await armed(30);
+    timers.fire(30);
+    await gaveUp;
+    boot.open();
     expect(await runner.run(params())).toMatchObject({ status_msg: 'Accepted' });
     expect(host.loads).toBe(1);
   });
 
   it('Given queued runs, When the runner is disposed, Then they fail as closed, and a later run works', async () => {
-    const { runner } = setup({ readyAfterMs: 30 });
+    const ready = gate();
+    const { runner, timers, armed } = setup({ ready: ready.promise });
     const first = runner.run(params());
     const second = runner.run(params());
     const failures = Promise.allSettled([first, second]);
+    await armed(1000);
     runner.dispose();
     expect((await failures).map((r) => r.status === 'rejected' && (r.reason as { kind: string }).kind)).toEqual(['closed', 'closed']);
+    // the discarded page never says it is ready: its load ends on the runner's own ready limit
+    timers.fire(1000);
+    ready.open();
     expect(await runner.run(params())).toMatchObject({ status_msg: 'Accepted' });
   });
 
@@ -146,9 +178,10 @@ describe('the Pyodide runner', () => {
   });
 
   it('Given a page idle longer than the check interval, When a run is made, Then the page is pinged before it is trusted', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const { host, runner } = setup({}, { idleCheckMs: 20 });
     await runner.run(params());
-    await settled(40);
+    vi.setSystemTime(Date.now() + 40);
     await runner.run(params());
     expect(host.calls.filter((c) => c.method === 'ping')).toHaveLength(1);
   });

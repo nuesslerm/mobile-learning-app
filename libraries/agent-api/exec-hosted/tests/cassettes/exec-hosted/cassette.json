@@ -1,5 +1,5 @@
 {
-  "content_hash": "sha256:d57eac9f0b9dd3053bf692d2404df8385ff9c3c74a6cdb4f91c6fd22a832c88d",
+  "content_hash": "sha256:0b81eedec4e3444542b741c240032bb5e5641d990527350eac201395827c87bc",
   "interactions": 206,
   "provenance": {
     "imported_from": [
@@ -224,7 +224,7 @@
         "path": "libraries/agent-api/exec-hosted/tests/fixtures/hosted_repo_starred.json"
       },
       {
-        "hash": "sha256:8f6d38f61bf82f8f9c72f1c349e73fd56830f86ef867b1dac99e24ffde5e57c8",
+        "hash": "sha256:a65927382f4224b4bd376a7d5b93b55e4db3335991fc5cedec81da204f437b49",
         "path": "libraries/agent-api/exec-hosted/tests/fixtures/hosted_repo_view.json"
       },
       {

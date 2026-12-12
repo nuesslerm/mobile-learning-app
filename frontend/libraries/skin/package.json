@@ -1,6 +1,6 @@
 {
   "name": "@lib/skin",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./ui": "./src/ports/ui.ts",
     "./layout": "./src/ports/layoutUi.ts",
-    "./showcase": "./src/ports/showcaseUi.ts"
+    "./charts": "./src/core/charts/ChartKit.tsx",
+    "./mascot": "./src/core/mascot/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -23,7 +24,10 @@
   },
   "peerDependencies": {
     "react": "catalog:",
-    "react-native": "catalog:"
+    "react-native": "catalog:",
+    "react-native-svg": "15.16.0",
+    "@shopify/react-native-skia": "2.14.0",
+    "react-native-reanimated": "4.7.1"
   },
   "devDependencies": {
     "@types/react": "catalog:",

@@ -312,10 +312,8 @@ impl Runner {
         if !self.in_flight.stopping(thread) {
             return;
         }
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while std::time::Instant::now() < until && (self.in_flight.stopping(thread) || self.engine.get(thread).ok().flatten().is_some_and(|view| Known::of(&view).running)) {
-            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-        }
+        let ending = || self.in_flight.stopping(thread) || self.engine.get(thread).ok().flatten().is_some_and(|view| Known::of(&view).running);
+        let _ = waits::poll_until_async("the stopped turn ends", std::time::Duration::from_secs(5), || (!ending()).then_some(())).await;
     }
 
     /// Checks that a turn can run and takes the thread for it. The order of the refusals is the contract's: the driver, the workspace's executor,
@@ -449,7 +447,7 @@ impl Runner {
     pub(crate) fn wake_queue_after(&self, thread: &str, wait: std::time::Duration) {
         let (runner, thread) = (self.me.clone(), thread.to_string());
         tokio::spawn(async move {
-            tokio::time::sleep(wait).await;
+            waits::pace_async("the edit hold runs out", wait).await;
             if let Some(runner) = runner.upgrade() {
                 drop(runner.edit_holds());
                 runner.start_next(&thread).await;
@@ -468,12 +466,9 @@ impl Runner {
         handle.spawn(async move {
             let Some(item) = runner.engine.queue(&thread).ok().flatten().and_then(|(_, items)| items.into_iter().next()) else { return };
             let workspace = item.workspace.or_else(|| runner.thread(&thread).ok().and_then(|view| view.workspace)).unwrap_or_default();
-            for _ in 0..RESTART_WINDOW_POLLS {
-                if runner.executors.get(&workspace).is_some() {
-                    runner.start_next(&thread).await;
-                    return;
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            if waits::poll_until_async("the workspace's executor is back", RESTART_WINDOW, || runner.executors.get(&workspace).map(|_| ())).await.is_ok() {
+                runner.start_next(&thread).await;
+                return;
             }
             tracing::warn!(event = "agent_queue.resume_no_executor", thread = %thread, workspace = %workspace);
         });
@@ -571,8 +566,8 @@ impl Runner {
     }
 }
 
-/// How many 500 ms polls a restarted service waits for the executor of a queued prompt to connect again (15 minutes, rca-exec's default reconnect window).
-const RESTART_WINDOW_POLLS: u32 = 1800;
+/// How long a restarted service waits for the executor of a queued prompt to connect again (rca-exec's default reconnect window).
+const RESTART_WINDOW: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 enum Started {
     Running(String),

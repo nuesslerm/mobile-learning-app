@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { TestCase, TestResult } from '../../../domain/run/execution';
 import { ProblemCatalog } from '../../../domain/problemCatalog';
@@ -8,7 +8,6 @@ import { runResponseOf, type RawRun } from '../../../domain/run/verdict';
 import type { JudgePayload } from '../../runner/judgeProtocol';
 import { bootNodeJudge, type NodeJudge } from './support/nodePyodide';
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 type Scenario = { name: string; kind: 'parity' | 'diverge'; problem: string; code: string; timeoutMs?: number; cases?: number; rawLists?: boolean; inPlace?: string };
 const scenarios = JSON.parse(readFileSync(join(__dirname, 'fixtures/scenarios.json'), 'utf8')) as Scenario[];

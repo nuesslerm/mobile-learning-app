@@ -1,7 +1,7 @@
 //! Orchestration V2 through the socket: thread commands and their events, a turn from message to finished run on a scripted
 //! agent API double, interrupts and failures, the file RPCs, and the declared-unsupported table.
 use super::support::*;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use t3_core::ports::AgentEventKind;
 
 const QUIET: Duration = Duration::from_millis(300);
@@ -59,7 +59,16 @@ fn started() -> (Harness, Rpc, Value) {
 }
 
 fn projection(rpc: &mut Rpc) -> Value {
-    success(&rpc.call("orchestration.getThreadProjection", json!({"threadId": "t1"}))).clone()
+    let id = rpc.send("orchestration.getThreadProjection", json!({"threadId": "t1"}));
+    loop {
+        let frame = rpc.recv();
+        if frame["_tag"] == "Chunk" {
+            rpc.ack(&frame["requestId"]);
+            KEPT.with(|k| k.borrow_mut().push(frame));
+        } else if frame["requestId"] == id {
+            return success(&frame["exit"]).clone();
+        }
+    }
 }
 
 #[test]
@@ -90,11 +99,8 @@ fn a_thread_can_be_pinned_visited_and_have_its_modes_and_model_changed_each_as_a
 fn a_message_starts_a_turn_in_the_agent_api_and_the_thread_shows_the_streamed_text_a_tool_row_and_a_finished_run() {
     // Given an agent API whose turn answers with two text deltas around one tool call that prints twice
     let (h, mut rpc, thread) = started();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !h.agent.calls.lock().unwrap().contains(&"thread.subscribe") {
-        assert!(Instant::now() < deadline, "the thread event watcher did not subscribe");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    waits::wait_until("the thread event watcher subscribes", Duration::from_secs(5), || h.agent.calls.lock().unwrap().contains(&"thread.subscribe").then_some(()))
+        .unwrap_or_else(|missed| panic!("{missed}"));
     h.agent.calls.lock().unwrap().clear();
     *h.agent.script.lock().unwrap() = vec![
         AgentEventKind::Text("Hel".into()),
@@ -316,9 +322,7 @@ fn a_message_sent_behind_a_running_turn_is_a_queued_run_in_the_agent_apis_queue_
     success(&dispatch(&mut rpc, json!({"type": "thread.model-selection.set", "commandId": "c-model", "threadId": "t1", "modelSelection": {"instanceId": "opencode", "model": "gpt-test"}})));
     success(&dispatch(&mut rpc, queued("c-2", "later")));
     let asked = |h: &Harness| h.agent.ops.lock().unwrap().iter().filter(|o| matches!(o, t3_core::ports::Op::QueueAdd { .. })).count();
-    while asked(&h) < 1 {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    waits::wait_until("the agent API is asked to queue", Duration::from_secs(5), || (asked(&h) >= 1).then_some(())).unwrap_or_else(|missed| panic!("{missed}"));
     assert!(h.agent.ops.lock().unwrap().iter().any(|op| {
         matches!(op, t3_core::ports::Op::QueueAdd { prompt, model: Some(model), .. } if prompt == "later" && model == "gpt-test")
     }), "the queued turn must keep the selected model");
@@ -370,7 +374,10 @@ fn a_queued_message_is_steered_into_a_turn_only_once_the_provider_has_begun_it()
     assert!(!h.agent.ops.lock().unwrap().iter().any(|o| matches!(o, t3_core::ports::Op::TurnSteer { .. })));
     // And once the turn has shown text, the promotion is asked of the agent API
     h.agent.append("t1", Some("u1"), AgentEventKind::Text("working".into()));
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    waits::wait_until("the provider turn shows as running", Duration::from_secs(5), || {
+        projection(&mut rpc)["providerTurns"].as_array().unwrap().iter().any(|p| p["status"] == "running").then_some(())
+    })
+    .unwrap_or_else(|missed| panic!("{missed}"));
     success(&dispatch(&mut rpc, steer("c-4")));
     assert!(h.agent.ops.lock().unwrap().iter().any(|o| matches!(o, t3_core::ports::Op::TurnSteer { .. })));
 }
@@ -384,12 +391,10 @@ fn the_mobile_steer_action_delivers_once_into_the_active_provider_turn() {
     success(&dispatch(&mut rpc, message("first", "keep running")));
     success(&dispatch(&mut rpc, queued("queued", "wait until later")));
     h.agent.append("t1", Some("u1"), AgentEventKind::Text("working".into()));
-    for _ in 0..30 {
-        if projection(&mut rpc)["providerTurns"].as_array().unwrap().iter().any(|p| p["status"] == "running") {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    waits::wait_until("the provider turn shows as running", Duration::from_secs(5), || {
+        projection(&mut rpc)["providerTurns"].as_array().unwrap().iter().any(|p| p["status"] == "running").then_some(())
+    })
+    .unwrap_or_else(|missed| panic!("{missed}"));
 
     // When the mobile composer sends Steer now and retries the same command.
     let mut steer = message("steer", "change the active work");

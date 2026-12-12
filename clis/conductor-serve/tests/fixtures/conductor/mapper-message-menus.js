@@ -1,4 +1,5 @@
 (() => {
+  const eachFrame = fn => { const tick = () => { fn(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
   const update = () => {
     const replies = [...document.querySelectorAll('button[aria-label="Show message actions"]')];
     replies.forEach((reply, index) => {
@@ -12,6 +13,6 @@
       .filter(item => item.getClientRects().length > 0)
       .map(item => item.textContent.trim()).sort().join("|");
   };
-  setInterval(update, 100);
+  eachFrame(update);
   return true;
 })()

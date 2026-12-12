@@ -116,16 +116,13 @@ fn capture(mut cmd: Command, input: &str, timeout: Duration) -> Result<Output, S
         (o, e)
     });
     let started = Instant::now();
-    let code = loop {
-        match child.try_wait() {
-            Ok(Some(st)) => break st.code().unwrap_or(1),
-            Ok(None) if started.elapsed() > timeout => {
-                let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGKILL);
-                let _ = child.wait();
-                break 124;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
-            Err(e) => return Err(e.to_string()),
+    let code = match waits::wait_until("the agent to exit", timeout.saturating_sub(started.elapsed()), || child.try_wait().transpose()) {
+        Ok(Ok(st)) => st.code().unwrap_or(1),
+        Ok(Err(e)) => return Err(e.to_string()),
+        Err(_) => {
+            let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGKILL);
+            let _ = child.wait();
+            124
         }
     };
     let (stdout, stderr) = reader.join().unwrap_or_default();

@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { createWorkspaceTabsApi } from '../data/t3/workspaceTabs';
 import { ChatTextGate } from './ChatTextGate';
 import { imageActionsFor } from '../data/imageActions';
@@ -37,25 +38,31 @@ export const CODING_AGENT_UI_OVERRIDES =
 
 const devicePreferences = createAsyncStorageSettingsPreferences();
 
+const traceOptional = <T extends object>(port: T | undefined, store: string): T | undefined => (port ? tracedPort(port, store) : undefined);
+
 export function createDefaultPorts(
   overrides: Partial<CodingAgentPorts> = {}
 ): CodingAgentPorts {
   const tokenStore = overrides.tokenStore ?? createAsyncStorageTokenStore();
   return {
-    tokenStore,
+    tokenStore: tracedPort(tokenStore, 'token_store'),
     imageActionsFor: overrides.imageActionsFor ?? imageActionsFor,
     copyMessage: overrides.copyMessage ?? copyMessage,
     pairingCamera: overrides.pairingCamera ?? pairingCamera,
-    workspaceTabs: overrides.workspaceTabs ?? (overrides.t3Mobile ? undefined : createWorkspaceTabsApi()),
-    t3Mobile: overrides.t3Mobile ?? createT3MobileApi(),
-    mobile:
+    workspaceTabs: traceOptional(overrides.workspaceTabs ?? (overrides.t3Mobile ? undefined : createWorkspaceTabsApi()), 'workspace_tabs'),
+    t3Mobile: tracedPort(overrides.t3Mobile ?? createT3MobileApi(), 't3_mobile'),
+    mobile: traceOptional(
       overrides.mobile ??
       (overrides.orchestration ? undefined : createMobileApi()),
-    orchestration: overrides.orchestration ?? createWsOrchestration(tokenStore),
-    dispatchRuns:
+      'rca_mobile'
+    ),
+    orchestration: tracedPort(overrides.orchestration ?? createWsOrchestration(tokenStore), 'orchestration'),
+    dispatchRuns: tracedPort(
       overrides.dispatchRuns ??
       createHttpDispatchRunsPort(appConfig.agentBaseUrl, tokenStore),
-    preferences: overrides.preferences ?? devicePreferences,
+      'dispatch_runs'
+    ),
+    preferences: tracedPort(overrides.preferences ?? devicePreferences, 'preferences'),
     appUpdate: overrides.appUpdate ?? createExpoUpdatesAppUpdate(),
     appInfo: overrides.appInfo ?? createExpoConstantsAppInfo(),
     externalLinks: overrides.externalLinks ?? createLinkingExternalLinks(),

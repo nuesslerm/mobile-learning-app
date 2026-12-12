@@ -9,7 +9,6 @@ const ROUTES = [
   '/',
   '/leetcode/login',
   '/tamil',
-  '/tamil/tracks',
   '/tamil/review',
   '/tamil/write/uyir-a',
   '/dashboards',

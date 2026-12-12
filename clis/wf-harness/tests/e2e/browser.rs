@@ -355,11 +355,10 @@ fn a_phone_framed_session_looks_and_behaves_like_the_device_it_was_opened_as() {
     let snapshot = s.rpc("snapshot", json!({ "name": "a" }))["yaml"].as_str().unwrap().to_string();
     let keyboard = "JSON.stringify([window.__MCP_KEYBOARD_VISIBLE__, window.__MCP_KEYBOARD_MODE__, window.__MCP_KEYBOARD_HEIGHT__, document.activeElement.id])";
     s.rpc("eval", json!({ "name": "a", "expression": "document.getElementById(\"i\").focus(), \"focused\"" }));
-    std::thread::sleep(Duration::from_millis(1000));
-    let shown = s.eval_json("a", keyboard);
+    let shown = waits::wait_until("the app frame is told the keyboard is up", Duration::from_secs(10), || Some(s.eval_json("a", keyboard)).filter(|k| k[0] == true)).unwrap_or_else(|_| s.eval_json("a", keyboard));
     s.rpc("eval", json!({ "name": "a", "expression": "document.getElementById(\"i\").blur(), \"blurred\"" }));
-    std::thread::sleep(Duration::from_millis(1000));
-    let hidden = s.eval_json("a", "JSON.stringify([window.__MCP_KEYBOARD_VISIBLE__, window.__MCP_KEYBOARD_HEIGHT__])");
+    let down = "JSON.stringify([window.__MCP_KEYBOARD_VISIBLE__, window.__MCP_KEYBOARD_HEIGHT__])";
+    let hidden = waits::wait_until("the app frame is told the keyboard is down", Duration::from_secs(10), || Some(s.eval_json("a", down)).filter(|k| k[0] == false)).unwrap_or_else(|_| s.eval_json("a", down));
     // Then the app frame's content is listed with refs, and the app frame is told the mock keyboard's height and mode
     let normal = Regex::new(r"\[ref=f\d+e").unwrap().replace_all(&snapshot, "[ref=e").replace(" [active]", "");
     assert_eq!(normal, ["- generic [ref=e1]:", "  - button \"Go\" [ref=e2]", "  - textbox \"name\" [ref=e3]", "  - paragraph [ref=e5]: hello"].join("\n"));
@@ -508,18 +507,17 @@ fn a_phone_framed_session_exposes_the_page_state_an_agent_inspects() {
     assert!(fresh.is_ok() && value("eval", "a", "JSON.stringify(window.newTapped === true)") == json!("true"), "{fresh:?}");
 
     // When an input is focused by a tap, a plain area is tapped, and the page blurs the input
-    let visible = || {
-        std::thread::sleep(Duration::from_millis(700));
-        value("shellEval", "a", "JSON.stringify(window.__shell.getStatus().keyboardVisible)")
-    };
+    let visible = || value("shellEval", "a", "JSON.stringify(window.__shell.getStatus().keyboardVisible)");
+    let becomes = |want: &str| waits::wait_until(&format!("the keyboard reads {want}"), Duration::from_secs(10), || Some(visible()).filter(|v| v == want)).unwrap_or_else(|_| visible());
     s.rpc("eval", json!({ "name": "a", "expression": "document.body.insertAdjacentHTML('beforeend', '<input id=wf-t style=position:fixed;top:0;left:0;width:200px;height:40px><div id=wf-d style=position:fixed;top:100px;left:0;width:200px;height:40px>plain</div>')" }));
     s.rpc("tap", json!({ "name": "a", "ref": "#wf-t" }));
-    let shown = visible();
+    let shown = becomes("true");
     s.rpc("tap", json!({ "name": "a", "ref": "#wf-d" }));
+    let kept = value("eval", "a", "JSON.stringify(document.activeElement.id)");
     let after_plain = visible();
     s.rpc("eval", json!({ "name": "a", "expression": "document.getElementById('wf-t').blur()" }));
-    // Then the keyboard stays up past the plain tap, as on Android, and goes down with the blur
-    assert_eq!((shown, after_plain, visible()), (json!("true"), json!("true"), json!("false")));
+    // Then the keyboard stays up past the plain tap, as on Android (the input keeps the focus the keyboard follows), and goes down with the blur
+    assert_eq!((shown, kept, after_plain, becomes("false")), (json!("true"), json!("\"wf-t\""), json!("true"), json!("false")));
 
     // When the iPhone switches to a landscape Pixel 8
     let switched = s.rpc("setDevice", json!({ "name": "a", "device": "pixel-8", "orientation": "landscape" }));
@@ -541,7 +539,7 @@ fn a_phone_framed_session_exposes_the_page_state_an_agent_inspects() {
     s.result(&["start-recording", &video, "--device", "v"]);
     s.result(&["tap-on", "--text", "win", "--device", "v"]);
     // check-taps looks for the dot in the 1500 ms after the tap: a loaded recorder that stops right after it has no such frame
-    std::thread::sleep(Duration::from_millis(1600));
+    waits::pace("the recorder to cover the tap dot window", Duration::from_millis(1600));
     let files = s.result(&["stop-recording", "--device", "v"]);
     let check = s.wf(&["check-taps", &video]);
     // Then the recording and its input log are written, and check-taps finds the tap's indicator
@@ -594,20 +592,14 @@ fn a_phone_framed_session_exposes_the_page_state_an_agent_inspects() {
         assert_eq!(r.exit_code, 0, "{args:?}: {}{}", r.stdout, r.stderr);
     }
     let (outside, tailnet) = ("http://wf-egress.example/hello".to_string(), "wf-tail.test:81".to_string());
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    while !(proxy.seen().contains(&outside) && socks.seen().contains(&tailnet)) && std::time::Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    let _ = waits::wait_until("the proxy and the SOCKS5 listener saw their requests", Duration::from_secs(10), || (proxy.seen().contains(&outside) && socks.seen().contains(&tailnet)).then_some(()));
     // Then the outside request goes through the proxy and localhost stays direct, and Chromium asks the SOCKS5 proxy by name
     assert!(proxy.seen().contains(&outside) && !proxy.seen().iter().any(|u| u.contains("127.0.0.1")), "{:?}", proxy.seen());
     assert!(socks.seen().contains(&tailnet), "{:?} (listener running: {}); app frame: {:?}", socks.seen(), socks.running(), egress.call("eval", json!({ "name": "t", "expression": "location.href" })));
 
     // When a session is named after a process that no longer exists
     assert!(s.try_open("run-2147483646", json!({})).is_ok());
-    let gone = (0..30).any(|_| {
-        std::thread::sleep(Duration::from_millis(300));
-        !s.rpc("list", json!({})).to_string().contains("run-2147483646")
-    });
+    let gone = waits::wait_until("the daemon reaped the session", Duration::from_secs(9), || (!s.rpc("list", json!({})).to_string().contains("run-2147483646")).then_some(())).is_ok();
     // Then the daemon reaps it and its browser
     assert!(gone, "{}", s.rpc("list", json!({})));
 }
@@ -765,14 +757,7 @@ fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it()
     let keyboard_down = result(&["get-device-state", "keyboard"]);
     result(&["tap-on", "--id", "Name"]);
     // the tap raises the keyboard asynchronously, so a loaded runner may read it before it is up
-    let mut keyboard_up = result(&["get-device-state", "keyboard"]);
-    for _ in 0..50 {
-        if keyboard_up["visible"] == true {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        keyboard_up = result(&["get-device-state", "keyboard"]);
-    }
+    let keyboard_up = waits::wait_until("the keyboard is up", Duration::from_secs(5), || Some(result(&["get-device-state", "keyboard"])).filter(|k| k["visible"] == true)).unwrap_or_else(|_| result(&["get-device-state", "keyboard"]));
     result(&["input-text", "Q"]);
     result(&["tap-on", "--text", "warn"]);
     let late = result(&["extended-wait-until", "--visible", "--id", "Late", "--timeout", "5000"]);
@@ -966,8 +951,8 @@ fn an_agent_debugs_a_page_by_its_source_mapped_lines_without_touching_the_code()
     assert!(sideways.exit_code == 2 && line(&sideways)["error"].as_str().unwrap().contains("over, into or out"), "{}", sideways.stdout);
     assert_eq!(resumed, json!({ "resumed": true, "paused": false }));
     let before = s.eval_json("l", "JSON.stringify(window.ticks)");
-    std::thread::sleep(Duration::from_millis(1200));
-    assert!(s.eval_json("l", "JSON.stringify(window.ticks)").as_i64() > before.as_i64());
+    let ticked = waits::wait_until("the resumed loop ticks again", Duration::from_secs(10), || (s.eval_json("l", "JSON.stringify(window.ticks)").as_i64() > before.as_i64()).then_some(()));
+    assert!(ticked.is_ok(), "{before}");
 }
 
 /// The UA names the installed Chromium's major version, which differs between a developer machine and the runner.
@@ -1010,13 +995,7 @@ impl Attached {
             .stderr(std::fs::File::create(root.path().join("chromium.log")).expect("a log file for Chromium"))
             .spawn()
             .expect("start Chromium");
-        let ready = (0..300).any(|_| {
-            let up = TcpStream::connect(("127.0.0.1", port)).is_ok() && http_get(&format!("127.0.0.1:{port}"), "/json/version").0 == 200;
-            if !up {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            up
-        });
+        let ready = waits::wait_until("Chromium opened its DevTools port", Duration::from_secs(30), || (TcpStream::connect(("127.0.0.1", port)).is_ok() && http_get(&format!("127.0.0.1:{port}"), "/json/version").0 == 200).then_some(())).is_ok();
         assert!(ready, "Chromium did not open its DevTools port");
         let (repo, reg_dir) = (root.path().join("repo"), root.path().join("reg"));
         std::fs::create_dir(&repo).unwrap();
@@ -1128,6 +1107,110 @@ fn snapshot_text(yaml: &Value) -> String {
 
 fn lines(items: &[&str]) -> String {
     items.join("\n")
+}
+
+#[test]
+fn given_a_desktop_drag_when_lua_releases_over_the_target_then_the_page_and_recording_see_it() {
+    // Given a mouse source and a drop target that starts ignoring pointer events.
+    let page = r#"<!doctype html><style>
+      button, output { position: absolute; width: 60px; height: 40px; }
+      button { left: 20px; top: 20px; }
+      output { left: 110px; top: 80px; pointer-events: none; }
+      output.ready { pointer-events: auto; }
+      </style><button data-testid="source">Source</button><output data-testid="target">Waiting</output>
+      <script>
+      const target = document.querySelector("output");
+      document.querySelector("button").onpointerdown = event => {
+        if (event.isTrusted && event.pointerType === "mouse" && event.buttons === 1) target.classList.add("ready");
+      };
+      target.onpointerup = event => {
+        if (event.isTrusted && event.pointerType === "mouse" && target.classList.contains("ready"))
+          target.textContent = "Dropped";
+      };
+      </script>"#;
+    let s = Attached::start();
+    let html = s.repo.join("drag.html");
+    std::fs::write(&html, page).unwrap();
+    let script = s.repo.join("drag.lua");
+
+    // When the Lua journey drags from the source to the target.
+    std::fs::write(&script, format!("device:open_link('file://{}')\ndevice:assert_visible({{id='source'}})\ndevice:drag('50,40', '140,100')\ndevice:assert_visible({{id='target', text='Dropped'}})", html.display())).unwrap();
+    let run = s.wf(&["test", script.to_str().unwrap(), "--cdp-endpoint", &s.endpoint, "--test-output-dir", "rec"]);
+
+    // Then the real page accepts it and the video input trace records the gesture.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let inputs = std::fs::read_to_string(s.repo.join("rec/run.inputs.jsonl")).unwrap();
+    assert!(inputs.lines().map(parse).any(|event| event["kind"] == "drag"
+        && event["from"] == json!({"x":50.0,"y":40.0})
+        && event["to"] == json!({"x":140.0,"y":100.0})), "{inputs}");
+}
+
+#[test]
+fn given_a_focused_page_when_control_command_two_is_pressed_then_the_shortcut_is_recorded() {
+    // Given a page that listens for the loadout shortcut.
+    let page = r#"<!doctype html><button data-testid="model">Sol</button>
+        <script>
+        document.addEventListener("keyup", event => {
+            if (event.isTrusted && event.ctrlKey && event.metaKey && event.code === "Digit2" && event.key === "2")
+                document.querySelector("button").textContent = "Terra";
+        });
+        </script>"#;
+    let s = Attached::start();
+    let html = s.repo.join("loadout.html");
+    std::fs::write(&html, page).unwrap();
+    let script = s.repo.join("shortcut.lua");
+
+    // When the shortcut is sent with focus on the page button.
+    let journey = r#"
+        device:tap_on({id='model'})
+        device:press_key('Ctrl+Meta+2')
+        device:assert_visible({id='model', text='Terra'})
+    "#;
+    std::fs::write(&script, format!("device:open_link('file://{}')\n{journey}", html.display())).unwrap();
+    let run = s.wf(&["test", script.to_str().unwrap(), "--cdp-endpoint", &s.endpoint, "--test-output-dir", "rec"]);
+
+    // Then the page receives the shortcut and the input trace records it.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let inputs = std::fs::read_to_string(s.repo.join("rec/run.inputs.jsonl")).unwrap();
+    assert!(inputs.lines().map(parse).any(|event| event["kind"] == "press" && event["key"] == "Control+Meta+2"), "{inputs}");
+}
+
+#[test]
+fn given_a_focused_editor_when_shift_enter_is_pressed_then_the_browser_inserts_a_newline() {
+    // Given an editor that marks a trusted Shift-Enter key event.
+    let page = r#"<!doctype html><textarea data-testid="draft"></textarea>
+        <p data-testid="status">Waiting</p><script>
+        const draft = document.querySelector("textarea");
+        const status = document.querySelector("p");
+        draft.addEventListener("keydown", event => {
+            if (event.isTrusted && event.shiftKey && event.key === "Enter")
+                status.textContent = "Shift Enter";
+        });
+        draft.addEventListener("input", () => {
+            if (status.textContent === "Shift Enter" && draft.value === "First\nSecond")
+                status.textContent = "Two lines";
+        });
+        </script>"#;
+    let s = Attached::start();
+    let html = s.repo.join("draft.html");
+    std::fs::write(&html, page).unwrap();
+    let script = s.repo.join("draft.lua");
+
+    // When the user types two lines separated by Shift-Enter.
+    let journey = r#"
+        device:tap_on({id='draft'})
+        device:input_text('First')
+        device:press_key('Shift+Enter')
+        device:input_text('Second')
+        device:assert_visible({id='status', text='Two lines'})
+    "#;
+    std::fs::write(&script, format!("device:open_link('file://{}')\n{journey}", html.display())).unwrap();
+    let run = s.wf(&["test", script.to_str().unwrap(), "--cdp-endpoint", &s.endpoint, "--test-output-dir", "rec"]);
+
+    // Then the shortcut is recorded and the browser holds both lines.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let inputs = std::fs::read_to_string(s.repo.join("rec/run.inputs.jsonl")).unwrap();
+    assert!(inputs.lines().map(parse).any(|event| event["kind"] == "press" && event["key"] == "Shift+Enter"), "{inputs}");
 }
 
 #[test]
@@ -1577,17 +1660,10 @@ fn an_idle_daemon_stops_itself_so_no_forgotten_one_holds_its_browser() {
         .spawn()
         .unwrap();
     // When it has been idle longer than its limit
-    let start = std::time::Instant::now();
-    let status = loop {
-        if let Some(status) = daemon.try_wait().unwrap() {
-            break Some(status);
-        }
-        if start.elapsed() > std::time::Duration::from_secs(10) {
-            let _ = daemon.kill();
-            break None;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    };
+    let status = waits::wait_until("the idle daemon stopped", Duration::from_secs(10), || daemon.try_wait().ok().flatten()).ok();
+    if status.is_none() {
+        let _ = daemon.kill();
+    }
     // Then it has stopped by itself and said why
     let mut stderr = String::new();
     std::io::Read::read_to_string(daemon.stderr.as_mut().unwrap(), &mut stderr).unwrap();

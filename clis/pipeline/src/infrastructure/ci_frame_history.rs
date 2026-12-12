@@ -1,18 +1,9 @@
 use crate::infrastructure::{ci_comment::{cell, frame_line_chart, text}, ci_trend::Sealed};
-use serde_json::Value;
-use std::path::Path;
-use wf_bucket::{ci_db::{self, Connection}, frame_history};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use wf_bucket::frame_history::{self, FrameQuery};
 
-const TREND: &str = "
-WITH recent AS (
-  SELECT *, ROW_NUMBER() OVER (
-    PARTITION BY SOURCE, PLATFORM, PROFILE, JOURNEY, VERSION, METRIC ORDER BY RECORDED_AT DESC, RUN_KEY DESC
-  ) AS RECENCY
-  FROM APP_FRAME_METRICS WHERE JOURNEY = 'tamil-review'
-    AND METRIC IN ('android.frameP95Ms', 'android.jankyPct', 'android.loopGrowthBytes', 'ios.captureGapP95Ms', 'ios.loopGrowthBytes')
-)
-SELECT SOURCE, PLATFORM, PROFILE, VERSION, METRIC, RECORDED_AT, SAMPLE_COUNT, MEDIAN, CI_RUN
-FROM recent WHERE RECENCY <= 12 ORDER BY SOURCE ASC, RECORDED_AT DESC, RUN_KEY DESC, METRIC LIMIT 240";
+const METRICS: [&str; 5] = ["android.frameP95Ms", "android.jankyPct", "android.loopGrowthBytes", "ios.captureGapP95Ms", "ios.loopGrowthBytes"];
 
 fn title(metric: &str) -> (&str, &str, f64) {
     match metric {
@@ -26,7 +17,7 @@ fn title(metric: &str) -> (&str, &str, f64) {
 fn render(rows: &[Value], run: &str, job_url: &str) -> String {
     let mut out = String::from("\n### App performance · Tamil Review\n\n");
     if !rows.iter().any(|r| r["CI_RUN"] == run) {
-        out.push_str(&format!("No redroid measurements for this run. [Benchmark job]({job_url})\n\n"));
+        out.push_str(&format!("No Android measurements for this run. [Benchmark job]({job_url})\n\n"));
     }
     if rows.is_empty() {
         return out;
@@ -67,19 +58,22 @@ fn render(rows: &[Value], run: &str, job_url: &str) -> String {
     out
 }
 
+/// The trend rows of the databases a comment can see: the sealed ledger and this job's own file, which is not merged into it yet.
+fn trend_rows(sealed: Option<&Sealed>, ledgers: Option<&Path>) -> Result<Vec<Value>, String> {
+    let sealed_path = sealed.map(|history| history.path().to_path_buf());
+    let job_path = ledgers.map(|dir| dir.join("ci-db-android-performance/rows.sqlite"));
+    let paths: Vec<&Path> = sealed_path.iter().chain(job_path.iter()).map(PathBuf::as_path).collect();
+    let query = FrameQuery { journey: Some("tamil-review".into()), metrics: METRICS.map(String::from).to_vec(), per_series: 12, ..FrameQuery::default() };
+    let mut points = frame_history::trend(&paths, &query)?;
+    points.sort_by(|a, b| (&a.run.source, std::cmp::Reverse(a.run.recorded_at), std::cmp::Reverse(&a.run.id), &a.metric.name).cmp(&(&b.run.source, std::cmp::Reverse(b.run.recorded_at), std::cmp::Reverse(&b.run.id), &b.metric.name)));
+    points.truncate(240);
+    Ok(points.iter().map(|p| json!({
+        "SOURCE": p.run.source, "PLATFORM": p.run.platform, "PROFILE": p.run.profile, "VERSION": p.run.journey_version, "METRIC": p.metric.name,
+        "RECORDED_AT": frame_history::iso(p.run.recorded_at), "SAMPLE_COUNT": p.metric.samples.len(), "MEDIAN": p.metric.median,
+        "CI_RUN": if p.run.ci_run_id.is_empty() { Value::Null } else { json!(p.run.ci_run_id) },
+    })).collect())
+}
+
 pub(super) fn section(sealed: Option<&Sealed>, ledgers: Option<&Path>, run: &str, job_url: &str) -> String {
-    let rows = (|| {
-        let conn = Connection::open_in_memory().ok()?;
-        frame_history::ensure(&conn).ok()?;
-        if let Some(history) = sealed.and_then(|history| history.conn().ok()) {
-            if let Some(path) = history.path() {
-                let _ = frame_history::copy(&conn, Path::new(path), false);
-            }
-        }
-        if let Some(path) = ledgers.map(|dir| dir.join("ci-db-redroid-performance/rows.sqlite")).filter(|p| p.is_file()) {
-            let _ = frame_history::copy(&conn, &path, false);
-        }
-        ci_db::query(&conn, TREND).ok()
-    })().unwrap_or_default();
-    render(&rows, run, job_url)
+    render(&trend_rows(sealed, ledgers).unwrap_or_default(), run, job_url)
 }

@@ -1,13 +1,12 @@
 //! The "Last run" halves of the CI comment: the sections that show a run (the idle time, what to do, the runners, the caches, the slowest steps) are also built for the
 //! previous finished run of the same workflow, from that run's rows in the sealed CI database. The builders are the ones the current run uses; only their input differs:
 //! rows read by run id instead of the live jobs, the sampler's files and the logs.
-use crate::infrastructure::ci_actions::quoted;
 use crate::infrastructure::ci_comment::{cell, text};
 use crate::ci_insights::{CacheFacts, JobTime};
 use crate::infrastructure::ci_telemetry::Telemetry;
 use crate::infrastructure::ci_trend::{key_of, last_of, Past, Sealed};
 use serde_json::Value;
-use wf_bucket::ci_db::{JobResources, RunProfile, StepResources, StepRow};
+use wf_bucket::ci_db::{self, JobResources, RunProfile, StepResources, StepRow};
 
 /// A run's sections as the builders make them (each with its heading, empty when the database holds nothing for it), and the label that names the run.
 pub(crate) struct LastRun {
@@ -25,7 +24,7 @@ pub(crate) struct LastRun {
 /// rows (dev), so this is the previous run of the workflow on that branch.
 fn previous(sealed: &Sealed, workflow: &str, current: &str) -> Option<(String, String, i64)> {
     let key = key_of(workflow)?;
-    let rows = sealed.rows("SELECT p.RUN_ID AS run, p.WORKFLOW AS workflow, MIN(j.TS) AS ts, MIN(j.SHA) AS sha FROM CI_RUN_PROFILE p JOIN CI_JOBS j ON j.RUN_ID = p.RUN_ID GROUP BY p.RUN_ID");
+    let rows = ci_db::run_rows_at(sealed.path()).unwrap_or_default();
     let before = |run: &str| match (run.parse::<u64>(), current.parse::<u64>()) {
         (Ok(r), Ok(c)) => r < c,
         _ => run < current,
@@ -52,11 +51,7 @@ fn num(r: &Value, key: &str) -> f64 {
 }
 
 fn profile_of(sealed: &Sealed, run: &str) -> Option<RunProfile> {
-    let rows = sealed.rows(&format!(
-        "SELECT WORKFLOW AS workflow, WALL_S AS wall, RUNNER_S AS runner, PEAK_JOBS AS peak, AVG_JOBS AS avg, QUEUE_S_TOTAL AS queue, QUEUE_S_MAX AS queue_max, JOBS AS jobs, \
-         CRITICAL_PATH_JOB AS path, CRITICAL_PATH_S AS path_s, PARALLEL_EFFICIENCY AS efficiency FROM CI_RUN_PROFILE WHERE RUN_ID IN ({})",
-        quoted(&[run])
-    ));
+    let rows = ci_db::run_profile_rows_at(sealed.path(), run).unwrap_or_default();
     let r = rows.first()?;
     Some(RunProfile {
         run: run.to_string(),
@@ -75,14 +70,8 @@ fn profile_of(sealed: &Sealed, run: &str) -> Option<RunProfile> {
 }
 
 fn resources_of(sealed: &Sealed, run: &str) -> Vec<JobResources> {
-    sealed
-        .rows(&format!(
-            "SELECT JOB AS job, COALESCE(WORKFLOW, '') AS workflow, COALESCE(RUNNER, '') AS runner, CORES AS cores, SAMPLES AS samples, CPU_AVG AS cpu_avg, CPU_P95 AS cpu_p95, CPU_MAX AS cpu_max, \
-             IOWAIT_AVG AS iowait, MEM_AVG_MB AS mem_avg, MEM_PEAK_MB AS mem_peak, MEM_TOTAL_MB AS mem_total, SWAP_PEAK_MB AS swap, LOAD1_MAX AS load1, PSI_CPU_MAX AS psi_cpu, \
-             PSI_MEM_MAX AS psi_mem, PSI_IO_MAX AS psi_io, READ_MB AS read_mb, WRITE_MB AS write_mb, DURATION_S AS duration, IDLE_S AS idle, SATURATED_S AS saturated \
-             FROM CI_JOB_RESOURCES WHERE RUN_ID IN ({}) ORDER BY JOB",
-            quoted(&[run])
-        ))
+    ci_db::job_resource_rows_at(sealed.path(), run)
+        .unwrap_or_default()
         .iter()
         .map(|r| JobResources {
             run: run.to_string(),
@@ -113,8 +102,8 @@ fn resources_of(sealed: &Sealed, run: &str) -> Vec<JobResources> {
 }
 
 fn step_rows_of(sealed: &Sealed, run: &str) -> Vec<StepRow> {
-    sealed
-        .rows(&format!("SELECT JOB AS job, STEP_NO AS no, STEP AS step, STARTED AS started, COMPLETED AS completed, DURATION_S AS secs, CONCLUSION AS conclusion FROM CI_STEPS WHERE RUN_ID IN ({}) ORDER BY JOB, STEP_NO", quoted(&[run])))
+    ci_db::step_timing_rows_at(sealed.path(), run)
+        .unwrap_or_default()
         .iter()
         .map(|r| StepRow {
             run: run.to_string(),
@@ -123,15 +112,15 @@ fn step_rows_of(sealed: &Sealed, run: &str) -> Vec<StepRow> {
             step: text(r, "step"),
             started: r["started"].as_i64(),
             completed: r["completed"].as_i64(),
-            duration_s: r["secs"].as_i64(),
+            duration_s: r["secs"].as_f64().map(|s| s as i64),
             conclusion: r["conclusion"].as_str().map(str::to_string),
         })
         .collect()
 }
 
 fn step_resources_of(sealed: &Sealed, run: &str) -> Vec<StepResources> {
-    sealed
-        .rows(&format!("SELECT JOB AS job, STEP_NO AS no, STEP AS step, DURATION_S AS secs, IDLE_S AS idle, SATURATED_S AS saturated, IOWAIT_AVG AS iowait FROM CI_STEP_RESOURCES WHERE RUN_ID IN ({}) ORDER BY JOB, STEP_NO", quoted(&[run])))
+    ci_db::step_resource_rows_at(sealed.path(), run)
+        .unwrap_or_default()
         .iter()
         .map(|r| StepResources { run: run.to_string(), job: text(r, "job"), step_no: r["no"].as_i64().unwrap_or(0), step: text(r, "step"), duration_s: num(r, "secs"), idle_s: num(r, "idle"), saturated_s: num(r, "saturated"), iowait_avg: num(r, "iowait") })
         .collect()
@@ -139,14 +128,16 @@ fn step_resources_of(sealed: &Sealed, run: &str) -> Vec<StepResources> {
 
 /// (job, tasks that ran, tasks a cache replayed) from the run's Nx tasks.
 fn replay_of(sealed: &Sealed, run: &str) -> Vec<(String, usize, usize)> {
-    sealed
-        .rows(&format!("SELECT JOB AS job, SUM(CASE WHEN OUTCOME = 'hit' THEN 1 ELSE 0 END) AS hit, COUNT(*) AS n FROM NX_TASKS WHERE RUN_ID IN ({}) GROUP BY JOB ORDER BY JOB", quoted(&[run])))
-        .iter()
-        .map(|r| {
-            let (hit, n) = (r["hit"].as_i64().unwrap_or(0).max(0) as usize, r["n"].as_i64().unwrap_or(0).max(0) as usize);
-            (text(r, "job"), n.saturating_sub(hit), hit)
-        })
-        .collect()
+    let mut by_job: std::collections::BTreeMap<String, (usize, usize)> = std::collections::BTreeMap::new();
+    for t in wf_bucket::ci_db::tasks_in(sealed.path(), Some(run), None).unwrap_or_default() {
+        let entry = by_job.entry(t.job).or_default();
+        if t.outcome == "hit" {
+            entry.1 += 1;
+        } else {
+            entry.0 += 1;
+        }
+    }
+    by_job.into_iter().map(|(job, (ran, hit))| (job, ran, hit)).collect()
 }
 
 /// The slow steps of each job of the run (as `job_time` keeps them: no setup, post or complete steps, five seconds or more, longest first).
@@ -195,12 +186,10 @@ pub(crate) fn read(sealed: &Sealed, workflow: &str, current: &str, base: &str) -
     let cache_rows: Vec<CacheFacts> = t.replay.iter().map(|(job, ran, hit)| CacheFacts { name: job.clone(), nx: Some((*hit as u64, (ran + hit) as u64)), ..CacheFacts::default() }).collect();
     let cache = crate::ci_insights::cache_section(&cache_rows, &[]);
 
-    let conn = sealed.conn();
-    let events = conn.as_ref().ok().and_then(|c| wf_bucket::ci_db::cache_events_in(c, Some(&run)).ok()).unwrap_or_default();
+    let events = wf_bucket::ci_db::cache_events_of(sealed.path(), Some(&run)).unwrap_or_default();
     let replay: Vec<(String, u64, u64)> = t.replay.iter().map(|(job, ran, hit)| (job.clone(), *ran as u64, *hit as u64)).collect();
     let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess_events(&events, &replay));
-    let found = conn
-        .and_then(|c| wf_bucket::miss_reason::classify_db(&c, Some(&run), false))
+    let found = wf_bucket::miss_reason::classify_db(sealed.path(), Some(&run), false)
         .map(|misses| crate::infrastructure::ci_cache_misses::Findings { misses, rates: Vec::new(), events: events.clone() });
     let problems = crate::infrastructure::ci_cache_misses::problems_in_events(&events);
     let mut problems_text = crate::infrastructure::ci_cache_misses::problems_section(&problems, Some(&found), false);

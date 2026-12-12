@@ -192,6 +192,7 @@ static KEYS: Names = Names::new(include_str!("proxy_keys.txt"));
 static HEADERS: Names = Names::new(include_str!("proxy_headers.txt"));
 /// The RPC method names the pinned T3 fixtures use.
 static METHODS: Names = Names::new(include_str!("proxy_methods.txt"));
+static CONDUCTOR_COMMANDS: Names = Names::new(include_str!("proxy_conductor_commands.txt"));
 
 /// Whether the key of a body is one the pinned T3 fixtures use.
 pub fn known_key(name: &str) -> bool {
@@ -387,6 +388,26 @@ fn envelope(value: &Value) -> Envelope {
     let Some(fields) = value.as_object() else {
         return Envelope { name: "text".into(), method: None, request: None, payload: shape(value) };
     };
+    if let Some(id) = fields.get("id").and_then(Value::as_i64) {
+        let native = match fields.get("type").and_then(Value::as_str) {
+            Some("invoke") => fields.get("cmd").and_then(Value::as_str).map(|name| Envelope {
+                name: "conductor.invoke".into(),
+                method: Some(if CONDUCTOR_COMMANDS.has(name) { name } else { METHOD }.into()),
+                request: Some(id.to_string()),
+                payload: shape(fields.get("args").unwrap_or(&Value::Null)),
+            }),
+            Some("response") => fields.get("ok").and_then(Value::as_bool).map(|ok| Envelope {
+                name: if ok { "conductor.response.ok" } else { "conductor.response.error" }.into(),
+                method: None,
+                request: Some(id.to_string()),
+                payload: shape(fields.get("result").unwrap_or(&Value::Null)),
+            }),
+            _ => None,
+        };
+        if let Some(envelope) = native {
+            return envelope;
+        }
+    }
     let name = match fields.get("_tag").and_then(Value::as_str) {
         Some(tag) if known_tag(tag) => tag.to_string(),
         Some(_) => TAG.to_string(),

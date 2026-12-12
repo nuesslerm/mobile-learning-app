@@ -1,0 +1,17 @@
+id: ords-calls-are-traced
+language: rust
+severity: error
+message: The one function that sends a data-layer call to ORDS (`run`, `send`) runs its work through `service_kit::trace::traced_db`, so each operation is a `db.<store>.<op>` span.
+files:
+  - "**/remote-chat-agent/service/src/infrastructure/ords.rs"
+  - "**/reporting-service/service/src/infrastructure/ords_store.rs"
+rule:
+  kind: function_item
+  has:
+    field: name
+    regex: ^(run|send)$
+  not:
+    has:
+      kind: identifier
+      regex: ^traced_db$
+      stopBy: end

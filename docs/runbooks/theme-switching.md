@@ -217,7 +217,7 @@ wf android open-link exp://u.expo.dev/<projectId>/group/<group>
 wf android open-link exp://u.expo.dev/<projectId>/group/<group>/--/settings
 ```
 
-`<projectId>` is the `projectId` in `frontend/mla-tamagui/app.config.js`; `<group>` is in the `### EAS Update` summary of the CI run for the pushed commit (a branch: `wf ship eas --initial-route <route>`, which also starts cold on that route).
+`<projectId>` is the `projectId` in `frontend/mla-tamagui/app.config.ts`; `<group>` is in the `### EAS Update` summary of the CI run for the pushed commit (a branch: `wf ship eas --initial-route <route>`, which also starts cold on that route).
 
 A cold start opens the bare update link: its manifest answers 404 under a `/--/<route>` path while Expo Go is not running yet (`e2e/warm-app.lua`, CI run 39593152492), so a route link is for an app that already runs.
 

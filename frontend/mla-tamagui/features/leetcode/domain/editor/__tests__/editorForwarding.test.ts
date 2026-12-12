@@ -1,5 +1,6 @@
-import { createDeferredEngine, createEditorClient } from '@lib/code-editor-api';
+import { createDeferredEngine, createEditorClient, type EditorClient } from '@lib/code-editor-api';
 import { createFakeEditor } from '@lib/code-editor-api/testing';
+import { waitUntil } from '@lib/waits';
 import { describe, expect, it } from 'vitest';
 
 import type { ToEditorMessage } from '../../ports';
@@ -24,7 +25,8 @@ function setup() {
   const legacy: ToEditorMessage[] = [];
   return { fake, client, legacy, post: createForwardingPost(client, (msg) => legacy.push(msg)) };
 }
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+// a later call through the same client answers after every call posted before it: the forwarded calls have landed
+const settled = (client: EditorClient) => client.hello().then(() => undefined, () => undefined);
 
 describe('the editor port forwarding', () => {
   it('given every message type, when each is listed, then it is forwarded or still legacy and never both', () => {
@@ -36,11 +38,11 @@ describe('the editor port forwarding', () => {
 
   it.each(LEGACY_TYPES)('given a %s message, when it is posted, then it takes the old script path and the engine is untouched', async (type) => {
     // Given an editor and a forwarding port
-    const { fake, legacy, post } = setup();
+    const { fake, client, legacy, post } = setup();
 
     // When a legacy message is posted
     post(SAMPLES[type]);
-    await settled();
+    await settled(client);
 
     // Then it went to the old path and the editor did not change
     expect(legacy).toEqual([SAMPLES[type]]);
@@ -54,10 +56,10 @@ describe('the editor port forwarding', () => {
 
     // When undo and then redo are posted
     post(SAMPLES.undo);
-    await settled();
+    await settled(client);
     expect(fake.text()).toBe('abc');
     post(SAMPLES.redo);
-    await settled();
+    await settled(client);
 
     // Then the text came back and the old path saw nothing
     expect(fake.text()).toBe('Zabc');
@@ -66,12 +68,12 @@ describe('the editor port forwarding', () => {
 
   it('given a focus message, when it is posted, then the editor reports focused and the old path saw nothing', async () => {
     // Given a blurred editor and a forwarding port
-    const { fake, legacy, post } = setup();
+    const { fake, client, legacy, post } = setup();
     expect(fake.peek().focused).toBe(false);
 
     // When focus is posted
     post(SAMPLES.focus);
-    await settled();
+    await settled(client);
 
     // Then the typed call focused it and nothing went to the old path
     expect(fake.peek().focused).toBe(true);
@@ -84,7 +86,7 @@ describe('the editor port forwarding', () => {
     expect(fake.peek().focused).toBe(true);
 
     post(SAMPLES.blur);
-    await settled();
+    await settled(client);
 
     expect(fake.peek().focused).toBe(false);
     expect(legacy).toEqual([]);
@@ -100,7 +102,7 @@ describe('the editor port forwarding', () => {
 
     // When blur is posted
     post(SAMPLES.blur);
-    await settled();
+    await settled(client);
 
     // Then the script has it and the editor is still focused, because only the script's own handler lets go
     expect(legacy).toEqual([SAMPLES.blur]);
@@ -111,7 +113,8 @@ describe('the editor port forwarding', () => {
     const { fake, legacy, post } = setup();
 
     post({ type: 'setSelection', start: 1, end: 2 });
-    await settled();
+    // the select and then the focus: the focus is the last of the two to land
+    await waitUntil('the editor is focused', { deadlineMs: 5000 }, () => (fake.peek().focused ? true : undefined));
 
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 1, head: 2 });
     expect(fake.peek().focused).toBe(true);
@@ -119,10 +122,10 @@ describe('the editor port forwarding', () => {
   });
 
   it('given a setSelection past the end of the text, when it is posted, then nothing moves and the old script is not asked to throw', async () => {
-    const { fake, legacy, post } = setup();
+    const { fake, client, legacy, post } = setup();
 
     post({ type: 'setSelection', start: 0, end: 99 });
-    await settled();
+    await settled(client);
 
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 0, head: 0 });
     expect(legacy).toEqual([]);
@@ -133,7 +136,7 @@ describe('the editor port forwarding', () => {
     await client.select(1);
 
     post({ type: 'insertAt', text: 'XY' });
-    await settled();
+    await settled(client);
 
     expect(fake.text()).toBe('aXYbc');
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 3, head: 3 });
@@ -147,7 +150,7 @@ describe('the editor port forwarding', () => {
     await client.select(3);
 
     post({ type: 'insertAt', text: '()', offset: -1 });
-    await settled();
+    await settled(client);
 
     expect(fake.text()).toBe('abc()');
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 4, head: 4 });
@@ -158,7 +161,7 @@ describe('the editor port forwarding', () => {
     await client.select(0, 2);
 
     post({ type: 'insertAt', text: 'Z' });
-    await settled();
+    await settled(client);
 
     expect(fake.text()).toBe('Zc');
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 1, head: 1 });
@@ -169,7 +172,7 @@ describe('the editor port forwarding', () => {
     await client.select(3);
 
     post({ type: 'insertAt', text: 'a\r\nb', offset: -1 });
-    await settled();
+    await settled(client);
 
     expect(fake.text()).toBe('abca\nb');
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 5, head: 5 });
@@ -180,12 +183,12 @@ describe('the editor port forwarding', () => {
     await client.select(1);
 
     post({ type: 'insertAt', text: 'xy', offset: 5 });
-    await settled();
+    await settled(client);
     expect(fake.text()).toBe('axybc');
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 3, head: 3 });
 
     post({ type: 'insertAt', text: 'Q', offset: -9 });
-    await settled();
+    await settled(client);
     expect(fake.text()).toBe('axyQbc');
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 3, head: 3 });
     expect(legacy).toEqual([]);
@@ -193,10 +196,11 @@ describe('the editor port forwarding', () => {
 
   it('given no editor behind the engine yet or a lost channel, when insertAt is posted, then nothing is sent to the old script and nothing is repeated', async () => {
     const legacy: ToEditorMessage[] = [];
-    createForwardingPost(createEditorClient(createDeferredEngine(() => undefined)), (msg) => legacy.push(msg))({ type: 'insertAt', text: 'x' });
-    const closed = { request: () => Promise.reject(Object.assign(new Error('gone'), { code: 'closed' })), listen: () => () => undefined };
-    createForwardingPost(createEditorClient(closed), (msg) => legacy.push(msg))({ type: 'insertAt', text: 'x' });
-    await settled();
+    const unbound = createEditorClient(createDeferredEngine(() => undefined));
+    createForwardingPost(unbound, (msg) => legacy.push(msg))({ type: 'insertAt', text: 'x' });
+    const closed = createEditorClient({ request: () => Promise.reject(Object.assign(new Error('gone'), { code: 'closed' })), listen: () => () => undefined });
+    createForwardingPost(closed, (msg) => legacy.push(msg))({ type: 'insertAt', text: 'x' });
+    await Promise.all([settled(unbound), settled(closed)]);
     expect(legacy).toEqual([]);
   });
 
@@ -205,7 +209,7 @@ describe('the editor port forwarding', () => {
     await client.select(3);
 
     post({ type: 'typeText', text: ':' });
-    await settled();
+    await settled(client);
 
     expect(fake.text()).toBe('abc:');
     expect(fake.peek().selection.ranges[0]).toEqual({ anchor: 4, head: 4 });
@@ -215,12 +219,12 @@ describe('the editor port forwarding', () => {
   });
 
   it('given a text of more than a keystroke, a host that cannot type, or no editor yet, when typeText is posted, then nothing changes and nothing goes to the old script', async () => {
-    const { fake, legacy, post } = setup();
+    const { fake, client, legacy, post } = setup();
     post({ type: 'typeText', text: 'x'.repeat(65) });
     const noType = createFakeEditor({ text: 'abc', typing: false });
     createForwardingPost(createEditorClient(noType.engine), (msg) => legacy.push(msg))({ type: 'typeText', text: '(' });
     createForwardingPost(createEditorClient(createDeferredEngine(() => undefined)), (msg) => legacy.push(msg))({ type: 'typeText', text: '(' });
-    await settled();
+    await settled(client);
 
     expect(fake.text()).toBe('abc');
     expect(noType.text()).toBe('abc');
@@ -229,11 +233,12 @@ describe('the editor port forwarding', () => {
 
   it('given no editor behind the engine yet, when focus or setSelection is posted, then they are logged and nothing goes to the old script', async () => {
     const legacy: ToEditorMessage[] = [];
-    const post = createForwardingPost(createEditorClient(createDeferredEngine(() => undefined)), (msg) => legacy.push(msg));
+    const unbound = createEditorClient(createDeferredEngine(() => undefined));
+    const post = createForwardingPost(unbound, (msg) => legacy.push(msg));
 
     post({ type: 'focus' });
     post({ type: 'setSelection', start: 1, end: 1 });
-    await settled();
+    await settled(unbound);
 
     expect(legacy).toEqual([]);
   });
@@ -241,7 +246,7 @@ describe('the editor port forwarding', () => {
   it('given the ten keys EditorInput sends, when updateConfig is posted, then it is applied through the typed API', async () => {
     const { client, legacy, post } = setup();
     post({ type: 'updateConfig', config: { wordWrap: true, showWhitespace: true, isDark: true, fontSize: 16, lineHeight: 24, tabSize: 2, cursorColor: '#1', selectionColor: '#2', backgroundColor: '#3', gutterColor: '#4', borderColor: '#5' } });
-    await settled();
+    await settled(client);
     const config = await client.setConfig({});
     expect(config).toMatchObject({ ok: true, value: { wrap: true, whitespace: true, fontSize: 16, tabSize: 2, palette: { dark: true, gutter: '#4' } } });
     expect(legacy).toEqual([]);
@@ -250,7 +255,7 @@ describe('the editor port forwarding', () => {
   it('given an updateConfig with a language, when it is posted, then it is applied through the typed API as configure({language}) and nothing goes to the old script', async () => {
     const { client, legacy, post } = setup();
     post({ type: 'updateConfig', config: { language: 'javascript' } });
-    await settled();
+    await settled(client);
     expect(await client.setConfig({})).toMatchObject({ ok: true, value: { language: 'javascript' } });
     expect(legacy).toEqual([]);
   });
@@ -259,7 +264,7 @@ describe('the editor port forwarding', () => {
     const { client, fake, legacy, post } = setup();
     const before = await client.setConfig({});
     post({ type: 'updateConfig', config: { initialText: 'x', wordWrap: true } });
-    await settled();
+    await settled(client);
     expect(legacy).toEqual([]);
     expect(await client.setConfig({})).toEqual(before);
     expect(fake.peek().revision).toBe(0);

@@ -21,6 +21,24 @@ runs:
         mkdir -p "$(dirname "$STATS_FILE")"
         # the runner kills what still carries the step's tracking id when the step ends, which setsid does not clear
         env -u RUNNER_TRACKING_ID setsid nohup bash "${{ github.action_path }}/../hosted-setup/sampler.sh" "$STATS_FILE" > /dev/null 2>&1 &
+    # the repo's installation token has about 1000 calls an hour across all runs: each job notes what it spent (`rate_limit` itself is free)
+    - name: Note the API budget at the start
+      if: ${{ inputs.mode == 'start' }}
+      shell: bash
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh api rate_limit -q .resources.core > "${{ runner.temp }}/runner-stats/api-start.json" 2>/dev/null || true
+        # every wf GitHub call of the job appends its command and path here
+        log="${{ runner.temp }}/runner-stats/api-calls.tsv"
+        echo "WF_GITHUB_API_LOG=$log" >> "$GITHUB_ENV"
+        # and so does every gh call of the later steps (scripts, the core-tests guard, wf's gh subprocesses), through a gh on PATH that notes its first two words
+        real=$(type -P gh) || exit 0
+        shim="${{ runner.temp }}/api-shim"; mkdir -p "$shim"
+        printf '#!/usr/bin/env bash\n[ "$2" = rate_limit ] || printf "gh %%s %%s\\t-\\t-\\n" "$1" "$2" >> "%s"\nexec "%s" "$@"\n' "$log" "$real" > "$shim/gh"
+        chmod +x "$shim/gh"
+        echo "$shim" >> "$GITHUB_PATH"
     # a job that went red says so at once (`wf ci failed --notify`): the failed step as a Better Stack log line (ci.job.failed), a refreshed run comment and the
     # failure hook, while the rest of the run still goes; best effort, never a second failure (the Actions API shows a step's result at once, a job's log only when it ends)
     - name: Report the failure now
@@ -42,6 +60,24 @@ runs:
         job=$(jq -r '.job // "${{ inputs.job }}"' <<<"$out" 2>/dev/null)
         # an error annotation too: whether the API shows it while the job runs is told by the `annotations` count the next red job reports
         echo "::error title=ci.job.failed::$job: $step"
+    - name: Report the API calls this job spent
+      if: ${{ always() && inputs.mode == 'upload' }}
+      shell: bash
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        start="${{ runner.temp }}/runner-stats/api-start.json"
+        [ -s "$start" ] || exit 0
+        end=$(gh api rate_limit -q .resources.core 2>/dev/null) || exit 0
+        line=$(jq -rn --argjson a "$(cat "$start")" --argjson b "$end" --arg job "${{ inputs.job }}" \
+          '"\($job) used=\(if $a.reset == $b.reset then $b.used - $a.used else "window-reset" end) remaining_before=\($a.remaining) remaining_after=\($b.remaining) limit=\($b.limit)"')
+        calls="${{ runner.temp }}/runner-stats/api-calls.tsv"
+        if [ -s "$calls" ]; then
+          line="$line logged=$(wc -l < "$calls") by_command=$(cut -f1 "$calls" | sed -E 's/[0-9]{3,}/{n}/g; s/[?].*//' | sort | uniq -c | sort -rn | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s%s:%d", (NR>1?",":""), $0, n}')"
+        fi
+        echo "::notice title=ci.api.budget::$line"
+        echo "API budget: $line" >> "$GITHUB_STEP_SUMMARY"
     - name: Upload the runner samples
       if: ${{ inputs.mode == 'upload' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

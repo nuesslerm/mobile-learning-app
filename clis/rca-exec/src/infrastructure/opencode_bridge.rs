@@ -10,7 +10,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Where a line for the service goes: the session's output.
 pub type Sink = Arc<dyn Fn(String) + Send + Sync>;
@@ -154,14 +154,16 @@ impl Bridge {
 
     /// Waits for the server to answer, opens its event stream, says it is ready, and passes every frame on until the stream ends.
     fn follow_events(&self) {
-        let until = Instant::now() + START_WAIT;
-        let opened = loop {
-            match self.open_stream() {
-                Ok(open) => break Ok(open),
-                Err(why) if Instant::now() >= until || self.closed.load(Ordering::SeqCst) => break Err(why),
-                Err(_) => std::thread::sleep(Duration::from_millis(100)),
+        let mut why = String::new();
+        let opened = waits::wait_until("the opencode server opens its event stream", START_WAIT, || match self.open_stream() {
+            Ok(open) => Some(Ok(open)),
+            Err(e) if self.closed.load(Ordering::SeqCst) => Some(Err(e)),
+            Err(e) => {
+                why = e.to_string();
+                None
             }
-        };
+        })
+        .unwrap_or_else(|_| Err(why.clone()));
         let mut reader = match opened {
             Ok(reader) => reader,
             Err(why) => return self.say(json!({"closed": format!("the event stream did not open: {why}")})),

@@ -274,7 +274,7 @@ its feature packages (the testID rules were dropped with the move to oxlint,
 `frontend/.oxlintrc.json`), so nothing regenerates a testID inventory. Give the
 overlay's primitive and its interactive elements a `testID` the same as any
 other screen (`ProblemDescriptionSheet` sets `testID="ProblemDescriptionSheet"`):
-the e2e scripts (`frontend/mla-tamagui/e2e/verify-overlay-deeplink.mjs`,
+the e2e scripts (`frontend/mla-tamagui/e2e/verify-overlay-deeplink.mts`,
 `verify-sheet.mjs`) select overlays by those IDs, so renaming one means
 updating them too.
 
@@ -296,8 +296,8 @@ updating them too.
   backdrop tap, or the primitive's own Cancel/Confirm). Rename has no in-app
   trigger yet (§4); reach it by URL.
 - **Web**: `wf browser` against a local `expo export --platform web` (as
-  `frontend/mla-tamagui/e2e/verify-overlay-deeplink.mjs` does through
-  `frontend/mla-tamagui/e2e/lib/servedApp.mjs`, which serves `dist/` under the
+  `frontend/mla-tamagui/e2e/verify-overlay-deeplink.mts` does through
+  `frontend/mla-tamagui/e2e/lib/servedApp.mts`, which serves `dist/` under the
   `/mla-tamagui` base path), never GitHub Pages —
   `transparentModal` is expected to keep the previous route's content visible
   underneath on web too, since React Navigation keeps every stack entry

@@ -11,13 +11,15 @@ import type { PageHost, PageSession } from '../data/runner/pageHost';
 export const HANG: unique symbol = Symbol('hang');
 
 export type FakePageScript = {
-  readyAfterMs?: number;
+  /** the page says it is ready once this settles; at once when absent */
+  ready?: Promise<void>;
   assetsFail?: string;
   pullFails?: boolean;
   /** the runtime files the session lists; none makes a page that needs no pull */
   files?: Record<string, string>;
   bootFails?: string;
-  bootMs?: number;
+  /** the interpreter finishes booting once this settles; at once when absent */
+  boot?: Promise<void>;
   /** answers a run; the default passes every case. `load` counts the pages loaded so far, so a script can hang only the first. */
   judge?: (call: JudgeParams, load: number) => RawRun | Promise<RawRun> | typeof HANG;
 };
@@ -33,7 +35,6 @@ export type FakePageHost = PageHost & {
 };
 
 const FILES: Record<string, string> = { asm: 'fake://asm', lock: 'fake://lock', wasm: 'fake://wasm', stdlib: 'fake://stdlib' };
-const later = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const row = (pass: boolean, call: JudgeParams, index: number, over: Partial<TestResult> = {}): TestResult => ({
   pass,
@@ -101,7 +102,7 @@ export function createFakePageHost(initial: FakePageScript = {}): FakePageHost {
         }),
         chunk: record('chunk', () => null),
         boot: record('boot', async () => {
-          if (scripted.bootMs) await later(scripted.bootMs);
+          if (scripted.boot) await scripted.boot;
           if (scripted.bootFails) throw new Error(scripted.bootFails);
           return { importMs: 1, loadMs: 1, version: 'fake' };
         }),
@@ -119,7 +120,7 @@ export function createFakePageHost(initial: FakePageScript = {}): FakePageHost {
       return {
         transport: pair.host,
         files: scripted.files ?? FILES,
-        show: () => void later(scripted.readyAfterMs ?? 0).then(() => server.emit('ready')),
+        show: () => void (scripted.ready ?? Promise.resolve()).then(() => server.emit('ready')),
         async *chunks() {
           yield { index: 0, total: 2, data: '' };
           yield { index: 1, total: 2, data: '' };

@@ -105,21 +105,29 @@ class Appium:
             try:
                 return self.dispatch(command)
             except AppiumError as error:
-                if error.code != "invalid session id":
+                # A simulator reboot kills WebDriverAgent while Appium keeps the session: its commands cannot be proxied.
+                gone = error.code == "invalid session id" or "Could not proxy command to the remote server" in str(error)
+                if not gone:
                     raise
                 self.record.unlink(missing_ok=True)
                 self.connect(None)
                 return self.dispatch(command)
 
     def tree(self):
-        root = ET.fromstring(self.driver("GET", "/source"))
-        return [
-            {"AXUniqueId": row.get("name") or "", "AXLabel": row.get("label") or "",
-             "AXValue": row.get("value") or "", "type": row.tag,
-             "visible": row.get("visible") == "true", "enabled": row.get("enabled") == "true",
-             "frame": {key: float(row.get(key, "0")) for key in ("x", "y", "width", "height")}}
-            for row in root.iter() if row.tag.startswith("XCUIElementType")
-        ]
+        # The first snapshot after the app relaunches waits for XCTest to attach to the new process: 24-60 s in Expo Go.
+        root = ET.fromstring(self.driver("GET", "/source", timeout=150))
+        rows = []
+        for row in root.iter():
+            if not row.tag.startswith("XCUIElementType"):
+                continue
+            frame = {key: float(row.get(key, "0")) for key in ("x", "y", "width", "height")}
+            # XCUITest's visible flag is false for every labelled React Native view in Expo Go on Xcode 27, so a view with
+            # a size counts as shown, as idb's rows do; the caller clips it to the screen.
+            rows.append({"AXUniqueId": row.get("name") or "", "AXLabel": row.get("label") or "",
+                         "AXValue": row.get("value") or "", "type": row.tag,
+                         "visible": frame["width"] > 0 and frame["height"] > 0,
+                         "enabled": row.get("enabled") == "true", "frame": frame})
+        return rows
 
     def gesture(self, points, durations, hold=0):
         def move(point, ms):
@@ -159,7 +167,7 @@ class Appium:
             name, label = map(json.dumps, args)
             matches = self.driver("POST", "/elements", {
                 "using": "-ios predicate string",
-                "value": f"type == 'XCUIElementTypeButton' AND name == {name} AND label == {label} AND visible == 1",
+                "value": f"type == 'XCUIElementTypeButton' AND name == {name} AND label == {label} AND visible == 1 AND enabled == 1",
             })
             if len(matches) == 1:
                 element = matches[0]["element-6066-11e4-a52e-4f735466cecf"]

@@ -4,6 +4,7 @@ export interface PairingScreenProps {
   permission: 'loading' | 'prompt' | 'denied' | 'granted';
   status: 'scanning' | 'connecting' | 'error';
   error?: string;
+  retryWithPaste?: boolean;
   topInset: number;
   bottomInset: number;
   keyboardInset: number;

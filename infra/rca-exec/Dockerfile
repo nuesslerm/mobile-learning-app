@@ -16,30 +16,17 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
+COPY clis/serve-lifecycle ./clis/serve-lifecycle
 COPY clis/rca-exec ./clis/rca-exec
 COPY clis/cdp ./clis/cdp
 COPY clis/http ./clis/http
-# The wire contracts are copied one crate at a time: `wf` hashes the image from the crates its Dockerfile names, and a whole-directory COPY
-# would be dropped from the hash because that directory holds a workspace manifest. Their tests are not in the context (.dockerignore).
-COPY libraries/agent-api/agent-api-proto ./libraries/agent-api/agent-api-proto
-COPY libraries/agent-api/exec-browser ./libraries/agent-api/exec-browser
-COPY libraries/agent-api/exec-fs ./libraries/agent-api/exec-fs
-COPY libraries/agent-api/exec-git ./libraries/agent-api/exec-git
-COPY libraries/agent-api/exec-hosted ./libraries/agent-api/exec-hosted
-COPY libraries/agent-api/exec-preview ./libraries/agent-api/exec-preview
-COPY libraries/agent-api/exec-proc ./libraries/agent-api/exec-proc
-COPY libraries/agent-api/exec-proto ./libraries/agent-api/exec-proto
-COPY libraries/agent-api/exec-pty ./libraries/agent-api/exec-pty
-# The test kit is a dev-dependency cargo resolves but the build never compiles: its manifest and an empty library are all it needs here.
-COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
-RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
+# The wire contracts (agent-api, exec) and the test kit are registry dependencies, not copied.
 WORKDIR /src/clis
-RUN sed -i 's|^members = .*|members = ["wf-kit", "rca-exec", "cdp", "http"]|' Cargo.toml
+RUN sed -i 's|^members = .*|members = ["wf-kit", "serve-lifecycle", "rca-exec", "cdp", "http"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-rca-exec,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin rca-exec
-# The contract crates as the dependency layer sees them: each manifest and an empty library. Cargo needs their paths to exist, but the recipe
-# does not hold them, so an edit to their sources must not reach the layer below.
+# The test kit as the dependency layer sees it: its manifest and an empty library; an edit to its sources must not reach the layer below.
 RUN set -eu; for crate in /src/libraries/agent-api/*/; do \
       name="$(basename "$crate")"; mkdir -p "/skel/$name/src"; cp "$crate/Cargo.toml" "/skel/$name/Cargo.toml"; : > "/skel/$name/src/lib.rs"; \
     done

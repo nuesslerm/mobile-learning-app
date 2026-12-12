@@ -2,7 +2,7 @@
 title: "A documentation placeholder in `.env.defaults` crash-looped three backends — logging must never be able to kill its host process"
 date: 2026-08-05
 category: runtime-errors
-module: frontend/libraries/logging
+module: libraries/logging/ts
 problem_type: runtime_error
 component: backend
 severity: high

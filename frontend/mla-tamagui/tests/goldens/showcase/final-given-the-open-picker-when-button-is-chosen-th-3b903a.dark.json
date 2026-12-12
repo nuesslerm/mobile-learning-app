@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -28,14 +30,22 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
       "ShowcaseNavigation",
       "ShowcaseNavigationBack",
       "ShowcaseNavigationTitle",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
       "ShowcaseItemButton",
       "ShowcaseItemTitle",
       "ShowcaseButton",
-      "ShowcaseButton-TamaguiLabel",
-      "ShowcaseButton-Tamagui",
+      "ShowcaseButton-SkinLabel",
+      "ShowcaseButton-Skin",
       "ButtonDefault",
       "ButtonSecondary",
       "ButtonOutline",
@@ -46,10 +56,10 @@
       "ExpoButtonOutlined",
       "ExpoButtonText"
     ],
-    "text": "Learning workspace\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nDesign system\nBrowse components\nBasics\nButton\nTamagui\nDefault\nSecondary\nOutline\nGhost\nExpo UI\nFilled\nOutlined\nText"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nBasics\nButton\nApp\nDefault\nSecondary\nOutline\nGhost\nExpo UI\nFilled\nOutlined\nText"
   },
   "timings": {
-    "render_ms": 198
+    "render_ms": 201
   },
   "name": "showcase/final-given-the-open-picker-when-button-is-chosen-th-3b903a.dark",
   "image": {

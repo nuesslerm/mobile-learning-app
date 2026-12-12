@@ -12,7 +12,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 const STDERR_KEPT: usize = 20;
-const GRACE_POLLS: u32 = 100;
+const GRACE: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Debug)]
 pub struct StdioSpec {
@@ -82,11 +82,8 @@ impl StdioDriver {
     fn stop(&mut self) {
         if let Some(Live { mut child, stdin, .. }) = self.live.take() {
             drop(stdin);
-            for _ in 0..GRACE_POLLS {
-                if matches!(child.try_wait(), Ok(Some(_))) {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(100));
+            if waits::wait_until("the driver ends after its input closed", GRACE, || child.try_wait().ok().flatten()).is_ok() {
+                return;
             }
             let _ = child.kill();
             let _ = child.wait();
@@ -99,12 +96,7 @@ impl StdioDriver {
         let _ = live.child.kill();
         let _ = live.child.wait();
         // a grandchild can hold the pipe open, so the wait is bounded
-        for _ in 0..40 {
-            if live.stderr_reader.is_finished() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        let _ = waits::wait_until("the driver's stderr closes", Duration::from_millis(200), || live.stderr_reader.is_finished().then_some(()));
         let q = live.stderr.lock().unwrap_or_else(|e| e.into_inner());
         if q.is_empty() {
             String::new()

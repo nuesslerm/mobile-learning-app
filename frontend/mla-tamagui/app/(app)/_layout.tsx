@@ -5,6 +5,7 @@ import type { ViewStyle } from 'react-native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppDrawerContent, useResolvedScheme } from '@feature/shell';
+import { drawerCanGoBack } from '@feature/shell/drawerHistory';
 
 /**
  * The app's only navigation shell.
@@ -32,16 +33,17 @@ export default function AppLayout() {
   const drawer = (
       <Drawer
         drawerContent={(props) => <AppDrawerContent {...props} />}
-        screenOptions={{
+        screenOptions={({ navigation }) => ({
           headerShown: false,
           drawerType: 'back',
           drawerStyle: { width: drawerWidth },
           sceneStyle: { backgroundColor: 'transparent' },
           overlayColor: 'transparent',
           keyboardDismissMode: 'on-drag',
-          swipeEnabled: !workspaceTabsOpen,
+          // The sidebar opens by swipe only where the top left shows the drawer button; a back arrow gives that edge to back-swipe.
+          swipeEnabled: !drawerCanGoBack(navigation) && !workspaceTabsOpen,
           swipeEdgeWidth: 40,
-        }}
+        })}
       >
         <Drawer.Screen name="(content)" />
       </Drawer>

@@ -46,8 +46,9 @@
       "{workspaceRoot}/backend/arch-tests/**",
       "{workspaceRoot}/backend/arch-utils/**",
       "{workspaceRoot}/clis/arch-rules/**",
-      "{workspaceRoot}/clis/arch-utils/**",
-      "{workspaceRoot}/clis/rule-tests/**"
+      "{workspaceRoot}/clis/rule-tests/**",
+      "{workspaceRoot}/clis/pipeline/data/package-types.json",
+      "{workspaceRoot}/clis/pipeline/data/library-versions-known.json"
     ],
     "default": [
       "{projectRoot}/**/*",
@@ -193,10 +194,10 @@
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
         {
-          "fileset": "{workspaceRoot}/frontend/libraries/logging/src/**"
+          "fileset": "{workspaceRoot}/libraries/logging/ts/src/**"
         },
         {
-          "fileset": "{projectRoot}/scripts/cm6-bundle.mjs"
+          "fileset": "{projectRoot}/scripts/cm6-bundle.mts"
         },
         {
           "fileset": "{projectRoot}/package.json"
@@ -215,7 +216,7 @@
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
         },
         {
-          "fileset": "{projectRoot}/scripts/pyodide-bundle.mjs"
+          "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
@@ -245,10 +246,10 @@
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
         {
-          "fileset": "{projectRoot}/scripts/js-runner-build.mjs"
+          "fileset": "{projectRoot}/scripts/js-runner-build.mts"
         },
         {
-          "fileset": "{projectRoot}/scripts/js-runner-bundle.mjs"
+          "fileset": "{projectRoot}/scripts/js-runner-bundle.mts"
         },
         {
           "fileset": "{projectRoot}/package.json"

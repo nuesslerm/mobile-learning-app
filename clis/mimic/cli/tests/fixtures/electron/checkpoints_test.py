@@ -2,8 +2,8 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src/electron"))
-from checkpoints import candidates, capture_route, CheckpointError, restore_route, remember, save_state, restore_state
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+from fuzzer.checkpoints import CheckpointError, candidates, capture_route, remember, restore_route, restore_state, save_state
 
 
 class CheckpointTests(unittest.TestCase):

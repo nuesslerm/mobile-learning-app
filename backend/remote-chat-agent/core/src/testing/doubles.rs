@@ -164,13 +164,8 @@ impl FakeOpencode {
         };
         let me = Arc::clone(self);
         tokio::spawn(async move {
-            for _ in 0..400 {
-                if locked(&me.state).connects > seen {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            let _ = waits::poll_until_async("the session's event stream connects", Duration::from_secs(2), || (locked(&me.state).connects > seen).then_some(())).await;
+            waits::pace_async("the server's latency before it answers a prompt", Duration::from_millis(20)).await;
             for event in script(&Prompt { session, body }) {
                 me.emit(event);
             }

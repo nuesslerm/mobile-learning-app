@@ -1,0 +1,19 @@
+Usage: wf rca traffic <--serve t3|orca|conductor|rca | --exec | --service> --traffic-dir <dir>
+
+Follow live traffic over a Unix socket in an owner-only directory. Start T3,
+Orca, Conductor or the executor with --traffic-dir <dir>. For the first-party
+gateway, use wf rca-serve serve --traffic-dir <dir> with --serve rca. For the
+RCA service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
+directory for each process. One reader can follow each socket at a time.
+
+The JSONL stream starts with ready. Traffic rows carry atMs, connection,
+local and peer addresses, protocol, direction, bytes, part, last, and either
+text or base64. T3, Orca and the executor expose HTTP bytes and WebSocket
+message payloads. Orca payloads retain the app's end-to-end encryption.
+Conductor, the first-party gateway and the RCA service expose raw TCP bytes,
+including HTTP and WebSocket framing. For the executor, incoming tool calls
+are requests and their outbound results are responses. A gap row reports
+dropped records if the reader falls behind.
+
+Traffic is available only while a reader is attached. The server stores no
+capture. Raw payloads can contain credentials and private content.

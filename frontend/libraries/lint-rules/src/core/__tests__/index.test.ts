@@ -8,6 +8,7 @@ describe('eslint-plugin ("./src/index.ts")', () => {
     'no-hermes-unsupported-api',
     'no-react-effect-hooks',
     'no-unhandled-catch',
+    'no-untraced-io',
     'no-design-system-outside-a-skin',
     'no-react-native-controls',
     'only-root-names-a-skin',

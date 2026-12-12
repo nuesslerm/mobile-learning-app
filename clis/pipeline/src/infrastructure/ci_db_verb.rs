@@ -35,65 +35,62 @@ fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<V
     }
 }
 
-const DASHBOARD_RUNS: &str = "
-    WITH recent AS (
-        SELECT RUN_ID, WALL_S, RUNNER_S, QUEUE_S_TOTAL, PEAK_JOBS,
-               CASE WORKFLOW
-                 WHEN 'mobile_build+publish+release-testing' THEN 'mobile-build'
-                 WHEN 'mobile_core+lint+pre-release-testing' THEN 'mobile-core'
-                 WHEN 'backend_core+lint+pre-release-testing' THEN 'backend-core'
-                 WHEN 'backend_build+deploy+release-testing' THEN 'backend-build'
-                 WHEN 'cli_core+lint+pre-release-testing' THEN 'cli-core'
-                 WHEN 'cli_build+publish+release-testing' THEN 'cli-build'
-               END AS workflow
-        FROM CI_RUN_PROFILE
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 300
-    ), cache AS (
-        SELECT e.RUN_ID, SUM(e.OUTCOME = 'ok') AS hits, COUNT(*) AS attempts
-        FROM recent JOIN CI_CACHE_EVENTS e USING (RUN_ID)
-        WHERE e.PHASE = 'restore' AND e.OUTCOME IN ('ok', 'miss', 'timeout', 'error')
-        GROUP BY e.RUN_ID
-    ), dates AS (
-        SELECT j.RUN_ID, MIN(j.STARTED) AS started
-        FROM recent JOIN CI_JOBS j USING (RUN_ID)
-        WHERE j.STARTED > 0 GROUP BY j.RUN_ID
-    )
-    SELECT RUN_ID AS runId, workflow, strftime('%Y-%m-%dT%H:%M:%fZ', started, 'unixepoch') AS recordedAt,
-           WALL_S AS wallSeconds, RUNNER_S AS runnerSeconds,
-           QUEUE_S_TOTAL AS queueSeconds, PEAK_JOBS AS peakJobs,
-           hits AS cacheHits, attempts AS cacheAttempts
-    FROM recent LEFT JOIN cache USING (RUN_ID) LEFT JOIN dates USING (RUN_ID)
-    ORDER BY CAST(RUN_ID AS INTEGER) DESC";
+const FRAME_POINTS: u64 = 90;
 
-const DASHBOARD_FRAMES: &str = "
-    WITH points AS (
-        SELECT strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
-               CASE WHEN CI_RUN <> '' AND CI_RUN NOT GLOB '*[^0-9]*' THEN CI_RUN END AS runId,
-               CASE WHEN SOURCE = 'ci' THEN 'redroid' ELSE 'ios-simulator' END AS lane,
-               VERSION AS journeyVersion, 'tamil-review' AS journey,
-               METRIC AS metric, MEDIAN AS value, SAMPLE_COUNT AS sampleCount,
-               ROW_NUMBER() OVER (PARTITION BY SOURCE, VERSION, METRIC ORDER BY RECORDED_AT DESC) AS point
-        FROM APP_FRAME_METRICS
-        WHERE JOURNEY = 'tamil-review' AND (
-            (SOURCE = 'ci' AND PLATFORM = 'android'
-              AND METRIC IN ('android.frames', 'android.jankyPct', 'android.frameP95Ms', 'android.frameP99Ms'))
-            OR (SOURCE = 'local' AND PLATFORM = 'ios'
-              AND SAMPLE_COUNT >= 3 AND METRIC IN ('ios.capturedFrames', 'ios.captureGapP95Ms'))
-        )
-    )
-    SELECT recordedAt, runId, lane, journey, journeyVersion, metric, value, sampleCount
-    FROM points WHERE point <= 90 AND recordedAt IS NOT NULL
-    ORDER BY recordedAt DESC LIMIT 1200";
+/// The newest points of each frame metric the dashboard charts: the hosted Android run and the local iOS recording, as the dashboard names them.
+fn dashboard_frames(path: &std::path::Path) -> Result<Vec<Value>, String> {
+    use wf_bucket::frame_history::{self, FrameQuery};
+    let lane = |source: &str, platform: &str, metrics: &[&str]| FrameQuery {
+        source: Some(source.into()), platform: Some(platform.into()), metrics: metrics.iter().map(|m| m.to_string()).collect(), per_series: FRAME_POINTS, ..FrameQuery::default()
+    };
+    let mut points = frame_history::trend(&[path], &lane("ci", "android", &["android.frames", "android.jankyPct", "android.frameP95Ms", "android.frameP99Ms"]))?;
+    points.extend(frame_history::trend(&[path], &lane("local", "ios", &["ios.capturedFrames", "ios.captureGapP95Ms"]))?.into_iter().filter(|p| p.metric.samples.len() >= 3));
+    points.retain(|p| !p.run.journey.is_empty());
+    points.sort_by(|a, b| (b.run.recorded_at, &b.run.id).cmp(&(a.run.recorded_at, &a.run.id)));
+    let mut kept = std::collections::HashMap::new();
+    points.retain(|p| {
+        let seen = kept.entry((p.run.journey.clone(), p.run.source.clone(), p.run.journey_version, p.metric.name.clone())).or_insert(0u64);
+        *seen += 1;
+        *seen <= FRAME_POINTS
+    });
+    points.truncate(2400);
+    Ok(points.into_iter().map(|p| json!({
+        "recordedAt": frame_history::iso(p.run.recorded_at).replace('Z', ".000Z"),
+        "runId": Some(p.run.ci_run_id.as_str()).filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())),
+        "lane": if p.run.source == "ci" { "android" } else { "ios-simulator" },
+        "journey": p.run.journey, "journeyVersion": p.run.journey_version,
+        "metric": p.metric.name, "value": p.metric.median, "sampleCount": p.metric.samples.len(),
+    })).collect())
+}
 
-const DASHBOARD_REACT: &str = "
-    SELECT RUN_ID AS runId, strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
-           SKIN AS skin, INTERACTION AS interaction, COMMITS AS commits
-    FROM APP_REACT_METRICS
-    WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-      AND strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) IS NOT NULL
-      AND SKIN IN ('tamagui', 'orca') AND INTERACTION IN ('open', 'reveal')
-    ORDER BY RECORDED_AT DESC LIMIT 600";
+/// The render counts of the CI runs the dashboard shows: the Tamil Review interactions and the per-screen commit counts, public numbers only (no component names).
+fn dashboard_react(path: &std::path::Path) -> Result<Vec<Value>, String> {
+    let points = wf_bucket::frame_history::profile_summaries(path, REACT_PLATFORM, 2400)?;
+    Ok(points.into_iter().filter(|p| {
+        let numeric = !p.run.ci_run_id.is_empty() && p.run.ci_run_id.bytes().all(|b| b.is_ascii_digit());
+        let review = p.run.journey == REVIEW_JOURNEY;
+        numeric && matches!(p.run.skin.as_deref(), Some("tamagui" | "orca")) && (!review || matches!(p.sample.interaction.as_str(), "open" | "reveal"))
+    }).map(|p| json!({
+        "runId": p.run.ci_run_id, "recordedAt": wf_bucket::frame_history::iso(p.run.recorded_at).replace('Z', ".000Z"), "skin": p.run.skin,
+        "screen": p.sample.screen, "interaction": p.sample.interaction, "commits": p.sample.commits, "maxCommits": p.sample.max_commits,
+    })).collect())
+}
+
+const REACT_PLATFORM: &str = "react";
+const REVIEW_JOURNEY: &str = "tamil-review";
+
+fn react_run(run: &str, skin: &str, journey: &str) -> wf_bucket::frame_history::PerfRun {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    wf_bucket::frame_history::PerfRun {
+        id: format!("react/{run}/{skin}/{journey}"), ci_run_id: run.into(), job: "react-render-budgets".into(), journey: journey.into(), platform: REACT_PLATFORM.into(),
+        device: "vitest".into(), skin: Some(skin.into()), app_sha: String::new(), boot_ms: None, outcome: "passed".into(), recorded_at: now,
+        journey_version: 1, source: "ci".into(), profile: "vitest".into(), build_id: None,
+    }
+}
+
+fn profile_row(run: &str, screen: &str, interaction: &str, component: &str, commits: i64, renders: i64, max_commits: Option<i64>) -> wf_bucket::frame_history::ProfileSample {
+    wf_bucket::frame_history::ProfileSample { perf_run_id: run.into(), screen: screen.into(), interaction: interaction.into(), component: component.into(), commits, renders, actual_ms: None, max_commits }
+}
 
 fn record_react(path: &str) -> Result<Value, String> {
     let source = std::fs::read(path).map_err(|error| error.to_string())?;
@@ -103,45 +100,127 @@ fn record_react(path: &str) -> Result<Value, String> {
         return Err("GITHUB_RUN_ID must be numeric".into());
     }
     let skin = report["skin"].as_str().filter(|skin| matches!(*skin, "tamagui" | "orca")).ok_or("unsupported React skin")?;
-    let interactions = report["interactions"].as_array().filter(|rows| rows.len() == 2).ok_or("two interactions are required")?;
-    if report["schemaVersion"] != 1 || report["journey"] != "tamil-review" {
+    if report["schemaVersion"] != 1 {
         return Err("unsupported React performance report".into());
     }
-    let path = ci_db::local_path().ok_or("a job-local CI database is required")?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    let db_path = ci_db::local_path().ok_or("a job-local CI database is required")?;
+    if report["kind"] == "screens" {
+        let screens = report["screens"].as_array().filter(|rows| !rows.is_empty()).ok_or("screen commit rows are required")?;
+        let run_id = react_run(&run, skin, "screens").id;
+        let mut rows = Vec::new();
+        for row in screens {
+            let screen = row["screen"].as_str().filter(|s| !s.is_empty()).ok_or("screen name is required")?;
+            let interaction = row["interaction"].as_str().filter(|s| !s.is_empty()).unwrap_or("mount");
+            let commits = row["commits"].as_i64().filter(|c| *c >= 0).ok_or("commits must be non-negative")?;
+            rows.push(profile_row(&run_id, screen, interaction, "", commits, 0, row["maxCommits"].as_i64()));
+        }
+        let count = rows.len();
+        wf_bucket::frame_history::merge_profile(&db_path, react_run(&run, skin, "screens"), rows)?;
+        return Ok(json!({ "ok": true, "skin": skin, "screens": count }));
     }
-    let mut conn = ci_db::Connection::open(path).map_err(|error| error.to_string())?;
-    ci_db::ensure_ledger(&conn)?;
-    let tx = conn.transaction().map_err(|error| error.to_string())?;
+    let interactions = report["interactions"].as_array().filter(|rows| rows.len() == 2).ok_or("two interactions are required")?;
+    if report["journey"] != REVIEW_JOURNEY {
+        return Err("unsupported React performance report".into());
+    }
+    let run_row = react_run(&run, skin, REVIEW_JOURNEY);
+    let mut profile = Vec::new();
     for (row, interaction) in interactions.iter().zip(["open", "reveal"]) {
         let count = row["commits"].as_i64().filter(|count| *count > 0).ok_or("missing screen commits")?;
-        if row["interaction"] != interaction || !row["componentRenders"].is_object() {
+        let Some(renders) = row["componentRenders"].as_object().filter(|_| row["interaction"] == interaction) else {
             return Err("invalid React interaction row".into());
-        }
-        tx.execute(
-            "INSERT OR IGNORE INTO APP_REACT_METRICS VALUES (?1, datetime('now'), ?2, ?3, ?4, ?5)",
-            (&run, skin, interaction, count, row["componentRenders"].to_string()),
-        ).map_err(|error| error.to_string())?;
+        };
+        profile.push(profile_row(&run_row.id, REVIEW_JOURNEY, interaction, "", count, 0, None));
+        profile.extend(renders.iter().map(|(component, n)| profile_row(&run_row.id, REVIEW_JOURNEY, interaction, component, 0, n.as_i64().unwrap_or(0), None)));
     }
-    tx.commit().map_err(|error| error.to_string())?;
+    let report = wf_bucket::frame_history::PerfReport { run: run_row, frames: None, profile, resources: None, spans: vec![] };
+    wf_bucket::frame_history::write_new(&db_path, &[report])?;
     Ok(json!({ "ok": true, "skin": skin }))
 }
 
+fn has_table(conn: &wf_bucket::ci_db::Connection, name: &str) -> Result<bool, String> {
+    Ok(conn.scalar("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", &[json!(name)])? == json!(1))
+}
+
+/// Screen timings and data-call latencies per run, from the rollup the measurement database keeps (`span_rollup`): FCP and LCP of each screen,
+/// and the p50, p95 and max of each HTTP and data call, for the newest 60 runs. The latest 60 runs keep the query small as the history grows.
+const DASHBOARD_TRACES: &str = "
+    SELECT r.revision AS sha, strftime('%Y-%m-%dT%H:%M:%fZ', r.started) AS recordedAt, r.profile AS profile, r.suite AS suite,
+           u.name AS name, u.screen AS screen, u.calls AS calls, u.p50_ms AS p50Ms, u.p95_ms AS p95Ms, u.max_ms AS maxMs
+    FROM span_rollup u JOIN runs r ON r.id = u.run_id
+    WHERE r.id IN (SELECT id FROM runs ORDER BY started DESC, rowid DESC LIMIT 60)
+      AND (u.name IN ('ui.fcp', 'ui.lcp') OR u.name LIKE 'http.client %' OR u.name LIKE 'db.%')
+    ORDER BY r.started DESC, u.name, u.screen";
+
+/// The rollup rows of the committed measurement database, which is sealed in git when the seal filter is on: it is opened with `CI_DB_KEY`.
+fn traces() -> Result<Vec<Value>, String> {
+    let path = wf_bucket::frame_history::committed_database();
+    let Ok(bytes) = std::fs::read(&path) else { return Ok(Vec::new()) };
+    let key = if wf_bucket::seal_filter::is_sealed(&bytes) { Some(ci_db::key()?) } else { None };
+    let (plain, reason) = wf_bucket::seal_filter::smudge(key.as_ref(), &bytes);
+    if let Some(reason) = reason {
+        return Err(format!("{}: {reason}", path.display()));
+    }
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let copy = dir.path().join("history.sqlite");
+    std::fs::write(&copy, plain).map_err(|e| e.to_string())?;
+    let conn = ci_db::Connection::open(&copy).map_err(|e| e.to_string())?;
+    if !has_table(&conn, "span_rollup")? || !has_table(&conn, "runs")? {
+        return Ok(Vec::new());
+    }
+    ci_db::query(&conn, DASHBOARD_TRACES)
+}
+
 fn dashboard(work: Working) -> Result<Value, String> {
-    let conn = work.connect()?;
-    ci_db::ensure_ledger(&conn)?;
+    let ci = ci_db::dashboard_at(&work.path)?;
+    // a history that cannot be read leaves the section empty and says why; the rest of the dashboard still builds
+    let traces = match traces() {
+        Ok(rows) => (rows, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
     Ok(json!({
         "ok": true,
         "schemaVersion": 1,
-        "runs": ci_db::query(&conn, DASHBOARD_RUNS)?,
-        "frames": ci_db::query(&conn, DASHBOARD_FRAMES)?,
-        "react": ci_db::query(&conn, DASHBOARD_REACT)?,
-        "suggestions": ci_db::query(&conn, "SELECT RUN_ID AS runId, BASELINE_RUN_ID AS baselineRunId, SUGGESTION AS text
-            FROM CI_DASHBOARD_SUGGESTIONS WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-              AND BASELINE_RUN_ID <> '' AND BASELINE_RUN_ID NOT GLOB '*[^0-9]*'
-            ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 12")?,
+        "runs": ci.runs,
+        "jobs": ci.jobs,
+        "cacheLayers": ci.cache_layers,
+        "nxMisses": ci.nx_misses,
+        "slowSteps": ci.slow_steps,
+        "commands": ci.commands,
+        "nxTasks": ci.nx_tasks,
+        "tests": ci.tests,
+        "frames": dashboard_frames(&work.path)?,
+        "traces": traces.0,
+        "tracesError": traces.1,
+        "react": dashboard_react(&work.path)?,
+        "suggestions": ci.suggestions,
     }))
+}
+
+/// The long steps known to have no breakdown: a JSON array of `job / step` keys.
+fn read_baseline(path: &str) -> Result<Vec<String>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read the baseline {path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("the baseline {path} is not a JSON array of step keys: {e}"))
+}
+
+/// The static document the Pages job publishes next to `perf/report.json`: `ok` first, then the report; the file is replaced atomically.
+fn report(work: &Working, out: Option<&str>) -> Result<Value, String> {
+    let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let document = ci_db::report_at(&work.path, generated_at, "ci/ci.sqlite.sealed")?;
+    let mut value = json!({ "ok": true });
+    if let (Some(into), Value::Object(fields)) = (value.as_object_mut(), serde_json::to_value(&document).map_err(|e| e.to_string())?) {
+        into.extend(fields);
+    }
+    if let Some(out) = out {
+        let path = std::path::Path::new(out);
+        let io = |p: &std::path::Path, e: std::io::Error| format!("cannot write {}: {e}", p.display());
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, value.to_string()).map_err(|e| io(&tmp, e))?;
+        std::fs::rename(&tmp, path).map_err(|e| io(path, e))?;
+    }
+    Ok(value)
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
@@ -173,7 +252,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                 let mut classified = 0;
                 let mut unclassified = Vec::new();
                 for run in &runs {
-                    match wf_bucket::miss_reason::classify_db(&conn, Some(run), true) {
+                    match wf_bucket::miss_reason::classify_db(&work.path, Some(run), true) {
                         Ok(rows) => classified += rows.len(),
                         Err(e) => unclassified.push(json!({ "run": run, "error": e })),
                     }
@@ -222,6 +301,39 @@ pub fn run(args: &[String]) -> Option<i32> {
                 Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
             }
         }
+        "report" => {
+            let out = match take(&mut rest, "--out") {
+                Ok(v) => v,
+                Err(e) => return Some(fail(e, "wf ci db report --out <file>")),
+            };
+            let baseline = match take(&mut rest, "--baseline").and_then(|b| b.map(|path| read_baseline(&path)).transpose()) {
+                Ok(v) => v,
+                Err(e) => return Some(fail(e, "wf ci db report --out <file> --baseline clis/pipeline/data/ci-uncovered-steps.json")),
+            };
+            if !rest.is_empty() {
+                return Some(fail("report takes no argument but --out, --baseline and --sealed-file", "wf ci db report --out <file>"));
+            }
+            match working(&sealed_file).and_then(|work| report(&work, out.as_deref())) {
+                Ok(document) => {
+                    let uncovered: Vec<String> = document["uncovered"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(str::to_string)).collect();
+                    let new: Vec<&String> = baseline.as_ref().map(|known| uncovered.iter().filter(|k| !known.contains(*k)).collect()).unwrap_or_default();
+                    let stale: Vec<&String> = baseline.iter().flatten().filter(|k| !uncovered.contains(*k)).collect();
+                    if !new.is_empty() {
+                        println!("{}", json!({ "ok": false, "out": out, "error": format!("{} long step(s) have no breakdown and are not in the baseline", new.len()), "newUncovered": new, "next": "record units for the step (CI_UNIT, joined by WF_CI_JOB_NAME and the step's time window), or add its key to the baseline with a reason in the commit" }));
+                        return Some(1);
+                    }
+                    let tests: serde_json::Map<String, Value> = document["tests"]["kinds"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|k| (k["kind"].as_str().unwrap_or_default().to_string(), json!({ "runs": k["runs"].as_array().map_or(0, Vec::len), "tests": k["tests"].as_array().map_or(0, Vec::len), "failing": k["failing"].as_array().map_or(0, Vec::len), "flaky": k["flaky"].as_array().map_or(0, Vec::len) })))
+                        .collect();
+                    println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len), "tests": tests, "uncovered": uncovered, "newUncovered": new, "staleBaseline": stale }) } else { document });
+                    0
+                }
+                Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+            }
+        }
         "record-react" if rest.len() == 1 => {
             match record_react(&rest[0]) {
                 Ok(recorded) => {
@@ -241,8 +353,8 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         }
         "query" => {
-            let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOBS'")) };
-            match working(&sealed_file).and_then(|work| ci_db::query(&work.connect()?, statement)) {
+            let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOB'")) };
+            match working(&sealed_file).and_then(|work| ci_db::query_file(&work.path, statement)) {
                 Ok(rows) => {
                     println!("{}", json!({ "ok": true, "rows": rows }));
                     0
@@ -263,23 +375,82 @@ mod tests {
         let work = Working::from_sealed([1; 32], None).unwrap();
         let conn = work.connect().unwrap();
         ci_db::ensure_ledger(&conn).unwrap();
+        use wf_bucket::frame_history::{merge_profile, write_new, FrameSeries, MetricSeries, PerfReport};
+        let frame_run = |id: &str, at: &str, journey: &str, version: i64, metric: &str, samples: Vec<f64>, memory: Option<&str>| {
+            let mut run = react_run("0", "tamagui", journey);
+            (run.id, run.ci_run_id, run.platform, run.skin, run.source) = (id.into(), String::new(), "ios".into(), None, "local".into());
+            (run.device, run.profile, run.app_sha, run.build_id, run.journey_version) = ("private-device".into(), "private-device".into(), "private-sha".into(), Some("private-build".into()), version);
+            run.recorded_at = wf_bucket::frame_history::epoch(at).unwrap();
+            let median = samples[samples.len() / 2];
+            let series = MetricSeries { name: metric.into(), unit: "ms".into(), median, min: median, max: median, samples };
+            let frames = FrameSeries { perf_run_id: id.into(), frames: 0, janky_frames: 0, janky_pct: 0.0, p50_ms: 0.0, p95_ms: 0.0, p99_ms: 0.0, loop_growth_bytes: None, metrics: vec![series], memory_json: memory.map(String::from) };
+            PerfReport { run, frames: Some(frames), profile: vec![], resources: None, spans: vec![] }
+        };
+        write_new(&work.path, &[
+            frame_run("private-key", "2026-12-03T00:00:00Z", "tamil-review", 2, "ios.captureGapP95Ms", vec![34.0, 35.0, 36.0], None),
+            frame_run("private-home", "2026-12-04T00:00:00Z", "home", 1, "ios.captureGapP95Ms", vec![20.0, 22.0, 25.0], None),
+            frame_run("private-control", "2026-12-03T00:01:00Z", "tamil-review", 2, "ios.captureGapP95Ms", vec![37.0], None),
+            frame_run("private-memory", "2026-12-03T00:00:00Z", "tamil-review", 2, "ios.loopGrowthBytes", vec![1.0, 1.0, 1.0], Some("private-memory")),
+        ]).unwrap();
+        let mut review = react_run("123", "orca", REVIEW_JOURNEY);
+        review.recorded_at = wf_bucket::frame_history::epoch("2026-12-03T00:00:00Z").unwrap();
+        let review_id = review.id.clone();
+        merge_profile(&work.path, review, vec![
+            profile_row(&review_id, REVIEW_JOURNEY, "reveal", "", 5, 0, None),
+            profile_row(&review_id, REVIEW_JOURNEY, "reveal", "private-component", 0, 4, None),
+        ]).unwrap();
+        let mut screens = react_run("124", "tamagui", "screens");
+        screens.recorded_at = wf_bucket::frame_history::epoch("2026-12-04T00:00:00Z").unwrap();
+        let screens_id = screens.id.clone();
+        merge_profile(&work.path, screens, vec![profile_row(&screens_id, "home", "mount", "", 2, 0, Some(3))]).unwrap();
+        drop(conn);
+        let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
+        let snapshot = dashboard(reopened).unwrap();
+        assert_eq!(snapshot["frames"].as_array().unwrap().len(), 2);
+        let journeys: Vec<_> = snapshot["frames"].as_array().unwrap().iter().map(|f| f["journey"].as_str().unwrap()).collect();
+        assert!(journeys.contains(&"tamil-review") && journeys.contains(&"home"));
+        assert_eq!(snapshot["react"].as_array().unwrap().len(), 2);
+        assert!(!snapshot.to_string().contains("private-"));
+        assert!(!snapshot.to_string().contains("GrowthBytes"));
+    }
+
+    #[test]
+    fn given_ci_run_telemetry_when_dashboard_is_exported_then_cache_jobs_steps_and_failures_appear() {
+        let work = Working::from_sealed([1; 32], None).unwrap();
+        let conn = work.connect().unwrap();
+        ci_db::ensure_ledger(&conn).unwrap();
+        let path = &work.path;
+        ci_db::record_run_profile_at(path, &ci_db::RunProfile { run: "500".into(), workflow: "cli_core+lint+pre-release-testing".into(), wall_s: 315.0, runner_s: 620.0, peak_jobs: 4, avg_jobs: 2.1, queue_s_total: 24.0, queue_s_max: 12.0, jobs: 4, critical_path_job: "flow-tests".into(), critical_path_s: 240.0, parallel_efficiency: 0.49 }).unwrap();
+        let job = ci_db::JobRow { run: "500".into(), sha: "abc".into(), ts: 1_733_270_000, kind: "core".into(), job: "flow-tests".into(), secs: 240, queued: 0, conclusion: Some("failure".into()), started: Some(1_733_270_000), group_key: Some("g".into()), step: Some("Flow tests".into()), excerpt: Some("panicked at src/lib.rs:42".into()), queued_s: Some(10), runner: Some("private-runner".into()) };
+        ci_db::record_jobs_at(path, &[job]).unwrap();
+        let resources = ci_db::JobResources { run: "500".into(), job: "flow-tests".into(), workflow: "cli-core".into(), runner: "private-runner".into(), cores: 4, samples: 12, cpu_avg: 68.5, cpu_p95: 95.0, cpu_max: 99.0, mem_avg_mb: 1800.0, mem_peak_mb: 2400.0, mem_total_mb: 8000.0, idle_s: 15.0, saturated_s: 40.0, ..Default::default() };
+        ci_db::record_job_resources_at(path, &[resources]).unwrap();
+        ci_db::record_steps_at(path, &[ci_db::StepRow { run: "500".into(), job: "flow-tests".into(), step_no: 1, step: "Run flow tests".into(), started: Some(100), completed: Some(320), duration_s: Some(220), conclusion: Some("failure".into()) }]).unwrap();
+        let command = ci_db::CommandRow { run: "500".into(), job: "flow-tests".into(), step_no: 3, seq: 1, parent_step: "Run ./.github/actions/setup-job".into(), command: "rustup toolchain install".into(), category: "setup".into(), subcategory: "toolchain-rust".into(), source: "gh-log-group".into(), started_ms: Some(1000), ended_ms: Some(9500), duration_ms: 8500, outcome: Some("success".into()) };
+        ci_db::record_commands_at(path, &[command]).unwrap();
         conn.execute_batch(
-            "INSERT INTO APP_REACT_METRICS VALUES ('123','2026-12-03T00:00:00Z','orca','reveal',5,'private-component');
-             INSERT INTO APP_FRAME_METRICS VALUES
-               ('private-key','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
-                'ios.captureGapP95Ms','ms',3,35,34,36,'private-samples',NULL,'private-build'),
-               ('private-control','2026-12-03T00:01:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
-                'ios.captureGapP95Ms','ms',1,37,37,37,'private-samples',NULL,'private-build'),
-               ('private-memory','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
-                'ios.loopGrowthBytes','bytes',3,1,1,1,'private-samples','private-memory','private-build');",
+            "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME)
+             VALUES ('500',1,'1','cli-core','flow-tests','flow','1','nx','restore','private-req','private-match','exact',1024,420,'ok');
+             INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, GH_JOB, MISS_REASON)
+             VALUES ('500','abc',1,'flow-tests','cli:flow','h1','ran',220000,0,'flow-tests','never-stored');",
         ).unwrap();
         drop(conn);
         let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
         let snapshot = dashboard(reopened).unwrap();
-        assert_eq!(snapshot["frames"].as_array().unwrap().len(), 1);
-        assert_eq!(snapshot["frames"][0]["value"], 35.0);
-        assert_eq!(snapshot["react"][0]["commits"], 5);
+        assert_eq!(snapshot["runs"][0]["workflow"], "cli-core");
+        assert_eq!(snapshot["runs"][0]["criticalPathJob"], "flow-tests");
+        assert_eq!(snapshot["runs"][0]["cacheHits"], 1);
+        assert_eq!(snapshot["runs"][0]["nxMisses"], 1);
+        assert_eq!(snapshot["jobs"][0]["failedStep"], "Flow tests");
+        assert!(snapshot["jobs"][0]["excerpt"].as_str().unwrap().contains("panicked at"));
+        assert_eq!(snapshot["cacheLayers"][0]["layer"], "nx");
+        assert_eq!(snapshot["nxMisses"][0]["job"], "flow-tests");
+        assert_eq!(snapshot["nxMisses"][0]["reason"], "never-stored");
+        assert_eq!(snapshot["slowSteps"][0]["step"], "Run flow tests");
+        assert_eq!(snapshot["commands"][0]["command"], "rustup toolchain install");
+        assert_eq!(snapshot["commands"][0]["category"], "setup");
+        assert_eq!(snapshot["commands"][0]["subcategory"], "toolchain-rust");
+        assert_eq!(snapshot["nxTasks"][0]["task"], "cli:flow");
         assert!(!snapshot.to_string().contains("private-"));
-        assert!(!snapshot.to_string().contains("GrowthBytes"));
     }
 }

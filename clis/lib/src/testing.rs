@@ -1,16 +1,11 @@
-//! The doubles of the flow tests, in-process servers on loopback. `MemBucket` is the libs bucket as a pre-authenticated write link
-//! sees it (objects in memory), plus the two operator calls the `oci` stub makes. `PublicReads` is the same bucket as anyone reads it,
-//! a plain GET of `index/...` and `crates/...` with no credential. `CargoRegistryFake` is a registry with Cargo's publish API.
+//! The doubles of the flow tests, in-process servers on loopback. `PublicReads` serves a checkout's `registry/` as anyone reads it
+//! (the repository's raw files), a plain GET of `index/...` and `crates/...` with no credential. `CargoRegistryFake` is a registry with Cargo's publish API.
 use crate::domain::index;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use tiny_http::{Header, Method, Request, Response, Server};
-
-pub const TOKEN: &str = "SECRET-PAR-TOKEN";
-
-type Objects = Arc<Mutex<BTreeMap<String, (Vec<u8>, i64)>>>;
 
 fn serve(server: Server, mut handle: impl FnMut(Request) + Send + 'static) {
     std::thread::spawn(move || {
@@ -24,109 +19,8 @@ fn reply(request: Request, status: u16, body: Vec<u8>) {
     let _ = request.respond(Response::from_data(body).with_status_code(status));
 }
 
-fn query(url: &str, name: &str) -> String {
-    url.split_once('?').map(|(_, q)| q).unwrap_or("").split('&').find_map(|pair| pair.strip_prefix(&format!("{name}="))).unwrap_or("").to_string()
-}
-
-#[derive(Clone)]
-pub struct MemBucket {
-    port: u16,
-    objects: Objects,
-}
-
-const BUCKET: &str = "libs-index";
-
-impl MemBucket {
-    pub fn start() -> MemBucket {
-        let server = Server::http("127.0.0.1:0").unwrap();
-        let port = server.server_addr().to_ip().unwrap().port();
-        let objects: Objects = Arc::default();
-        let store = objects.clone();
-        let prefix = format!("/p/{TOKEN}/n/ns/b/{BUCKET}/o/");
-        serve(server, move |mut request| {
-            let url = request.url().to_string();
-            let mut body = Vec::new();
-            let _ = request.as_reader().read_to_end(&mut body);
-            let mut objects = store.lock().unwrap();
-            if let Some(name) = url.strip_prefix(&prefix) {
-                let name = name.to_string();
-                return match request.method() {
-                    Method::Put => {
-                        objects.insert(name, (body, wf_kit::time::now_ms()));
-                        reply(request, 200, Vec::new());
-                    }
-                    _ => match objects.get(&name) {
-                        Some((bytes, _)) => reply(request, 200, bytes.clone()),
-                        None => reply(request, 404, Vec::new()),
-                    },
-                };
-            }
-            if url.starts_with("/admin/list") {
-                let wanted = query(&url, "prefix");
-                let rows: Vec<serde_json::Value> = objects
-                    .iter()
-                    .filter(|(name, _)| name.starts_with(&wanted))
-                    .map(|(name, (bytes, created))| serde_json::json!({ "name": name, "size": bytes.len(), "time-created": wf_kit::time::iso(*created) }))
-                    .collect();
-                return reply(request, 200, serde_json::json!({ "data": rows }).to_string().into_bytes());
-            }
-            if url.starts_with("/admin/delete") {
-                objects.remove(&query(&url, "name"));
-                return reply(request, 200, Vec::new());
-            }
-            reply(request, 404, Vec::new());
-        });
-        MemBucket { port, objects }
-    }
-
-    /// The link for `LIBS_WRITE_PAR_URL`.
-    pub fn par_url(&self) -> String {
-        format!("http://127.0.0.1:{}/p/{TOKEN}/n/ns/b/{BUCKET}/o/", self.port)
-    }
-
-    pub fn put(&self, name: &str, body: &[u8]) {
-        self.objects.lock().unwrap().insert(name.to_string(), (body.to_vec(), wf_kit::time::now_ms()));
-    }
-
-    pub fn get(&self, name: &str) -> Option<Vec<u8>> {
-        self.objects.lock().unwrap().get(name).map(|(b, _)| b.clone())
-    }
-
-    pub fn text(&self, name: &str) -> Option<String> {
-        self.get(name).map(|b| String::from_utf8_lossy(&b).into_owned())
-    }
-
-    pub fn names(&self) -> Vec<String> {
-        self.objects.lock().unwrap().keys().cloned().collect()
-    }
-
-    /// Makes an object look `days` old to the listing.
-    pub fn age(&self, name: &str, days: i64) {
-        if let Some(entry) = self.objects.lock().unwrap().get_mut(name) {
-            entry.1 = wf_kit::time::now_ms() - days * 86_400_000;
-        }
-    }
-
-    /// An `oci` that answers `os ns get`, `os object list` and `os object delete` from this bucket, to put first on PATH.
-    pub fn oci_stub(&self, bin_dir: &Path) {
-        let script = format!(
-            "#!/bin/bash\nbase=http://127.0.0.1:{}\n\n\
-             opt() {{ local want=$1; shift; while [ $# -gt 0 ]; do [ \"$1\" = \"$want\" ] && echo \"$2\" && return; shift; done; }}\n\
-             case \"$1 $2 $3\" in\n\
-             \"os ns get\") echo '{{\"data\":\"ns\"}}';;\n\
-             \"os object list\") curl -s --noproxy '*' \"$base/admin/list?prefix=$(opt --prefix \"$@\")\";;\n\
-             \"os object delete\") curl -s --noproxy '*' -X DELETE \"$base/admin/delete?name=$(opt --object-name \"$@\")\";;\n\
-             *) echo \"oci stub: $*\" >&2; exit 1;;\nesac\n",
-            self.port
-        );
-        let path = bin_dir.join("oci");
-        std::fs::write(&path, script).unwrap();
-        std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    }
-}
-
-/// The libs bucket as anyone reads it: `GET /index/<sparse path>` and `GET /crates/<name>/<version>.crate` read `index/...` and
-/// `crates/...` of the bucket, anything else is 404 and a write verb 405. It holds no link: a reader of it never sees one.
+/// The `registry/` directory of a checkout as anyone reads it: `GET /index/<sparse path>` and `GET /crates/<name>/<version>.crate`
+/// read `index/...` and `crates/...` of that directory, anything else is 404 and a write verb 405. It holds no credential.
 #[derive(Clone)]
 pub struct PublicReads {
     port: u16,
@@ -134,19 +28,20 @@ pub struct PublicReads {
 }
 
 impl PublicReads {
-    pub fn start(bucket: &MemBucket) -> PublicReads {
+    pub fn start(registry_dir: &Path) -> PublicReads {
         let server = Server::http("127.0.0.1:0").unwrap();
         let port = server.server_addr().to_ip().unwrap().port();
         let served: Arc<Mutex<Vec<String>>> = Arc::default();
-        let (log, bucket) = (served.clone(), bucket.clone());
+        let (log, dir) = (served.clone(), registry_dir.to_path_buf());
         serve(server, move |request| {
             let url = request.url().to_string();
             if request.method() != &Method::Get {
                 return reply(request, 405, Vec::new());
             }
             log.lock().unwrap().push(url.clone());
-            let found = if url.starts_with("/index/") || url.starts_with("/crates/") { bucket.get(url.trim_start_matches('/')) } else { None };
-            match found {
+            let wanted = url.trim_start_matches('/');
+            let readable = (wanted.starts_with("index/") || wanted.starts_with("crates/")) && !wanted.contains("..");
+            match readable.then(|| std::fs::read(dir.join(wanted)).ok()).flatten() {
                 Some(bytes) => reply(request, 200, bytes),
                 None => reply(request, 404, Vec::new()),
             }

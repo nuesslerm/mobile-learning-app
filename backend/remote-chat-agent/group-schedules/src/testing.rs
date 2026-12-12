@@ -126,11 +126,6 @@ impl TurnTrigger for ScriptedTrigger {
     }
 
     async fn finished(&self, started: &Started) -> Result<(), String> {
-        loop {
-            if let Some(how) = self.ended.lock().unwrap().get(&started.turn) {
-                return how.clone();
-            }
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        waits::poll_until_async("the scripted turn ends", Duration::MAX, || self.ended.lock().unwrap().get(&started.turn).cloned()).await.unwrap_or_else(|missed| Err(missed.to_string()))
     }
 }

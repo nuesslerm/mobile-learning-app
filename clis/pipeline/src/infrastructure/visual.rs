@@ -586,7 +586,7 @@ fn visit(browser: &mut VisualBrowser, url: &str) -> Visit {
             }
             Err(e) => return Visit { errors, throw_message: Some(format!("page: {e}")), idle: false },
         }
-        std::thread::sleep(Duration::from_millis(IDLE_POLL_MS));
+        waits::pace("the page is looked at again for quiet", Duration::from_millis(IDLE_POLL_MS));
     }
     Visit { errors, throw_message: None, idle: false }
 }

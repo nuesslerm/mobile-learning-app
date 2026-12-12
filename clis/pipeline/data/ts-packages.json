@@ -10,6 +10,9 @@
     "libraries/hook-runtime",
     "tooling/browser-harness",
     "clis/harness-browser/plugins/device-frame-ui",
+    "libraries/logging/ts",
+    "libraries/logging/ts-tracing",
+    "libraries/waits/ts",
     "tooling/mimic-drivers"
   ]
 }

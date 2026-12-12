@@ -1,12 +1,15 @@
 use agent_api_client::Config;
 use axum::http::HeaderValue;
 use serde_json::json;
+use serve_lifecycle::traffic::{self, asynchronous::ObservedListener};
 use std::{net::SocketAddr, path::PathBuf};
 use conductor_serve::serve::{self, Settings};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>]";
+const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>] [--traffic-dir <dir>]";
 const INVENTORY: &str = "wf conductor-serve inspect-cassette --interactions <interactions.jsonl> [--baseline <inventory.json>] [--find-cmds <commands.txt>]";
+const STATUS: &str = include_str!("../infrastructure/status.txt");
+const STOP: &str = include_str!("../infrastructure/stop.txt");
 const CASSETTE: Spec = Spec {
     values: &["interactions", "baseline", "find-cmds", "stock-symbols"],
     positional: Positional::None,
@@ -20,7 +23,7 @@ const SCHEMA: Spec = Spec {
     ..Spec::NONE
 };
 const SERVE: Spec = Spec {
-    values: &["native", "rca", "project", "repository", "state", "listen"],
+    values: &["native", "rca", "project", "repository", "state", "listen", "traffic-dir"],
     positional: Positional::None,
     ..Spec::NONE
 };
@@ -37,7 +40,7 @@ async fn main() -> std::process::ExitCode {
         .first()
         .is_some_and(|s| matches!(s.as_str(), "help" | "--help" | "-h"))
     {
-        println!("{USAGE}\n{CHECK_SCHEMA}\n{INVENTORY}\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
+        println!("{USAGE}\n{CHECK_SCHEMA}\n{INVENTORY}\nwf conductor-serve status [--pid <pid>]\nwf conductor-serve stop [--pid <pid>]\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
         return std::process::ExitCode::SUCCESS;
     }
     wf_kit::help::register(
@@ -48,6 +51,13 @@ async fn main() -> std::process::ExitCode {
         ]],
         wf_kit::help::Hooks::NONE,
     );
+    if let Some((verb, rest)) = args.split_first().filter(|(verb, _)| matches!(verb.as_str(), "status" | "stop")) {
+        if matches!(rest, [flag] if matches!(flag.as_str(), "help" | "--help" | "-h")) {
+            print!("{}", if verb == "status" { STATUS } else { STOP });
+            return std::process::ExitCode::SUCCESS;
+        }
+        return std::process::ExitCode::from(serve_lifecycle::LocalService::CONDUCTOR.control(verb, rest).unwrap_or(2) as u8);
+    }
     let (result, usage) = match args.first().map(String::as_str) {
         Some("inspect-cassette") => (inspect(&args[1..]), INVENTORY),
         Some("check-schema") => (check(&args[1..]), CHECK_SCHEMA),
@@ -131,8 +141,24 @@ async fn start(args: &[String]) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?;
     let listen = listener.local_addr().map_err(|e| e.to_string())?;
-    println!("{}", json!({"ok":true,"listen":listen.to_string()}));
-    axum::serve(listener, router)
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .map_err(|e| e.to_string())?;
+    let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
+        .map_err(|e| e.to_string())?;
+    let tap = traffic::open(parsed.val("traffic-dir").map(std::path::Path::new), "conductor-traffic/1").map_err(|e| e.to_string())?;
+    let mut receipt = json!({"ok":true,"listen":listen.to_string()});
+    if let Some(tap) = &tap {
+        receipt["trafficSocket"] = json!(tap.socket);
+    }
+    println!("{receipt}");
+    let observed = ObservedListener::new(listener, tap.as_ref().map(|tap| tap.traffic.clone()));
+    axum::serve(observed, router)
+        .with_graceful_shutdown(async move {
+            tokio::select! {
+                _ = terminate.recv() => {},
+                _ = interrupt.recv() => {},
+            }
+        })
         .await
         .map_err(|e| e.to_string())
 }

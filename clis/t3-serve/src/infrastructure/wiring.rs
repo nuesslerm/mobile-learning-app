@@ -1,6 +1,6 @@
 //! The one place that names concrete adapters: reads the settings once, opens the store, builds the `Service`.
 use crate::infrastructure::rca::RcaAgent;
-use crate::infrastructure::{NoAgent, OsIds, ProcHost, StaticCatalog, StderrLog, SystemClock};
+use crate::infrastructure::{NoAgent, OsIds, PollingWaiter, ProcHost, StaticCatalog, StderrLog, SystemClock};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use t3_core::ports::{AgentApi, AuthStore, Clock, EventStore, Ids, Log, MetaStore, ModelCatalog, StorageProbe};
@@ -84,14 +84,18 @@ pub fn service(settings: &Settings, store: Arc<SqliteStore>) -> Result<Wired, St
         (Some(_), Some(_), None) => return Err("--rca-url needs --rca-workspace (T3_RCA_WORKSPACE): the rca workspace whose executor works where the projects' files are".into()),
         _ => Arc::new(NoAgent),
     };
-    let service = Service::new(Parts { env, auth: store.clone() as Arc<dyn AuthStore>, clock, ids, log, catalog, engine, agent, meta: store.clone() as Arc<dyn MetaStore>, storage: store as Arc<dyn StorageProbe>, host: Arc::new(ProcHost::default()), guest_host: settings.guest_host.clone() });
+    let service = Service::new(Parts { env, auth: store.clone() as Arc<dyn AuthStore>, clock, waiter: Arc::new(PollingWaiter), ids, log, catalog, engine, agent, meta: store.clone() as Arc<dyn MetaStore>, storage: store as Arc<dyn StorageProbe>, host: Arc::new(ProcHost::default()), guest_host: settings.guest_host.clone() });
     service.resume_runs();
     Ok(Wired { service, environment_id: id })
 }
 
 pub fn listen(settings: &Settings, bind: impl std::net::ToSocketAddrs) -> Result<(t3_http::Running, String), String> {
+    listen_with_traffic(settings, bind, None)
+}
+
+pub fn listen_with_traffic(settings: &Settings, bind: impl std::net::ToSocketAddrs, traffic_dir: Option<&std::path::Path>) -> Result<(t3_http::Running, String), String> {
     let wired = service(settings, open_store(&settings.state_dir)?)?;
-    let server = t3_http::serve(bind, wired.service).map_err(|e| format!("cannot listen: {e}"))?;
+    let server = t3_http::serve_with_traffic(bind, wired.service, traffic_dir).map_err(|e| format!("cannot listen: {e}"))?;
     Ok((server, wired.environment_id))
 }
 

@@ -4,12 +4,12 @@ import { workspaceTabRoute, chatRoute, type CheckoutRow } from '../domain/worksp
 import { SessionHeader, SessionTabsSheet } from '@lib/skin/ui';
 import { AvailabilityNotice } from './AvailabilityNotice';
 import { Logger } from '@lib/logging';
-import { router } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Pairing } from '../domain/mobile';
 import type { T3Conversation, T3MobilePort } from '../domain/t3Mobile';
+import { useAgentNav } from '../state/agentNav';
 
 export function T3SessionNavigation({
   session,
@@ -40,6 +40,7 @@ export function T3SessionNavigation({
   missing: boolean;
   focused: boolean;
 }) {
+  const nav = useAgentNav();
   const { top, bottom } = useSafeAreaInsets();
   const [actionError, setError] = useState('');
   const [open, setOpen] = useState(false);
@@ -80,7 +81,7 @@ export function T3SessionNavigation({
         await workspaceTabs.layout(pair, resourceCheckout, { action: 'select', id: next });
         if (!isCurrent()) return;
         dismiss();
-        router.replace(workspaceTabRoute(resourceCheckout, workspace));
+        nav.replace(workspaceTabRoute(resourceCheckout, workspace));
       } catch (cause) {
         Logger.withError(cause).warn('coding_agent.open_resource_tab_failed');
         if (isCurrent()) setError('Could not open the selected tab.');
@@ -103,14 +104,14 @@ export function T3SessionNavigation({
     if (!isCurrent()) return;
     dismiss();
     if (next !== id)
-      router.replace(chatRoute(next, checkout, checkoutId));
+      nav.replace(chatRoute(next, checkout, checkoutId));
   }
 
   return (
     <View ref={invalidateSelection}>
       <SessionHeader
         files={session}
-        onOpenTextSettings={() => router.push('/coding-agent/native-chat-settings')}
+        onOpenTextSettings={() => nav.push('/coding-agent/native-chat-settings')}
         workspace={workspace}
         title={sessions.find((s) => s.id === id)?.title ?? title}
         directory={currentCheckout?.directory}
@@ -123,14 +124,14 @@ export function T3SessionNavigation({
         tabCount={sessions.length + resources.length}
         onBack={onBack}
         onReconnect={onReconnect}
-        onOpenSourceControl={pair && !missing ? () => router.push(`/coding-agent/source-control?thread=${encodeURIComponent(id)}${checkoutId ? '&checkoutId=' + encodeURIComponent(checkoutId) : ''}`) : undefined}
-        onNewTab={currentCheckout && !missing ? () => router.push(workspaceTabRoute(currentCheckout.id, workspace, true)) : undefined}
+        onOpenSourceControl={pair && !missing ? () => nav.push(`/coding-agent/source-control?thread=${encodeURIComponent(id)}${checkoutId ? '&checkoutId=' + encodeURIComponent(checkoutId) : ''}`) : undefined}
+        onNewTab={currentCheckout && !missing ? () => nav.push(workspaceTabRoute(currentCheckout.id, workspace, true)) : undefined}
         onShowTabs={() => {
           setOpen(true);
           refresh();
         }}
       />
-      {missing && connected && <AvailabilityNotice missing onAction={() => router.replace('/coding-agent?host=1')} />}
+      {missing && connected && <AvailabilityNotice missing onAction={() => nav.replace('/coding-agent?host=1')} />}
       {open && (
         <SessionTabsSheet
           visible

@@ -87,6 +87,7 @@ struct Data {
     tokens: HashMap<String, TokenRecord>,
     tickets: HashMap<String, (TicketRecord, Millis, bool)>,
     meta: HashMap<String, String>,
+    missed: std::collections::HashSet<String>,
 }
 
 #[derive(Default)]
@@ -104,6 +105,11 @@ impl StorageProbe for FixedStorage {
 impl MemStore {
     pub fn history_reads(&self) -> u64 {
         self.1.load(Ordering::SeqCst)
+    }
+
+    /// Whether a meta key was read while it had no value: a test that writes a value late waits for this.
+    pub fn was_missed(&self, key: &str) -> bool {
+        self.data().missed.contains(key)
     }
 
     fn data(&self) -> std::sync::MutexGuard<'_, Data> {
@@ -222,7 +228,12 @@ impl AuthStore for MemStore {
 
 impl MetaStore for MemStore {
     fn get(&self, key: &str) -> StoreResult<Option<String>> {
-        Ok(self.data().meta.get(key).cloned())
+        let mut data = self.data();
+        let value = data.meta.get(key).cloned();
+        if value.is_none() {
+            data.missed.insert(key.into());
+        }
+        Ok(value)
     }
 
     fn set(&self, key: &str, value: &str) -> StoreResult<()> {
@@ -287,6 +298,8 @@ pub struct ScriptedAgent {
     pub clone_states: Mutex<HashMap<String, Vec<serde_json::Value>>>,
     /// The events `schedule_follow` sends, in order; it then asks the sink again with `None` until the sink stops.
     pub schedule_events: Mutex<Vec<serde_json::Value>>,
+    /// How a follower waits for its sink to stop and an attach for its stream to move; none, and each looks once.
+    pub waiter: Mutex<Option<std::sync::Arc<dyn Waiter>>>,
     /// The events `preview_follow` sends, in order, and the epoch and number it was asked to follow from; it then asks the sink again with `None`.
     pub preview_events: Mutex<Vec<serde_json::Value>>,
     pub preview_cursor: Mutex<Option<(String, u64)>>,
@@ -295,6 +308,14 @@ pub struct ScriptedAgent {
 pub type Responder = Box<dyn Fn(&Op) -> Option<Result<serde_json::Value, AgentError>> + Send>;
 
 impl ScriptedAgent {
+    fn wait(&self, what: &str, within: std::time::Duration, probe: &mut dyn FnMut() -> bool) -> bool {
+        let waiter = self.waiter.lock().unwrap().clone();
+        match waiter {
+            Some(waiter) => waiter.wait(what, within, probe),
+            None => probe(),
+        }
+    }
+
     fn state(&self) -> std::sync::MutexGuard<'_, Agents> {
         self.agents.lock().unwrap()
     }
@@ -470,18 +491,27 @@ impl AgentApi for ScriptedAgent {
         Ok(SetupBatch { ran: batch.ran, events: batch.events.into_iter().filter(|e| e.seq > after_seq).collect() })
     }
 
-    fn terminal_events(&self, _root: &str, terminal: &str, after_offset: Option<u64>, _: std::time::Duration) -> Result<crate::application::ports::TerminalBatch, AgentError> {
-        use crate::application::ports::TerminalEvent;
+    fn terminal_events(&self, _root: &str, terminal: &str, after_offset: Option<u64>, wait: std::time::Duration) -> Result<crate::application::ports::TerminalBatch, AgentError> {
+        use crate::application::ports::{TerminalBatch, TerminalEvent};
         self.called("terminal.attach");
         self.terminal_asks.lock().unwrap().push((terminal.to_string(), after_offset));
-        let streams = self.terminal_streams.lock().unwrap();
-        let Some(events) = streams.get(terminal) else { return Ok(crate::application::ports::TerminalBatch::default()) };
-        // A reader with an offset gets what moved the stream past it; one with none gets the snapshot and what came after it
-        let events = match after_offset {
-            None => events.iter().skip_while(|e| !matches!(e, TerminalEvent::Snapshot { .. })).take_while(|e| !matches!(e, TerminalEvent::Closed)).cloned().chain(events.iter().filter(|e| matches!(e, TerminalEvent::Closed)).cloned()).collect(),
-            Some(after) => events.iter().filter(|e| e.end().is_none_or(|end| end > after) && !matches!(e, TerminalEvent::Snapshot { .. })).cloned().collect(),
+        // Like the service, an attach with nothing past its offset waits up to `wait` for the stream to move
+        let read = || {
+            let streams = self.terminal_streams.lock().unwrap();
+            let Some(events) = streams.get(terminal) else { return Some(TerminalBatch::default()) };
+            // A reader with an offset gets what moved the stream past it; one with none gets the snapshot and what came after it
+            let events: Vec<TerminalEvent> = match after_offset {
+                None => events.iter().skip_while(|e| !matches!(e, TerminalEvent::Snapshot { .. })).take_while(|e| !matches!(e, TerminalEvent::Closed)).cloned().chain(events.iter().filter(|e| matches!(e, TerminalEvent::Closed)).cloned()).collect(),
+                Some(after) => events.iter().filter(|e| e.end().is_none_or(|end| end > after) && !matches!(e, TerminalEvent::Snapshot { .. })).cloned().collect(),
+            };
+            (!events.is_empty()).then_some(TerminalBatch { found: true, events })
         };
-        Ok(crate::application::ports::TerminalBatch { found: true, events })
+        let mut found = None;
+        self.wait("the terminal stream moves", wait, &mut || {
+            found = read();
+            found.is_some()
+        });
+        Ok(found.unwrap_or(TerminalBatch { found: true, events: vec![] }))
     }
 
     fn terminals(&self) -> Result<Vec<crate::application::ports::TerminalSummary>, AgentError> {
@@ -497,9 +527,7 @@ impl AgentApi for ScriptedAgent {
                 return Ok(());
             }
         }
-        while sink(None) == Follow::Continue {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        self.wait("the follower stops", std::time::Duration::MAX, &mut || sink(None) == Follow::Stop);
         Ok(())
     }
 
@@ -511,9 +539,7 @@ impl AgentApi for ScriptedAgent {
                 return Ok(());
             }
         }
-        while sink(None) == Follow::Continue {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        self.wait("the follower stops", std::time::Duration::MAX, &mut || sink(None) == Follow::Stop);
         Ok(())
     }
 
@@ -526,9 +552,7 @@ impl AgentApi for ScriptedAgent {
                 return Ok(());
             }
         }
-        while sink(None) == Follow::Continue {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        self.wait("the follower stops", std::time::Duration::MAX, &mut || sink(None) == Follow::Stop);
         Ok(())
     }
 
@@ -540,9 +564,7 @@ impl AgentApi for ScriptedAgent {
                 return Ok(());
             }
         }
-        while sink(None) == Follow::Continue {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        self.wait("the follower stops", std::time::Duration::MAX, &mut || sink(None) == Follow::Stop);
         Ok(())
     }
 
@@ -555,9 +577,7 @@ impl AgentApi for ScriptedAgent {
                 return Ok(());
             }
         }
-        while sink(serde_json::Value::Null) == Follow::Continue {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        self.wait("the follower stops", std::time::Duration::MAX, &mut || sink(serde_json::Value::Null) == Follow::Stop);
         Ok(())
     }
 }

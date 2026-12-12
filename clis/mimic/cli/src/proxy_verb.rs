@@ -13,7 +13,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::os::unix::fs::OpenOptionsExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use wf_kit::args::Parsed;
 
 use super::{fail, Done, Fail};
@@ -68,6 +68,9 @@ pub(super) fn listen_addr(text: &str) -> Result<SocketAddr, Fail> {
 pub(super) fn capture_listen(p: &Parsed) -> Result<(SocketAddr, Option<IpAddr>), Fail> {
     let listen = p.val("listen").unwrap_or("127.0.0.1:0");
     let Some(client) = p.val("client-ip") else {
+        if p.val("ca-name").is_some() {
+            return Err(fail("--ca-name requires --client-ip", "name the phone IP and the approved hosts with --client-ip and --allow-host"));
+        }
         return Ok((listen_addr(listen)?, None));
     };
     let next = "use --allow-host with --listen <Mac IPv4:port> and --client-ip <iPhone IPv4>";
@@ -84,6 +87,13 @@ pub(super) fn capture_listen(p: &Parsed) -> Result<(SocketAddr, Option<IpAddr>),
         return Err(fail("the listener and its client must be private or link-local IPv4 addresses, or both loopback", next));
     }
     Ok((local, Some(client.into())))
+}
+
+/// Writes the ready file whole or not at all: a waiter that reads it as soon as it exists never sees it empty.
+pub(super) fn write_ready(path: &str, text: &str) -> std::io::Result<()> {
+    let tmp = format!("{path}.partial");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path)
 }
 
 /// The address of this machine a host names: `localhost` or an address of IP.
@@ -154,6 +164,7 @@ impl Recorder {
         self.seq += 1;
         value["schema"] = json!(SCHEMA);
         value["seq"] = json!(self.seq);
+        value["at_ms"] = json!(wf_kit::time::now_ms());
         if writeln!(self.out, "{value}").and_then(|()| self.out.flush()).is_err() {
             self.write_failed();
             return;
@@ -326,19 +337,11 @@ fn direction_name(direction: Dir) -> &'static str {
 }
 
 /// Waits until the run is stopped or its duration is spent, then up to three seconds for the connections still open.
-pub(super) fn serve_until(stop: &AtomicBool, duration: Option<u64>, live: &dyn Fn() -> u32) {
-    let started = Instant::now();
-    while !stop.load(Ordering::SeqCst) {
-        if duration.is_some_and(|limit| started.elapsed() >= Duration::from_secs(limit)) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+pub(super) fn serve_until(stop: &AtomicBool, duration: Option<u64>, done: impl Fn() -> bool, live: impl Fn() -> u32) {
+    let run = duration.map_or(Duration::MAX, Duration::from_secs);
+    let _ = waits::wait_until("the run is stopped or done", run, || (stop.load(Ordering::SeqCst) || done()).then_some(()));
     stop.store(true, Ordering::SeqCst);
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while live() > 0 && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let _ = waits::wait_until("the open connections close", Duration::from_secs(3), || (live() == 0).then_some(()));
 }
 
 /// Runs the proxy: it listens on the loopback, forwards to the one upstream and writes what crossed until it is stopped.
@@ -390,10 +393,10 @@ pub fn proxy_verb(p: &Parsed) -> Done {
     recorder.lock().unwrap_or_else(|e| e.into_inner()).header(&public, bound);
     if let Some(ready) = p.val("ready") {
         let note = json!({"listen": bound.to_string(), "upstream": public, "out": out});
-        std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
+        write_ready(ready, &format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy: listening on {bound}, forwarding to {public}, writing {out}");
-    serve_until(&stop, duration, &|| proxy.live());
+    serve_until(&stop, duration, || false, || proxy.live());
     drop(proxy);
     let mut recorder = recorder.lock().unwrap_or_else(|e| e.into_inner());
     recorder.footer();

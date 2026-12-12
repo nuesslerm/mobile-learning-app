@@ -11,6 +11,7 @@ features: leetcode
 -- Gates: keyboard shown, EditorHelperRails fully above the keyboard, every typed line present, Run Local passes,
 -- zero JS warnings per problem. The run itself is recorded by the harness runner.
 local android = device.platform == "android"
+local focus_editor = dofile("e2e/support/focus-editor.lua")
 local out = env.out or (".agents/tmp/runs/editor-typing-" .. device.platform)
 local base = env.base or (not android and "http://127.0.0.1:8800/mla-tamagui" or nil)
 assert_true(base, "pass --env base=<update link>; wf test run does")
@@ -19,7 +20,7 @@ os.execute("mkdir -p " .. out)
 -- read from the Run Result tab.
 local READY = 'ProblemEditorScreen'
 local function choose_autocomplete_off()
-  device:open_link(base .. "/blind75")
+  device:open_link(base .. "/leetcode/settings")
   device:assert_visible({id='LeetcodeListRunnerRow'}, {timeout=60000})
   device:extended_wait_until{condition=function()
     for _, l in ipairs(device:get_logs{level='info'}) do if l:find('route.change', 1, true) then return true end end
@@ -309,8 +310,7 @@ for _, p in ipairs(SOL) do
   else
     -- a seeded editor is still focused from opening: a tap there could set its caret after Ctrl+End (18 Oct, two-sum part 2)
     if not focused then
-      device:tap_on({css='.cm-line:last-child'}) -- focusing the editor raises the keyboard and with it the toolbar rail
-      device:assert_visible({id='EditorHelperRails'})
+      focus_editor(device, {css='.cm-line:last-child'}) -- focusing the editor raises the keyboard and with it the toolbar rail
     end
     device:press_key('Ctrl+End') -- typing goes on at the end of the buffer
   end

@@ -12,7 +12,8 @@ doctest = false
 [dependencies]
 t3-core = { path = "../core" }
 serde_json = { version = "1", features = ["preserve_order"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
+sqlx = { workspace = true }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 
 [dev-dependencies]
 tempfile = "3"

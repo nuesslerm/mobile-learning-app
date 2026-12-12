@@ -15,8 +15,8 @@ testing = ["orca-core/testing"]
 orca-core = { path = "../core" }
 orca-map-workspace = { path = "../map-workspace" }
 orca-map-agent = { path = "../map-agent" }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-schedules = { path = "../../../libraries/agent-api/agent-api-schedules" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-schedules = { version = "0.1", registry = "mla" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 

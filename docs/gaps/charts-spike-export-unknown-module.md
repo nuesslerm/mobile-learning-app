@@ -22,4 +22,4 @@ Either delete the probe, since its question (whether victory-native renders on t
 
 ## Re-checked 2026-10-24
 
-`components/charts-spike/ChartSpike.tsx`, the route and `lib/skiaWeb.ts` are still in the tree and `frontend/mla-tamagui/e2e/verify-charts-spike.mjs` still exists, so the probe and its cold-load crash stand. Not fixed; deleting the probe is the cheaper fix (its question is answered).
+`components/charts-spike/ChartSpike.tsx`, the route and `lib/skiaWeb.ts` are still in the tree and its verify script (`verify-charts-spike.mjs`) existed then, so the probe and its cold-load crash stand. Not fixed; deleting the probe is the cheaper fix (its question is answered).

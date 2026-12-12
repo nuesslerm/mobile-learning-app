@@ -15,13 +15,16 @@ doctest = false
 testing = []
 
 [dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-schedules = { path = "../../../libraries/agent-api/agent-api-schedules" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-schedules = { version = "0.1", registry = "mla" }
 rca-agent-core = { path = "../agent-core" }
+
+[dev-dependencies]
 
 [package.metadata.arch]
 type = "rust-lib"

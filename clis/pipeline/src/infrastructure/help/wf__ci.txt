@@ -27,14 +27,22 @@ Commands:
   concurrency [options]
                        Busy and queued runner slots of the account against the
                        cap of 20.
+  graph [options] [workflow...]
+                       The job graph of workflow files, reusable workflows
+                       expanded and stage-gated jobs dropped.
   proven [options]     The shards of a stage that already passed on the same
                        inputs, so they need no runner.
+  cost                 What the build-cache providers (Azure, R2, B2) cost this
+                       month, as one JSON line.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
   cache-misses [options]
                        Why each task of this run ran instead of replaying, and
                        the replay rate per stage.
+  cargo-timings <cargo-timing.html> --started-ms <ms>
+                       The crates a cargo build compiled, one CI unit each, so
+                       the report breaks the build step down.
   compiler-output <export-dir|bundle.js>
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.

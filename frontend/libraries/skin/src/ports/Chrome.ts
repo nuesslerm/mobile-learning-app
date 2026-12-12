@@ -19,6 +19,8 @@ export interface ScreenHeaderProps {
   title: string;
   /** A second line under the title, for context. */
   subtitle?: string;
+  /** What the top-left control is: the back arrow (default) or the drawer button. `onBack` is its handler either way. */
+  leading?: 'back' | 'drawer';
   onBack?: () => void;
   backAccessibilityLabel?: string;
   /** The screen takes the platform's own glass bar where there is one, in place of a bar drawn in the screen. */

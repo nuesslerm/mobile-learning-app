@@ -2,11 +2,12 @@ packages:
   - backend/*
   - clis/*
   - clis/harness-browser/plugins/device-frame-ui
+  - dbs/*/ts
   - frontend/ci-dashboard
   - frontend/feature-kit
   - frontend/mla-tamagui
   - frontend/mla-tamagui/features/coding-agent
-  - frontend/mla-tamagui/features/settings
+  - settings
   - frontend/mla-tamagui/features/shell
   - frontend/libraries/app-config
   - frontend/libraries/skin
@@ -19,11 +20,15 @@ packages:
   - libraries/browser-client
   - frontend/libraries/lint-rules
   - frontend/libraries/flow-test-harness
+  - frontend/libraries/device-frame
+  - frontend/libraries/mock-keyboard
   - frontend/libraries/gesture-geometry
+  - libraries/waits/ts
   - frontend/libraries/keyboard
   - frontend/libraries/navigation
   - libraries/hook-runtime
-  - frontend/libraries/logging
+  - libraries/logging/ts
+  - libraries/logging/ts-tracing
   - frontend/libraries/remote-chat-agent-contracts
   - frontend/libraries/tamagui-design-system
   - frontend/libraries/webview-rpc

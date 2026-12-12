@@ -280,7 +280,7 @@ exports.createNodes = [
         !f.startsWith('references/') &&
         readFileSync(join(root, f), 'utf8').includes('[workspace]')
     );
-    // path dependencies cross workspaces (service-kit builds clis/telemetry, the vnc listener clis/wf-kit and clis/wf-login),
+    // path dependencies cross workspaces (service-kit builds libraries/logging/rust, the vnc listener clis/wf-kit and clis/wf-login),
     // so every crate is known first
     const all = new Map(
       workspaces.flatMap((m) => crates(root, m)).map((c) => [c.name, c])

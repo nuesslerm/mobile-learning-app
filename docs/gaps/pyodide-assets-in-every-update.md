@@ -3,7 +3,7 @@ status: open
 area: leetcode
 paths:
   - "frontend/mla-tamagui/features/leetcode/data/pyodide/assets.ts"
-  - "frontend/mla-tamagui/metro.config.js"
+  - "frontend/mla-tamagui/metro.config.ts"
 opened: 2026-11-20
 last_verified: 2026-11-20
 links: []

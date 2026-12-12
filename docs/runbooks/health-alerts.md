@@ -7,7 +7,7 @@ tier: runbook
 # health-alerts
 
 `reporting-service` samples every 15 s and publishes each sweep's samples as gauges to a Better Stack OTLP metrics source
-(`clis/telemetry` `OtlpMetricsSink`, one request per batch). ORDS keeps the history; these rules read the live copy. Plan:
+(`libraries/logging/rust` `OtlpMetricsSink`, one request per batch). ORDS keeps the history; these rules read the live copy. Plan:
 `docs/plans/health-metrics/plan.md`.
 
 ## Prerequisites (the owner, once)

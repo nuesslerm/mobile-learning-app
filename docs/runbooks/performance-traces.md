@@ -28,6 +28,29 @@ ORDER BY started DESC;
 
 Set `WF_PERFORMANCE_DB` to choose another file and `WF_PERFORMANCE_PROFILE` to name a comparable machine and build profile. For the suite, `--db` and `--profile` also work. Set `WF_PERFORMANCE_SEND=1` or pass `--send` to the performance suite to export p95 gauges using `BETTERSTACK_METRICS_HOST` and `BETTERSTACK_METRICS_TOKEN`. The verdict reports the delivery status. SQLite commits before export.
 
+### Spans from the app on a phone or simulator
+
+`wf test run --performance --serve --host <address> --port 4318` runs the receiver until you stop it and prints one JSON line with its endpoint. Each session is one run (suite `app-session`) in the same database. Bind it to an address the device can reach, such as the Mac's Tailscale address, because the default `127.0.0.1` is only the Mac itself, and the receiver takes unauthenticated posts. Publish the app with the variable set so the bundle bakes it in:
+
+```sh
+wf test run --performance --serve --host "$(tailscale ip -4)" --port 4318
+EXPO_PUBLIC_TRACE_LOOPBACK_URL="http://$(tailscale ip -4):4318" wf ship eas --initial-route /
+```
+
+The app then sends every `ui.fcp`, `ui.lcp`, `http.client` and `db.*` span here, and a smaller set (screen timings, failures, calls over 100 ms) to Better Stack through its log pipeline. Query the spans with `SELECT name, count(*) FROM spans GROUP BY name`; `span_attributes` holds each span's attributes as JSON (`screen`, `route`, `app.version`, `update.group`).
+
+### The dashboard
+
+`wf ci db dashboard` adds a `traces` section to the snapshot of the [dashboard](https://nuesslerm.github.io/mobile-learning-app/): the rollup of the newest 60 runs in `clis/app-bench/history.sqlite` for `ui.fcp`, `ui.lcp`, `http.client` and `db.*`. The **App Screens** tab shows each screen's latest FCP and LCP with how the LCP moved since the commit before, a trend of one screen's LCP over commits, and the slowest calls of the latest commit. A session stopped with Ctrl-C rolls its spans up on the way out; `--prune` rolls up every run. Commit the database to put a session on the dashboard. A sealed database (`wf perf seal`) is opened with `CI_DB_KEY`, and a history that cannot be read leaves the section empty and says why in `tracesError`.
+
+### Screen budgets
+
+`wf test run --performance --check-screens` fails when a screen of the latest app session has an FCP or LCP p95 over its budget, or a p50 more than 50% (and 25 ms) slower than the previous session of the same profile. The budgets are in `clis/app-bench/scenarios/app-screens.json`: one p95 per span name and a `screens` map to override one screen with a reason. Layout roots are not screens and are skipped. A lefthook job runs it whenever the history database or that file is staged, so a regressing session cannot be committed. The check needs a plain database: a sealed one is opened first.
+
+### Keeping the file small
+
+Raw spans make the database large, and GitHub refuses a file over 100 MB. `wf test run --performance --prune` rolls every run's spans up into `span_rollup` (calls, p50, p95 and max per span name and screen), then drops the raw spans of runs outside the newest two per suite (`--keep-runs`) or older than 14 days (`--keep-days`), and vacuums the file. The dashboard trends the rollup. The seal filter (`wf perf seal`) refuses a commit whose sealed file would pass 90 MB and names this command.
+
 ## CI
 
 The CLI build pipeline runs these integration cases on Ubuntu x64 on pushes to dev. The first passing run pins a baseline for this fixture and runner. Each required operation must meet the ceiling in `clis/app-bench/scenarios/rca-hosts-trace.json` and stay within the baseline p95 plus the greater of 50% or the minimum change for that operation. The default minimum is 0.10 ms. Executor file reads and artifact stats use 3 ms because consecutive local runs showed 1–2 ms of p95 variation in those operations. The fixed reference catches cumulative drift. If GitHub evicts the baseline cache, the absolute limits still apply and the next passing run reseeds it.
@@ -57,6 +80,12 @@ Open an endpoint in **Endpoint coverage** to inspect individual invocations. **P
 ## Harness journeys
 
 The device harnesses emit nested OpenTelemetry spans for setup, Lua calls, named steps, waits and teardown. Browser calls include the daemon RPC and iOS calls include the simulator bridge operation. Android includes adb and UI server calls. The flow harness times Vitest and the separate Chromium golden pass. Times include child spans. Summing parents and children double counts their work.
+
+Start a queue with `wf --performance fuzzer queue run` to capture a
+`fuzzer.goal` span for each finished goal. Its child spans time accessibility,
+Mimic lookup, model choice, screen receipt storage and the tap. The capture
+also collects the Rust device commands in the same SQLite run. The queue
+event log remains the source for action labels and outcomes.
 
 ```sh
 WF_PERFORMANCE_DB=/tmp/tamil.sqlite wf --performance flow run tests/flow/tamilLessons.flow.test.tsx --json

@@ -5,9 +5,9 @@ say how often a hash that had already been executed replayed. Run it in the
 report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
 the sealed CI database (CI_DB_KEY, or WF_CI_SEALED_FILE), merges this run's job
 files over it in a private copy, and decides each reason from what the jobs
-recorded (NX_TASKS: workflow, cache stage, whether the restored cache directory
-and Nx's cache_outputs table held the hash; CI_CACHE_EVENTS: the restores and
-saves). `wf ci db merge` stores the same reasons in NX_TASKS.MISS_REASON and
+recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
+and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and
+saves). `wf ci db merge` stores the same reasons in CI_TASK.miss_reason and
 MISS_DETAIL.
 
 Reasons (one per task that ran):

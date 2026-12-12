@@ -14,12 +14,12 @@ doctest = false
 async-trait.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-state = { path = "../../../libraries/agent-api/agent-api-state" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-state = { version = "0.1", registry = "mla" }
 rca-agent-core = { path = "../agent-core" }
 
 [dev-dependencies]
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto", features = ["testing"] }
+agent-api-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 
 [features]
 testing = []

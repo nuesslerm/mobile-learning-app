@@ -15,6 +15,7 @@ doctest = false
 testing = []
 
 [dependencies]
+waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 base64.workspace = true
 futures-util.workspace = true
@@ -47,27 +48,29 @@ rca-group-preview = { path = "../group-preview" }
 rca-group-browser = { path = "../group-browser" }
 rca-group-attachments = { path = "../group-attachments" }
 rca-group-catalog = { path = "../group-catalog" }
-agent-api-attachments = { path = "../../../libraries/agent-api/agent-api-attachments" }
+agent-api-attachments = { version = "0.1", registry = "mla" }
 # The groups the use cases serve answer in the words of their contract crates, through the executor actions of the families they call
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-service = { path = "../../../libraries/agent-api/agent-api-service" }
-agent-api-state = { path = "../../../libraries/agent-api/agent-api-state" }
-agent-api-agent = { path = "../../../libraries/agent-api/agent-api-agent" }
-agent-api-workspace = { path = "../../../libraries/agent-api/agent-api-workspace" }
-exec-git = { path = "../../../libraries/agent-api/exec-git" }
-agent-api-terminal = { path = "../../../libraries/agent-api/agent-api-terminal" }
-agent-api-git = { path = "../../../libraries/agent-api/agent-api-git" }
+agent-api-proto = { version = "0.1", registry = "mla" }
+agent-api-service = { version = "0.1", registry = "mla" }
+agent-api-runs = { version = "0.1", registry = "mla" }
+agent-api-state = { version = "0.1", registry = "mla" }
+agent-api-agent = { version = "0.1", registry = "mla" }
+agent-api-workspace = { version = "0.1", registry = "mla" }
+exec-git = { version = "0.1", registry = "mla" }
+agent-api-terminal = { version = "0.1", registry = "mla" }
+agent-api-git = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
 rca-group-hosted = { path = "../group-hosted", features = ["testing"] }
 rca-group-preview = { path = "../group-preview", features = ["testing"] }
 rca-group-attachments = { path = "../group-attachments", features = ["testing"] }
 rca-group-catalog = { path = "../group-catalog", features = ["testing"] }
-agent-api-preview = { path = "../../../libraries/agent-api/agent-api-preview" }
-agent-api-browser = { path = "../../../libraries/agent-api/agent-api-browser" }
-agent-api-attachments = { path = "../../../libraries/agent-api/agent-api-attachments" }
-agent-api-catalog = { path = "../../../libraries/agent-api/agent-api-catalog" }
-agent-api-hosted = { path = "../../../libraries/agent-api/agent-api-hosted" }
+agent-api-preview = { version = "0.1", registry = "mla" }
+agent-api-browser = { version = "0.1", registry = "mla" }
+agent-api-attachments = { version = "0.1", registry = "mla" }
+agent-api-catalog = { version = "0.1", registry = "mla" }
+agent-api-runs = { version = "0.1", registry = "mla", features = ["testing"] }
+agent-api-hosted = { version = "0.1", registry = "mla" }
 rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
 rca-cli-driver = { path = "../cli-driver", features = ["testing"] }
 rca-group-agent = { path = "../group-agent", features = ["testing"] }

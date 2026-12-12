@@ -140,7 +140,7 @@ fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_d
 }
 
 /// Prints the ledger line of the Nx run that started at `since` (nothing when it left no `run.json`).
-pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &[crate::infrastructure::ci_tests::Seen]) {
+pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) {
     let Some(home) = std::env::var_os("HOME") else {
         crate::infrastructure::ci_tests::persist(stage, target, seen, &[]);
         return;
@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn given_an_nx_task_id_when_its_target_is_read_then_a_target_with_a_colon_is_whole() {
         assert_eq!(target_of("mla-tamagui:test:flow"), "test:flow");
-        assert_eq!(target_of("@feature/settings:test:unit"), "test:unit");
+        assert_eq!(target_of("@feature/shell:test:unit"), "test:unit");
         assert_eq!(target_of("crate-wf:cargo-flow"), "cargo-flow");
         assert_eq!(target_of("noproject"), "");
     }

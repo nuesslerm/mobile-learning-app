@@ -355,7 +355,7 @@ fn the_sealed_local_copy_saves_vault_calls_and_stands_in_only_where_it_is_safe()
 
     // When the copy is older than its TTL, tampered with, or read against another server
     v.forget();
-    std::thread::sleep(std::time::Duration::from_millis(1100));
+    waits::pace("the cached copy to age past its TTL", std::time::Duration::from_millis(1100));
     get(&[("WF_SECRETS_CACHE_TTL_SEC", "0")]);
     let stale_calls = v.calls().len();
     let mut sealed = std::fs::read(&copy).unwrap();
@@ -418,6 +418,7 @@ fn the_doctor_reports_drift_between_the_registry_and_the_vault_and_registry_sync
     // Given a repository whose cargo and rebuilt wf are stubs
     let repo = v.dir.path().join("repo");
     std::fs::create_dir_all(repo.join("clis/target/release")).unwrap();
+    std::fs::create_dir_all(repo.join("backend/service-kit/data")).unwrap();
     assert!(Command::new("git").args(["init", "-q", "-b", "main"]).current_dir(&repo).status().unwrap().success());
     std::fs::write(repo.join("clis/Cargo.toml"), "[workspace]\n").unwrap();
     let log = v.dir.path().join("sync.log");

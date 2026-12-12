@@ -31,6 +31,8 @@ export type ScreenHeaderSpec = {
   subtitle?: string;
   nativeTitle?: 'capsule' | 'hidden';
   leadingStatus?: HeaderStatusSpec;
+  /** What the top-left control is: the back arrow (default) or the drawer button. `onBack` is its handler either way. */
+  leading?: 'back' | 'drawer';
   onBack?: () => void;
   backAccessibilityLabel?: string;
   /** Today's one pill: the actions, then the menu last. Ignored when `groups` is given. */

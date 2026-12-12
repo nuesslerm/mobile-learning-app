@@ -184,13 +184,10 @@ impl Pushed {
     }
 
     async fn until(&self, what: &str, ready: impl Fn(&[Event]) -> bool) {
-        for _ in 0..400 {
-            if ready(&self.events()) {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
+        let seen = waits::poll_until_async(what, Duration::from_secs(4), || ready(&self.events()).then_some(())).await;
+        if seen.is_err() {
+            panic!("{what}: {:?}", self.events().iter().map(|e| (e.seq, e.kind.clone())).collect::<Vec<_>>());
         }
-        panic!("{what}: {:?}", self.events().iter().map(|e| (e.seq, e.kind.clone())).collect::<Vec<_>>());
     }
 }
 
@@ -279,12 +276,7 @@ async fn given_a_stream_that_outgrew_the_kept_tail_when_a_reader_resumes_from_be
     let end = big.len() as u64;
     let seen = rig.ask(api::LIST, json!({"workspace": "w1"})).await;
     assert_eq!(seen["result"]["terminals"][0]["terminal"], json!("t1"));
-    for _ in 0..400 {
-        if rig.ask(api::LIST, json!({"workspace": "w1"})).await["result"]["terminals"][0]["offset"] == json!(end) {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    let _ = waits::wait_until_async("the terminal holds every byte", Duration::from_secs(4), async || (rig.ask(api::LIST, json!({"workspace": "w1"})).await["result"]["terminals"][0]["offset"] == json!(end)).then_some(())).await;
     // When a reader resumes from offset 10 and another from the end
     let (old, behind) = rig.ask_on(api::ATTACH, json!({"workspace": "w1", "terminal": "t1", "after_offset": 10})).await;
     let (_, current) = rig.ask_on(api::ATTACH, json!({"workspace": "w1", "terminal": "t1", "after_offset": end})).await;
@@ -294,7 +286,7 @@ async fn given_a_stream_that_outgrew_the_kept_tail_when_a_reader_resumes_from_be
     let snapshot = &behind.events()[0];
     assert_eq!((snapshot.kind.as_str(), snapshot.data["reset"].clone(), snapshot.data["offset"].clone(), snapshot.seq), ("terminal.snapshot", json!(true), json!(end), end));
     assert_eq!(b64::decode(snapshot.data["data"].as_str().unwrap()).unwrap().len(), api::RETAIN);
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    waits::pace_async("a replay for a caught-up reader would have arrived by now", Duration::from_millis(50)).await;
     assert!(current.events().is_empty());
     // And an offset past the end is refused with its code
     assert_eq!(code(&rig.ask(api::ATTACH, json!({"workspace": "w1", "terminal": "t1", "after_offset": end + 1})).await), json!(api::code::OFFSET_AHEAD));

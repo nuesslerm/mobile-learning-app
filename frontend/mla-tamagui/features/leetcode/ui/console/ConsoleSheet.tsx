@@ -5,13 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 
 import { captionsOf } from '../../domain/console/caseFields';
-import { CONSOLE_SNAP_PERCENT, FLOATING_CONSOLE_SNAP_PERCENT } from '../../domain/console/layout';
+import { ANDROID_CONSOLE_SNAP_PERCENT, CONSOLE_SNAP_PERCENT, FLOATING_CONSOLE_SNAP_PERCENT } from '../../domain/console/layout';
 import type { Blind75Problem } from '../../domain/models';
 import type { ConsoleState, ConsoleTab } from '../../state/console/useConsole';
 import { CaseChips } from './CaseChips';
 import { CaseFields } from './CaseFields';
 
-const SNAP_POINTS = [CONSOLE_SNAP_PERCENT];
+const SNAP_POINTS = [Platform.OS === 'android' ? ANDROID_CONSOLE_SNAP_PERCENT : CONSOLE_SNAP_PERCENT];
 const FLOATING_SNAP_POINTS = [FLOATING_CONSOLE_SNAP_PERCENT];
 const FLOATING_CONTENT = { gap: 4, paddingHorizontal: 16, paddingTop: 0, paddingBottom: 38 };
 const FLOATING_EDIT_CONTENT = { ...FLOATING_CONTENT, gap: 0 };
@@ -32,12 +32,13 @@ type Props = {
   result: React.ReactNode;
   footer: React.ReactNode;
   onSheetClosed: () => void;
+  onSheetHidden?: () => void;
   editorHeightBelowNativeHeader?: number;
   nativeHeaderBottom?: number;
 };
 
 const floating = Platform.OS === 'ios';
-export function ConsoleSheet({ problem, console: state, colorScheme, fieldError, result, footer, onSheetClosed, editorHeightBelowNativeHeader, nativeHeaderBottom }: Props) {
+export function ConsoleSheet({ problem, console: state, colorScheme, fieldError, result, footer, onSheetClosed, onSheetHidden, editorHeightBelowNativeHeader, nativeHeaderBottom }: Props) {
   const captions = React.useMemo(() => captionsOf(problem), [problem]);
   const firstField = React.useRef<React.ElementRef<typeof TextInput>>(null);
   const [focusAdded, setFocusAdded] = React.useState(false);
@@ -67,6 +68,7 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
       accessible={false}
       open={state.open}
       onOpenChange={(open) => !open && onSheetClosed()}
+      onClosed={onSheetHidden}
       snapPoints={floating ? FLOATING_SNAP_POINTS : SNAP_POINTS}
       handleLabel="Close console"
       testID="ConsoleSheet"

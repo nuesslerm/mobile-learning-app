@@ -19,7 +19,8 @@ const PEN_LIFT_MS: u64 = 300;
 
 enum Job {
     Status(mpsc::Sender<Value>),
-    Stop(mpsc::Sender<()>),
+    /// Answered once the daemon is down; the daemon then waits for the answer to be written before it exits.
+    Stop(mpsc::Sender<()>, mpsc::Receiver<()>),
     Call(Value, mpsc::Sender<Value>),
 }
 
@@ -40,9 +41,11 @@ fn serve_request(mut request: tiny_http::Request, jobs: &mpsc::Sender<Job>) {
         ("POST", "/stop") => {
             // Answered once the browsers are closed and the registry entry is gone, so a caller can clean up after it.
             let (tx, rx) = mpsc::channel();
-            let _ = jobs.send(Job::Stop(tx));
+            let (written, write_seen) = mpsc::channel();
+            let _ = jobs.send(Job::Stop(tx, write_seen));
             let _ = rx.recv();
             respond(request, 200, &json!({ "ok": true }));
+            let _ = written.send(());
         }
         (_, p) if p == "/_mcp/device-frame" || p.starts_with("/_mcp/device-frame/") => serve_device_frame(request, p),
         ("POST", "/call") => {
@@ -397,6 +400,7 @@ impl Daemon {
             "tap" => json!({ "t": t, "kind": "tap", "x": result["x"], "y": result["y"], "ref": args.get("ref").unwrap_or(&args["selector"]) }),
             "press" => json!({ "t": t, "kind": "press", "key": args["key"] }),
             "type" if result["mode"] == "caret" => json!({ "t": t, "kind": "type", "chars": result["keys"] }),
+            "drag" if args["from"].is_object() => json!({ "t": t, "kind": "drag", "from": args["from"], "to": args["to"] }),
             "drag" => json!({ "t": t, "kind": "drag", "ref": args["ref"] }),
             "stroke" | "trace" => json!({ "t": t, "kind": method, "ref": args["ref"], "samples": result["samples"], "coalesced": result["coalesced"], "maxMoveMs": result["maxMoveMs"] }),
             "swipe" => json!({ "t": t, "kind": "swipe", "x": result["from"]["x"], "y": result["from"]["y"] }),
@@ -439,7 +443,12 @@ impl Daemon {
                 let (scope, elements) = if interactive {
                     ("interactive", b.page().interactive_controls()?)
                 } else {
-                    let elements = b.page().eval(&crate::infrastructure::driver::visible_hierarchy())?;
+                    let expression = if args["markup"] == true {
+                        crate::infrastructure::driver::visible_hierarchy_with_markup()
+                    } else {
+                        crate::infrastructure::driver::visible_hierarchy()
+                    };
+                    let elements = b.page().eval(&expression)?;
                     ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
                 };
                 if args["diff"] != true {
@@ -526,7 +535,7 @@ impl Daemon {
                     for ch in typed.chars() {
                         if !starts.is_empty() {
                             let gap = if human { cdp::attached::human_key_gap_ms(previous) / speed } else { 35.0 };
-                            std::thread::sleep(Duration::from_secs_f64(gap / 1000.0));
+                            waits::pace("a thumb's gap between keys", Duration::from_secs_f64(gap / 1000.0));
                         }
                         starts.push(std::time::Instant::now());
                         page.key_tint(ch);
@@ -552,7 +561,7 @@ impl Daemon {
                 let key = text(args, "key").ok_or("key is required")?.to_string();
                 let repeat = args.get("repeat").and_then(Value::as_u64).unwrap_or(1);
                 let b = self.find_app(args, false)?;
-                if !matches!(key.as_str(), "Escape" | "Meta+f" | "Meta+g" | "Meta+Shift+g" | "Meta+l") && !b.page().editable_has_focus()? {
+                if !matches!(key.as_str(), "Escape" | "Control+Meta+2" | "Meta+f" | "Meta+g" | "Meta+Shift+g" | "Meta+l") && !b.page().editable_has_focus()? {
                     return Err("press: nothing editable has focus -- tap a field first".into());
                 }
                 for _ in 0..repeat {
@@ -561,11 +570,20 @@ impl Daemon {
                 Ok(json!({ "key": key, "repeat": repeat }))
             }
             "drag" => {
+                let steps = args.get("steps").and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(12) as u32;
+                let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(0);
+                if args.get("from").is_some() || args.get("to").is_some() {
+                    let point = |key| args[key]["x"].as_f64().zip(args[key]["y"].as_f64());
+                    let (Some(from), Some(to)) = (point("from"), point("to")) else { return Err("drag requires numeric from and to points".into()) };
+                    let b = self.find_app(args, true)?;
+                    let (ox, oy, scale) = screen_origin(b);
+                    let page = |(x, y)| (ox + x * scale, oy + y * scale);
+                    b.page().drag_points(page(from), page(to), steps, delay)?;
+                    return Ok(json!({ "from": args["from"], "to": args["to"] }));
+                }
                 let reference = text(args, "ref").ok_or("ref is required")?.to_string();
                 let (dx, dy) = (args.get("dx").and_then(Value::as_f64), args.get("dy").and_then(Value::as_f64));
                 let (Some(dx), Some(dy)) = (dx, dy) else { return Err("dx and dy are required numbers".into()) };
-                let steps = args.get("steps").and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(12) as u32;
-                let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(0);
                 self.find_app(args, false)?.page().drag(&reference, dx, dy, steps, delay)?;
                 Ok(json!({ "dragged": reference, "dx": args["dx"], "dy": args["dy"] }))
             }
@@ -816,20 +834,14 @@ impl Daemon {
                 let session = b.session.as_mut().ok_or("Shell not loaded, open first")?;
                 session.device.wait_done = None;
                 session.page.eval(&expression)?;
-                let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms + 1500);
-                loop {
+                let reported = waits::wait_until("the page script reports", Duration::from_millis(ms + 1500), || {
                     if stopping.load(Ordering::SeqCst) {
-                        return Err("wait-observe: daemon stopped".into());
+                        return Some(Err("wait-observe: daemon stopped".to_string()));
                     }
                     session.tick();
-                    if let Some(payload) = session.device.wait_done.take() {
-                        return Ok(json!({ "result": payload }));
-                    }
-                    if std::time::Instant::now() >= deadline {
-                        return Err("wait-observe: the page script never reported".into());
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                }
+                    session.device.wait_done.take().map(|payload| Ok(json!({ "result": payload })))
+                });
+                reported.unwrap_or_else(|_| Err("wait-observe: the page script never reported".into()))
             }
             "outerEval" => {
                 let expression = text(args, "expression").ok_or("expression is required")?.to_string();
@@ -970,18 +982,19 @@ impl Daemon {
                     strokes
                 } else {
                     // Cropped from a whole-viewport capture, once the pad holds still (a route transition moves it).
-                    let mut found = None;
-                    for _ in 0..30 {
-                        let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
-                        let (png, vw) = page.viewport_png()?;
-                        let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
-                        if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
-                            found = Some(harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h])?);
-                            break;
-                        }
-                        std::thread::sleep(Duration::from_millis(100));
-                    }
-                    let strokes = found.ok_or_else(|| format!("trace: \"{reference}\" kept moving for 3 s"))?;
+                    let still = waits::wait_until("the trace pad holds still", Duration::from_secs(3), || {
+                        let mut capture = || -> Res<Option<_>> {
+                            let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
+                            let (png, vw) = page.viewport_png()?;
+                            let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
+                            if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
+                                return harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h]).map(Some);
+                            }
+                            Ok(None)
+                        };
+                        capture().transpose()
+                    });
+                    let strokes = still.map_err(|_| format!("trace: \"{reference}\" kept moving for 3 s"))??;
                     if strokes.is_empty() {
                         return Err(format!("trace: no template shows on \"{reference}\""));
                     }
@@ -992,7 +1005,7 @@ impl Daemon {
                 let (mut samples, mut sent, mut coalesced, mut max_move_ms) = (0, 0, 0, 0);
                 for (index, stroke) in strokes.iter().enumerate() {
                     if index > 0 {
-                        std::thread::sleep(Duration::from_millis(PEN_LIFT_MS));
+                        waits::pace("the pen lifts between strokes", Duration::from_millis(PEN_LIFT_MS));
                     }
                     let on_page: Vec<(f64, f64)> = stroke.iter().map(|(x, y)| (bx + x, by + y)).collect();
                     let drawn = if human { cdp::attached::human_stroke_samples(&on_page)? } else { cdp::attached::stroke_samples(&on_page, false, 12)? };
@@ -1142,8 +1155,8 @@ pub fn run(args: &[String]) -> Option<i32> {
             Ok(Job::Status(reply)) => {
                 let _ = reply.send(devices.status());
             }
-            Ok(Job::Stop(reply)) => {
-                stopped = Some(reply);
+            Ok(Job::Stop(reply, written)) => {
+                stopped = Some((reply, written));
                 break 'serve;
             }
             Ok(Job::Call(request, reply)) => {
@@ -1161,10 +1174,10 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     devices.shutdown();
     unregister(&slot, &url);
-    if let Some(reply) = stopped {
+    if let Some((reply, written)) = stopped {
         let _ = reply.send(());
         // The connection thread writes the answer; the process must outlive it.
-        std::thread::sleep(Duration::from_millis(200));
+        let _ = written.recv_timeout(Duration::from_secs(2));
     }
     Some(0)
 }

@@ -100,6 +100,13 @@ impl Rpc {
         }
     }
 
+    /// Blocks until the server has written to this connection, reading none of it: a client that stopped reading, like a backgrounded phone.
+    pub fn until_unread_bytes(&mut self) {
+        let socket = self.ws.get_ref();
+        socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        socket.peek(&mut [0u8; 1]).expect("the server writes within 5 s");
+    }
+
     pub fn recv(&mut self) -> Value {
         self.try_recv(Duration::from_secs(5)).expect("a frame within 5 s")
     }
@@ -170,13 +177,11 @@ pub fn seed(rpc: &mut Rpc) {
 
 /// The thread's projection once none of its runs is running (a turn on the agent double ends on its own), within 5 s.
 pub fn settled(rpc: &mut Rpc, thread: &str) -> Value {
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    loop {
-        let projection = success(&rpc.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
-        let running = projection["runs"].as_array().is_some_and(|runs| runs.iter().any(|r| r["status"] == "running"));
-        if !running || std::time::Instant::now() > deadline {
-            return projection;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let mut last = Value::Null;
+    let settled = waits::wait_until(&format!("{thread} has no running run"), Duration::from_secs(5), || {
+        last = success(&rpc.call("orchestration.getThreadProjection", json!({"threadId": thread}))).clone();
+        (!last["runs"].as_array().is_some_and(|runs| runs.iter().any(|r| r["status"] == "running"))).then(|| last.clone())
+    });
+    // the caller's assertion names what is still running
+    settled.unwrap_or(last)
 }

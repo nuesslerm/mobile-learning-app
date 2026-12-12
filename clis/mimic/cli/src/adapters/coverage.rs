@@ -178,23 +178,21 @@ impl Upstream for HttpUpstream {
     fn get(&self, url: &str) -> Result<String, String> {
         // GitHub's release downloads answer 5xx or time out in bursts; a tracker run is hours long, so a few tries cost nothing and a single one fails the run.
         let base = std::env::var("WF_TRACK_RETRY_MS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(2000);
-        let mut last = String::new();
-        for attempt in 0..5u32 {
-            if attempt > 0 {
-                std::thread::sleep(Duration::from_millis(base << (attempt - 1)));
-            }
+        let policy = waits::Backoff { first: Duration::from_millis(base), longest: Duration::from_millis(base << 3), attempts: 5 };
+        let fetched = waits::retry(url, policy, || {
             let mut request = cli_http::Request::get(url).follow_redirects().timeout(Duration::from_secs(60)).header("Accept", "application/json").header("User-Agent", "wf-mimic-track");
             if let (Some(token), true) = (&self.token, url.starts_with(&self.github_api)) {
                 request = request.header("Authorization", &format!("Bearer {token}"));
             }
+            // Ok(Err) is an answer no retry changes; Err is one worth another try
             match request.send() {
-                Ok(reply) if reply.ok() => return Ok(reply.text()),
-                Ok(reply) if reply.status == 429 || reply.status >= 500 => last = format!("{url}: answered {}", reply.status),
-                Ok(reply) => return Err(format!("{url}: answered {}", reply.status)),
-                Err(e) => last = format!("{url}: {e}"),
+                Ok(reply) if reply.ok() => Ok(Ok(reply.text())),
+                Ok(reply) if reply.status == 429 || reply.status >= 500 => Err(format!("{url}: answered {}", reply.status)),
+                Ok(reply) => Ok(Err(format!("{url}: answered {}", reply.status))),
+                Err(e) => Err(format!("{url}: {e}")),
             }
-        }
-        Err(last)
+        });
+        fetched.unwrap_or_else(|exhausted| Err(exhausted.last))
     }
 }
 

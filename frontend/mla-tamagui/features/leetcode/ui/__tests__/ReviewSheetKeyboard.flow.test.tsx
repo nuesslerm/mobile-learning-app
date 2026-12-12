@@ -57,5 +57,5 @@ describe.runIf(flowSkin === 'tamagui')('the voice-edit review sheet and the keyb
 
     // Then the sheet is back where it was
     await waitFor(() => expect(inset()).toBe('0'));
-  }, 60_000);
+  });
 });

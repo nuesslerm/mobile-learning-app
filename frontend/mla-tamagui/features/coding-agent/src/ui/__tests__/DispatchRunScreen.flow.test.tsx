@@ -1,5 +1,5 @@
 import { createFixturePorts } from '@feature/coding-agent/testing';
-import { act, screen, waitFor } from '@lib/flow-test-harness';
+import { screen, waitFor } from '@lib/flow-test-harness';
 import { describe, expect, it } from 'vitest';
 
 import { app } from '../../__tests__/flowApp';
@@ -67,12 +67,7 @@ describe('DispatchRunScreen flow (fixture transport, running run)', () => {
     const feed = screen.getByTestId('DispatchRunFeed');
     const before = (feed.textContent ?? '').length;
 
-    // the run keeps streaming while the test waits, so the wait is inside act
-    await act(() => new Promise((resolve) => setTimeout(resolve, 2_000)));
-
-    const after = (screen.getByTestId('DispatchRunFeed').textContent ?? '')
-      .length;
-    expect(after).toBeGreaterThan(before);
+    await waitFor(() => expect((screen.getByTestId('DispatchRunFeed').textContent ?? '').length).toBeGreaterThan(before), { timeout: 5_000 });
   });
 
   it('given the running fixture run, when the fixture gateway flips it to finished, then the header carries $0.0042 within 15s and the working indicator is gone', async () => {

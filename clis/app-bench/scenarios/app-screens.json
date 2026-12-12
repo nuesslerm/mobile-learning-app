@@ -1,0 +1,8 @@
+{
+  "suite": "app-session",
+  "doc": "Budgets for the screens of the app, checked against the latest app-session run in clis/app-bench/history.sqlite (wf test run --performance --check-screens). p95_ms is per span name; `screens` overrides it for one screen. A screen also fails when its p50 grew by more than regress_pct and regress_min_ms against the previous session of the same profile. Calibrated on the production web export on a Mac; raise a screen's own budget with its reason rather than the default.",
+  "p95_ms": { "ui.fcp": 250, "ui.lcp": 1000 },
+  "regress_pct": 50,
+  "regress_min_ms": 25,
+  "screens": {}
+}

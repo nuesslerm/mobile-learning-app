@@ -179,7 +179,7 @@ pub fn agent_api_with(env: &Env, config: &Config, launcher: Arc<dyn CliLauncher>
     let attachments = rca_service::AttachmentParts::real(env.home.join(".local/state/rca/attachments"));
     let doubles = gateway.unwrap_or_else(|| GatewayDoubles { upstream: rca_group_gateway::testing::ScriptedUpstream::streaming(&[]), keys: Vec::new() });
     let gateway = rca_service::GatewayParts { store: Arc::new(rca_service::infrastructure::gateway_tokens::MemoryGrants::default()), keys: Arc::new(rca_group_gateway::testing::FixedKeys(doubles.keys)), upstream: doubles.upstream, ids: Arc::new(rca_service::infrastructure::gateway_tokens::RandomTokens), headroom: None };
-    rca_service::agent_api(config, launcher, state, bearers, accounts, schedules, attachments, Arc::new(rca_group_catalog::testing::ScriptedSpeech::saying("hello world")), gateway)
+    rca_service::agent_api(config, launcher, state, bearers, accounts, schedules, attachments, Arc::new(rca_group_catalog::testing::ScriptedSpeech::saying("hello world")), gateway, Arc::new(NoLadder))
 }
 
 /// The groups the service registers, for the flows that read the table and answer nothing.
@@ -407,13 +407,7 @@ impl Form {
 
 /// Waits until `done` holds, polling; fails the flow with `what` when it does not within five seconds.
 pub async fn eventually(what: &str, mut done: impl FnMut() -> bool) {
-    for _ in 0..500 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("never happened: {what}");
+    waits::poll_until_async(what, Duration::from_secs(5), || done().then_some(())).await.unwrap_or_else(|m| panic!("never happened: {m}"));
 }
 
 pub fn fixture(name: &str) -> Vec<u8> {
@@ -558,7 +552,7 @@ impl Socket {
 
     /// What arrives within `ms` besides what is unread already.
     pub async fn quiet(&mut self, ms: u64) -> Vec<Value> {
-        tokio::time::sleep(Duration::from_millis(ms)).await;
+        waits::pace_async("a quiet window in which no frame may arrive", Duration::from_millis(ms)).await;
         let mut out = std::mem::take(&mut self.unread);
         while let Ok(frame) = self.frames.try_recv() {
             out.push(frame);
@@ -574,5 +568,15 @@ impl Socket {
 
     pub async fn dispatch(&mut self, id: &str, command: Value) -> Value {
         self.request(id, "orchestration.dispatchCommand", command).await
+    }
+}
+
+/// The ladder of a flow that does not run one: every `runs.ask` is refused.
+pub struct NoLadder;
+
+#[async_trait::async_trait]
+impl rca_service_core::application::agent_groups::RunsPort for NoLadder {
+    async fn ask(&self, _request: rca_service_core::application::runs::Request) -> Result<serde_json::Value, rca_service_core::application::runs::Refused> {
+        Err(rca_service_core::application::runs::Refused::Invalid("this flow has no ladder".to_string()))
     }
 }

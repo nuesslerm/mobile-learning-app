@@ -42,16 +42,12 @@ export default async function globalSetup(): Promise<void> {
 }
 
 async function isReachable(baseUrl: string): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
   try {
     // Any HTTP answer proves something is listening and speaking HTTP; the
     // suite's own assertions cover whether it behaves like opencode.
-    await fetch(`${baseUrl}/app`, { signal: controller.signal });
+    await fetch(`${baseUrl}/app`, { signal: AbortSignal.timeout(3000) });
     return true;
   } catch {
     return false;
-  } finally {
-    clearTimeout(timer);
   }
 }

@@ -1,6 +1,7 @@
-import type { ChipProps, SegmentedControlProps, TabsProps, ToggleGroupProps } from '@lib/skin';
+import { useSkinTheme, type ChipProps, type RangePillsProps, type SegmentedControlProps, type TabsProps, type ToggleGroupProps } from '@lib/skin';
 import {
   Chip as DesignChip,
+  RangePills as DesignRangePills,
   SegmentedControl as DesignSegmentedControl,
   Tabs as DesignTabs,
   TabsList,
@@ -8,6 +9,7 @@ import {
   Text,
   ToggleGroup as DesignToggleGroup,
   ToggleGroupItem,
+  UnderlineTabs,
 } from '@lib/tamagui-design-system';
 
 import { glyph } from './icon';
@@ -27,7 +29,11 @@ export function Chip(props: ChipProps) {
   );
 }
 
+// the skin knows the scheme in use; the Tamagui theme name does not always say dark under a dark page
+const COMPACT_DARK = { track: { backgroundColor: 'rgba(118,118,128,0.24)' }, thumb: { backgroundColor: '#636366', shadowOpacity: 0 } };
+
 export function SegmentedControl(props: SegmentedControlProps) {
+  const dark = useSkinTheme().scheme === 'dark' && props.size === 'compact';
   return (
     <DesignSegmentedControl
       options={[...props.options]}
@@ -36,8 +42,9 @@ export function SegmentedControl(props: SegmentedControlProps) {
       variant={props.variant}
       tone={props.tone}
       density={props.density}
-      trackStyle={props.trackStyle}
-      thumbStyle={props.thumbStyle}
+      size={props.size}
+      trackStyle={dark ? { ...COMPACT_DARK.track, ...props.trackStyle } : props.trackStyle}
+      thumbStyle={dark ? { ...COMPACT_DARK.thumb, ...props.thumbStyle } : props.thumbStyle}
       testID={props.testID}
     />
   );
@@ -63,6 +70,9 @@ export function ToggleGroup(props: ToggleGroupProps) {
 }
 
 export function Tabs(props: TabsProps) {
+  if (props.variant === 'underline') {
+    return <UnderlineTabs options={props.tabs} value={props.value} onValueChange={props.onValueChange} testID={props.testID} itemTestID={props.itemTestID} />;
+  }
   return (
     <DesignTabs value={props.value} onValueChange={props.onValueChange} testID={props.testID}>
       <TabsList>
@@ -74,4 +84,8 @@ export function Tabs(props: TabsProps) {
       </TabsList>
     </DesignTabs>
   );
+}
+
+export function RangePills(props: RangePillsProps) {
+  return <DesignRangePills options={props.options} value={props.value} onChange={props.onChange} accessibilityLabel={props.accessibilityLabel} testID={props.testID} />;
 }

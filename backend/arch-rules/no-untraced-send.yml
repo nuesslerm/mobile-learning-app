@@ -1,0 +1,14 @@
+id: no-untraced-send
+language: rust
+severity: error
+message: An outbound request ends with `.traced()` (or `.traced_internal()` for a service of this repo) from `service_kit::outbound::TracedSend`, never `.send()`, so every outbound call is an `http.client` span.
+files:
+  - "**/leetcode-auth-cookie-capture/**/src/infrastructure/**/*.rs"
+  - "**/leetcode-backend/**/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/**/src/infrastructure/**/*.rs"
+  - "**/reporting-service/**/src/infrastructure/**/*.rs"
+ignores:
+  # Unit-test modules drive their own doubles.
+  - "**/infrastructure/tests.rs"
+rule:
+  pattern: $REQUEST.send()

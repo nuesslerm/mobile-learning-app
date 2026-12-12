@@ -1,6 +1,5 @@
 //! The "Trend" section of the CI comment: the last successful runs of each hosted workflow from the sealed CI database, this run against their median,
 //! and the job and step that made this run long. The section is left out whenever the database cannot be read.
-use crate::infrastructure::ci_actions::quoted;
 use crate::infrastructure::ci_comment::{cell, multi_line_chart, slowest_of, span_secs, text, var};
 use crate::ci_insights::span;
 use serde_json::Value;
@@ -19,11 +18,6 @@ const PALETTE: [(&str, &str); JOB_LINES + 1] =
 /// How many names of the instances without a line the note spells out.
 const NAMED_WITHOUT_LINE: usize = 3;
 const WORKFLOWS: [&str; 6] = ["cli_core", "mobile_core", "backend_core", "cli_build", "mobile_build", "backend_build"];
-
-/// A successful run: no job failed, was cancelled or has no conclusion. The table keeps no branch, and only dev's pipeline merges its rows.
-const SQL: &str = "SELECT p.RUN_ID AS run, p.WORKFLOW AS workflow, p.WALL_S AS wall, p.CRITICAL_PATH_S AS critical, p.QUEUE_S_TOTAL AS queue, MIN(j.TS) AS ts \
-    FROM CI_RUN_PROFILE p JOIN CI_JOBS j ON j.RUN_ID = p.RUN_ID WHERE p.WORKFLOW LIKE '%+%' GROUP BY p.RUN_ID \
-    HAVING SUM(CASE WHEN j.CONCLUSION IS NULL OR j.CONCLUSION IN ('failure', 'cancelled') THEN 1 ELSE 0 END) = 0 ORDER BY ts DESC, p.RUN_ID DESC LIMIT 2000";
 
 #[derive(Clone)]
 pub(crate) struct Past {
@@ -47,23 +41,18 @@ impl Sealed {
             Some(path) => Working::from_sealed(ci_db::key()?, std::fs::read(path).ok())?,
             None => Working::fetch()?,
         };
-        ci_db::ensure_ledger(&work.connect()?)?;
+        ci_db::ensure_store(&work.path)?;
         let past = history(&work, run)?;
         Ok(Sealed { work, past })
     }
 
-    pub(crate) fn conn(&self) -> Result<wf_bucket::ci_db::Connection, String> {
-        self.work.connect()
-    }
-
-    /// The rows of a query, none when it fails.
-    pub(crate) fn rows(&self, statement: &str) -> Vec<Value> {
-        self.work.connect().and_then(|conn| ci_db::query(&conn, statement)).unwrap_or_default()
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.work.path
     }
 }
 
 fn history(work: &Working, run: &str) -> Result<Vec<Past>, String> {
-    let rows = ci_db::query(&work.connect()?, SQL)?;
+    let rows = ci_db::successful_runs_at(&work.path)?;
     Ok(rows
         .iter()
         .filter(|r| text(r, "run") != run)
@@ -140,10 +129,7 @@ impl JobLine {
 /// The job instances of these runs, longest first by their median; the report and the budget are left out.
 fn instances(sealed: &Sealed, runs: &[&Past]) -> Vec<JobLine> {
     let ids: Vec<&str> = runs.iter().map(|p| p.run.as_str()).collect();
-    let rows = sealed.rows(&format!(
-        "SELECT RUN_ID AS run, JOB AS job, SECS AS secs FROM CI_JOBS WHERE RUN_ID IN ({}) AND SECS > 0 AND COALESCE(CONCLUSION, '') <> 'skipped'",
-        quoted(&ids)
-    ));
+    let rows = ci_db::job_seconds_at(sealed.path(), &ids.iter().map(|id| id.to_string()).collect::<Vec<_>>()).unwrap_or_default();
     let mut lines: Vec<JobLine> = Vec::new();
     for r in &rows {
         let Some(at) = ids.iter().position(|id| *id == text(r, "run")) else { continue };

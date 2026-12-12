@@ -14,21 +14,6 @@
   },
   "summary": {
     "testids": [
-      "AppDrawer",
-      "AppDrawerTitle",
-      "AppDrawerSubtitle",
-      "DrawerItemHome",
-      "DrawerItemHomeLabel",
-      "DrawerItemShowcase",
-      "DrawerItemShowcaseLabel",
-      "DrawerItemCodingAgent",
-      "DrawerItemCodingAgentLabel",
-      "DrawerItemTamil",
-      "DrawerItemTamilLabel",
-      "DrawerItemSettings",
-      "DrawerItemSettingsLabel",
-      "DrawerItemDashboards",
-      "DrawerItemDashboardsLabel",
       "SettingsIndexScreen",
       "SettingsIndexScreenHeader",
       "SettingsIndexScreenHeaderBack",
@@ -63,10 +48,10 @@
       "SettingsRow-AboutLabel",
       "SettingsRow-AboutValue"
     ],
-    "text": "mla-tamagui\nApp #2 · Tamagui\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nSettings\nProfile\nAda Lovelace\nPREFERENCES\nAppearance\niOS Native\nNotifications\nSYSTEM\nStorage\nAbout\n1.0.0"
+    "text": "Settings\nProfile\nAda Lovelace\nPREFERENCES\nAppearance\niOS Native\nNotifications\nSYSTEM\nStorage\nAbout\n1.0.0"
   },
   "timings": {
-    "render_ms": 273
+    "render_ms": 197
   },
   "name": "settings/final-given-a-settings-row-rendered-when-it-is-presse-6120b8.light",
   "image": {

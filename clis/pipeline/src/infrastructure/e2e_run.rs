@@ -181,21 +181,14 @@ fn spawn_and_wait(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
         Err(e) => return ("error", format!("cannot start the runner: {e}"), 0),
     };
     let (mut verdict, mut note) = ("error", String::new());
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                verdict = if status.success() { "pass" } else { "fail" };
-                break;
-            }
-            Ok(None) if start.elapsed() > timeout => {
+    {
+        let ended = waits::wait_until("the runner ends", timeout.saturating_sub(start.elapsed()), || child.try_wait().transpose());
+        match ended {
+            Ok(Ok(status)) => verdict = if status.success() { "pass" } else { "fail" },
+            Ok(Err(e)) => note = format!("lost the runner: {e}"),
+            Err(_) => {
                 device_run::stop_run(&mut child);
                 note = format!("timed out after {}s", timeout.as_secs());
-                break;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(500)),
-            Err(e) => {
-                note = format!("lost the runner: {e}");
-                break;
             }
         }
     }
@@ -377,7 +370,12 @@ pub fn run(rest: &[String]) -> i32 {
             }
         }
         section_start.get_or_insert_with(Instant::now);
+        let started_ms = wf_kit::time::now_ms() as i64;
         let r = run_unit(u, &sha, &root, serial.as_deref(), &flags, target.as_ref());
+        if u.platform == "ios" {
+            crate::infrastructure::ci_units::ios_case(&slug(u), started_ms, wf_kit::time::now_ms() as i64, r["verdict"].as_str().unwrap_or_default());
+        }
+        crate::infrastructure::ci_tests::record_e2e(&u.platform, &u.test, &slug(u), &u.script, &r);
         println!("{}", json!({ "unit": slug(u), "verdict": r["verdict"], "durationS": r["durationS"], "bundle": r["bundle"], "note": r["note"] }));
         // a unit that did not pass may leave the app broken: the next one starts it cold again
         warm.ok &= r["verdict"] == "pass";

@@ -32,7 +32,7 @@ fn adb_passthrough(rest: &[String]) -> i32 {
 
 /// `wf android`'s own verbs beside the command table's (`harness_core::device::device_api`): `wf check --dead-refs` checks each
 /// `wf android <verb>` it reads against both.
-pub const VERBS: &[&str] = &["adb", "hierarchy", "list-devices", "stack", "start-device", "stop-device", "test"];
+pub const VERBS: &[&str] = harness_core::device::device_api::ANDROID_VERBS;
 
 /// Verbs that are gone, each with why and what covers it (docs/plans/harness-api/spec.md, Dropped).
 pub(crate) const DROPPED: &[(&str, &str, &str)] = &[
@@ -74,8 +74,8 @@ fn failed(error: impl Into<String>, next: &str) -> Out {
 
 fn spec(verb: &str) -> Spec {
     let (values, flags, positional): (&'static [&'static str], &'static [&'static str], Positional) = match verb {
-        "start-device" => (&["provider"], &["dry-run", "expo-go"], Positional::None),
-        "stop-device" => (&["provider"], &["dry-run"], Positional::None),
+        "start-device" => (&[], &["dry-run", "expo-go"], Positional::None),
+        "stop-device" => (&[], &["dry-run"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
         "stack" => (&["platform", "file", "update-id", "map"], &[], Positional::Exactly(1)),
         _ => (&["device"], &[], Positional::None),
@@ -84,16 +84,9 @@ fn spec(verb: &str) -> Spec {
 }
 
 fn lifecycle(verb: &str, p: &Parsed) -> (Option<String>, Result<Value, Out>) {
-    use super::{android_emulator, android_redroid};
-    let provider = p.val("provider").unwrap_or("emulator");
+    use super::android_emulator;
     let start = verb == "start-device";
-    let (serial, script) = match (provider, start) {
-        ("emulator", true) => (android_emulator::SERIAL, android_emulator::up_script(480, 1040, 213, p.flag("expo-go"))),
-        ("emulator", false) => (android_emulator::SERIAL, android_emulator::down_script()),
-        ("redroid", true) => (android_redroid::SERIAL, android_redroid::up_script(p.flag("expo-go"))),
-        ("redroid", false) => (android_redroid::SERIAL, android_redroid::down_script()),
-        _ => return (None, Err(Out::Usage("--provider must be emulator or redroid".into()))),
-    };
+    let (serial, script) = if start { (android_emulator::SERIAL, android_emulator::up_script(480, 1040, 213, p.flag("expo-go"))) } else { (android_emulator::SERIAL, android_emulator::down_script()) };
     if p.flag("dry-run") {
         return (Some(serial.into()), Ok(json!({ "dryRun": true, "script": script })));
     }
@@ -101,7 +94,7 @@ fn lifecycle(verb: &str, p: &Parsed) -> (Option<String>, Result<Value, Out>) {
         .map_err(|error| failed(error, "check the device startup output and wf android adb devices"))
         .map(|()| {
             if start {
-                json!({ "name": serial, "provider": provider, "expoGo": p.flag("expo-go") })
+                json!({ "name": serial, "expoGo": p.flag("expo-go") })
             } else {
                 json!({ "name": serial, "stopped": true })
             }

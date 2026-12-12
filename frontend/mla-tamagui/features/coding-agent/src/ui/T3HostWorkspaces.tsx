@@ -3,7 +3,6 @@ import { AvailabilityNotice } from './AvailabilityNotice';
 import { type HostWorkspaceListProps } from '@lib/skin';
 import { HostWorkspaceList, WorkspaceActions } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { router } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import type { Pairing } from '../domain/mobile';
@@ -23,6 +22,7 @@ import { T3WorkspaceOptions } from './T3WorkspaceOptions';
 
 import { useWorkspaceDisclosure } from '../state/useWorkspaceDisclosure';
 import { T3SourceControl } from './T3SourceControl';
+import { useAgentNav } from '../state/agentNav';
 
 export function T3HostWorkspaces({
   api,
@@ -43,6 +43,7 @@ export function T3HostWorkspaces({
   onCatalogUpdated: (next: WorkspaceCatalog) => void;
   onBack: () => void;
 }) {
+  const nav = useAgentNav();
   const { workspaceTabs } = useCodingAgentPorts();
   const { data: preferences, isPending: readingPreferences } = useWorkspacePreferences(api, pair);
   const disclosure = useWorkspaceDisclosure(api, pair);
@@ -86,23 +87,30 @@ export function T3HostWorkspaces({
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
   const catalogRead = useRef<AbortController | undefined>(undefined);
+  const [refreshing, setRefreshing] = useState(false);
 
-  async function returnFromSource(changed: boolean) {
-    setSourceCheckout(undefined);
-    if (!changed) return;
+  async function reloadCatalog() {
     setCatalogError(undefined);
     catalogRead.current?.abort();
     const controller = new AbortController();
     catalogRead.current = controller;
+    setRefreshing(true);
     try {
       const result = await api.workspaces(pair, controller.signal);
       if (!controller.signal.aborted) onCatalogUpdated(result);
-    } catch {
+    } catch (cause) {
       if (!controller.signal.aborted) {
-        Logger.warn('coding_agent.t3.checkout_refresh_failed');
-        setCatalogError('Could not refresh the checkout.');
+        Logger.withError(cause).warn('coding_agent.t3.checkout_refresh_failed');
+        setCatalogError('Could not refresh workspaces.');
       }
+    } finally {
+      if (catalogRead.current === controller) setRefreshing(false);
     }
+  }
+
+  async function returnFromSource(changed: boolean) {
+    setSourceCheckout(undefined);
+    if (changed) await reloadCatalog();
   }
   async function edit(patch: CheckoutEdit) {
     if (!actionRow || pending.current) return;
@@ -154,13 +162,13 @@ export function T3HostWorkspaces({
         if(controller.signal.aborted) return;
         if(resourceTabs.active || !found.sessions.length) {
           setSelected(undefined);
-          router.push(workspaceTabRoute(id,row.name));
+          nav.push(workspaceTabRoute(id,row.name));
           return;
         }
       }
       if (found.active) {
         setSelected(undefined);
-        router.push(chatRoute(found.active, row.name, row.id));
+        nav.push(chatRoute(found.active, row.name, row.id));
       } else setSessions(found);
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -202,7 +210,7 @@ export function T3HostWorkspaces({
             setSelected(undefined);
             if (availability === 'missing') void returnFromSource(true);
           }}
-          onSelect={(id) => router.push(chatRoute(id, selected.name, selected.id))}
+          onSelect={(id) => nav.push(chatRoute(id, selected.name, selected.id))}
         />
       </View>
     );
@@ -273,6 +281,14 @@ export function T3HostWorkspaces({
               ? 'No matching workspaces.'
               : 'No workspaces.')
         }
+        emptyAction={!offline && !readingGroups && !groupError && !disclosure.error && !catalog.checkouts.length && !query
+          ? {
+              description: 'Open a project in Orca on your computer, then refresh this list.',
+              label: refreshing ? 'Refreshing workspaces…' : 'Refresh workspaces',
+              pending: refreshing,
+              onPress: () => void reloadCatalog(),
+            }
+          : undefined}
         search={{ value: search, onChange: setSearch }}
         onBack={onBack}
         options={

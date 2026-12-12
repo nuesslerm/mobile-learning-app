@@ -1,0 +1,5 @@
+Usage: wf rca stop <--service | --exec | --serve <t3|orca|conductor>> [--pid <pid>]
+
+Gracefully stop the selected local service, executor, or mapper. The command
+requires exactly one target. Add --pid to stop a single instance. A selected
+RCA Local macOS launch agent is unloaded to prevent an immediate restart.

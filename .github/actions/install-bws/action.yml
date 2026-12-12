@@ -4,6 +4,8 @@ runs:
   using: composite
   steps:
     - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
         command -v bws >/dev/null && exit 0
         # GitHub answered the download once with HTTP 618 (run 46504005920) and the job failed on it: the download is asked again
@@ -18,7 +20,10 @@ runs:
           bin="$RUNNER_TEMP/bws-bin"
           echo "$bin" >> "$GITHUB_PATH"
         fi
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/${tag}/bws-${platform}-${version}.zip" -o /tmp/bws.zip
+        # An anonymous download from a shared runner address was answered 403 five times in a row (run 48902501932): the signed-in one is not rate limited the same way.
+        asset="bws-${platform}-${version}.zip"
+        timeout 300 gh release download "$tag" --repo bitwarden/sdk-sm --pattern "$asset" --output /tmp/bws.zip --clobber ||
+          curl --max-time 300 --connect-timeout 15 -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/${tag}/${asset}" -o /tmp/bws.zip
         mkdir -p "$bin"
         unzip -o /tmp/bws.zip -d "$bin"
         chmod +x "$bin/bws"

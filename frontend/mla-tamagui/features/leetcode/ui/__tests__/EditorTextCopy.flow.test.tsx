@@ -60,12 +60,6 @@ async function openEditor(os: 'android' | 'web'): Promise<{ session: FlowSession
 const copy = () => screen.getByTestId('CodeEditorText').textContent;
 const eventually = (check: () => void | Promise<void>) => waitFor(check, { timeout: 8_000 });
 
-async function raiseKeyboard(): Promise<void> {
-  Object.assign(window, { __MCP_KEYBOARD_VISIBLE__: true });
-  window.dispatchEvent(new Event('mcp:keyboardframe'));
-  await screen.findByTestId('EditorAction-Undo', {}, { timeout: 5_000 });
-}
-
 describe('the app copy of the editor document on Android', () => {
   it('given the editor opened on the starter code, when it hydrates, then the node holds the starter code', async () => {
     // Given / When
@@ -91,17 +85,16 @@ describe('the app copy of the editor document on Android', () => {
     expect(copy().startsWith(`${starter}\n        seen = {}\n`)).toBe(true);
   });
 
-  it('given typed text, when the toolbar Undo is tapped, then the node holds the text from before it', async () => {
+  it('given typed text, when the editor undoes it, then the node holds the text from before it', async () => {
     // Given
-    const { session, editor } = await openEditor('android');
+    const { editor } = await openEditor('android');
     const starter = editor.text();
     await editor.select(starter.length);
     await editor.type('\n        return []');
     await eventually(() => expect(copy()).toBe(editor.text()));
-    await raiseKeyboard();
 
     // When
-    await session.tap('EditorAction-Undo');
+    await editor.undo();
 
     // Then
     await eventually(() => expect(copy()).toBe(starter));

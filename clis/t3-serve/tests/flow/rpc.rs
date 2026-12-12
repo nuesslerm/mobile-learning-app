@@ -86,7 +86,7 @@ fn a_long_thread_projection_arrives_in_full_and_the_socket_stays_open() {
 
     // When the client requests the projection and pauses reads, like a backgrounded phone.
     let request = rpc.send("orchestration.getThreadProjection", json!({"threadId": "t1"}));
-    std::thread::sleep(Duration::from_millis(150));
+    rpc.until_unread_bytes();
     let frame = rpc.recv();
 
     // Then all messages arrive in order and the same connection answers the next request.

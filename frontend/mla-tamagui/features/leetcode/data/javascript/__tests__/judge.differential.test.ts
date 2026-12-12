@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { TestCase } from '../../../domain/run/execution';
 import type { JudgePayload } from '../../runner/judgeProtocol';
 import { runBackendHarness } from './support/backendNodeHarness';
 import { judge } from './support/judgeRun';
 
-vi.setConfig({ testTimeout: 60_000 });
 
 type Scenario = { name: string; code: string; methodName: string; cases: TestCase[] };
 

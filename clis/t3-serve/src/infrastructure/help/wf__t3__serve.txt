@@ -81,6 +81,9 @@ Output: one JSON line when it listens:
    orchestrationProtocolVersion}
 then it runs. ok is false, with exit 1, when it cannot listen or open the store.
 
+With --traffic-dir, the listening line includes trafficSocket. Follow it with
+wf rca traffic --serve t3 using the same directory.
+
 Options:
   --bind <address>     interface to listen on (T3_BIND; default 127.0.0.1)
   --port <n>           port (T3_PORT; default 3774; 0 picks a free one)
@@ -89,6 +92,7 @@ Options:
   --catalog <file>     model catalog JSON (T3_CATALOG_FILE)
   --rca-url <url>      the rca service, http://host:port (T3_RCA_URL)
   --rca-workspace <id> the rca workspace turns and files act in (T3_RCA_WORKSPACE)
+  --traffic-dir <dir>  create a new private directory for the optional traffic socket
   -h, --help           display help for command
 
 Environment only (no option):

@@ -74,11 +74,5 @@ async fn record(State(shared): State<Shared>, method: Method, uri: Uri, headers:
 
 /// Waits up to ten seconds for `check`, for effects that land after the response (the attempt runs after the 202).
 pub async fn eventually(check: impl Fn() -> bool) -> bool {
-    for _ in 0..1000 {
-        if check() {
-            return true;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    check()
+    waits::poll_until_async("the awaited effect", Duration::from_secs(10), || check().then_some(())).await.is_ok()
 }

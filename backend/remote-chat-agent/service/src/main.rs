@@ -1,3 +1,6 @@
+#[path = "infrastructure/traffic.rs"]
+mod traffic;
+
 use rca_service::{agent_api, Accounts, AttachmentParts, GatewayParts, ScheduleParts};
 use rca_service::api::app::{App, Config};
 use rca_service::infrastructure::device_bearers::BearerFile;
@@ -52,6 +55,16 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let traffic = match std::env::var_os("RCA_TRAFFIC_DIR").map(|dir| traffic::Tap::open(std::path::Path::new(&dir))).transpose() {
+        Ok(tap) => tap,
+        Err(error) => {
+            log::error!("server.traffic.failed", error = error.to_string());
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Some(tap) = &traffic {
+        log::info!("server.traffic.listening", socket = tap.socket().display().to_string());
+    }
     log::info!("server.listening", host = bind, port = port);
     let settings = ProcessEnv.settings();
     let outbound = Arc::new(outbound::Reqwest::default());
@@ -69,7 +82,7 @@ async fn main() -> ExitCode {
     let bearers = Arc::new(BearerFile::at(ProcessEnv.home_dir().join(".local/state/rca/device-bearers.json")));
     let schedule_parts = ScheduleParts::real(ProcessEnv.home_dir().join(".local/state/rca/schedules.json"));
     let attachment_parts = AttachmentParts::real(ProcessEnv.home_dir().join(".local/state/rca/attachments"));
-    let agent_api = agent_api(&config, Arc::new(rca_group_agent::host::AtWorkspace), state, bearers, Accounts::real(&settings, outbound), schedule_parts, attachment_parts, Arc::new(rca_service::infrastructure::catalog::SpeechOver::new(ports.speech.clone(), speech_engine)), GatewayParts::real());
+    let agent_api = agent_api(&config, Arc::new(rca_group_agent::host::AtWorkspace), state, bearers, Accounts::real(&settings, outbound), schedule_parts, attachment_parts, Arc::new(rca_service::infrastructure::catalog::SpeechOver::new(ports.speech.clone(), speech_engine)), GatewayParts::real(), Arc::new(rca_service::infrastructure::ladder_runs::LadderRuns::new(ports.client.clone(), ports.commands.clone(), ports.ledgers.clone(), ports.files.clone(), ports.hosts.clone(), ports.orch.engine.ids())));
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();
     heartbeat::spawn("remote-chat-agent.heartbeat");
@@ -91,10 +104,7 @@ async fn main() -> ExitCode {
         }
     });
 
-    // Small writes (a handshake, a hello frame) must not wait on the peer's delayed ACK.
-    let listener = listener.tap_io(|connection| {
-        let _ = connection.set_nodelay(true);
-    });
+    let listener = traffic::ObservedListener::new(listener, traffic.as_ref()).tap_io(|_| {});
     let served = axum::serve(listener, routes::router(app).into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown::requested()).await;
     if let Err(error) = &served {
         log::error!("server.failed", error = error.to_string());

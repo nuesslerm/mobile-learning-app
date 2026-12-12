@@ -104,7 +104,7 @@ local function run_seed(problem, code, expect_text, secs, button)
 end
 
 local function choose_device()
-  open("/blind75", 'LeetcodeListRunnerRow')
+  open("/leetcode/settings", 'LeetcodeListRunnerRow')
   if android then
     device:tap_on({id='LeetcodeListRunnerDevice'})
     return
