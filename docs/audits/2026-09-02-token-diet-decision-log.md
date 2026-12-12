@@ -5514,3 +5514,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Guard synthetic fixture text inputs
 
 - An empty-field guard keeps a single synthetic query from appending again on its result screen. Both Tamil All Topics search cases took one input action. Live Chromium exactly replayed a fruit match and the no-results state in bundles `run-5824e72f1c068906` and `run-83320067e118c79e`.
+
+## 2026-12-13 · Check both the empty pad and the visible template before drawing
+
+- Two dark-theme transitions tried to trace a deliberately hidden template. The persisted hierarchies contained `Show template` in both cases. With both visible prompts required, the real dark browser showed the template, drew, and reached Practice complete with zero blocks. Bundle `run-1419c550e679ae21`.

@@ -43,6 +43,36 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_an_empty_pad_with_a_hidden_template_when_dfs_runs_then_drawing_waits_for_the_template(self):
+        class Pad(Fixture):
+            def open(self, url):
+                self.template = "Show template"
+                self.hint = "Empty pad"
+                self.actions = []
+
+            def observe_for_path(self):
+                return {"dom": [{"id": "pad"}, {"text": self.hint}, {"id": "show", "text": self.template}],
+                        "accessibility": []}
+
+            def tap(self, strategy, selector):
+                self.actions.append("show")
+                self.template = "Hide template"
+
+            def gesture(self, action, observation):
+                self.actions.append("draw")
+                self.hint = "Ink present"
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": "show"},
+            {"verb": "draw-strokes-on", "strategy": "id", "selector": "pad", "source": "template",
+             "whenText": ["Empty pad", "Hide template"]},
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            driver = Pad()
+            crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="original",
+                      budget=2, traversal="dfs")
+            self.assertEqual(driver.actions, ["show", "draw"])
+
     def test_given_a_fixture_search_when_a_query_is_typed_then_dfs_does_not_append_it_again(self):
         class Search(Fixture):
             def open(self, url):

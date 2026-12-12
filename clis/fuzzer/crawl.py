@@ -118,13 +118,14 @@ def validate_fixture(fixture):
                 raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
         elif verb == "draw-strokes-on":
             required = {"verb", "strategy", "selector", "source"}
+            prompts = draw_prompts(action)
             if (not required <= set(action) <= required | {"whenText"}
                     or action["strategy"] not in ("id", "text")
                     or not isinstance(action["selector"], str) or not action["selector"].strip()
                     or action["source"] not in ("guide", "template")
-                    or ("whenText" in action
-                        and (not isinstance(action["whenText"], str) or not action["whenText"].strip()))):
-                raise ValueError("Drawing requires an exact selector, a guide or template, and optional visible text")
+                    or not isinstance(prompts, (list, tuple))
+                    or not all(isinstance(text, str) and text.strip() for text in prompts)):
+                raise ValueError("Drawing requires an exact selector, a guide or template, and optional visible text labels")
         elif verb == "scroll":
             if set(action) != {"verb", "from", "to"} or any(
                 not isinstance(action[key], list) or len(action[key]) != 2 or
@@ -139,6 +140,11 @@ def validate_fixture(fixture):
 def action_key(action):
     label = action.get("selector", action["verb"])
     return f"{label[:160]}:{checkpoints.stable_key(action)}"
+
+
+def draw_prompts(action):
+    value = action.get("whenText", ())
+    return (value,) if isinstance(value, str) else value
 
 
 def visible_rows(observation, *, selectors=False):
@@ -197,7 +203,7 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
         if verb == "draw-strokes-on":
             if platform not in ("browser", "android") or len(matching(selectable, action)) != 1:
                 continue
-            if "whenText" in action and not matching(selectable, {"strategy": "text", "selector": action["whenText"]}):
+            if not all(matching(selectable, {"strategy": "text", "selector": prompt}) for prompt in draw_prompts(action)):
                 continue
         if verb == "back" and platform != "android" and len(matching(selectable, {
             "strategy": "text", "selector": "Back",
