@@ -78,3 +78,42 @@ fn a_critical_path_over_the_budget_fails() {
     assert_eq!(r.exit_code, 1);
     assert!(r.stderr.contains("280 s, over its budget of 200 s"), "{}", r.stderr);
 }
+
+fn inlined_repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(Command::new("git").args(["init", "-q"]).current_dir(dir.path()).status().unwrap().success());
+    put(dir.path(), "clis/pipeline/data/ci-graph-areas.json", r#"{"areas":[{"name":"core","caller":".github/ci/areas/core.yml","file":".github/workflows/ci-hosted-core.yml"}]}"#);
+    put(
+        dir.path(),
+        ".github/ci/areas/core.yml",
+        "name: core\non:\n  push:\n    branches: [dev]\njobs:\n  trigger:\n    runs-on: ubuntu-latest\n    outputs:\n      go: ${{ steps.g.outputs.go }}\n    steps:\n      - id: g\n        run: echo go=true >> \"$GITHUB_OUTPUT\"\n  run:\n    name: core\n    needs: trigger\n    if: ${{ needs.trigger.outputs.go == 'true' }}\n    uses: ./.github/workflows/pipeline.yml\n    with:\n      stages: core\n",
+    );
+    put(
+        dir.path(),
+        ".github/workflows/pipeline.yml",
+        "name: Pipeline\non:\n  workflow_call:\n    inputs:\n      stages:\n        type: string\n        default: all\njobs:\n  plan:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ${{ inputs.stages }}\n",
+    );
+    let bin = dir.path().join("bin");
+    put(&bin, "actionlint", "#!/bin/sh\nexit 0\n");
+    Command::new("chmod").args(["+x", bin.join("actionlint").to_str().unwrap()]).status().unwrap();
+    dir
+}
+
+#[test]
+fn an_inlined_area_is_one_workflow_of_the_caller_and_the_pipeline_it_calls() {
+    // Given a caller of a shared pipeline, registered as an inlined area, and its generated workflow
+    let dir = inlined_repo();
+    assert_eq!(run(dir.path(), &["--write"]).exit_code, 0);
+    let generated = std::fs::read_to_string(dir.path().join(".github/workflows/ci-hosted-core.yml")).unwrap();
+
+    // When the check runs on the unchanged sources, then it passes, and the file holds the pipeline's job named after the call with the input put in
+    assert_eq!(run(dir.path(), &[]).exit_code, 0);
+    assert!(generated.contains("name: \"core / plan\"") || generated.contains("name: core / plan"), "{generated}");
+    assert!(generated.contains("echo ${{ 'core' }}"), "{generated}");
+
+    // And when the pipeline changes without the file being regenerated, then the file is a drift finding
+    put(dir.path(), ".github/workflows/pipeline.yml", "name: Pipeline\non:\n  workflow_call:\n    inputs:\n      stages:\n        type: string\n        default: all\njobs:\n  plan:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo changed\n");
+    let r = run(dir.path(), &[]);
+    assert_eq!(r.exit_code, 1);
+    assert!(r.stderr.contains("ci-hosted-core.yml differs from its spec"), "{}", r.stderr);
+}

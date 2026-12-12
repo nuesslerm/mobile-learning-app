@@ -1,5 +1,11 @@
 {
   "setup_s": 30,
   "cap": 20,
-  "areas": []
+  "areas": [
+    {
+      "name": "backend_core",
+      "caller": ".github/ci/areas/backend_core.yml",
+      "file": ".github/workflows/ci-hosted-backend-core.yml"
+    }
+  ]
 }

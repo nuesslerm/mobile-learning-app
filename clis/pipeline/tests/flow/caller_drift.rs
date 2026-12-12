@@ -1,10 +1,14 @@
-//! The CI callers (`ci-hosted-backend-core.yml`, `cold-ci.yml`) share one pipeline: they hold their triggers, name, concurrency group, permissions and
+//! The CI callers (`ci-hosted-backend-core.yml` as written in `.github/ci/areas`, `cold-ci.yml`) share one pipeline: they hold their triggers, name, concurrency group, permissions and
 //! `with:`, and no job logic.
 use crate::support::repo_root;
 use std::collections::BTreeSet;
 
+/// The caller as written: an inlined area (`wf check --ci-graph`) has its caller in `.github/ci/areas`, its workflow file is generated from it.
 fn workflow(name: &str) -> String {
-    std::fs::read_to_string(repo_root().join(".github/workflows").join(name)).unwrap_or_else(|e| panic!("{name} is readable: {e}"))
+    let area = name.strip_prefix("ci-hosted-").and_then(|n| n.strip_suffix(".yml")).map(|n| n.replace('-', "_"));
+    let written = area.map(|a| repo_root().join(".github/ci/areas").join(format!("{a}.yml"))).filter(|p| p.is_file());
+    let path = written.unwrap_or_else(|| repo_root().join(".github/workflows").join(name));
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name} is readable: {e}"))
 }
 
 /// The keys one level below `header` (a whole line, at its own indent), read as text: no YAML crate is in the workspace.

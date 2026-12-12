@@ -156,11 +156,23 @@ fn write_value(v: &Value, indent: usize, out: &mut String) {
     }
 }
 
+/// A literal block keeps a string only when no line starts with a space or a tab (the block's indentation would be guessed from it), ends in
+/// whitespace, or holds a control character; any other string is written as a double-quoted scalar.
+fn block_safe(s: &str) -> bool {
+    !s.starts_with([' ', '\t', '\n']) && !s.contains('\r') && s.split('\n').all(|l| !l.ends_with([' ', '\t'])) && !s.chars().any(|c| c.is_control() && c != '\n')
+}
+
 fn write_entry(head: &str, val: &Value, indent: usize, out: &mut String) {
     match val {
-        Value::String(s) if s.contains('\n') => {
-            out.push_str(&format!("{head}: |\n"));
-            for line in s.trim_end_matches('\n').split('\n') {
+        Value::String(s) if s.contains('\n') && block_safe(s) => {
+            let chomp = match s.len() - s.trim_end_matches('\n').len() {
+                0 => "-",
+                1 => "",
+                _ => "+",
+            };
+            out.push_str(&format!("{head}: |{chomp}\n"));
+            let body = if chomp == "+" { s.strip_suffix('\n').unwrap_or(s) } else { s.trim_end_matches('\n') };
+            for line in body.split('\n') {
                 out.push_str(&if line.is_empty() { "\n".to_string() } else { format!("{}{line}\n", " ".repeat(indent + 2)) });
             }
         }
