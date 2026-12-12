@@ -9,8 +9,25 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["spec", "name", "out"], flags: &[], positional: Positional::None, ..Spec::NONE };
 
+const UPLOAD: &str = "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02";
+const DOWNLOAD: &str = "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093";
+const CACHE: &str = "actions/cache";
+const CACHE_SHA: &str = "0057852bfaa89a56745cba8c7296529d2fc39830";
+
+fn cache_action(op: &str) -> String {
+    format!("{CACHE}/{op}@{CACHE_SHA}")
+}
+
+fn output_name(artifact: &str) -> String {
+    format!("{}_cached", artifact.replace('-', "_"))
+}
+
 /// One job to emit, read from a spec file: `{id, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}`.
-pub fn workflow(name: &str, jobs: &[Value]) -> Result<Value, String> {
+/// An artifact declared in `artifacts` with a `key` (an expression over the inputs it is built from) is built once per key: `plan` looks the key up,
+/// its producer is skipped when the key exists, otherwise saves it, and every consumer restores it, so no workflow rebuilds what another already built.
+/// An artifact without a key travels as a run artifact.
+pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, String> {
+    let keyed = |a: &str| artifacts[a]["key"].as_str().map(|key| (key.to_string(), artifacts[a]["path"].as_str().unwrap_or(".artifacts").to_string()));
     let ids: BTreeSet<&str> = jobs.iter().filter_map(|j| j["id"].as_str()).collect();
     if !ids.contains("plan") {
         return Err("the spec has no `plan` job, the root every other job needs".into());
@@ -31,11 +48,28 @@ pub fn workflow(name: &str, jobs: &[Value]) -> Result<Value, String> {
         }
         let mut steps: Vec<Value> = Vec::new();
         for artifact in &consumes {
-            steps.push(json!({"name": format!("Download {artifact}"), "uses": "actions/download-artifact@v4", "with": {"name": artifact, "path": format!(".artifacts/{artifact}")}}));
+            steps.push(match keyed(artifact) {
+                Some((key, path)) => json!({"name": format!("Restore {artifact}"), "uses": cache_action("restore"), "with": {"path": path, "key": key, "fail-on-cache-miss": true}}),
+                None => json!({"name": format!("Download {artifact}"), "uses": DOWNLOAD, "with": {"name": artifact, "path": format!(".artifacts/{artifact}")}}),
+            });
         }
         steps.extend(job["steps"].as_array().cloned().unwrap_or_default());
+        let mut skip_if_cached: Vec<String> = Vec::new();
         for artifact in &produces {
-            steps.push(json!({"name": format!("Upload {artifact}"), "uses": "actions/upload-artifact@v4", "with": {"name": artifact, "path": format!(".artifacts/{artifact}"), "if-no-files-found": "error"}}));
+            steps.push(match keyed(artifact) {
+                Some((key, path)) => {
+                    skip_if_cached.push(format!("needs.plan.outputs.{} != 'true'", output_name(artifact)));
+                    json!({"name": format!("Save {artifact}"), "uses": cache_action("save"), "with": {"path": path, "key": key}})
+                }
+                None => json!({"name": format!("Upload {artifact}"), "uses": UPLOAD, "with": {"name": artifact, "path": format!(".artifacts/{artifact}"), "if-no-files-found": "error"}}),
+            });
+        }
+        if id == "plan" {
+            for artifact in jobs.iter().flat_map(|j| j["produces"].as_array().into_iter().flatten()).filter_map(Value::as_str) {
+                if let Some((key, path)) = keyed(artifact) {
+                    steps.push(json!({"name": format!("Is {artifact} built"), "id": format!("art-{artifact}"), "uses": cache_action("restore"), "with": {"path": path, "key": key, "lookup-only": true}}));
+                }
+            }
         }
         let mut body = Map::new();
         body.insert("name".into(), json!(id));
@@ -43,12 +77,19 @@ pub fn workflow(name: &str, jobs: &[Value]) -> Result<Value, String> {
             body.insert("needs".into(), json!(needs));
         }
         if id != "plan" {
-            let own = job["when"].as_str().map(|w| format!(" && ({w})")).unwrap_or_default();
+            let conditions: Vec<String> = job["when"].as_str().map(str::to_string).into_iter().chain(skip_if_cached).collect();
+            let own = if conditions.is_empty() { String::new() } else { format!(" && ({})", conditions.join(") && (")) };
             body.insert("if".into(), json!(format!("!cancelled() && !contains(needs.*.result, 'failure'){own}")));
         }
         body.insert("runs-on".into(), job["runs_on"].clone());
-        if job["outputs"].is_object() {
-            body.insert("outputs".into(), job["outputs"].clone());
+        let mut outputs = job["outputs"].as_object().cloned().unwrap_or_default();
+        if id == "plan" {
+            for artifact in jobs.iter().flat_map(|j| j["produces"].as_array().into_iter().flatten()).filter_map(Value::as_str).filter(|a| keyed(a).is_some()) {
+                outputs.insert(output_name(artifact), json!(format!("${{{{ steps.art-{artifact}.outputs.cache-hit }}}}")));
+            }
+        }
+        if !outputs.is_empty() {
+            body.insert("outputs".into(), Value::Object(outputs));
         }
         let shards = job["shards"].as_u64().unwrap_or(1);
         if shards > 1 {
@@ -151,11 +192,15 @@ pub fn run(verb: &str, rest: &[String]) -> Option<i32> {
         Some(1)
     };
     let Some(path) = parsed.val("spec") else { return fail("--spec <file> is required".into()) };
-    let jobs: Vec<Value> = match std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}")).and_then(|t| serde_json::from_str(&t).map_err(|e| format!("{path}: {e}"))) {
-        Ok(jobs) => jobs,
+    let spec: Value = match std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}")).and_then(|t| serde_json::from_str(&t).map_err(|e| format!("{path}: {e}"))) {
+        Ok(spec) => spec,
         Err(why) => return fail(why),
     };
-    let text = match workflow(parsed.val("name").unwrap_or("ci"), &jobs) {
+    let (jobs, artifacts) = match spec.as_array() {
+        Some(list) => (list.clone(), json!({})),
+        None => (spec["jobs"].as_array().cloned().unwrap_or_default(), spec["artifacts"].clone()),
+    };
+    let text = match workflow(parsed.val("name").unwrap_or("ci"), &jobs, &artifacts) {
         Ok(w) => yaml(&w),
         Err(why) => return fail(why),
     };
@@ -185,7 +230,7 @@ mod tests {
     fn needs_follow_the_artifacts_and_every_job_waits_for_plan_and_the_gate_for_all() {
         // Given a plan, a build that produces `wf` and a sharded test job that consumes it
         // When the workflow is emitted
-        let w = workflow("ci", &spec()).unwrap();
+        let w = workflow("ci", &spec(), &json!({})).unwrap();
 
         // Then the tests need plan and build, build needs plan, and ci-gate needs all three
         assert_eq!(w["jobs"]["tests"]["needs"], json!(["build", "plan"]));
@@ -195,10 +240,26 @@ mod tests {
     }
 
     #[test]
+    fn a_keyed_artifact_is_built_once_per_key_and_restored_by_its_consumers() {
+        // Given the wf artifact keyed on the inputs it is built from
+        let artifacts = json!({"wf": {"path": "bin", "key": "wfbin-${{ hashFiles('clis/**') }}"}});
+
+        // When the workflow is emitted
+        let w = workflow("ci", &spec(), &artifacts).unwrap();
+
+        // Then plan looks the key up and exposes it, the build is skipped on a hit and saves otherwise, and the tests restore or fail
+        assert_eq!(w["jobs"]["plan"]["outputs"]["wf_cached"], json!("${{ steps.art-wf.outputs.cache-hit }}"));
+        assert_eq!(w["jobs"]["plan"]["steps"][1]["with"]["lookup-only"], json!(true));
+        assert!(w["jobs"]["build"]["if"].as_str().unwrap().ends_with("&& (needs.plan.outputs.wf_cached != 'true')"));
+        assert!(w["jobs"]["build"]["steps"][1]["uses"].as_str().unwrap().starts_with("actions/cache/save@"));
+        assert_eq!(w["jobs"]["tests"]["steps"][0]["with"]["fail-on-cache-miss"], json!(true));
+    }
+
+    #[test]
     fn a_job_runs_when_its_dependencies_were_skipped_but_not_when_one_failed() {
         // Given the tests job gated by a plan output
         // When the workflow is emitted
-        let w = workflow("ci", &spec()).unwrap();
+        let w = workflow("ci", &spec(), &json!({})).unwrap();
 
         // Then its guard keeps the skip-safe form and carries the gate condition
         assert_eq!(w["jobs"]["tests"]["if"], json!("!cancelled() && !contains(needs.*.result, 'failure') && (needs.plan.outputs.core == 'true')"));
@@ -210,13 +271,13 @@ mod tests {
         let bad = vec![json!({"id": "plan", "runs_on": "ubuntu-latest", "steps": []}), json!({"id": "x", "runs_on": "ubuntu-latest", "steps": [], "consumes": ["ghost"]})];
 
         // When it is emitted, then it names the artifact
-        assert!(workflow("ci", &bad).unwrap_err().contains("ghost"));
+        assert!(workflow("ci", &bad, &json!({})).unwrap_err().contains("ghost"));
     }
 
     #[test]
     fn the_yaml_is_stable_and_reads_back_as_the_same_structure() {
         // Given an emitted workflow
-        let w = workflow("ci", &spec()).unwrap();
+        let w = workflow("ci", &spec(), &json!({})).unwrap();
 
         // When it is written twice and parsed back
         let (a, b) = (yaml(&w), yaml(&w));
@@ -225,7 +286,7 @@ mod tests {
         // Then the text is identical and the parse holds the same jobs
         assert_eq!(a, b);
         assert_eq!(parsed[0]["jobs"]["tests"]["runs-on"].as_str(), Some("ubuntu-latest"));
-        assert_eq!(parsed[0]["jobs"]["tests"]["steps"][0]["uses"].as_str(), Some("actions/download-artifact@v4"));
+        assert_eq!(parsed[0]["jobs"]["tests"]["steps"][0]["uses"].as_str(), Some(DOWNLOAD));
         assert_eq!(parsed[0]["jobs"]["plan"]["outputs"]["core"].as_str(), Some("${{ steps.plan.outputs.core }}"));
     }
 }

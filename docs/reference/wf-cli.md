@@ -2430,6 +2430,11 @@ are added around its steps; a job with `shards: n` gets a matrix `shard: [1..n]`
 `!cancelled() && !contains(needs.*.result, 'failure')`, so a job runs when its dependencies succeeded or were skipped; `ci-gate`
 needs every job and is the one required check. The output is deterministic: the same spec gives the same bytes.
 
+The spec may instead be {jobs, artifacts}: an artifact declared with a `key` (an expression over the inputs it is built from, such as
+a hashFiles of clis/) is built once per key. `plan` looks the key up (cache lookup-only) and exposes `<artifact>_cached`, the
+producer is skipped when the key exists and otherwise saves it, and every consumer restores it and fails on a miss, so no workflow
+rebuilds what another already built. An artifact without a key travels as a run artifact.
+
 Prints the YAML, or with --out writes it and prints {ok, out, jobs}. A consumed artifact no job produces, or a spec without
 `plan`, prints {ok: false, error, next} and exits 1.
 

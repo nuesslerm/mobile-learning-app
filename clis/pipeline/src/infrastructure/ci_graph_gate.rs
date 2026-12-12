@@ -74,7 +74,7 @@ pub fn check(root: &Path, write: bool) -> Report {
     for area in areas["areas"].as_array().into_iter().flatten() {
         let (name, file) = (area["name"].as_str().unwrap_or_default(), area["file"].as_str().unwrap_or_default());
         let spec: Vec<Value> = area["jobs"].as_array().cloned().unwrap_or_default();
-        let emitted = match workflow(name, &spec) {
+        let emitted = match workflow(name, &spec, &area["artifacts"]) {
             Ok(w) => w,
             Err(e) => {
                 findings.push(format!("{name}: {e}"));
