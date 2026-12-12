@@ -8,7 +8,7 @@ runs:
         GH_TOKEN: ${{ github.token }}
       run: |
         command -v bws >/dev/null && exit 0
-        # GitHub answered the download once with HTTP 618 (run 46504005920) and the job failed on it: the download is asked again
+        source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
         tag=$(grep -o 'bws-v[0-9][0-9.]*' mise.toml | head -1)
         version=${tag#bws-v}
         platform="$(uname -m)-unknown-linux-gnu"
@@ -20,10 +20,9 @@ runs:
           bin="$RUNNER_TEMP/bws-bin"
           echo "$bin" >> "$GITHUB_PATH"
         fi
-        # An anonymous download from a shared runner address was answered 403 five times in a row (run 48902501932): the signed-in one is not rate limited the same way.
+        # Signed in: an anonymous download from a shared runner address was answered 403 five times in a row (run 48902501932), and GitHub once answered 618 (run 46504005920).
         asset="bws-${platform}-${version}.zip"
-        timeout 300 gh release download "$tag" --repo bitwarden/sdk-sm --pattern "$asset" --output /tmp/bws.zip --clobber ||
-          curl --max-time 300 --connect-timeout 15 -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/${tag}/${asset}" -o /tmp/bws.zip
+        waits_retry "the bws download" --attempts 4 --first 3s --longest 20s -- timeout 300 gh release download "$tag" --repo bitwarden/sdk-sm --pattern "$asset" --output /tmp/bws.zip --clobber
         mkdir -p "$bin"
         unzip -o /tmp/bws.zip -d "$bin"
         chmod +x "$bin/bws"
