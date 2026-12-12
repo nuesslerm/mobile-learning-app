@@ -108,19 +108,21 @@
       if (!inner) continue;
       const clip = onScreen(f, frame);
       const r = f.getBoundingClientRect();
-      walk(inner, { x: frame.x + r.left + f.clientLeft, y: frame.y + r.top + f.clientTop, clip }, 'editor');
+      walk(inner, { x: frame.x + r.left + f.clientLeft, y: frame.y + r.top + f.clientTop, clip,
+        path: frame.path + pathOf(f) + ' :: ' }, 'editor');
     }
   };
-  walk(document, { x: 0, y: 0, clip: { l: 0, t: 0, r: innerWidth, b: innerHeight } }, 'app');
+  walk(document, { x: 0, y: 0, clip: { l: 0, t: 0, r: innerWidth, b: innerHeight }, path: '' }, 'app');
   const rect = (c) => ({ left: Math.round(c.l), top: Math.round(c.t), right: Math.round(c.r), bottom: Math.round(c.b) });
   const box = (e, frame) => {
     const b = e.getBoundingClientRect();
     return { l: b.left + frame.x, t: b.top + frame.y, r: b.right + frame.x, b: b.bottom + frame.y };
   };
-  const tapBlocker = (target, x, y) => {
+  const tapBlocker = (target, x, y, gesture = false) => {
     const interactive = 'button,a[href],input,select,textarea,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"]';
     let receiver = document.elementFromPoint(x, y);
     while (receiver && receiver !== target && receiver.tagName === 'IFRAME') {
+      if (gesture && target.contains(receiver)) return null;
       const inner = docOf(receiver);
       if (!inner) break;
       const rect = receiver.getBoundingClientRect();
@@ -128,6 +130,7 @@
       y = (y - rect.top) / (rect.height / receiver.offsetHeight) - receiver.clientTop;
       receiver = inner.elementFromPoint(x, y);
     }
+    if (gesture && receiver && target.contains(receiver)) return null;
     const owner = target.closest(interactive);
     const hitOwner = receiver?.closest(interactive);
     if (receiver && (receiver === target || receiver === owner ||
@@ -158,6 +161,10 @@
         const entry = { id: tid, label, text: value.slice(0, 80), bounds: rect(c), frame: frame.name };
         if (spec.markup) {
           entry.hitReachable = reachable(e, c);
+          const centerY = (c.t + c.b) / 2;
+          entry.gestureReachable = centerY < innerHeight - keyboardInset
+            && tapBlocker(e, (c.l + c.r) / 2, centerY, true) === null;
+          entry.locator = frame.path + pathOf(e);
           const escape = (value) => value.replace(/[&"<>]/g, (char) => ({'&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;'})[char]);
           const attributes = ['data-testid', 'id', 'role', 'type', 'aria-label']
             .filter((name) => e.hasAttribute(name))

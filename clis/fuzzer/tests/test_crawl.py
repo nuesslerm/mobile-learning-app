@@ -39,6 +39,22 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_nested_duplicate_labels_when_resolving_then_only_the_deepest_control_matches(self):
+        action = {"verb": "tap-on", "strategy": "text", "selector": "Mobile checkout"}
+        parent = {"label": "Mobile checkout", "locator": ":root > div:nth-child(1)"}
+        child = {"text": "Mobile checkout", "locator": parent["locator"] + " > span:nth-child(1)"}
+        other = {"text": "Mobile checkout", "locator": ":root > div:nth-child(2)"}
+        rows = [parent, child, other]
+        self.assertEqual(crawl.matching(rows, action), [child, other])
+
+    def test_given_an_editor_iframe_when_a_gesture_hits_its_contents_then_the_gesture_is_eligible(self):
+        observation = {"dom": [{"id": "editor", "hitReachable": False, "gestureReachable": True}]}
+        actions = {
+            "tap": {"verb": "tap-on", "selector": "editor", "strategy": "id"},
+            "swipe": {"verb": "swipe", "selector": "editor", "strategy": "id", "to": [30, 45]},
+        }
+        self.assertEqual(crawl.deferred_actions(observation, actions), ["tap"])
+
     def test_given_one_control_changes_when_crawled_then_only_its_action_reopens(self):
         class BuildOne(Fixture):
             screens = {**Fixture.screens, "a": screen("Original destination")}

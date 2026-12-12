@@ -5468,3 +5468,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Lossless crawl screenshot archives
 
 - Archived 264 real crawl screenshots. The original PNGs totaled 57,317,082 bytes and the tar with individually compressed WebP images and a manifest is 29,624,320 bytes. A Coding Agent PNG and its decoded WebP had the same RGBA payload hash. The SQLite readback smoke recovered the correct image through an artifact response double, and a repeated link left one archive row and two image rows. Keep image bytes in the tar and query them by source checksum and screen fingerprint.
+
+## 2026-12-12 · Seeded desktop journeys and gesture frames
+
+- Two read-only desktop fixtures used the real web export and reached their completion checks. The populated route required one action once nested label rows resolved like the browser harness. The handwriting route recorded one tap and one swipe, with visible stroke feedback. The editor receipt records three swipes. Keep before and after frames for same-fingerprint gestures when the catalog requests them. A one-step replay across two builds took 1,231 ms and 1,301 ms in one run each, with zero route detours.

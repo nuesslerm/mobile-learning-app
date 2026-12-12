@@ -9,7 +9,7 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import crawl, feature_test, image_archive, path_flow, prompt_queue, replay as replay_flow
+from . import crawl, desktop_fixture, feature_test, image_archive, path_flow, prompt_queue, replay as replay_flow
 from .dataset import Dataset
 from .paths import PathStore
 from .validators import Validation
@@ -82,6 +82,9 @@ def _parse():
     scope.add_argument("--build", required=True)
     journey_query = dataset.add_parser("journey", parents=[database, scope])
     journey_query.add_argument("--journey", required=True)
+    comparison = dataset.add_parser("compare", parents=[database, scope])
+    comparison.add_argument("--journey", required=True)
+    comparison.add_argument("--from-build", required=True)
     archive = dataset.add_parser("archive")
     archive.add_argument("--store", required=True, type=Path, action="append")
     archive.add_argument("--out", required=True, type=Path)
@@ -92,6 +95,11 @@ def _parse():
     screenshot = dataset.add_parser("screenshot", parents=[database, scope])
     screenshot.add_argument("--fingerprint", required=True)
     screenshot.add_argument("--out", required=True, type=Path)
+    fixture_tools = verbs.add_parser("fixture").add_subparsers(dest="fixture_op", required=True)
+    serve_fixture = fixture_tools.add_parser("serve")
+    serve_fixture.add_argument("--export", type=Path, default=Path("frontend/mla-tamagui/dist"))
+    serve_fixture.add_argument("--out", required=True, type=Path)
+    serve_fixture.add_argument("--port", type=int, default=0)
     queue = verbs.add_parser("queue").add_subparsers(dest="queue_op", required=True)
     socket = Parser(add_help=False)
     socket.add_argument("--socket", type=Path, required=True)
@@ -184,6 +192,8 @@ def main():
         return HarnessDriver.connect(args.wf, args.platform, device=args.device, ios_driver=args.ios_driver)
 
     try:
+        if args.verb == "fixture":
+            return desktop_fixture.serve(args.export, args.out, args.port)
         if args.verb == "dataset":
             if args.dataset_op == "archive":
                 report.update(image_archive.create(args.store, args.out))
@@ -194,9 +204,13 @@ def main():
                 elif args.dataset_op == "link-artifact":
                     report.update(dataset.link_artifact(args.repo, args.artifact, args.run))
                 else:
-                    scope = crawl.graph_path(Path("."), {"id": args.fixture}, args.platform, args.build).stem
+                    fixture = {"id": args.fixture}
+                    scope = crawl.graph_path(Path("."), fixture, args.platform, args.build).stem
                     if args.dataset_op == "screenshot":
                         report.update(dataset.screenshot(scope, args.fingerprint, args.out))
+                    elif args.dataset_op == "compare":
+                        baseline = crawl.graph_path(Path("."), fixture, args.platform, args.from_build).stem
+                        report.update(dataset.compare_journey((baseline, scope), args.journey))
                     else:
                         report.update(dataset.journey(scope, args.journey))
             report["ok"] = True

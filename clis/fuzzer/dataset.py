@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 
-from . import checkpoints, image_archive, repository_artifact
+from . import checkpoints, coverage, image_archive, repository_artifact
 from .crawl_document import document, encode
 
 
@@ -41,6 +41,21 @@ class Dataset:
             if path["completion"] is not None:
                 path["completion"] = json.loads(path["completion"])
         return result
+
+    def compare_journey(self, scopes, name):
+        requests = []
+        for crawl in scopes:
+            requests.extend([{"operation": "graph", "crawl": crawl},
+                             {"operation": "journey", "crawl": crawl, "name": name}])
+        replies = self.send(requests)
+        builds = []
+        for graph_reply, path_reply in zip(replies[::2], replies[1::2]):
+            if graph_reply["graph"] is None:
+                raise ValueError("Both builds must have a stored crawl for this fixture")
+            graph = json.loads(graph_reply["graph"])
+            paths = [path_metrics(graph, path) for path in path_reply["paths"]]
+            builds.append({"build": graph["build"], "fixture": graph["fixture"], "paths": paths})
+        return {"journey": name, "builds": builds}
 
     def save(self, graph, store, report, *, replay=False):
         batch = [{"operation": "save", "document": document(graph, store)}]
@@ -93,6 +108,37 @@ class Dataset:
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def path_metrics(graph, path):
+    steps = path["steps"]
+    completion = json.loads(path["completion"]) if path["completion"] else None
+    route = [{"screen": step["source"], "target": step["action"], "nextScreen": step["destination"]}
+             for step in steps]
+    unavailable = {(screen, action): 2 for screen, actions in graph["blocked"].items() for action in actions}
+    shortest = next((len(known) for screen, known, _ in coverage.walks(graph["screens"], graph["start"], unavailable)
+                     if screen == path["destination"]), None)
+    receipts = [record for batch in graph.get("journeyReplays", {}).values() for record in batch
+                if record["name"] == path["name"] and record["route"] == route]
+    last_verified = next((record for record in reversed(receipts) if record["met"]
+                          and record.get("checks") == (completion or {}).get("checks")), None)
+    recorded_ms = []
+    blocked = []
+    for index, step in enumerate(steps):
+        source, action, destination = step["source"], step["action"], step["destination"]
+        record = graph["screens"].get(source, {}).get(action, {}).get(destination, {})
+        recorded_ms.append(record.get("durationMs"))
+        issue = graph["blocked"].get(source, {}).get(action)
+        if issue:
+            blocked.append({"step": index, "reason": issue})
+    duration = last_verified["pathDurationMs"] if last_verified else None
+    replay_deviations = [receipt for receipt in receipts if not receipt["met"]]
+    return {**path, "completion": completion,
+            "actionCount": len(steps), "shortestActions": shortest,
+            "detourActions": len(steps) - shortest if shortest is not None else None,
+            "timeToCompletionMs": duration,
+            "recordedActionMs": sum(recorded_ms) if all(ms is not None for ms in recorded_ms) else None,
+            "blockedSteps": blocked, "replayDeviations": replay_deviations}
 
 
 def run_request(crawl, run, known_id=None):

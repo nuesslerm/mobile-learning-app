@@ -5,6 +5,8 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
        wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
+       wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
+       wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
        wf fuzzer queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
        wf fuzzer queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
@@ -83,6 +85,17 @@ its manifest. Place the resulting screenshots.tar in a GitHub Actions artifact.
 Link-artifact downloads it, verifies the files and records the archive and
 image references in SQLite. Screenshot reads the saved reference and writes
 the verified WebP file.
+
+Dataset compare reports ordered steps, the shortest verified route, recorded
+action timing, time to completion on an exact replay, and replay deviations.
+To save exact before and after frames even when the hierarchy fingerprint is
+unchanged, enable captureTransitions in the crawl fixture.
+
+Fixture serve uses the local web export and prints paths for desktop-empty
+and desktop-populated. Both use a read-only loopback backend and a mock paired
+desktop session. Use the generated catalog with --journey desktop-workspaces.
+The empty fixture reaches the empty workspace view. The populated fixture
+opens a seeded review chat.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths

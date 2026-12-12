@@ -40,6 +40,8 @@ def validate_fixture(fixture):
         raise ValueError("settleMs must be a nonnegative integer below 5000")
     if "startLandmark" in fixture and not isinstance(fixture["startLandmark"], str):
         raise ValueError("startLandmark must be text")
+    if "captureTransitions" in fixture and type(fixture["captureTransitions"]) is not bool:
+        raise ValueError("captureTransitions must be a boolean")
     if "terminalLandmarks" in fixture and (not isinstance(fixture["terminalLandmarks"], list)
             or not all(isinstance(item, str) for item in fixture["terminalLandmarks"])):
         raise ValueError("terminalLandmarks must list screen names")
@@ -122,7 +124,18 @@ def visible_rows(observation, *, selectors=False):
 
 def matching(rows, action):
     keys = ("AXUniqueId", "id") if action["strategy"] == "id" else ("AXLabel", "label", "text", "name")
-    return [row for row in rows if any(row.get(key) == action["selector"] for key in keys)]
+    found = [row for row in rows if any(row.get(key) == action["selector"] for key in keys)]
+    if action["strategy"] != "text" or len(found) < 2:
+        return found
+    locations = [row["locator"].rpartition(" :: ") for row in found if row.get("locator")]
+    return [row for row in found if not row.get("locator")
+            or not covered_by_descendant(row["locator"], locations)]
+
+
+def covered_by_descendant(locator, locations):
+    frame, _, path = locator.rpartition(" :: ")
+    return any(other_frame == frame and other_path.startswith(path + " > ")
+               for other_frame, _, other_path in locations)
 
 
 def is_control(row):
@@ -193,7 +206,8 @@ def deferred_actions(observation, actions):
         if action["verb"] not in ("tap-on", "input-text", "swipe"):
             continue
         targets = matching(selectable, action)
-        if targets and all(row.get("hitReachable") is False for row in targets):
+        reachable = "gestureReachable" if action["verb"] == "swipe" else "hitReachable"
+        if targets and all(row.get(reachable, row.get("hitReachable")) is False for row in targets):
             deferred.append(key)
     return deferred
 
@@ -360,16 +374,19 @@ class Crawl:
         record = {"observation": self.graph["observations"][target],
                   "state": self.graph["identities"][target]["state"]}
         if self.fixture.get("screenshots"):
-            directory = self.store.directory / "crawl-screenshots" / self.path.stem
-            directory.mkdir(parents=True, exist_ok=True)
-            file = directory / f"{target}.png"
-            try:
-                if not file.exists():
-                    self.driver.screenshot(file.resolve())
-                record["screenshot"] = str(file.relative_to(self.store.directory))
-            except DriverError as error:
-                record["screenshotError"] = str(error)
+            record.update(self.capture_screenshot(target))
         return record
+
+    def capture_screenshot(self, name):
+        directory = self.store.directory / "crawl-screenshots" / self.path.stem
+        directory.mkdir(parents=True, exist_ok=True)
+        file = directory / f"{name}.png"
+        try:
+            if not file.exists():
+                self.driver.screenshot(file.resolve())
+            return {"screenshot": str(file.relative_to(self.store.directory))}
+        except DriverError as error:
+            return {"screenshotError": str(error)}
 
     def evidence(self, route, target, cursor):
         record = {**self.screen_evidence(target), "route": route}
@@ -394,17 +411,39 @@ class Crawl:
         if route is None or (route and (route[0]["screen"], route[-1]["nextScreen"]) != (self.graph["start"], destination)):
             raise DriverError("replay", "No verified route reaches that screen")
         self.reset()
+        started = monotonic()
         try:
             if route:
                 checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route))
             elif self.read()[0] != destination:
                 raise DriverError("replay", "Fixture reset produced a different starting checkpoint")
         except checkpoints.CheckpointError as error:
+            if self.journey:
+                self.save_replay(destination, route, started, {"met": False, "error": str(error)})
             raise DriverError("replay", str(error)) from error
+        except DriverError as error:
+            if self.journey:
+                self.save_replay(destination, route, started, {"met": False, "error": str(error)})
+            raise
         report = {"screen": destination, "route": route, "replayedSteps": len(route)}
         if self.journey:
-            report["journey"] = {"name": self.journey[0], **self.validation.wait(self.driver)}
+            checks = self.validation.wait(self.driver)
+            report["journey"] = {"name": self.journey[0], **checks}
+            report["pathDurationMs"] = self.save_replay(destination, route, started, checks)
         return report
+
+    def save_replay(self, destination, route, started, checks):
+        duration = round((monotonic() - started) * 1000)
+        history = self.graph.setdefault("journeyReplays", {}).setdefault(self.journey_key, [])
+        receipt = {"name": self.journey[0], "screen": destination, "route": route,
+                   "pathDurationMs": duration, **checks}
+        history.append(receipt)
+        if checks["met"]:
+            self.graph.setdefault("journeys", {}).setdefault(
+                self.journey_key, {name: value for name, value in receipt.items() if name != "pathDurationMs"}
+            )
+        _write(self.path, self.graph)
+        return duration
 
     def investigate(self, state, failed, route):
         if self.choose is None:
@@ -494,6 +533,10 @@ class Crawl:
                     continue
                 trace = self.fixture.get("mimicTrace")
                 cursor = Cursor.mark(Path(trace)) if trace else None
+                before = {}
+                if self.fixture.get("captureTransitions"):
+                    image = self.capture_screenshot(checkpoints.stable_key([state, key, "before"]))
+                    before = {"before" + name[0].upper() + name[1:]: path for name, path in image.items()}
                 action_started = monotonic()
                 self.apply(key)
                 target, _ = self.read()
@@ -508,10 +551,11 @@ class Crawl:
                 self.investigate(state, key, route)
             else:
                 reached = [*route, {"screen": state, "target": key, "nextScreen": target}]
-                self.graph["screens"][state][key][target] = {
-                    **self.evidence(reached, target, cursor),
-                    "durationMs": round((monotonic() - action_started) * 1000),
-                }
+                duration = round((monotonic() - action_started) * 1000)
+                evidence = {**self.evidence(reached, target, cursor), **before, "durationMs": duration}
+                if before:
+                    evidence.update(self.capture_screenshot(checkpoints.stable_key([state, key, target, "after"])))
+                self.graph["screens"][state][key][target] = evidence
                 changed = self.graph.get("staleInteractions", {}).get(state, {}).get(key)
                 if changed is not None:
                     changed["reverified"] = target

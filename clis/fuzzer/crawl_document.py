@@ -58,7 +58,7 @@ def document(graph, store):
             for target, result in outcomes.items():
                 transitions.append({
                     "step": {"source": fingerprint, "action": name, "destination": target},
-                    "evidence": encode(result), "beforeScreenshot": screenshot,
+                    "evidence": encode(result), "beforeScreenshot": result.get("beforeScreenshot", screenshot),
                     "afterScreenshot": result.get("screenshot", evidence.get(target, {}).get("screenshot")),
                 })
                 if "route" in result:
@@ -68,8 +68,12 @@ def document(graph, store):
         for fingerprint, route, _ in coverage.walks(graph["screens"], graph["start"], {}):
             saved = path("shortest", fingerprint, route)
             paths[saved["id"]] = saved
-    for result in graph.get("journeys", {}).values():
-        receipt = {key: value for key, value in result.items() if key not in ("name", "screen", "route")}
+    journeys = list(graph.get("journeys", {}).values())
+    journeys.extend(receipt for history in graph.get("journeyReplays", {}).values()
+                    for receipt in history if receipt["met"])
+    for result in journeys:
+        receipt = {key: value for key, value in result.items()
+                   if key not in ("name", "screen", "route", "pathDurationMs")}
         saved = path("journey", result["screen"], result["route"], result["name"], receipt)
         paths[saved["id"]] = saved
     return {"identity": identity, "start": graph.get("start"), "graph": encode(graph), "snapshots": snapshots,
