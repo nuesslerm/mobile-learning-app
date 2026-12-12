@@ -396,7 +396,7 @@ fn set_exec(path: &Path) {
 fn given_a_codex_login_when_codex_runs_through_the_host_then_it_reads_a_private_codex_home_that_is_gone_afterwards_and_no_credential_variable() {
     let root = tempfile::tempdir().unwrap();
     let real = tempfile::tempdir().unwrap();
-    std::fs::write(real.path().join("codex"), "#!/bin/sh\necho \"home=$CODEX_HOME\"\necho \"login=$(cat \"$CODEX_HOME/auth.json\")\"\nstat -c 'mode=%a' \"$CODEX_HOME/auth.json\"\nenv | sort\n").unwrap();
+    std::fs::write(real.path().join("codex"), "#!/bin/sh\necho \"home=$CODEX_HOME\"\necho \"login=$(cat \"$CODEX_HOME/auth.json\")\"\nstat -c 'mode=%a' \"$CODEX_HOME/auth.json\" 2>/dev/null || stat -f 'mode=%Lp' \"$CODEX_HOME/auth.json\"\nenv | sort\n").unwrap();
     set_exec(&real.path().join("codex"));
     let mut host = Host::prepare(root.path(), None, Some(real.path())).unwrap();
     let login = base64_of("{\"tokens\":{\"refresh_token\":\"rt-secret-value\"}}");
