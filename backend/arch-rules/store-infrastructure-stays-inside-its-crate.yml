@@ -66,6 +66,7 @@ files:
   - "**/clis/wf-tailnet/src/**/*.rs"
   - "**/clis/wf-testkit/src/**/*.rs"
   - "**/clis/wf/src/**/*.rs"
+  - "**/dbs/fuzzer-store/src/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/**/*.rs"
   - "**/leetcode-auth-cookie-capture/service/src/**/*.rs"
   - "**/leetcode-backend/core/src/**/*.rs"

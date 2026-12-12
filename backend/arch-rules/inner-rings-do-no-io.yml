@@ -44,6 +44,8 @@ files:
   - "**/clis/wf-kit/src/domain/**/*.rs"
   - "**/dbs/ci-store/src/application/**/*.rs"
   - "**/dbs/ci-store/src/domain/**/*.rs"
+  - "**/dbs/fuzzer-store/src/application/**/*.rs"
+  - "**/dbs/fuzzer-store/src/domain/**/*.rs"
   - "**/dbs/perf-store/src/application/**/*.rs"
   - "**/dbs/perf-store/src/domain/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
