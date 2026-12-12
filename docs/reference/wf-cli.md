@@ -2377,6 +2377,35 @@ Options:
 
 </details>
 
+### `wf ci costs`
+
+The committed job costs of the compiled CI areas, or a refresh of them from the CI database
+
+Usage: `wf ci costs [--refresh]`
+
+Examples:
+
+```sh
+wf ci costs --refresh
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci costs [--refresh]
+
+The committed job costs of the compiled CI areas (clis/pipeline/data/ci-graph-costs.json), which `wf check --ci-graph` reads so
+its verdict is the same on every machine. With --refresh it rewrites the file from the sealed CI database: for every area job
+with a `cost_key` (`<workflow>/<job>`, as the cost table names them) the cache-normalised expected seconds, the cold p75 and
+the shard count. Prints {ok, out, jobs, missing}; a key the database has no green run for is listed under `missing` and exits 1.
+
+Options:
+  --refresh                rewrite the snapshot from the CI database
+  -h, --help               display help for command
+```
+
+</details>
+
 ### `wf ci generate`
 
 One GitHub workflow from a job spec, the YAML the CI graph compiler commits

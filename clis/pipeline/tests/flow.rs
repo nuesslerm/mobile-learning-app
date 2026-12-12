@@ -31,6 +31,8 @@ mod ci_tests;
 mod ci_generate;
 #[path = "flow/ci_graph.rs"]
 mod ci_graph;
+#[path = "flow/ci_graph_gate.rs"]
+mod ci_graph_gate;
 #[path = "flow/ci_needs.rs"]
 mod ci_needs;
 #[path = "flow/ci_units.rs"]

@@ -11,6 +11,7 @@ pub mod ci_compiler;
 pub mod ci_concurrency;
 pub mod ci_emit;
 pub mod ci_graph;
+pub mod ci_graph_gate;
 pub mod ci_graph_costs;
 pub mod ci_layout;
 pub mod ci_db_verb;

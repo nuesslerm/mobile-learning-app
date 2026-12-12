@@ -1,0 +1,4 @@
+{
+  "note": "Job costs of the compiled CI areas from the CI database (`wf ci costs --refresh`), cache-normalised. Refreshed on purpose, never read live: `wf check --ci-graph` is deterministic.",
+  "jobs": {}
+}

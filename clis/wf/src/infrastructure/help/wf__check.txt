@@ -82,6 +82,11 @@ Options:
                      in Rust, TS and shell. Fails on one not in clis/pipeline/
                      data/unbounded-known.json (the list only shrinks;
                      --write-known rewrites it)
+  --ci-graph         the compiled CI areas (clis/pipeline/data/ci-graph-areas.json):
+                     each is regenerated and compared with its workflow file,
+                     goes through actionlint, and its simulated critical path
+                     (costs from the committed snapshot) must stay inside its
+                     budget; --write regenerates the workflow files
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a

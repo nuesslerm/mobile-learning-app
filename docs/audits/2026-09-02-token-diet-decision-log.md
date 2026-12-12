@@ -5452,3 +5452,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Browser gesture crawl
 
 - An anchored swipe needs one element lookup and one existing touch command. The focused real browser tour used seven swipes and three taps in 13.12 s. Keep the gesture targets in fixture data and preserve each saved graph’s action policy on resume.
+
+## 2026-12-12 · Browser eligibility and cross-root coverage
+
+- One modal fixture deferred a covered tap without dispatching it. A second root reused the verified dismissal and reached the same destination in a two-action replay. The named journey passed both visible assertions. Local evidence bundle `run-9b170a196aa48257` passed readback. Keep the fixture group opt-in.

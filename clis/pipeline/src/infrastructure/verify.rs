@@ -170,6 +170,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &unbounded {
         wf_kit::wf_err!("wf: {found}");
     }
+    let ci_graph = super::ci_graph_gate::check(root, false).findings;
+    for found in &ci_graph {
+        wf_kit::wf_err!("wf: ci graph ({found})");
+    }
     let hook_launcher = crate::hook_launcher::check(root).findings;
     for found in &hook_launcher {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
@@ -229,6 +233,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
         Budget { name: "unbounded-calls", value: unbounded.len(), limit: 0, gated: true },
+        // The compiled CI areas equal their spec, pass actionlint and keep their simulated critical path inside the budget (`ci_graph_gate`).
+        Budget { name: "ci-graph-violations", value: ci_graph.len(), limit: 0, gated: true },
         // Nx hashes the installed npm layout into a cargo-only task unless it pins `externalDependencies: []`, and the layout differs by CPU (`cargo_inputs`).
         Budget { name: "cargo-task-npm-inputs", value: cargo_inputs.len(), limit: 0, gated: true },
         // A library is taken from its registry at a pinned version: a path dependency would put its source back into every consumer's inputs.
@@ -769,7 +775,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "ci-graph", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -819,6 +825,14 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: {found}");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("ci-graph") {
+        let report = super::ci_graph_gate::check(&root, p.flag("write"));
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: ci graph ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }
