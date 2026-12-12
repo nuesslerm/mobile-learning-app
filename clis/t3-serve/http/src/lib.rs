@@ -64,14 +64,15 @@ pub fn serve_with_traffic(bind: impl ToSocketAddrs, svc: Service, traffic_dir: O
     let flag = stop.clone();
     let accept = std::thread::spawn(move || {
         while !flag.load(Ordering::SeqCst) {
-            match listener.accept() {
-                Ok((stream, _)) => {
-                    let stream = Stream::new(stream, traffic.clone());
-                    let (svc, stop) = (svc.clone(), flag.clone());
-                    std::thread::spawn(move || http::handle(stream, &svc, &stop));
-                }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(10)),
-                Err(_) => std::thread::sleep(Duration::from_millis(100)),
+            // the stop flag is set from elsewhere and a nonblocking accept has no notification, so the library polls both
+            let arrived = waits::wait_until("a connection or the stop flag", Duration::from_millis(250), || match listener.accept() {
+                Ok((stream, _)) => Some(Some(stream)),
+                Err(_) => flag.load(Ordering::SeqCst).then_some(None),
+            });
+            if let Ok(Some(stream)) = arrived {
+                let stream = Stream::new(stream, traffic.clone());
+                let (svc, stop) = (svc.clone(), flag.clone());
+                std::thread::spawn(move || http::handle(stream, &svc, &stop));
             }
         }
     });

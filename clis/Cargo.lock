@@ -4555,6 +4555,7 @@ dependencies = [
  "t3-core",
  "tracing",
  "tungstenite 0.30.0",
+ "waits 0.3.0",
 ]
 
 [[package]]
