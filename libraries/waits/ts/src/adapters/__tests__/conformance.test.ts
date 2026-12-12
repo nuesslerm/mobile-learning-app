@@ -9,6 +9,7 @@ type Case = {
   name: string;
   op: 'until' | 'retry' | 'duration' | 'output' | 'status';
   argv?: string[];
+  input?: string;
   text?: string;
   what: string;
   withinMs?: number;
@@ -31,7 +32,7 @@ describe('waits conformance (libraries/waits/cases.json)', () => {
         return;
       }
       if (c.op === 'output' || c.op === 'status') {
-        const deadline = { deadlineMs: c.withinMs ?? 0 };
+        const deadline = { deadlineMs: c.withinMs ?? 0, ...(c.input === undefined ? {} : { input: c.input }) };
         const ran = await (c.op === 'output' ? output(c.argv ?? [], deadline) : status(c.argv ?? [], deadline).then((code) => ({ code, stdout: '', stderr: '' }))).then(
           (r) => ({ ok: true, message: '', r }),
           (error: Error) => ({ ok: false, message: error.message, r: { code: null, stdout: '', stderr: '' } }),

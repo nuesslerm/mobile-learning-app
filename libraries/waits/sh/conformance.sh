@@ -33,7 +33,7 @@ for ((i = 0; i < total; i++)); do
   fi
   if [ "$(field .op)" = output ] || [ "$(field .op)" = status ]; then
     argv=(); while IFS= read -r arg; do argv+=("$arg"); done < <(field '.argv[]')
-    got=$(waits_output "$(field .what)" --within "$(field .withinMs)ms" -- "${argv[@]}" 2> "$work/stderr"); code=$?
+    got=$(printf '%s' "$(field '.input // empty')" | waits_output "$(field .what)" --within "$(field .withinMs)ms" -- "${argv[@]}" 2> "$work/stderr"); code=$?
     ok=true; [ "$code" -eq 124 ] && ok=false
     problems=""
     [ "$ok" = "$(field .expect.ok)" ] || problems="$problems ok=$ok"

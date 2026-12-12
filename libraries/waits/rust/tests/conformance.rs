@@ -2,7 +2,7 @@
 use std::time::Duration;
 
 use serde_json::Value;
-use waits::{output, parse_duration, retry, status, wait_until, Backoff};
+use waits::{output_with_input, parse_duration, retry, status, wait_until, Backoff};
 
 fn cases() -> Vec<Value> {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../cases.json")).expect("cases.json");
@@ -30,7 +30,7 @@ fn given_the_shared_cases_when_run_then_each_outcome_is_the_one_the_spec_names()
             command.args(&argv[1..]);
             let expect = &case["expect"];
             let ran = if case["op"] == "output" {
-                output(&mut command, within).map(|o| (o.status.code(), String::from_utf8_lossy(&o.stdout).to_string(), String::from_utf8_lossy(&o.stderr).to_string()))
+                output_with_input(&mut command, case["input"].as_str().map(str::as_bytes), within).map(|o| (o.status.code(), String::from_utf8_lossy(&o.stdout).to_string(), String::from_utf8_lossy(&o.stderr).to_string()))
             } else {
                 status(&mut command, within).map(|s| (s.code(), String::new(), String::new()))
             };

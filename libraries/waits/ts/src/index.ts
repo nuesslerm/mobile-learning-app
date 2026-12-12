@@ -104,10 +104,11 @@ export async function retry<T>(what: string, policy: Backoff, attempt: () => Pro
 /** What a child program did: its exit code (`null` when a signal ended it) and what it wrote. */
 export type Ran = { code: number | null; stdout: string; stderr: string };
 
-function runChild(argv: string[], deadlineMs: number, stdio: 'capture' | 'inherit'): Promise<Ran> {
+function runChild(argv: string[], deadlineMs: number, stdio: 'capture' | 'inherit', input?: string): Promise<Ran> {
   return new Promise<Ran>((resolve, reject) => {
     const [program = '', ...args] = argv;
-    const child = spawn(program, args, { stdio: stdio === 'capture' ? ['ignore', 'pipe', 'pipe'] : 'inherit' });
+    const child = spawn(program, args, { stdio: stdio === 'capture' ? [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] : 'inherit' });
+    if (input !== undefined) child.stdin?.end(input);
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout?.on('data', (chunk: Buffer) => out.push(chunk));
@@ -127,9 +128,9 @@ function runChild(argv: string[], deadlineMs: number, stdio: 'capture' | 'inheri
   });
 }
 
-/** Runs `argv` with stdin closed and both output streams read as it runs; kills it and rejects with `Missed` at the deadline. */
-export function output(argv: string[], { deadlineMs }: { deadlineMs: number }): Promise<Ran> {
-  return runChild(argv, deadlineMs, 'capture');
+/** Runs `argv` with stdin closed (or fed `input`) and both output streams read as it runs; kills it and rejects with `Missed` at the deadline. */
+export function output(argv: string[], { deadlineMs, input }: { deadlineMs: number; input?: string }): Promise<Ran> {
+  return runChild(argv, deadlineMs, 'capture', input);
 }
 
 /** Runs `argv` with the caller's stdio and resolves with its exit code; kills it and rejects with `Missed` at the deadline. */

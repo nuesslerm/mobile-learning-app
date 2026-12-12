@@ -252,5 +252,20 @@
       "ok": false,
       "message": "the child to exit did not happen within 100 ms"
     }
+  },
+  {
+    "name": "output feeds the input to the child's stdin and closes it",
+    "op": "output",
+    "what": "the child to exit",
+    "argv": [
+      "cat"
+    ],
+    "input": "hello",
+    "withinMs": 5000,
+    "expect": {
+      "ok": true,
+      "code": 0,
+      "stdout": "hello"
+    }
   }
 ]
