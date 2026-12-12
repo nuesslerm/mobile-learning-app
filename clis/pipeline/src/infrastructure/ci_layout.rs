@@ -75,6 +75,7 @@ pub fn shards_for(work_s: f64, setup_s: f64, cap: usize) -> usize {
 }
 
 /// Longest-processing-time packing of task durations into `k` shards: the index lists, the heaviest shard first.
+#[cfg(test)] // the emitter takes it over when it cuts task lists into shards (C5)
 pub fn balance(durations: &[f64], k: usize) -> Vec<Vec<usize>> {
     let mut order: Vec<usize> = (0..durations.len()).collect();
     order.sort_by(|a, b| durations[*b].total_cmp(&durations[*a]).then(a.cmp(b)));

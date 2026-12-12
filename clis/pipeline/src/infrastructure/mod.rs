@@ -9,6 +9,7 @@ mod ci_frame_history;
 pub mod ci_cargo_timings;
 pub mod ci_compiler;
 pub mod ci_concurrency;
+pub mod ci_emit;
 pub mod ci_graph;
 pub mod ci_graph_costs;
 pub mod ci_layout;

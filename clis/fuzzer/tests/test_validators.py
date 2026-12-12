@@ -36,6 +36,29 @@ def batch(method, timestamp):
 
 
 class ValidationTest(unittest.TestCase):
+    def test_given_a_fixture_event_when_checking_once_then_only_current_evidence_can_complete_it(self):
+        plan = {
+            "sources": {"fixture": "mock.jsonl"}, "runId": "this-run",
+            "conditions": {"all": [
+                {"visible": {"text": "Branch name"}},
+                {"mock": {"source": "fixture", "name": "repo-created"}},
+            ]},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "validate.json"
+            path.write_text(json.dumps(plan))
+            events = path.with_name("mock.jsonl")
+            receipt = {"kind": "mock", "name": "repo-created", "runId": "this-run"}
+            append(events, receipt)
+            monitor = Validation(path)
+
+            self.assertFalse(monitor.check(Fixture())["met"])
+
+            append(events, receipt)
+            result = monitor.check(Fixture())
+            self.assertTrue(result["met"])
+            self.assertEqual(result, monitor.wait(Fixture()))
+
     def test_given_stale_and_background_evidence_when_validating_then_only_the_scoped_action_passes(self):
         plan = {
             "sources": {"mimic": "trace.jsonl", "fixture": "mock.jsonl", "orca": "spans.jsonl"},

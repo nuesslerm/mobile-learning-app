@@ -8,7 +8,7 @@ use std::path::Path;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use yaml_rust2::{Yaml, YamlLoader};
 
-const SPEC: Spec = Spec { values: &["format", "dir", "costs", "cap"], flags: &["keep-inactive", "diff", "merge", "simulate", "cold"], positional: Positional::Any, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["format", "dir", "costs", "cap", "setup"], flags: &["keep-inactive", "diff", "merge", "simulate", "cold"], positional: Positional::Any, ..Spec::NONE };
 const LOCAL: &str = "./.github/workflows/";
 const MAX_DEPTH: usize = 6;
 
@@ -662,6 +662,27 @@ pub(crate) fn simulate(graph: &Value, table: &Value, cap: usize, field: &str) ->
     json!({"makespan_s": now.round(), "critical_path_s": critical.round(), "runner_s": runner_s.round(), "peak_concurrency": peak, "cap": cap, "uncosted": uncosted})
 }
 
+/// What the layout function would make of the graph: jobs and simulated run time before and after, with `setup_s` seconds of runner setup per job.
+fn layout_of(graph: &Value, table: &Value, cap: usize, field: &str, setup_s: f64) -> Value {
+    let nodes = graph["nodes"].as_array().cloned().unwrap_or_default();
+    let index: BTreeMap<&str, usize> = nodes.iter().enumerate().filter_map(|(i, n)| Some((n["id"].as_str()?, i))).collect();
+    let mut jobs: Vec<super::ci_layout::Job> = nodes
+        .iter()
+        .map(|n| {
+            let id = n["id"].as_str().unwrap_or_default().to_string();
+            let (seconds, shards) = cost_of(table, n, field).unwrap_or((0.0, 1));
+            super::ci_layout::Job { members: vec![id.clone()], id, work_s: (seconds - setup_s).max(0.0), shards: shards.min(cap).max(1), splittable: shards > 1, deps: Vec::new() }
+        })
+        .collect();
+    for e in graph["edges"].as_array().into_iter().flatten() {
+        if let (Some(a), Some(b)) = (e[0].as_str().and_then(|x| index.get(x)), e[1].as_str().and_then(|x| index.get(x))) {
+            jobs[*b].deps.push(*a);
+        }
+    }
+    let laid = super::ci_layout::layout(&jobs, setup_s, cap);
+    json!({"setup_s": setup_s, "jobs_before": jobs.len(), "jobs_after": laid.len(), "makespan_before_s": super::ci_layout::makespan(&jobs, setup_s, cap).round(), "makespan_after_s": super::ci_layout::makespan(&laid, setup_s, cap).round()})
+}
+
 fn default_workflows(dir: &Path) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -724,8 +745,11 @@ fn graph(rest: &[String]) -> Option<i32> {
         };
         let cap = parsed.val("cap").and_then(|c| c.parse().ok()).unwrap_or(RUNNER_CAP);
         for g in &mut graphs {
-            let result = simulate(g, &table, cap, if parsed.flag("cold") { "cold_s" } else { "expected_s" });
+            let field = if parsed.flag("cold") { "cold_s" } else { "expected_s" };
+            let result = simulate(g, &table, cap, field);
             g["metrics"]["simulation"] = result;
+            let setup_s = parsed.val("setup").and_then(|v| v.parse().ok()).unwrap_or(30.0);
+            g["metrics"]["layout"] = layout_of(g, &table, cap, field, setup_s);
         }
     }
     if format == "html" {

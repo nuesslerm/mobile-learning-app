@@ -1,0 +1,17 @@
+Usage: wf ci generate --spec <file> [--name <workflow>] [--out <path>]
+
+One GitHub workflow from a job spec: the YAML the CI graph compiler commits. The spec file is a JSON array of jobs
+{id, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}; one of them is `plan`, the root every other job needs.
+`needs:` of a job are `plan` and the producer of every artifact it consumes; the download and upload steps of those artifacts
+are added around its steps; a job with `shards: n` gets a matrix `shard: [1..n]`; `when` is ANDed into the skip-safe guard
+`!cancelled() && !contains(needs.*.result, 'failure')`, so a job runs when its dependencies succeeded or were skipped; `ci-gate`
+needs every job and is the one required check. The output is deterministic: the same spec gives the same bytes.
+
+Prints the YAML, or with --out writes it and prints {ok, out, jobs}. A consumed artifact no job produces, or a spec without
+`plan`, prints {ok: false, error, next} and exits 1.
+
+Options:
+  --spec <file>            the job specs (JSON array)
+  --name <workflow>        the workflow's name (default ci)
+  --out <path>             write the YAML here instead of printing it
+  -h, --help               display help for command

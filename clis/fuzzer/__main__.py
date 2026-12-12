@@ -64,6 +64,7 @@ def _parse():
     crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
     crawl_parser.add_argument("--max-actions", type=int, default=25)
     crawl_parser.add_argument("--traversal", choices=["bfs", "dfs"], default="bfs")
+    crawl_parser.add_argument("--journey", help="Check a named journey from the fixture catalog")
     mode = crawl_parser.add_mutually_exclusive_group()
     mode.add_argument("--from-build")
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
@@ -193,12 +194,19 @@ def main():
                 report.update(prompt_queue.request(args.socket, message))
         elif args.verb == "crawl":
             fixture = crawl.catalog_fixture(args.catalog, args.fixture)
+            journey = None
+            if args.journey is not None:
+                crawl.validate_fixture(fixture)
+                plan = fixture.get("journeys", {}).get(args.journey)
+                if not isinstance(plan, str) or not plan:
+                    raise ValueError(f"No journey named {args.journey!r} in fixture {args.fixture!r}")
+                journey = (args.journey, args.catalog.parent / plan)
             with open_driver() as driver:
                 report.update(crawl.run(driver, PathStore(args.store), fixture, platform=args.platform,
                                         build=args.build, budget=args.max_actions, from_build=args.from_build,
                                         choose=_planner_choice if args.recover else None, destination=args.replay_to,
-                                        traversal=args.traversal))
-            report["ok"] = True
+                                        traversal=args.traversal, journey=journey))
+            report["ok"] = report.get("journey", {}).get("met", True)
         elif args.verb == "test":
             report.update(feature_test.run_cases(
                 open_driver, PathStore(args.store), catalog=args.catalog,

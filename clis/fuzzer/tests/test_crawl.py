@@ -119,6 +119,76 @@ class CrawlTest(unittest.TestCase):
             ("swipe", "43,410", "50%,95%", "--duration", "400"),
         ])
 
+    def test_given_occluded_controls_when_crawled_then_they_stay_pending_without_a_tap(self):
+        class Covered(Fixture):
+            def observe_for_path(self):
+                observation = super().observe_for_path()
+                return {"dom": [{**row, "hitReachable": row.get("id") != "a"} for row in observation["elements"]],
+                        "accessibility": []}
+
+        driver = Covered()
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="a", budget=10)
+        self.assertEqual(driver.actions, ["b"])
+        self.assertEqual(result["coverage"], {"states": 2, "attempted": 1, "pending": 1,
+                                             "blocked": 0, "deferredOccluded": 1})
+
+    def test_given_a_named_journey_when_its_checks_pass_then_dfs_saves_and_replays_its_route(self):
+        class Visible(Fixture):
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        driver = Visible()
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep")
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"visible": {"text": "Deep"}}}))
+            options = {"platform": "browser", "build": "a", "budget": 10, "traversal": "dfs",
+                       "journey": ("reach deep", plan)}
+            report = crawl.run(driver, store, fixture, **options)
+            self.assertEqual(driver.actions, ["a", "deep"])
+            self.assertTrue(report["journey"]["met"])
+            self.assertEqual(report["coverage"]["pending"], 1)
+            replay = crawl.run(driver, store, fixture, destination=report["journey"]["screen"], **options)
+            self.assertTrue(replay["journey"]["met"])
+            self.assertEqual(replay["route"], report["journey"]["route"])
+
+    def test_given_compatible_roots_when_they_converge_then_verified_edges_are_reused_and_rebased(self):
+        class Roots(Fixture):
+            screens = {"first": screen("First", "a"), "second": screen("Second", "b"),
+                       "shared": screen("Shared", "finish"), "done": screen("Done")}
+
+            def open(self, url):
+                self.current = url.rsplit("/", 1)[-1]
+
+            def tap(self, strategy, selector):
+                name = selector.strip("^$")
+                self.actions.append(name)
+                self.current = "done" if name == "finish" else "shared"
+
+        actions = [{"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "finish")]
+        options = dict(platform="browser", build="build", budget=10, traversal="dfs")
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = Roots()
+            first = {"id": "first", "reset": "http://localhost/first", "coverageGroup": "same-state", "actions": actions}
+            second = {**first, "id": "second", "reset": "http://localhost/second"}
+            original = crawl.run(driver, store, first, **options)
+            resumed = crawl.run(driver, store, second, **options)
+            self.assertEqual(driver.actions, ["a", "finish", "b"])
+            self.assertEqual(resumed["coverage"]["sharedVerified"], 1)
+            graph = json.loads(Path(original["graph"]).read_text())
+            destination = next(key for key, actions in graph["screens"].items() if not actions)
+            replay = crawl.run(driver, store, second, destination=destination, **options)
+            self.assertEqual(driver.actions[-2:], ["b", "finish"])
+            self.assertEqual(replay["replayedSteps"], 2)
+
     def test_given_volatile_markup_when_fingerprinted_then_semantic_screen_and_state_determine_identity(self):
         from fuzzer.identity import identify
 

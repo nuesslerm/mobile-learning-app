@@ -188,13 +188,17 @@ class Validation:
             evidence = _rpc(events, data, self.started_ns)
         return {"kind": kind, "met": evidence is not None, "expected": data, "evidence": evidence}
 
+    def check(self, driver):
+        snapshots = {name: cursor.events() for name, cursor in self.sources.items()}
+        if any(not isinstance(event, dict) for events in snapshots.values() for event in events):
+            raise ValueError("Evidence streams must contain JSON objects")
+        result = self._evaluate(self.tree, driver, snapshots)
+        return {"met": result["met"], "checks": result, "commands": sorted(set(_commands(result)))}
+
     def wait(self, driver):
         deadline = time.monotonic() + self.timeout
         while True:
-            snapshots = {name: cursor.events() for name, cursor in self.sources.items()}
-            if any(not isinstance(event, dict) for events in snapshots.values() for event in events):
-                raise ValueError("Evidence streams must contain JSON objects")
-            result = self._evaluate(self.tree, driver, snapshots)
+            result = self.check(driver)
             if result["met"] or time.monotonic() >= deadline:
-                return {"met": result["met"], "checks": result, "commands": sorted(set(_commands(result)))}
+                return result
             time.sleep(0.1)

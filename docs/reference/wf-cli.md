@@ -2377,6 +2377,42 @@ Options:
 
 </details>
 
+### `wf ci generate`
+
+One GitHub workflow from a job spec, the YAML the CI graph compiler commits
+
+Usage: `wf ci generate --spec <file> [--name <workflow>] [--out <path>]`
+
+Examples:
+
+```sh
+wf ci generate --spec jobs.json --out .github/workflows/ci.yml
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci generate --spec <file> [--name <workflow>] [--out <path>]
+
+One GitHub workflow from a job spec: the YAML the CI graph compiler commits. The spec file is a JSON array of jobs
+{id, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}; one of them is `plan`, the root every other job needs.
+`needs:` of a job are `plan` and the producer of every artifact it consumes; the download and upload steps of those artifacts
+are added around its steps; a job with `shards: n` gets a matrix `shard: [1..n]`; `when` is ANDed into the skip-safe guard
+`!cancelled() && !contains(needs.*.result, 'failure')`, so a job runs when its dependencies succeeded or were skipped; `ci-gate`
+needs every job and is the one required check. The output is deterministic: the same spec gives the same bytes.
+
+Prints the YAML, or with --out writes it and prints {ok, out, jobs}. A consumed artifact no job produces, or a spec without
+`plan`, prints {ok: false, error, next} and exits 1.
+
+Options:
+  --spec <file>            the job specs (JSON array)
+  --name <workflow>        the workflow's name (default ci)
+  --out <path>             write the YAML here instead of printing it
+  -h, --help               display help for command
+```
+
+</details>
+
 ### `wf ci graph`
 
 The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
@@ -2393,7 +2429,7 @@ wf ci graph ci-hosted-mobile-core.yml --format mermaid
 
 ```text
 Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
-                   [--merge] [--simulate [--cold] [--costs <file>] [--cap <n>]]
+                   [--merge] [--simulate [--cold] [--costs <file>] [--cap <n>] [--setup <s>]]
        wf ci graph --diff <before.json> <after.json>
 
 The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
@@ -2414,7 +2450,9 @@ optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list s
 expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
 runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
 costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
-not list had no green run and costs 0; it is named under `uncosted`.
+not list had no green run and costs 0; it is named under `uncosted`. metrics.layout is what the layout function (shards cut
+to what pays for --setup seconds of runner setup, chain links run in one runner) would make of the graph: {setup_s, jobs_before,
+jobs_after, makespan_before_s, makespan_after_s}.
 
 Options:
   --format <json|mermaid|html>  the output (default json)
@@ -2424,6 +2462,7 @@ Options:
   --cold                   with --simulate: cost a job by its cache-miss p75
   --costs <file>           a cost table file instead of the CI database
   --cap <n>                concurrent runner slots (default 20)
+  --setup <s>              seconds of setup a runner pays before its work (default 30)
   --dir <path>             the workflows directory (default .github/workflows)
   --keep-inactive          keep the jobs that are false for their inputs
   -h, --help               display help for command

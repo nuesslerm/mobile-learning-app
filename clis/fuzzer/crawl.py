@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from . import checkpoints, coverage, identity
 from .driver import DriverError, literal_selector
 from .paths import _write
-from .validators import Cursor
+from .validators import Cursor, Validation
 
 SCHEMA = "fuzzer-crawl-graph/2"
 GESTURES = {"back", "dismiss", "scroll"}
@@ -43,6 +43,14 @@ def validate_fixture(fixture):
     if "terminalLandmarks" in fixture and (not isinstance(fixture["terminalLandmarks"], list)
             or not all(isinstance(item, str) for item in fixture["terminalLandmarks"])):
         raise ValueError("terminalLandmarks must list screen names")
+    group = fixture.get("coverageGroup")
+    if group is not None and (not isinstance(group, str) or not group.strip()):
+        raise ValueError("coverageGroup must be nonempty text")
+    journeys = fixture.get("journeys", {})
+    if not isinstance(journeys, dict) or any(
+        not name.strip() or not isinstance(plan, str) or not plan.strip() for name, plan in journeys.items()
+    ):
+        raise ValueError("journeys must map names to validation plan files")
     actions = fixture.get("actions", [])
     prefixes = fixture.get("discover", [])
     visible = fixture.get("discoverVisible", False)
@@ -196,7 +204,7 @@ def perform(driver, action, observation):
 
 
 class Crawl:
-    def __init__(self, driver, store, fixture, platform, build, path, previous, choose):
+    def __init__(self, driver, store, fixture, platform, build, path, previous, choose, journey):
         self.driver = driver
         self.store = store
         self.fixture = fixture
@@ -216,6 +224,11 @@ class Crawl:
         self.path = path
         self.previous = previous
         self.choose = choose
+        self.journey = journey
+        if journey:
+            name, plan = journey
+            plan_hash = checkpoints.stable_key(json.loads(plan.read_text(encoding="utf-8")))
+            self.journey_key = checkpoints.stable_key([name, plan_hash])
         self.graph = (
             json.loads(self.path.read_text()) if self.path.is_file() else
             {"schema": SCHEMA, "fixture": fixture["id"], "platform": platform, "build": build,
@@ -237,6 +250,25 @@ class Crawl:
         self.graph["excludeLabels"] = list(self.exclude_labels)
         self.graph.setdefault("screenEvidence", {})
         self.graph.setdefault("deferred", {})
+
+    def coverage_peers(self):
+        group = self.fixture.get("coverageGroup")
+        if not group:
+            self.graph.pop("coverageScope", None)
+            return []
+        origin = urlparse(self.fixture["reset"])
+        scope = [group, origin.scheme, origin.hostname, origin.port]
+        self.graph["coverageScope"] = scope
+        fields = ("schema", "build", "platform", "coverageScope", "declaredActions",
+                  "discover", "discoverVisible", "excludeLabels")
+        peers = []
+        for path in sorted(self.path.parent.glob("*.json")):
+            if path == self.path:
+                continue
+            peer = json.loads(path.read_text(encoding="utf-8"))
+            if all(peer.get(field) == self.graph[field] for field in fields):
+                peers.append(peer)
+        return peers
 
     def read(self):
         deadline = monotonic() + 5
@@ -278,6 +310,8 @@ class Crawl:
         perform(self.driver, self.graph["actions"][key], self.live)
 
     def reset(self):
+        if self.journey:
+            self.validation = Validation(self.journey[1])
         self.projection.mark()
         self.driver.open(self.fixture["reset"])
         if self.fixture.get("startLandmark"):
@@ -310,6 +344,10 @@ class Crawl:
         return record
 
     def replay(self, destination, route=None):
+        if route is None and self.journey:
+            saved = self.graph.get("journeys", {}).get(self.journey_key)
+            if saved and saved["screen"] == destination:
+                route = saved["route"]
         if route is None:
             route = next((route for screen, route, _ in coverage.walks(
                 self.graph["screens"], self.graph["start"], {}
@@ -324,7 +362,10 @@ class Crawl:
                 raise DriverError("replay", "Fixture reset produced a different starting checkpoint")
         except checkpoints.CheckpointError as error:
             raise DriverError("replay", str(error)) from error
-        return {"screen": destination, "route": route, "replayedSteps": len(route)}
+        report = {"screen": destination, "route": route, "replayedSteps": len(route)}
+        if self.journey:
+            report["journey"] = {"name": self.journey[0], **self.validation.wait(self.driver)}
+        return report
 
     def investigate(self, state, failed, route):
         if self.choose is None:
@@ -360,12 +401,22 @@ class Crawl:
             raise DriverError("crawl", "Fixture reset produced a different starting checkpoint")
         self.graph["start"] = root
         self.graph["startEvidence"] = self.screen_evidence(root)
+        peers = self.coverage_peers()
+        if peers:
+            coverage.reuse_reachable(self.graph, peers, root, [])
         self.graph.pop("stopReason", None)
         _write(self.path, self.graph)
 
+        journey_result = None
+        if self.journey:
+            journey_result = self.graph.get("journeys", {}).get(self.journey_key)
+            if not journey_result:
+                journey_result = self.check_journey(root, [])
         find_frontier = coverage.depth_frontier if traversal == "dfs" else coverage.frontier
         live_route = [] if traversal == "dfs" else None
         for _ in range(budget):
+            if journey_result and journey_result["met"]:
+                break
             blocked = {(state, key): 2 for state, actions in self.graph["blocked"].items() for key in actions}
             blocked.update({(state, key): 2 for state, actions in self.graph["deferred"].items()
                             for key in actions if not self.graph["screens"][state][key]})
@@ -403,7 +454,11 @@ class Crawl:
             else:
                 reached = [*route, {"screen": state, "target": key, "nextScreen": target}]
                 self.graph["screens"][state][key][target] = self.evidence(reached, target, cursor)
+                if peers:
+                    coverage.reuse_reachable(self.graph, peers, target, reached)
                 live_route = reached if traversal == "dfs" and target != state else None
+                if self.journey:
+                    journey_result = self.check_journey(target, reached)
             _write(self.path, self.graph)
 
         screens = self.graph["screens"]
@@ -422,9 +477,21 @@ class Crawl:
                        for state, keys in self.graph["deferred"].items() for key in keys)
         if deferred:
             report["coverage"]["deferredOccluded"] = deferred
+        reused = sum(map(len, self.graph.get("shared", {}).values()))
+        if reused:
+            report["coverage"]["sharedVerified"] = reused
+        if journey_result:
+            report["journey"] = journey_result
         if "stopReason" in self.graph:
             report["stopReason"] = self.graph["stopReason"]
         return report
+
+    def check_journey(self, state, route):
+        result = self.validation.check(self.driver)
+        receipt = {"name": self.journey[0], "screen": state, "route": route, **result}
+        if result["met"]:
+            self.graph.setdefault("journeys", {})[self.journey_key] = receipt
+        return receipt
 
 
 def findings(graph, terminal):
@@ -506,7 +573,7 @@ def graph_path(directory, fixture, platform, build):
     return directory / "crawls" / f"{key}.json"
 
 
-def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None, destination=None, traversal="bfs", replay_route=None):
+def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None, destination=None, traversal="bfs", replay_route=None, journey=None):
     validate_fixture(fixture)
     if traversal not in ("bfs", "dfs"):
         raise ValueError("Traversal must be bfs or dfs")
@@ -527,5 +594,5 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise DriverError("crawl", "This fixture and build already have an active crawl") from error
-        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose)
+        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey)
         return crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)

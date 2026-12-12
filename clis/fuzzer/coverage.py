@@ -82,6 +82,44 @@ def merge_coverage(screens, other):
                 previous.setdefault(target, recording)
 
 
+def reuse_reachable(graph, peers, start, route):
+    queue = [(start, route)]
+    seen = {step["screen"] for step in route}
+    shared = graph.setdefault("shared", {})
+    for current, prefix in queue:
+        if current in seen:
+            continue
+        seen.add(current)
+        local = graph["screens"].setdefault(current, {})
+        sources = {}
+        conflicts = set()
+        for peer in peers:
+            for name, outcomes in peer["screens"].get(current, {}).items():
+                graph["actions"].setdefault(name, peer["actions"][name])
+                if local.setdefault(name, {}) or not outcomes:
+                    continue
+                if name in graph["blocked"].get(current, {}):
+                    continue
+                _, known = sources.setdefault(name, (peer, outcomes))
+                if known.keys() != outcomes.keys():
+                    conflicts.add(name)
+        for name, (peer, outcomes) in sources.items():
+            if name in conflicts:
+                continue
+            for target, evidence in outcomes.items():
+                step = {"screen": current, "target": name, "nextScreen": target}
+                local[name][target] = {**evidence, "route": [*prefix, step]}
+                for field in ("observations", "identities", "screenEvidence"):
+                    if target in peer.get(field, {}):
+                        graph[field].setdefault(target, peer[field][target])
+            shared.setdefault(current, {})[name] = peer["fixture"]
+        for name, outcomes in local.items():
+            for target in outcomes:
+                if target not in seen:
+                    step = {"screen": current, "target": name, "nextScreen": target}
+                    queue.append((target, [*prefix, step]))
+
+
 def summarize_route(actions, screens, routes, recording):
     steps = [(a["screen"], a["target"], a["nextScreen"]) for a in actions if "nextScreen" in a and not a.get("stillLoading")]
     fresh = {(state, name, target) for state, name, target in steps
