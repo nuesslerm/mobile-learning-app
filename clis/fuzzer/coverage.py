@@ -35,15 +35,19 @@ def frontier(screens, state, repeats):
     return None
 
 
-def depth_first(screens, state, repeats):
+def depth_first(screens, state, repeats, *, prefer=()):
     seen = set()
+
+    def priority(name):
+        return next((rank for rank, prefix in enumerate(prefer) if name.startswith(prefix)), len(prefer))
 
     def edges(current, route):
         if current not in seen:
             seen.add(current)
-            for name, outcomes in screens.get(current, {}).items():
+            actions = screens.get(current, {})
+            for name in sorted(actions, key=priority) if prefer else actions:
                 if repeats.get((current, name), 0) < 2:
-                    yield current, name, outcomes, route
+                    yield current, name, actions[name], route
 
     stack = [edges(state, [])]
     while stack:
@@ -59,9 +63,9 @@ def depth_first(screens, state, repeats):
                 stack.append(edges(target, [*route, step]))
 
 
-def depth_frontier(screens, state, repeats):
+def depth_frontier(screens, state, repeats, *, prefer=()):
     return next(((current, name, route)
-                 for current, name, outcomes, route in depth_first(screens, state, repeats)
+                 for current, name, outcomes, route in depth_first(screens, state, repeats, prefer=prefer)
                  if not outcomes), None)
 
 

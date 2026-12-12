@@ -1,8 +1,10 @@
 """Persist and replay checkpoints of a disposable fixture."""
 
 import fcntl
+from functools import partial
 import json
 from pathlib import Path
+import re
 from time import monotonic
 from urllib.parse import urlparse
 
@@ -66,6 +68,8 @@ def validate_fixture(fixture):
         raise ValueError("journeys must map names to validation plan files")
     actions = fixture.get("actions", [])
     prefixes = fixture.get("discover", [])
+    preferred = fixture.get("preferActionPrefixes", [])
+    browser_ids = fixture.get("discoverBrowserIds", [])
     visible = fixture.get("discoverVisible", False)
     excluded = fixture.get("excludeLabels", [])
     if type(visible) is not bool:
@@ -74,7 +78,16 @@ def validate_fixture(fixture):
         raise ValueError("excludeLabels must list exact labels")
     if not isinstance(prefixes, list) or not all(isinstance(prefix, str) and prefix for prefix in prefixes):
         raise ValueError("discover requires a list of safe test-ID prefixes")
-    if not isinstance(actions, list) or not (actions or prefixes or visible):
+    if not isinstance(preferred, list) or not all(isinstance(prefix, str) and prefix for prefix in preferred):
+        raise ValueError("preferActionPrefixes requires an ordered list of selectors or prefixes")
+    if not isinstance(browser_ids, list) or not all(isinstance(pattern, str) and pattern for pattern in browser_ids):
+        raise ValueError("discoverBrowserIds requires a list of test-ID patterns")
+    try:
+        for pattern in browser_ids:
+            re.compile(pattern)
+    except re.error as error:
+        raise ValueError(f"Invalid discoverBrowserIds pattern: {error}") from error
+    if not isinstance(actions, list) or not (actions or prefixes or visible or browser_ids):
         raise ValueError("Declare actions, safe test-ID prefixes, or visible discovery in this fixture")
     for action in actions:
         if not isinstance(action, dict):
@@ -169,7 +182,7 @@ def browser_actions(observation, selectable, excluded):
                 break
 
 
-def controls(observation, actions, prefixes, platform, *, discover_visible=False, exclude_labels=()):
+def controls(observation, actions, prefixes, platform, *, discover_visible=False, exclude_labels=(), browser_ids=()):
     visible = visible_rows(observation)
     selectable = visible_rows(observation, selectors=True)
     found = {}
@@ -211,6 +224,13 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
     if discover_visible:
         for action in browser_actions(observation, selectable, exclude_labels):
             found.setdefault(action_key(action), action)
+    if platform == "browser" and browser_ids:
+        for row in selectable:
+            selector = row.get("id")
+            if identity.stable_selector(selector) and any(pattern.fullmatch(selector) for pattern in browser_ids):
+                action = {"verb": "tap-on", "strategy": "id", "selector": selector}
+                if len(matching(selectable, action)) == 1:
+                    found.setdefault(action_key(action), action)
     return dict(sorted(found.items()))
 
 
@@ -257,6 +277,8 @@ class Crawl:
             raise ValueError("Fixture landmarks must map screen names to visible labels")
         self.declared = {action_key(action): action for action in fixture.get("actions", [])}
         self.prefixes = tuple(fixture.get("discover", []))
+        browser_ids = fixture.get("discoverBrowserIds", [])
+        self.browser_ids = tuple(re.compile(pattern) for pattern in browser_ids)
         self.discover_visible = fixture.get("discoverVisible", False)
         self.exclude_labels = tuple(fixture.get("excludeLabels", []))
         if self.discover_visible and platform != "browser":
@@ -280,6 +302,7 @@ class Crawl:
         if self.graph.get("declaredActions", self.graph["actions"]) != self.declared or (
             self.graph["start"] is not None and (
                 self.graph.get("discover", []) != list(self.prefixes)
+                or self.graph.get("discoverBrowserIds", []) != browser_ids
                 or self.graph.get("discoverVisible", False) != self.discover_visible
                 or self.graph.get("excludeLabels", []) != list(self.exclude_labels)
             )
@@ -287,6 +310,8 @@ class Crawl:
             raise ValueError("This build already has a graph with a different action policy")
         self.graph["declaredActions"] = self.declared
         self.graph["discover"] = list(self.prefixes)
+        if browser_ids:
+            self.graph["discoverBrowserIds"] = browser_ids
         self.graph["discoverVisible"] = self.discover_visible
         self.graph["excludeLabels"] = list(self.exclude_labels)
         self.graph.setdefault("screenEvidence", {})
@@ -326,7 +351,8 @@ class Crawl:
             if path == self.path:
                 continue
             peer = json.loads(path.read_text(encoding="utf-8"))
-            if all(peer.get(field) == self.graph[field] for field in fields):
+            if (all(peer.get(field) == self.graph[field] for field in fields)
+                    and peer.get("discoverBrowserIds", []) == self.graph.get("discoverBrowserIds", [])):
                 peers.append(peer)
         return peers
 
@@ -338,7 +364,8 @@ class Crawl:
         while monotonic() < deadline:
             observation = self.driver.observe_for_path()
             actions = controls(observation, self.declared.values(), self.prefixes, self.platform,
-                               discover_visible=self.discover_visible, exclude_labels=self.exclude_labels)
+                               discover_visible=self.discover_visible, exclude_labels=self.exclude_labels,
+                               browser_ids=self.browser_ids)
             offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
                 self.platform, observation, offered, self.landmarks, self.projection.read(),
@@ -582,7 +609,8 @@ class Crawl:
             journey_result = self.graph.get("journeys", {}).get(self.journey_key)
             if not journey_result:
                 journey_result = self.check_journey(root, [])
-        find_frontier = coverage.depth_frontier if traversal == "dfs" else coverage.frontier
+        find_frontier = (partial(coverage.depth_frontier, prefer=self.fixture.get("preferActionPrefixes", ()))
+                         if traversal == "dfs" else coverage.frontier)
         live_route = [] if traversal == "dfs" else None
         restore_failures = {}
         for _ in range(budget):

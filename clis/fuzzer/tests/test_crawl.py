@@ -43,6 +43,36 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_declared_browser_row_when_it_has_no_accessibility_role_then_dfs_still_taps_it(self):
+        class BrowserRows(Fixture):
+            screens = {"start": {"dom": [{"id": "SettingsRow-Appearance"},
+                                         {"id": "SettingsRow-AppearanceLabel"}], "accessibility": []},
+                       "SettingsRow-Appearance": {"dom": [{"text": "Appearance"}], "accessibility": []}}
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discoverVisible": True,
+                   "discoverBrowserIds": ["^SettingsRow-Appearance$"]}
+        with tempfile.TemporaryDirectory() as root:
+            driver = BrowserRows()
+            result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="original",
+                               budget=2, traversal="dfs")
+            self.assertEqual(driver.actions, ["SettingsRow-Appearance"])
+            self.assertEqual(result["coverage"]["pending"], 0)
+
+    def test_given_sidebar_feature_controls_when_dfs_runs_then_the_feature_branch_precedes_shell_actions(self):
+        class SidebarApp(Fixture):
+            screens = {"start": screen("Start", "a", "feature"), "feature": screen("Feature", "detail"),
+                       "detail": screen("Detail"), "a": screen("Shell")}
+
+        fixture = {"id": "test", "reset": "http://localhost/", "preferActionPrefixes": ["feature"],
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": key}
+                               for key in ("a", "feature", "detail")]}
+        with tempfile.TemporaryDirectory() as root:
+            driver = SidebarApp()
+            result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="original",
+                               budget=3, traversal="dfs")
+            self.assertEqual(driver.actions, ["feature", "detail", "a"])
+            self.assertEqual(result["coverage"]["pending"], 0)
+
     def test_given_a_verified_route_from_the_live_screen_when_dfs_backtracks_then_it_avoids_reset(self):
         class BacktrackingApp(Fixture):
             screens = {"start": screen("Start", "a"), "a": screen("A", "back", "finish"),

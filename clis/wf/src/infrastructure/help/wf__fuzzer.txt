@@ -35,13 +35,17 @@ Crawl starts from a resettable fixture. Breadth-first traversal is the default.
 Use --traversal dfs to follow a verified branch before trying its siblings.
 Both orders can resume the same graph and retain screen and action evidence. The
 catalog contains fixtures with an id, a reset URL, and safe actions. Supply
+preferActionPrefixes to order a fixture's DFS choices by selector prefix.
+Other eligible actions still run when DFS reaches their branches. Supply
 tap-on actions with strategy id or text and an exact selector. Use input-text
 with a selector and a synthetic text value. The optional discover list names
 safe test-ID prefixes for automatic tap discovery. Generated IDs use a unique
 stable label when available. Gestures are back, dismiss, and
 scroll. Browser fixtures can opt into discoverVisible to discover named,
 uniquely selectable controls in the viewport. excludeLabels lists exact
-labels to skip during visible-control discovery. Use an isolated fixture
+labels to skip during visible-control discovery. discoverBrowserIds adds
+full-match test-ID patterns for known clickable browser rows that have no
+accessibility role. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
 browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
