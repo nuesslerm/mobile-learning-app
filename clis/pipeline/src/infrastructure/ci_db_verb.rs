@@ -28,6 +28,11 @@ fn working(sealed_file: &Option<String>) -> Result<Working, String> {
     }
 }
 
+/// The rows a read-only statement returns from the sealed database on `refs/wf/state`.
+pub(crate) fn rows(statement: &str) -> Result<Vec<Value>, String> {
+    working(&None).and_then(|work| ci_db::query_file(&work.path, statement))
+}
+
 fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<Value, String> {
     match sealed_file {
         None => work.publish(message).map(|commit| json!(commit)),

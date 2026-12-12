@@ -10,6 +10,7 @@ pub mod ci_cargo_timings;
 pub mod ci_compiler;
 pub mod ci_concurrency;
 pub mod ci_graph;
+pub mod ci_graph_costs;
 pub mod ci_db_verb;
 mod ci_dashboard_suggest;
 pub mod ci_last_run;

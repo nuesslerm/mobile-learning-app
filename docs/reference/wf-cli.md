@@ -2393,7 +2393,7 @@ wf ci graph ci-hosted-mobile-core.yml --format mermaid
 
 ```text
 Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
-                   [--merge [--share <job,...>]] [--simulate [--costs <file>] [--cap <n>]]
+                   [--merge] [--simulate [--cold] [--costs <file>] [--cap <n>]]
        wf ci graph --diff <before.json> <after.json>
 
 The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
@@ -2408,19 +2408,21 @@ critical_path} (depth and the critical path count jobs, not time). `--format mer
 drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff` reads two saved JSON outputs and prints
 {ok, before, after, delta, workflows}: the metrics summed over the workflows (depth and width: the largest) and per workflow.
 
-`--merge` draws the workflows as one graph (their jobs prefixed `<workflow>: `); `--share wf-build,plan` keeps the named jobs
-once, joined to every workflow's neighbours. `--simulate` adds metrics.simulation: a list schedule of the graph under the
-runner cap (default 20), longest remaining chain first, from the median job durations in data/ci-graph-costs.json (or
---costs): {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does not list was not
-run in the recent green runs and costs 0; it is named under `uncosted`.
+`--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
+optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
+(default 20), longest remaining chain first, with the job costs read from the sealed CI database (or --costs):
+expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
+runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
+costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
+not list had no green run and costs 0; it is named under `uncosted`.
 
 Options:
   --format <json|mermaid|html>  the output (default json)
   --diff                   compare two saved outputs (two files)
   --merge                  one graph of all the workflows
-  --share <jobs>           with --merge: jobs kept once, by name (wf-build,plan,report)
   --simulate               add the predicted run time and runner time
-  --costs <file>           the job durations (default data/ci-graph-costs.json)
+  --cold                   with --simulate: cost a job by its cache-miss p75
+  --costs <file>           a cost table file instead of the CI database
   --cap <n>                concurrent runner slots (default 20)
   --dir <path>             the workflows directory (default .github/workflows)
   --keep-inactive          keep the jobs that are false for their inputs
