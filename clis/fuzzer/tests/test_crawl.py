@@ -43,6 +43,38 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_saved_route_marker_when_the_driver_now_reports_the_route_then_replay_matches(self):
+        class BrowserFixture(Fixture):
+            reports_route = False
+            prefix = "/fixture"
+
+            def observe_for_path(self):
+                route = f"{self.prefix}/{self.current}"
+                marker = {"id": "fuzzer-fixture-route", "label": route}
+                view = {"dom": [*self.screens[self.current]["elements"], marker], "accessibility": []}
+                return {**view, "route": route} if self.reports_route else view
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": "a"}
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "budget": 1}
+            result = crawl.run(BrowserFixture(), store, fixture, **args)
+            graph = json.loads(Path(result["graph"]).read_text())
+            _, outcomes = next(iter(graph["screens"][graph["start"]].items()))
+            destination, = outcomes
+
+            driver = BrowserFixture()
+            driver.reports_route = True
+            replay = crawl.run(driver, store, fixture, destination=destination, **args)
+            self.assertEqual(replay["replayedSteps"], 1)
+
+            driver.prefix = "/different"
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(driver, store, fixture, destination=destination, **args)
+
     def test_given_a_clipped_list_row_when_replaying_a_scroll_then_only_its_redundant_dom_row_can_differ(self):
         boundary = {"id": "row", "label": "Onboarding", "text": ""}
         next_row = {"id": "row", "label": "Pairing", "text": ""}

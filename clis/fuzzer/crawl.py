@@ -326,7 +326,8 @@ class Crawl:
                                discover_visible=self.discover_visible, exclude_labels=self.exclude_labels)
             offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
-                self.platform, observation, offered, self.landmarks, self.projection.read()
+                self.platform, observation, offered, self.landmarks, self.projection.read(),
+                recorded=self.graph["identities"],
             )
             now = monotonic()
             if state == last and now - stable_since >= settle:

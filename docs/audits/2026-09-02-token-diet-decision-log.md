@@ -5494,3 +5494,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Keep an exact live DFS checkpoint
 
 - The shorter-restore regression dispatched four actions before the fix, including a redundant second restore. The same fixture now dispatches three actions and verifies the same two frontier interactions. Its exact live fingerprint is sufficient to continue even when the stored DFS path and the route actually taken differ. This also keeps same-screen actions on the active branch.
+
+## 2026-12-12 · Replay fingerprints that already contain a route marker
+
+- The archived Tamil journey stopped at its starting checkpoint with zero actions after the browser driver started reporting the route in a separate field. The exact legacy fingerprint, which already contains the marker in the hierarchy, restored all six actions in 12.421 seconds with both checks passing. A changed route marker still fails before any action runs.

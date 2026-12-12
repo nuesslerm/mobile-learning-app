@@ -60,6 +60,8 @@ can also match one clipped duplicate DOM row at each viewport edge. The
 route, landmarks, overlays, and projected state must agree, and the next
 recorded action must be available. The report lists checkpointAdjustments
 and any restoreFailures. Actions that were never dispatched stay pending.
+Historical browser fingerprints that stored the fixture route marker inside
+the hierarchy still require the same marker, hierarchy, and offered controls.
 The optional journeys map gives each name a completion-plan path relative
 to the catalog. --journey checks that plan during discovery and verifies it
 again on replay. A previously verified named journey keeps its exact route.

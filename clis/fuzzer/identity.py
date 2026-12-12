@@ -44,7 +44,7 @@ def element(row):
     }
 
 
-def identify(platform, observation, offered, landmarks, state):
+def identify(platform, observation, offered, landmarks, state, *, recorded=None):
     visible = [element(row) for row in rows(observation)
                if row.get("visible", True) and row.get("id") != "wf-browser-tap-indicator"]
     labels = {row.get(key) for row in visible for key in ("AXLabel", "label", "text", "name")
@@ -55,7 +55,17 @@ def identify(platform, observation, offered, landmarks, state):
                 or row.get("type") == "XCUIElementTypeSheet"]
     screen = {"route": _text(route) if isinstance(route, str) else None,
               "landmarks": markers, "overlays": overlays, "state": state}
-    return stable_key([platform, screen, visible, sorted(offered)]), screen
+    controls = sorted(offered)
+    fingerprint = stable_key([platform, screen, visible, controls])
+    if (platform == "browser" and recorded and fingerprint not in recorded and screen["route"]
+            and any(row.get("id") == "fuzzer-fixture-route" and row.get("label") == screen["route"]
+                    for row in visible)):
+        # Older fingerprints include the route marker in the hierarchy only.
+        legacy = {**screen, "route": None}
+        legacy_key = stable_key([platform, legacy, visible, controls])
+        if recorded.get(legacy_key) == legacy:
+            return legacy_key, legacy
+    return fingerprint, screen
 
 
 def browser_view_match(before, after, *, after_scroll):
