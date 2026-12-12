@@ -79,6 +79,10 @@ jobs:
         # Issue 128; the same scan gates every commit through `wf check --budget` (arbitrary-waits), with no allowance list.
         run: wf check --waits
 
+      - name: Check the manifests' crate edges equal the Nx project graph
+        # Issue 131 (F1): the Rust checks and tooling/nx/rust.js read the same Cargo manifests; runs `nx graph`, so it is no commit-time check.
+        run: wf check --graph-parity
+
       - name: Check hooks run the checkout's wf-lazy, not the wf on PATH
         # Policy: docs/solutions/architecture/library-versioning.md (Hook launcher).
         run: wf check --hook-launcher
