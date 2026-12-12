@@ -87,6 +87,9 @@ Options:
                      goes through actionlint, and its simulated critical path
                      (costs from the committed snapshot) must stay inside its
                      budget; --write regenerates the workflow files
+  --graph-parity     the crate edges the Cargo manifests declare equal the crate
+                     edges of the Nx project graph (runs `nx graph`, or reads
+                     --nx-graph <file>); fails on an edge only one side has
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a

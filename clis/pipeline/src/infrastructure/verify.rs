@@ -775,7 +775,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "ci-graph", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "ci-graph", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -825,6 +825,15 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: {found}");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("graph-parity") {
+        let given = p.val("nx-graph").map(std::path::PathBuf::from);
+        let report = pipeline_architecture::graph_parity::check(&root, given.as_deref());
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: graph parity ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }

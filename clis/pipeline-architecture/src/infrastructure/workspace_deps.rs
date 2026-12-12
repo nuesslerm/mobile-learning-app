@@ -24,6 +24,8 @@ struct Dep {
     target: Option<String>,
     // the target crate's `[lib] name`, which its dependants use in code when it differs from the package name
     lib: Option<String>,
+    // declared with a `path`; a name-only dependency is a versioned library of the same workspace
+    by_path: bool,
 }
 
 /// The crates of the repo and what they declare.
@@ -89,10 +91,10 @@ pub fn load(root: &Path) -> Graph {
                         None => (spec, dir),
                     };
                     let package = base.get("package").and_then(Value::as_str).unwrap_or(key);
-                    let by_path = base.get("path").and_then(Value::as_str).and_then(|p| by_dir.get(&normalize(&from.join(p))));
-                    let target = by_path.or_else(|| by_name.get(&(workspace.clone(), package))).filter(|t| **t != id.as_str()).map(|t| t.to_string());
+                    let path_target = base.get("path").and_then(Value::as_str).and_then(|p| by_dir.get(&normalize(&from.join(p))));
+                    let target = path_target.or_else(|| by_name.get(&(workspace.clone(), package))).filter(|t| **t != id.as_str()).map(|t| t.to_string());
                     let lib = target.as_deref().and_then(|t| lib_of.get(t)).cloned();
-                    deps.push(Dep { key: key.clone(), target, lib });
+                    deps.push(Dep { key: key.clone(), target, lib, by_path: path_target.is_some() });
                 }
             }
         };
@@ -141,6 +143,17 @@ fn unused(graph: &Graph, local_only: bool) -> Vec<(String, String)> {
 /// `<crate>: <dependency>` for each dependency a crate declares and its sources never name.
 pub fn unused_dependencies(root: &Path) -> Vec<String> {
     unused(&load(root), false).into_iter().map(|(krate, dep)| format!("{krate}: {dep}")).collect()
+}
+
+/// The path edges between the crates of the repo (a versioned library is no edge: how far a change reaches is limited by its version): each crate's directory (relative to `root`) and the directories of the workspace crates it declares.
+pub fn edges(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
+    let graph = load(root);
+    let dir_of: BTreeMap<&str, String> = graph.members.iter().map(|m| (m.id.as_str(), shown(m.dir.strip_prefix(root).unwrap_or(&m.dir)))).collect();
+    graph
+        .members
+        .iter()
+        .map(|m| (shown(m.dir.strip_prefix(root).unwrap_or(&m.dir)), m.deps.iter().filter(|d| d.by_path).filter_map(|d| d.target.as_deref()).filter_map(|t| dir_of.get(t).cloned()).collect()))
+        .collect()
 }
 
 /// The findings of the workspace-dependency rule: manifests that cannot be read, and each declared workspace crate no source names.
