@@ -157,6 +157,9 @@ class HarnessDriver:
             start = f"{round(bounds['cx'])},{round(bounds['cy'])}"
             x, y = action["to"]
             self._run("swipe", start, f"{x}%,{y}%", "--duration", str(action.get("duration", 400)))
+        elif verb == "draw-strokes-on" and self.platform in ("browser", "android"):
+            self._run(verb, f"--{action['strategy']}", literal_selector(action["selector"]),
+                      "--source", action["source"], "--human=false")
         elif verb == "scroll":
             point = lambda pair: f"{pair[0]},{pair[1]}"
             self._run("swipe", point(action["from"]), point(action["to"]), "--duration", "300")

@@ -5498,3 +5498,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-12 · Replay fingerprints that already contain a route marker
 
 - The archived Tamil journey stopped at its starting checkpoint with zero actions after the browser driver started reporting the route in a separate field. The exact legacy fingerprint, which already contains the marker in the hierarchy, restored all six actions in 12.421 seconds with both checks passing. A changed route marker still fails before any action runs.
+
+## 2026-12-12 · DFS draws on the handwriting pad
+
+- The first fixture run rejected `draw-strokes-on` before dispatch. The browser now records and replays the four-action guided Tamil route to Practice complete. Replay took 12.780 s in the framed Chromium fixture, bundle `run-3a1b8cc4f14a0722`. The separate raster template trial produced seven strokes on discovery and nine on replay. The recorded checkpoint correctly reported the difference. Use the SVG guide for exact guided replay and retain the template trial as observed coverage.

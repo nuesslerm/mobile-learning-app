@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fuzzer import checkpoints, crawl, crawl_document, identity
-from fuzzer.driver import DriverError
+from fuzzer.driver import DriverError, HarnessDriver
 from fuzzer.paths import PathStore
 
 
@@ -43,6 +43,42 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_an_empty_practice_pad_when_dfs_draws_then_its_strokes_are_replayable(self):
+        class PracticePad(HarnessDriver):
+            def __init__(self):
+                super().__init__("wf", "browser", "fixture")
+                self.draws = 0
+
+            def open(self, url):
+                self.hint = "Write it as large as you like."
+
+            def observe_for_path(self):
+                return {"dom": [{"id": "practice-pad"}, {"text": self.hint}], "accessibility": []}
+
+            def _run(self, verb, *arguments):
+                assert (verb, *arguments) == ("draw-strokes-on", "--id", "^practice-pad$", "--source", "template",
+                                             "--human=false")
+                self.draws += 1
+                self.hint = "3 strokes"
+
+        fixture = {"id": "practice", "reset": "http://localhost/", "actions": [{
+            "verb": "draw-strokes-on", "strategy": "id", "selector": "practice-pad", "source": "template",
+            "whenText": "Write it as large as you like.",
+        }]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "budget": 3, "traversal": "dfs"}
+            driver = PracticePad()
+            report = crawl.run(driver, store, fixture, **args)
+            self.assertEqual(driver.draws, 1)
+            self.assertEqual(report["coverage"]["pending"], 0)
+            graph = json.loads(Path(report["graph"]).read_text())
+            _, outcomes = next(iter(graph["screens"][graph["start"]].items()))
+            destination, = outcomes
+            result = crawl.run(driver, store, fixture, destination=destination, **args)
+            self.assertEqual(result["replayedSteps"], 1)
+            self.assertEqual(driver.draws, 2)
+
     def test_given_a_saved_route_marker_when_the_driver_now_reports_the_route_then_replay_matches(self):
         class BrowserFixture(Fixture):
             reports_route = False

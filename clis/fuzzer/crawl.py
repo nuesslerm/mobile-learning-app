@@ -13,6 +13,7 @@ from .validators import Cursor, Validation
 
 SCHEMA = "fuzzer-crawl-graph/2"
 GESTURES = {"back", "dismiss", "scroll"}
+TARGETED_GESTURES = {"swipe", "draw-strokes-on"}
 BROWSER_TAP_ROLES = {"button", "checkbox", "link", "menuitem", "menuitemcheckbox",
                      "menuitemradio", "option", "radio", "switch", "tab", "treeitem"}
 
@@ -100,6 +101,15 @@ def validate_fixture(fixture):
                     or type(action.get("duration", 400)) is not int
                     or not 100 <= action.get("duration", 400) <= 5000):
                 raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
+        elif verb == "draw-strokes-on":
+            required = {"verb", "strategy", "selector", "source"}
+            if (not required <= set(action) <= required | {"whenText"}
+                    or action["strategy"] not in ("id", "text")
+                    or not isinstance(action["selector"], str) or not action["selector"].strip()
+                    or action["source"] not in ("guide", "template")
+                    or ("whenText" in action
+                        and (not isinstance(action["whenText"], str) or not action["whenText"].strip()))):
+                raise ValueError("Drawing requires an exact selector, a guide or template, and optional visible text")
         elif verb == "scroll":
             if set(action) != {"verb", "from", "to"} or any(
                 not isinstance(action[key], list) or len(action[key]) != 2 or
@@ -169,6 +179,11 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
             continue
         if verb == "swipe" and (platform != "browser" or len(matching(selectable, action)) != 1):
             continue
+        if verb == "draw-strokes-on":
+            if platform not in ("browser", "android") or len(matching(selectable, action)) != 1:
+                continue
+            if "whenText" in action and not matching(selectable, {"strategy": "text", "selector": action["whenText"]}):
+                continue
         if verb == "back" and platform != "android" and len(matching(selectable, {
             "strategy": "text", "selector": "Back",
         })) != 1:
@@ -203,10 +218,10 @@ def deferred_actions(observation, actions):
     selectable = visible_rows(observation, selectors=True)
     deferred = []
     for key, action in actions.items():
-        if action["verb"] not in ("tap-on", "input-text", "swipe"):
+        if action["verb"] not in TARGETED_GESTURES | {"tap-on", "input-text"}:
             continue
         targets = matching(selectable, action)
-        reachable = "gestureReachable" if action["verb"] == "swipe" else "hitReachable"
+        reachable = "gestureReachable" if action["verb"] in TARGETED_GESTURES else "hitReachable"
         if targets and all(row.get(reachable, row.get("hitReachable")) is False for row in targets):
             deferred.append(key)
     return deferred
