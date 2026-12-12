@@ -220,11 +220,18 @@ jobs:
           evidence_sha="${evidence_sha:-$GITHUB_SHA}"
           [[ "$evidence_sha" =~ ^[0-9a-f]{40}$ ]]
           git fetch --no-tags --depth=1 --filter=blob:none origin refs/wf/state
-          mkdir -p "$RUNNER_TEMP/crawl-evidence"
-          for file in screenshots.tar crawl.sqlite fixtures.tar probe.json SHA256SUMS; do
-            git show "FETCH_HEAD:fuzzer/evidence/$evidence_sha/$file" > "$RUNNER_TEMP/crawl-evidence/$file"
+          source="$RUNNER_TEMP/crawl-evidence"
+          mkdir -p "$source"
+          staged="FETCH_HEAD:fuzzer/evidence/$evidence_sha"
+          for file in screenshots.tar fixtures.tar probe.json SHA256SUMS; do
+            git show "$staged/$file" > "$source/$file"
           done
-          cd "$RUNNER_TEMP/crawl-evidence"
+          if git cat-file -e "$staged/crawl.sqlite.gz" 2>/dev/null; then
+            git show "$staged/crawl.sqlite.gz" | gzip -dc > "$source/crawl.sqlite"
+          else
+            git show "$staged/crawl.sqlite" > "$source/crawl.sqlite"
+          fi
+          cd "$source"
           sha256sum --strict --check SHA256SUMS
       - name: Upload crawl evidence
         id: upload

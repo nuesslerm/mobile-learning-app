@@ -5522,3 +5522,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Replay a drag by its containing row
 
 - The Symbol Bar exposes eight handles with the same test ID. A row-scoped swipe made one browser action eligible and dispatched one touch gesture. The gesture and hierarchy settlement took 8.536 seconds under the concurrent crawl. Discovery and clean replay both moved the same handle from above its neighbor to below it, with final centers at 490 px and 378 px. Bundle `run-ba31b6c5e8c5ddda`.
+
+## 2026-12-13 · Compress the crawl index in transit
+
+- The checkpoint SQLite index takes 55,746,560 bytes uncompressed and 4,573,927 bytes in its staged gzip form. The runner restores the original file and verifies its SHA-256. A local Git fixture accepted the old plain file and the compressed file, then rejected a compressed index with different contents.
