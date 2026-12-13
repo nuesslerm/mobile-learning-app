@@ -5530,3 +5530,11 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Scope a duplicate label to its panel
 
 - The drawer and the Coding Agent feed each exposed a control named Settings. The unscoped selector was ambiguous. Scoping the tap to the feed header reached Troubleshooting in two actions and checked the Connection row on discovery and exact replay. The recorded browser run took 58.013 seconds under the concurrent crawl. Bundle `run-e25853ef79536097`.
+
+## 2026-12-13 · Defer offscreen browser rows
+
+- The dashboards browser fixture exposed `TestsRow-13` to accessibility before it entered the viewport. The revised crawl deferred the tap, then opened the test detail after seven swipes. The instrumented check took 44.343 seconds under the concurrent crawl. Bundle `run-9b31130d165c16b8`.
+
+## 2026-12-13 · Stage large crawl evidence with an independent ref
+
+- The 47,155,200-byte screenshot tar needed four attempts against the shared state ref. Push attempts totaled 376.1 seconds. Staging the same archive with its already-transferred Git objects took 7.09 seconds on an evidence ref keyed to the source revision. A local Git fixture accepted an identical retry after shared state advanced and refused different bytes under the same evidence revision.

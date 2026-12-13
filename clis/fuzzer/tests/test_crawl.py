@@ -555,6 +555,17 @@ class CrawlTest(unittest.TestCase):
         crawl.perform(driver, action, observation)
         self.assertEqual(calls, [("tap-on", "--text", "^Settings$", "--css", '[data-testid="FeedHeader"] *')])
 
+    def test_given_an_accessible_row_outside_the_viewport_when_discovered_then_its_tap_waits_for_scroll(self):
+        row = {"id": "TestsRow-13", "role": "button", "name": "Fixture test"}
+        clipped = {"dom": [{"id": "TestsList"}], "accessibility": [row]}
+        visible = {"dom": [*clipped["dom"], {"id": row["id"], "hitReachable": True}], "accessibility": [row]}
+        before = crawl.controls(clipped, [], ("TestsRow-",), "browser")
+        after = crawl.controls(visible, [], ("TestsRow-",), "browser")
+        key, = before
+        self.assertEqual(after, before)
+        self.assertEqual(crawl.deferred_actions(clipped, before), [key])
+        self.assertEqual(crawl.deferred_actions(visible, after), [])
+
     def test_given_occluded_controls_when_crawled_then_they_stay_pending_without_a_tap(self):
         class Covered(Fixture):
             def observe_for_path(self):

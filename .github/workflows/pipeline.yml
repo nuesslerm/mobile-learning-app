@@ -219,7 +219,11 @@ jobs:
           evidence_sha="$(git log -1 --format='%(trailers:key=Fuzzer-Evidence,valueonly)' "$GITHUB_SHA")"
           evidence_sha="${evidence_sha:-$GITHUB_SHA}"
           [[ "$evidence_sha" =~ ^[0-9a-f]{40}$ ]]
-          git fetch --no-tags --depth=1 --filter=blob:none origin refs/wf/state
+          evidence_ref="refs/wf/fuzzer-evidence/$evidence_sha"
+          if ! git ls-remote --exit-code origin "$evidence_ref" > /dev/null; then
+            evidence_ref=refs/wf/state
+          fi
+          git fetch --no-tags --depth=1 --filter=blob:none origin "$evidence_ref"
           source="$RUNNER_TEMP/crawl-evidence"
           mkdir -p "$source"
           staged="FETCH_HEAD:fuzzer/evidence/$evidence_sha"

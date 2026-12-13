@@ -3345,6 +3345,7 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset stage --directory DIRECTORY --revision SHA
        wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
        wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
        wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
@@ -3421,7 +3422,10 @@ returns the saved ordered steps and completion checks for an exact fixture,
 platform and build.
 
 Dataset archive compresses each screenshot losslessly and writes a tar with
-its manifest. Place the resulting screenshots.tar in a GitHub Actions artifact.
+its manifest. Dataset stage pushes screenshots.tar, crawl.sqlite or
+crawl.sqlite.gz, fixtures.tar, probe.json and SHA256SUMS to an immutable
+evidence ref for the supplied source revision. The hosted evidence workflow
+checks the checksums and publishes the tar and SQLite index.
 Link-artifact downloads it, verifies the files and records the archive and
 image references in SQLite. Screenshot reads the saved reference and writes
 the verified WebP file.

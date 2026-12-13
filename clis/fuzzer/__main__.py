@@ -9,7 +9,8 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import crawl, desktop_fixture, feature_test, image_archive, path_flow, prompt_queue, replay as replay_flow
+from . import crawl, desktop_fixture, feature_test, image_archive, path_flow, prompt_queue, repository_artifact
+from . import replay as replay_flow
 from .dataset import Dataset
 from .paths import PathStore
 from .validators import Validation
@@ -88,6 +89,9 @@ def _parse():
     archive = dataset.add_parser("archive")
     archive.add_argument("--store", required=True, type=Path, action="append")
     archive.add_argument("--out", required=True, type=Path)
+    stage = dataset.add_parser("stage")
+    stage.add_argument("--directory", required=True, type=Path)
+    stage.add_argument("--revision", required=True)
     link = dataset.add_parser("link-artifact", parents=[database])
     link.add_argument("--repo", required=True)
     link.add_argument("--artifact", required=True)
@@ -197,6 +201,8 @@ def main():
         if args.verb == "dataset":
             if args.dataset_op == "archive":
                 report.update(image_archive.create(args.store, args.out))
+            elif args.dataset_op == "stage":
+                report.update(repository_artifact.stage(args.directory, args.revision))
             else:
                 dataset = Dataset(args.wf, args.database)
                 if args.dataset_op == "import":
