@@ -718,6 +718,23 @@ class CrawlTest(unittest.TestCase):
             raw = json.loads((store.directory / "observations" / f"{digest}.json").read_text())
             self.assertIn({"id": "CodeEditorText", "text": "#"}, raw["elements"]["dom"])
 
+    def test_given_a_slow_harness_when_reading_a_screen_then_two_observations_can_agree(self):
+        class SlowHarness(Fixture):
+            elapsed = 0
+
+            def observe_for_path(self):
+                self.elapsed += 6
+                return super().observe_for_path()
+
+        harness = SlowHarness()
+        fixture = {"id": "slow", "reset": "http://localhost/", "settleMs": 250,
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": "a"}]}
+        with tempfile.TemporaryDirectory() as root, patch.object(crawl, "monotonic", lambda: harness.elapsed):
+            result = crawl.run(harness, PathStore(Path(root)), fixture, platform="browser", build="build",
+                               budget=1, traversal="dfs")
+        self.assertEqual(harness.actions, ["a"])
+        self.assertEqual(result["coverage"]["states"], 2)
+
     def test_given_a_prior_build_when_a_branch_changes_then_the_old_routes_stale_and_sibling_reverifies(self):
         class Changed(Fixture):
             screens = {**Fixture.screens, "a": screen("Changed A")}

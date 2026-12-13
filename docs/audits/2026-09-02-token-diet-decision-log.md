@@ -5554,3 +5554,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Stage large crawl archives in bounded Git objects
 
 - The 834-fingerprint archive reached 78,632,960 bytes. The next checkpoint can exceed GitHub’s 100 MiB file limit, so staging divides large files into parts of at most 90 MiB. The hosted job joins the parts, verifies the original checksums, and uploads a single tar. A local Git fixture ran the actual workflow reader against six cases in 45.25 seconds while the crawl ran. Plain, gzip, isolated-ref and multipart inputs reproduced the source bytes. The reader rejected both a corrupted gzip payload and a missing part. [GitHub file size limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
+
+## 2026-12-13 · Start the settle window after the first hierarchy sample
+
+- The old five-second window expired after the first sample in a timed regression where hierarchy requests took six seconds. Two agreeing samples now establish the checkpoint. With a 6.008-second first sample in a real browser, the sidebar-to-Library crawl opened the New list sheet in four actions and verified its name field. The recorded run took 105.494 seconds with the other crawl workers active. Bundle `run-c92ea7b2f42e6f99`.

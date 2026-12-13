@@ -407,11 +407,11 @@ class Crawl:
                 if not action.get("whenEmpty") or (action["strategy"], action["selector"]) in empty}
 
     def read(self):
-        deadline = monotonic() + 5
+        deadline = None
         last = None
         stable_since = None
         settle = self.fixture.get("settleMs", 0) / 1000
-        while monotonic() < deadline:
+        while deadline is None or monotonic() < deadline:
             observation = self.driver.observe_for_path()
             actions = controls(observation, self.declared.values(), self.prefixes, self.platform,
                                discover_visible=self.discover_visible, exclude_labels=self.exclude_labels,
@@ -423,6 +423,8 @@ class Crawl:
                 recorded=self.graph["identities"], ignore_text=self.ignore_text,
             )
             now = monotonic()
+            if deadline is None:
+                deadline = now + 5
             if state == last and now - stable_since >= settle:
                 self.live = observation
                 self.checkpoint = (state, offered)
