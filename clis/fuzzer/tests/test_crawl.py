@@ -615,6 +615,15 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(crawl.deferred_actions(clipped, before), [key])
         self.assertEqual(crawl.deferred_actions(visible, after), [])
 
+    def test_given_a_menu_covers_back_when_crawling_then_back_waits_for_the_menu_to_close(self):
+        back = {"id": "CollectionBack", "label": "Back", "hitReachable": False}
+        covered = {"dom": [back], "accessibility": []}
+        exposed = {"dom": [{**back, "hitReachable": True}], "accessibility": []}
+        actions = crawl.controls(covered, [{"verb": "back"}], (), "browser")
+        key, = actions
+        self.assertEqual(crawl.deferred_actions(covered, actions), [key])
+        self.assertEqual(crawl.deferred_actions(exposed, actions), [])
+
     def test_given_occluded_controls_when_crawled_then_they_stay_pending_without_a_tap(self):
         class Covered(Fixture):
             def observe_for_path(self):

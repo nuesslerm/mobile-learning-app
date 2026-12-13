@@ -5566,3 +5566,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Mute browser playback during fuzzing
 
 - The mobile fixture opts into Chromium output muting when starting its browser. One phone-frame run launched in 2.080 seconds and finished in 13.616 seconds. The Chromium process received `--mute-audio` and the test clip still reached its playback-ended assertion at normal player volume. The option uses the existing launch, with no additional browser command per interaction. Bundle `run-642acf36bffd09ab`.
+
+## 2026-12-13 · Check reachability before browser Back
+
+- Nine prior Library checkpoints recorded a Back tap intercepted by the overflow menu. The browser fuzzer now applies the existing hit test to Back. In one real phone-frame run it deferred Back behind the menu, dismissed the menu, returned to the Library, and replayed the same two steps from a clean fixture with zero blocked actions. Discovery and replay took 124.855 seconds under the parallel crawl. Bundle `run-809fb0797e16b043`.

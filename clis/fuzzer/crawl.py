@@ -17,6 +17,7 @@ from .validators import Cursor, Validation
 SCHEMA = "fuzzer-crawl-graph/2"
 GESTURES = {"back", "dismiss", "scroll"}
 TARGETED_GESTURES = {"swipe", "draw-strokes-on"}
+BACK_TARGET = {"strategy": "text", "selector": "Back"}
 BROWSER_TAP_ROLES = {"button", "checkbox", "link", "menuitem", "menuitemcheckbox",
                      "menuitemradio", "option", "radio", "switch", "tab", "treeitem"}
 
@@ -225,9 +226,7 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
                 continue
             if not all(matching(selectable, {"strategy": "text", "selector": prompt}) for prompt in draw_prompts(action)):
                 continue
-        if verb == "back" and platform != "android" and len(matching(selectable, {
-            "strategy": "text", "selector": "Back",
-        })) != 1:
+        if verb == "back" and platform != "android" and len(matching(selectable, BACK_TARGET)) != 1:
             continue
         if verb == "dismiss" and not any(
             row.get("AXLabel") == "Sheet Grabber" or row.get("role") in ("dialog", "alertdialog")
@@ -266,9 +265,9 @@ def deferred_actions(observation, actions):
     selectable = visible_rows(observation, selectors=True)
     deferred = []
     for key, action in actions.items():
-        if action["verb"] not in TARGETED_GESTURES | {"tap-on", "input-text"}:
+        if action["verb"] not in TARGETED_GESTURES | {"tap-on", "input-text", "back"}:
             continue
-        targets = matching(selectable, action)
+        targets = matching(selectable, BACK_TARGET if action["verb"] == "back" else action)
         reachable = "gestureReachable" if action["verb"] in TARGETED_GESTURES else "hitReachable"
         if not targets or all(row.get(reachable, row.get("hitReachable")) is False for row in targets):
             deferred.append(key)
