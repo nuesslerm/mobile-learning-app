@@ -46,6 +46,49 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_named_swipe_reaches_two_viewports_when_dfs_restores_then_both_paths_are_retained(self):
+        class Toolbar(Fixture):
+            screens = {name: {**screen(name, "toolbar", *buttons), "route": route}
+                       for name, buttons, route in (
+                           ("start", (), "/editor"), ("old", ("old-next",), "/editor"),
+                           ("new", ("new-next",), "/editor"), ("new-next", (), "/detail"),
+                           ("departed", (), "/elsewhere"))}
+            viewport = "old"
+
+            def gesture(self, action, observation):
+                self.actions.append("swipe")
+                self.current = self.viewport
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["old-next", "new-next"],
+                   "preferActionPrefixes": ["old-next", "new-next"],
+                   "actions": [{"verb": "swipe", "strategy": "id", "selector": "toolbar", "to": [5, 59]}]}
+        rig = Toolbar()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+            first = crawl.run(rig, store, fixture, budget=1, **args)
+            path = Path(first["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            swipe, = graph["screens"][start]
+            old, = graph["screens"][start][swipe]
+            rig.viewport = "new"
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                continued = crawl.run(rig, store, fixture, budget=2, **args)
+                self.assertEqual(continued["restoredSwipeOutcomes"], 1)
+                graph = json.loads(path.read_text())
+                new, = set(graph["screens"][start][swipe]) - {old}
+                self.assertEqual(graph["screens"][start][swipe][new]["route"],
+                                 [{"screen": start, "target": swipe, "nextScreen": new}])
+                self.assertIn("new-next", rig.actions)
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(rig, store, fixture, budget=1, destination=old, **args)
+                self.assertEqual(set(json.loads(path.read_text())["screens"][start][swipe]), {old, new})
+                rig.viewport = "departed"
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(rig, store, fixture, budget=1, destination=old, **args)
+                self.assertEqual(json.loads(path.read_text())["screens"][start][swipe], {})
+
     def test_given_a_scroll_reaches_two_viewports_when_dfs_restores_then_both_paths_are_retained(self):
         class Viewports(Fixture):
             screens = {"start": screen("Top"), "old": screen("Old viewport", "old-next"),

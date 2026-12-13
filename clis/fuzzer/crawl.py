@@ -492,17 +492,26 @@ class Crawl:
                     if (exact and isinstance(error, checkpoints.CheckpointDrift) and error.observed_route
                             and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions"))):
                         error.observed_route = [*live_route, *error.observed_route]
-                        if self.scroll_alternative(error, root):
+                        if self.viewport_alternative(error, root):
                             raise
                     self.checkpoint_adjustments.append({"expected": state, "observed": self.checkpoint[0],
                                                         "reason": "live-route-reset", "error": str(error)})
         self.reset()
         return (self.restore(route, key, exact=exact) if route else self.read()[0]), route
 
-    def scroll_alternative(self, error, root):
+    def viewport_alternative(self, error, root):
         route = error.observed_route
-        if (self.platform == "browser" and route and route[0]["screen"] == root
-                and self.graph["actions"][error.step["target"]]["verb"] == "scroll"):
+        if self.platform != "browser" or not route or route[0]["screen"] != root:
+            return None
+        step = error.step
+        action = self.graph["actions"][step["target"]]
+        if action["verb"] == "scroll":
+            return route
+        if (action["verb"], action.get("strategy")) != ("swipe", "id"):
+            return None
+        screens = self.graph["identities"]
+        source = screens.get(step["screen"], {})
+        if source.get("route") and source == screens.get(step["nextScreen"]) == screens.get(error.observed):
             return route
 
     def same_browser_checkpoint(self, step, observed):
@@ -587,7 +596,7 @@ class Crawl:
             if isinstance(error, checkpoints.CheckpointDrift):
                 step = error.step
                 outcomes = self.graph["screens"][step["screen"]][step["target"]]
-                if not (error.observed in outcomes and self.scroll_alternative(error, self.graph["start"])):
+                if not (error.observed in outcomes and self.viewport_alternative(error, self.graph["start"])):
                     self.invalidate_replay_step(error)
             if self.journey:
                 self.save_replay(destination, route, started, {"met": False, "error": str(error)})
@@ -701,7 +710,7 @@ class Crawl:
         drift_attempts = Counter()
         checkpointed = False
         scroll_retry = None
-        restored_scroll_outcomes = 0
+        restored_viewport_outcomes = Counter()
         observed_frontier = None
         for _ in range(budget):
             if journey_result and journey_result["met"]:
@@ -771,13 +780,13 @@ class Crawl:
             except checkpoints.CheckpointDrift as error:
                 step = error.step
                 pair = (step["screen"], step["target"])
-                alternate = self.scroll_alternative(error, root) if traversal == "dfs" else None
+                alternate = self.viewport_alternative(error, root) if traversal == "dfs" else None
                 if alternate and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions")):
                     outcomes = self.graph["screens"][pair[0]][pair[1]]
                     if error.observed not in outcomes:
                         outcomes[error.observed] = {**self.evidence(alternate, error.observed, None),
                                                     "observedDuringRestore": True}
-                        restored_scroll_outcomes += 1
+                        restored_viewport_outcomes[self.graph["actions"][pair[1]]["verb"]] += 1
                     observed_frontier = alternate
                     restore_failures[state, key] = {"screen": state, "action": key, "error": str(error)}
                     live_route = alternate
@@ -851,8 +860,8 @@ class Crawl:
             report["checkpointed"] = True
         if scroll_retry:
             report["scrollRetry"] = scroll_retry
-        if restored_scroll_outcomes:
-            report["restoredScrollOutcomes"] = restored_scroll_outcomes
+        for verb, count in restored_viewport_outcomes.items():
+            report[f"restored{verb.title()}Outcomes"] = count
         if restore_failures:
             report["restoreFailures"] = list(restore_failures.values())
         if self.checkpoint_adjustments:

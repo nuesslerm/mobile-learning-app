@@ -5652,3 +5652,7 @@ A paired Chromium fixture traced the same raster template with and without a vis
 ## 2026-12-13 · Resume large DFS evidence uploads
 
 GitHub closed the connection to the first upload of a 415.93 MiB screenshot tar and its 65.70 MiB compressed SQLite index. The same staging tree was divided into six transfers at up to 95 MiB of new file content each. GitHub accepted and returned the first three 90 MiB commits individually. A local bare Git integration interrupted the second push, confirmed the first 16-byte part remained available and the publication ref was absent, and then resumed without resending the verified part. The reconstructed archive matched every original byte. Use an intermediate ref to resume large transfers and publish the completed tree through the normal evidence ref.
+
+## 2026-12-13 · Preserve alternate viewports from named swipes
+
+The saved DFS graphs held 514 named browser swipe deviations across 30 fixtures. The route, projected state and overlays were identical at the source and both destinations in all 514 cases. In a bounded two-iteration regression, DFS preserved both destinations and reached a control on the observed viewport. Replaying the original stored path still reported the mismatch and preserved the two verified outcomes. A swipe to another route continued to invalidate the stale transition. This check uses the existing checkpoint observations and adds no browser commands.
