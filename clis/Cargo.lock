@@ -1677,9 +1677,9 @@ dependencies = [
 
 [[package]]
 name = "fuzzer-store"
-version = "0.1.2"
+version = "0.1.3"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "c94b4d5b427ac104d3fda4f6f349984853d37ac6c190784a0ff01406739c06a7"
+checksum = "32d7a06f068eb1eacf54aa4be7ec859197554147edc9fc18d0a67b7d3bbcee10"
 dependencies = [
  "async-trait",
  "sea-orm",
