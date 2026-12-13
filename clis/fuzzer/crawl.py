@@ -54,6 +54,22 @@ def validate_scroll(action):
         raise ValueError("A scroll requires two nonnegative viewport coordinate pairs")
 
 
+def validate_swipe(action):
+    required = {"verb", "strategy", "selector", "to"}
+    if (not isinstance(action, dict) or not required <= set(action) <= required | {"duration", "within"}
+            or action["verb"] != "swipe" or action["strategy"] not in ("id", "text")
+            or not isinstance(action["selector"], str) or not action["selector"].strip()
+            or not isinstance(action["to"], list) or len(action["to"]) != 2
+            or any(type(point) is not int or not 1 <= point <= 99 for point in action["to"])
+            or type(action.get("duration", 400)) is not int
+            or not 100 <= action.get("duration", 400) <= 5000):
+        raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
+    if "within" in action and (not isinstance(action["within"], str)
+            or not re.fullmatch(r"[a-zA-Z0-9_-]+", action["within"])
+            or action["strategy"] != "id" or not re.fullmatch(r"[a-zA-Z0-9_-]+", action["selector"])):
+        raise ValueError("A scoped swipe requires simple exact test IDs for its handle and containing element")
+
+
 def validate_fixture(fixture):
     if not isinstance(fixture, dict):
         raise ValueError("A crawl fixture must be an object")
@@ -96,15 +112,16 @@ def validate_fixture(fixture):
     ):
         raise ValueError("journeys must map names to validation plan files")
     actions = fixture.get("actions", [])
-    checkpoint_scrolls = fixture.get("checkpointScrolls", {})
-    if not isinstance(checkpoint_scrolls, dict) or any(
-        not re.fullmatch(r"[a-f0-9]{64}", screen) or not isinstance(scrolls, list)
-        for screen, scrolls in checkpoint_scrolls.items()
-    ):
-        raise ValueError("checkpointScrolls must map exact screen fingerprints to lists of scrolls")
-    for scrolls in checkpoint_scrolls.values():
-        for action in scrolls:
-            validate_scroll(action)
+    for field, validator in (("checkpointScrolls", validate_scroll), ("checkpointSwipes", validate_swipe)):
+        gestures = fixture.get(field, {})
+        if not isinstance(gestures, dict) or any(
+            not isinstance(screen, str) or not re.fullmatch(r"[a-f0-9]{64}", screen) or not isinstance(items, list)
+            for screen, items in gestures.items()
+        ):
+            raise ValueError(f"{field} must map exact screen fingerprints to lists of gestures")
+        for items in gestures.values():
+            for action in items:
+                validator(action)
     prefixes = fixture.get("discover", [])
     preferred = fixture.get("preferActionPrefixes", [])
     browser_ids = fixture.get("discoverBrowserIds", [])
@@ -148,17 +165,7 @@ def validate_fixture(fixture):
             if "whenEmpty" in action and type(action["whenEmpty"]) is not bool:
                 raise ValueError("whenEmpty requires a boolean")
         elif verb == "swipe":
-            required = {"verb", "strategy", "selector", "to"}
-            if (not required <= set(action) <= required | {"duration", "within"}
-                    or action["strategy"] not in ("id", "text")
-                    or not isinstance(action["selector"], str) or not action["selector"].strip()
-                    or not isinstance(action["to"], list) or len(action["to"]) != 2
-                    or any(type(point) is not int or not 1 <= point <= 99 for point in action["to"])
-                    or type(action.get("duration", 400)) is not int
-                    or not 100 <= action.get("duration", 400) <= 5000):
-                raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
-            if within and (action["strategy"] != "id" or not re.fullmatch(r"[a-zA-Z0-9_-]+", action["selector"])):
-                raise ValueError("A scoped swipe requires simple exact test IDs for its handle and containing element")
+            validate_swipe(action)
         elif verb == "draw-strokes-on":
             required = {"verb", "strategy", "selector", "source"}
             prompts = draw_prompts(action)
@@ -378,14 +385,8 @@ class Crawl:
             self.graph["discoverBrowserIds"] = browser_ids
         self.graph["discoverVisible"] = self.discover_visible
         self.graph["excludeLabels"] = list(self.exclude_labels)
-        self.checkpoint_scrolls = self.graph.get("checkpointScrolls", {})
-        if self.platform != "browser" and (self.checkpoint_scrolls or fixture.get("checkpointScrolls")):
-            raise ValueError("checkpointScrolls requires the browser harness")
-        for screen, scrolls in fixture.get("checkpointScrolls", {}).items():
-            saved = self.checkpoint_scrolls.setdefault(screen, {})
-            saved.update((action_key(action), action) for action in scrolls)
-        if self.checkpoint_scrolls:
-            self.graph["checkpointScrolls"] = self.checkpoint_scrolls
+        self.checkpoint_scrolls = self.checkpoint_gestures("checkpointScrolls")
+        self.checkpoint_swipes = self.checkpoint_gestures("checkpointSwipes")
         self.graph.setdefault("screenEvidence", {})
         self.graph.setdefault("deferred", {})
         self.coverage_revision = fixture.get("coverageRevision")
@@ -399,6 +400,16 @@ class Crawl:
             self.graph["buildReuseScope"] = scope
             self.graph["interactionVersions"] = self.interaction_versions
             self.graph.setdefault("interactionScreens", {})
+
+    def checkpoint_gestures(self, field):
+        saved = self.graph.get(field, {})
+        if self.platform != "browser" and (saved or self.fixture.get(field)):
+            raise ValueError(f"{field} requires the browser harness")
+        for screen, gestures in self.fixture.get(field, {}).items():
+            saved.setdefault(screen, {}).update((action_key(action), action) for action in gestures)
+        if saved:
+            self.graph[field] = saved
+        return saved
 
     def reuse_build(self, current, route):
         if self.compatible_build():
@@ -427,6 +438,7 @@ class Crawl:
             if (all(peer.get(field) == self.graph[field] for field in fields)
                     and peer.get("discoverBrowserIds", []) == self.graph.get("discoverBrowserIds", [])
                     and peer.get("checkpointScrolls", {}) == self.checkpoint_scrolls
+                    and peer.get("checkpointSwipes", {}) == self.checkpoint_swipes
                     and peer.get("fingerprintIgnoreText", {}) == self.ignore_text):
                 peers.append(peer)
         return peers
@@ -468,8 +480,10 @@ class Crawl:
                 last = None
                 continue
             if state == last and now - stable_since >= settle:
-                # Extra scrolls provide routes through a known viewport without changing its identity.
+                # Extra gestures are offered after fingerprinting their source checkpoint.
                 actions.update(self.checkpoint_scrolls.get(state, {}))
+                if swipes := self.checkpoint_swipes.get(state):
+                    actions.update(controls(observation, swipes.values(), (), self.platform))
                 offered = {key: key for key in actions}
                 self.live = observation
                 self.checkpoint = (state, offered)

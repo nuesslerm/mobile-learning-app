@@ -5708,3 +5708,7 @@ The outer command stopped at 30 minutes as the ninth part of the 635.17 MiB scre
 ## 2026-12-13 · Check for a stop request during frontier restoration
 
 A controlled crawl requested a stop after the first restored input on a two-step prefix. The original loop sent three inputs including the pending action. The updated loop sent one, checkpointed with the pending action intact, and emitted zero restore failures. A later batch replayed both saved inputs and completed the pending action. Use that checkpoint boundary for supervisor handoffs while retaining the existing recorded route.
+
+## 2026-12-13 · Calibrate a swipe at one saved browser checkpoint
+
+The dark Symbol Bar fixture moved group three to the first slot in both clean Chromium replays of the original swipe (0/2 exact archived destinations, 101.5 seconds combined). Ending the scoped swipe lower moved the same row to the second slot and matched the archived checkpoint twice (2/2 exact destinations, 108.8 seconds combined). Keep the calibrated swipe scoped to the saved screen so the original drag outcome and other fingerprints are preserved.

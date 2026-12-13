@@ -46,6 +46,40 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_saved_symbol_bar_when_adding_a_shorter_swipe_then_only_that_checkpoint_offers_it(self):
+        class SymbolBar(Fixture):
+            def observe_for_path(self):
+                return {"route": f"/{self.current}", "accessibility": [], "dom": [
+                    {"id": "SymbolBarRow-g3", "locator": "app :: row"},
+                    {"id": "ReorderableListHandle", "locator": "app :: row > handle", "gestureReachable": True},
+                ]}
+
+            def gesture(self, action, observation):
+                self.actions.append(action)
+                self.current = "reordered"
+
+        base = {"id": "symbol-recovery", "reset": "http://localhost/", "discover": ["other"]}
+        action = {"verb": "swipe", "strategy": "id", "selector": "ReorderableListHandle",
+                  "within": "SymbolBarRow-g3", "to": [90, 51]}
+        key = crawl.action_key(action)
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = SymbolBar()
+            args = {"platform": "browser", "build": "original", "budget": 1, "traversal": "dfs"}
+            first = crawl.run(driver, store, base, **args)
+            path = Path(first["graph"])
+            start = json.loads(path.read_text())["start"]
+            crawl.run(driver, store, {**base, "checkpointSwipes": {start: [action]}}, **args)
+            graph = json.loads(path.read_text())
+            self.assertEqual(graph["start"], start)
+            target, = graph["screens"][start][key]
+            self.assertNotIn(key, graph["screens"][target])
+
+            session = crawl.Crawl(driver, store, base, "browser", "original", path, None, None, None)
+            session.reset()
+            self.assertEqual(session.restore(graph["screens"][start][key][target]["route"], exact=True), target)
+            self.assertEqual(driver.actions, [action, action])
+
     def test_given_a_saved_browser_screen_when_a_checkpoint_scroll_is_added_then_its_route_replays(self):
         class ScrollFixture(Fixture):
             def gesture(self, action, observation):
