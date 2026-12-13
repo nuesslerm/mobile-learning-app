@@ -33,7 +33,7 @@ def _write(path, value):
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as file:
         temporary = Path(file.name)
         try:
-            json.dump(value, file, ensure_ascii=False, sort_keys=True)
+            file.write(json.dumps(value, ensure_ascii=False, sort_keys=True))
             file.write("\n")
             file.close()
             temporary.replace(path)

@@ -5692,3 +5692,7 @@ The original Tamil ஆ replay stopped at step three of a five-step path because 
 ## 2026-12-13 · Add a scroll at a saved browser checkpoint
 
 The light Tamil review fixture's normal 400-unit swipe returned a different saved handwriting viewport in a clean comparison. An 18-unit shorter swipe reached the expected fingerprint and Back returned to the alphabet review root. The fixture then declared that second swipe only at its source fingerprint. Chromium recorded all three actions and exactly replayed them after reset using the saved graph without redeclaring the swipe. The calibrated discovery swipe took 7.340 seconds and the full exact replay took 28.197 seconds in one run. The two scrolls remain distinct actions and the saved screens retain their original fingerprints. Comparison `run-31dbb094059908da` and exact replay `run-6cc279212d60be4c`.
+
+## 2026-12-13 · Encode fuzzer checkpoints before writing
+
+Three writes of each saved crawl graph into a buffered sink produced byte-identical JSON, including the final newline. Median CPU time fell from 114.0 to 31.7 ms for the 9.2 MB Library Account graph, from 26.2 to 7.5 ms for the 2.2 MB Dashboards graph, and from 7.1 to 1.9 ms for the 620 KB Toolbar graph. Use one encoded string per write. The temporary file and atomic replacement still persist each action. The encoded string lives only for the write.
