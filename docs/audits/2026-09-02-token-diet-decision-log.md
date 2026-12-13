@@ -5688,3 +5688,7 @@ The light CI branch spent all 32 iterations of batch 37 on restore misses. In a 
 ## 2026-12-13 · Match the saved mascot pose during exact replay
 
 The original Tamil ஆ replay stopped at step three of a five-step path because it observed the landing animation. An isolated replay that waited for the dock to settle matched all five recorded fingerprints. With the fuzzer change, the ordinary exact replay matched all five and reached Practice complete. Use the existing wait when the saved hierarchy contains a resting pose. The regression also verified exact replay of a historical landing pose. Browser bundles `run-7e4477700de5294a`, `run-477ac359426a4454`, and `run-7fb324b3b78d43b1`.
+
+## 2026-12-13 · Add a scroll at a saved browser checkpoint
+
+The light Tamil review fixture's normal 400-unit swipe returned a different saved handwriting viewport in a clean comparison. An 18-unit shorter swipe reached the expected fingerprint and Back returned to the alphabet review root. The fixture then declared that second swipe only at its source fingerprint. Chromium recorded all three actions and exactly replayed them after reset using the saved graph without redeclaring the swipe. The calibrated discovery swipe took 7.340 seconds and the full exact replay took 28.197 seconds in one run. The two scrolls remain distinct actions and the saved screens retain their original fingerprints. Comparison `run-31dbb094059908da` and exact replay `run-6cc279212d60be4c`.

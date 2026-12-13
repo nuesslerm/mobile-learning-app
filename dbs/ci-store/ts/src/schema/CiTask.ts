@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export const ciTaskSchema = z.object({
   run_id: z.string(),
+  area: z.string(),
   task: z.string(),
   hash: z.string(),
   sha: z.string(),

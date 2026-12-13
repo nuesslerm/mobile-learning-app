@@ -46,6 +46,35 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_saved_browser_screen_when_a_checkpoint_scroll_is_added_then_its_route_replays(self):
+        class ScrollFixture(Fixture):
+            def gesture(self, action, observation):
+                self.actions.append(action)
+                self.current = "a"
+
+        base = {"id": "scroll-recovery", "reset": "http://localhost/", "discover": ["b"]}
+        action = {"verb": "scroll", "from": [210, 680], "to": [210, 298]}
+        key = crawl.action_key(action)
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = ScrollFixture()
+            args = {"platform": "browser", "build": "original", "budget": 1, "traversal": "dfs"}
+            first = crawl.run(driver, store, base, **args)
+            path = Path(first["graph"])
+            start = json.loads(path.read_text())["start"]
+            checkpoint = {**base, "checkpointScrolls": {start: [action]}}
+            crawl.run(driver, store, checkpoint, **args)
+            graph = json.loads(path.read_text())
+            self.assertEqual(graph["start"], start)
+            target, = graph["screens"][start][key]
+            self.assertNotIn(key, graph["screens"][target])
+            route = graph["screens"][start][key][target]["route"]
+
+            session = crawl.Crawl(driver, store, base, "browser", "original", path, None, None, None)
+            session.reset()
+            self.assertEqual(session.restore(route, exact=True), target)
+            self.assertEqual(driver.actions[-2:], [action, action])
+
     def test_given_a_mascot_swipe_when_discovery_reaches_the_dock_then_it_records_the_resting_edge(self):
         class Mascot(Fixture):
             def open(self, url):

@@ -42,6 +42,15 @@ def catalog_fixture(path, name):
     return matches[0]
 
 
+def validate_scroll(action):
+    if not isinstance(action, dict) or set(action) != {"verb", "from", "to"} or action["verb"] != "scroll" or any(
+        not isinstance(action[key], list) or len(action[key]) != 2 or
+        any(type(point) is not int or point < 0 for point in action[key])
+        for key in ("from", "to")
+    ):
+        raise ValueError("A scroll requires two nonnegative viewport coordinate pairs")
+
+
 def validate_fixture(fixture):
     if not isinstance(fixture, dict):
         raise ValueError("A crawl fixture must be an object")
@@ -84,6 +93,15 @@ def validate_fixture(fixture):
     ):
         raise ValueError("journeys must map names to validation plan files")
     actions = fixture.get("actions", [])
+    checkpoint_scrolls = fixture.get("checkpointScrolls", {})
+    if not isinstance(checkpoint_scrolls, dict) or any(
+        not re.fullmatch(r"[a-f0-9]{64}", screen) or not isinstance(scrolls, list)
+        for screen, scrolls in checkpoint_scrolls.items()
+    ):
+        raise ValueError("checkpointScrolls must map exact screen fingerprints to lists of scrolls")
+    for scrolls in checkpoint_scrolls.values():
+        for action in scrolls:
+            validate_scroll(action)
     prefixes = fixture.get("discover", [])
     preferred = fixture.get("preferActionPrefixes", [])
     browser_ids = fixture.get("discoverBrowserIds", [])
@@ -149,12 +167,7 @@ def validate_fixture(fixture):
                     or not all(isinstance(text, str) and text.strip() for text in prompts)):
                 raise ValueError("Drawing requires an exact selector, a guide or template, and optional visible text labels")
         elif verb == "scroll":
-            if set(action) != {"verb", "from", "to"} or any(
-                not isinstance(action[key], list) or len(action[key]) != 2 or
-                any(type(point) is not int or point < 0 for point in action[key])
-                for key in ("from", "to")
-            ):
-                raise ValueError("A scroll requires two nonnegative viewport coordinate pairs")
+            validate_scroll(action)
         elif verb not in GESTURES or set(action) != {"verb"}:
             raise ValueError(f"Unsupported crawl action {verb!r}")
 
@@ -362,6 +375,14 @@ class Crawl:
             self.graph["discoverBrowserIds"] = browser_ids
         self.graph["discoverVisible"] = self.discover_visible
         self.graph["excludeLabels"] = list(self.exclude_labels)
+        self.checkpoint_scrolls = self.graph.get("checkpointScrolls", {})
+        if self.platform != "browser" and (self.checkpoint_scrolls or fixture.get("checkpointScrolls")):
+            raise ValueError("checkpointScrolls requires the browser harness")
+        for screen, scrolls in fixture.get("checkpointScrolls", {}).items():
+            saved = self.checkpoint_scrolls.setdefault(screen, {})
+            saved.update((action_key(action), action) for action in scrolls)
+        if self.checkpoint_scrolls:
+            self.graph["checkpointScrolls"] = self.checkpoint_scrolls
         self.graph.setdefault("screenEvidence", {})
         self.graph.setdefault("deferred", {})
         self.coverage_revision = fixture.get("coverageRevision")
@@ -402,6 +423,7 @@ class Crawl:
             peer = json.loads(path.read_text(encoding="utf-8"))
             if (all(peer.get(field) == self.graph[field] for field in fields)
                     and peer.get("discoverBrowserIds", []) == self.graph.get("discoverBrowserIds", [])
+                    and peer.get("checkpointScrolls", {}) == self.checkpoint_scrolls
                     and peer.get("fingerprintIgnoreText", {}) == self.ignore_text):
                 peers.append(peer)
         return peers
@@ -432,9 +454,8 @@ class Crawl:
                                discover_visible=self.discover_visible, exclude_labels=self.exclude_labels,
                                browser_ids=self.browser_ids)
             actions = self.available_inputs(observation, actions)
-            offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
-                self.platform, observation, offered, self.landmarks, self.projection.read(),
+                self.platform, observation, actions, self.landmarks, self.projection.read(),
                 recorded=self.graph["identities"], ignore_text=self.ignore_text,
             )
             now = monotonic()
@@ -444,6 +465,9 @@ class Crawl:
                 last = None
                 continue
             if state == last and now - stable_since >= settle:
+                # Extra scrolls provide routes through a known viewport without changing its identity.
+                actions.update(self.checkpoint_scrolls.get(state, {}))
+                offered = {key: key for key in actions}
                 self.live = observation
                 self.checkpoint = (state, offered)
                 self.graph["actions"].update(actions)

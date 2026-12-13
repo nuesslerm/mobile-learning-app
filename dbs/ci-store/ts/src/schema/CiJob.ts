@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export const ciJobSchema = z.object({
   run_id: z.string(),
+  area: z.string(),
   job: z.string(),
   sha: z.string(),
   ts: z.number(),
