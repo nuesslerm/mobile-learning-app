@@ -11,6 +11,11 @@
       "name": "cli_core",
       "caller": ".github/ci/areas/cli_core.yml",
       "file": ".github/workflows/ci-hosted-cli-core.yml"
+    },
+    {
+      "name": "cli_build",
+      "caller": ".github/ci/areas/cli_build.yml",
+      "file": ".github/workflows/ci-hosted-cli-build.yml"
     }
   ]
 }

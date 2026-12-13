@@ -167,10 +167,18 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
         inputs.insert(name.clone(), literal(&spec["default"]));
     }
     for (name, value) in call["with"].as_object().into_iter().flatten() {
-        if value.as_str().is_some_and(|s| s.contains("${{")) {
-            return Err(format!("{caller}: `with.{name}` of `{call_id}` is an expression; only literals are put in"));
+        match value.as_str().filter(|s| s.contains("${{")) {
+            Some(text) => {
+                let expr = bare(text);
+                if text.trim().matches("${{").count() != 1 || expr.contains("}}") || expr.contains("needs.") {
+                    return Err(format!("{caller}: `with.{name}` of `{call_id}` must be one expression that reads no job output, or a literal"));
+                }
+                inputs.insert(name.clone(), format!("({expr})"));
+            }
+            None => {
+                inputs.insert(name.clone(), literal(value));
+            }
         }
-        inputs.insert(name.clone(), literal(value));
     }
     for other in jobs.iter().filter(|(id, _)| id != call_id).map(|(_, j)| j) {
         if names(&other["needs"]).contains(call_id) {
@@ -318,6 +326,23 @@ mod tests {
 
         // Then the properties are literals and a fromJSON without a property stays
         assert_eq!(folded, "'azure' == 'blob' && null || fromJSON('\"x\"')");
+    }
+
+    #[test]
+    fn an_input_given_as_one_expression_is_put_in_as_that_expression() {
+        // Given a caller passing a repository variable test as an input, and one passing a job output
+        let caller = CALLER.replace("      shards: 6\n", "      shards: ${{ vars.SHARDS == 'x' }}\n");
+        let dir = tree(&[(".github/workflows/area.yml", &caller), (".github/workflows/p.yml", CALLEE)]);
+        let refused = CALLER.replace("      shards: 6\n", "      shards: ${{ needs.trigger.outputs.go }}\n");
+        let other = tree(&[(".github/workflows/area.yml", &refused), (".github/workflows/p.yml", CALLEE)]);
+
+        // When both are inlined
+        let flat = inline(dir.path(), ".github/workflows/area.yml").unwrap();
+        let err = inline(other.path(), ".github/workflows/area.yml").unwrap_err();
+
+        // Then the first reads the variable where the input was, and the second is refused
+        assert_eq!(flat["jobs"]["plan"]["steps"][0]["run"], "echo ${{ (vars.SHARDS == 'x') }}");
+        assert!(err.contains("reads no job output"), "{err}");
     }
 
     #[test]

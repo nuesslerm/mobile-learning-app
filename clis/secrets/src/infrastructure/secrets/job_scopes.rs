@@ -86,7 +86,8 @@ fn check(workflows: &Path, jobs_raw: &str) -> Result<(bool, Value), String> {
     let mut violations: Vec<String> = declared.keys().filter(|id| !found.contains_key(*id)).map(|id| format!("{id}: declared in job-scopes.json but not a job of any workflow")).collect();
     let mut report = Vec::new();
     for (id, run) in &found {
-        let decl = declared.get(id);
+        // A job a generated `ci-hosted-*` workflow carries over from `pipeline.yml` keeps that job's class
+        let decl = declared.get(id).or_else(|| id.strip_prefix("ci-hosted-").and_then(|_| id.split_once(':')).and_then(|(_, job)| declared.get(&format!("pipeline.yml:{job}"))));
         let class = decl.map_or("unclassified", |d| d.class.as_str());
         let (groups_named, keys_named) = asked(run, &registry);
         let mut asks: BTreeMap<String, String> = BTreeMap::new();
