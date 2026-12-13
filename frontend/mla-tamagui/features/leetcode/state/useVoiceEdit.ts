@@ -383,7 +383,7 @@ export function useVoiceEdit(
     // buffer says where the old one is. Skipping the round trip is the
     // difference between an edit that lands now and one that lands in ten
     // seconds -- and this is the edit a speaker repeats most.
-    const local = parseLocalEdit(transcript, code);
+    const local = parseLocalEdit(transcript, code, language);
     if (local) {
       Logger.info('voice_edit.plan.local', {
         commandTypes: local.commands.map((c) => c.type),

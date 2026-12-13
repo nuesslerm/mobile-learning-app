@@ -39,6 +39,23 @@ describe('parseLocalEdit', () => {
     expect(parseLocalEdit('add a while loop over left and right', code)).toBeNull();
     expect(parseLocalEdit('move left to the top of the function', code)).toBeNull();
   });
+
+  it('given a documented JavaScript parameter, when it is renamed, then the command targets the code identifier', () => {
+    const starter = '/** @param {number[]} nums */\nconst label = "nums";\nfunction twoSum(nums, target) {}';
+    const edit = parseLocalEdit('Rename nums to values.', starter, 'javascript');
+
+    expect(edit?.commands[0]).toMatchObject({ type: 'renameSymbol', position: starter.lastIndexOf('nums'), newName: 'values' });
+  });
+
+  it('given a Python name appears only in comments and strings, when it is spoken, then the edit goes to the planner', () => {
+    const starter = '# seen\nmessage = "seen"\n';
+
+    expect(parseLocalEdit('Rename seen to lookup.', starter, 'python3')).toBeNull();
+  });
+
+  it('given a rename followed by another edit, when the instruction is read, then the whole instruction goes to the planner', () => {
+    expect(parseLocalEdit('Rename left to low and return early.', code)).toBeNull();
+  });
 });
 
 describe('whisper spellings of "rename"', () => {
