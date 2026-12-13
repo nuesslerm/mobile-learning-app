@@ -1,5 +1,5 @@
 use crate::domain::{self, Ask, DEFAULT_URL};
-use agent_api_runs::{AskParams, RUNS_ASK};
+use agent_api_runs::AskParams;
 use serde_json::Value;
 use std::io::Read;
 
