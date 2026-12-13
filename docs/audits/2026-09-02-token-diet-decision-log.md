@@ -5542,3 +5542,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Check the named outcome immediately after recovery
 
 - The first live model-assisted trial reached the scoped Coding Agent Settings screen in 945 ms of model time, then continued because the completion check ran only on ordinary transitions. A regression test reproduces the missed completion. In the isolated two-selector fixture, the recovered path satisfied its visible check after one action, left two actions pending, and replayed the same path successfully. The model decision took 2.185 seconds. Bundle `run-7f4938bb3d4d1607`.
+
+## 2026-12-13 · Discover distinct controls that share a browser test ID
+
+- The classic toolbar gave every Remove button the same test ID but a distinct accessibility label. A 150-node fixture returned six usable actions after the change, up from one ambiguous action. Median discovery time across three batches of 200 calls was 9.241 ms per observation with the change and 1.574 ms before it, while the live crawl was running. The real browser reached the toolbar editor through four swipes and removed only Dedent and Indent using the discovered labels. The 55.763-second recording is in bundle `run-5105c97bb21f8493`.

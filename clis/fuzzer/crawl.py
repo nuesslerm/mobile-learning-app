@@ -1,5 +1,6 @@
 """Persist and replay checkpoints of a disposable fixture."""
 
+from collections import Counter
 import fcntl
 from functools import partial
 import json
@@ -203,6 +204,7 @@ def browser_actions(observation, selectable, excluded):
 def controls(observation, actions, prefixes, platform, *, discover_visible=False, exclude_labels=(), browser_ids=()):
     visible = visible_rows(observation)
     selectable = visible_rows(observation, selectors=True)
+    browser_id_counts = Counter(row.get("id") for row in selectable) if platform == "browser" and prefixes else {}
     found = {}
     for action in actions:
         verb = action["verb"]
@@ -231,7 +233,7 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
         selector = row.get("AXUniqueId") or row.get("id")
         if not (is_control(row) and isinstance(selector, str) and selector.startswith(prefixes)):
             continue
-        if identity.stable_selector(selector):
+        if identity.stable_selector(selector) and browser_id_counts.get(selector, 0) <= 1:
             action = {"verb": "tap-on", "strategy": "id", "selector": selector}
         else:
             label = row.get("AXLabel") or row.get("name") or row.get("label") or row.get("text")

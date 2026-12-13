@@ -357,6 +357,30 @@ class CrawlTest(unittest.TestCase):
         rows = [parent, child, other]
         self.assertEqual(crawl.matching(rows, action), [child, other])
 
+    def test_given_repeated_browser_ids_when_discovering_controls_then_each_unique_label_can_be_tapped(self):
+        rows = [
+            {"id": "ToolbarRemove", "role": "button", "label": label}
+            for label in ("Remove Dedent", "Remove Indent", "Remove Other", "Remove Other")
+        ]
+        observation = {"dom": rows, "accessibility": [
+            {"id": row["id"], "role": row["role"], "name": row["label"]} for row in rows
+        ]}
+        actions = crawl.controls(observation, [], ("Toolbar",), "browser")
+        self.assertEqual(len(actions), 2)
+
+        class ToolbarDriver:
+            def __init__(self):
+                self.removed = []
+
+            def tap(self, strategy, selector):
+                self.removed.append((strategy, selector))
+
+        toolbar = ToolbarDriver()
+        for action in actions.values():
+            crawl.perform(toolbar, action, observation)
+
+        self.assertEqual(toolbar.removed, [("text", "^Remove Dedent$"), ("text", "^Remove Indent$")])
+
     def test_given_an_editor_iframe_when_a_gesture_hits_its_contents_then_the_gesture_is_eligible(self):
         observation = {"dom": [{"id": "editor", "hitReachable": False, "gestureReachable": True}]}
         actions = {
