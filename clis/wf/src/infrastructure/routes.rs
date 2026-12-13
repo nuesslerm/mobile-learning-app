@@ -95,7 +95,7 @@ fn fuzzer(args: &[String]) -> Option<i32> {
     let status = waits::status(python.env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
         .args(["-B", "-m", "fuzzer", "--wf"])
         .arg(binary)
-        .args(args), std::time::Duration::from_secs(1800));
+        .args(args), fuzzer_timeout(args));
     Some(match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -103,6 +103,27 @@ fn fuzzer(args: &[String]) -> Option<i32> {
             1
         }
     })
+}
+
+fn fuzzer_timeout(args: &[String]) -> std::time::Duration {
+    let standard = std::time::Duration::from_secs(1800);
+    let [verb, operation, options @ ..] = args else { return standard; };
+    if verb != "dataset" || operation != "stage" {
+        return standard;
+    }
+    let directory = options.iter().enumerate().rev().find_map(|(index, arg)| match arg.as_str() {
+        "--directory" => options.get(index + 1).map(String::as_str),
+        _ => arg.strip_prefix("--directory="),
+    });
+    let Some(directory) = directory.map(std::path::Path::new) else { return standard; };
+    let database = if directory.join("crawl.sqlite.gz").is_file() { "crawl.sqlite.gz" } else { "crawl.sqlite" };
+    let bytes = ["screenshots.tar", database, "fixtures.tar", "probe.json", "SHA256SUMS"].iter()
+        .filter_map(|file| directory.join(file).metadata().ok())
+        .filter(|file| file.is_file())
+        .map(|file| file.len())
+        .fold(0u64, u64::saturating_add);
+    // The stager bounds each Git push. Allow the wrapper enough time for their combined transfer.
+    standard + std::time::Duration::from_secs(bytes.div_ceil(64 * 1024))
 }
 
 fn content(args: &[String]) -> Option<i32> {
@@ -334,6 +355,35 @@ fn mcp_guard(rest: &[String]) -> Option<i32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_large_fuzzer_archive_when_staging_then_the_cli_has_time_for_all_parts() {
+        // Given a screenshot archive and both forms of SQLite evidence
+        let directory = tempfile::tempdir().unwrap();
+        let file = |name, bytes| {
+            std::fs::File::create(directory.path().join(name)).unwrap().set_len(bytes).unwrap();
+        };
+        let mib = 1024 * 1024;
+        file("screenshots.tar", 635 * mib);
+        file("crawl.sqlite", 1500 * mib);
+        file("crawl.sqlite.gz", 135 * mib);
+        file("fixtures.tar", 2 * mib);
+        let path = directory.path().to_str().unwrap();
+
+        // When the stage arguments are parsed
+        let stage = super::words(&["dataset", "stage", "--directory", path], &[]);
+        let stage_inline = super::words(&["dataset", "stage"], &[format!("--directory={path}")]);
+        let other = super::words(&["dataset", "verify", "--directory", path], &[]);
+
+        // Then only staging uses the size of the selected transport files
+        let budget = 1800 + 772 * 16;
+        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), budget);
+        assert_eq!(super::fuzzer_timeout(&stage_inline).as_secs(), budget);
+        assert_eq!(super::fuzzer_timeout(&other).as_secs(), 1800);
+
+        std::fs::remove_file(directory.path().join("crawl.sqlite.gz")).unwrap();
+        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), 1800 + 2137 * 16);
+    }
+
     #[test]
     fn the_thin_pipeline_binary_knows_every_word_the_router_routes() {
         // Given the router's table and the word list the thin binary scans dead references with

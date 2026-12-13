@@ -5700,3 +5700,7 @@ Three writes of each saved crawl graph into a buffered sink produced byte-identi
 ## 2026-12-13 · Resume DFS after a partly productive viewport batch
 
 A controlled crawl batch verified one action and missed the same historical viewport twice. The original next batch repeated both failed restores and verified zero actions. With the viewport deferred across the checkpoint, the next batch verified two actions with zero restore misses. A subsequent batch restored the original viewport and verified one of its pending actions. Keep this deferral only while an alternate action remains reachable. Exact replay and the saved outcome remain available.
+
+## 2026-12-13 · Size the evidence staging command budget
+
+The outer command stopped at 30 minutes as the ninth part of the 635.17 MiB screenshot archive reached GitHub. All nine parts were recoverable from the transfer ref. In a sparse-file regression using the archive and compressed index sizes, the wrapper budget increased from 1,800 to 14,152 seconds. The command sizes only staging from its selected transport files, including the compressed SQLite index when present. Git pushes keep their own per-part deadlines.
