@@ -46,6 +46,54 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_mascot_swipe_when_discovery_reaches_the_dock_then_it_records_the_resting_edge(self):
+        class Mascot(Fixture):
+            def open(self, url):
+                self.edge = "right"
+                self.in_flight = 0
+
+            def gesture(self, action, observation):
+                self.edge = "left"
+                self.in_flight = 3
+
+            def observe_for_path(self):
+                pose = "landing" if self.in_flight else "leaning"
+                self.in_flight = max(0, self.in_flight - 1)
+                return {"route": "/settings", "accessibility": [
+                    {"id": "AgentMascot", "role": "button", "name": "Open the agent"},
+                ], "dom": [
+                    {"id": "AgentMascot", "gestureReachable": True},
+                    {"id": f"AgentMascot-edge-{self.edge}"},
+                    {"id": f"AgentMascot-pose-{pose}"},
+                ]}
+
+        fixture = {"id": "dock", "reset": "http://localhost/", "actions": [
+            {"verb": "swipe", "strategy": "id", "selector": "AgentMascot", "to": [13, 48]},
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = Mascot()
+            args = {"platform": "browser", "build": "original", "budget": 1, "traversal": "dfs"}
+            result = crawl.run(driver, store, fixture, **args)
+            path = Path(result["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            action, = graph["screens"][start]
+            resting, = graph["screens"][start][action]
+            evidence = store.directory / "observations" / f'{graph["observations"][resting]}.json'
+            ids = {node["id"] for node in json.loads(evidence.read_text())["elements"]["dom"]}
+            self.assertEqual(ids, {"AgentMascot", "AgentMascot-edge-left", "AgentMascot-pose-leaning"})
+
+            session = crawl.Crawl(driver, store, fixture, "browser", "original", path, None, None, None)
+            session.reset()
+            session.read()
+            session.apply(action)
+            landing, _ = session.read()
+            self.assertNotEqual(landing, resting)
+            session.reset()
+            historical = [{"screen": start, "target": action, "nextScreen": landing}]
+            self.assertEqual(session.restore(historical, exact=True), landing)
+
     def test_given_repeated_viewport_drift_when_restoring_siblings_then_dfs_visits_other_branches(self):
         class Viewports(Fixture):
             screens = {"start": screen("Top", "independent"),

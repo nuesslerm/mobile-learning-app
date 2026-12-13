@@ -5676,3 +5676,7 @@ The recorded Library editor swipe from (210, 680) to (210, 330) typed one charac
 ## 2026-12-13 · Batch the crawler's SQLite path writes
 
 The saved dark editor payload has 1,016 paths, 17,674 ordered steps, and 240 snapshots. Two saves into existing copies took 21.304 and 20.935 seconds with the installed client. The same store command built against bulk path writes took 15.845 and 15.450 seconds. One fresh import took 24.434 seconds before and 15.269 seconds with bulk writes. Every stored row matched across the before and after databases, including path order, and all four compared databases passed the integrity and foreign-key checks. Migration version rows match and fresh import timestamps differ. Keep the two set-based writes inside the same transaction so repeated saves and historical paths retain their existing behavior.
+
+## 2026-12-13 · Record the mascot after it reaches the dock
+
+The two baseline Chromium swipes from the light DS Golden Tests fixture recorded the temporary landing pose, despite both reaching the left edge. The two updated swipes waited for the left-edge resting pose and added 0.660 and 0.251 seconds in those trials. The dark Design system fixture recorded the same settled left-edge fingerprint in both baseline trials and both updated trials. Keep the existing observation deadline and wait through landing or dangling only for discovery after a browser mascot swipe. Historical exact replay continues to match the recorded hierarchy. Browser bundles `run-0bad08eaeb5bd4e7` and `run-4278de523d628f6a`.

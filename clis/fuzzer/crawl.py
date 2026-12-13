@@ -414,7 +414,7 @@ class Crawl:
         return {key: action for key, action in actions.items()
                 if not action.get("whenEmpty") or (action["strategy"], action["selector"]) in empty}
 
-    def read(self):
+    def read(self, *, settle_mascot=False):
         deadline = None
         last = None
         stable_since = None
@@ -433,6 +433,13 @@ class Crawl:
             now = monotonic()
             if deadline is None:
                 deadline = now + 5
+            if settle_mascot and any(
+                row.get("visible", True) and row.get("id") in
+                ("AgentMascot-pose-dangling", "AgentMascot-pose-landing")
+                for row in observation.get("dom", ())
+            ):
+                last = None
+                continue
             if state == last and now - stable_since >= settle:
                 self.live = observation
                 self.checkpoint = (state, offered)
@@ -472,6 +479,15 @@ class Crawl:
         with self.trace.span("action") as fields:
             fields["fuzzer.action"] = action["verb"]
             perform(self.driver, action, self.live)
+
+    def discover_action(self, key):
+        self.apply(key)
+        action = self.graph["actions"][key]
+        if self.platform == "browser" and (
+            action["verb"], action.get("strategy"), action.get("selector")
+        ) == ("swipe", "id", "AgentMascot"):
+            return self.read(settle_mascot=True)
+        return self.read()
 
     def restore(self, route, required_action=None, *, exact=False, known_viewports=False):
         return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
@@ -676,8 +692,7 @@ class Crawl:
                                    choices)
             if selected not in choices:
                 raise DriverError("planner", "Recovery chose an unavailable fixture action")
-            self.apply(selected)
-            target, _ = self.read()
+            target, _ = self.discover_action(selected)
             reached = [*route, {"screen": current, "target": selected, "nextScreen": target}]
             self.graph["screens"][current][selected][target] = self.evidence(reached, target, None)
             self.graph["recoveries"].append({"screen": current, "failed": failed, "action": selected,
@@ -790,8 +805,7 @@ class Crawl:
                     image = self.capture_screenshot(checkpoints.stable_key([state, key, "before"]))
                     before = {"before" + name[0].upper() + name[1:]: path for name, path in image.items()}
                 action_started = monotonic()
-                self.apply(key)
-                target, _ = self.read()
+                target, _ = self.discover_action(key)
             except checkpoints.CheckpointDrift as error:
                 step = error.step
                 pair = (step["screen"], step["target"])
