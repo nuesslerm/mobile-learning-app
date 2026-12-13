@@ -13,6 +13,7 @@ Devices:
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
+  set-camera-input <file> [--grant-permission] [--device N] supplies a test image or video to the session's camera
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API

@@ -1,0 +1,7 @@
+Usage: wf browser set-camera-input <file> [--grant-permission] [--device N]
+
+Loads a test image or video into the current browser page's simulated camera. Open the app page first.
+Supported formats are PNG, JPEG, WebP, WebM and MP4. Load the source again after a full navigation.
+--grant-permission grants camera access in the selected browser session after the source loads.
+
+Result: {path, width, height, frames}

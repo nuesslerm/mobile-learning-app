@@ -5570,3 +5570,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Check reachability before browser Back
 
 - Nine prior Library checkpoints recorded a Back tap intercepted by the overflow menu. The browser fuzzer now applies the existing hit test to Back. In one real phone-frame run it deferred Back behind the menu, dismissed the menu, returned to the Library, and replayed the same two steps from a clean fixture with zero blocked actions. Discovery and replay took 124.855 seconds under the parallel crawl. Bundle `run-809fb0797e16b043`.
+
+## 2026-12-13 · Load a browser camera fixture
+
+- The browser CLI loaded one 516 × 516 QR image into two frames and granted camera permission for that session in 104 ms on the recorded replay. The real app decoded the QR, paired with the disposable server and opened the seeded workspace. Discovery and a clean two-action replay took 99.941 seconds under the parallel crawl, with zero blocked actions. Bundle `run-e8b2cdf79659da05`.

@@ -120,6 +120,28 @@ fn a_browser_test_attaches_to_a_loopback_page_and_detaches_after_the_script() {
 /// `(args, daemon method, the call it must post, the daemon's result, the envelope's device and result)`.
 type ClientCase = (Vec<&'static str>, &'static str, Value, Value, Value, Value);
 
+#[test]
+fn a_camera_fixture_is_loaded_before_granting_its_session_camera_permission() {
+    // Given a fixture file and a browser daemon with a named session.
+    let c = Client::new();
+    let path = c.repo.join("fixture.png");
+    std::fs::write(&path, "fixture image bytes").unwrap();
+    let path = path.canonicalize().unwrap();
+    let camera = json!({ "path": path, "width": 640, "height": 480, "frames": 2 });
+    c.daemon.results(&[("cameraInject", camera.clone()), ("permission", json!({ "state": "granted" }))]);
+
+    // When the fixture is loaded with permission granted for that session.
+    let result = c.browser(&["set-camera-input", "fixture.png", "--device", "fixture", "--grant-permission"], &[]);
+
+    // Then the same session receives the absolute file path and the camera grant.
+    assert_eq!(result.exit_code, 0, "{}", result.stdout);
+    assert_eq!(line(&result)["result"], camera);
+    assert_eq!(c.daemon.calls(), [
+        ("cameraInject".into(), json!({ "name": "fixture", "path": path })),
+        ("permission".into(), json!({ "name": "fixture", "kind": "camera", "state": "granted" })),
+    ]);
+}
+
 fn client_cases() -> Vec<ClientCase> {
     let opened = json!({ "name": "a", "renderMode": "device-frame" });
     vec![
