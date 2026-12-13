@@ -5696,3 +5696,7 @@ The light Tamil review fixture's normal 400-unit swipe returned a different save
 ## 2026-12-13 · Encode fuzzer checkpoints before writing
 
 Three writes of each saved crawl graph into a buffered sink produced byte-identical JSON, including the final newline. Median CPU time fell from 114.0 to 31.7 ms for the 9.2 MB Library Account graph, from 26.2 to 7.5 ms for the 2.2 MB Dashboards graph, and from 7.1 to 1.9 ms for the 620 KB Toolbar graph. Use one encoded string per write. The temporary file and atomic replacement still persist each action. The encoded string lives only for the write.
+
+## 2026-12-13 · Resume DFS after a partly productive viewport batch
+
+A controlled crawl batch verified one action and missed the same historical viewport twice. The original next batch repeated both failed restores and verified zero actions. With the viewport deferred across the checkpoint, the next batch verified two actions with zero restore misses. A subsequent batch restored the original viewport and verified one of its pending actions. Keep this deferral only while an alternate action remains reachable. Exact replay and the saved outcome remain available.

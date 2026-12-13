@@ -222,6 +222,43 @@ class CrawlTest(unittest.TestCase):
                 crawl.run(rig, store, fixture, budget=1, **args)
                 self.assertIn("one", rig.actions)
 
+    def test_given_a_batch_makes_partial_progress_when_dfs_resumes_then_it_finishes_available_siblings(self):
+        class Viewports(Fixture):
+            screens = {"start": screen("Top", "first", "second"),
+                       "old": screen("Original", "one", "two"),
+                       "new": screen("Other viewport"), "one": screen("One"), "two": screen("Two"),
+                       "first": screen("First"), "second": screen("Second")}
+            viewport = "old"
+
+            def gesture(self, action, observation):
+                if self.current == "start":
+                    self.current = self.viewport
+
+        fixture = {"id": "test", "reset": "http://localhost/",
+                   "discover": ["one", "two", "first", "second"],
+                   "preferActionPrefixes": ["scroll", "first", "second"],
+                   "actions": [{"verb": "scroll", "from": [210, 680], "to": [210, 260]}]}
+        args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+        rig = Viewports()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            crawl.run(rig, store, fixture, budget=2, **args)
+            rig.viewport = "new"
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                crawl.run(rig, store, fixture, budget=2, **args)
+                partial_batch = crawl.run(rig, store, fixture, budget=3, **args)
+                self.assertEqual(len(partial_batch["restoreFailures"]), 2)
+                self.assertIn("first", rig.actions)
+                self.assertNotIn("second", rig.actions)
+
+                resumed = crawl.run(rig, store, fixture, budget=2, **args)
+                self.assertIn("second", rig.actions)
+                self.assertNotIn("restoreFailures", resumed)
+
+                rig.viewport = "old"
+                crawl.run(rig, store, fixture, budget=1, **args)
+                self.assertIn("one", rig.actions)
+
     def test_given_a_named_swipe_reaches_two_viewports_when_dfs_restores_then_both_paths_are_retained(self):
         class Toolbar(Fixture):
             screens = {name: {**screen(name, "toolbar", *buttons), "route": route}

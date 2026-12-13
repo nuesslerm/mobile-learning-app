@@ -923,12 +923,11 @@ class Crawl:
 
         screens = self.graph["screens"]
         continuation = bool(checkpointed and prior_deferrals and not resolved_action)
-        if (can_resume_viewports and not resolved_action and not restored_viewport_outcomes
-                and skipped_outcomes - prior_deferrals):
+        if can_resume_viewports and skipped_outcomes - prior_deferrals:
             blocked.update({pair: 2 for pair in restore_failures})
             continuation = find_frontier(screens, root, blocked) is not None
         if continuation:
-            # Carry only exact outcomes with repeated misses while this search is stalled.
+            # Defer the exact missed outcomes while other actions remain reachable.
             self.graph["viewportRestoreSweep"] = sorted(skipped_outcomes)
         attempted = sum(bool(outcomes) for actions in screens.values() for outcomes in actions.values())
         blocked = sum(map(len, self.graph["blocked"].values()))
