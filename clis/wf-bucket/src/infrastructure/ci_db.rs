@@ -107,10 +107,16 @@ pub struct LedgerTask {
     pub db_has_hash: Option<bool>,
 }
 
+/// The area whose jobs this process records: one run holds several, and a job name repeats across them.
+fn ci_area() -> String {
+    std::env::var("WF_CI_AREA").unwrap_or_default()
+}
+
 impl From<&LedgerTask> for CiTask {
     fn from(t: &LedgerTask) -> Self {
         CiTask {
             run_id: t.run.clone(),
+            area: ci_area(),
             task: t.task.clone(),
             hash: t.hash.clone(),
             sha: t.sha.clone(),
@@ -314,6 +320,7 @@ impl From<&JobRow> for CiJob {
     fn from(j: &JobRow) -> Self {
         CiJob {
             run_id: j.run.clone(),
+            area: ci_area(),
             job: j.job.clone(),
             sha: j.sha.clone(),
             ts: j.ts,
@@ -356,6 +363,7 @@ impl From<&JobResources> for CiJobResources {
         let named = |v: &str| Some(v.to_string()).filter(|v| !v.is_empty());
         CiJobResources {
             run_id: r.run.clone(),
+            area: ci_area(),
             job: r.job.clone(),
             workflow: named(&r.workflow),
             runner: named(&r.runner),
