@@ -1677,6 +1677,22 @@ fn an_attached_session_proxies_stubs_and_forwards_network_and_feeds_fake_media()
 }
 
 #[test]
+fn given_a_dense_template_when_traced_then_short_turns_do_not_oversample() {
+    let points = (0..35).map(|i| format!("{},{}", 12 + i * 4, if i % 2 == 0 { 25 } else { 33 })).collect::<Vec<_>>().join(" ");
+    let page = format!("<!doctype html><svg data-testid=pad width=180 height=100 style='background:white'><polyline points='{points}' fill=none stroke='#999' stroke-width='5'/></svg>");
+    let browser = browser_session("wf-browser-template-density-", &serve_page(&page));
+    browser.wf(&["start-device", "--headless", "--device", "template"]);
+    browser.wf(&["open-link", &browser.base, "--device", "template"]);
+
+    let run = browser.wf(&["draw-strokes-on", "--id", "pad", "--source", "template", "--human=false", "--device", "template"]);
+
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let result = &line(&run)["result"];
+    assert_eq!(result["strokes"], 4, "{result}");
+    assert!(result["points"].as_u64().unwrap() <= 180, "{result}");
+}
+
+#[test]
 fn an_attached_session_traces_a_lesson_pad_and_serves_the_device_frame() {
     let a = Attached::start();
     a.open().unwrap();

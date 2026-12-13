@@ -16,6 +16,25 @@ mod workers;
 
 /// A pen lifts between strokes.
 const PEN_LIFT_MS: u64 = 300;
+const TEMPLATE_MAX_STEP_PX: f64 = 3.0;
+
+fn template_samples(points: &[(f64, f64)]) -> Res<Vec<(f64, f64)>> {
+    let [first, _, ..] = points else {
+        return Err("trace: a template stroke needs at least two points".into());
+    };
+    let mut samples = vec![*first];
+    for segment in points.windows(2) {
+        let ((x, y), (end_x, end_y)) = (segment[0], segment[1]);
+        let (dx, dy) = (end_x - x, end_y - y);
+        let divisions = (dx.hypot(dy) / TEMPLATE_MAX_STEP_PX).ceil() as usize;
+        samples.extend((1..divisions).map(|step| {
+            let progress = step as f64 / divisions as f64;
+            (x + dx * progress, y + dy * progress)
+        }));
+        samples.push((end_x, end_y));
+    }
+    Ok(samples)
+}
 
 enum Job {
     Status(mpsc::Sender<Value>),
@@ -1037,7 +1056,13 @@ impl Daemon {
                         waits::pace("the pen lifts between strokes", Duration::from_millis(PEN_LIFT_MS));
                     }
                     let on_page: Vec<(f64, f64)> = stroke.iter().map(|(x, y)| (bx + x, by + y)).collect();
-                    let drawn = if human { cdp::attached::human_stroke_samples(&on_page)? } else { cdp::attached::stroke_samples(&on_page, false, 12)? };
+                    let drawn = if human {
+                        cdp::attached::human_stroke_samples(&on_page)?
+                    } else if source == "guide" {
+                        cdp::attached::stroke_samples(&on_page, false, 12)?
+                    } else {
+                        template_samples(&on_page)?
+                    };
                     let moved = page.draw_samples(&drawn, if human { cdp::attached::FRAME_MS } else { 8.0 }, touch, human)?;
                     samples += drawn.len();
                     (sent, coalesced, max_move_ms) = (sent + moved.sent, coalesced + moved.moves - moved.sent, max_move_ms.max(moved.max_move_ms));

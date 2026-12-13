@@ -5636,3 +5636,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Cursor-based browser console collection
 
 A local Chromium fixture filled the 5,000-entry console buffer and then emitted two more identical events. A saved cursor returned both new events. An older cursor reported both evicted entries. Eight interleaved empty-delta reads and eight complete-buffer reads on the same device returned median response sizes of 152 and 180,109 bytes, respectively. Their median wall times were 435 ms and 293 ms during the concurrent crawl. Adopt the cursor for event fidelity and bounded transfer size. This sample provides no latency improvement.
+
+## 2026-12-13 · Sample raster template strokes by distance
+
+A pinned Tamil writing fixture replayed the same six saved checkpoints and drew seven strokes before and after the change. The gesture went from 2,419 pointer samples in 51.9 seconds to 490 samples in 30.8 seconds. Both runs reached the same destination fingerprint. Every blue ink pixel within the canvas in each screenshot was within six pixels horizontally and vertically of blue ink in the other screenshot. The public browser integration also checked that the dense synthetic template retained four strokes while staying under 180 samples. Use distance-based sampling for non-human raster tracing and retain every source vertex.

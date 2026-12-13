@@ -372,7 +372,7 @@ pub static COMMANDS: &[Command] = &[
         action: false,
         surface: Surface::CliOnly,
         result: "{lines, cursor, dropped}",
-        doc: "Reads new app console lines without clearing the buffer. Use the returned cursor on the same device. Dropped counts browser console entries no longer buffered.",
+        doc: "Reads new app console lines without clearing the buffer. CLI only. Reuse the returned cursor on the same device. Dropped counts browser console entries no longer buffered.",
     },
     Command {
         name: "clear_logs",
