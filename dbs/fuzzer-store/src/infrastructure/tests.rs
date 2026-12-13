@@ -80,6 +80,22 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
         document.paths
     );
 
+    document.paths.push(CrawlPath {
+        id: "route-at-start".into(),
+        kind: "journey".into(),
+        name: Some("confirm settings".into()),
+        destination: "start".into(),
+        completion: None,
+        steps: vec![],
+    });
+    for _ in 0..2 {
+        assert!(store.save(&document, None).await.unwrap());
+        assert_eq!(
+            store.journey("crawl", "confirm settings").await.unwrap(),
+            document.paths
+        );
+    }
+
     assert_eq!(store.image("crawl", "done").await.unwrap(), None);
     let image = ScreenshotMember {
         source: "crawl-screenshots/workspace/done.png".into(),

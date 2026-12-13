@@ -138,35 +138,27 @@ impl FuzzerStore for SqliteFuzzerStore {
                  [crawl.into(), step.source.as_str().into(), step.action.as_str().into(), step.destination.as_str().into(),
                   transition.evidence.as_str().into(), transition.before_screenshot.as_deref().into(), transition.after_screenshot.as_deref().into()]).await?;
         }
-        for path in &document.paths {
+        if !document.paths.is_empty() {
+            let paths =
+                serde_json::to_string(&document.paths).map_err(|error| error.to_string())?;
             exec(
                 &db,
-                "INSERT OR IGNORE INTO paths VALUES (?, ?, ?, ?, ?, ?)",
-                [
-                    crawl.into(),
-                    path.id.as_str().into(),
-                    path.kind.as_str().into(),
-                    path.name.as_deref().into(),
-                    path.destination.as_str().into(),
-                    path.completion.as_deref().into(),
-                ],
+                "INSERT OR IGNORE INTO paths (crawl, id, kind, name, destination, completion)
+                 SELECT ?, path.value ->> '$.id', path.value ->> '$.kind', path.value ->> '$.name',
+                        path.value ->> '$.destination', path.value ->> '$.completion'
+                 FROM json_each(?) AS path",
+                [crawl.into(), paths.as_str().into()],
             )
             .await?;
-            for (position, step) in path.steps.iter().enumerate() {
-                exec(
-                    &db,
-                    "INSERT OR IGNORE INTO path_steps VALUES (?, ?, ?, ?, ?, ?)",
-                    [
-                        crawl.into(),
-                        path.id.as_str().into(),
-                        (position as i64).into(),
-                        step.source.as_str().into(),
-                        step.action.as_str().into(),
-                        step.destination.as_str().into(),
-                    ],
-                )
-                .await?;
-            }
+            exec(
+                &db,
+                "INSERT OR IGNORE INTO path_steps (crawl, path, position, source, action, destination)
+                 SELECT ?, path.value ->> '$.id', step.key, step.value ->> '$.source',
+                        step.value ->> '$.action', step.value ->> '$.destination'
+                 FROM json_each(?) AS path, json_each(path.value, '$.steps') AS step",
+                [crawl.into(), paths.as_str().into()],
+            )
+            .await?;
         }
         if let Some(digest) = import {
             exec(
