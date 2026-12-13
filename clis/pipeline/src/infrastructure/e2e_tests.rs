@@ -318,9 +318,9 @@ mod workflow_file_tests {
     use super::workflow_file;
 
     #[test]
-    fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_each_ci_workflow_is_its_own_and_anything_else_is_the_default() {
+    fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_the_hosted_workflow_is_its_own_and_anything_else_is_the_default() {
         assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-hosted-all.yml@refs/heads/dev")), "ci-hosted-all.yml");
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-hosted-backend-core.yml");
+        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-hosted-all.yml");
         assert_eq!(workflow_file(None), "ci-hosted-all.yml");
     }
 }
