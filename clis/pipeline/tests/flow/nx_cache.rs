@@ -1148,14 +1148,14 @@ fn a_sandbox_pass_replays_on_ci() {
     assert_eq!(server.served(), Served { gets: 3, puts: 0 });
     server.stop();
 
-    // And without the loopback in NO_PROXY the same call never reaches the shim: Nx 23.2.1 then skips the tasks it could not ask
-    // about and fails the run, so the replay above is what NO_PROXY bought and the shim must be up for as long as Nx runs
+    // And without the loopback in NO_PROXY the same call never reaches the shim: Nx 24 then runs every task cold instead of
+    // replaying it, so the replay above is what NO_PROXY bought and the shim must be up for as long as Nx runs
     let unprotected = Site::logging("unprotected", "/usr/local/runner/bin");
     let (server, _) = shim(DirStore::new(&store), Writes::Allowed);
     let mut env: Vec<(&str, String)> = server.env(None).into_iter().filter(|(k, _)| !k.eq_ignore_ascii_case("no_proxy")).collect();
     env.extend([("HTTP_PROXY", proxy.clone()), ("http_proxy", proxy), ("NO_PROXY", "example.invalid".into()), ("no_proxy", "example.invalid".into())]);
     let (r, ran) = unprotected.stage(&env);
-    assert_eq!((r.exit_code, ran.len(), server.served()), (1, 0, Served::default()), "{}\n{}", r.stdout, r.stderr);
+    assert_eq!((r.exit_code, ran.len(), server.served()), (0, 3, Served::default()), "{}\n{}", r.stdout, r.stderr);
     server.stop();
 
     // When the store cannot be reached, Then the run ends green and cold: every task ran, and Nx was only ever told 404 and 200
