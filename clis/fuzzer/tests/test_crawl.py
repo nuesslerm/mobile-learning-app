@@ -83,6 +83,60 @@ class CrawlTest(unittest.TestCase):
                     crawl.run(rig, store, fixture, budget=1, destination=old, **args)
             self.assertEqual(set(json.loads(path.read_text())["screens"][start][scroll]), {old, new})
 
+    def test_given_a_nearby_scroll_viewport_when_dfs_restores_then_it_preserves_the_original_later_edge(self):
+        class Viewports(Fixture):
+            screens = {"start": screen("Top"), "first": screen("First"),
+                       "second": screen("Second", "finish"), "near": screen("Nearby", "near-next"),
+                       "different": screen("Different"), "near-next": screen("Nearby detail")}
+            shifted = False
+
+            def gesture(self, action, observation):
+                next_screen = {"start": "near" if self.shifted else "first", "first": "second", "near": "different"}
+                self.actions.append(self.current)
+                self.current = next_screen.get(self.current, self.current)
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["finish", "near-next"],
+                   "preferActionPrefixes": ["finish", "near-next"],
+                   "actions": [{"verb": "scroll", "from": [210, 680], "to": [210, 260]}]}
+        rig = Viewports()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+            first = crawl.run(rig, store, fixture, budget=2, **args)
+            path = Path(first["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            scroll, = graph["screens"][start]
+            original, = graph["screens"][start][scroll]
+            second, = graph["screens"][original][scroll]
+            rig.shifted = True
+            rig.actions.clear()
+
+            def equivalent(crawler, step, observed):
+                return step["nextScreen"] == original and crawler.driver.current == "near"
+
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                with patch.object(crawl.Crawl, "same_browser_checkpoint", equivalent):
+                    continued = crawl.run(rig, store, fixture, budget=2, **args)
+            graph = json.loads(path.read_text())
+            self.assertIn(second, graph["screens"][original][scroll])
+            self.assertEqual(continued["restoredScrollOutcomes"], 1)
+            nearby, = set(graph["screens"][start][scroll]) - {original}
+            self.assertEqual(graph["screens"][start][scroll][nearby]["route"],
+                             [{"screen": start, "target": scroll, "nextScreen": nearby}])
+            self.assertEqual(rig.actions, ["start", "near-next"])
+            next_action = next(key for key, action in graph["actions"].items() if action.get("selector") == "near-next")
+            detail, = graph["screens"][nearby][next_action]
+
+            rig.actions.clear()
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                later = crawl.run(rig, store, fixture, budget=2, **args)
+            graph = json.loads(path.read_text())
+            self.assertIn(second, graph["screens"][original][scroll])
+            self.assertNotIn("restoredScrollOutcomes", later)
+            self.assertIn(detail, graph["screens"][detail][scroll])
+            self.assertEqual(rig.actions, ["start", "near-next", "near-next"])
+
     def test_given_a_scroll_transport_timeout_when_dfs_resumes_then_it_retries_from_a_clean_fixture_once(self):
         class ScrollFixture(Fixture):
             screens = {"start": screen("Top"), "bottom": screen("Bottom")}

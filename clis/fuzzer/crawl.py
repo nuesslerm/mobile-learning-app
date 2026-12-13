@@ -473,11 +473,12 @@ class Crawl:
             fields["fuzzer.action"] = action["verb"]
             perform(self.driver, action, self.live)
 
-    def restore(self, route, required_action=None):
+    def restore(self, route, required_action=None, *, exact=False):
         return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
-                                         equivalent=self.same_browser_checkpoint, required_action=required_action)
+                                         equivalent=None if exact else self.same_browser_checkpoint,
+                                         required_action=required_action)
 
-    def restore_frontier(self, state, key, route, live_route, root, blocked):
+    def restore_frontier(self, state, key, route, live_route, root, blocked, exact=False):
         screens = self.graph["screens"]
         route = next((candidate for screen, candidate, _ in coverage.walks(screens, root, blocked)
                       if screen == state and len(candidate) < len(route)), route)
@@ -486,16 +487,17 @@ class Crawl:
                            if screen == state and 0 < len(candidate) <= len(route)), None)
             if suffix:
                 try:
-                    return self.restore(suffix, key), [*live_route, *suffix]
+                    return self.restore(suffix, key, exact=exact), [*live_route, *suffix]
                 except (checkpoints.CheckpointError, DriverError) as error:
-                    if (not live_route and isinstance(error, checkpoints.CheckpointDrift)
-                            and self.scroll_alternative(error, root)
+                    if (exact and isinstance(error, checkpoints.CheckpointDrift) and error.observed_route
                             and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions"))):
-                        raise
+                        error.observed_route = [*live_route, *error.observed_route]
+                        if self.scroll_alternative(error, root):
+                            raise
                     self.checkpoint_adjustments.append({"expected": state, "observed": self.checkpoint[0],
                                                         "reason": "live-route-reset", "error": str(error)})
         self.reset()
-        return (self.restore(route, key) if route else self.read()[0]), route
+        return (self.restore(route, key, exact=exact) if route else self.read()[0]), route
 
     def scroll_alternative(self, error, root):
         route = error.observed_route
@@ -735,7 +737,7 @@ class Crawl:
                     route = live_route
                     current, offered = self.checkpoint
                 else:
-                    current, route = self.restore_frontier(state, key, route, live_route, root, blocked)
+                    current, route = self.restore_frontier(state, key, route, live_route, root, blocked, traversal == "dfs")
                     _, offered = self.checkpoint
                     if not route and current != root:
                         self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
@@ -776,7 +778,7 @@ class Crawl:
                         outcomes[error.observed] = {**self.evidence(alternate, error.observed, None),
                                                     "observedDuringRestore": True}
                         restored_scroll_outcomes += 1
-                        observed_frontier = alternate
+                    observed_frontier = alternate
                     restore_failures[state, key] = {"screen": state, "action": key, "error": str(error)}
                     live_route = alternate
                     _write(self.path, self.graph)
