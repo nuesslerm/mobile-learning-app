@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from fuzzer.repository_artifact import stage
 
@@ -49,3 +50,37 @@ class RepositoryArtifactTest(unittest.TestCase):
             for name in files:
                 path = f"{first['ref']}:fuzzer/evidence/{revision}/{name}"
                 self.assertEqual(git("show", path, cwd=remote), name.encode())
+
+    def test_given_an_archive_over_the_git_blob_limit_when_staged_then_its_ordered_parts_restore_the_archive(self):
+        with tempfile.TemporaryDirectory() as working:
+            repo = Path(working)
+            remote = repo / "remote.git"
+            evidence = repo / "evidence"
+            evidence.mkdir()
+
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True).stdout
+
+            git("init", "--bare", str(remote))
+            git("init")
+            git("-c", "commit.gpgsign=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+                "commit", "--allow-empty", "-m", "Fixture source")
+            git("remote", "add", "origin", str(remote))
+            revision = git("rev-parse", "HEAD").decode().strip()
+            original = b"abcdefghijklmnopqrstuvwxyz0123456789"
+            (evidence / "screenshots.tar").write_bytes(original)
+            for name in ("crawl.sqlite.gz", "fixtures.tar", "probe.json", "SHA256SUMS"):
+                (evidence / name).write_bytes(b"fixture")
+
+            with chdir(repo), patch("fuzzer.repository_artifact.MAX_STAGE_BLOB_BYTES", 16, create=True):
+                receipt = stage(evidence, revision)
+                self.assertEqual(stage(evidence, revision), receipt)
+
+            self.assertNotIn("screenshots.tar", receipt["files"])
+            parts = [name for name in receipt["files"] if name.startswith("screenshots.tar.part-")]
+            self.assertEqual(parts, [f"screenshots.tar.part-{index:06d}" for index in range(3)])
+            prefix = f"{receipt['ref']}:fuzzer/evidence/{revision}/"
+            staged = [git("--git-dir", str(remote), "show", prefix + name) for name in parts]
+            self.assertEqual([len(part) for part in staged], [16, 16, 4])
+            self.assertEqual(b"".join(staged), original)
+            self.assertEqual((evidence / "screenshots.tar").read_bytes(), original)

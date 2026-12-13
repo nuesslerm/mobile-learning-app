@@ -5550,3 +5550,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Keep arbitrary editor text out of fixture screen identity
 
 - The raw editor fingerprint followed the same insert control for the 18-action probe and never opened the Unsaved changes dialog in 293.389 seconds. With the fixture policy set to `"fingerprintIgnoreText": {"ids": ["CodeEditorText"], "unlabeledFrames": ["editor"]}`, the crawler treated a second insertion into the dirty buffer as a self-loop and followed Done and Back. The visible dialog check passed after seven attempts in 119.768 seconds. The recorded path replays in six actions and passed the same check in 60.919 seconds. The saved hierarchy and screenshots retain the synthetic editor text. Discovery bundle `run-53367ba47122f058`, exact replay bundle `run-f3b39ad1e863f442`.
+
+## 2026-12-13 · Stage large crawl archives in bounded Git objects
+
+- The 834-fingerprint archive reached 78,632,960 bytes. The next checkpoint can exceed GitHub’s 100 MiB file limit, so staging divides large files into parts of at most 90 MiB. The hosted job joins the parts, verifies the original checksums, and uploads a single tar. A local Git fixture ran the actual workflow reader against six cases in 45.25 seconds while the crawl ran. Plain, gzip, isolated-ref and multipart inputs reproduced the source bytes. The reader rejected both a corrupted gzip payload and a missing part. [GitHub file size limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)

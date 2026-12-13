@@ -192,13 +192,28 @@ jobs:
           source="$RUNNER_TEMP/crawl-evidence"
           mkdir -p "$source"
           staged="FETCH_HEAD:fuzzer/evidence/$evidence_sha"
+          read_evidence() {
+            local file="$1" part index=0
+            if git cat-file -e "$staged/$file" 2>/dev/null; then
+              git show "$staged/$file"
+              return
+            fi
+            printf -v part '%s.part-%06d' "$file" "$index"
+            while git cat-file -e "$staged/$part" 2>/dev/null; do
+              git show "$staged/$part" || return
+              index=$((index + 1))
+              printf -v part '%s.part-%06d' "$file" "$index"
+            done
+            (( index > 0 ))
+          }
           for file in screenshots.tar fixtures.tar probe.json SHA256SUMS; do
-            git show "$staged/$file" > "$source/$file"
+            read_evidence "$file" > "$source/$file"
           done
-          if git cat-file -e "$staged/crawl.sqlite.gz" 2>/dev/null; then
-            git show "$staged/crawl.sqlite.gz" | gzip -dc > "$source/crawl.sqlite"
+          if git cat-file -e "$staged/crawl.sqlite.gz" 2>/dev/null ||
+             git cat-file -e "$staged/crawl.sqlite.gz.part-000000" 2>/dev/null; then
+            read_evidence crawl.sqlite.gz | gzip -dc > "$source/crawl.sqlite"
           else
-            git show "$staged/crawl.sqlite" > "$source/crawl.sqlite"
+            read_evidence crawl.sqlite > "$source/crawl.sqlite"
           fi
           cd "$source"
           sha256sum --strict --check SHA256SUMS

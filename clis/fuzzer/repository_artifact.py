@@ -13,6 +13,20 @@ import zipfile
 REPOSITORY = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\Z")
 ARTIFACT_ID = re.compile(r"[0-9]+\Z")
 REVISION = re.compile(r"[0-9a-f]{40}\Z")
+MAX_STAGE_BLOB_BYTES = 90 * 1024 * 1024
+
+
+def stage_files(directory, names, scratch_part):
+    for name in names:
+        path = directory / name
+        if path.stat().st_size <= MAX_STAGE_BLOB_BYTES:
+            yield name, path
+            continue
+        with path.open("rb") as source:
+            chunks = iter(lambda: source.read(MAX_STAGE_BLOB_BYTES), b"")
+            for index, chunk in enumerate(chunks):
+                scratch_part.write_bytes(chunk)
+                yield f"{name}.part-{index:06d}", scratch_part
 
 
 def stage(directory, revision):
@@ -34,18 +48,21 @@ def stage(directory, revision):
         return result.stdout.strip()
 
     with tempfile.TemporaryDirectory() as working:
-        env = {**os.environ, "GIT_INDEX_FILE": str(Path(working) / "index"), "GIT_TERMINAL_PROMPT": "0",
+        scratch = Path(working)
+        env = {**os.environ, "GIT_INDEX_FILE": str(scratch / "index"), "GIT_TERMINAL_PROMPT": "0",
                "GIT_AUTHOR_NAME": "wf fuzzer", "GIT_AUTHOR_EMAIL": "wf-fuzzer@users.noreply.github.com",
                "GIT_COMMITTER_NAME": "wf fuzzer", "GIT_COMMITTER_EMAIL": "wf-fuzzer@users.noreply.github.com"}
         date = git("show", "-s", "--format=%aI", revision)
         env.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
-        for name in files:
-            blob = git("hash-object", "-w", "--no-filters", "--", str(directory / name))
+        staged = []
+        for name, path in stage_files(directory, files, scratch / "part"):
+            blob = git("hash-object", "-w", "--no-filters", "--", str(path))
             git("update-index", "--add", "--cacheinfo", f"100644,{blob},fuzzer/evidence/{revision}/{name}")
+            staged.append(name)
         commit = git("commit-tree", git("write-tree"), "-m", f"Fuzzer evidence for {revision}")
         ref = f"refs/wf/fuzzer-evidence/{revision}"
         git("push", "origin", f"{commit}:{ref}")
-    return {"ref": ref, "commit": commit, "revision": revision, "files": list(files)}
+    return {"ref": ref, "commit": commit, "revision": revision, "files": staged}
 
 
 def locator(repository, artifact_id):
