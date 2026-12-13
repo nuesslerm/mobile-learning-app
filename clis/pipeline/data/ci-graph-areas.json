@@ -16,6 +16,11 @@
       "name": "cli_build",
       "caller": ".github/ci/areas/cli_build.yml",
       "file": ".github/workflows/ci-hosted-cli-build.yml"
+    },
+    {
+      "name": "backend_build",
+      "caller": ".github/ci/areas/backend_build.yml",
+      "file": ".github/workflows/ci-hosted-backend-build.yml"
     }
   ]
 }
