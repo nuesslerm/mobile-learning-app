@@ -64,13 +64,14 @@ def capture_route(actions, *, max_steps=MAX_STEPS):
 
 
 def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STEPS,
-                  equivalent=None, required_action=None):
+                  equivalent=None, required_action=None, settled_alternate=None):
     """Resolve each recorded control by name against the current screen."""
     if not route or len(route) > max_steps or capture_route(route, max_steps=max_steps) != route:
         raise CheckpointError("Invalid checkpoint route")
 
     def expected(state, previous=None, next_action=None):
         deadline = time.monotonic() + wait_seconds
+        last = None
         while True:
             current, controls = read()
             if current == state:
@@ -78,10 +79,13 @@ def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STE
             if (previous and equivalent and (next_action is None or next_action in controls.values())
                     and equivalent(previous, current)):
                 return current, controls
+            if previous and settled_alternate and current == last and settled_alternate(previous, current):
+                raise CheckpointDrift(previous, current)
             if time.monotonic() >= deadline:
                 if previous is not None:
                     raise CheckpointDrift(previous, current)
                 raise CheckpointError(f"Checkpoint expected screen {state}, observed {current}")
+            last = current
             time.sleep(0.1)
 
     _, controls = expected(route[0]["screen"])

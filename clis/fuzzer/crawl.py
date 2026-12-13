@@ -473,14 +473,17 @@ class Crawl:
             fields["fuzzer.action"] = action["verb"]
             perform(self.driver, action, self.live)
 
-    def restore(self, route, required_action=None, *, exact=False):
+    def restore(self, route, required_action=None, *, exact=False, known_viewports=False):
         return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
                                          equivalent=None if exact else self.same_browser_checkpoint,
-                                         required_action=required_action)
+                                         required_action=required_action,
+                                         settled_alternate=self.known_viewport if known_viewports else None)
 
     def restore_frontier(self, state, key, route, live_route, root, blocked, exact=False, *, skipped_outcomes=()):
         screens = self.graph["screens"]
         walk = partial(coverage.walks, screens, skipped_outcomes=skipped_outcomes)
+        known_viewports = exact and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions"))
+        restore = partial(self.restore, required_action=key, exact=exact, known_viewports=known_viewports)
         route = next((candidate for screen, candidate, _ in walk(root, blocked)
                       if screen == state and len(candidate) < len(route)), route)
         if live_route is not None and self.journey is None:
@@ -488,32 +491,37 @@ class Crawl:
                            if screen == state and 0 < len(candidate) <= len(route)), None)
             if suffix:
                 try:
-                    return self.restore(suffix, key, exact=exact), [*live_route, *suffix]
+                    return restore(suffix), [*live_route, *suffix]
                 except (checkpoints.CheckpointError, DriverError) as error:
-                    if (exact and isinstance(error, checkpoints.CheckpointDrift) and error.observed_route
-                            and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions"))):
+                    if known_viewports and isinstance(error, checkpoints.CheckpointDrift) and error.observed_route:
                         error.observed_route = [*live_route, *error.observed_route]
                         if self.viewport_alternative(error, root):
                             raise
                     self.checkpoint_adjustments.append({"expected": state, "observed": self.checkpoint[0],
                                                         "reason": "live-route-reset", "error": str(error)})
         self.reset()
-        return (self.restore(route, key, exact=exact) if route else self.read()[0]), route
+        return (restore(route) if route else self.read()[0]), route
 
     def viewport_alternative(self, error, root):
         route = error.observed_route
-        if self.platform != "browser" or not route or route[0]["screen"] != root:
-            return None
-        step = error.step
+        if route and route[0]["screen"] == root and self.is_viewport_change(error.step, error.observed):
+            return route
+
+    def known_viewport(self, step, observed):
+        return (observed in self.graph["screens"][step["screen"]][step["target"]]
+                and self.is_viewport_change(step, observed))
+
+    def is_viewport_change(self, step, observed):
+        if self.platform != "browser":
+            return False
         action = self.graph["actions"][step["target"]]
         if action["verb"] == "scroll":
-            return route
+            return True
         if (action["verb"], action.get("strategy")) != ("swipe", "id"):
-            return None
+            return False
         screens = self.graph["identities"]
         source = screens.get(step["screen"], {})
-        if source.get("route") and source == screens.get(step["nextScreen"]) == screens.get(error.observed):
-            return route
+        return bool(source.get("route")) and source == screens.get(step["nextScreen"]) == screens.get(observed)
 
     def same_browser_checkpoint(self, step, observed):
         expected = step["nextScreen"]

@@ -559,6 +559,26 @@ class CrawlTest(unittest.TestCase):
                                       equivalent=lambda *_: True, required_action="favorite")
         self.assertEqual(calls, ["scroll"])
 
+    def test_given_a_known_alternate_viewport_when_discovering_then_two_observations_end_the_restore(self):
+        step = {"screen": "root", "target": "scroll", "nextScreen": "expected"}
+
+        def known(previous, screen):
+            return previous == step and screen == "known"
+
+        def restore(sequence, **options):
+            observations = iter([("root", {"scroll": "scroll"})] + [(screen, {}) for screen in sequence])
+            return checkpoints.restore_route([step], lambda: next(observations), lambda _: None, lambda: None,
+                                             **options)
+
+        with patch.object(checkpoints.time, "sleep"):
+            with self.assertRaises(checkpoints.CheckpointDrift) as failure:
+                restore(["known", "known", "expected"], settled_alternate=known)
+            self.assertEqual(failure.exception.observed_route, [{**step, "nextScreen": "known"}])
+            self.assertEqual(restore(["known", "expected"], settled_alternate=known), "expected")
+            self.assertEqual(restore(["known", "unknown", "known", "expected"], settled_alternate=known), "expected")
+            self.assertEqual(restore(["unknown", "unknown", "expected"], settled_alternate=known), "expected")
+            self.assertEqual(restore(["known", "known", "expected"]), "expected")
+
     def test_given_an_adjusted_prefix_when_later_scroll_drifts_then_it_is_not_an_exact_observed_route(self):
         steps = [{"screen": "root", "target": "open", "nextScreen": "first"},
                  {"screen": "first", "target": "scroll", "nextScreen": "second"}]

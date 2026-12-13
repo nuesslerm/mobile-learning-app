@@ -5664,3 +5664,7 @@ The original browser fixture put the zigzag under the simulated phone status bar
 ## 2026-12-13 · Defer a repeatedly missed viewport within one DFS batch
 
 Three saved light Tamil batches reported the same viewport mismatch 22, 24 and 25 times, respectively. A bounded regression spent all five iterations revisiting the alternate viewport and left an independent action untouched. The updated DFS deferred the missed outcome after two failed restores and verified the independent action within the same budget. The saved outcome remained in the graph and the next batch exercised its pending control when the original viewport returned. Use temporary outcome-level deferral when discovery already recorded the exact alternative.
+
+## 2026-12-13 · Use settled known viewports during DFS restoration
+
+Three paired Chromium restores from the same controlled fixture took a median of 7.651 seconds before reuse and 3.999 seconds after reuse. Discovery ended its wait after two settled observations of an existing viewport outcome from the exact gesture. Explicit replay continued to wait and reported the exact mismatch. Recordings `run-8009b915fa12bd8d` and `run-f3bb7567fe777160`. Three ten-iteration runs used the same saved light Tamil graph. The original run took 141.6 seconds with no newly verified actions, deferral alone took 272.5 seconds with no newly verified actions, and the early restore took 110.2 seconds with one newly verified action. Treat these live times as individual observations of a variable browser fixture.
