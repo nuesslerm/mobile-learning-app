@@ -40,9 +40,12 @@ catalog contains fixtures with an id, a reset URL, and safe actions.
 Configured Better Stack OTLP credentials enable telemetry for crawls and
 queued goals. Set WF_FUZZER_TELEMETRY=off to disable it. The crawl result
 or queue telemetry event reports the run ID, trace ID and ingest status.
-For browser app logs, set WF_FUZZER_TELEMETRY=betterstack when running
-wf test prepare --web. The web export uses the configured mobile ingest
-pair and the fixture server allows that source's origin.
+Loopback browser crawls forward static app events to Mobile Learning App
+when its ingest credentials are configured. Console text and event fields
+stay local. The crawl receipt reports how many events were sent and pending.
+For direct app forwarding, prepare the web export with
+WF_FUZZER_TELEMETRY=betterstack wf test prepare --web and set
+WF_FUZZER_APP_LOGS=direct for the crawl to use only the app's transport.
 
 Supply preferActionPrefixes to order a fixture's DFS choices by selector prefix.
 Other eligible actions still run when DFS reaches their branches. Supply

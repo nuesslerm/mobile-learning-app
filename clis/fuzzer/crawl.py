@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from . import checkpoints, coverage, identity, interaction_history
 from .driver import DriverError, literal_selector
 from .paths import _write
+from .app_console import FixtureConsole
 from .tracing import GoalTrace, performance_endpoint, with_run_id
 from .validators import Cursor, Validation
 
@@ -299,6 +300,7 @@ class Crawl:
         self.store = store
         self.dataset = dataset
         self.trace = trace or GoalTrace(None, platform)
+        self.console = None
         self.fixture = fixture
         self.platform = platform
         self.projection = identity.Projection(fixture.get("state"))
@@ -459,6 +461,8 @@ class Crawl:
         raise DriverError("crawl", "Screen hierarchy did not settle")
 
     def apply(self, key):
+        if self.console is not None:
+            self.console.capture()
         action = self.graph["actions"][key]
         with self.trace.span("action") as fields:
             fields["fuzzer.action"] = action["verb"]
@@ -911,8 +915,9 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
             saved = dataset.graph(path.stem)
             if saved is not None:
                 _write(path, saved)
-        trace = GoalTrace(performance_endpoint(), platform)
+        trace = GoalTrace(performance_endpoint(), platform, fixture=fixture["id"])
         crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey, dataset, trace)
+        crawler.console = FixtureConsole.open(driver, fixture, trace.run_id)
         started = monotonic()
         try:
             with trace.span("replay" if destination else "crawl") as fields:
@@ -925,6 +930,8 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
                            "evidence": error.evidence, "durationMs": round((monotonic() - started) * 1000)}
                 dataset.save(crawler.graph, store.directory, failure, replay=bool(destination))
             raise
+        finally:
+            app_delivery = crawler.console.close() if crawler.console is not None else {}
         elapsed = round((monotonic() - started) * 1000)
         counts = {key: (value, "1") for key, value in report.get("coverage", {}).items()
                   if key in ("states", "attempted", "blocked", "pending")}
@@ -932,7 +939,7 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
         metrics["fuzzer.duration"] = (elapsed, "ms")
         delivery = trace.flush(metrics)
         if delivery is not None:
-            report["telemetry"] = delivery
+            report["telemetry"] = {**delivery, **app_delivery}
         if dataset is not None:
             dataset.save(crawler.graph, store.directory, {
                 **report, "ok": report.get("journey", {}).get("met", True),

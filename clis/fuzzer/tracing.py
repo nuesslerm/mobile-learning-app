@@ -60,11 +60,12 @@ def _post(url, body, token=None):
 
 
 class GoalTrace:
-    def __init__(self, endpoint, platform):
+    def __init__(self, endpoint, platform, *, fixture=None):
         self.endpoint = endpoint
         self.better_stack = _better_stack()
         self.requested = os.getenv("WF_FUZZER_TELEMETRY") == "betterstack"
         self.platform = platform or "unknown"
+        self.fixture = fixture
         self.trace_id = secrets.token_hex(16) if endpoint or self.better_stack else None
         self.run_id = f"fuzz-{self.trace_id}" if self.better_stack else None
         self.active = None
@@ -74,6 +75,8 @@ class GoalTrace:
         fields = [_attribute("service.name", "wf-fuzzer"), _attribute("fuzzer.platform", self.platform)]
         if self.run_id:
             fields.append(_attribute("fuzzer.run_id", self.run_id))
+        if self.fixture:
+            fields.append(_attribute("fuzzer.fixture", self.fixture))
         return {"attributes": fields}
 
     @contextmanager

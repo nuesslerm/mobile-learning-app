@@ -5583,3 +5583,8 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Type into a review field while the editor iframe is open
 
 - A real framed Chromium regression reproduced the caret refusal in 5.76 seconds. With the existing focused-editable check, the same test passed in 7.13 seconds. The review textarea received the text and the textarea in the background iframe kept its original value. Explicit element selectors still use their existing focus check.
+
+## 2026-12-13 · Forward logs from pinned browser crawl fixtures
+
+- Better Stack initially returned 24 fuzzer-tagged app events in the previous hour from one smoke run. A read-only recovery of the live browser consoles found 6,828 additional static app events across 13 crawl runs. Better Stack readback counted 6,852 fuzzer-tagged events across 14 runs afterwards.
+- One ordinary four-action crawl against the pinned Library export delivered 10 app events with no unsent entries and accepted both OTLP exports. One event-name-only capture runs at most once per 30 seconds during the crawl, followed by a final drain. The console request has a five-second timeout, and uploads run on one worker. Browser log arguments and message text stay local.

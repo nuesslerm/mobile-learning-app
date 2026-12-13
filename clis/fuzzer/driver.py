@@ -50,14 +50,14 @@ class HarnessDriver:
         if ios_driver is not None:
             self.target += ["--driver", ios_driver]
 
-    def _run(self, verb, *arguments):
+    def _run(self, verb, *arguments, timeout=60):
         try:
             process = subprocess.run(
                 [*self.command, verb, *arguments, *self.target],
-                capture_output=True, text=True, timeout=60, check=False,
+                capture_output=True, text=True, timeout=timeout, check=False,
             )
         except subprocess.TimeoutExpired as error:
-            raise DriverError(verb, "harness command exceeded 60 seconds") from error
+            raise DriverError(verb, f"harness command exceeded {timeout} seconds") from error
         except UnicodeError as error:
             raise DriverError(verb, "harness response is not UTF-8") from error
         except OSError as error:
@@ -74,6 +74,9 @@ class HarnessDriver:
 
     def observe(self):
         return self._run("hierarchy")
+
+    def console_logs(self):
+        return self._run("get-logs", "--level", "debug", timeout=5)
 
     def observe_for_path(self):
         if self.platform != "browser":

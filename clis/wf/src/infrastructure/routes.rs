@@ -64,7 +64,10 @@ fn fuzzer(args: &[String]) -> Option<i32> {
     if telemetry && !args.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h")) {
         let run = verb == Some("crawl") || (verb == Some("queue") && operation == Some("run"));
         let fixture = verb == Some("fixture") && operation == Some("serve");
-        let keys: &[&str] = if run {
+        let keys: &[&str] = if verb == Some("crawl") {
+            &["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN", "BETTERSTACK_INGEST_HOST",
+              "EXPO_PUBLIC_BETTERSTACK_TOKEN"]
+        } else if run {
             &["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN"]
         } else if fixture {
             &["BETTERSTACK_INGEST_HOST"]
@@ -72,7 +75,9 @@ fn fuzzer(args: &[String]) -> Option<i32> {
             &[]
         };
         let loaded = if keys.is_empty() { Default::default() } else { secrets::load_values(keys) };
-        if run && (mode.is_some() || loaded.values().all(Option::is_some)) {
+        let otlp_configured = ["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN"].iter()
+            .all(|key| loaded.get(*key).is_some_and(Option::is_some));
+        if run && (mode.is_some() || otlp_configured) {
             python.env("WF_FUZZER_TELEMETRY", "betterstack");
             for (name, value) in loaded {
                 if let Some(value) = value {
