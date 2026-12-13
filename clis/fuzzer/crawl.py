@@ -478,12 +478,13 @@ class Crawl:
                                          equivalent=None if exact else self.same_browser_checkpoint,
                                          required_action=required_action)
 
-    def restore_frontier(self, state, key, route, live_route, root, blocked, exact=False):
+    def restore_frontier(self, state, key, route, live_route, root, blocked, exact=False, *, skipped_outcomes=()):
         screens = self.graph["screens"]
-        route = next((candidate for screen, candidate, _ in coverage.walks(screens, root, blocked)
+        walk = partial(coverage.walks, screens, skipped_outcomes=skipped_outcomes)
+        route = next((candidate for screen, candidate, _ in walk(root, blocked)
                       if screen == state and len(candidate) < len(route)), route)
         if live_route is not None and self.journey is None:
-            suffix = next((candidate for screen, candidate, _ in coverage.walks(screens, self.checkpoint[0], blocked)
+            suffix = next((candidate for screen, candidate, _ in walk(self.checkpoint[0], blocked)
                            if screen == state and 0 < len(candidate) <= len(route)), None)
             if suffix:
                 try:
@@ -703,7 +704,10 @@ class Crawl:
             journey_result = self.graph.get("journeys", {}).get(self.journey_key)
             if not journey_result:
                 journey_result = self.check_journey(root, [])
-        find_frontier = (partial(coverage.depth_frontier, prefer=self.fixture.get("preferActionPrefixes", ()))
+        skipped_outcomes = set()
+        viewport_misses = Counter()
+        find_frontier = (partial(coverage.depth_frontier, prefer=self.fixture.get("preferActionPrefixes", ()),
+                                 skipped_outcomes=skipped_outcomes)
                          if traversal == "dfs" else coverage.frontier)
         live_route = [] if traversal == "dfs" else None
         restore_failures = {}
@@ -733,7 +737,9 @@ class Crawl:
                 task = find_frontier(self.graph["screens"], root, blocked)
             if task is None and self.graph.get("inheritedCheckpoints"):
                 pending = self.graph["inheritedCheckpoints"]
-                task = next(((screen, None, route) for screen, route, _ in coverage.walks(self.graph["screens"], root, blocked)
+                task = next(((screen, None, route)
+                             for screen, route, _ in coverage.walks(self.graph["screens"], root, blocked,
+                                                                    skipped_outcomes=skipped_outcomes)
                              if screen in pending and pending[screen] is None), None)
             if task is None:
                 break
@@ -746,7 +752,8 @@ class Crawl:
                     route = live_route
                     current, offered = self.checkpoint
                 else:
-                    current, route = self.restore_frontier(state, key, route, live_route, root, blocked, traversal == "dfs")
+                    current, route = self.restore_frontier(state, key, route, live_route, root, blocked,
+                                                           traversal == "dfs", skipped_outcomes=skipped_outcomes)
                     _, offered = self.checkpoint
                     if not route and current != root:
                         self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
@@ -782,6 +789,10 @@ class Crawl:
                 pair = (step["screen"], step["target"])
                 alternate = self.viewport_alternative(error, root) if traversal == "dfs" else None
                 if alternate and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions")):
+                    missed = (*pair, step["nextScreen"])
+                    viewport_misses[missed] += 1
+                    if viewport_misses[missed] >= 2:
+                        skipped_outcomes.add(missed)
                     outcomes = self.graph["screens"][pair[0]][pair[1]]
                     if error.observed not in outcomes:
                         outcomes[error.observed] = {**self.evidence(alternate, error.observed, None),
@@ -862,6 +873,8 @@ class Crawl:
             report["scrollRetry"] = scroll_retry
         for verb, count in restored_viewport_outcomes.items():
             report[f"restored{verb.title()}Outcomes"] = count
+        if skipped_outcomes:
+            report["deferredRestoreOutcomes"] = len(skipped_outcomes)
         if restore_failures:
             report["restoreFailures"] = list(restore_failures.values())
         if self.checkpoint_adjustments:

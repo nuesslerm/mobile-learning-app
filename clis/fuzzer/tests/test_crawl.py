@@ -46,6 +46,50 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_repeated_viewport_drift_when_restoring_siblings_then_dfs_visits_other_branches(self):
+        class Viewports(Fixture):
+            screens = {"start": screen("Top", "independent"),
+                       "old": screen("Original", "one", "two", "three", "four"),
+                       "new": screen("Other viewport"), "independent": screen("Independent"),
+                       **{name: screen(name) for name in ("one", "two", "three", "four")}}
+            viewport = "old"
+
+            def gesture(self, action, observation):
+                self.actions.append((self.current, "scroll"))
+                if self.current == "start":
+                    self.current = self.viewport
+
+        fixture = {"id": "test", "reset": "http://localhost/",
+                   "discover": ["one", "two", "three", "four", "independent"],
+                   "preferActionPrefixes": ["one", "two", "three", "four", "scroll", "independent"],
+                   "actions": [{"verb": "scroll", "from": [210, 680], "to": [210, 260]}]}
+        args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+        rig = Viewports()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            first = crawl.run(rig, store, fixture, budget=1, **args)
+            path = Path(first["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            scroll, = [key for key, action in graph["actions"].items() if action["verb"] == "scroll"]
+            old, = graph["screens"][start][scroll]
+            rig.viewport = "new"
+            rig.actions.clear()
+
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                continued = crawl.run(rig, store, fixture, budget=5, **args)
+                self.assertIn("independent", rig.actions)
+                self.assertEqual(len(continued["restoreFailures"]), 2)
+                self.assertEqual(continued["deferredRestoreOutcomes"], 1)
+                graph = json.loads(path.read_text())
+                self.assertIn(old, graph["screens"][start][scroll])
+                self.assertTrue(all(not outcomes for outcomes in graph["screens"][old].values()))
+
+                rig.viewport = "old"
+                rig.actions.clear()
+                crawl.run(rig, store, fixture, budget=1, **args)
+                self.assertIn("one", rig.actions)
+
     def test_given_a_named_swipe_reaches_two_viewports_when_dfs_restores_then_both_paths_are_retained(self):
         class Toolbar(Fixture):
             screens = {name: {**screen(name, "toolbar", *buttons), "route": route}
@@ -627,10 +671,10 @@ class CrawlTest(unittest.TestCase):
             original_restore = crawl.Crawl.restore_frontier
             step = {"screen": start, "target": action, "nextScreen": branch}
 
-            def restore(crawler, state, *options):
+            def restore(crawler, state, *options, **kwargs):
                 if state == deep:
                     raise checkpoints.CheckpointDrift(step, deep)
-                return original_restore(crawler, state, *options)
+                return original_restore(crawler, state, *options, **kwargs)
 
             rig.actions.clear()
             with patch.object(crawl.Crawl, "restore_frontier", restore):

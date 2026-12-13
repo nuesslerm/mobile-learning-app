@@ -5660,3 +5660,7 @@ The saved DFS graphs held 514 named browser swipe deviations across 30 fixtures.
 ## 2026-12-13 · Check the drawn shape in the raster template integration
 
 The original browser fixture put the zigzag under the simulated phone status bar. Its stroke-count assertion passed locally with four strokes and 32 pointer samples, while the pointer missed the zigzag and traced the status icons. Hosted Chromium returned six strokes and 51 samples for the same fixture. Moving the fixture below the status bar and rounding its zigzag corners isolated the intended template. At two local raster alignments the pointer visited all 17 interior turns and used 85 and 76 samples. Use the existing 180-sample budget and assert the pointer geometry. The production sampler stays the same.
+
+## 2026-12-13 · Defer a repeatedly missed viewport within one DFS batch
+
+Three saved light Tamil batches reported the same viewport mismatch 22, 24 and 25 times, respectively. A bounded regression spent all five iterations revisiting the alternate viewport and left an independent action untouched. The updated DFS deferred the missed outcome after two failed restores and verified the independent action within the same budget. The saved outcome remained in the graph and the next batch exercised its pending control when the original viewport returned. Use temporary outcome-level deferral when discovery already recorded the exact alternative.

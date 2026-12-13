@@ -11,7 +11,7 @@ def observe(screens, state, controls):
     return actions
 
 
-def walks(screens, state, repeats):
+def walks(screens, state, repeats, *, skipped_outcomes=()):
     queue = [(state, [])]
     seen = {state}
     for current, route in queue:
@@ -20,7 +20,7 @@ def walks(screens, state, repeats):
         yield current, route, actions
         for name, outcomes in actions.items():
             for target in outcomes:
-                if target not in seen:
+                if target not in seen and (current, name, target) not in skipped_outcomes:
                     seen.add(target)
                     queue.append((target, [*route, {
                         "screen": current, "target": name, "nextScreen": target,
@@ -35,7 +35,7 @@ def frontier(screens, state, repeats):
     return None
 
 
-def depth_first(screens, state, repeats, *, prefer=()):
+def depth_first(screens, state, repeats, *, prefer=(), skipped_outcomes=()):
     seen = set()
 
     def priority(name):
@@ -58,14 +58,15 @@ def depth_first(screens, state, repeats, *, prefer=()):
         current, name, outcomes, route = edge
         yield edge
         for target in reversed(outcomes):
-            if target not in seen:
+            if target not in seen and (current, name, target) not in skipped_outcomes:
                 step = {"screen": current, "target": name, "nextScreen": target}
                 stack.append(edges(target, [*route, step]))
 
 
-def depth_frontier(screens, state, repeats, *, prefer=()):
+def depth_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=()):
     return next(((current, name, route)
-                 for current, name, outcomes, route in depth_first(screens, state, repeats, prefer=prefer)
+                 for current, name, outcomes, route in depth_first(screens, state, repeats, prefer=prefer,
+                                                                  skipped_outcomes=skipped_outcomes)
                  if not outcomes), None)
 
 
