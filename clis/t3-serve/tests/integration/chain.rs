@@ -256,6 +256,31 @@ fn the_imported_session_of_the_real_server_replays_through_mimic_against_t3_serv
 
 #[test]
 #[ignore = "requires RCA_NATIVE_FIXTURE_DIR and a connected native client"]
+fn native_thread_settings_fixture() {
+    exec_testkit::case!(SUITE, |case| {
+        let output = std::path::PathBuf::from(std::env::var("RCA_NATIVE_FIXTURE_DIR").unwrap());
+        let chain = Chain::start();
+        chain.cli.script("claude", &Script::of(vec![]).printing_version("2.2.0"));
+        let mut probe = Phone::connect(case, &chain);
+        probe.seed(case, &chain);
+        let config = json!({"address": format!("http://{}", chain.addr), "pairingCode": chain.pair_with(&[]), "thread": "t1"});
+        std::fs::write(output.join("session.local"), config.to_string()).unwrap();
+
+        let deadline = Instant::now() + Duration::from_secs(900);
+        let settings = waits::wait_until("the native client changes the model and runtime mode", deadline.saturating_duration_since(Instant::now()), || {
+            let projection = success(&probe.calls.call("orchestration.getThreadProjection", json!({"threadId": "t1"}))).clone();
+            let thread = &projection["thread"];
+            (thread["runtimeMode"] == "approval-required" && thread["modelSelection"]["model"] == "sonnet")
+                .then(|| json!({"runtimeMode": thread["runtimeMode"], "modelSelection": thread["modelSelection"]}))
+        })
+        .unwrap_or_else(|missed| panic!("{missed}: {}", chain.evidence()));
+        std::fs::write(output.join("settings-receipt.json"), settings.to_string()).unwrap();
+        let _ = waits::wait_until("the native client closes the fixture", deadline.saturating_duration_since(Instant::now()), || output.join("close-fixture").exists().then_some(()));
+    });
+}
+
+#[test]
+#[ignore = "requires RCA_NATIVE_FIXTURE_DIR and a connected native client"]
 fn native_startup_queue_fixture() {
     exec_testkit::case!(SUITE, |case| {
         let output = std::env::var("RCA_NATIVE_FIXTURE_DIR").unwrap();
