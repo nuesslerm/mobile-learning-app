@@ -1261,8 +1261,8 @@ fn write_sized(path: &std::path::Path, bytes: usize) {
 }
 
 fn age_days(path: &std::path::Path, days: u32) {
-    let status = std::process::Command::new("touch").args(["-d", &format!("{days} days ago"), path.to_str().unwrap()]).status().unwrap();
-    assert!(status.success());
+    let then = std::time::SystemTime::now() - std::time::Duration::from_secs(u64::from(days) * 86_400);
+    std::fs::File::open(path).unwrap().set_times(std::fs::FileTimes::new().set_accessed(then).set_modified(then)).unwrap();
 }
 
 #[test]
