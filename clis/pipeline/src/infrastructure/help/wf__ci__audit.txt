@@ -73,8 +73,8 @@ checks.
 Environment: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID and
 GITHUB_SHA (the audit's own run; the judged runs come from the listing);
 optional GITHUB_STEP_SUMMARY, GITHUB_API_URL, WF_CI_LEDGER_FILE,
-HEALTH_REPORTS_ORDS_BASE_URL and HEALTH_REPORTS_ORDS_PASSWORD (the environment,
-then the vault), WF_PNPM_SAVE_JOB and WF_NX_BIN.
+CI_DB_KEY (the environment, then the vault; it opens the sealed
+ledger on the state ref), WF_PNPM_SAVE_JOB and WF_NX_BIN.
 
 Output, one JSON line (schema 1):
   {schema, ok, since, runs: [{run, sha, cold, judged, reason, tasks, cpuSeconds,

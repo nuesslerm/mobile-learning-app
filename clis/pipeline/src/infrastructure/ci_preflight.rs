@@ -147,7 +147,7 @@ fn read_only_build_cache(why: &str) -> Check {
 fn ledger() -> Check {
     match crate::infrastructure::ci_ledger::open().and_then(|l| l.ensure()) {
         Ok(()) => pass("ledger", "the database answers and its tables exist"),
-        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "HEALTH_REPORTS_ORDS_* in the vault, or the autonomous database is down: budget checks of tasks are skipped meanwhile")),
+        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the sealed ledger key (`CI_DB_KEY`) is missing or the state ref cannot be read: budget checks of tasks are skipped meanwhile")),
     }
 }
 
