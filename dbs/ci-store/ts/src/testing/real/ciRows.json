@@ -68,7 +68,8 @@
    "write_mb": 7704.234375,
    "duration_s": 101.0,
    "idle_s": 70.0,
-   "saturated_s": 0.0
+   "saturated_s": 0.0,
+   "area": ""
   },
   {
    "run_id": "48231453776",
@@ -104,7 +105,8 @@
    "write_mb": 76.36328125,
    "duration_s": 10.0,
    "idle_s": 10.0,
-   "saturated_s": 0.0
+   "saturated_s": 0.0,
+   "area": ""
   }
  ],
  "CiStep": [
@@ -161,7 +163,8 @@
    "cores_used": 4.287690179806362,
    "concurrent": 1,
    "cpu_avg": 29.0,
-   "mem_peak_mb": 1275.0
+   "mem_peak_mb": 1275.0,
+   "area": ""
   },
   {
    "run_id": "48228204823",
@@ -188,7 +191,8 @@
    "cores_used": null,
    "concurrent": null,
    "cpu_avg": null,
-   "mem_peak_mb": null
+   "mem_peak_mb": null,
+   "area": ""
   }
  ],
  "CiCommand": [
@@ -425,7 +429,8 @@
    "write_mb": 7704.234375,
    "duration_s": 101.0,
    "idle_s": 70.0,
-   "saturated_s": 0.0
+   "saturated_s": 0.0,
+   "area": ""
   },
   {
    "run_id": "48231453776",
@@ -450,7 +455,8 @@
    "write_mb": 76.36328125,
    "duration_s": 10.0,
    "idle_s": 10.0,
-   "saturated_s": 0.0
+   "saturated_s": 0.0,
+   "area": ""
   }
  ],
  "CiStepResources": [

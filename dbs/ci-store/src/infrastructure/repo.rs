@@ -229,6 +229,7 @@ mod tests {
         CiReport {
             run: Some(CiRun { run_id: r(), workflow: some_str("ci"), wall_s: Some(10.0), runner_s: Some(20.0), peak_jobs: Some(3), avg_jobs: Some(1.5), queue_s_total: Some(2.0), queue_s_max: Some(1.0), jobs: Some(1), critical_path_job: some_str("build"), critical_path_s: Some(9.0), parallel_efficiency: Some(0.5), baseline_run_id: None, suggestion: None }),
             jobs: vec![CiJob {
+                area: String::new(),
                 run_id: r(), job: "build".into(), sha: "abc".into(), ts: 100, kind: "hosted".into(), secs: 9, queued: 1, conclusion: some_str("success"), started: Some(99), group_key: some_str("g"), step: some_str("s"), excerpt: None, queued_s: Some(1),
                 runner: some_str("gh"), workflow: some_str("ci"), cores: Some(4), samples: Some(5), cpu_avg: Some(0.5), cpu_p95: Some(0.9), cpu_max: Some(1.0), iowait_avg: Some(0.1), mem_avg_mb: Some(100.0), mem_peak_mb: Some(200.0), mem_total_mb: Some(1000.0),
                 swap_peak_mb: Some(0.0), load1_max: Some(2.0), psi_cpu_max: Some(0.0), psi_mem_max: Some(0.0), psi_io_max: Some(0.0), read_mb: Some(1.0), write_mb: Some(2.0), duration_s: Some(9.0), idle_s: Some(1.0), saturated_s: Some(0.0),
@@ -236,6 +237,7 @@ mod tests {
             steps: vec![CiStep { run_id: r(), job: "build".into(), step_no: 1, step: some_str("checkout"), started: Some(1), completed: Some(2), duration_s: Some(1.0), conclusion: some_str("success"), idle_s: Some(0.0), saturated_s: Some(0.0), iowait_avg: Some(0.0) }],
             commands: vec![CiCommand { run_id: r(), job: "build".into(), step_no: 1, seq: 1, parent_step: "checkout".into(), command: "git fetch".into(), category: "git".into(), subcategory: "fetch".into(), source: "trace".into(), started_ms: Some(1), ended_ms: Some(2), duration_ms: 1, outcome: some_str("ok") }],
             tasks: vec![CiTask {
+                area: String::new(),
                 run_id: r(), task: "lint".into(), hash: "h".into(), sha: "abc".into(), ts: 100, job: "build".into(), outcome: "hit".into(), ms: 5, passed: 1, started_ms: Some(1), ended_ms: Some(6), cpu_s: Some(0.1), workflow: some_str("ci"), gh_job: some_str("b"),
                 cache_stage: some_str("lint"), attempt: some_str("1"), restored_key: None, dir_has_hash: Some(1), db_has_hash: Some(1), miss_reason: None, miss_detail: None, cores_used: Some(1.0), concurrent: Some(2), cpu_avg: Some(0.4), mem_peak_mb: Some(50.0),
             }],
