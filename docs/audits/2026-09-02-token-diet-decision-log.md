@@ -5562,3 +5562,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Read both browser hierarchies in one CLI process
 
 - Launching the development `wf` binary took a median of 1.759 seconds across five help calls. Five paired browser measurements on the same Dashboards screen reduced median observation time from 2.471 to 1.536 seconds, a 38% reduction. Every pair returned identical DOM and accessibility payloads and the same replay fingerprint. The command uses the two existing harness reads through one CLI process. Bundle `run-17077bdbc7a680ef`.
+
+## 2026-12-13 · Mute browser playback during fuzzing
+
+- The mobile fixture opts into Chromium output muting when starting its browser. One phone-frame run launched in 2.080 seconds and finished in 13.616 seconds. The Chromium process received `--mute-audio` and the test clip still reached its playback-ended assertion at normal player volume. The option uses the existing launch, with no additional browser command per interaction. Bundle `run-642acf36bffd09ab`.

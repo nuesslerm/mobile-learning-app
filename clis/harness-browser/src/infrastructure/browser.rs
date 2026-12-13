@@ -454,6 +454,9 @@ fn start_device(p: &Args) -> Result<Value, Out> {
     if p.flag("headless") {
         m["headless"] = json!(true);
     }
+    if p.flag("mute-audio") {
+        m["launchArgs"] = json!(["--mute-audio"]);
+    }
     let Value::Object(m) = m else { return Err(failed("bad arguments", "")) };
     call_at(&url, "open", m).map_err(|e| failed(e, "wf browser list-devices"))
 }
@@ -544,7 +547,7 @@ fn tailnet_forward(p: &Args) -> Result<Value, Out> {
 
 fn spec(verb: &str) -> Spec {
     let (values, flags, positional): (&'static [&'static str], &'static [&'static str], Positional) = match verb {
-        "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless"], Positional::None),
+        "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless", "mute-audio"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
         "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),

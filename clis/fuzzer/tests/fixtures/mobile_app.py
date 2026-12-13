@@ -164,7 +164,7 @@ def run(args, base):
     start = int(time() * 1000)
     report = {}
     subprocess.run([args.wf, "browser", "start-device", "--device", device, "--screen-size", "iphone-15-pro",
-                    "--color-scheme", args.color_scheme], check=True)
+                    "--color-scheme", args.color_scheme, "--mute-audio"], check=True)
     try:
         driver._run("start-recording", str(store.directory / f"crawl-{start}.mp4"))
         try:
