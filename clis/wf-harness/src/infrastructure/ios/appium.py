@@ -62,8 +62,13 @@ class Appium:
     def driver(self, method, path, value=None, timeout=45):
         return self.request(method, f"/session/{self.session}{path}", value, timeout=timeout)
 
-    def mobile(self, method, **args):
-        return self.driver("POST", "/execute/sync", {"script": f"mobile: {method}", "args": [args]})
+    def mobile(self, method, *, timeout=45, **args):
+        return self.driver("POST", "/execute/sync", {"script": f"mobile: {method}", "args": [args]}, timeout=timeout)
+
+    def save_record(self, value):
+        pending = self.record.with_suffix(".tmp")
+        pending.write_text(json.dumps(value))
+        pending.replace(self.record)
 
     def connect(self, previous):
         if previous and previous.get("bundle") == self.bundle:
@@ -84,9 +89,7 @@ class Appium:
                 "appium:wdaLaunchTimeout": 150_000, "appium:wdaStartupRetries": 1}
         session = self.request("POST", "/session", {"capabilities": {"alwaysMatch": caps}}, timeout=180)
         self.session = session["sessionId"]
-        pending = self.record.with_suffix(".tmp")
-        pending.write_text(json.dumps({"bundle": self.bundle, "session": self.session}))
-        pending.replace(self.record)
+        self.save_record({"bundle": self.bundle, "session": self.session})
 
     def perform(self, command):
         with self.record.with_suffix(".lock").open("a") as lock:
@@ -101,17 +104,65 @@ class Appium:
                             raise
                     self.record.unlink(missing_ok=True)
                 return
-            self.connect(json.loads(self.record.read_text()) if self.record.exists() else None)
+            saved = json.loads(self.record.read_text()) if self.record.exists() else None
+            if command[0] == "stop-recording" and (not saved or saved.get("bundle") != self.bundle or not saved.get("recording")):
+                raise RuntimeError("no recording for this Appium device and app")
+            self.connect(saved)
             try:
                 return self.dispatch(command)
             except AppiumError as error:
                 # A simulator reboot kills WebDriverAgent while Appium keeps the session: its commands cannot be proxied.
                 gone = error.code == "invalid session id" or "Could not proxy command to the remote server" in str(error)
-                if not gone:
+                if not gone or command[0] == "stop-recording":
                     raise
                 self.record.unlink(missing_ok=True)
                 self.connect(None)
                 return self.dispatch(command)
+
+    def start_recording(self, path):
+        destination = Path(path).absolute()
+        if not destination.parent.is_dir():
+            raise ValueError(f"Recording directory does not exist: {destination.parent}")
+        if self.mobile("getXCTestScreenRecordingInfo") is not None:
+            raise RuntimeError("this Appium session is already recording")
+        recording = self.mobile("startXCTestScreenRecording")
+        if not isinstance(recording, dict) or not recording.get("uuid"):
+            raise RuntimeError("Appium did not return a screen recording identifier")
+        saved = json.loads(self.record.read_text())
+        saved["recording"] = {"uuid": recording["uuid"], "path": str(destination)}
+        try:
+            self.save_record(saved)
+        except OSError:
+            self.mobile("stopXCTestScreenRecording", timeout=120)
+            raise
+
+    def stop_recording(self):
+        saved = json.loads(self.record.read_text())
+        recording = saved["recording"]
+        active = self.mobile("getXCTestScreenRecordingInfo")
+        if not isinstance(active, dict) or active.get("uuid") != recording["uuid"]:
+            raise RuntimeError("the saved Appium recording is no longer active")
+        destination = Path(recording["path"])
+        pending = tempfile.NamedTemporaryFile(dir=destination.parent, delete=False)
+        temporary = Path(pending.name)
+        try:
+            with pending:
+                finished = self.mobile("stopXCTestScreenRecording", timeout=120)
+                if isinstance(finished, dict):
+                    if finished.get("uuid") != recording["uuid"]:
+                        raise RuntimeError("Appium returned a different screen recording")
+                    encoded = finished.get("payload")
+                else:
+                    encoded = finished
+                if not isinstance(encoded, str) or not encoded:
+                    raise RuntimeError("Appium returned an empty screen recording")
+                pending.write(base64.b64decode(encoded, validate=True))
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+        del saved["recording"]
+        self.save_record(saved)
+        return str(destination)
 
     def tree(self):
         # The first snapshot after the app relaunches waits for XCTest to attach to the new process: 24-60 s in Expo Go.
@@ -150,6 +201,10 @@ class Appium:
 
     def dispatch(self, command):
         op, *args = command
+        if op == "start-recording":
+            return self.start_recording(args[0])
+        if op == "stop-recording":
+            return self.stop_recording()
         if op == "tree":
             return self.tree()
         if op == "keyboard":

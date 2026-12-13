@@ -49,6 +49,7 @@ struct Simulator {
     driver: Driver,
     bridge: RefCell<Option<Bridge>>,
     recording: RefCell<Option<(Child, String)>>,
+    appium_cli_recording: bool,
 }
 
 fn unsupported<T>(what: &str) -> Result<T, String> {
@@ -62,6 +63,7 @@ impl Simulator {
             driver,
             bridge: RefCell::new(None),
             recording: RefCell::new(None),
+            appium_cli_recording: false,
         }
     }
 
@@ -257,6 +259,9 @@ impl Device for Simulator {
         harness_core::device::png_size(path)
     }
     fn start_recording(&self, path: &str) -> Result<(), String> {
+        if self.appium_cli_recording {
+            return self.call(json!(["start-recording", path])).map(drop);
+        }
         // The run's SIGTERM reaches the process group. simctl needs SIGINT to finalize the recording.
         let child = Command::new("/bin/sh")
             .args([
@@ -277,6 +282,10 @@ impl Device for Simulator {
         Ok(())
     }
     fn stop_recording(&self) -> Result<Vec<String>, String> {
+        if self.appium_cli_recording {
+            return self.call(json!(["stop-recording"]))?.as_str().map(|path| vec![path.into()])
+                .ok_or_else(|| "Appium did not return a recording path".into());
+        }
         let (mut child, path) = self
             .recording
             .borrow_mut()
@@ -421,7 +430,9 @@ impl Platform for Ios {
     fn before_script(&self, _: &dyn Device, _: &Parsed, _: &mut Facts) {}
     fn pick(&self, given: Option<&str>) -> Result<(Rc<dyn Device>, String), (i32, String)> {
         let id = device_id(given).map_err(|error| (2, error))?;
-        Ok((open_device(id, self.0), id.into()))
+        let mut device = Simulator::new(id.into(), self.0);
+        device.appium_cli_recording = matches!(self.0, Driver::Appium);
+        Ok((Rc::new(device), id.into()))
     }
 }
 

@@ -236,6 +236,58 @@ fn appium_sends_ios_shortcuts_as_keyboard_events() {
 }
 
 #[test]
+fn direct_appium_commands_finish_the_same_screen_recording() {
+    // Given a selected Appium device and a recorder that belongs to its session.
+    let sandbox = SlotSandbox::new("wf-ios-appium-recording-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    sandbox.stub("xcrun", "exit 0");
+    let temp = sandbox.file("runner-temp/.keep", "");
+    let temp = std::path::Path::new(&temp).parent().unwrap().display().to_string();
+    let video = sandbox.repo.join("clip.mp4");
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("RUNNER_TEMP", temp.as_str())];
+    service.queue(
+        vec![
+            MockReply::json(200, json!({"value":{"sessionId":"fixture"}})),
+            MockReply::json(200, json!({"value":null})),
+            MockReply::json(200, json!({"value":{"uuid":"clip"}})),
+            MockReply::json(200, json!({"value":{"uuid":"clip"}})),
+            MockReply::json(200, json!({"value":{"uuid":"another-clip"}})),
+            MockReply::json(200, json!({"value":{"uuid":"clip"}})),
+            MockReply::json(200, json!({"value":{"uuid":"clip","payload":"dmlkZW8="}})),
+        ],
+        false,
+    );
+    let options = ["--device", "fixture-sim", "--driver", "appium"];
+
+    // When separate CLI invocations start and stop the clip.
+    let start_args = [["ios", "start-recording", video.to_str().unwrap()].as_slice(), &options].concat();
+    let stop_args = [["ios", "stop-recording"].as_slice(), &options].concat();
+    let start = sandbox.run(&start_args, &env);
+    assert_eq!(start.exit_code, 0, "{}{}", start.stdout, start.stderr);
+    let duplicate = sandbox.run(&start_args, &env);
+    assert_eq!(duplicate.exit_code, 1, "{}{}", duplicate.stdout, duplicate.stderr);
+    assert!(duplicate.stdout.contains("already recording"));
+    let wrong = sandbox.run(&stop_args, &env);
+    assert_eq!(wrong.exit_code, 1, "{}{}", wrong.stdout, wrong.stderr);
+    assert!(wrong.stdout.contains("no longer active"));
+    let stop = sandbox.run(&stop_args, &env);
+
+    // Then the second command finishes the first command's media in the same Appium session.
+    assert_eq!(stop.exit_code, 0, "{}{}", stop.stdout, stop.stderr);
+    assert_eq!(std::fs::read(video).unwrap(), b"video");
+    let requests = service.requests();
+    assert_eq!(requests.iter().filter(|request| request.url == "/session").count(), 1);
+    let methods: Vec<_> = requests[1..].iter().map(|request| {
+        serde_json::from_str::<Value>(&request.body).unwrap()["script"].as_str().unwrap().to_owned()
+    }).collect();
+    assert_eq!(methods, ["mobile: getXCTestScreenRecordingInfo", "mobile: startXCTestScreenRecording",
+                         "mobile: getXCTestScreenRecordingInfo", "mobile: getXCTestScreenRecordingInfo",
+                         "mobile: getXCTestScreenRecordingInfo", "mobile: stopXCTestScreenRecording"]);
+}
+
+#[test]
 fn a_timed_out_ios_run_finalizes_its_recording() {
     // Given an iOS recorder that finalizes its file when it receives SIGINT.
     let sandbox = SlotSandbox::new("wf-ios-stop-recording-");

@@ -5616,3 +5616,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Keep paired browser fixtures connected during replay
 
 - One idle loopback WebSocket was measured against each server. The previous fixture disconnected after 30.002 seconds. The changed fixture was still connected at 35.003 seconds, when the client ended the check. The change adds no requests or harness commands. All 77 fuzzer unit tests passed, including the loopback idle-connection regression.
+
+## 2026-12-13 · Preserve direct Appium recordings across commands
+
+- The native QR preflight recovered a 169-second clip by shutting down the disposable simulator after the separate stop command lost its recorder handle. A focused regression reproduced that failure and now saves the clip through one Appium session across separate CLI invocations. It verifies duplicate starts and mismatched recordings are refused. All 14 iOS flow tests passed. One disposable iPhone 17 simulator run recorded the Library drawer opening and saved an 11.12-second, 162-frame H.264 clip. Start took 2.413 seconds and stop took 2.158 seconds. Bundle `run-52cd1c94cb6a39a1`.
