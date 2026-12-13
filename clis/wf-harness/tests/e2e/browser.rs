@@ -844,6 +844,18 @@ fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it()
     assert_eq!(result(&["clear-logs"])["cleared"].as_u64().map(|n| n >= 2), Some(true));
     assert_eq!(result(&["get-logs", "--level", "debug"]), json!([]));
 
+    // Given a cleared console, when two identical messages arrive after a read, then both are returned once.
+    let baseline = result(&["get-logs-since", "0"]);
+    let cursor = baseline["cursor"].as_u64().unwrap().to_string();
+    app("JSON.stringify((console.info('repeated'), console.info('repeated'), true))");
+    let page = result(&["get-logs-since", &cursor]);
+    let lines = page["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 2, "{page}");
+    assert!(lines.iter().all(|line| line.as_str().unwrap().starts_with("info: repeated")), "{page}");
+    assert_eq!(page["dropped"], 0);
+    assert_eq!(result(&["get-logs-since", &page["cursor"].as_u64().unwrap().to_string()])["lines"], json!([]));
+    assert_eq!(result(&["get-logs", "--level", "info"]), page["lines"]);
+
     // When the end of a row that scrolls sideways, 400 px down the screen, is scrolled into view by touch
     let (scrolled, end) = verb(&["scroll-until-visible", "--element-id", "End", "--from-id", "Row", "--direction", "RIGHT", "--device", "t"]);
     // Then the drag moved the row: the window covers the emulated screen (a headless one is 500x180, and a drag below it moved

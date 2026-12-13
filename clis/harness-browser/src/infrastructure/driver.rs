@@ -555,6 +555,13 @@ impl Device for BrowserDevice {
         Ok(r["lines"].as_array().into_iter().flatten().filter_map(|l| l.as_str().map(str::to_string)).collect())
     }
 
+    fn get_logs_since(&self, cursor: u64) -> Result<Value, String> {
+        if !self.opened.get() {
+            return Ok(json!({ "lines": [], "cursor": cursor, "dropped": 0 }));
+        }
+        self.client.call("consoleLogs", json!({ "cursor": cursor }))
+    }
+
     fn clear_logs(&self) -> Result<usize, String> {
         if !self.opened.get() {
             return Ok(0);

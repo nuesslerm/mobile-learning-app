@@ -61,6 +61,7 @@ pub struct Attached {
     marked: Option<std::time::Instant>,
     /// Console lines and uncaught errors of every frame since the page was attached, oldest first (bounded).
     console: Vec<ConsoleLine>,
+    console_position: u64,
 }
 
 /// One `Runtime.consoleAPICalled` or `Runtime.exceptionThrown` of the page: `debug`, `info`, `warn` or `error`, the text as
@@ -306,7 +307,7 @@ impl Attached {
             None => cdp.call("Target.createTarget", json!({ "url": "about:blank" }))?["targetId"].as_str().ok_or("Target.createTarget returned no targetId")?.to_string(),
         };
         let session = cdp.call("Target.attachToTarget", json!({ "targetId": target_id, "flatten": true }))?["sessionId"].as_str().ok_or("Target.attachToTarget returned no sessionId")?.to_string();
-        let mut attached = Attached { cdp, target_id, session, contexts: Default::default(), bindings: Vec::new(), target: None, parsed: None, heap_out: None, armed_files: None, open_chooser: None, delivered: Vec::new(), proxied: Default::default(), credentials: Default::default(), stubs: Default::default(), stub_hits: Default::default(), indicator_color: None, indicators_off: false, step: 0, marked: None, console: Vec::new() };
+        let mut attached = Attached { cdp, target_id, session, contexts: Default::default(), bindings: Vec::new(), target: None, parsed: None, heap_out: None, armed_files: None, open_chooser: None, delivered: Vec::new(), proxied: Default::default(), credentials: Default::default(), stubs: Default::default(), stub_hits: Default::default(), indicator_color: None, indicators_off: false, step: 0, marked: None, console: Vec::new(), console_position: 0 };
         for domain in ["Page", "Runtime", "Network"] {
             attached.page_call(&format!("{domain}.enable"), json!({}))?;
         }
@@ -582,6 +583,16 @@ impl Attached {
         }
     }
 
+    pub fn console_logs_since(&mut self, cursor: u64) -> Result<(Vec<ConsoleLine>, u64, u64), String> {
+        self.track_contexts();
+        if cursor > self.console_position {
+            return Err("Console cursor is ahead of this browser session".into());
+        }
+        let first = self.console_position - self.console.len() as u64;
+        let offset = cursor.saturating_sub(first) as usize;
+        Ok((self.console[offset..].to_vec(), self.console_position, first.saturating_sub(cursor)))
+    }
+
     pub fn start_activity(&self) {
         self.cdp.start_activity(self.session.clone());
     }
@@ -637,6 +648,7 @@ impl Attached {
                         self.console.remove(0);
                     }
                     self.console.push(ConsoleLine { level, text, frame });
+                    self.console_position += 1;
                 }
                 Some("Debugger.scriptParsed") => {
                     if let Some(parsed) = self.parsed.as_mut() {

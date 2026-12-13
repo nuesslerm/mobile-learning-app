@@ -85,8 +85,8 @@ class HarnessDriver:
     def observe(self):
         return self._run("hierarchy")
 
-    def console_logs(self):
-        return self._run("get-logs", "--level", "debug", timeout=5)
+    def console_logs_since(self, cursor):
+        return self._run("get-logs-since", str(cursor), timeout=5)
 
     def observe_for_path(self):
         if self.platform != "browser":

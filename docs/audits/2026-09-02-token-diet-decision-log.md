@@ -5632,3 +5632,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Suppress detached command-usage reports in DFS fixtures
 
 - Interleaved eight ordinary paired Chromium hierarchy reads and eight using the repository fixture setting `WF_USAGE=off`. All 16 returned one identical DOM and accessibility fingerprint. Median command time in this sample was 253 ms with the usage reporter enabled and 187 ms with it off. Eight active supervisors still used the detached reporter. Roll the fixture setting forward at saved checkpoints, keeping each supervisor's browser registry, worker count and Better Stack exporter. The pre-rollout hour measured 65 completed batches and 1,279 net verified actions across 42 fixtures.
+
+## 2026-12-13 · Cursor-based browser console collection
+
+A local Chromium fixture filled the 5,000-entry console buffer and then emitted two more identical events. A saved cursor returned both new events. An older cursor reported both evicted entries. Eight interleaved empty-delta reads and eight complete-buffer reads on the same device returned median response sizes of 152 and 180,109 bytes, respectively. Their median wall times were 435 ms and 293 ms during the concurrent crawl. Adopt the cursor for event fidelity and bounded transfer size. This sample provides no latency improvement.

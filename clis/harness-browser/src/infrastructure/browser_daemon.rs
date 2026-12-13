@@ -942,14 +942,23 @@ impl Daemon {
                 let framed = b.session.as_ref().is_some_and(|s| s.framed());
                 let page = b.page();
                 let main = page.main_frame().to_string();
-                let lines: Vec<String> = page
-                    .console_logs(clear)
-                    .into_iter()
+                let cursor = args.get("cursor").and_then(Value::as_u64);
+                let (buffered, next_cursor, dropped) = match cursor {
+                    Some(cursor) => {
+                        let (lines, next, dropped) = page.console_logs_since(cursor)?;
+                        (lines, Some(next), dropped)
+                    }
+                    None => (page.console_logs(clear), None, 0),
+                };
+                let lines: Vec<String> = buffered.into_iter()
                     .filter(|l| !(framed && l.frame.as_deref() == Some(main.as_str())))
                     .filter(|l| LEVELS.iter().position(|x| *x == l.level).unwrap_or(0) >= floor)
                     .map(|l| l.text)
                     .collect();
-                Ok(json!({ "count": lines.len(), "lines": lines, "cleared": clear }))
+                match next_cursor {
+                    Some(cursor) => Ok(json!({ "lines": lines, "cursor": cursor, "dropped": dropped })),
+                    None => Ok(json!({ "count": lines.len(), "lines": lines, "cleared": clear })),
+                }
             }
             "recordStart" => {
                 let path = PathBuf::from(text(args, "path").ok_or("path is required")?);

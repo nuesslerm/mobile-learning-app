@@ -9,8 +9,8 @@ class FakeBrowser:
     platform = "browser"
     lines = []
 
-    def console_logs(self):
-        return self.lines
+    def console_logs_since(self, cursor):
+        return {"lines": self.lines[cursor:], "cursor": len(self.lines), "dropped": 0}
 
 
 class AppConsoleTest(unittest.TestCase):
@@ -34,6 +34,27 @@ class AppConsoleTest(unittest.TestCase):
         self.assertTrue(all(row["runId"] == "fuzz-run" and row["fixture"] == "library" for row in batch))
         self.assertNotIn("do-not-forward", json.dumps(batch))
         self.assertNotIn("earlier-run", json.dumps(batch))
+
+    def test_given_a_full_browser_console_when_identical_events_arrive_then_later_events_are_sent(self):
+        class BoundedBrowser:
+            lines = ["info: app.boot {}"] * 5000
+            next_position = 5000
+
+            def console_logs_since(self, cursor):
+                start = self.next_position - len(self.lines)
+                return {
+                    "lines": self.lines[max(0, cursor - start):],
+                    "cursor": self.next_position,
+                    "dropped": max(0, start - cursor),
+                }
+
+        browser = BoundedBrowser()
+        console = FixtureConsole(browser, "library", "fuzz-run",
+                                 "https://fixture.betterstackdata.com", "fixture-token", {"app.boot"})
+        browser.next_position += 2
+        with patch("fuzzer.app_console._post", return_value=True) as post:
+            self.assertEqual(console.close()["appLogsSent"], 2)
+        self.assertEqual([row["message"] for row in post.call_args.args[1]], ["app.boot", "app.boot"])
 
     def test_given_a_non_fixture_url_when_opening_then_browser_console_export_stays_off(self):
         self.assertIsNone(FixtureConsole.open(

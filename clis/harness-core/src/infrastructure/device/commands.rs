@@ -311,6 +311,10 @@ impl Run<'_> {
                 let level = Level::parse(self.str("level").unwrap_or("warn")).unwrap_or(Level::Warn);
                 Ok(json!(dev.get_logs(level)?))
             }
+            "get_logs_since" => {
+                let cursor = self.args.get("cursor").and_then(Value::as_u64).ok_or_else(|| Failure::usage("get_logs_since: cursor is required"))?;
+                Ok(dev.get_logs_since(cursor)?)
+            }
             "clear_logs" => Ok(json!({ "cleared": dev.clear_logs()? })),
             "set_microphone_input" => Ok(dev.set_microphone_input(self.str("path").unwrap_or_default())?),
             "draw_strokes_on" => {

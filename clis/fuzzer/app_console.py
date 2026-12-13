@@ -1,6 +1,5 @@
 """Forward static app events from pinned, loopback browser fixtures."""
 
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -79,16 +78,22 @@ class FixtureConsole:
         self.origin = origin
         self.token = token
         self.allowed = allowed
-        self.seen = Counter(self._read() or [])
+        baseline = self._read(0)
+        self.cursor = baseline["cursor"] if baseline is not None else None
+        self.dropped = 0
         self.pending = []
         self.last_capture = monotonic()
         self.sent = 0
         self.sender = ThreadPoolExecutor(max_workers=1)
         self.job = None
 
-    def _read(self):
+    def _read(self, cursor):
         try:
-            return _events(self.driver.console_logs() or [], self.allowed)
+            page = self.driver.console_logs_since(cursor)
+            if (not isinstance(page, dict) or not isinstance(page.get("lines"), list)
+                    or not isinstance(page.get("cursor"), int) or not isinstance(page.get("dropped"), int)):
+                raise DriverError("get-logs-since", "invalid console page")
+            return page
         except DriverError:
             _LOG.warning("Could not read the browser fixture console")
             return None
@@ -98,20 +103,21 @@ class FixtureConsole:
         if not final and now - self.last_capture < _CAPTURE_INTERVAL:
             return
         self.last_capture = now
-        rows = self._read()
-        if rows is not None:
-            current = Counter()
+        page = self._read(self.cursor or 0)
+        if page is not None and self.cursor is None:
+            self.cursor = page["cursor"]
+        elif page is not None:
+            self.cursor = page["cursor"]
+            self.dropped += page["dropped"]
+            if page["dropped"]:
+                _LOG.warning("Browser console entries expired before capture (%d)", page["dropped"])
             timestamp = datetime.now(timezone.utc).isoformat()
-            for level, event in rows:
-                current[level, event] += 1
-                if current[level, event] <= self.seen[level, event]:
-                    continue
+            for level, event in _events(page["lines"], self.allowed):
                 self.pending.append({
                     "dt": timestamp, "level": level, "message": event,
                     "source": "fuzzer-browser-console", "runId": self.run_id,
                     "fixture": self.fixture, "app": "mla-tamagui", "platform": "browser",
                 })
-            self.seen = current
         if self.job is not None and (final or self.job.done()):
             self._receive()
         if self.pending and self.job is None:
@@ -130,4 +136,7 @@ class FixtureConsole:
                 self._receive()
         finally:
             self.sender.shutdown()
-        return {"appLogsSent": self.sent, "appLogsPending": len(self.pending)}
+        result = {"appLogsSent": self.sent, "appLogsPending": len(self.pending)}
+        if self.dropped:
+            result["appConsoleEntriesDropped"] = self.dropped
+        return result
