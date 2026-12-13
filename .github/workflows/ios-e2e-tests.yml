@@ -2,6 +2,10 @@ name: iOS simulator learner suites
 on:
   workflow_call:
     inputs:
+      artifact_suffix:
+        description: Appended to the name of every run artifact, so two callers in one run do not upload the same name
+        type: string
+        default: ''
       cache_drivers:
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
@@ -122,7 +126,7 @@ jobs:
           stage: ios-e2e-tests
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: ios-pointer
+          name: ios-pointer${{ inputs.artifact_suffix }}
           path: ${{ runner.temp }}/ios-pointer
       - name: Read the platform plan and update
         env:
@@ -255,7 +259,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: test-runs-ios-e2e-sample-${{ inputs.sample }}
+          name: test-runs-ios-e2e-sample-${{ inputs.sample }}${{ inputs.artifact_suffix }}
           path: |
             ${{ runner.temp }}/wf-xcui-*.log
             ${{ runner.temp }}/core-simulator.log
@@ -272,7 +276,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ci-db-ios-e2e-tests-sample-${{ inputs.sample }}
+          name: ci-db-ios-e2e-tests-sample-${{ inputs.sample }}${{ inputs.artifact_suffix }}
           path: ${{ runner.temp }}/wf-ci-db/rows.sqlite
           retention-days: 1
           if-no-files-found: ignore

@@ -339,11 +339,17 @@ fn rename_in(v: &mut Value, rename: &BTreeMap<String, String>, area: &str) {
                 if let Some(with) = m.get_mut("with").and_then(Value::as_object_mut) {
                     for key in ["name", "pattern"] {
                         if let Some(Value::String(n)) = with.get_mut(key) {
-                            if !SHARED_ARTIFACTS.contains(&n.as_str()) {
+                            if !SHARED_ARTIFACTS.iter().any(|shared| n.starts_with(shared)) {
                                 n.push_str(&format!("-{area}"));
                             }
                         }
                     }
+                }
+            }
+            if m.get("uses").and_then(Value::as_str).is_some_and(|u| u.starts_with("./.github/workflows/")) {
+                let with = m.entry("with").or_insert_with(|| json!({}));
+                if let Some(with) = with.as_object_mut() {
+                    with.insert("artifact_suffix".into(), json!(format!("-{area}")));
                 }
             }
             m.values_mut().for_each(|x| rename_in(x, rename, area));

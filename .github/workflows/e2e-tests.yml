@@ -16,6 +16,10 @@ on:
   # pipeline.yml calls this as its last jobs, so a push to dev runs dev's own copy (a workflow_run trigger would run main's).
   workflow_call:
     inputs:
+      artifact_suffix:
+        description: Appended to the name of every run artifact, so two callers in one run do not upload the same name
+        type: string
+        default: ''
       cache_drivers:
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
@@ -167,7 +171,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: eas-pointer
+          name: eas-pointer${{ inputs.artifact_suffix }}
           path: ${{ runner.temp }}/eas-pointer
       - name: Point the tests at the downloaded EAS pointers
         if: ${{ steps.eas_pointer.outcome == 'success' }}
@@ -382,7 +386,7 @@ jobs:
         if: ${{ !cancelled() && (steps.pick.outputs.any == 'true' || steps.pick.outputs.replay > 0) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: test-runs-${{ inputs.platform }}-e2e-${{ inputs.shard }}-sample-${{ inputs.sample }}
+          name: test-runs-${{ inputs.platform }}-e2e-${{ inputs.shard }}-sample-${{ inputs.sample }}${{ inputs.artifact_suffix }}
           path: |
             ${{ runner.temp }}/test-runs
             ${{ runner.temp }}/harness-spans.sqlite
