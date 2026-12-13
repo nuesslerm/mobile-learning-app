@@ -199,6 +199,8 @@ def visible_rows(observation, *, selectors=False):
 
 
 def matching(rows, action):
+    if action["strategy"] == "normalized-id":
+        return [row for row in rows if identity.normalized_selector(row.get("id")) == action["selector"]]
     keys = ("AXUniqueId", "id") if action["strategy"] == "id" else ("AXLabel", "label", "text", "name")
     found = [row for row in rows if any(row.get(key) == action["selector"] for key in keys)]
     if "within" in action:
@@ -226,10 +228,13 @@ def is_control(row):
     )
 
 
-def browser_actions(observation, selectable, excluded):
+def browser_actions(observation, selectable, excluded, registered):
     for row in observation.get("accessibility", []):
         label = row.get("name")
         if row.get("role") not in BROWSER_TAP_ROLES or label in excluded:
+            continue
+        if row.get("id") in registered:
+            yield registered[row["id"]]
             continue
         for strategy, selector in (("id", row.get("id")), ("text", label)):
             if not identity.stable_selector(selector):
@@ -244,6 +249,18 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
     visible = visible_rows(observation)
     selectable = visible_rows(observation, selectors=True)
     browser_id_counts = Counter(row.get("id") for row in selectable) if platform == "browser" and prefixes else {}
+    registered = {}
+    if platform == "browser" and browser_ids:
+        for row in selectable:
+            selector = row.get("id")
+            if not isinstance(selector, str) or not any(pattern.fullmatch(selector) for pattern in browser_ids):
+                continue
+            alias = identity.normalized_selector(selector)
+            if not alias and not identity.stable_selector(selector):
+                continue
+            action = {"verb": "tap-on", "strategy": "normalized-id" if alias else "id", "selector": alias or selector}
+            if len(matching(selectable, action)) == 1:
+                registered[selector] = action
     found = {}
     for action in actions:
         verb = action["verb"]
@@ -270,7 +287,9 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
         selector = row.get("AXUniqueId") or row.get("id")
         if not (is_control(row) and isinstance(selector, str) and selector.startswith(prefixes)):
             continue
-        if identity.stable_selector(selector) and browser_id_counts.get(selector, 0) <= 1:
+        if selector in registered:
+            action = registered[selector]
+        elif identity.stable_selector(selector) and browser_id_counts.get(selector, 0) <= 1:
             action = {"verb": "tap-on", "strategy": "id", "selector": selector}
         else:
             label = row.get("AXLabel") or row.get("name") or row.get("label") or row.get("text")
@@ -281,15 +300,10 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
                 continue
         found.setdefault(action_key(action), action)
     if discover_visible:
-        for action in browser_actions(observation, selectable, exclude_labels):
+        for action in browser_actions(observation, selectable, exclude_labels, registered):
             found.setdefault(action_key(action), action)
-    if platform == "browser" and browser_ids:
-        for row in selectable:
-            selector = row.get("id")
-            if identity.stable_selector(selector) and any(pattern.fullmatch(selector) for pattern in browser_ids):
-                action = {"verb": "tap-on", "strategy": "id", "selector": selector}
-                if len(matching(selectable, action)) == 1:
-                    found.setdefault(action_key(action), action)
+    for action in registered.values():
+        found.setdefault(action_key(action), action)
     return dict(sorted(found.items()))
 
 
@@ -310,12 +324,16 @@ def perform(driver, action, observation):
     verb = action["verb"]
     if verb in ("tap-on", "input-text"):
         name = action["selector"]
-        if len(matching(visible_rows(observation, selectors=True), action)) != 1:
+        targets = matching(visible_rows(observation, selectors=True), action)
+        if len(targets) != 1:
             raise DriverError("crawl", f"Selector {name!r} is missing or ambiguous")
+        strategy = action["strategy"]
+        if strategy == "normalized-id":
+            strategy, name = "id", targets[0]["id"]
         if "within" in action:
-            driver.tap(action["strategy"], literal_selector(name), within=action["within"])
+            driver.tap(strategy, literal_selector(name), within=action["within"])
         else:
-            driver.tap(action["strategy"], literal_selector(name))
+            driver.tap(strategy, literal_selector(name))
         if verb == "input-text":
             driver.enter_text(action["text"])
             if "submit" in action:

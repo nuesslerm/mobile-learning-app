@@ -46,6 +46,56 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_duplicate_list_labels_when_replayed_then_each_row_uses_its_current_id(self):
+        class SavedLists(Fixture):
+            def open(self, url):
+                self.epoch = getattr(self, "epoch", 1797186783400) + 1
+                self.current = "lists"
+
+            def observe_for_path(self):
+                if self.current != "lists":
+                    return {"route": "/" + self.current, "accessibility": [], "dom": []}
+                rows = [{"id": f"AlgorithmsSavedList-list-{self.epoch}-{index}",
+                         "name": "DFS fixture list", "role": "button"} for index in (1, 2)]
+                if getattr(self, "collision", False):
+                    rows.append({**rows[0], "id": f"AlgorithmsSavedList-list-{self.epoch + 1}-1"})
+                return {"route": "/lists", "accessibility": rows, "dom": rows}
+
+            def tap(self, strategy, selector):
+                assert strategy == "id"
+                target, = [row["id"] for row in self.observe_for_path()["dom"] if re.fullmatch(selector, row["id"])]
+                self.actions.append(target)
+                self.current = "selected-" + target.rsplit("-", 1)[1]
+
+        fixture = {"id": "duplicate-lists", "reset": "http://localhost/", "discoverVisible": True,
+                   "discoverBrowserIds": [r"AlgorithmsSavedList-list-\d{13}-\d+"]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = SavedLists()
+            result = crawl.run(driver, store, fixture, platform="browser", build="original",
+                               budget=2, traversal="dfs")
+            path = Path(result["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            destinations = [target for outcomes in graph["screens"][start].values() for target in outcomes]
+            self.assertEqual({graph["identities"][target]["route"] for target in destinations},
+                             {"/selected-1", "/selected-2"})
+            session = crawl.Crawl(driver, store, fixture, "browser", "original", path, None, None, None)
+            for outcomes in graph["screens"][start].values():
+                target, = outcomes
+                session.reset()
+                self.assertEqual(session.restore(outcomes[target]["route"], exact=True), target)
+            self.assertEqual(len(set(driver.actions)), 4)
+
+            driver.collision = True
+            session.reset()
+            _, available = session.read()
+            row_one, = [key for key, action in graph["actions"].items() if action["selector"].endswith("-1")]
+            self.assertNotIn(row_one, available)
+            with self.assertRaisesRegex(DriverError, "missing or ambiguous"):
+                session.apply(row_one)
+            self.assertEqual(len(driver.actions), 4)
+
     def test_given_a_saved_symbol_bar_when_adding_a_shorter_swipe_then_only_that_checkpoint_offers_it(self):
         class SymbolBar(Fixture):
             def observe_for_path(self):

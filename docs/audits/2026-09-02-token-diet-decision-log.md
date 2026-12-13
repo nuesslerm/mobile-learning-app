@@ -5712,3 +5712,7 @@ A controlled crawl requested a stop after the first restored input on a two-step
 ## 2026-12-13 · Calibrate a swipe at one saved browser checkpoint
 
 The dark Symbol Bar fixture moved group three to the first slot in both clean Chromium replays of the original swipe (0/2 exact archived destinations, 101.5 seconds combined). Ending the scoped swipe lower moved the same row to the second slot and matched the archived checkpoint twice (2/2 exact destinations, 108.8 seconds combined). Keep the calibrated swipe scoped to the saved screen so the original drag outcome and other fingerprints are preserved.
+
+## 2026-12-13 · Resolve generated browser IDs at replay time
+
+The dark Library proof selected each of two identically named saved rows by its live ID. Only the selected row showed the problem as already added. Discovery offered zero actions for the pair before the change. The focused regression with fresh timestamps exposes both actions with an explicit browser-ID pattern, replays both against their current raw IDs, and refuses a target when two live IDs normalize to the same value.

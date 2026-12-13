@@ -37,6 +37,12 @@ def stable_selector(value):
     return isinstance(value, str) and bool(value.strip()) and not _VOLATILE.search(value)
 
 
+def normalized_selector(value):
+    if isinstance(value, str) and _VOLATILE.search(value):
+        return _text(value)
+    return None
+
+
 def element(row):
     secure = row.get("type") == "XCUIElementTypeSecureTextField" or row.get("secure") is True
     return {

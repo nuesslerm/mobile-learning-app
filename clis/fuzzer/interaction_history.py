@@ -6,7 +6,8 @@ from .checkpoints import stable_key
 
 def control_identity(action, row):
     verb = action["verb"]
-    element = row.get("id") or row.get("AXUniqueId") or action.get("selector", verb)
+    element = (action["selector"] if action.get("strategy") == "normalized-id"
+               else row.get("id") or row.get("AXUniqueId") or action.get("selector", verb))
     return stable_key([element, verb, {key: value for key, value in action.items()
                                       if key not in ("selector", "strategy", "verb")}])
 
