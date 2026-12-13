@@ -5,7 +5,7 @@ use sea_orm::entity::prelude::{ActiveModelBehavior, DeriveEntityModel, DerivePri
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub run_id: String,
-    #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(primary_key, auto_increment = false, default_value = "")]
     pub area: String,
     #[sea_orm(primary_key, auto_increment = false)]
     pub task: String,

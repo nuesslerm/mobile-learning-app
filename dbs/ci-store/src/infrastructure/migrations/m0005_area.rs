@@ -56,7 +56,7 @@ mod tests {
     async fn old_job_table(db: &sea_orm::DatabaseConnection) {
         let create = Schema::new(DatabaseBackend::Sqlite).create_table_from_entity(e::ci_job::Entity);
         let sql = DatabaseBackend::Sqlite.build(&create).to_string();
-        let old = sql.replace("\"area\" varchar NOT NULL,", "").replace("\"run_id\", \"area\", \"job\"", "\"run_id\", \"job\"");
+        let old = sql.replace("\"area\" varchar NOT NULL DEFAULT '',", "").replace("\"run_id\", \"area\", \"job\"", "\"run_id\", \"job\"");
         assert!(!old.contains("area"), "{old}");
         db.execute_unprepared(&old).await.unwrap();
     }
@@ -69,7 +69,7 @@ mod tests {
         old_job_table(&db).await;
         db.execute_unprepared("INSERT INTO CI_JOB (run_id, job, sha, ts, kind, secs, queued) VALUES ('7', 'core-tests (1/6)', 'abc', 1, 'core-tests', 2, 0)").await.unwrap();
         let task = Schema::new(DatabaseBackend::Sqlite).create_table_from_entity(e::ci_task::Entity);
-        let old_task = DatabaseBackend::Sqlite.build(&task).to_string().replace("\"area\" varchar NOT NULL,", "").replace(", \"area\"", "");
+        let old_task = DatabaseBackend::Sqlite.build(&task).to_string().replace("\"area\" varchar NOT NULL DEFAULT '',", "").replace(", \"area\"", "");
         db.execute_unprepared(&old_task).await.unwrap();
 
         M0005Area.up(&SchemaManager::new(&db)).await.unwrap();
