@@ -2,6 +2,42 @@ import { describe, expect, it, vi } from 'vitest';
 import { openConversation } from '../session';
 
 describe('T3 subscription and image requests', () => {
+  it('Given a mobile conversation, when a message is sent, then T3 can queue it behind an active turn', async () => {
+    const outgoing = vi.fn();
+    const ws = { send: (raw: string) => outgoing(JSON.parse(raw)), close: vi.fn() } as unknown as WebSocket;
+    const chat = openConversation(ws, 'https://fixture.test', 'thread', vi.fn(), vi.fn());
+    ws.onmessage?.call(ws, {
+      data: JSON.stringify({
+        _tag: 'Chunk', requestId: '1', values: [{
+          kind: 'snapshot', snapshotSequence: 1, projection: {
+            thread: { id: 'thread', projectId: 'repo', title: 'Review' },
+            messages: [],
+          },
+        }],
+      }),
+    } as MessageEvent);
+
+    const sent = chat.send('follow-up', 'Continue with the tests');
+    const request = outgoing.mock.lastCall?.[0];
+    expect(request).toMatchObject({
+      tag: 'orchestration.dispatchCommand',
+      payload: {
+        type: 'message.dispatch',
+        threadId: 'thread',
+        commandId: 'follow-up',
+        messageId: 'follow-up',
+        text: 'Continue with the tests',
+        creationSource: 'mobile',
+        dispatchMode: { type: 'queue_after_active' },
+      },
+    });
+    ws.onmessage?.call(ws, {
+      data: JSON.stringify({ _tag: 'Exit', requestId: request.id, exit: { _tag: 'Success', value: {} } }),
+    } as MessageEvent);
+    await sent;
+    chat.close();
+  });
+
   it.each([
     [[{id: 'other', value: true}, {id: 'depth', value: 'low'}], [{id: 'other', value: true}, {id: 'depth', value: 'high'}]],
     [{other: true, depth: 'low'}, {other: true, depth: 'high'}],

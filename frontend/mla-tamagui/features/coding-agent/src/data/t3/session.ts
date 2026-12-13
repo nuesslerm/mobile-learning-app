@@ -324,6 +324,7 @@ export function openConversation(
         text,
         createdBy: 'user',
         creationSource: 'mobile',
+        dispatchMode: { type: 'queue_after_active' },
       });
     },
     async resolveImage(attachment) {
