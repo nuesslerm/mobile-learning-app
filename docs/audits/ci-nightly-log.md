@@ -234,3 +234,13 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48846026964 (2026-12-11 18:19 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings; the `waits` registry break of the audit run (second night).
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-13
+
+- No new verdict for the third night: the scheduled audit run 49001423666 (2026-12-12 17:04 UTC) failed after 1 min 20 s with `error: no matching package named 'fuzzer-store' found` (earlier nights: `waits`). The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 110 hard), now 4 days old.
+- Cause confirmed: each night a different crate that `dev` added to the `mla` registry index (`registry/index/...`) is missing where the scheduled run builds, because schedules build from `main`, and `main` (head 25c896ec, 2026-12-12 02:34 +0100) is 51 commits behind `dev`. The standing `dev → main` PR is #132 (open, not draft, updated 2026-12-13 04:43 UTC): merging it is the fix for the audit and for `track-contracts`. Owner item: merge #132.
+- Fixes landed: none (merging `dev` into `main` is the owner's decision).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.16; the newest run 49000817265 (2026-12-12 16:58 UTC) again refused the default marker (`11 sets named: at most 8 per commit`; this check runs on `main`, so it also lags).
+- Owner items (still open): merge #132 `dev → main`; the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
