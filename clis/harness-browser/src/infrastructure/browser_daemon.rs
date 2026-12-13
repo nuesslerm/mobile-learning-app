@@ -1033,7 +1033,7 @@ impl Daemon {
                     let still = waits::wait_until("the trace pad holds still", Duration::from_secs(3), || {
                         let mut capture = || -> Res<Option<_>> {
                             let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
-                            let (png, vw) = page.viewport_png()?;
+                            let (png, vw) = page.template_viewport_png()?;
                             let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
                             if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
                                 return harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h]).map(Some);

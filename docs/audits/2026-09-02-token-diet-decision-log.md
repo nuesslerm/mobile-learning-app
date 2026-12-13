@@ -5644,3 +5644,7 @@ A pinned Tamil writing fixture replayed the same six saved checkpoints and drew 
 ## 2026-12-13 · Restore DFS collection checkpoints exactly
 
 A snapshot of the two LeetCode account fixtures held 182 collection-scroll restore deviations across light and dark. The focused regression reproduced losing a later verified transition after accepting a nearby viewport. It now retains that transition and visits available actions on both new and known alternate viewports. The existing five-step dark recording matched in three ordinary Chromium replays. In two controlled runs, a shorter second scroll produced two distinct fingerprints. DFS returned the exact three-step path to each observed viewport after two scrolls, so it did not attempt the remaining two scrolls or reset the device. Keep exact checkpoint matching during DFS discovery so a transition is attributed to the actual viewport.
+
+## 2026-12-13 · Exclude recording markers from raster template capture
+
+A paired Chromium fixture traced the same raster template with and without a visible recording marker. Before the change the clean trace produced four strokes and 33 points, and the marked trace produced eight strokes and 69 points. With the marker excluded from the template capture, both traces produced four strokes and 33 points. The Chromium integration verified the marker was restored on the visible page after sampling. Use the clean capture for handwriting recognition and leave the recording marker available to the rendered browser.

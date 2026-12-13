@@ -1693,6 +1693,39 @@ fn given_a_dense_template_when_traced_then_short_turns_do_not_oversample() {
 }
 
 #[test]
+fn given_a_recording_marker_when_tracing_a_template_then_only_the_template_is_drawn() {
+    let page = r#"<!doctype html><style>
+      body { margin: 0; background: white; }
+      #pad { position: relative; width: 260px; height: 220px; margin: 20px; background: white; }
+      .line { position: absolute; background: #aaa; }
+      #marker { position: absolute; left: 168px; top: 42px; width: 26px; height: 26px; border-radius: 50%;
+        background: #2f7dff; color: white; border: 2px solid white; box-shadow: 0 1px 3px #0007;
+        pointer-events: none; display: grid; place-items: center; }
+    </style><div id="pad" data-testid="pad">
+      <div class="line" style="left:35px;top:30px;width:14px;height:130px"></div>
+      <div class="line" style="left:35px;top:146px;width:106px;height:14px"></div>
+    </div><script>
+      if (location.search) pad.insertAdjacentHTML('beforeend', '<div id="marker" data-testid="wf-browser-tap-indicator">3</div>');
+    </script>"#;
+    let browser = browser_session("wf-browser-template-marker-", &serve_page(page));
+    browser.wf(&["start-device", "--headless", "--device", "template"]);
+    let trace = |url: &str| {
+        browser.wf(&["open-link", url, "--device", "template"]);
+        let run = browser.wf(&["draw-strokes-on", "--id", "pad", "--source", "template", "--human=false", "--device", "template"]);
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+        line(&run)["result"].clone()
+    };
+
+    let clean = trace(&browser.base);
+    let marked = trace(&format!("{}?marker=1", browser.base));
+    let marker = browser.wf(&["get-element", "--id", "wf-browser-tap-indicator", "--device", "template"]);
+
+    assert_eq!(marked, clean);
+    assert_eq!(marker.exit_code, 0, "{}{}", marker.stdout, marker.stderr);
+    assert!(!line(&marker)["result"].is_null(), "{}", marker.stdout);
+}
+
+#[test]
 fn an_attached_session_traces_a_lesson_pad_and_serves_the_device_frame() {
     let a = Attached::start();
     a.open().unwrap();

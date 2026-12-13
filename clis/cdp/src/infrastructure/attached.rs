@@ -1457,6 +1457,40 @@ impl Attached {
         Ok(drawn)
     }
 
+    pub fn template_viewport_png(&mut self) -> Result<(Vec<u8>, f64), String> {
+        const HIDE: &str = r#"(() => {
+            const markers = document.querySelectorAll(
+                '[data-testid="wf-browser-tap-indicator"],[data-wf-tap-ripple],'+
+                '[data-testid="wf-browser-drag-indicator"],[data-testid="wf-browser-stroke-indicator"]');
+            window.__wfTraceHiddenMarkers = Array.from(markers, ({style}) => {
+                const previous = [style, style.getPropertyValue("visibility"), style.getPropertyPriority("visibility")];
+                style.setProperty("visibility", "hidden", "important");
+                return previous;
+            });
+        })()"#;
+        const RESTORE: &str = r#"(() => {
+            for (const [style, value, priority] of window.__wfTraceHiddenMarkers ?? []) {
+                if (value) style.setProperty("visibility", value, priority);
+                else style.removeProperty("visibility");
+            }
+            delete window.__wfTraceHiddenMarkers;
+        })()"#;
+        let app = self.frames()?.into_iter().find(|frame| frame.name == "device-frame-app");
+        let captured = (|| {
+            self.eval_page(HIDE)?;
+            if let Some(frame) = &app {
+                self.eval_in_frame(&frame.id, HIDE)?;
+            }
+            self.viewport_png()
+        })();
+        let app_restore = app.map(|frame| self.eval_in_frame(&frame.id, RESTORE)).transpose();
+        let page_restore = self.eval_page(RESTORE);
+        let image = captured?;
+        app_restore?;
+        page_restore?;
+        Ok(image)
+    }
+
     /// A PNG of the whole viewport and its width in CSS pixels. Unlike a clipped capture this does not depend on where the
     /// compositor puts the clip while a screencast runs.
     pub fn viewport_png(&mut self) -> Result<(Vec<u8>, f64), String> {
