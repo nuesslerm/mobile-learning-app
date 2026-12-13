@@ -161,6 +161,7 @@
         const value = field(e) ? (spec.markup ? '' : e.value) : text;
         const entry = { id: tid, label, text: value.slice(0, 80), bounds: rect(c), frame: frame.name };
         if (spec.markup) {
+          if (field(e) && e.type !== 'password') entry.inputEmpty = e.value === '';
           entry.hitReachable = reachablePoint(e, c) !== null;
           const centerY = (c.t + c.b) / 2;
           entry.gestureReachable = centerY < innerHeight - keyboardInset

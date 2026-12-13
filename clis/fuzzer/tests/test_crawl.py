@@ -102,12 +102,17 @@ class CrawlTest(unittest.TestCase):
         class Search(Fixture):
             def open(self, url):
                 self.query = ""
+                self.lookups = 0
 
             def observe_for_path(self):
-                return {"dom": [{"id": "search"}, {"text": "No results" if self.query else "All results"}],
+                search = {"id": "search"}
+                if self.snapshot_field:
+                    search["inputEmpty"] = not self.query
+                return {"dom": [search, {"text": "No results" if self.query else "All results"}],
                         "accessibility": []}
 
             def element(self, strategy, selector):
+                self.lookups += 1
                 return {"text": self.query}
 
             def tap(self, strategy, selector):
@@ -119,12 +124,18 @@ class CrawlTest(unittest.TestCase):
         fixture = {"id": "test", "reset": "http://localhost/", "actions": [{
             "verb": "input-text", "strategy": "id", "selector": "search", "text": "miss", "whenEmpty": True,
         }]}
-        with tempfile.TemporaryDirectory() as root:
-            driver = Search()
-            result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="original",
-                               budget=4, traversal="dfs")
-            self.assertEqual(driver.query, "miss")
-            self.assertEqual(result["coverage"]["pending"], 0)
+        starts = []
+        for snapshot_field in (False, True):
+            with self.subTest(snapshot_field=snapshot_field), tempfile.TemporaryDirectory() as root:
+                driver = Search()
+                driver.snapshot_field = snapshot_field
+                result = crawl.run(driver, PathStore(Path(root)), fixture, platform="browser", build="original",
+                                   budget=4, traversal="dfs")
+                self.assertEqual(driver.query, "miss")
+                self.assertEqual(result["coverage"]["pending"], 0)
+                starts.append(json.loads(Path(result["graph"]).read_text())["start"])
+                self.assertEqual(driver.lookups == 0, snapshot_field)
+        self.assertEqual(starts[0], starts[1])
 
     def test_given_a_declared_browser_row_when_it_has_no_accessibility_role_then_dfs_still_taps_it(self):
         class BrowserRows(Fixture):

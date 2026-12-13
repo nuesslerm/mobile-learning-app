@@ -219,7 +219,8 @@ fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then
     // Given visible controls named using native labels, ARIA and the contents of a button.
     let page = r#"<!doctype html><label for="query">Search query</label><input id="query" data-testid="query">
 <h2 id="title">Delete exercise</h2><button aria-labelledby="title" data-testid="delete">Remove</button>
-<button data-testid="save">Save</button><button data-testid="unnamed"></button>"#;
+<button data-testid="save">Save</button><button data-testid="unnamed"></button>
+<textarea data-testid="filled">seeded form text</textarea>"#;
     let s = browser_session("wf-browser-interactive-tree-", &serve_page(page));
     s.open("controls", json!({}));
     s.result(&["open-link", &s.base, "--device", "controls"]);
@@ -252,6 +253,12 @@ fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then
         "platform": "browser", "scope": "paired", "dom": markup["elements"], "accessibility": result["elements"]
     }));
     assert_eq!(cli_pair, pair);
+    let rows = pair["dom"].as_array().unwrap();
+    for (id, empty) in [("query", true), ("filled", false)] {
+        let field = rows.iter().find(|row| row["id"] == id).unwrap();
+        assert_eq!(field["inputEmpty"], empty);
+        assert_eq!(field["text"], "");
+    }
 }
 
 #[test]

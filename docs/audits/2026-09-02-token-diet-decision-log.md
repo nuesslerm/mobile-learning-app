@@ -5592,3 +5592,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Collect both browser hierarchies in one daemon request
 
 - On the same phone-framed Library fixture and browser session, 12 alternating measurements per mode took a median of 134.0 ms for two requests and 76.6 ms for one, a 42.8% reduction. Every read returned the same 75 DOM rows and 29 accessibility rows. The Chromium end-to-end test compared both trees with the separate reads. The rebuilt client also read an older daemon through the existing two-request path. A clean browser replayed six exact indexed actions and reached Unsaved changes. Bundle `run-c670d7c1da5d10e6`.
+
+## 2026-12-13 · Read empty-field guards in the browser snapshot
+
+- The saved DFS graphs contained 416 unique text-field checks across 18 graphs. On the same phone-framed Tamil search screen, 12 alternating measurements per mode took a median of 1,066.5 ms for the hierarchy plus an element lookup and 699.7 ms for the hierarchy with the emptiness flag, a 34.4% reduction. The browser test confirmed the DOM tree masks both empty and filled field contents. The crawler tests cover snapshots from current and previous daemons and preserve the original start fingerprint. A live DFS search and exact replay each reached the empty-results message with zero element lookups for the guard. Bundle `run-fba3848e97021025`.
