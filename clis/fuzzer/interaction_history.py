@@ -83,7 +83,8 @@ def reuse(graph, previous, current, route):
         old = lookup.get(receipt["identity"])
         if (not old or len(old) != 1 or graph["screens"][current][key]
                 or key in graph["blocked"].get(current, {})
-                or key in graph.get("replayPending", {}).get(current, {})):
+                or key in graph.get("replayPending", {}).get(current, {})
+                or key in graph.get("pendingScrollTimeouts", {}).get(current, {})):
             continue
         (old_action, signature), = old
         outcomes = previous["screens"][source].get(old_action, {})

@@ -60,7 +60,8 @@ def document(graph, store):
             status = "verified" if outcomes else "blocked" if name in blocked else "occluded" if name in deferred else "pending"
             stale = graph.get("staleInteractions", {}).get(fingerprint, {}).get(name)
             replay_drift = graph.get("replayPending", {}).get(fingerprint, {}).get(name)
-            reason = blocked.get(name) or replay_drift or (
+            scroll_timeout = graph.get("pendingScrollTimeouts", {}).get(fingerprint, {}).get(name)
+            reason = blocked.get(name) or replay_drift or scroll_timeout or (
                 "Interaction changed since the previous build" if stale and not outcomes else None)
             interactions.append({"screen": fingerprint, "action": name, "status": status,
                                  "definition": encode(graph["actions"][name]), "reason": reason})

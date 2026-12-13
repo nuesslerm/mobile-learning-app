@@ -10,7 +10,7 @@ from time import monotonic
 from urllib.parse import urlparse
 
 from . import checkpoints, coverage, identity, interaction_history
-from .driver import DriverError, literal_selector
+from .driver import DriverError, HarnessTimeout, literal_selector
 from .paths import _write
 from .app_console import FixtureConsole
 from .tracing import GoalTrace, performance_endpoint, with_run_id
@@ -685,6 +685,7 @@ class Crawl:
         restore_failures = {}
         drift_attempts = Counter()
         checkpointed = False
+        scroll_retry = None
         for _ in range(budget):
             if journey_result and journey_result["met"]:
                 break
@@ -703,6 +704,8 @@ class Crawl:
             if task is None:
                 break
             state, key, route = task
+            pending_timeouts = self.graph.get("pendingScrollTimeouts", {}).get(state, {})
+            scroll_timeout = pending_timeouts.get(key)
             restoring = live_route is None or self.checkpoint[0] != state
             try:
                 if not restoring:
@@ -721,6 +724,8 @@ class Crawl:
                     continue
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
+                if scroll_timeout and self.checkpoint[0] != state:
+                    raise DriverError("checkpoint", "Scroll retry requires the exact source checkpoint")
                 if key in self.graph["deferred"].get(self.checkpoint[0], ()):
                     _write(self.path, self.graph)
                     live_route = route if traversal == "dfs" and self.checkpoint[0] == current else None
@@ -757,6 +762,13 @@ class Crawl:
                     restore_failures[state, key] = {"screen": state, "action": key, "error": str(error)}
                     live_route = None
                     continue
+                if (traversal == "dfs" and isinstance(error, HarnessTimeout) and error.verb == "swipe"
+                        and self.graph["actions"][key]["verb"] == "scroll" and not scroll_timeout):
+                    self.graph.setdefault("pendingScrollTimeouts", {}).setdefault(state, {})[key] = str(error)
+                    scroll_retry = {"screen": state, "action": key, "error": str(error)}
+                    checkpointed = True
+                    break
+                pending_timeouts.pop(key, None)
                 self.graph["blocked"].setdefault(state, {})[key] = str(error)
                 live_route = None
                 journey_result = self.investigate(state, key, route) or journey_result
@@ -767,6 +779,10 @@ class Crawl:
                 if before:
                     evidence.update(self.capture_screenshot(checkpoints.stable_key([state, key, target, "after"])))
                 self.graph["screens"][state][key][target] = evidence
+                if scroll_timeout:
+                    pending_timeouts.pop(key)
+                    self.graph["recoveries"].append({"screen": state, "failed": key, "error": scroll_timeout,
+                                                     "destination": target})
                 self.graph.get("replayPending", {}).get(state, {}).pop(key, None)
                 changed = self.graph.get("staleInteractions", {}).get(state, {}).get(key)
                 if changed is not None:
@@ -796,6 +812,8 @@ class Crawl:
         }}
         if checkpointed:
             report["checkpointed"] = True
+        if scroll_retry:
+            report["scrollRetry"] = scroll_retry
         if restore_failures:
             report["restoreFailures"] = list(restore_failures.values())
         if self.checkpoint_adjustments:

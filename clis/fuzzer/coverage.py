@@ -102,7 +102,8 @@ def reuse_reachable(graph, peers, start, route):
                 graph["actions"].setdefault(name, peer["actions"][name])
                 if local.setdefault(name, {}) or not outcomes:
                     continue
-                if name in graph["blocked"].get(current, {}) or name in graph.get("replayPending", {}).get(current, {}):
+                if any(name in graph.get(field, {}).get(current, {})
+                       for field in ("blocked", "replayPending", "pendingScrollTimeouts")):
                     continue
                 _, known = sources.setdefault(name, (peer, outcomes))
                 if known.keys() != outcomes.keys():

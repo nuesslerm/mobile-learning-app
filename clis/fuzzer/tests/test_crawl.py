@@ -1,5 +1,6 @@
 import json
 import re
+import subprocess
 import tempfile
 import unittest
 from functools import partial
@@ -45,6 +46,40 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_scroll_transport_timeout_when_dfs_resumes_then_it_retries_from_a_clean_fixture_once(self):
+        class ScrollFixture(Fixture):
+            screens = {"start": screen("Top"), "bottom": screen("Bottom")}
+
+            def gesture(self, action, observation):
+                self.actions.append(self.current)
+                self.current = "bottom"
+                HarnessDriver("wf", "browser", "fixture").gesture(action, observation)
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "scroll", "from": [210, 680], "to": [210, 260]},
+        ]}
+        stopped = subprocess.TimeoutExpired("wf browser swipe", 60)
+        succeeded = subprocess.CompletedProcess("wf browser swipe", 0, '{"ok":true}', "")
+        for retry, expected in ((succeeded, (1, 0)), (stopped, (0, 1))):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as root:
+                # The first command times out after the screen has already moved.
+                driver = ScrollFixture()
+                store = PathStore(Path(root))
+                with patch("fuzzer.driver.subprocess.run", side_effect=[stopped, retry]) as transport:
+                    first = crawl.run(driver, store, fixture, platform="browser", build="original",
+                                      budget=1, traversal="dfs")
+                    self.assertTrue(first.get("checkpointed"))
+                    self.assertEqual(first["scrollRetry"]["error"], "swipe: harness command exceeded 60 seconds")
+                    self.assertEqual(first["coverage"]["pending"], 1)
+                    self.assertEqual(first["coverage"]["blocked"], 0)
+                    self.assertEqual(driver.current, "bottom")
+
+                    second = crawl.run(driver, store, fixture, platform="browser", build="original",
+                                       budget=1, traversal="dfs")
+                    self.assertEqual((second["coverage"]["attempted"], second["coverage"]["blocked"]), expected)
+                    self.assertEqual(driver.actions, ["start", "start"])
+                    self.assertEqual(transport.call_count, 2)
+
     def test_given_a_stop_request_during_a_tap_when_dfs_resumes_then_it_continues_from_saved_coverage(self):
         stopping = Event()
 

@@ -5620,3 +5620,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Preserve direct Appium recordings across commands
 
 - The native QR preflight recovered a 169-second clip by shutting down the disposable simulator after the separate stop command lost its recorder handle. A focused regression reproduced that failure and now saves the clip through one Appium session across separate CLI invocations. It verifies duplicate starts and mismatched recordings are refused. All 14 iOS flow tests passed. One disposable iPhone 17 simulator run recorded the Library drawer opening and saved an 11.12-second, 162-frame H.264 clip. Start took 2.413 seconds and stop took 2.158 seconds. Bundle `run-52cd1c94cb6a39a1`.
+
+## 2026-12-13 · Resume DFS after a browser scroll transport timeout
+
+- The recorded light Dashboard scroll timed out at the harness boundary, then matched the same destination in two clean replays. The focused regression confirms that the former behavior blocked the first timeout and the new behavior checkpoints it. The two injected cases took 0.383 seconds. A real Chromium fixture scrolled before the injected transport timeout, persisted a pending interaction in SQLite, reset, and performed one retry 9.016 seconds later. Bundle `run-eebde6bb05ea8d9c`. Keep one retry from the exact source checkpoint. A repeated timeout remains blocked.

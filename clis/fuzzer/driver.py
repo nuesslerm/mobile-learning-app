@@ -13,6 +13,10 @@ class DriverError(RuntimeError):
         self.evidence = evidence
 
 
+class HarnessTimeout(DriverError):
+    pass
+
+
 
 def visible_labels(observation):
     if isinstance(observation, list):
@@ -57,7 +61,7 @@ class HarnessDriver:
                 capture_output=True, text=True, timeout=timeout, check=False,
             )
         except subprocess.TimeoutExpired as error:
-            raise DriverError(verb, f"harness command exceeded {timeout} seconds") from error
+            raise HarnessTimeout(verb, f"harness command exceeded {timeout} seconds") from error
         except UnicodeError as error:
             raise DriverError(verb, "harness response is not UTF-8") from error
         except OSError as error:
