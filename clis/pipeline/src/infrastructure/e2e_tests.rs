@@ -214,7 +214,7 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
     } else {
         crate::infrastructure::test_plan::Scope::Named(Vec::new())
     };
-    let packages = crate::infrastructure::verify::workspace_packages(&repo()).unwrap_or_default();
+    let packages = crate::infrastructure::verify::planned_packages(&repo()).unwrap_or_default();
     let mut planned = match crate::infrastructure::test_plan::plan(&repo(), &sha, p.flag("changed").then_some(base.as_str()), &scope, &books, &packages) {
         Ok(v) => v,
         Err(e) => {
@@ -300,7 +300,7 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
         None => {
             let sha = head_sha();
             let files: Vec<String> = git(&["diff", "--name-only", "HEAD~1", &sha]).unwrap_or_default().lines().map(str::to_string).collect();
-            let packages = crate::infrastructure::verify::workspace_packages(&repo()).unwrap_or_default();
+            let packages = crate::infrastructure::verify::planned_packages(&repo()).unwrap_or_default();
             match crate::infrastructure::test_plan::plan(&repo(), &sha, Some("HEAD~1"), &crate::infrastructure::test_plan::Scope::Changed(files), &e2e_tests(), &packages) {
                 Ok(v) => v,
                 Err(e) => {

@@ -347,6 +347,46 @@ pub fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
     Ok(packages)
 }
 
+/// The packages with the Nx graph's edges added, for the plan of what a change reaches (a stage run or a gate needs no graph).
+pub fn planned_packages(root: &Path) -> Result<Vec<Package>, String> {
+    let mut packages = workspace_packages(root)?;
+    match nx_edges(root) {
+        Ok(edges) => merge_edges(&mut packages, &edges),
+        Err(why) => eprintln!("wf: the Nx graph adds no edges ({why}); the manifests' alone are used"),
+    }
+    Ok(packages)
+}
+
+/// The project edges of the Nx graph as (dependent root, dependency root): it follows imports no `package.json` declares, which the manifests miss.
+fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let nx = crate::infrastructure::nx::bin(root)?;
+    let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("nx graph exited {}", out.status.code().unwrap_or(1)));
+    }
+    let graph: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))?;
+    let roots: std::collections::HashMap<&str, &str> = graph["graph"]["nodes"].as_object().into_iter().flatten().filter_map(|(n, v)| Some((n.as_str(), v["data"]["root"].as_str()?))).collect();
+    Ok(graph["graph"]["dependencies"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(from, deps)| deps.as_array().into_iter().flatten().filter_map(|d| Some((roots.get(from.as_str())?.to_string(), roots.get(d["target"].as_str()?)?.to_string()))).collect::<Vec<_>>())
+        .collect())
+}
+
+/// Adds the edges between two workspace packages that the manifests do not state: a package whose dependency is imported, not declared, is affected with it.
+fn merge_edges(packages: &mut [Package], edges: &[(String, String)]) {
+    let names: std::collections::HashMap<String, String> = packages.iter().map(|p| (p.dir.clone(), p.name.clone())).collect();
+    for (from, to) in edges {
+        let (Some(dep), Some(_)) = (names.get(to), names.get(from)) else { continue };
+        if let Some(p) = packages.iter_mut().find(|p| &p.dir == from) {
+            if &p.name != dep && !p.deps.contains(dep) {
+                p.deps.push(dep.clone());
+            }
+        }
+    }
+}
+
 pub(crate) fn owning_dir<'a>(file: &str, dirs: &[&'a str]) -> &'a str {
     let normalized = file.replace('\\', "/");
     let normalized = normalized.strip_prefix("./").unwrap_or(&normalized);
@@ -894,5 +934,29 @@ pub fn budget(args: &[String]) -> Option<i32> {
             wf_kit::wf_err!("wf: {}", unreadable_input(&root));
             Some(1)
         }
+    }
+}
+
+#[cfg(test)]
+mod nx_edge_tests {
+    use super::*;
+
+    fn pkg(name: &str, dir: &str, deps: &[&str]) -> Package {
+        Package { name: name.into(), dir: dir.into(), deps: deps.iter().map(|d| d.to_string()).collect() }
+    }
+
+    #[test]
+    fn given_an_import_the_manifests_do_not_declare_when_the_nx_edges_are_merged_then_the_importer_is_affected_with_its_dependency() {
+        // Given a feature that imports a database package without declaring it
+        let mut packages = vec![pkg("@feature/dashboards", "features/dashboards", &[]), pkg("@db/ci-store", "dbs/ci-store", &[]), pkg("@lib/logging", "libs/logging", &[])];
+        let edges = vec![("features/dashboards".to_string(), "dbs/ci-store".to_string()), ("features/dashboards".to_string(), "crates/not-a-package".to_string())];
+
+        // When the Nx edges are merged and the database package changes
+        merge_edges(&mut packages, &edges);
+        let affected = affected(&["dbs/ci-store/bindings/CiJob.ts".to_string()], &packages);
+
+        // Then the feature is affected, and the edge to a project that is no package is ignored
+        assert_eq!(packages[0].deps, vec!["@db/ci-store".to_string()]);
+        assert_eq!(affected, vec!["@feature/dashboards".to_string(), "@db/ci-store".to_string()]);
     }
 }

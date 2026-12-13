@@ -307,7 +307,7 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     // and the same rows went to the ledger from the job itself, whatever becomes of the job's log
     let kept = std::fs::read_to_string(&ledger).unwrap_or_default();
     assert!(kept.contains("app:typecheck") && kept.contains("777") && kept.contains("typecheck-lint-unit-tests"), "{kept}");
-    assert_eq!(w.s.calls("nx"), ["run-many -t typecheck -p app,lib --parallel=4 --outputStyle=stream", "run-many -t lint -p app --parallel=4 --outputStyle=stream", "run-many -t test:unit -p lib --parallel=4 --outputStyle=stream"]);
+    assert_eq!(w.s.calls("nx"), ["graph --print", "run-many -t typecheck -p app,lib --parallel=4 --outputStyle=stream", "run-many -t lint -p app --parallel=4 --outputStyle=stream", "run-many -t test:unit -p lib --parallel=4 --outputStyle=stream"]);
     w.s.forget("nx");
     let verdicts: Vec<(String, String)> = last_json(&r)["kinds"].as_array().unwrap().iter().map(|k| (k["kind"].as_str().unwrap().to_string(), k["verdict"].as_str().unwrap().to_string())).collect();
     assert_eq!(verdicts, [("typecheck", "pass"), ("lint", "fail"), ("unit", "pass")].map(|(a, b)| (a.to_string(), b.to_string())));
