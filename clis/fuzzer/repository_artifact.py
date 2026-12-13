@@ -1,6 +1,7 @@
 """Stage and read verified screenshot archives for GitHub Actions."""
 
 from contextlib import contextmanager
+from math import ceil
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -14,6 +15,8 @@ REPOSITORY = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\Z")
 ARTIFACT_ID = re.compile(r"[0-9]+\Z")
 REVISION = re.compile(r"[0-9a-f]{40}\Z")
 MAX_STAGE_BLOB_BYTES = 90 * 1024 * 1024
+GIT_TIMEOUT_SECONDS = 900
+EVIDENCE_UPLOAD_BYTES_PER_SECOND = 256 * 1024
 
 
 def stage_files(directory, names, scratch_part):
@@ -37,10 +40,12 @@ def stage(directory, revision):
     for name in files:
         if not (directory / name).is_file():
             raise ValueError(f"Missing evidence file {name}")
+    staged_bytes = sum((directory / name).stat().st_size for name in files)
+    push_timeout = max(GIT_TIMEOUT_SECONDS, 120 + ceil(staged_bytes / EVIDENCE_UPLOAD_BYTES_PER_SECOND))
 
-    def git(*args):
+    def git(*args, timeout=GIT_TIMEOUT_SECONDS):
         try:
-            result = subprocess.run(["git", *args], env=env, capture_output=True, text=True, timeout=900)
+            result = subprocess.run(["git", *args], env=env, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired as error:
             raise ValueError(f"Git {args[0]} timed out while staging evidence") from error
         if result.returncode:
@@ -61,7 +66,7 @@ def stage(directory, revision):
             staged.append(name)
         commit = git("commit-tree", git("write-tree"), "-m", f"Fuzzer evidence for {revision}")
         ref = f"refs/wf/fuzzer-evidence/{revision}"
-        git("push", "origin", f"{commit}:{ref}")
+        git("push", "origin", f"{commit}:{ref}", timeout=push_timeout)
     return {"ref": ref, "commit": commit, "revision": revision, "files": staged}
 
 

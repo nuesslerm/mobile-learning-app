@@ -9,6 +9,32 @@ from fuzzer.repository_artifact import stage
 
 
 class RepositoryArtifactTest(unittest.TestCase):
+    def test_given_a_slow_archive_upload_when_staged_then_git_can_finish_the_transfer(self):
+        compressed_index_bytes = 36 * 1024 * 1024
+        screenshot_archive_bytes = 216 * 1024 * 1024
+        revision = "a" * 40
+        transfer_seconds = (compressed_index_bytes + screenshot_archive_bytes) / (256 * 1024)
+
+        def git(command, *, timeout, **kwargs):
+            operation = command[1]
+            if operation == "push" and timeout < transfer_seconds:
+                raise subprocess.TimeoutExpired(command, timeout)
+            output = {"show": "2026-01-01T00:00:00Z", "hash-object": "b" * 40,
+                      "write-tree": "c" * 40, "commit-tree": "d" * 40}
+            return subprocess.CompletedProcess(command, 0, output.get(operation, ""), "")
+
+        with tempfile.TemporaryDirectory() as working:
+            evidence = Path(working)
+            for name in ("screenshots.tar", "crawl.sqlite.gz", "fixtures.tar", "probe.json", "SHA256SUMS"):
+                (evidence / name).touch()
+            for name, size in (("screenshots.tar", screenshot_archive_bytes),
+                               ("crawl.sqlite.gz", compressed_index_bytes)):
+                with (evidence / name).open("wb") as file:
+                    file.truncate(size)
+
+            with patch("fuzzer.repository_artifact.subprocess.run", side_effect=git):
+                self.assertEqual(stage(evidence, revision)["ref"], f"refs/wf/fuzzer-evidence/{revision}")
+
     def test_given_a_busy_shared_state_when_staging_crawl_evidence_then_its_own_ref_is_immutable(self):
         with tempfile.TemporaryDirectory() as working:
             root = Path(working)
