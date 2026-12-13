@@ -654,7 +654,7 @@ class Crawl:
         except (checkpoints.CheckpointError, DriverError) as error:
             self.graph["recoveries"].append({"screen": state, "failed": failed, "error": str(error)})
 
-    def advance(self, budget, traversal):
+    def advance(self, budget, traversal, stop_requested=None):
         self.reset()
         root, _ = self.read()
         if self.graph["start"] not in (None, root):
@@ -683,8 +683,12 @@ class Crawl:
                          if traversal == "dfs" else coverage.frontier)
         live_route = [] if traversal == "dfs" else None
         restore_failures = {}
+        checkpointed = False
         for _ in range(budget):
             if journey_result and journey_result["met"]:
+                break
+            if stop_requested is not None and stop_requested():
+                checkpointed = True
                 break
             blocked = {(state, key): 2 for state, actions in self.graph["blocked"].items() for key in actions}
             blocked.update({pair: 2 for pair in restore_failures})
@@ -784,6 +788,8 @@ class Crawl:
             "states": len(screens), "attempted": attempted, "blocked": blocked,
             "pending": sum(map(len, screens.values())) - attempted - blocked,
         }}
+        if checkpointed:
+            report["checkpointed"] = True
         if restore_failures:
             report["restoreFailures"] = list(restore_failures.values())
         if self.checkpoint_adjustments:
@@ -893,7 +899,7 @@ def graph_path(directory, fixture, platform, build):
 
 
 def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None,
-        destination=None, traversal="bfs", replay_route=None, journey=None, dataset=None):
+        destination=None, traversal="bfs", replay_route=None, journey=None, dataset=None, stop_requested=None):
     validate_fixture(fixture)
     if traversal not in ("bfs", "dfs"):
         raise ValueError("Traversal must be bfs or dfs")
@@ -926,7 +932,8 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
         started = monotonic()
         try:
             with trace.span("replay" if destination else "crawl") as fields:
-                report = crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)
+                report = (crawler.replay(destination, replay_route) if destination
+                          else crawler.advance(budget, traversal, stop_requested))
                 fields["api.outcome"] = "passed" if report.get("journey", {}).get("met", True) else "unmet"
         except DriverError as error:
             trace.flush({"fuzzer.duration": (round((monotonic() - started) * 1000), "ms")})

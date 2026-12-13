@@ -5596,3 +5596,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Read empty-field guards in the browser snapshot
 
 - The saved DFS graphs contained 416 unique text-field checks across 18 graphs. On the same phone-framed Tamil search screen, 12 alternating measurements per mode took a median of 1,066.5 ms for the hierarchy plus an element lookup and 699.7 ms for the hierarchy with the emptiness flag, a 34.4% reduction. The browser test confirmed the DOM tree masks both empty and filled field contents. The crawler tests cover snapshots from current and previous daemons and preserve the original start fingerprint. A live DFS search and exact replay each reached the empty-results message with zero element lookups for the guard. Bundle `run-fba3848e97021025`.
+
+## 2026-12-13 · Checkpoint a crawl between actions
+
+- One framed Chromium run received SIGINT during a 32-action batch after tapping Coding Agent Settings. It returned in 6.99 seconds with one verified action and a checkpoint receipt stored in SQLite. The crawler resumed that graph and verified About in the same browser session. The stop check runs between actions and adds no browser commands. Bundle `run-fdc9e582e1544275`.

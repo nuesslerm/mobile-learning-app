@@ -4,6 +4,7 @@ import unittest
 from functools import partial
 from hashlib import sha256
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 from fuzzer import checkpoints, crawl, crawl_document, identity
@@ -43,6 +44,31 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_stop_request_during_a_tap_when_dfs_resumes_then_it_continues_from_saved_coverage(self):
+        stopping = Event()
+
+        class StopDuringTap(Fixture):
+            def tap(self, strategy, selector):
+                super().tap(strategy, selector)
+                stopping.set()
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["a", "b", "deep"]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            first_driver = StopDuringTap()
+            first = crawl.run(first_driver, store, fixture, platform="browser", build="original",
+                              budget=4, traversal="dfs", stop_requested=stopping.is_set)
+            self.assertEqual(first_driver.actions, ["a"])
+            self.assertTrue(first["checkpointed"])
+            self.assertEqual(first["coverage"], {"states": 2, "attempted": 1, "blocked": 0, "pending": 2})
+
+            resumed_driver = Fixture()
+            resumed = crawl.run(resumed_driver, store, fixture, platform="browser", build="original",
+                                budget=4, traversal="dfs")
+            self.assertEqual(resumed["graph"], first["graph"])
+            self.assertEqual(resumed_driver.actions, ["a", "deep", "b"])
+            self.assertEqual(resumed["coverage"], {"states": 4, "attempted": 3, "blocked": 0, "pending": 0})
+
     def test_given_a_browser_when_observing_a_path_then_one_call_preserves_both_hierarchies(self):
         driver = HarnessDriver("wf", "browser", "fixture")
         dom = [{"id": "fuzzer-fixture-route", "label": "/editor"}]
