@@ -200,10 +200,9 @@ export function MockKeyboard({ visible, anchor, onKey }: Props) {
                 // daemon: the base char for printable keys, the action name
                 // for specials.
                 data-mcp-key={isSpecial ? def.action : def}
-                // pointerdown (not click) so the press registers before the
-                // focused element can blur.
-                onPointerDown={(e) => {
-                  e.preventDefault();
+                // Keep the editor focused until a completed tap activates the key.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
                   if (isSpecial) handleSpecial(def.action);
                   else handleChar(def);
                 }}
