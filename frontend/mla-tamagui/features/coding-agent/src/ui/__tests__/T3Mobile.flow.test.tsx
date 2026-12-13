@@ -83,6 +83,8 @@ function backend(openTab: (id: string) => Promise<void> = async () => {}) {
         models: async () => [{ slug: 'default', name: 'Default' }],
         async setModel() {},
         async setRuntimeMode() {},
+        async reorderQueuedRun() {},
+        async resumeQueue() {},
         openTab,
         close() {},
         async resolveImage() {
@@ -104,6 +106,52 @@ function backend(openTab: (id: string) => Promise<void> = async () => {}) {
 }
 
 describe('Orca chat with the T3 transport', () => {
+  it('Given two held turns, when moving the second earlier and resuming, then the thread shows the new queue order before it starts', async () => {
+    const port = backend();
+    const open = port.open;
+    const messages: T3Snapshot['messages'] = [
+      { id: 'one', runId: 'first', role: 'user', text: 'Review the tests' },
+      { id: 'two', runId: 'second', role: 'user', text: 'Check the fixtures' },
+    ];
+    const first = { id: 'first', userMessageId: 'one', status: 'queued', queuePosition: 1, queueHeld: true };
+    const second = { id: 'second', userMessageId: 'two', status: 'queued', queuePosition: 2, queueHeld: true };
+    const reorder = vi.fn<(command: string, run: string, before: string) => Promise<void>>();
+    const resume = vi.fn<(command: string) => Promise<void>>();
+    port.open = async (...args) => {
+      const session = await open(...args);
+      const update = args[2];
+      update({ thread, messages, runs: [first, second] });
+      return {
+        ...session,
+        reorderQueuedRun: reorder.mockImplementation(async () => {
+          update({ thread, messages, runs: [
+            { ...first, queuePosition: 2 }, { ...second, queuePosition: 1 },
+          ] });
+        }),
+        resumeQueue: resume.mockImplementation(async () => {
+          update({ thread, messages, runs: [
+            { ...first, queueHeld: false }, { ...second, status: 'running', queueHeld: false },
+          ] });
+        }),
+      };
+    };
+    await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: port } } });
+
+    const move = await screen.findByRole('button', { name: 'Move queued message 2 earlier' });
+    const order = () => screen.getAllByTestId(/^T3HeldQueueMessage-/).map(row => row.textContent);
+    expect(order()).toEqual(['Review the tests', 'Check the fixtures']);
+    expect(screen.getAllByText('Review the tests')).toHaveLength(1);
+    await userEvent.click(move);
+    await waitFor(() => expect(order()).toEqual(['Check the fixtures', 'Review the tests']));
+    expect(reorder).toHaveBeenCalledWith('new-message', 'second', 'first');
+    expect(resume).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Resume queue' }));
+    await waitFor(() => expect(screen.queryByTestId('T3HeldQueue')).toBeNull());
+    expect(resume).toHaveBeenCalledWith('new-message');
+    expect(screen.getByText('Review the tests')).toBeTruthy();
+  });
+
   it('Given a paired chat with a draft, when text spacing changes in the header sheet, then it persists and the draft survives', async () => {
     const { preferences } = createSettingsPortDoubles();
     await app.render('/coding-agent/thread-42', {

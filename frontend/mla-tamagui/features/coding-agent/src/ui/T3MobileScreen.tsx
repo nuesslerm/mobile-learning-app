@@ -169,6 +169,7 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
               <T3Transcript
                 snapshot={state.snapshot}
                 session={state.imageSession}
+                newId={api.newId}
               />
             )}
           </ChatScroll>

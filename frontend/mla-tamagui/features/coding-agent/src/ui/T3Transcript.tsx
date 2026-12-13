@@ -9,6 +9,8 @@ import type {
   T3TurnItem,
 } from '../domain/t3Mobile';
 import { T3ChatAttachments } from './T3ChatAttachments';
+import { heldTurns } from '../domain/t3Mobile';
+import { T3HeldQueue } from './T3HeldQueue';
 
 function toolSentence(tools: T3TurnItem[], working: boolean) {
   const phrases = new Map<string, number>();
@@ -64,13 +66,22 @@ function Activity({ group, session }: { group: ToolGroup; session?: T3Conversati
   );
 }
 
-export function T3Transcript({ snapshot, session }: { snapshot: T3Snapshot; session?: T3Conversation }) {
+export function T3Transcript({ snapshot, session, newId }: {
+  snapshot: T3Snapshot;
+  session?: T3Conversation;
+  newId: () => string;
+}) {
   const { copyMessage } = useCodingAgentPorts();
-  const rows = useMemo(() => chatTranscript(snapshot), [snapshot]);
+  const { rows, queue } = useMemo(() => {
+    const queue = heldTurns(snapshot);
+    const queuedMessages = new Set(queue.map(turn => turn.message?.id));
+    const rows = chatTranscript(snapshot).filter(row => row.type !== 'message' || !queuedMessages.has(row.message.id));
+    return { rows, queue };
+  }, [snapshot]);
   const today = getNativeChatMessageDay(Date.now());
   const formatter = getNativeChatMessageTimeFormatter(undefined, today);
 
-  return rows.map((row) => {
+  const transcript = rows.map((row) => {
     if (row.type === 'activity') {
       return (
         <MessageBubble key={row.key} role="assistant">
@@ -97,4 +108,10 @@ export function T3Transcript({ snapshot, session }: { snapshot: T3Snapshot; sess
       </MessageBubble>
     );
   });
+  return (
+    <>
+      {transcript}
+      {queue.length > 0 && <T3HeldQueue turns={queue} session={session} newId={newId} />}
+    </>
+  );
 }
