@@ -4,7 +4,8 @@
 //! Every job is kept, a job whose `if:` is false for the inputs stays and is skipped as it was, so nothing about a run changes but the nesting.
 
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use super::ci_graph::{condition, Tri};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use yaml_rust2::{Yaml, YamlLoader};
 
@@ -309,10 +310,55 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
             doc.insert(key.into(), v.clone());
         }
     }
+    prune_static(&mut out);
     doc.insert("jobs".into(), Value::Object(out));
     Ok(Value::Object(doc))
 }
 
+fn needs_of(job: &Value) -> Vec<String> {
+    names(&job.get("needs").cloned().unwrap_or(Value::Null))
+}
+
+/// Drops the jobs whose `if:` is false for the inputs alone (a `stages: core` area carries no deploy job) and the jobs that would be skipped with them,
+/// a job that waits on a dropped one without a status function (`always()`, `failure()`, `cancelled()`). A job with one stops waiting on it and reads it as skipped. The file shrinks to what its area can run (GitHub refuses one over about 512 KB).
+fn prune_static(jobs: &mut Map<String, Value>) {
+    let none = BTreeMap::new();
+    let mut dropped: BTreeSet<String> = jobs.iter().filter(|(_, j)| j.get("if").and_then(Value::as_str).is_some_and(|c| condition(c, &none) == Tri::No)).map(|(id, _)| id.clone()).collect();
+    loop {
+        let before = dropped.len();
+        for (id, job) in jobs.iter() {
+            let waits = needs_of(job).iter().any(|n| dropped.contains(n));
+            let text = job.get("if").and_then(Value::as_str).unwrap_or_default();
+            if waits && !["always()", "failure()", "cancelled()"].iter().any(|f| text.contains(f)) {
+                dropped.insert(id.clone());
+            }
+        }
+        if dropped.len() == before {
+            break;
+        }
+    }
+    jobs.retain(|id, _| !dropped.contains(id));
+    // a job that runs regardless of a dropped one reads it as the skipped job it would have been
+    for job in jobs.values_mut() {
+        let mut text = job.to_string();
+        let named: Vec<&String> = dropped.iter().filter(|g| text.contains(&format!("needs.{g}."))).collect();
+        for gone in named {
+            let reads = regex::Regex::new(&format!(r"needs\.{}\.(result|outputs\.[A-Za-z0-9_-]+)", regex::escape(gone))).expect("valid regex");
+            text = reads.replace_all(&text, |c: &regex::Captures| if &c[1] == "result" { "'skipped'" } else { "''" }.to_string()).into_owned();
+        }
+        if let Ok(replaced) = serde_json::from_str::<Value>(&text) {
+            *job = replaced;
+        }
+        if let Some(list) = job.get("needs").and_then(Value::as_array).cloned() {
+            let left: Vec<Value> = list.into_iter().filter(|n| n.as_str().is_none_or(|n| !dropped.contains(n))).collect();
+            if left.is_empty() {
+                job.as_object_mut().map(|m| m.remove("needs"));
+            } else {
+                job["needs"] = Value::Array(left);
+            }
+        }
+    }
+}
 
 /// The jobs every area shares in a combined workflow: one `trigger`, one `wf-build`.
 const SHARED: [&str; 2] = ["trigger", "wf-build"];
@@ -529,5 +575,27 @@ mod tests {
         if let Ok(out) = std::env::var("WF_COMBINE_OUT") {
             std::fs::write(out, crate::infrastructure::ci_emit::yaml(&doc)).unwrap();
         }
+    }
+
+    #[test]
+    fn given_a_statically_false_job_when_pruned_then_it_goes_with_its_waiters_and_an_always_job_reads_it_as_skipped() {
+        // Given a deploy job that is false for the area, a job waiting on it, and a report that runs always and reads both
+        let mut jobs = match json!({
+            "core": { "if": "true" },
+            "deploy": { "needs": ["core"], "if": "'core' == 'deploy'" },
+            "verify": { "needs": ["deploy"], "if": "needs.deploy.result == 'success'" },
+            "report": { "needs": ["core", "deploy", "verify"], "if": "always() && needs.deploy.result != 'failure' && needs.verify.outputs.x == ''" }
+        }) {
+            Value::Object(m) => m,
+            _ => unreachable!(),
+        };
+
+        // When it is pruned
+        prune_static(&mut jobs);
+
+        // Then only core and report stay, report waits on core and reads the others as skipped
+        assert_eq!(jobs.keys().cloned().collect::<Vec<_>>(), vec!["core", "report"]);
+        assert_eq!(jobs["report"]["needs"], json!(["core"]));
+        assert_eq!(jobs["report"]["if"], json!("always() && 'skipped' != 'failure' && '' == ''"));
     }
 }
