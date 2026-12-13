@@ -72,6 +72,9 @@
       "!{projectRoot}/.dependency-cruiser.cjs",
       "!{projectRoot}/.flow-goldens*/**"
     ],
+    "contract": [
+      "production"
+    ],
     "rust": [
       "{projectRoot}/**/*",
       "!{projectRoot}/target/**",
@@ -100,7 +103,7 @@
       "cache": true,
       "inputs": [
         "default",
-        "^production"
+        "^contract"
       ],
       "outputs": [
         "{projectRoot}/node_modules/.cache/app-build/tsc"
@@ -159,14 +162,14 @@
       "cache": true,
       "inputs": [
         "default",
-        "^production"
+        "^contract"
       ]
     },
     "test:flow": {
       "cache": true,
       "inputs": [
         "default",
-        "^production",
+        "^contract",
         "^native"
       ]
     },
