@@ -43,13 +43,14 @@ pub fn lift(manifests: &Edges, roots: &BTreeMap<String, String>) -> Edges {
 }
 
 /// What differs, one line each: an edge a manifest declares that Nx lacks, or an edge between two crate projects that no manifest declares.
-pub fn compare(wanted: &Edges, nx: &Edges) -> Vec<String> {
+/// A crate that declares what its flow or integration tests read (`readers`) has the edges of those reads on top of its path dependencies.
+pub fn compare(wanted: &Edges, nx: &Edges, readers: &BTreeSet<String>) -> Vec<String> {
     let mut out = Vec::new();
     for (from, targets) in wanted {
         let seen = nx.get(from);
         out.extend(targets.iter().filter(|t| !seen.is_some_and(|s| s.contains(*t))).map(|t| format!("{from} declares {t} in a manifest, the Nx graph has no edge")));
     }
-    for (from, targets) in nx.iter().filter(|(from, _)| from.starts_with("crate-")) {
+    for (from, targets) in nx.iter().filter(|(from, _)| from.starts_with("crate-") && !readers.contains(*from)) {
         let declared = wanted.get(from);
         out.extend(targets.iter().filter(|t| t.starts_with("crate-") && !declared.is_some_and(|d| d.contains(*t))).map(|t| format!("{from} has an Nx edge to {t} that no manifest declares")));
     }
@@ -74,6 +75,16 @@ fn nx_document(root: &Path, given: Option<&Path>) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))
 }
 
+/// The crate projects whose manifest declares `[package.metadata.flow]` or `[package.metadata.integration]`.
+fn readers(root: &Path, roots: &BTreeMap<String, String>) -> BTreeSet<String> {
+    roots
+        .iter()
+        .filter(|(_, name)| name.starts_with("crate-"))
+        .filter(|(dir, _)| std::fs::read_to_string(root.join(dir).join("Cargo.toml")).is_ok_and(|t| t.contains("[package.metadata.flow") || t.contains("[package.metadata.integration")))
+        .map(|(_, name)| name.clone())
+        .collect()
+}
+
 pub fn check(root: &Path, nx_graph: Option<&Path>) -> Report {
     let doc = match nx_document(root, nx_graph) {
         Ok(doc) => doc,
@@ -82,7 +93,8 @@ pub fn check(root: &Path, nx_graph: Option<&Path>) -> Report {
     let manifests = super::workspace_deps::edges(root);
     let (roots, nx) = nx_projects(&doc);
     let wanted = lift(&manifests, &roots);
-    let findings = compare(&wanted, &nx);
+    let readers = readers(root, &roots);
+    let findings = compare(&wanted, &nx, &readers);
     let json = json!({"crates": manifests.len(), "edges": wanted.values().map(BTreeSet::len).sum::<usize>(), "projects": roots.len(), "violations": findings});
     Report { json, findings }
 }
@@ -124,7 +136,7 @@ mod tests {
         let nx = edges(&[("crate-a", &["crate-c"]), ("@app/web", &[])]);
 
         // When they are compared
-        let found = compare(&wanted, &nx);
+        let found = compare(&wanted, &nx, &BTreeSet::new());
 
         // Then each is one finding
         assert_eq!(found, vec![
@@ -139,6 +151,17 @@ mod tests {
         // Given the manifest edge a to b that Nx holds too, when compared, then nothing differs
         let (roots, nx) = nx_projects(&doc());
         let wanted = lift(&edges(&[("clis/a", &["clis/b"])]), &roots);
-        assert!(compare(&wanted, &nx).is_empty());
+        assert!(compare(&wanted, &nx, &BTreeSet::new()).is_empty());
+    }
+
+    #[test]
+    fn a_crate_that_declares_what_its_tests_read_may_have_the_edges_of_those_reads() {
+        // Given an Nx edge from a to c that no manifest declares, once with a declaring its reads and once without
+        let nx = edges(&[("crate-a", &["crate-c"])]);
+        let readers: BTreeSet<String> = ["crate-a".to_string()].into();
+
+        // When they are compared, Then only the crate without declared reads is a finding
+        assert!(compare(&Edges::new(), &nx, &readers).is_empty());
+        assert_eq!(compare(&Edges::new(), &nx, &BTreeSet::new()).len(), 1);
     }
 }

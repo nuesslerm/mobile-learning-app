@@ -1,7 +1,7 @@
 // The repo's cargo workspaces as Nx projects, each task keyed by exactly the crate sources it builds from. A crate inside a pnpm
 // package is that package's files unless it sets `"nx": {"cargoCrates": true}`; every other crate, and each workspace, is a project.
 const { existsSync, readFileSync, readdirSync } = require('node:fs');
-const { join, dirname, relative, resolve } = require('node:path');
+const { join, dirname, relative, resolve, normalize } = require('node:path');
 const { parse } = require('smol-toml');
 
 // Read from the manifests, not `cargo metadata`: the graph is built in every CI job, and only some of them have a toolchain
@@ -354,6 +354,19 @@ exports.createNodes = [
         ...[...slices].map(([m, names]) => lockSlice(m, names)),
       ];
     };
+    // The other projects whose files a crate's flow and integration tests read (`inputs` globs): a pnpm package, or a crate not among its path
+    // dependencies. Each is an edge of the graph, so `nx affected` and the CI compiler see a Rust to TS or service to schema dependency.
+    const readProjects = (c) => {
+      const own = projectOf(c);
+      const found = [...c.flow.inputs, ...c.integration.inputs].map((f) => {
+        const base = globBase(normalize(join(c.dir, f)));
+        const pkg = base ? packageOf(root, base) : null;
+        if (pkg) return packageJson(root, pkg).name;
+        const crate = crateDirs.find((d) => under(base, d));
+        return crate ? projectOf(all.get([...all.keys()].find((n) => all.get(n).dir === crate))) : null;
+      });
+      return found.filter((p) => p && p !== own);
+    };
     const workspaceProject = (manifest) =>
       packageOf(root, dirname(manifest))
         ? null
@@ -566,7 +579,7 @@ exports.createNodes = [
         name: `crate-${c.name}`,
         tags: ['rust'],
         namedInputs: NATIVE,
-        implicitDependencies: [...new Set(deps.map(projectOf))],
+        implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
         targets: { ...clippy, ...targets, ...unit },
       };
     }
