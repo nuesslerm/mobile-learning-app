@@ -67,6 +67,19 @@ fn command_scopes(config: &Value) -> Option<Vec<String>> {
     Some(args.into_iter().map(|arg| if cwd == "." { arg.to_string() } else { format!("{cwd}/{arg}") }).collect())
 }
 
+/// Adds the Nx graph's edges to the projects' own: a feature that imports a library or a database package is reached with it, whatever its `project.json` declares.
+pub(crate) fn add_nx_edges(projects: &mut [CheckProject], packages: &[Package], edges: &[(String, String)]) {
+    let named: BTreeMap<String, String> = packages.iter().map(|p| (p.dir.clone(), p.name.clone())).chain(projects.iter().map(|p| (p.dir.clone(), p.name.clone()))).collect();
+    for (from, to) in edges {
+        let Some(dep) = named.get(to) else { continue };
+        if let Some(project) = projects.iter_mut().find(|p| &p.dir == from) {
+            if &project.name != dep && !project.deps.contains(dep) {
+                project.deps.push(dep.clone());
+            }
+        }
+    }
+}
+
 fn reached(files: &[String], packages: &[Package], projects: &[CheckProject]) -> Vec<String> {
     let graph: Vec<Package> = packages.iter().map(|p| Package { name: p.name.clone(), dir: p.dir.clone(), deps: p.deps.clone() })
         .chain(projects.iter().map(|p| Package { name: p.name.clone(), dir: p.dir.clone(), deps: p.deps.clone() })).collect();
@@ -160,4 +173,27 @@ pub(crate) fn select<'a>(files: Option<&[String]>, packages: &[Package], project
         }
     }
     tasks
+}
+
+#[cfg(test)]
+mod nx_edge_tests {
+    use super::*;
+
+    fn project(name: &str, dir: &str) -> CheckProject {
+        CheckProject { name: name.into(), dir: dir.into(), targets: BTreeMap::new(), own_scopes: BTreeMap::new(), shared_inputs: None, deps: Vec::new() }
+    }
+
+    #[test]
+    fn given_a_feature_project_that_imports_a_package_when_the_nx_edges_are_added_then_a_change_to_the_package_reaches_it() {
+        // Given a project.json-only feature with no declared dependency, and a package it imports
+        let mut projects = vec![project("feature-dashboards", "features/dashboards")];
+        let packages = vec![Package { name: "@db/ci-store".into(), dir: "dbs/ci-store".into(), deps: Vec::new() }];
+
+        // When the Nx edge is added and the package's bindings change
+        add_nx_edges(&mut projects, &packages, &[("features/dashboards".into(), "dbs/ci-store".into())]);
+        let reached = reached(&["dbs/ci-store/bindings/CiJob.ts".to_string()], &packages, &projects);
+
+        // Then the feature is reached with it
+        assert!(reached.contains(&"feature-dashboards".to_string()), "{reached:?}");
+    }
 }

@@ -358,7 +358,12 @@ pub fn planned_packages(root: &Path) -> Result<Vec<Package>, String> {
 }
 
 /// The project edges of the Nx graph as (dependent root, dependency root): it follows imports no `package.json` declares, which the manifests miss.
-fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
+pub(crate) fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
+    static EDGES: std::sync::OnceLock<Result<Vec<(String, String)>, String>> = std::sync::OnceLock::new();
+    EDGES.get_or_init(|| read_nx_edges(root)).clone()
+}
+
+fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
     let nx = crate::infrastructure::nx::bin(root)?;
     let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
     if !out.status.success() {

@@ -133,7 +133,10 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
         in_scope.push((ROOT.to_string(), ".".to_string(), if matches!(scope, Scope::All) { "all" } else { "a file outside every package changed" }.to_string()));
     }
     in_scope.sort();
-    let projects = crate::infrastructure::check_projects::discover(root)?;
+    let mut projects = crate::infrastructure::check_projects::discover(root)?;
+    if let Ok(edges) = crate::infrastructure::verify::nx_edges(root) {
+        crate::infrastructure::check_projects::add_nx_edges(&mut projects, packages, &edges);
+    }
     let changed = match scope {
         Scope::Changed(files) => Some(files.as_slice()),
         _ => None,
