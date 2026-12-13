@@ -808,6 +808,32 @@ Result: {resumed, paused: false}
 
 </details>
 
+### `wf browser set-camera-input`
+
+Loads a test image or video into the current browser page's simulated camera. Open the app page first. Supported formats are PNG, JPEG, WebP, WebM and MP4. Load the source again after a full navigation. `--grant-permission` grants camera access in the selected browser session after the source loads.
+
+Usage: `wf browser set-camera-input <file> [--grant-permission] [--device N]`
+
+Examples:
+
+```sh
+wf browser set-camera-input qr.png --grant-permission
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf browser set-camera-input <file> [--grant-permission] [--device N]
+
+Loads a test image or video into the current browser page's simulated camera. Open the app page first.
+Supported formats are PNG, JPEG, WebP, WebM and MP4. Load the source again after a full navigation.
+--grant-permission grants camera access in the selected browser session after the source loads.
+
+Result: {path, width, height, frames}
+```
+
+</details>
+
 ### `wf browser tailnet-forward`
 
 Forwards one tailnet host:port to a local port through the daemon's tailnet access, so a page in the device frame can reach it; a second forward to the same target reuses the first. The daemon starts when none runs.

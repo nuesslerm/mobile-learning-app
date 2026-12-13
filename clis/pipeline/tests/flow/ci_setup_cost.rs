@@ -114,7 +114,7 @@ fn azure_compiler_cache_is_opt_in_for_selected_trusted_integration_shards() {
     // Given the hosted integration job and its caller's cache driver input
     let workflow = read(".github/workflows/pipeline.yml");
     let job = job_block(&workflow, "integration-tests");
-    let caller = job_block(&read(".github/workflows/ci-hosted-backend-build.yml"), "run");
+    let caller = job_block(&read(".github/ci/areas/backend_build.yml"), "run");
 
     // When the workflow opts in to using the Azure compiler cache
     let selection = job.lines().find(|line| line.contains("INTEGRATION_SCCACHE_AZURE:")).expect("select the archive driver per shard");
