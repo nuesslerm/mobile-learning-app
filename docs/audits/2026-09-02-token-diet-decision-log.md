@@ -5704,3 +5704,7 @@ A controlled crawl batch verified one action and missed the same historical view
 ## 2026-12-13 · Size the evidence staging command budget
 
 The outer command stopped at 30 minutes as the ninth part of the 635.17 MiB screenshot archive reached GitHub. All nine parts were recoverable from the transfer ref. In a sparse-file regression using the archive and compressed index sizes, the wrapper budget increased from 1,800 to 14,152 seconds. The command sizes only staging from its selected transport files, including the compressed SQLite index when present. Git pushes keep their own per-part deadlines.
+
+## 2026-12-13 · Check for a stop request during frontier restoration
+
+A controlled crawl requested a stop after the first restored input on a two-step prefix. The original loop sent three inputs including the pending action. The updated loop sent one, checkpointed with the pending action intact, and emitted zero restore failures. A later batch replayed both saved inputs and completed the pending action. Use that checkpoint boundary for supervisor handoffs while retaining the existing recorded route.

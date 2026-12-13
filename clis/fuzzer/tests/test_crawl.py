@@ -427,6 +427,35 @@ class CrawlTest(unittest.TestCase):
                     self.assertEqual(driver.actions, ["start", "start"])
                     self.assertEqual(transport.call_count, 2)
 
+    def test_given_a_stop_request_during_restore_when_dfs_resumes_then_it_keeps_the_pending_action(self):
+        class Chain(Fixture):
+            screens = {"start": screen("Start", "a"), "a": screen("A", "deep"),
+                       "deep": screen("Deep", "finish"), "finish": screen("Finish")}
+
+        stopping = Event()
+
+        class StopDuringRestore(Chain):
+            def tap(self, strategy, selector):
+                super().tap(strategy, selector)
+                stopping.set()
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["a", "deep", "finish"]}
+        args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            first = crawl.run(Chain(), store, fixture, budget=2, **args)
+            driver = StopDuringRestore()
+            stopped = crawl.run(driver, store, fixture, budget=1, stop_requested=stopping.is_set, **args)
+            self.assertTrue(stopped["checkpointed"])
+            self.assertEqual(driver.actions, ["a"])
+            self.assertNotIn("restoreFailures", stopped)
+            self.assertEqual(stopped["coverage"], first["coverage"])
+
+            resumed_driver = Chain()
+            resumed = crawl.run(resumed_driver, store, fixture, budget=1, **args)
+            self.assertEqual(resumed_driver.actions, ["a", "deep", "finish"])
+            self.assertEqual(resumed["coverage"]["pending"], 0)
+
     def test_given_a_stop_request_during_a_tap_when_dfs_resumes_then_it_continues_from_saved_coverage(self):
         stopping = Event()
 

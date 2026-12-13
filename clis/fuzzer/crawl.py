@@ -24,6 +24,9 @@ BROWSER_TAP_ROLES = {"button", "checkbox", "link", "menuitem", "menuitemcheckbox
                      "menuitemradio", "option", "radio", "switch", "tab", "treeitem"}
 MASCOT_TRANSITION_POSES = {"AgentMascot-pose-dangling", "AgentMascot-pose-landing"}
 
+class RestoreInterrupted(Exception):
+    pass
+
 
 def mascot_pose_markers(observation):
     dom = observation.get("dom", ()) if isinstance(observation, dict) else ()
@@ -525,18 +528,25 @@ class Crawl:
                 return partial(self.read, settle_mascot=True)
         return self.read
 
-    def restore(self, route, required_action=None, *, exact=False, known_viewports=False):
-        return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
+    def restore(self, route, required_action=None, *, exact=False, known_viewports=False, stop_requested=None):
+        def replay_action(key):
+            if stop_requested is not None and stop_requested():
+                raise RestoreInterrupted
+            self.apply(key)
+
+        return checkpoints.restore_route(route, self.read, replay_action, lambda: None, max_steps=len(route),
                                          equivalent=None if exact else self.same_browser_checkpoint,
                                          required_action=required_action,
                                          settled_alternate=self.known_viewport if known_viewports else None,
                                          reader_after=self.reader_after_checkpoint_action)
 
-    def restore_frontier(self, state, key, route, live_route, root, blocked, exact=False, *, skipped_outcomes=()):
+    def restore_frontier(self, state, key, route, live_route, root, blocked, exact=False, *,
+                         skipped_outcomes=(), stop_requested=None):
         screens = self.graph["screens"]
         walk = partial(coverage.walks, screens, skipped_outcomes=skipped_outcomes)
         known_viewports = exact and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions"))
-        restore = partial(self.restore, required_action=key, exact=exact, known_viewports=known_viewports)
+        restore = partial(self.restore, required_action=key, exact=exact, known_viewports=known_viewports,
+                          stop_requested=stop_requested)
         route = next((candidate for screen, candidate, _ in walk(root, blocked)
                       if screen == state and len(candidate) < len(route)), route)
         if live_route is not None and self.journey is None:
@@ -821,7 +831,10 @@ class Crawl:
                     current, offered = self.checkpoint
                 else:
                     current, route = self.restore_frontier(state, key, route, live_route, root, blocked,
-                                                           traversal == "dfs", skipped_outcomes=skipped_outcomes)
+                                                           traversal == "dfs", skipped_outcomes=skipped_outcomes,
+                                                           stop_requested=stop_requested)
+                    if stop_requested is not None and stop_requested():
+                        raise RestoreInterrupted
                     _, offered = self.checkpoint
                     if not route and current != root:
                         self.graph["stopReason"] = {"kind": "fixture-reset-drift", "expected": root, "observed": current}
@@ -851,6 +864,9 @@ class Crawl:
                     before = {"before" + name[0].upper() + name[1:]: path for name, path in image.items()}
                 action_started = monotonic()
                 target, _ = self.discover_action(key)
+            except RestoreInterrupted:
+                checkpointed = True
+                break
             except checkpoints.CheckpointDrift as error:
                 step = error.step
                 pair = (step["screen"], step["target"])
