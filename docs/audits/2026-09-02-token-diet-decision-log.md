@@ -5656,3 +5656,7 @@ GitHub closed the connection to the first upload of a 415.93 MiB screenshot tar 
 ## 2026-12-13 · Preserve alternate viewports from named swipes
 
 The saved DFS graphs held 514 named browser swipe deviations across 30 fixtures. The route, projected state and overlays were identical at the source and both destinations in all 514 cases. In a bounded two-iteration regression, DFS preserved both destinations and reached a control on the observed viewport. Replaying the original stored path still reported the mismatch and preserved the two verified outcomes. A swipe to another route continued to invalidate the stale transition. This check uses the existing checkpoint observations and adds no browser commands.
+
+## 2026-12-13 · Check the drawn shape in the raster template integration
+
+The original browser fixture put the zigzag under the simulated phone status bar. Its stroke-count assertion passed locally with four strokes and 32 pointer samples, while the pointer missed the zigzag and traced the status icons. Hosted Chromium returned six strokes and 51 samples for the same fixture. Moving the fixture below the status bar and rounding its zigzag corners isolated the intended template. At two local raster alignments the pointer visited all 17 interior turns and used 85 and 76 samples. Use the existing 180-sample budget and assert the pointer geometry. The production sampler stays the same.

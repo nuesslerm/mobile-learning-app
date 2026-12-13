@@ -1678,18 +1678,40 @@ fn an_attached_session_proxies_stubs_and_forwards_network_and_feeds_fake_media()
 
 #[test]
 fn given_a_dense_template_when_traced_then_short_turns_do_not_oversample() {
-    let points = (0..35).map(|i| format!("{},{}", 12 + i * 4, if i % 2 == 0 { 25 } else { 33 })).collect::<Vec<_>>().join(" ");
-    let page = format!("<!doctype html><svg data-testid=pad width=180 height=100 style='background:white'><polyline points='{points}' fill=none stroke='#999' stroke-width='5'/></svg>");
+    // Given a template below the device frame's simulated status bar
+    let vertices: Vec<_> = (0..19).map(|i| (f64::from(12 + i * 8), if i % 2 == 0 { 25.0 } else { 33.0 })).collect();
+    let points = vertices.iter().map(|(x, y)| format!("{x},{y}")).collect::<Vec<_>>().join(" ");
+    let page = format!(r##"<!doctype html><svg id="pad" data-testid="pad" width="180" height="100"
+      style="display:block;margin:100px 24px;background:white;touch-action:none">
+      <polyline points="{points}" fill="none" stroke="#999" stroke-width="3" stroke-linejoin="round"/>
+    </svg><output id="drawn" data-testid="drawn"></output><script>
+      const points = [];
+      function record(event) {{
+        const box = pad.getBoundingClientRect();
+        points.push([event.clientX - box.left, event.clientY - box.top]);
+      }}
+      addEventListener('pointerdown', record);
+      addEventListener('pointermove', event => {{ if (event.buttons) record(event); }});
+      addEventListener('pointerup', event => {{ record(event); drawn.textContent = JSON.stringify(points); }});
+    </script>"##);
     let browser = browser_session("wf-browser-template-density-", &serve_page(&page));
     browser.wf(&["start-device", "--headless", "--device", "template"]);
     browser.wf(&["open-link", &browser.base, "--device", "template"]);
 
+    // When the browser traces the raster template
     let run = browser.wf(&["draw-strokes-on", "--id", "pad", "--source", "template", "--human=false", "--device", "template"]);
 
+    // Then it visits every turn within the sample budget
     assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
     let result = &line(&run)["result"];
-    assert_eq!(result["strokes"], 4, "{result}");
-    assert!(result["points"].as_u64().unwrap() <= 180, "{result}");
+    assert!(matches!(result["points"].as_u64(), Some(1..=180)), "{result}");
+    let drawn = browser.wf(&["get-element", "--id", "drawn", "--device", "template"]);
+    assert_eq!(drawn.exit_code, 0, "{}{}", drawn.stdout, drawn.stderr);
+    let drawn: Vec<[f64; 2]> = serde_json::from_str(line(&drawn)["result"]["text"].as_str().unwrap()).unwrap();
+    for &(x, y) in &vertices[1..vertices.len() - 1] {
+        assert!(drawn.iter().any(|[dx, dy]| (dx - x).hypot(dy - y) <= 6.0),
+                "the trace missed the turn at ({x}, {y}): {drawn:?}");
+    }
 }
 
 #[test]
