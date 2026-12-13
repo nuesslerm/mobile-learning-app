@@ -615,6 +615,8 @@ class Crawl:
             self.graph["screens"][current][selected][target] = self.evidence(reached, target, None)
             self.graph["recoveries"].append({"screen": current, "failed": failed, "action": selected,
                                              "destination": target})
+            if self.journey:
+                return self.check_journey(target, reached)
         except (checkpoints.CheckpointError, DriverError) as error:
             self.graph["recoveries"].append({"screen": state, "failed": failed, "error": str(error)})
 
@@ -713,7 +715,7 @@ class Crawl:
                     continue
                 self.graph["blocked"].setdefault(state, {})[key] = str(error)
                 live_route = None
-                self.investigate(state, key, route)
+                journey_result = self.investigate(state, key, route) or journey_result
             else:
                 reached = [*route, {"screen": state, "target": key, "nextScreen": target}]
                 duration = round((monotonic() - action_started) * 1000)

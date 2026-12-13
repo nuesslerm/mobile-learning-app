@@ -5538,3 +5538,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Stage large crawl evidence with an independent ref
 
 - The 47,155,200-byte screenshot tar needed four attempts against the shared state ref. Push attempts totaled 376.1 seconds. Staging the same archive with its already-transferred Git objects took 7.09 seconds on an evidence ref keyed to the source revision. A local Git fixture accepted an identical retry after shared state advanced and refused different bytes under the same evidence revision.
+
+## 2026-12-13 · Check the named outcome immediately after recovery
+
+- The first live model-assisted trial reached the scoped Coding Agent Settings screen in 945 ms of model time, then continued because the completion check ran only on ordinary transitions. A regression test reproduces the missed completion. In the isolated two-selector fixture, the recovered path satisfied its visible check after one action, left two actions pending, and replayed the same path successfully. The model decision took 2.185 seconds. Bundle `run-7f4938bb3d4d1607`.

@@ -711,6 +711,32 @@ class CrawlTest(unittest.TestCase):
         self.assertTrue(graph["recoveries"][0]["failed"].startswith("a:"))
         self.assertTrue(graph["recoveries"][0]["action"].startswith("b:"))
 
+    def test_given_recovery_reaches_the_named_outcome_when_crawled_then_siblings_are_left_pending(self):
+        class Recovers(Fixture):
+            screens = {**Fixture.screens, "start": screen("Start", "a", "b", "c"), "c": screen("C")}
+
+            def tap(self, strategy, selector):
+                if selector == "^a$":
+                    raise DriverError("tap-on", "fixture rejected a")
+                return super().tap(strategy, selector)
+
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "c")
+        ]}
+        driver = Recovers()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"visible": {"text": "B"}}}))
+            result = crawl.run(driver, store, fixture, platform="browser", build="a", budget=5, traversal="dfs",
+                               choose=lambda _, options: options[0], journey=("recover to B", plan))
+        self.assertTrue(result["journey"]["met"])
+        self.assertEqual(driver.actions, ["b"])
+        self.assertEqual(result["coverage"]["pending"], 1)
+
     def test_given_visible_controls_when_discovered_then_the_fixture_prefix_selects_a_safe_action(self):
         class Discover(Fixture):
             screens = {"start": screen("Start", "fixture-a", "other"), "a": screen("A")}
