@@ -135,7 +135,6 @@ class DesktopHandler(SimpleHTTPRequestHandler):
         self.send_header("Sec-WebSocket-Accept", b64encode(digest).decode())
         self.end_headers()
         self.close_connection = True
-        self.connection.settimeout(30)
         try:
             while self.connection.recv(4096):
                 pass

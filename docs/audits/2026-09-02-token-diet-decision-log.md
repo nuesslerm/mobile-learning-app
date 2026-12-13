@@ -5612,3 +5612,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Bound repeated checkpoint drift within a crawl batch
 
 - The saved light Dashboard fixture finished two consecutive batches at 82 states and 264 verified actions while test-list scrolls alternated between adjacent viewports. In the focused nine-attempt regression, the previous loop retried the same action four times and never reached its independent sibling. With the new limit, two restore failures produced one retry and the sibling ran in the same batch. The changed edge remains pending and replay resumes it successfully in the next batch. All 76 fuzzer unit tests passed.
+
+## 2026-12-13 · Keep paired browser fixtures connected during replay
+
+- One idle loopback WebSocket was measured against each server. The previous fixture disconnected after 30.002 seconds. The changed fixture was still connected at 35.003 seconds, when the client ended the check. The change adds no requests or harness commands. All 77 fuzzer unit tests passed, including the loopback idle-connection regression.
