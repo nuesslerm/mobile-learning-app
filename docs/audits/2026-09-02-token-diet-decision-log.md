@@ -5648,3 +5648,7 @@ A snapshot of the two LeetCode account fixtures held 182 collection-scroll resto
 ## 2026-12-13 · Exclude recording markers from raster template capture
 
 A paired Chromium fixture traced the same raster template with and without a visible recording marker. Before the change the clean trace produced four strokes and 33 points, and the marked trace produced eight strokes and 69 points. With the marker excluded from the template capture, both traces produced four strokes and 33 points. The Chromium integration verified the marker was restored on the visible page after sampling. Use the clean capture for handwriting recognition and leave the recording marker available to the rendered browser.
+
+## 2026-12-13 · Resume large DFS evidence uploads
+
+GitHub closed the connection to the first upload of a 415.93 MiB screenshot tar and its 65.70 MiB compressed SQLite index. The same staging tree was divided into six transfers at up to 95 MiB of new file content each. GitHub accepted and returned the first three 90 MiB commits individually. A local bare Git integration interrupted the second push, confirmed the first 16-byte part remained available and the publication ref was absent, and then resumed without resending the verified part. The reconstructed archive matched every original byte. Use an intermediate ref to resume large transfers and publish the completed tree through the normal evidence ref.

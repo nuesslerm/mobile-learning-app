@@ -32,7 +32,9 @@ class RepositoryArtifactTest(unittest.TestCase):
                 with (evidence / name).open("wb") as file:
                     file.truncate(size)
 
-            with patch("fuzzer.repository_artifact.subprocess.run", side_effect=git):
+            with (patch("fuzzer.repository_artifact.subprocess.run", side_effect=git),
+                  patch("fuzzer.repository_artifact.MAX_STAGE_BLOB_BYTES", screenshot_archive_bytes),
+                  patch("fuzzer.repository_artifact.MAX_STAGE_PUSH_BYTES", screenshot_archive_bytes + compressed_index_bytes, create=True)):
                 self.assertEqual(stage(evidence, revision)["ref"], f"refs/wf/fuzzer-evidence/{revision}")
 
     def test_given_a_busy_shared_state_when_staging_crawl_evidence_then_its_own_ref_is_immutable(self):
@@ -77,7 +79,7 @@ class RepositoryArtifactTest(unittest.TestCase):
                 path = f"{first['ref']}:fuzzer/evidence/{revision}/{name}"
                 self.assertEqual(git("show", path, cwd=remote), name.encode())
 
-    def test_given_an_archive_over_the_git_blob_limit_when_staged_then_its_ordered_parts_restore_the_archive(self):
+    def test_given_an_interrupted_archive_upload_when_staged_again_then_it_resumes_and_publishes_all_bytes(self):
         with tempfile.TemporaryDirectory() as working:
             repo = Path(working)
             remote = repo / "remote.git"
@@ -98,10 +100,32 @@ class RepositoryArtifactTest(unittest.TestCase):
             for name in ("crawl.sqlite.gz", "fixtures.tar", "probe.json", "SHA256SUMS"):
                 (evidence / name).write_bytes(b"fixture")
 
-            with chdir(repo), patch("fuzzer.repository_artifact.MAX_STAGE_BLOB_BYTES", 16, create=True):
+            final_ref = f"refs/wf/fuzzer-evidence/{revision}"
+            run = subprocess.run
+            pushes = []
+
+            def interrupt(command, **kwargs):
+                if command[1] == "push":
+                    pushes.append(command[-1])
+                    if len(pushes) == 2:
+                        return subprocess.CompletedProcess(command, 1, "", "Connection closed")
+                return run(command, **kwargs)
+
+            with (chdir(repo), patch("fuzzer.repository_artifact.MAX_STAGE_BLOB_BYTES", 16),
+                  patch("fuzzer.repository_artifact.MAX_STAGE_PUSH_BYTES", 20, create=True),
+                  patch("fuzzer.repository_artifact.subprocess.run", side_effect=interrupt)):
+                with self.assertRaisesRegex(ValueError, "Connection closed"):
+                    stage(evidence, revision)
+                self.assertEqual(git("--git-dir", str(remote), "for-each-ref", final_ref), b"")
+                first_commit, transfer_ref = pushes[0].split(":")
+                self.assertEqual(git("--git-dir", str(remote), "rev-parse", transfer_ref).decode().strip(), first_commit)
+                staged = git("--git-dir", str(remote), "ls-tree", "-r", "-l", transfer_ref).splitlines()
+                self.assertEqual([int(line.split()[3]) for line in staged], [16])
                 receipt = stage(evidence, revision)
                 self.assertEqual(stage(evidence, revision), receipt)
 
+            self.assertEqual(pushes.count(pushes[0]), 1)
+            self.assertEqual(sum(push.endswith(":" + final_ref) for push in pushes), 1)
             self.assertNotIn("screenshots.tar", receipt["files"])
             parts = [name for name in receipt["files"] if name.startswith("screenshots.tar.part-")]
             self.assertEqual(parts, [f"screenshots.tar.part-{index:06d}" for index in range(3)])
