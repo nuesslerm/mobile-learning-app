@@ -86,6 +86,11 @@ class CrawlTest(unittest.TestCase):
 
             session = crawl.Crawl(driver, store, fixture, "browser", "original", path, None, None, None)
             session.reset()
+            settled_route = [{"screen": start, "target": action, "nextScreen": resting}]
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                self.assertEqual(session.restore(settled_route, exact=True), resting)
+
+            session.reset()
             session.read()
             session.apply(action)
             landing, _ = session.read()

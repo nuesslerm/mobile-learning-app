@@ -22,6 +22,13 @@ TARGETED_GESTURES = {"swipe", "draw-strokes-on"}
 BACK_TARGET = {"strategy": "text", "selector": "Back"}
 BROWSER_TAP_ROLES = {"button", "checkbox", "link", "menuitem", "menuitemcheckbox",
                      "menuitemradio", "option", "radio", "switch", "tab", "treeitem"}
+MASCOT_TRANSITION_POSES = {"AgentMascot-pose-dangling", "AgentMascot-pose-landing"}
+
+
+def mascot_pose_markers(observation):
+    dom = observation.get("dom", ()) if isinstance(observation, dict) else ()
+    return {row["id"] for row in dom if row.get("visible", True)
+            and (row.get("id") or "").startswith("AgentMascot-pose-")}
 
 
 def catalog_fixture(path, name):
@@ -433,11 +440,7 @@ class Crawl:
             now = monotonic()
             if deadline is None:
                 deadline = now + 5
-            if settle_mascot and any(
-                row.get("visible", True) and row.get("id") in
-                ("AgentMascot-pose-dangling", "AgentMascot-pose-landing")
-                for row in observation.get("dom", ())
-            ):
+            if settle_mascot and mascot_pose_markers(observation) & MASCOT_TRANSITION_POSES:
                 last = None
                 continue
             if state == last and now - stable_since >= settle:
@@ -480,20 +483,30 @@ class Crawl:
             fields["fuzzer.action"] = action["verb"]
             perform(self.driver, action, self.live)
 
+    def is_browser_mascot_swipe(self, key):
+        action = self.graph["actions"][key]
+        return self.platform == "browser" and (
+            action["verb"], action.get("strategy"), action.get("selector")
+        ) == ("swipe", "id", "AgentMascot")
+
     def discover_action(self, key):
         self.apply(key)
-        action = self.graph["actions"][key]
-        if self.platform == "browser" and (
-            action["verb"], action.get("strategy"), action.get("selector")
-        ) == ("swipe", "id", "AgentMascot"):
-            return self.read(settle_mascot=True)
-        return self.read()
+        return self.read(settle_mascot=self.is_browser_mascot_swipe(key))
+
+    def reader_after_checkpoint_action(self, step):
+        if self.is_browser_mascot_swipe(step["target"]):
+            observation = self.saved_observation(step["nextScreen"])
+            poses = mascot_pose_markers(observation["elements"]) if observation else set()
+            if poses and not poses & MASCOT_TRANSITION_POSES:
+                return partial(self.read, settle_mascot=True)
+        return self.read
 
     def restore(self, route, required_action=None, *, exact=False, known_viewports=False):
         return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
                                          equivalent=None if exact else self.same_browser_checkpoint,
                                          required_action=required_action,
-                                         settled_alternate=self.known_viewport if known_viewports else None)
+                                         settled_alternate=self.known_viewport if known_viewports else None,
+                                         reader_after=self.reader_after_checkpoint_action)
 
     def restore_frontier(self, state, key, route, live_route, root, blocked, exact=False, *, skipped_outcomes=()):
         screens = self.graph["screens"]
@@ -539,18 +552,21 @@ class Crawl:
         source = screens.get(step["screen"], {})
         return bool(source.get("route")) and source == screens.get(step["nextScreen"]) == screens.get(observed)
 
+    def saved_observation(self, expected):
+        digest = self.graph["observations"].get(expected)
+        if not digest:
+            return None
+        saved = self.store.directory / "observations" / f"{digest}.json"
+        return json.loads(saved.read_text()) if saved.is_file() else (
+            self.dataset.observation(digest) if self.dataset is not None else None)
+
     def same_browser_checkpoint(self, step, observed):
         expected = step["nextScreen"]
         semantic = self.graph["identities"].get(expected)
         if (self.platform != "browser" or not semantic or not semantic["route"]
                 or semantic != self.graph["identities"][observed]):
             return False
-        digest = self.graph["observations"].get(expected)
-        if not digest:
-            return False
-        saved = self.store.directory / "observations" / f"{digest}.json"
-        record = json.loads(saved.read_text()) if saved.is_file() else (
-            self.dataset.observation(digest) if self.dataset is not None else None)
+        record = self.saved_observation(expected)
         if not record:
             return False
         match = identity.browser_view_match(record["elements"], self.live,

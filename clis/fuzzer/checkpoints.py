@@ -64,16 +64,17 @@ def capture_route(actions, *, max_steps=MAX_STEPS):
 
 
 def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STEPS,
-                  equivalent=None, required_action=None, settled_alternate=None):
+                  equivalent=None, required_action=None, settled_alternate=None, reader_after=None):
     """Resolve each recorded control by name against the current screen."""
     if not route or len(route) > max_steps or capture_route(route, max_steps=max_steps) != route:
         raise CheckpointError("Invalid checkpoint route")
 
     def expected(state, previous=None, next_action=None):
+        observe = reader_after(previous) if previous and reader_after else read
         deadline = time.monotonic() + wait_seconds
         last = None
         while True:
-            current, controls = read()
+            current, controls = observe()
             if current == state:
                 return current, controls
             if (previous and equivalent and (next_action is None or next_action in controls.values())

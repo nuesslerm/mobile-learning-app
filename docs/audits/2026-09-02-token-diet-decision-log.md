@@ -5684,3 +5684,7 @@ The two baseline Chromium swipes from the light DS Golden Tests fixture recorded
 ## 2026-12-13 · Resume a stalled viewport search across DFS batches
 
 The light CI branch spent all 32 iterations of batch 37 on restore misses. In a paired Chromium trial from the same saved CI graph, both versions hit the same two restore misses before the batch ended. The baseline spent the next iteration on another restore miss. The updated crawl verified the sibling scroll on its first resumed iteration. Both copies retained the historical viewport and its pending controls. The isolated trials took 51.0 and 43.5 seconds, respectively. Their timings describe one paired trial. Carry repeatedly missed viewport outcomes into the next batch only while a browser DFS search is stalled and another candidate is reachable. Clear the carryover when an action resolves. Browser bundles `run-0ea6c7b520dbae23` and `run-8e120a34528fb121`.
+
+## 2026-12-13 · Match the saved mascot pose during exact replay
+
+The original Tamil ஆ replay stopped at step three of a five-step path because it observed the landing animation. An isolated replay that waited for the dock to settle matched all five recorded fingerprints. With the fuzzer change, the ordinary exact replay matched all five and reached Practice complete. Use the existing wait when the saved hierarchy contains a resting pose. The regression also verified exact replay of a historical landing pose. Browser bundles `run-7e4477700de5294a`, `run-477ac359426a4454`, and `run-7fb324b3b78d43b1`.
