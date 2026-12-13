@@ -35,6 +35,13 @@ fn load(root: &Path, rel: &str) -> Result<Value, String> {
     docs.first().map(to_value).ok_or_else(|| format!("{rel}: empty"))
 }
 
+/// What an inlined call left for a later call: the ids of its jobs, the condition they run on, and what they waited for.
+struct Carried {
+    ids: Vec<String>,
+    ran: Option<String>,
+    waited: Vec<String>,
+}
+
 /// An input as the expression that stands for it.
 fn literal(v: &Value) -> String {
     match v {
@@ -167,7 +174,7 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
         out.insert(id.clone(), job.clone());
     }
     // Per call: the ids of the jobs it became and the condition that runs them, for a later call that needs it
-    let mut carried: BTreeMap<String, (Vec<String>, Option<String>, Vec<String>)> = BTreeMap::new();
+    let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
     for (call_id, call) in &calls {
     let callee_path = call["uses"].as_str().and_then(|u| u.strip_prefix("./")).ok_or_else(|| format!("{caller}: `{call_id}` must use a local workflow"))?;
     let callee = load(root, callee_path)?;
@@ -197,14 +204,14 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
     let call_name = call["name"].as_str().unwrap_or(call_id);
     let mut call_needs: Vec<String> = Vec::new();
     for need in names(&call["needs"]) {
-        match carried.get(*&need.as_str()) {
-            Some((ids, _, waited)) => call_needs.extend(ids.iter().chain(waited).cloned()),
+        match carried.get(need.as_str()) {
+            Some(c) => call_needs.extend(c.ids.iter().chain(&c.waited).cloned()),
             None => call_needs.push(need),
         }
     }
     let mut call_if = call["if"].as_str().map(bare);
     // `needs.<call>.result != 'skipped'` of an earlier call: that call ran when its own condition held
-    for (earlier, (_, ran, _)) in &carried {
+    for (earlier, Carried { ran, .. }) in &carried {
         if let Some(text) = &call_if {
             let skipped = format!("needs.{earlier}.result != 'skipped'");
             let replaced = text.replace(&skipped, &format!("({})", ran.clone().unwrap_or_else(|| "true".into())));
@@ -286,7 +293,7 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
         emitted.push(id.clone());
         out.insert(id.clone(), Value::Object(ordered));
     }
-    carried.insert((*call_id).clone(), (emitted, call_if.clone(), names(&call["needs"])));
+    carried.insert((*call_id).clone(), Carried { ids: emitted, ran: call_if.clone(), waited: names(&call["needs"]) });
     if callee.get("defaults").is_some() {
         return Err(format!("{callee_path}: top-level `defaults` is not carried over"));
     }
