@@ -1,0 +1,54 @@
+# Mobile app DFS crawl wrap-up
+
+The crawl stopped at saved checkpoints on 2026-12-13 19:05 UTC. This report covers what it captured through that point and keeps the remaining frontier available for a later run. [GitHub issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+## Coverage at shutdown
+
+**28.6% of the reachable action frontier was verified.** The stored graphs held 22,614 verified reachable actions and 56,478 eligible reachable actions across 73 light and dark browser fixtures. Ten fixtures had no reachable eligible actions left. New paths can change the denominator.
+
+| Area by fixture entry | Fixtures | Verified reachable | Eligible | Frontier empty |
+| --- | ---: | ---: | ---: | ---: |
+| Coding Agent | 16 | 4,705 | 8,100 | 2 |
+| Dashboards | 9 | 3,437 | 6,581 | 2 |
+| Design-system golden tests | 2 | 404 | 561 | 0 |
+| Library and editor | 26 | 7,968 | 21,148 | 4 |
+| Settings and account | 5 | 2,438 | 8,005 | 0 |
+| Showcase | 4 | 747 | 3,347 | 0 |
+| Tamil | 11 | 2,915 | 8,736 | 2 |
+
+The saved graphs contain **5,884 distinct screen fingerprints** and 25,005 verified fixture-scoped actions in total. 23,640 pending actions sit behind paths that currently lack a verified route from reset. The graphs also retain 111 blocked actions and 65,725 occurrences where a control was covered or otherwise unavailable in the recorded viewport. The reachable percentage uses the verified and eligible reachable counts above.
+
+SQLite holds 26,816 recorded path entries, 17,826 shortest-path entries, and 1,826,532 ordered step references. Those indexes can share transitions. The local readback resolved a screenshot file and hierarchy row for all 9,521 snapshots in this census.
+
+## Paths worth keeping
+
+| User task | What the run established | Evidence |
+| --- | --- | --- |
+| Recover from an invalid pairing code | The revised flow returned directly to code entry, preserved the QR fallback, and exposed Refresh workspaces when the catalog was empty. Verified in both browser themes and on a disposable iPhone simulator. | [Onboarding and Mobbin pilot](2026-12-11-fuzzer-crawl-onboarding.md) · [Simulator update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/a7a4b343-49d9-4dd8-9cfe-ad0200977969) |
+| Hold, reorder, and resume a Coding Agent queue | From the sidebar to the seeded Notes thread, the simulator moved Bravo ahead of Alpha, resumed the queue and displayed both replies. The service recorded one start and finish for each turn in the reordered sequence. | run-6b011989117c10f1 · [Exact iOS update job](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49134008147/job/151145216518) |
+| Find and complete a Tamil learning task | Clean Chromium replay matched all 16 saved Tamil Greetings checkpoints and verified completion. A separate six-action route verified the flashcard link stayed clear of the dock in the simulator. The handwriting route also verified two pen-width changes and opening Check strokes. | run-4d1987b78fe8122c, run-a613c96b147fbbf4, run-c6d0ac9e18e9fd4a · [Tamil usability findings](2026-12-12-dfs-usability.md) |
+| Save to a specific list when names match | Two 14-action paths in each theme selected different rows with identical names. After reopening Add to List, only the selected row showed Already in the list. Both saved paths replayed after the raw IDs changed. Separate hosted-index replays verified that list membership survived reload. | run-29190ac65168eb8f, run-2fe730d8ab592a9d, run-2f063ef8a8c2515a, run-201845ae53ee639f · [Selector fix](https://github.com/nuesslerm/mobile-learning-app/commit/017178ebe6d65e4360e1557aff8585eb28158666) |
+| Return from the editor with changes and customize the Symbol Bar | Chromium replayed the six-action Unsaved changes path. A separate scoped drag moved group three to the second slot and matched the exact archived result twice in each theme. | run-ac390190b42fa197, run-88d8410abcd62926, run-54d3300d104ea082 · [Saved gesture fix](https://github.com/nuesslerm/mobile-learning-app/commit/ba23dc8a7506d46511e4749ea99112da09367c38) |
+| Navigate Dashboards and dismiss a sheet | A clean browser matched the hosted fingerprint for Infrastructure from the Dashboards sidebar entry. The Showcase fixture also verified dismissing a sheet with a swipe. | run-ae4c99a3105c599e, run-f81138e28242b157 · [Hosted checkpoint](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49039290976) |
+
+The simulator checks cover the pinned update and observed interactions. Physical iPhone QR scanning remains deferred. The hosted CLI flow suite passed on the calibrated-swipe revision. The hosted run for registered browser IDs stopped in the build job when an external package feed returned HTTP 403. [Hosted CLI run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49146439445) · [Package setup failure](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49149127519/job/151191732903)
+
+## What cost time
+
+- **Repeated fixture mutations.** One dark Library batch took 31.5 minutes. Three Library roots had paths of 98–123 actions that confirmed the same synthetic list name 29–38 times. The next-action ordering trial kept all 3,689 eligible actions and moved the immediate restore depths from 72, 124 and 38 to 11, 11 and 8. Bundles run-6502309f97167dd8 and run-930fe39584e0356a.
+- **Expensive restores to a slightly different viewport.** In dark Tamil, hundreds of pending Review actions shared an approach with five swipes. A seven-action route reached and replayed the exact Review checkpoint, saving one action on each restore and preserving the original path. Bundle run-e3a3a8b2e1bfdb8d.
+- **Presentation changes can dominate fingerprint counts.** Landing versus resting mascot poses and offscreen duplicate list rows generated more checkpoints. Some were presentation-only. Other cases exposed genuinely distinct membership effects. The duplicate-row test is evidence for preserving actions with distinct state changes even when labels match. Bundles run-1ad2d003ab776fb5 and run-dcccb3cacae6c826.
+
+## A smaller next-pass experiment
+
+Start from an explicit user task and its observable success or recovery condition. Include release-critical tasks, state changes with possible data loss, and one representative journey per sidebar area. Use their shortest verified prefixes before expanding gestures, alternate inputs or error paths.
+
+Within each priority tier, rank candidates by expected new evidence per minute. Give credit for a new completed task, a distinct visible or persisted state change, a reproducible failure, or a gap in platform coverage. Estimate cost from the recorded prefix length, restore failures and runtime. Repeated inputs that yield the same visible controls and effect can wait behind unexplored tasks. Keep the saved screenshots and paths available for comparison.
+
+Compare this ordering with plain DFS under the same wall-clock budget. Count verified task completions, actionable findings with clean replays, and median time to the first result. Report raw screenshot and fingerprint counts alongside those measures.
+
+## Evidence and retained work
+
+The latest independently verified hosted archive is the **635.17 MiB interim checkpoint**. It contains 7,196 lossless WebP files. Its SQLite index resolves a screenshot and a hierarchy at both ends of all 939,815 indexed steps, and the downloaded tar matched the published SHA-256. The shutdown census above includes newer locally stored paths. [Hosted screenshot tar](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49136984148/artifacts/16685394633) · [Hosted SQLite index](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49136984148/artifacts/16686122135)
+
+The saved frontier and the final exhaustive archive remain open on #130. This report is the handoff for reevaluating where the next run should spend its time.
