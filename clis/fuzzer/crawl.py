@@ -683,6 +683,7 @@ class Crawl:
                          if traversal == "dfs" else coverage.frontier)
         live_route = [] if traversal == "dfs" else None
         restore_failures = {}
+        drift_attempts = Counter()
         checkpointed = False
         for _ in range(budget):
             if journey_result and journey_result["met"]:
@@ -739,6 +740,11 @@ class Crawl:
                 target, _ = self.read()
             except checkpoints.CheckpointDrift as error:
                 self.invalidate_replay_step(error)
+                step = error.step
+                pair = (step["screen"], step["target"])
+                drift_attempts[pair] += 1
+                if drift_attempts[pair] >= 2:
+                    restore_failures[pair] = {"screen": pair[0], "action": pair[1], "error": str(error)}
                 live_route = None
                 continue
             except (checkpoints.CheckpointError, DriverError) as error:

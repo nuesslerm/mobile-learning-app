@@ -412,6 +412,42 @@ class CrawlTest(unittest.TestCase):
             self.assertTrue(resumed["journey"]["met"])
             self.assertNotEqual(resumed["journey"]["screen"], journey["screen"])
 
+    def test_given_repeated_restore_drift_when_crawling_then_it_leaves_the_step_pending_and_explores_a_sibling(self):
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["a", "b", "deep", "finish"]}
+        rig = Fixture()
+        rig.screens = {**rig.screens, "deep": screen("Deep", "finish"), "finish": screen("Finish")}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+            initial = crawl.run(rig, store, fixture, budget=2, **args)
+            path = Path(initial["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            action = next(key for key in graph["actions"] if graph["actions"][key]["selector"] == "a")
+            branch, = graph["screens"][start][action]
+            deep_action = next(key for key in graph["actions"] if graph["actions"][key]["selector"] == "deep")
+            deep, = graph["screens"][branch][deep_action]
+            original_restore = crawl.Crawl.restore_frontier
+            step = {"screen": start, "target": action, "nextScreen": branch}
+
+            def restore(crawler, state, *options):
+                if state == deep:
+                    raise checkpoints.CheckpointDrift(step, deep)
+                return original_restore(crawler, state, *options)
+
+            rig.actions.clear()
+            with patch.object(crawl.Crawl, "restore_frontier", restore):
+                report = crawl.run(rig, store, fixture, budget=9, **args)
+            self.assertEqual(rig.actions, ["a", "b"])
+            self.assertEqual(len(report["restoreFailures"]), 1)
+            self.assertEqual(report["restoreFailures"][0]["action"], action)
+            repaired = json.loads(path.read_text())
+            self.assertIn(action, repaired["replayPending"][start])
+            self.assertEqual(len(repaired["replayDrift"]), 2)
+
+            resumed = crawl.run(rig, store, fixture, budget=5, **args)
+            self.assertEqual(resumed["coverage"]["pending"], 0)
+
     def test_given_nested_duplicate_labels_when_resolving_then_only_the_deepest_control_matches(self):
         action = {"verb": "tap-on", "strategy": "text", "selector": "Mobile checkout"}
         parent = {"label": "Mobile checkout", "locator": ":root > div:nth-child(1)"}

@@ -5608,3 +5608,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Normalize generated saved-list timestamps
 
 - Three captured Chromium checkpoints showed the same newly created Library list with a different timestamp in its element ID after each reset. The original fingerprinting produced three checkpoints. Masking the timestamp produced one. The list position and membership label still change the checkpoint, and discovery offers the unique visible label for replay. The check adds no browser commands.
+
+## 2026-12-13 · Bound repeated checkpoint drift within a crawl batch
+
+- The saved light Dashboard fixture finished two consecutive batches at 82 states and 264 verified actions while test-list scrolls alternated between adjacent viewports. In the focused nine-attempt regression, the previous loop retried the same action four times and never reached its independent sibling. With the new limit, two restore failures produced one retry and the sibling ran in the same batch. The changed edge remains pending and replay resumes it successfully in the next batch. All 76 fuzzer unit tests passed.
