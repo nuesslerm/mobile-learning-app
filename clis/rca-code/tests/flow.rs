@@ -64,7 +64,7 @@ fn given_a_service_that_refuses_when_asked_then_its_code_and_message_come_back()
 }
 
 #[test]
-fn given_nothing_listening_when_asked_then_it_fails_at_once_naming_the_url() {
+fn given_nothing_listening_when_asked_then_it_fails_after_its_attempts_naming_the_url() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("ws://{}", listener.local_addr().unwrap());
     drop(listener);

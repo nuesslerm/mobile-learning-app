@@ -14,9 +14,9 @@ path = "src/bin/rca-code.rs"
 test = false
 
 [dependencies]
-agent-api-client = { version = "0.1", registry = "mla" }
 agent-api-runs = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
+model-call = { version = "0.1", registry = "mla" }
 waits = { version = "0.2", registry = "mla" }
 
 [dev-dependencies]

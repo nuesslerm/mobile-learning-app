@@ -1,11 +1,7 @@
 use crate::domain::{self, Ask, DEFAULT_URL};
-use agent_api_client::{Client, Config};
 use agent_api_runs::{AskParams, RUNS_ASK};
 use serde_json::Value;
 use std::io::Read;
-use std::time::Duration;
-
-const CONNECT: Duration = Duration::from_secs(10);
 
 fn params(ask: &Ask) -> AskParams {
     AskParams {
@@ -26,15 +22,13 @@ fn params(ask: &Ask) -> AskParams {
     }
 }
 
-/// One `runs.ask`: the run as the service reports it, or why there is none. Opening the socket and the answer each stop at `deadline`.
+/// One `runs.ask`: the run as the service reports it, or why there is none. Each attempt stops at `deadline`; only a socket that never opened or dropped is tried again.
 pub fn ask(url: &str, bearer: &str, ask: &Ask) -> Result<Value, String> {
-    let mut config = Config::new(url, bearer);
-    config.call_timeout = ask.deadline;
-    config.connect_timeout = CONNECT.min(ask.deadline);
-    let mut client = Client::connect(config).map_err(|e| format!("the rca service at {url} could not be opened: {e}"))?;
-    let params = serde_json::to_value(params(ask)).map_err(|e| e.to_string())?;
-    let answered = client.call(RUNS_ASK, params).map_err(|e| format!("runs.ask: {e}"))?;
-    Ok(answered["run"].clone())
+    let options = model_call::Options { deadline: ask.deadline, ..model_call::Options::default() };
+    model_call::ask(url, bearer, &params(ask), &options).map_err(|f| match f.code.as_str() {
+        "CONNECT" => format!("the rca service at {url} could not be opened: {}", f.message),
+        _ => format!("runs.ask: {f}"),
+    })
 }
 
 /// `rca-code ask ...`: prints the answer on stdout. The exit code is 1 on any failure, 0 under `--advisory`, which only says why on stderr.
