@@ -352,14 +352,34 @@ fn rename_in(v: &mut Value, rename: &BTreeMap<String, String>, area: &str) {
     }
 }
 
+/// How a combined run tells an area's jobs apart: every job is named `<area> / <name>` (the shared ones `ci / <name>`) and carries `WF_CI_AREA`,
+/// so the run's report, comment and timings list only the jobs of their own area.
+fn name_for_report(job: &mut Value, id: &str, area: &str, _call: &str) {
+    let shared = SHARED.contains(&id);
+    let prefix = if shared { "ci".to_string() } else { area.to_string() };
+    let Some(m) = job.as_object_mut() else { return };
+    let name = m.get("name").and_then(Value::as_str).unwrap_or(id).to_string();
+    let bare = name.split_once(" / ").map_or(name.as_str(), |(_, rest)| rest);
+    let own = name.strip_prefix(&format!("{area} / ")).is_some();
+    let rest = if own || name.split_once(" / ").is_some_and(|(head, _)| head == area) { bare.to_string() } else { name.clone() };
+    m.insert("name".into(), json!(format!("{prefix} / {rest}")));
+    if !shared && !m.contains_key("uses") {
+        let mut env = m.get("env").and_then(Value::as_object).cloned().unwrap_or_default();
+        env.insert("WF_CI_AREA".into(), json!(area));
+        m.insert("env".into(), Value::Object(env));
+    }
+}
+
 /// Several areas as one workflow: the first caller's trigger and `wf-build` serve every area, every other job is prefixed by its area
 /// (`cli_core-plan`), the `needs` of each follow, and the run artifacts of an area carry its name. The workflow is the first caller's.
 pub fn combine(root: &Path, callers: &[&str]) -> Result<Value, String> {
     let mut out: Map<String, Value> = Map::new();
     let mut doc = Map::new();
+    let mut call_names: Vec<String> = Vec::new();
     for (n, caller) in callers.iter().enumerate() {
         let flat = inline(root, caller)?;
         let area = Path::new(caller).file_stem().and_then(|s| s.to_str()).unwrap_or(caller).to_string();
+        call_names.push(area.clone());
         let jobs = flat["jobs"].as_object().ok_or_else(|| format!("{caller}: no jobs"))?;
         let rename: BTreeMap<String, String> = jobs.keys().filter(|id| !SHARED.contains(&id.as_str())).map(|id| (id.clone(), format!("{area}-{id}"))).collect();
         for (id, job) in jobs {
@@ -368,6 +388,7 @@ pub fn combine(root: &Path, callers: &[&str]) -> Result<Value, String> {
             }
             let mut job = job.clone();
             rename_in(&mut job, &rename, &area);
+            name_for_report(&mut job, id, &area, call_names.get(n).map_or(area.as_str(), String::as_str));
             if let Some(needs) = job.get_mut("needs").and_then(Value::as_array_mut) {
                 for need in needs.iter_mut() {
                     if let Some(new) = need.as_str().and_then(|x| rename.get(x)) {
