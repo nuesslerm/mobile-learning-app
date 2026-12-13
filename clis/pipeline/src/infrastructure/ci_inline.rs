@@ -464,8 +464,29 @@ pub fn combine(root: &Path, callers: &[&str]) -> Result<Value, String> {
             doc = flat.as_object().cloned().unwrap_or_default();
         }
     }
+    one_dashboard(&mut out, &call_names);
     doc.insert("jobs".into(), Value::Object(out));
     Ok(Value::Object(doc))
+}
+
+/// The dashboard deploys to one Pages environment, so a run of several areas has one: the last area's, which then waits on every area's report.
+fn one_dashboard(jobs: &mut Map<String, Value>, areas: &[String]) {
+    let is_dashboard = |j: &Value| j["name"].as_str().is_some_and(|n| n.contains(" / dashboard / "));
+    let owners: Vec<&String> = areas.iter().filter(|a| jobs.iter().any(|(id, j)| id.starts_with(&format!("{a}-")) && is_dashboard(j))).collect();
+    let Some(last) = owners.last().map(|a| (*a).clone()) else { return };
+    jobs.retain(|id, j| !is_dashboard(j) || id.starts_with(&format!("{last}-")));
+    let reports: Vec<String> = areas.iter().map(|a| format!("{a}-report")).filter(|r| jobs.contains_key(r)).collect();
+    for (id, job) in jobs.iter_mut() {
+        if id.starts_with(&format!("{last}-")) && is_dashboard(job) && job["name"].as_str().is_some_and(|n| n.ends_with("/ build")) {
+            let mut needs = needs_of(job);
+            for r in &reports {
+                if !needs.contains(r) {
+                    needs.push(r.clone());
+                }
+            }
+            job["needs"] = json!(needs);
+        }
+    }
 }
 
 #[cfg(test)]

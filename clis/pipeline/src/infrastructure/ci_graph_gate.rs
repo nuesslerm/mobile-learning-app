@@ -14,6 +14,8 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const AREAS: &str = "clis/pipeline/data/ci-graph-areas.json";
 const COSTS: &str = "clis/pipeline/data/ci-graph-costs.json";
+/// GitHub refuses a workflow file over about 512 KB (measured: 500 KB passes, 560 KB fails); the guard speaks before it does.
+const COMBINED_MAX_BYTES: usize = 450_000;
 const LINT_DEADLINE: Duration = Duration::from_secs(120);
 
 pub struct Report {
@@ -88,6 +90,9 @@ pub fn check(root: &Path, write: bool) -> Report {
                     }
                 } else if std::fs::read_to_string(&target).ok().as_deref() != Some(text.as_str()) {
                     findings.push(format!("{file} differs from its spec (`wf check --ci-graph --write` regenerates it)"));
+                }
+                if text.len() > COMBINED_MAX_BYTES {
+                    findings.push(format!("{file} is {} KB, over the {} KB GitHub refuses a workflow file at about 512 KB; split an area into its own reusable workflow", text.len() / 1000, COMBINED_MAX_BYTES / 1000));
                 }
                 findings.extend(lint(root, file));
                 rows.push(json!({"combined": file, "areas": callers.len(), "jobs": doc["jobs"].as_object().map_or(0, Map::len)}));
