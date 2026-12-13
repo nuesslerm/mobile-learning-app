@@ -1,6 +1,6 @@
 [package]
 name = "model-call"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 publish = false
 description = "One prompt to rca's ladder over runs.ask with a deadline, a retry of the transient failures and one error shape (issue 131, D6)"
