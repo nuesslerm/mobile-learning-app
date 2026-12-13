@@ -488,10 +488,20 @@ class Crawl:
                 try:
                     return self.restore(suffix, key), [*live_route, *suffix]
                 except (checkpoints.CheckpointError, DriverError) as error:
+                    if (not live_route and isinstance(error, checkpoints.CheckpointDrift)
+                            and self.scroll_alternative(error, root)
+                            and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions"))):
+                        raise
                     self.checkpoint_adjustments.append({"expected": state, "observed": self.checkpoint[0],
                                                         "reason": "live-route-reset", "error": str(error)})
         self.reset()
         return (self.restore(route, key) if route else self.read()[0]), route
+
+    def scroll_alternative(self, error, root):
+        route = error.observed_route
+        if (self.platform == "browser" and route and route[0]["screen"] == root
+                and self.graph["actions"][error.step["target"]]["verb"] == "scroll"):
+            return route
 
     def same_browser_checkpoint(self, step, observed):
         expected = step["nextScreen"]
@@ -573,7 +583,10 @@ class Crawl:
                 raise DriverError("replay", "Fixture reset produced a different starting checkpoint")
         except checkpoints.CheckpointError as error:
             if isinstance(error, checkpoints.CheckpointDrift):
-                self.invalidate_replay_step(error)
+                step = error.step
+                outcomes = self.graph["screens"][step["screen"]][step["target"]]
+                if not (error.observed in outcomes and self.scroll_alternative(error, self.graph["start"])):
+                    self.invalidate_replay_step(error)
             if self.journey:
                 self.save_replay(destination, route, started, {"met": False, "error": str(error)})
             raise DriverError("replay", str(error)) from error
@@ -686,6 +699,8 @@ class Crawl:
         drift_attempts = Counter()
         checkpointed = False
         scroll_retry = None
+        restored_scroll_outcomes = 0
+        observed_frontier = None
         for _ in range(budget):
             if journey_result and journey_result["met"]:
                 break
@@ -696,7 +711,15 @@ class Crawl:
             blocked.update({pair: 2 for pair in restore_failures})
             blocked.update({(state, key): 2 for state, actions in self.graph["deferred"].items()
                             for key in actions if not self.graph["screens"][state][key]})
-            task = find_frontier(self.graph["screens"], root, blocked)
+            task = None
+            if observed_frontier:
+                task = find_frontier(self.graph["screens"], observed_frontier[-1]["nextScreen"], blocked)
+                if task:
+                    state, key, suffix = task
+                    task = state, key, [*observed_frontier, *suffix]
+                observed_frontier = None
+            if task is None:
+                task = find_frontier(self.graph["screens"], root, blocked)
             if task is None and self.graph.get("inheritedCheckpoints"):
                 pending = self.graph["inheritedCheckpoints"]
                 task = next(((screen, None, route) for screen, route, _ in coverage.walks(self.graph["screens"], root, blocked)
@@ -744,9 +767,21 @@ class Crawl:
                 self.apply(key)
                 target, _ = self.read()
             except checkpoints.CheckpointDrift as error:
-                self.invalidate_replay_step(error)
                 step = error.step
                 pair = (step["screen"], step["target"])
+                alternate = self.scroll_alternative(error, root) if traversal == "dfs" else None
+                if alternate and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions")):
+                    outcomes = self.graph["screens"][pair[0]][pair[1]]
+                    if error.observed not in outcomes:
+                        outcomes[error.observed] = {**self.evidence(alternate, error.observed, None),
+                                                    "observedDuringRestore": True}
+                        restored_scroll_outcomes += 1
+                        observed_frontier = alternate
+                    restore_failures[state, key] = {"screen": state, "action": key, "error": str(error)}
+                    live_route = alternate
+                    _write(self.path, self.graph)
+                    continue
+                self.invalidate_replay_step(error)
                 drift_attempts[pair] += 1
                 if drift_attempts[pair] >= 2:
                     restore_failures[pair] = {"screen": pair[0], "action": pair[1], "error": str(error)}
@@ -814,6 +849,8 @@ class Crawl:
             report["checkpointed"] = True
         if scroll_retry:
             report["scrollRetry"] = scroll_retry
+        if restored_scroll_outcomes:
+            report["restoredScrollOutcomes"] = restored_scroll_outcomes
         if restore_failures:
             report["restoreFailures"] = list(restore_failures.values())
         if self.checkpoint_adjustments:

@@ -17,6 +17,7 @@ class CheckpointDrift(CheckpointError):
     def __init__(self, step, observed):
         self.step = step
         self.observed = observed
+        self.observed_route = None
         super().__init__(f"Checkpoint expected screen {step['nextScreen']}, observed {observed}")
 
 
@@ -73,17 +74,18 @@ def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STE
         while True:
             current, controls = read()
             if current == state:
-                return controls
+                return current, controls
             if (previous and equivalent and (next_action is None or next_action in controls.values())
                     and equivalent(previous, current)):
-                return controls
+                return current, controls
             if time.monotonic() >= deadline:
                 if previous is not None:
                     raise CheckpointDrift(previous, current)
                 raise CheckpointError(f"Checkpoint expected screen {state}, observed {current}")
             time.sleep(0.1)
 
-    controls = expected(route[0]["screen"])
+    _, controls = expected(route[0]["screen"])
+    exact_prefix = True
     for index, step in enumerate(route):
         refs = [ref for ref, name in controls.items() if name == step["target"]]
         if len(refs) != 1:
@@ -94,7 +96,13 @@ def restore_route(route, read, tap, escape, *, wait_seconds=5, max_steps=MAX_STE
         else:
             tap(ref)
         next_action = route[index + 1]["target"] if index + 1 < len(route) else required_action
-        controls = expected(step["nextScreen"], step, next_action)
+        try:
+            current, controls = expected(step["nextScreen"], step, next_action)
+        except CheckpointDrift as error:
+            if exact_prefix:
+                error.observed_route = [*route[:index], {**step, "nextScreen": error.observed}]
+            raise
+        exact_prefix = exact_prefix and current == step["nextScreen"]
     return route[-1]["nextScreen"]
 
 

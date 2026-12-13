@@ -46,6 +46,43 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_scroll_reaches_two_viewports_when_dfs_restores_then_both_paths_are_retained(self):
+        class Viewports(Fixture):
+            screens = {"start": screen("Top"), "old": screen("Old viewport", "old-next"),
+                       "new": screen("New viewport", "new-next"), "new-next": screen("New detail")}
+            viewport = "old"
+
+            def gesture(self, action, observation):
+                self.actions.append("scroll")
+                self.current = self.viewport
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["old-next", "new-next"],
+                   "preferActionPrefixes": ["old-next", "new-next"],
+                   "actions": [{"verb": "scroll", "from": [210, 680], "to": [210, 260]}]}
+        rig = Viewports()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+            first = crawl.run(rig, store, fixture, budget=1, **args)
+            path = Path(first["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            scroll, = graph["screens"][start]
+            old, = graph["screens"][start][scroll]
+            rig.viewport = "new"
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                continued = crawl.run(rig, store, fixture, budget=2, **args)
+                self.assertEqual(continued["restoredScrollOutcomes"], 1)
+                graph = json.loads(path.read_text())
+                self.assertIn(old, graph["screens"][start][scroll])
+                new, = set(graph["screens"][start][scroll]) - {old}
+                self.assertEqual(graph["screens"][start][scroll][new]["route"],
+                                 [{"screen": start, "target": scroll, "nextScreen": new}])
+                self.assertIn("new-next", rig.actions)
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(rig, store, fixture, budget=1, destination=old, **args)
+            self.assertEqual(set(json.loads(path.read_text())["screens"][start][scroll]), {old, new})
+
     def test_given_a_scroll_transport_timeout_when_dfs_resumes_then_it_retries_from_a_clean_fixture_once(self):
         class ScrollFixture(Fixture):
             screens = {"start": screen("Top"), "bottom": screen("Bottom")}
@@ -113,6 +150,22 @@ class CrawlTest(unittest.TestCase):
             observation = driver.observe_for_path()
         run.assert_called_once_with("hierarchy", "--paired")
         self.assertEqual(observation, {"dom": dom, "accessibility": accessibility, "route": "/editor"})
+
+    def test_given_recording_badges_when_observing_a_path_then_only_app_elements_are_returned(self):
+        driver = HarnessDriver("wf", "browser", "fixture")
+        base = ":root > body:nth-child(2)"
+        controls = {"id": "counter", "text": "3", "locator": f"{base} > output:nth-child(1)"}
+        dom = [
+            controls,
+            {"id": "wf-browser-tap-indicator", "text": "1", "locator": f"{base} > div:nth-child(2)"},
+            {"id": "wf-browser-drag-indicator", "locator": f"{base} > svg:nth-child(3)"},
+            {"id": "wf-browser-drag-indicator-end", "locator": f"{base} > svg:nth-child(3) > circle:nth-child(1)"},
+            {"id": None, "text": "3", "locator": f"{base} > svg:nth-child(3) > text:nth-child(2)"},
+            {"id": "wf-browser-stroke-indicator", "locator": f"{base} > svg:nth-child(4)"},
+            {"id": None, "text": "4", "locator": f"{base} > svg:nth-child(4) > text:nth-child(2)"},
+        ]
+        with patch.object(driver, "_run", return_value={"dom": dom, "accessibility": []}):
+            self.assertEqual(driver.observe_for_path()["dom"], [controls])
 
     def test_given_an_older_browser_cli_when_observing_then_separate_reads_remain_supported(self):
         driver = HarnessDriver("wf", "browser", "fixture")
@@ -364,6 +417,18 @@ class CrawlTest(unittest.TestCase):
             checkpoints.restore_route([step], read, calls.append, lambda: None, wait_seconds=0,
                                       equivalent=lambda *_: True, required_action="favorite")
         self.assertEqual(calls, ["scroll"])
+
+    def test_given_an_adjusted_prefix_when_later_scroll_drifts_then_it_is_not_an_exact_observed_route(self):
+        steps = [{"screen": "root", "target": "open", "nextScreen": "first"},
+                 {"screen": "first", "target": "scroll", "nextScreen": "second"}]
+        observations = iter([("root", {"open": "open"}), ("near-first", {"scroll": "scroll"}),
+                             ("near-second", {})])
+        tapped = []
+        with self.assertRaises(checkpoints.CheckpointDrift) as failure:
+            checkpoints.restore_route(steps, lambda: next(observations), tapped.append, lambda: None,
+                                      wait_seconds=0, equivalent=lambda step, _: step == steps[0])
+        self.assertEqual(tapped, ["open", "scroll"])
+        self.assertIsNone(failure.exception.observed_route)
 
     def test_given_a_legacy_checkpoint_failure_when_resuming_then_the_undispatched_action_is_retried(self):
         fixture = {"id": "test", "reset": "http://localhost/", "actions": [

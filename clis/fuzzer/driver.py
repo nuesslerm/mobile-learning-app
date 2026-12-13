@@ -6,6 +6,12 @@ import subprocess
 from uuid import uuid4
 
 
+RECORDING_MARKERS = frozenset({
+    "wf-browser-tap-indicator", "wf-browser-drag-indicator",
+    "wf-browser-drag-indicator-end", "wf-browser-stroke-indicator",
+})
+
+
 class DriverError(RuntimeError):
     def __init__(self, verb, message, evidence=None):
         super().__init__(f"{verb}: {message}")
@@ -98,6 +104,10 @@ class HarnessDriver:
         else:
             dom = self._run("hierarchy", "--markup")["elements"]
             accessibility = self._run("hierarchy", "--interactive")["elements"]
+        marker_paths = tuple(row["locator"] + " > " for row in dom
+                             if row.get("id") in RECORDING_MARKERS and row.get("locator"))
+        dom = [row for row in dom if row.get("id") not in RECORDING_MARKERS
+               and not (row.get("locator") or "").startswith(marker_paths)]
         return {
             "dom": dom,
             "accessibility": accessibility,
