@@ -81,7 +81,11 @@ impl DaemonClient {
     }
 
     pub(crate) fn paired_hierarchy(&self) -> Result<Value, String> {
-        let visible = self.call("inspectHierarchy", json!({ "markup": true }))?;
+        let visible = self.call("inspectHierarchy", json!({ "markup": true, "paired": true }))?;
+        if visible["scope"] == "paired" {
+            return Ok(visible);
+        }
+        // A running daemon from before paired reads still returns the markup tree.
         let interactive = self.call("inspectHierarchy", json!({ "interactive": true }))?;
         Ok(json!({ "platform": "browser", "scope": "paired", "dom": visible["elements"], "accessibility": interactive["elements"] }))
     }

@@ -232,6 +232,9 @@ fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then
     let default = s.result(&["hierarchy", "--device", "controls"]);
     eprintln!("four-control hierarchy fixture: visible {} ms, interactive {interactive_ms} ms", started.elapsed().as_millis());
     let save = s.result(&["get-element", "--id", "save", "--device", "controls"]);
+    let markup = s.result(&["hierarchy", "--markup", "--device", "controls"]);
+    let pair = s.call("inspectHierarchy", json!({ "name": "controls", "markup": true, "paired": true })).unwrap();
+    let cli_pair = s.result(&["hierarchy", "--paired", "--device", "controls"]);
 
     // Then roles and computed names are present (also for the unlabeled button), and default reads still work.
     for (id, role, name) in [
@@ -244,6 +247,11 @@ fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then
     }
     assert!(default["elements"].as_array().unwrap().iter().any(|row| row["id"] == "save" && row["bounds"].is_object() && row.get("role").is_none()), "{default}");
     assert_eq!(save["text"], "Save");
+
+    assert_eq!(pair, json!({
+        "platform": "browser", "scope": "paired", "dom": markup["elements"], "accessibility": result["elements"]
+    }));
+    assert_eq!(cli_pair, pair);
 }
 
 #[test]

@@ -438,12 +438,13 @@ impl Daemon {
             "screenshot" => self.screenshot(args),
             "browserActivity" => Ok(json!(self.find(args)?.page().activity())),
             "inspectHierarchy" => {
-                let interactive = args["interactive"] == true;
+                let paired = args["paired"] == true;
+                let interactive = !paired && args["interactive"] == true;
                 let b = self.find_app(args, true)?;
                 let (scope, elements) = if interactive {
                     ("interactive", b.page().interactive_controls()?)
                 } else {
-                    let expression = if args["markup"] == true {
+                    let expression = if paired || args["markup"] == true {
                         crate::infrastructure::driver::visible_hierarchy_with_markup()
                     } else {
                         crate::infrastructure::driver::visible_hierarchy()
@@ -451,6 +452,10 @@ impl Daemon {
                     let elements = b.page().eval(&expression)?;
                     ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
                 };
+                if paired {
+                    let accessibility = b.page().interactive_controls()?;
+                    return Ok(json!({ "platform": "browser", "scope": "paired", "dom": elements, "accessibility": accessibility }));
+                }
                 if args["diff"] != true {
                     return Ok(json!({ "platform": "browser", "scope": scope, "elements": elements }));
                 }

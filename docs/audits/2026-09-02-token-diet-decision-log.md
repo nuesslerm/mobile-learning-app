@@ -5588,3 +5588,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 
 - Better Stack initially returned 24 fuzzer-tagged app events in the previous hour from one smoke run. A read-only recovery of the live browser consoles found 6,828 additional static app events across 13 crawl runs. Better Stack readback counted 6,852 fuzzer-tagged events across 14 runs afterwards.
 - One ordinary four-action crawl against the pinned Library export delivered 10 app events with no unsent entries and accepted both OTLP exports. One event-name-only capture runs at most once per 30 seconds during the crawl, followed by a final drain. The console request has a five-second timeout, and uploads run on one worker. Browser log arguments and message text stay local.
+
+## 2026-12-13 · Collect both browser hierarchies in one daemon request
+
+- On the same phone-framed Library fixture and browser session, 12 alternating measurements per mode took a median of 134.0 ms for two requests and 76.6 ms for one, a 42.8% reduction. Every read returned the same 75 DOM rows and 29 accessibility rows. The Chromium end-to-end test compared both trees with the separate reads. The rebuilt client also read an older daemon through the existing two-request path. A clean browser replayed six exact indexed actions and reached Unsaved changes. Bundle `run-c670d7c1da5d10e6`.
