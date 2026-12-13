@@ -313,6 +313,81 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
     Ok(Value::Object(doc))
 }
 
+
+/// The jobs every area shares in a combined workflow: one `trigger`, one `wf-build`.
+const SHARED: [&str; 2] = ["trigger", "wf-build"];
+/// Run artifacts that every area reads from the one shared build.
+const SHARED_ARTIFACTS: [&str; 2] = ["clis", "clis-arm"];
+
+/// `needs.<job>` of an expression with the job renamed by `rename`.
+fn rename_needs(text: &str, rename: &BTreeMap<String, String>) -> String {
+    let re = regex::Regex::new(r"needs\.([A-Za-z0-9_-]+)").expect("valid regex");
+    re.replace_all(text, |c: &regex::Captures| match rename.get(&c[1]) {
+        Some(new) => format!("needs.{new}"),
+        None => c[0].to_string(),
+    })
+    .into_owned()
+}
+
+fn rename_in(v: &mut Value, rename: &BTreeMap<String, String>, area: &str) {
+    match v {
+        Value::String(s) => *s = rename_needs(s, rename),
+        Value::Array(a) => a.iter_mut().for_each(|x| rename_in(x, rename, area)),
+        Value::Object(m) => {
+            let artifact = m.get("uses").and_then(Value::as_str).is_some_and(|u| u.starts_with("actions/upload-artifact@") || u.starts_with("actions/download-artifact@"));
+            if artifact {
+                if let Some(with) = m.get_mut("with").and_then(Value::as_object_mut) {
+                    for key in ["name", "pattern"] {
+                        if let Some(Value::String(n)) = with.get_mut(key) {
+                            if !SHARED_ARTIFACTS.contains(&n.as_str()) {
+                                n.push_str(&format!("-{area}"));
+                            }
+                        }
+                    }
+                }
+            }
+            m.values_mut().for_each(|x| rename_in(x, rename, area));
+        }
+        _ => {}
+    }
+}
+
+/// Several areas as one workflow: the first caller's trigger and `wf-build` serve every area, every other job is prefixed by its area
+/// (`cli_core-plan`), the `needs` of each follow, and the run artifacts of an area carry its name. The workflow is the first caller's.
+pub fn combine(root: &Path, callers: &[&str]) -> Result<Value, String> {
+    let mut out: Map<String, Value> = Map::new();
+    let mut doc = Map::new();
+    for (n, caller) in callers.iter().enumerate() {
+        let flat = inline(root, caller)?;
+        let area = Path::new(caller).file_stem().and_then(|s| s.to_str()).unwrap_or(caller).to_string();
+        let jobs = flat["jobs"].as_object().ok_or_else(|| format!("{caller}: no jobs"))?;
+        let rename: BTreeMap<String, String> = jobs.keys().filter(|id| !SHARED.contains(&id.as_str())).map(|id| (id.clone(), format!("{area}-{id}"))).collect();
+        for (id, job) in jobs {
+            if n > 0 && SHARED.contains(&id.as_str()) {
+                continue;
+            }
+            let mut job = job.clone();
+            rename_in(&mut job, &rename, &area);
+            if let Some(needs) = job.get_mut("needs").and_then(Value::as_array_mut) {
+                for need in needs.iter_mut() {
+                    if let Some(new) = need.as_str().and_then(|x| rename.get(x)) {
+                        *need = json!(new);
+                    }
+                }
+            }
+            let new_id = rename.get(id).cloned().unwrap_or_else(|| id.clone());
+            if out.insert(new_id.clone(), job).is_some() {
+                return Err(format!("{caller}: job `{new_id}` is also a job of an earlier area"));
+            }
+        }
+        if n == 0 {
+            doc = flat.as_object().cloned().unwrap_or_default();
+        }
+    }
+    doc.insert("jobs".into(), Value::Object(out));
+    Ok(Value::Object(doc))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -408,5 +483,24 @@ mod tests {
         // When it is inlined, then it says so
         let why = inline(dir.path(), ".github/workflows/area.yml").unwrap_err();
         assert!(why.contains("needs `run`"), "{why}");
+    }
+
+    #[test]
+    fn the_six_areas_of_the_repository_combine_into_one_workflow_without_a_collision() {
+        // Given the repository's six area callers
+        let root = wf_kit::root::repo_root();
+        let callers: Vec<String> = ["backend_core", "cli_core", "cli_build", "backend_build", "mobile_core", "mobile_build"].iter().map(|a| format!(".github/ci/areas/{a}.yml")).collect();
+        let refs: Vec<&str> = callers.iter().map(String::as_str).collect();
+
+        // When they are combined
+        let doc = combine(&root, &refs).unwrap();
+
+        // Then every job is there once, with the area in its id but for the shared trigger and build
+        let jobs = doc["jobs"].as_object().unwrap();
+        assert!(jobs.contains_key("trigger") && jobs.contains_key("wf-build") && jobs.contains_key("cli_core-plan"));
+        assert_eq!(jobs.keys().filter(|k| k.ends_with("-wf-build")).count(), 0);
+        if let Ok(out) = std::env::var("WF_COMBINE_OUT") {
+            std::fs::write(out, crate::infrastructure::ci_emit::yaml(&doc)).unwrap();
+        }
     }
 }
