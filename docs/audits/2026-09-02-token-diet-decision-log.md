@@ -5558,3 +5558,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Start the settle window after the first hierarchy sample
 
 - The old five-second window expired after the first sample in a timed regression where hierarchy requests took six seconds. Two agreeing samples now establish the checkpoint. With a 6.008-second first sample in a real browser, the sidebar-to-Library crawl opened the New list sheet in four actions and verified its name field. The recorded run took 105.494 seconds with the other crawl workers active. Bundle `run-c92ea7b2f42e6f99`.
+
+## 2026-12-13 · Read both browser hierarchies in one CLI process
+
+- Launching the development `wf` binary took a median of 1.759 seconds across five help calls. Five paired browser measurements on the same Dashboards screen reduced median observation time from 2.471 to 1.536 seconds, a 38% reduction. Every pair returned identical DOM and accessibility payloads and the same replay fingerprint. The command uses the two existing harness reads through one CLI process. Bundle `run-17077bdbc7a680ef`.

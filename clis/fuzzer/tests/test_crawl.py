@@ -43,6 +43,31 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_browser_when_observing_a_path_then_one_call_preserves_both_hierarchies(self):
+        driver = HarnessDriver("wf", "browser", "fixture")
+        dom = [{"id": "fuzzer-fixture-route", "label": "/editor"}]
+        accessibility = [{"role": "button", "name": "Submit"}]
+        with patch.object(driver, "_run", return_value={"dom": dom, "accessibility": accessibility, "elements": dom}) as run:
+            observation = driver.observe_for_path()
+        run.assert_called_once_with("hierarchy", "--paired")
+        self.assertEqual(observation, {"dom": dom, "accessibility": accessibility, "route": "/editor"})
+
+    def test_given_an_older_browser_cli_when_observing_then_separate_reads_remain_supported(self):
+        driver = HarnessDriver("wf", "browser", "fixture")
+        dom = [{"id": "fuzzer-fixture-route", "label": "/editor"}]
+        accessibility = [{"role": "button", "name": "Submit"}]
+        unsupported = DriverError("hierarchy", "unexpected argument '--paired' found")
+        with patch.object(driver, "_run", side_effect=[unsupported, {"elements": dom}, {"elements": accessibility},
+                                                      {"elements": dom}, {"elements": accessibility}]) as run:
+            first = driver.observe_for_path()
+            second = driver.observe_for_path()
+        self.assertEqual(first, {"dom": dom, "accessibility": accessibility, "route": "/editor"})
+        self.assertEqual(first, second)
+        self.assertEqual([entry.args for entry in run.call_args_list], [
+            ("hierarchy", "--paired"), ("hierarchy", "--markup"), ("hierarchy", "--interactive"),
+            ("hierarchy", "--markup"), ("hierarchy", "--interactive"),
+        ])
+
     def test_given_an_empty_pad_with_a_hidden_template_when_dfs_runs_then_drawing_waits_for_the_template(self):
         class Pad(Fixture):
             def open(self, url):

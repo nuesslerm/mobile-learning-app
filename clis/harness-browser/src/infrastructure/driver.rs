@@ -80,6 +80,12 @@ impl DaemonClient {
         out
     }
 
+    pub(crate) fn paired_hierarchy(&self) -> Result<Value, String> {
+        let visible = self.call("inspectHierarchy", json!({ "markup": true }))?;
+        let interactive = self.call("inspectHierarchy", json!({ "interactive": true }))?;
+        Ok(json!({ "platform": "browser", "scope": "paired", "dom": visible["elements"], "accessibility": interactive["elements"] }))
+    }
+
     /// A page expression's value: `outer` in the app's frame, else in the device frame's own page.
     fn eval(&self, app: bool, expression: &str) -> Result<Value, String> {
         let r = self.call(if app { "outerEval" } else { "shellEval" }, json!({ "expression": expression }))?;

@@ -46,6 +46,7 @@ class HarnessDriver:
         self.ios_driver = ios_driver
         self.command = [str(wf), platform]
         self.target = ["--device", device]
+        self._paired_hierarchies = True
         if ios_driver is not None:
             self.target += ["--driver", ios_driver]
 
@@ -75,14 +76,26 @@ class HarnessDriver:
         return self._run("hierarchy")
 
     def observe_for_path(self):
-        if self.platform == "browser":
+        if self.platform != "browser":
+            return self.observe()
+        trees = None
+        if self._paired_hierarchies:
+            try:
+                trees = self._run("hierarchy", "--paired")
+            except DriverError as error:
+                if str(error) != "hierarchy: unexpected argument '--paired' found":
+                    raise
+                self._paired_hierarchies = False
+        if trees is not None:
+            dom, accessibility = trees["dom"], trees["accessibility"]
+        else:
             dom = self._run("hierarchy", "--markup")["elements"]
-            return {
-                "dom": dom,
-                "accessibility": self._run("hierarchy", "--interactive")["elements"],
-                "route": next((row.get("label") for row in dom if row.get("id") == "fuzzer-fixture-route"), None),
-            }
-        return self.observe()
+            accessibility = self._run("hierarchy", "--interactive")["elements"]
+        return {
+            "dom": dom,
+            "accessibility": accessibility,
+            "route": next((row.get("label") for row in dom if row.get("id") == "fuzzer-fixture-route"), None),
+        }
 
     def element(self, strategy, selector):
         return self._run("get-element", f"--{strategy}", selector)

@@ -547,7 +547,7 @@ fn spec(verb: &str) -> Spec {
         "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
-        "hierarchy" => (&["device"], &["interactive", "diff", "markup"], Positional::None),
+        "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),
@@ -576,6 +576,9 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
     if verb == "hierarchy" && p.flag("markup") && (p.flag("interactive") || p.flag("diff")) {
         return usage_error(verb, "--markup cannot be combined with --interactive or --diff");
     }
+    if verb == "hierarchy" && p.flag("paired") && (p.flag("markup") || p.flag("interactive") || p.flag("diff")) {
+        return usage_error(verb, "--paired cannot be combined with --markup, --interactive or --diff");
+    }
     // the verbs on one session resolve it first: --device, else the only open one that no running test owns
     let on_session = matches!(verb, "hierarchy" | "set-breakpoint" | "debug-pause" | "debug-step" | "debug-eval" | "debug-resume");
     let device = match on_session.then(|| crate::infrastructure::driver::browser_session(p.val("device"))) {
@@ -594,7 +597,9 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
         "list-devices" => Ok(list_devices()),
         "hierarchy" => {
             use harness_core::device::Device;
-            if p.flag("interactive") || p.flag("diff") || p.flag("markup") {
+            if p.flag("paired") {
+                crate::infrastructure::driver::DaemonClient::new(name, false).paired_hierarchy()
+            } else if p.flag("interactive") || p.flag("diff") || p.flag("markup") {
                 crate::infrastructure::driver::DaemonClient::new(name, false).call("inspectHierarchy", json!({
                     "interactive": p.flag("interactive"), "diff": p.flag("diff"), "markup": p.flag("markup")
                 }))
