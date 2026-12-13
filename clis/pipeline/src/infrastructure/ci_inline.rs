@@ -436,6 +436,13 @@ pub fn combine(root: &Path, callers: &[&str]) -> Result<Value, String> {
         let rename: BTreeMap<String, String> = jobs.keys().filter(|id| !SHARED.contains(&id.as_str())).map(|id| (id.clone(), format!("{area}-{id}"))).collect();
         for (id, job) in jobs {
             if n > 0 && SHARED.contains(&id.as_str()) {
+                // the one build serves every area: the arm64 leg exists when any area runs the deploy stage
+                let arm = |j: &Value| j["strategy"]["matrix"]["arch"].as_str().is_some_and(|a| a.contains("'deploy' == 'deploy'"));
+                if arm(job) && !out.get(id).is_some_and(arm) {
+                    if let Some(shared) = out.get_mut(id) {
+                        shared["strategy"] = job["strategy"].clone();
+                    }
+                }
                 continue;
             }
             let mut job = job.clone();

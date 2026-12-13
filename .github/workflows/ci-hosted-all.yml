@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: "${{ fromJSON((true || false) && ('core' == 'deploy' || 'core' == 'all') && '[\"x64\",\"arm64\"]' || '[\"x64\"]') }}"
+        arch: "${{ fromJSON((true || (vars.HOSTED_DEPLOY == 'on')) && ('deploy' == 'deploy' || 'deploy' == 'all') && '[\"x64\",\"arm64\"]' || '[\"x64\"]') }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:

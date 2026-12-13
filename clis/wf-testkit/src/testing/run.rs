@@ -122,6 +122,8 @@ fn isolate(command: &mut Command) {
     for skip in ["NX_SKIP_NX_CACHE", "NX_DISABLE_NX_CACHE"] {
         command.env_remove(skip);
     }
+    // a job of a combined run names its area; a fixture's run is of one
+    command.env_remove("WF_CI_AREA");
     // CI's e2e job exports a speed; only a test that sets one runs faster than a user
     command.env_remove("WF_TEST_SPEED");
     // Fixture stores are selected by the test, independently of the outer job's cache configuration.
