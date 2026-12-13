@@ -5600,3 +5600,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Checkpoint a crawl between actions
 
 - One framed Chromium run received SIGINT during a 32-action batch after tapping Coding Agent Settings. It returned in 6.99 seconds with one verified action and a checkpoint receipt stored in SQLite. The crawler resumed that graph and verified About in the same browser session. The stop check runs between actions and adds no browser commands. Bundle `run-fdc9e582e1544275`.
+
+## 2026-12-13 · Defer ambiguous browser actions
+
+- Compared both versions with the saved browser hierarchies from 60 ambiguous Symbol Bar actions across light and dark fixtures. The eligibility check went from offering all 60 ambiguous attempts to deferring all 60. The unique Settings button stayed eligible in every sample. The same action set still contributes to each checkpoint fingerprint. The check adds no browser commands.

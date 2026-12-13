@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from functools import partial
@@ -442,6 +443,21 @@ class CrawlTest(unittest.TestCase):
             crawl.perform(toolbar, action, observation)
 
         self.assertEqual(toolbar.removed, [("text", "^Remove Dedent$"), ("text", "^Remove Indent$")])
+
+    def test_given_open_symbol_bar_when_its_title_matches_a_declared_tap_then_only_unique_controls_are_eligible(self):
+        toggle = {"id": "EditorSettingsSymbolBar", "role": "button", "label": "Symbol Bar"}
+        title = {"id": "SymbolBarTitle", "text": "Symbol Bar"}
+        declared = {"verb": "tap-on", "strategy": "text", "selector": "Symbol Bar"}
+        before = {"dom": [toggle]}
+        opened = {"dom": [toggle, title]}
+        options = {"browser_ids": [re.compile("EditorSettingsSymbolBar")]}
+
+        before_actions = crawl.controls(before, [declared], (), "browser", **options)
+        opened_actions = crawl.controls(opened, [declared], (), "browser", **options)
+
+        self.assertEqual(before_actions, opened_actions)
+        self.assertEqual(crawl.deferred_actions(before, before_actions), [])
+        self.assertEqual(crawl.deferred_actions(opened, opened_actions), [crawl.action_key(declared)])
 
     def test_given_an_editor_iframe_when_a_gesture_hits_its_contents_then_the_gesture_is_eligible(self):
         observation = {"dom": [{"id": "editor", "hitReachable": False, "gestureReachable": True}]}

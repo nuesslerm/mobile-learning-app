@@ -271,7 +271,7 @@ def deferred_actions(observation, actions):
             continue
         targets = matching(selectable, BACK_TARGET if action["verb"] == "back" else action)
         reachable = "gestureReachable" if action["verb"] in TARGETED_GESTURES else "hitReachable"
-        if not targets or all(row.get(reachable, row.get("hitReachable")) is False for row in targets):
+        if len(targets) != 1 or targets[0].get(reachable, targets[0].get("hitReachable")) is False:
             deferred.append(key)
     return deferred
 
