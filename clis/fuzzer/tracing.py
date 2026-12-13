@@ -4,9 +4,11 @@ from contextlib import contextmanager
 import json
 import logging
 import os
+import re
 import secrets
 from time import monotonic_ns, time_ns
 from urllib import request
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 _LOG = logging.getLogger(__name__)
@@ -23,17 +25,60 @@ def _attribute(key, value):
     return {"key": key, "value": {"stringValue": value}}
 
 
+def with_run_id(url, run_id):
+    parts = urlsplit(url)
+    if not run_id or (parts.scheme and parts.scheme not in ("http", "https")):
+        return url
+    fields = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key != "wfRun"]
+    return urlunsplit(parts._replace(query=urlencode([*fields, ("wfRun", run_id)])))
+
+
+def ingest_origin(host):
+    return f"https://{host}" if re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.betterstackdata\.com", host) else None
+
+
+def _better_stack():
+    if os.getenv("WF_FUZZER_TELEMETRY") != "betterstack":
+        return None
+    host = ingest_origin(os.getenv("BETTERSTACK_OTLP_HOST", ""))
+    token = os.getenv("BETTERSTACK_OTLP_TOKEN", "")
+    return (host, token) if host and token else None
+
+
+def _post(url, body, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    try:
+        payload = request.Request(url, json.dumps(body).encode(), headers=headers)
+        with request.urlopen(payload, timeout=6 if token else 1) as response:
+            answer = json.loads(response.read() or b"{}")
+        partial = answer.get("partialSuccess", {}) if isinstance(answer, dict) else None
+        return isinstance(partial, dict) and not any(partial.values())
+    except (OSError, ValueError):
+        return False
+
+
 class GoalTrace:
     def __init__(self, endpoint, platform):
         self.endpoint = endpoint
+        self.better_stack = _better_stack()
+        self.requested = os.getenv("WF_FUZZER_TELEMETRY") == "betterstack"
         self.platform = platform or "unknown"
-        self.trace_id = secrets.token_hex(16) if endpoint else None
+        self.trace_id = secrets.token_hex(16) if endpoint or self.better_stack else None
+        self.run_id = f"fuzz-{self.trace_id}" if self.better_stack else None
         self.active = None
         self.spans = []
 
+    def resource(self):
+        fields = [_attribute("service.name", "wf-fuzzer"), _attribute("fuzzer.platform", self.platform)]
+        if self.run_id:
+            fields.append(_attribute("fuzzer.run_id", self.run_id))
+        return {"attributes": fields}
+
     @contextmanager
     def span(self, name):
-        if not self.endpoint:
+        if not self.trace_id:
             yield {}
             return
         span_id = secrets.token_hex(8)
@@ -63,18 +108,28 @@ class GoalTrace:
                 attributes["fuzzer.tap_method"] = result
             return result
 
-    def flush(self):
+    def flush(self, measurements=None):
         if not self.spans:
-            return
+            return {"status": "unconfigured"} if self.requested else None
         body = {"resourceSpans": [{
-            "resource": {"attributes": [_attribute("service.name", "wf-fuzzer"),
-                                        _attribute("fuzzer.platform", self.platform)]},
+            "resource": self.resource(),
             "scopeSpans": [{"scope": {"name": "wf-fuzzer"}, "spans": self.spans}],
         }]}
-        try:
-            payload = request.Request(self.endpoint, json.dumps(body).encode(),
-                                      headers={"Content-Type": "application/json"})
-            with request.urlopen(payload, timeout=1) as response:
-                response.read()
-        except (OSError, ValueError) as error:
-            _LOG.warning("Fuzzer trace export failed (%s)", type(error).__name__)
+        if self.endpoint and not _post(self.endpoint, body):
+            _LOG.warning("Fuzzer trace export to the performance receiver failed")
+        if not self.better_stack:
+            return {"status": "unconfigured"} if self.requested else None
+        host, token = self.better_stack
+        traces = _post(host + "/v1/traces", body, token)
+        metrics = None
+        if measurements:
+            point = {"timeUnixNano": str(time_ns()), "attributes": [_attribute("fuzzer.run_id", self.run_id)]}
+            gauges = [
+                {"name": name, "unit": unit, "gauge": {"dataPoints": [{**point, "asDouble": value}]}}
+                for name, (value, unit) in measurements.items()
+            ]
+            metrics = _post(host + "/v1/metrics", {"resourceMetrics": [{
+                "resource": self.resource(),
+                "scopeMetrics": [{"scope": {"name": "wf-fuzzer"}, "metrics": gauges}],
+            }]}, token)
+        return {"runId": self.run_id, "traceId": self.trace_id, "tracesAccepted": traces, "metricsAccepted": metrics}

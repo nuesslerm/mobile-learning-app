@@ -55,8 +55,39 @@ fn fuzzer(args: &[String]) -> Option<i32> {
         return Some(super::fuzzer_store::run(&args[1..]));
     }
     let binary = std::env::current_exe().ok()?;
-    let status = waits::status(std::process::Command::new("python3")
-        .env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
+    let mut python = std::process::Command::new("python3");
+    let mode = std::env::var("WF_FUZZER_TELEMETRY").ok();
+    let telemetry = mode.as_deref() == Some("betterstack")
+        || (mode.is_none() && std::env::var("SECRETS_LOG_BETTERSTACK").as_deref() != Ok("false"));
+    let verb = args.first().map(String::as_str);
+    let operation = args.get(1).map(String::as_str);
+    if telemetry && !args.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h")) {
+        let run = verb == Some("crawl") || (verb == Some("queue") && operation == Some("run"));
+        let fixture = verb == Some("fixture") && operation == Some("serve");
+        let keys: &[&str] = if run {
+            &["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN"]
+        } else if fixture {
+            &["BETTERSTACK_INGEST_HOST"]
+        } else {
+            &[]
+        };
+        let loaded = if keys.is_empty() { Default::default() } else { secrets::load_values(keys) };
+        if run && (mode.is_some() || loaded.values().all(Option::is_some)) {
+            python.env("WF_FUZZER_TELEMETRY", "betterstack");
+            for (name, value) in loaded {
+                if let Some(value) = value {
+                    python.env(name, value);
+                }
+            }
+        } else if fixture {
+            if let Some(host) = std::env::var("EXPO_PUBLIC_BETTERSTACK_HOST").ok()
+                .or_else(|| loaded.get("BETTERSTACK_INGEST_HOST").cloned().flatten())
+            {
+                python.env("WF_FUZZER_TELEMETRY", "betterstack").env("EXPO_PUBLIC_BETTERSTACK_HOST", host);
+            }
+        }
+    }
+    let status = waits::status(python.env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
         .args(["-B", "-m", "fuzzer", "--wf"])
         .arg(binary)
         .args(args), std::time::Duration::from_secs(1800));
@@ -183,7 +214,28 @@ fn test(rest: &[String]) -> Option<i32> {
             println!("wf test metrics is gone: `wf test publish <run dir>` uploads the run and posts its test_runs row in one call");
             return Some(2);
         }
-        Some("prepare") => return Some(export_site::run(&rest[1..])),
+        Some("prepare") => {
+            if std::env::var("WF_FUZZER_TELEMETRY").as_deref() == Ok("betterstack")
+                && rest.iter().any(|arg| arg == "--web") && !rest.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+            {
+                let pair = [("EXPO_PUBLIC_BETTERSTACK_HOST", "BETTERSTACK_INGEST_HOST"),
+                            ("EXPO_PUBLIC_BETTERSTACK_TOKEN", "EXPO_PUBLIC_BETTERSTACK_TOKEN")];
+                let missing: Vec<_> = pair.iter().filter(|(env, _)| std::env::var(env).map_or(true, |v| v.is_empty()))
+                    .map(|&(_, key)| key).collect();
+                if !missing.is_empty() {
+                    let loaded = secrets::load_values(&missing);
+                    for (env, key) in pair {
+                        if let Some(Some(value)) = loaded.get(key) {
+                            std::env::set_var(env, value);
+                        } else if missing.contains(&key) {
+                            println!("{}", serde_json::json!({"ok":false,"error":format!("Missing {key} for the Better Stack app export")}));
+                            return Some(1);
+                        }
+                    }
+                }
+            }
+            return Some(export_site::run(&rest[1..]));
+        }
         Some("export") => {
             println!("wf test export is now `wf test prepare --web`: it prepares what the browser e2e tests run against, which is not a test");
             return Some(2);

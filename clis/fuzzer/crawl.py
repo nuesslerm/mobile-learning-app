@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from . import checkpoints, coverage, identity, interaction_history
 from .driver import DriverError, literal_selector
 from .paths import _write
+from .tracing import GoalTrace, performance_endpoint, with_run_id
 from .validators import Cursor, Validation
 
 SCHEMA = "fuzzer-crawl-graph/2"
@@ -293,10 +294,11 @@ def perform(driver, action, observation):
 
 
 class Crawl:
-    def __init__(self, driver, store, fixture, platform, build, path, previous, choose, journey, dataset=None):
+    def __init__(self, driver, store, fixture, platform, build, path, previous, choose, journey, dataset=None, trace=None):
         self.driver = driver
         self.store = store
         self.dataset = dataset
+        self.trace = trace or GoalTrace(None, platform)
         self.fixture = fixture
         self.platform = platform
         self.projection = identity.Projection(fixture.get("state"))
@@ -411,7 +413,7 @@ class Crawl:
         stable_since = None
         settle = self.fixture.get("settleMs", 0) / 1000
         while deadline is None or monotonic() < deadline:
-            observation = self.driver.observe_for_path()
+            observation = self.trace.call("hierarchy", self.driver.observe_for_path)
             actions = controls(observation, self.declared.values(), self.prefixes, self.platform,
                                discover_visible=self.discover_visible, exclude_labels=self.exclude_labels,
                                browser_ids=self.browser_ids)
@@ -457,7 +459,10 @@ class Crawl:
         raise DriverError("crawl", "Screen hierarchy did not settle")
 
     def apply(self, key):
-        perform(self.driver, self.graph["actions"][key], self.live)
+        action = self.graph["actions"][key]
+        with self.trace.span("action") as fields:
+            fields["fuzzer.action"] = action["verb"]
+            perform(self.driver, action, self.live)
 
     def restore(self, route, required_action=None):
         return checkpoints.restore_route(route, self.read, self.apply, lambda: None, max_steps=len(route),
@@ -505,7 +510,8 @@ class Crawl:
         if self.journey:
             self.validation = Validation(self.journey[1])
         self.projection.mark()
-        self.driver.open(self.fixture["reset"])
+        url = with_run_id(self.fixture["reset"], self.trace.run_id) if self.platform == "browser" else self.fixture["reset"]
+        self.trace.call("reset", lambda: self.driver.open(url))
         if self.fixture.get("startLandmark"):
             self.driver.assert_visible("text", literal_selector(self.fixture["startLandmark"]))
 
@@ -905,19 +911,31 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
             saved = dataset.graph(path.stem)
             if saved is not None:
                 _write(path, saved)
-        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey, dataset)
+        trace = GoalTrace(performance_endpoint(), platform)
+        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey, dataset, trace)
         started = monotonic()
         try:
-            report = crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)
+            with trace.span("replay" if destination else "crawl") as fields:
+                report = crawler.replay(destination, replay_route) if destination else crawler.advance(budget, traversal)
+                fields["api.outcome"] = "passed" if report.get("journey", {}).get("met", True) else "unmet"
         except DriverError as error:
+            trace.flush({"fuzzer.duration": (round((monotonic() - started) * 1000), "ms")})
             if dataset is not None and crawler.graph.get("start"):
                 failure = {"ok": False, "error": str(error), "verb": error.verb,
                            "evidence": error.evidence, "durationMs": round((monotonic() - started) * 1000)}
                 dataset.save(crawler.graph, store.directory, failure, replay=bool(destination))
             raise
+        elapsed = round((monotonic() - started) * 1000)
+        counts = {key: (value, "1") for key, value in report.get("coverage", {}).items()
+                  if key in ("states", "attempted", "blocked", "pending")}
+        metrics = {f"fuzzer.crawl.{key}": parts for key, parts in counts.items()}
+        metrics["fuzzer.duration"] = (elapsed, "ms")
+        delivery = trace.flush(metrics)
+        if delivery is not None:
+            report["telemetry"] = delivery
         if dataset is not None:
             dataset.save(crawler.graph, store.directory, {
                 **report, "ok": report.get("journey", {}).get("met", True),
-                "durationMs": round((monotonic() - started) * 1000),
+                "durationMs": elapsed,
             }, replay=bool(destination))
         return report

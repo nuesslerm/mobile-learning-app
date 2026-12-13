@@ -5574,3 +5574,8 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Load a browser camera fixture
 
 - The browser CLI loaded one 516 × 516 QR image into two frames and granted camera permission for that session in 104 ms on the recorded replay. The real app decoded the QR, paired with the disposable server and opened the seeded workspace. Discovery and a clean two-action replay took 99.941 seconds under the parallel crawl, with zero blocked actions. Bundle `run-e8b2cdf79659da05`.
+
+## 2026-12-13 · Export fuzzer telemetry to Better Stack
+
+- One standard `wf fuzzer crawl` run opened the Coding Agent from the sidebar and reached Settings and About in four actions and 58.879 seconds. Better Stack readback found 16 spans and five metrics for `fuzz-9a0cd8594a2481d69399c59af98fce2c`. Both payloads are sent once at the end of the run. The browser continues to use its existing hierarchy and action commands.
+- The same journey against a credential-enabled browser export took 49.14 seconds. Better Stack returned 16 spans with zero trace errors, five metrics, and 24 app logs from the separate Mobile Learning App source. The navigation log entries shared run ID `fuzz-9755bc58c91386ab27e97ea5103d5504`.

@@ -7,7 +7,7 @@ import re
 import socket
 from socketserver import StreamRequestHandler, UnixStreamServer
 from threading import Lock, Thread
-from time import time_ns
+from time import monotonic_ns, time_ns
 from uuid import uuid4
 
 from .command_trace import CommandTrace
@@ -295,6 +295,7 @@ def serve(endpoint, events, open_driver, choose, *, approved, platform=None, com
                     jobs.set_active(job[0])
                     emit("started")
                     tracer = GoalTrace(endpoint_url, platform)
+                    started = monotonic_ns()
                     with tracer.span("goal") as attributes:
                         try:
                             result = _work(driver, choose, approved, max_actions, jobs, job, emit,
@@ -303,8 +304,11 @@ def serve(endpoint, events, open_driver, choose, *, approved, platform=None, com
                         except (DriverError, OSError, ValueError) as error:
                             result = {"outcome": "condition-unmet", "reason": "observation-error", "error": str(error)}
                         attributes["api.outcome"] = result["outcome"]
+                    elapsed = (monotonic_ns() - started) / 1_000_000
                     emit("finished", **result)
-                    tracer.flush()
+                    delivery = tracer.flush({"fuzzer.duration": (elapsed, "ms"), "fuzzer.queue.actions": (result.get("actions", 0), "1")})
+                    if delivery is not None:
+                        emit("telemetry", **delivery)
                     jobs.set_active(None)
                     processed += 1
             finally:

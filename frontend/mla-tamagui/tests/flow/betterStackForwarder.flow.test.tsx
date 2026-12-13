@@ -13,6 +13,7 @@ const HOST = 'ingest.betterstack.flow.test';
 const TOKEN = 'flow-test-ingest-token';
 
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -22,6 +23,7 @@ describe('given a build that carries the BetterStack ingest pair', () => {
     // Given the pair in the build's env, an ingest that holds its answers, and React Native's global handler
     vi.stubEnv('EXPO_PUBLIC_BETTERSTACK_TOKEN', TOKEN);
     vi.stubEnv('EXPO_PUBLIC_BETTERSTACK_HOST', HOST);
+    window.history.replaceState(null, '', '/?wfRun=fuzz-flow-test');
     const ingest = fetchDouble(HOST, { hold: true });
     vi.stubGlobal('fetch', ingest.fetch);
     const fatalSeen: unknown[] = [];
@@ -51,7 +53,7 @@ describe('given a build that carries the BetterStack ingest pair', () => {
     }
     const items = ingest.posts.flatMap((p) => p.items);
     const boot = items.find((i) => i.message === 'app.boot');
-    expect(boot).toMatchObject({ level: 'info', source: 'AppShell', app: 'mla-tamagui', platform: 'web' });
+    expect(boot).toMatchObject({ level: 'info', source: 'AppShell', app: 'mla-tamagui', platform: 'web', runId: 'fuzz-flow-test' });
     for (const field of ['file', 'line', 'fn', 'fnPath', 'testID']) {
       expect(boot).not.toHaveProperty(field);
     }

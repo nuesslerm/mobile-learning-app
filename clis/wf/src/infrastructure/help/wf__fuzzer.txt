@@ -35,8 +35,16 @@ validated command names, and replay can search by command.
 Crawl starts from a resettable fixture. Breadth-first traversal is the default.
 Use --traversal dfs to follow a verified branch before trying its siblings.
 Both orders can resume the same graph and retain screen and action evidence. The
-catalog contains fixtures with an id, a reset URL, and safe actions. Supply
-preferActionPrefixes to order a fixture's DFS choices by selector prefix.
+catalog contains fixtures with an id, a reset URL, and safe actions.
+
+Configured Better Stack OTLP credentials enable telemetry for crawls and
+queued goals. Set WF_FUZZER_TELEMETRY=off to disable it. The crawl result
+or queue telemetry event reports the run ID, trace ID and ingest status.
+For browser app logs, set WF_FUZZER_TELEMETRY=betterstack when running
+wf test prepare --web. The web export uses the configured mobile ingest
+pair and the fixture server allows that source's origin.
+
+Supply preferActionPrefixes to order a fixture's DFS choices by selector prefix.
 Other eligible actions still run when DFS reaches their branches. Supply
 tap-on actions with strategy id or text and an exact selector. Use input-text
 with a selector and a synthetic text value. Set whenEmpty to true for fields

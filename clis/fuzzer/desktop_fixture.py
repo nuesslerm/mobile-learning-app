@@ -4,10 +4,12 @@ from base64 import b64encode
 from hashlib import sha1
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .paths import _write
+from .tracing import ingest_origin, with_run_id
 
 
 PAIRING_KEY = "rca.mobile.connection.t3.v2"
@@ -55,7 +57,12 @@ def response(state, route, query):
 
 class DesktopHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
-        self.send_header("Content-Security-Policy", "connect-src 'self'; form-action 'self'; object-src 'none'; frame-src 'self' blob: data:")
+        allowed = ""
+        if os.getenv("WF_FUZZER_TELEMETRY") == "betterstack":
+            host = ingest_origin(os.getenv("EXPO_PUBLIC_BETTERSTACK_HOST", ""))
+            if host:
+                allowed = f" {host}"
+        self.send_header("Content-Security-Policy", f"connect-src 'self'{allowed}; form-action 'self'; object-src 'none'; frame-src 'self' blob: data:")
         super().end_headers()
 
     def send_body(self, body, content_type, status=200):
@@ -75,7 +82,8 @@ class DesktopHandler(SimpleHTTPRequestHandler):
         if target.path.startswith("/fixture/desktop/") and state in STATES:
             self.send_response(303)
             self.send_header("Clear-Site-Data", '"storage"')
-            self.send_header("Location", f"/mla-tamagui/coding-agent?host=1&desktop={state}")
+            self.send_header("Location", with_run_id(f"/mla-tamagui/coding-agent?host=1&desktop={state}",
+                                                   query.get("wfRun", [None])[0]))
             self.end_headers()
             return
         if target.path == "/fixture-api/populated/ws" and query.get("wsTicket") == ["fixture-rpc"]:
