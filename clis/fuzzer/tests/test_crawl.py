@@ -459,6 +459,21 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(crawl.deferred_actions(before, before_actions), [])
         self.assertEqual(crawl.deferred_actions(opened, opened_actions), [crawl.action_key(declared)])
 
+    def test_given_a_saved_list_recreated_on_reset_when_crawled_then_its_label_and_checkpoint_are_reusable(self):
+        def capture(timestamp, position=1, label="DFS saved-list journey"):
+            control = f"AlgorithmsSavedList-list-{timestamp}-{position}"
+            observation = {"dom": [{"id": control, "role": "button", "label": label}],
+                           "accessibility": [{"id": control, "role": "button", "name": label}]}
+            actions = crawl.controls(observation, [], (), "browser", discover_visible=True)
+            checkpoint, _ = identity.identify("browser", observation, actions, {}, {})
+            return checkpoint, list(actions.values())
+
+        first, actions = capture(1797140323645)
+        self.assertEqual(actions, [{"verb": "tap-on", "strategy": "text", "selector": "DFS saved-list journey"}])
+        self.assertEqual(capture(1797140367337), (first, actions))
+        self.assertNotEqual(capture(1797140367337, position=2)[0], first)
+        self.assertNotEqual(capture(1797140367337, label="DFS saved-list journey, already in the list")[0], first)
+
     def test_given_an_editor_iframe_when_a_gesture_hits_its_contents_then_the_gesture_is_eligible(self):
         observation = {"dom": [{"id": "editor", "hitReachable": False, "gestureReachable": True}]}
         actions = {

@@ -5604,3 +5604,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Defer ambiguous browser actions
 
 - Compared both versions with the saved browser hierarchies from 60 ambiguous Symbol Bar actions across light and dark fixtures. The eligibility check went from offering all 60 ambiguous attempts to deferring all 60. The unique Settings button stayed eligible in every sample. The same action set still contributes to each checkpoint fingerprint. The check adds no browser commands.
+
+## 2026-12-13 · Normalize generated saved-list timestamps
+
+- Three captured Chromium checkpoints showed the same newly created Library list with a different timestamp in its element ID after each reset. The original fingerprinting produced three checkpoints. Masking the timestamp produced one. The list position and membership label still change the checkpoint, and discovery offers the unique visible label for replay. The check adds no browser commands.

@@ -12,6 +12,7 @@ _VOLATILE = re.compile(
     r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b"
     r"|\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?"
     r"|\b\d{1,2}:\d{2}(?::\d{2})?\b"
+    r"|(?<=AlgorithmsSavedList-list-)\d{13}(?=-\d+$)"
     r"|\b\d+ (?:seconds?|minutes?|hours?|days?) ago\b",
     re.IGNORECASE,
 )
