@@ -138,6 +138,56 @@ class CrawlTest(unittest.TestCase):
                 crawl.run(rig, store, fixture, budget=1, **args)
                 self.assertIn("one", rig.actions)
 
+    def test_given_a_batch_stalls_on_a_viewport_when_dfs_resumes_then_it_tries_the_available_sibling(self):
+        class Viewports(Fixture):
+            screens = {"start": screen("Top", "independent"), "old": screen("Original", "one", "two"),
+                       "new": screen("Other viewport"), "independent": screen("Independent"),
+                       "one": screen("One"), "two": screen("Two")}
+            viewport = "old"
+
+            def gesture(self, action, observation):
+                self.actions.append((self.current, "scroll"))
+                if self.current == "start":
+                    self.current = self.viewport
+
+        fixture = {"id": "test", "reset": "http://localhost/",
+                   "discover": ["one", "two", "independent"], "preferActionPrefixes": ["scroll", "independent"],
+                   "actions": [{"verb": "scroll", "from": [210, 680], "to": [210, 260]}]}
+        args = {"platform": "browser", "build": "original", "traversal": "dfs"}
+        rig = Viewports()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            first = crawl.run(rig, store, fixture, budget=2, **args)
+            path = Path(first["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            scroll, = [key for key, action in graph["actions"].items() if action["verb"] == "scroll"]
+            old, = graph["screens"][start][scroll]
+            rig.viewport = "new"
+
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                crawl.run(rig, store, fixture, budget=2, **args)
+                stalled = crawl.run(rig, store, fixture, budget=2, **args)
+                self.assertEqual(stalled["viewportContinuation"], 1)
+                stopped = crawl.run(rig, store, fixture, budget=1, stop_requested=lambda: True, **args)
+                self.assertTrue(stopped["checkpointed"])
+                self.assertEqual(stopped["viewportContinuation"], 1)
+
+                rig.actions.clear()
+                resumed = crawl.run(rig, store, fixture, budget=1, **args)
+                self.assertNotIn("restoreFailures", resumed)
+                self.assertIn("independent", rig.actions)
+                graph = json.loads(path.read_text())
+                self.assertIn(old, graph["screens"][start][scroll])
+                self.assertTrue(all(not outcomes for key, outcomes in graph["screens"][old].items() if key != scroll))
+
+                rig.viewport = "old"
+                replayed = crawl.run(rig, store, fixture, budget=1, destination=old, **args)
+                self.assertEqual(replayed["replayedSteps"], 1)
+                rig.actions.clear()
+                crawl.run(rig, store, fixture, budget=1, **args)
+                self.assertIn("one", rig.actions)
+
     def test_given_a_named_swipe_reaches_two_viewports_when_dfs_restores_then_both_paths_are_retained(self):
         class Toolbar(Fixture):
             screens = {name: {**screen(name, "toolbar", *buttons), "route": route}

@@ -727,7 +727,11 @@ class Crawl:
             journey_result = self.graph.get("journeys", {}).get(self.journey_key)
             if not journey_result:
                 journey_result = self.check_journey(root, [])
-        skipped_outcomes = set()
+        can_resume_viewports = (self.platform == "browser" and traversal == "dfs" and not self.journey
+                                and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions")))
+        prior_deferrals = ({tuple(outcome) for outcome in self.graph.pop("viewportRestoreSweep", [])}
+                           if can_resume_viewports else set())
+        skipped_outcomes = prior_deferrals.copy()
         viewport_misses = Counter()
         find_frontier = (partial(coverage.depth_frontier, prefer=self.fixture.get("preferActionPrefixes", ()),
                                  skipped_outcomes=skipped_outcomes)
@@ -739,6 +743,7 @@ class Crawl:
         scroll_retry = None
         restored_viewport_outcomes = Counter()
         observed_frontier = None
+        resolved_action = False
         for _ in range(budget):
             if journey_result and journey_result["met"]:
                 break
@@ -849,6 +854,7 @@ class Crawl:
                     break
                 pending_timeouts.pop(key, None)
                 self.graph["blocked"].setdefault(state, {})[key] = str(error)
+                resolved_action = True
                 live_route = None
                 journey_result = self.investigate(state, key, route) or journey_result
             else:
@@ -858,6 +864,7 @@ class Crawl:
                 if before:
                     evidence.update(self.capture_screenshot(checkpoints.stable_key([state, key, target, "after"])))
                 self.graph["screens"][state][key][target] = evidence
+                resolved_action = True
                 if scroll_timeout:
                     pending_timeouts.pop(key)
                     self.graph["recoveries"].append({"screen": state, "failed": key, "error": scroll_timeout,
@@ -875,6 +882,14 @@ class Crawl:
             _write(self.path, self.graph)
 
         screens = self.graph["screens"]
+        continuation = bool(checkpointed and prior_deferrals and not resolved_action)
+        if (can_resume_viewports and not resolved_action and not restored_viewport_outcomes
+                and skipped_outcomes - prior_deferrals):
+            blocked.update({pair: 2 for pair in restore_failures})
+            continuation = find_frontier(screens, root, blocked) is not None
+        if continuation:
+            # Carry only exact outcomes with repeated misses while this search is stalled.
+            self.graph["viewportRestoreSweep"] = sorted(skipped_outcomes)
         attempted = sum(bool(outcomes) for actions in screens.values() for outcomes in actions.values())
         blocked = sum(map(len, self.graph["blocked"].values()))
         changes = None
@@ -897,6 +912,8 @@ class Crawl:
             report[f"restored{verb.title()}Outcomes"] = count
         if skipped_outcomes:
             report["deferredRestoreOutcomes"] = len(skipped_outcomes)
+        if continuation:
+            report["viewportContinuation"] = len(skipped_outcomes)
         if restore_failures:
             report["restoreFailures"] = list(restore_failures.values())
         if self.checkpoint_adjustments:
