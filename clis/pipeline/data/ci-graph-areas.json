@@ -21,6 +21,11 @@
       "name": "backend_build",
       "caller": ".github/ci/areas/backend_build.yml",
       "file": ".github/workflows/ci-hosted-backend-build.yml"
+    },
+    {
+      "name": "mobile_core",
+      "caller": ".github/ci/areas/mobile_core.yml",
+      "file": ".github/workflows/ci-hosted-mobile-core.yml"
     }
   ]
 }

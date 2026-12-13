@@ -159,7 +159,16 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
     let caller_doc = load(root, caller)?;
     let jobs = caller_doc["jobs"].as_object().ok_or_else(|| format!("{caller}: no jobs"))?;
     let calls: Vec<(&String, &Value)> = jobs.iter().filter(|(_, j)| j["uses"].is_string()).collect();
-    let [(call_id, call)] = calls.as_slice() else { return Err(format!("{caller}: needs exactly one job that `uses:` a pipeline, has {}", calls.len())) };
+    if calls.is_empty() {
+        return Err(format!("{caller}: needs a job that `uses:` a pipeline"));
+    }
+    let mut out: Map<String, Value> = Map::new();
+    for (id, job) in jobs.iter().filter(|(id, _)| !calls.iter().any(|(c, _)| c == id)) {
+        out.insert(id.clone(), job.clone());
+    }
+    // Per call: the ids of the jobs it became and the condition that runs them, for a later call that needs it
+    let mut carried: BTreeMap<String, (Vec<String>, Option<String>, Vec<String>)> = BTreeMap::new();
+    for (call_id, call) in &calls {
     let callee_path = call["uses"].as_str().and_then(|u| u.strip_prefix("./")).ok_or_else(|| format!("{caller}: `{call_id}` must use a local workflow"))?;
     let callee = load(root, callee_path)?;
     let mut inputs: BTreeMap<String, String> = BTreeMap::new();
@@ -180,22 +189,37 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
             }
         }
     }
-    for other in jobs.iter().filter(|(id, _)| id != call_id).map(|(_, j)| j) {
+    for other in jobs.iter().filter(|(id, j)| !j["uses"].is_string() && id != call_id).map(|(_, j)| j) {
         if names(&other["needs"]).contains(call_id) {
             return Err(format!("{caller}: a job needs `{call_id}`; its outputs and result are not carried over"));
         }
     }
     let call_name = call["name"].as_str().unwrap_or(call_id);
-    let call_needs = names(&call["needs"]);
-    let call_if = call["if"].as_str().map(bare);
+    let mut call_needs: Vec<String> = Vec::new();
+    for need in names(&call["needs"]) {
+        match carried.get(*&need.as_str()) {
+            Some((ids, _, waited)) => call_needs.extend(ids.iter().chain(waited).cloned()),
+            None => call_needs.push(need),
+        }
+    }
+    let mut call_if = call["if"].as_str().map(bare);
+    // `needs.<call>.result != 'skipped'` of an earlier call: that call ran when its own condition held
+    for (earlier, (_, ran, _)) in &carried {
+        if let Some(text) = &call_if {
+            let skipped = format!("needs.{earlier}.result != 'skipped'");
+            let replaced = text.replace(&skipped, &format!("({})", ran.clone().unwrap_or_else(|| "true".into())));
+            if replaced.contains(&format!("needs.{earlier}.")) {
+                return Err(format!("{caller}: `{call_id}` reads `needs.{earlier}` beyond `.result != 'skipped'`"));
+            }
+            call_if = Some(replaced);
+        }
+    }
+    let mut emitted: Vec<String> = Vec::new();
     let callee_jobs = callee["jobs"].as_object().ok_or_else(|| format!("{callee_path}: no jobs"))?;
     // What a called workflow's top-level `env` and `permissions` were for its jobs only: each carries them, the caller's jobs do not
     let callee_env = callee.get("env").map(|e| walk(e, "", &inputs)).transpose()?.and_then(|e| e.as_object().cloned());
     let callee_permissions = callee.get("permissions").map(|p| walk(p, "", &inputs)).transpose()?;
-    let mut out: Map<String, Value> = Map::new();
-    for (id, job) in jobs.iter().filter(|(id, _)| *id != *call_id) {
-        out.insert(id.clone(), job.clone());
-    }
+    let callee_concurrency = callee.get("concurrency").map(|c| walk(c, "", &inputs)).transpose()?;
     for (id, job) in callee_jobs {
         if out.contains_key(id) {
             return Err(format!("{callee_path}: job `{id}` is also a job of {caller}"));
@@ -256,7 +280,16 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
         if let (Some(perms), false) = (&callee_permissions, ordered.contains_key("permissions")) {
             ordered.insert("permissions".into(), perms.clone());
         }
+        if let (Some(c), false) = (&callee_concurrency, ordered.contains_key("concurrency")) {
+            ordered.insert("concurrency".into(), c.clone());
+        }
+        emitted.push(id.clone());
         out.insert(id.clone(), Value::Object(ordered));
+    }
+    carried.insert((*call_id).clone(), (emitted, call_if.clone(), names(&call["needs"])));
+    if callee.get("defaults").is_some() {
+        return Err(format!("{callee_path}: top-level `defaults` is not carried over"));
+    }
     }
     let mut doc = Map::new();
     for key in ["name", "on", "concurrency"] {
@@ -268,9 +301,6 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
         if let Some(v) = caller_doc.get(key) {
             doc.insert(key.into(), v.clone());
         }
-    }
-    if callee.get("defaults").is_some() {
-        return Err(format!("{callee_path}: top-level `defaults` is not carried over"));
     }
     doc.insert("jobs".into(), Value::Object(out));
     Ok(Value::Object(doc))
@@ -343,6 +373,23 @@ mod tests {
         // Then the first reads the variable where the input was, and the second is refused
         assert_eq!(flat["jobs"]["plan"]["steps"][0]["run"], "echo ${{ (vars.SHARDS == 'x') }}");
         assert!(err.contains("reads no job output"), "{err}");
+    }
+
+    #[test]
+    fn a_second_call_waits_for_the_first_and_runs_when_the_first_did() {
+        // Given a caller whose second call needs the first and runs unless the first was skipped
+        let caller = format!("{CALLER}  after:\n    needs: run\n    if: ${{{{ !cancelled() && needs.run.result != 'skipped' }}}}\n    uses: ./.github/workflows/q.yml\n");
+        let q = "name: Q\non:\n  workflow_call:\nconcurrency:\n  group: pages\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n";
+        let dir = tree(&[(".github/workflows/area.yml", &caller), (".github/workflows/p.yml", CALLEE), (".github/workflows/q.yml", q)]);
+
+        // When it is inlined
+        let flat = inline(dir.path(), ".github/workflows/area.yml").unwrap();
+
+        // Then the second call's job waits for every job of the first and the trigger, runs on the first's condition, and keeps its concurrency
+        let publish = &flat["jobs"]["publish"];
+        assert_eq!(publish["needs"], json!(["plan", "tests", "trigger"]));
+        assert_eq!(publish["if"], "!cancelled() && (needs.trigger.outputs.go == 'true')");
+        assert_eq!(publish["concurrency"]["group"], "pages");
     }
 
     #[test]
