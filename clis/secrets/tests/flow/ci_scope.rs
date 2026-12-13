@@ -285,8 +285,8 @@ fn scope_check_of_the_repository_names_every_declared_job_and_prints_the_same_re
 
 #[test]
 fn scope_check_of_the_repository_classifies_the_trigger_of_every_hosted_workflow_as_open_and_keyless() {
-    // Given the repository's six hosted CI workflows, each with a `trigger` job
-    let files = ["ci-hosted-backend-core.yml", "ci-hosted-mobile-core.yml", "ci-hosted-cli-core.yml", "ci-hosted-cli-build.yml", "ci-hosted-backend-build.yml", "ci-hosted-mobile-build.yml"];
+    // Given the repository's hosted CI workflow, with its one `trigger` job
+    let files = ["ci-hosted-all.yml"];
 
     // When the scopes are checked
     let r = run_wf(&["secret", "scope-check", "--json"], &RunOpts::default().clean_env().cwd(&repo_root()));

@@ -688,7 +688,7 @@ fn default_workflows(dir: &Path) -> Vec<String> {
         .into_iter()
         .flatten()
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|name| name.starts_with("ci-hosted-") && name.ends_with(".yml"))
+        .filter(|name| name.starts_with("ci-hosted") && name.ends_with(".yml"))
         .collect();
     found.sort();
     found

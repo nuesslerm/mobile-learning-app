@@ -315,14 +315,11 @@ pub fn inline(root: &Path, caller: &str) -> Result<Value, String> {
 
 
 /// The jobs every area shares in a combined workflow: one `trigger`, one `wf-build`.
-#[cfg(test)]
 const SHARED: [&str; 2] = ["trigger", "wf-build"];
 /// Run artifacts that every area reads from the one shared build.
-#[cfg(test)]
 const SHARED_ARTIFACTS: [&str; 2] = ["clis", "clis-arm"];
 
 /// `needs.<job>` of an expression with the job renamed by `rename`.
-#[cfg(test)]
 fn rename_needs(text: &str, rename: &BTreeMap<String, String>) -> String {
     let re = regex::Regex::new(r"needs\.([A-Za-z0-9_-]+)").expect("valid regex");
     re.replace_all(text, |c: &regex::Captures| match rename.get(&c[1]) {
@@ -332,7 +329,6 @@ fn rename_needs(text: &str, rename: &BTreeMap<String, String>) -> String {
     .into_owned()
 }
 
-#[cfg(test)]
 fn rename_in(v: &mut Value, rename: &BTreeMap<String, String>, area: &str) {
     match v {
         Value::String(s) => *s = rename_needs(s, rename),
@@ -364,7 +360,6 @@ fn rename_in(v: &mut Value, rename: &BTreeMap<String, String>, area: &str) {
 
 /// How a combined run tells an area's jobs apart: every job is named `<area> / <name>` (the shared ones `ci / <name>`) and carries `WF_CI_AREA`,
 /// so the run's report, comment and timings list only the jobs of their own area.
-#[cfg(test)]
 fn name_for_report(job: &mut Value, id: &str, area: &str, _call: &str) {
     let shared = SHARED.contains(&id);
     let prefix = if shared { "ci".to_string() } else { area.to_string() };
@@ -383,7 +378,6 @@ fn name_for_report(job: &mut Value, id: &str, area: &str, _call: &str) {
 
 /// Several areas as one workflow: the first caller's trigger and `wf-build` serve every area, every other job is prefixed by its area
 /// (`cli_core-plan`), the `needs` of each follow, and the run artifacts of an area carry its name. The workflow is the first caller's.
-#[cfg(test)]
 pub fn combine(root: &Path, callers: &[&str]) -> Result<Value, String> {
     let mut out: Map<String, Value> = Map::new();
     let mut doc = Map::new();

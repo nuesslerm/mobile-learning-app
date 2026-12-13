@@ -79,6 +79,11 @@ fn allowed(class: &str, scope: Scope) -> bool {
     }
 }
 
+/// A job of the combined workflow is its area (`cli_core-plan`) and the `pipeline.yml` job it carries.
+fn area_less(job: &str) -> &str {
+    ["backend_core-", "cli_core-", "cli_build-", "backend_build-", "mobile_core-", "mobile_build-"].iter().find_map(|a| job.strip_prefix(a)).unwrap_or(job)
+}
+
 fn check(workflows: &Path, jobs_raw: &str) -> Result<(bool, Value), String> {
     let registry = registry::load()?;
     let declared = declared(jobs_raw)?;
@@ -87,7 +92,7 @@ fn check(workflows: &Path, jobs_raw: &str) -> Result<(bool, Value), String> {
     let mut report = Vec::new();
     for (id, run) in &found {
         // A job a generated `ci-hosted-*` workflow carries over from `pipeline.yml` keeps that job's class
-        let decl = declared.get(id).or_else(|| id.strip_prefix("ci-hosted-").and_then(|_| id.split_once(':')).and_then(|(_, job)| declared.get(&format!("pipeline.yml:{job}"))));
+        let decl = declared.get(id).or_else(|| id.strip_prefix("ci-hosted-").and_then(|_| id.split_once(':')).and_then(|(_, job)| declared.get(&format!("pipeline.yml:{}", area_less(job)))));
         let class = decl.map_or("unclassified", |d| d.class.as_str());
         let (groups_named, keys_named) = asked(run, &registry);
         let mut asks: BTreeMap<String, String> = BTreeMap::new();
