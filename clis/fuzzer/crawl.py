@@ -55,6 +55,12 @@ def validate_fixture(fixture):
     revision = fixture.get("coverageRevision")
     if revision is not None and (not isinstance(revision, str) or not revision.strip()):
         raise ValueError("coverageRevision must be nonempty text")
+    ignore_text = fixture.get("fingerprintIgnoreText", {})
+    if not isinstance(ignore_text, dict) or set(ignore_text) - {"ids", "unlabeledFrames"} or any(
+        not isinstance(values, list) or not all(isinstance(value, str) and value.strip() for value in values)
+        for values in ignore_text.values()
+    ):
+        raise ValueError("fingerprintIgnoreText requires lists of exact IDs or unlabeled frame names")
     versions = fixture.get("interactionVersions", {})
     if not isinstance(versions, dict) or any(
         not element or not isinstance(actions, dict) or not actions or any(
@@ -306,8 +312,11 @@ class Crawl:
         self.browser_ids = tuple(re.compile(pattern) for pattern in browser_ids)
         self.discover_visible = fixture.get("discoverVisible", False)
         self.exclude_labels = tuple(fixture.get("excludeLabels", []))
+        self.ignore_text = fixture.get("fingerprintIgnoreText", {})
         if self.discover_visible and platform != "browser":
             raise ValueError("discoverVisible requires the browser harness")
+        if self.ignore_text and platform != "browser":
+            raise ValueError("fingerprintIgnoreText requires the browser harness")
         self.path = path
         self.previous = previous
         self.choose = choose
@@ -324,6 +333,10 @@ class Crawl:
         )
         if self.graph.get("schema") != SCHEMA:
             raise ValueError("Unsupported crawl graph schema")
+        if self.graph["start"] is not None and self.graph.get("fingerprintIgnoreText", {}) != self.ignore_text:
+            raise ValueError("This fixture already has a graph with a different fingerprint policy")
+        if self.ignore_text:
+            self.graph["fingerprintIgnoreText"] = self.ignore_text
         if self.graph.get("declaredActions", self.graph["actions"]) != self.declared or (
             self.graph["start"] is not None and (
                 self.graph.get("discover", []) != list(self.prefixes)
@@ -359,7 +372,8 @@ class Crawl:
 
     def compatible_build(self):
         return (self.coverage_revision and self.previous
-                and self.previous.get("buildReuseScope") == self.graph["buildReuseScope"])
+                and self.previous.get("buildReuseScope") == self.graph["buildReuseScope"]
+                and self.previous.get("fingerprintIgnoreText", {}) == self.ignore_text)
 
     def coverage_peers(self):
         group = self.fixture.get("coverageGroup")
@@ -377,7 +391,8 @@ class Crawl:
                 continue
             peer = json.loads(path.read_text(encoding="utf-8"))
             if (all(peer.get(field) == self.graph[field] for field in fields)
-                    and peer.get("discoverBrowserIds", []) == self.graph.get("discoverBrowserIds", [])):
+                    and peer.get("discoverBrowserIds", []) == self.graph.get("discoverBrowserIds", [])
+                    and peer.get("fingerprintIgnoreText", {}) == self.ignore_text):
                 peers.append(peer)
         return peers
 
@@ -405,7 +420,7 @@ class Crawl:
             offered = {key: key for key in actions}
             state, identity_fields = identity.identify(
                 self.platform, observation, offered, self.landmarks, self.projection.read(),
-                recorded=self.graph["identities"],
+                recorded=self.graph["identities"], ignore_text=self.ignore_text,
             )
             now = monotonic()
             if state == last and now - stable_since >= settle:
@@ -478,7 +493,8 @@ class Crawl:
         if not record:
             return False
         match = identity.browser_view_match(record["elements"], self.live,
-                                            after_scroll=self.graph["actions"][step["target"]]["verb"] == "scroll")
+                                            after_scroll=self.graph["actions"][step["target"]]["verb"] == "scroll",
+                                            ignore_text=self.ignore_text)
         if not match:
             return False
         self.checkpoint_adjustments.append({"expected": expected, "observed": observed, "reason": match})

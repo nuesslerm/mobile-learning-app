@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 
+import { prepareChartCanvas } from '../../../core/lib/skiaWeb';
 import { useTheme, XStack, YStack } from '../../../core/primitives';
 import { Text } from '../text';
 import { View } from '../view';
@@ -78,8 +79,11 @@ type VictoryCanvasProps = {
 // victory-native's dist ships JSX only Metro compiles; a dynamic import keeps
 // it (and skia) out of any module graph that imports the barrel without
 // rendering the canvas, while vitest still resolves it to a mock when it does.
-const VictoryCanvas = lazy(() =>
-  import('victory-native').then(({ CartesianChart, StackedBar }) => ({
+const VictoryCanvas = lazy(async () => {
+  if (!(await prepareChartCanvas())) {
+    return { default: () => <Text variant="muted">Chart unavailable.</Text> };
+  }
+  return import('victory-native').then(({ CartesianChart, StackedBar }) => ({
     default: function VictoryCanvas({
       rows,
       keys,
@@ -107,8 +111,8 @@ const VictoryCanvas = lazy(() =>
         </CartesianChart>
       );
     },
-  }))
-);
+  }));
+});
 
 function StackedBarChart({
   data,

@@ -44,9 +44,27 @@ def element(row):
     }
 
 
-def identify(platform, observation, offered, landmarks, state, *, recorded=None):
-    visible = [element(row) for row in rows(observation)
-               if row.get("visible", True) and row.get("id") != "wf-browser-tap-indicator"]
+def visible_elements(source, ignore_text):
+    ids = set(ignore_text.get("ids", ()))
+    unlabeled_frames = set(ignore_text.get("unlabeledFrames", ()))
+    visible = []
+    for row in source:
+        if not row.get("visible", True) or row.get("id") == "wf-browser-tap-indicator":
+            continue
+        frame = row.get("frame")
+        if isinstance(frame, str) and frame in unlabeled_frames and not any(
+            row.get(field) for field in ("id", "label", "role", "name", "type")
+        ):
+            continue
+        fields = element(row)
+        if ids and row.get("id") in ids:
+            fields.pop("text", None)
+        visible.append(fields)
+    return visible
+
+
+def identify(platform, observation, offered, landmarks, state, *, recorded=None, ignore_text=None):
+    visible = visible_elements(rows(observation), ignore_text or {})
     labels = {row.get(key) for row in visible for key in ("AXLabel", "label", "text", "name")
               if isinstance(row.get(key), str)}
     route = observation.get("route") if isinstance(observation, dict) else None
@@ -68,12 +86,14 @@ def identify(platform, observation, offered, landmarks, state, *, recorded=None)
     return fingerprint, screen
 
 
-def browser_view_match(before, after, *, after_scroll):
+def browser_view_match(before, after, *, after_scroll, ignore_text=None):
     """Match a saved browser checkpoint with today's discovery output."""
     if "dom" not in before or "dom" not in after:
         return None
 
     def visible(view, source):
+        if ignore_text:
+            return visible_elements(view[source], ignore_text)
         return [element(row) for row in view[source] if row.get("visible", True)]
 
     accessibility = visible(before, "accessibility")

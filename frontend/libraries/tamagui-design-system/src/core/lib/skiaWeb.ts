@@ -8,3 +8,4 @@ const webOnly = (): never => {
 
 export const LoadSkiaWeb: typeof SkiaWeb.LoadSkiaWeb = webOnly;
 export const WithSkiaWeb: typeof SkiaWeb.WithSkiaWeb = webOnly;
+export const prepareChartCanvas = async () => true;

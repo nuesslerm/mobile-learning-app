@@ -676,6 +676,48 @@ class CrawlTest(unittest.TestCase):
         self.assertNotEqual(first, fingerprint("Task at 2026-12-11T12:09:10Z", {"mode": "empty"}, role="alert"))
         self.assertNotEqual(first, fingerprint("Retry", {"mode": "empty"}))
 
+    def test_given_unbounded_editor_text_when_crawled_then_dfs_reaches_the_dirty_buffer_exit(self):
+        class Editor(Fixture):
+            def open(self, url):
+                self.edits = 0
+                self.left = False
+
+            def observe_for_path(self):
+                if self.left:
+                    return {"route": "/editor/unsaved", "accessibility": [],
+                            "dom": [{"role": "dialog", "text": "Keep editing?"}]}
+                buffer = "#" * self.edits
+                return {"route": "/editor", "accessibility": [], "dom": [
+                    {"text": "Unsaved" if buffer else "Saved"},
+                    {"id": "CodeEditorText", "text": buffer},
+                    *({"frame": "editor", "text": "#"} for _ in buffer),
+                    {"id": "insert"}, {"id": "leave"},
+                ]}
+
+            def tap(self, strategy, selector):
+                name = selector.strip("^$")
+                self.actions.append(name)
+                if name == "insert":
+                    self.edits += 1
+                else:
+                    self.left = True
+
+        driver = Editor()
+        fixture = {"id": "editor", "reset": "http://localhost/editor",
+                   "fingerprintIgnoreText": {"ids": ["CodeEditorText"], "unlabeledFrames": ["editor"]},
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": name} for name in ("insert", "leave")]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(driver, store, fixture, platform="browser", build="build", budget=3, traversal="dfs")
+            graph = json.loads(Path(result["graph"]).read_text())
+            self.assertEqual(driver.actions, ["insert", "insert", "leave"])
+            self.assertEqual(result["coverage"]["states"], 3)
+            dirty = next(fingerprint for fingerprint, row in graph["identities"].items()
+                         if row["route"] == "/editor" and fingerprint != graph["start"])
+            digest = graph["observations"][dirty]
+            raw = json.loads((store.directory / "observations" / f"{digest}.json").read_text())
+            self.assertIn({"id": "CodeEditorText", "text": "#"}, raw["elements"]["dom"])
+
     def test_given_a_prior_build_when_a_branch_changes_then_the_old_routes_stale_and_sibling_reverifies(self):
         class Changed(Fixture):
             screens = {**Fixture.screens, "a": screen("Changed A")}

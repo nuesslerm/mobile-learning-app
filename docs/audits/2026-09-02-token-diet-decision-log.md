@@ -5546,3 +5546,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-13 · Discover distinct controls that share a browser test ID
 
 - The classic toolbar gave every Remove button the same test ID but a distinct accessibility label. A 150-node fixture returned six usable actions after the change, up from one ambiguous action. Median discovery time across three batches of 200 calls was 9.241 ms per observation with the change and 1.574 ms before it, while the live crawl was running. The real browser reached the toolbar editor through four swipes and removed only Dedent and Indent using the discovered labels. The 55.763-second recording is in bundle `run-5105c97bb21f8493`.
+
+## 2026-12-13 · Keep arbitrary editor text out of fixture screen identity
+
+- The raw editor fingerprint followed the same insert control for the 18-action probe and never opened the Unsaved changes dialog in 293.389 seconds. With the fixture policy set to `"fingerprintIgnoreText": {"ids": ["CodeEditorText"], "unlabeledFrames": ["editor"]}`, the crawler treated a second insertion into the dirty buffer as a self-loop and followed Done and Back. The visible dialog check passed after seven attempts in 119.768 seconds. The recorded path replays in six actions and passed the same check in 60.919 seconds. The saved hierarchy and screenshots retain the synthetic editor text. Discovery bundle `run-53367ba47122f058`, exact replay bundle `run-f3b39ad1e863f442`.
