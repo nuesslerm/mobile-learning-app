@@ -720,6 +720,29 @@ const FINDER_PAGE: &str = "<!doctype html><title>finder</title><meta name=viewpo
 <script>window.log = []; console.info('loaded'); console.warn('while loading');</script></body>";
 
 #[test]
+fn typing_follows_the_focused_field_outside_an_editable_iframe() {
+    // Given a review field beside an editor that has its own frame
+    let page = r#"<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <textarea data-testid="ReviewText" style="display:block;width:250px;height:60px"></textarea>
+        <iframe title="Background editor" srcdoc="<textarea aria-label='Background editor'>unchanged</textarea>"></iframe>"#;
+    let s = browser_session("wf-browser-caret-frame-", &serve_page(page));
+    s.wf(&["start-device", "--device", "t", "--headless"]);
+    s.wf(&["open-link", &s.base, "--device", "t"]);
+
+    // When the user taps the review field and types
+    s.wf(&["tap-on", "--id", "ReviewText", "--device", "t"]);
+    let typed = s.wf(&["input-text", "review", "--device", "t"]);
+
+    // Then only the field that received the tap gets the text
+    assert_eq!(typed.exit_code, 0, "{}{}", typed.stdout, typed.stderr);
+    let values = s.rpc("outerEval", json!({
+        "name": "t",
+        "expression": "[document.querySelector('textarea').value, document.querySelector('iframe').contentDocument.querySelector('textarea').value]"
+    }));
+    assert_eq!(parse(values["result"].as_str().unwrap()), json!(["review", "unchanged"]));
+}
+
+#[test]
 fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it() {
     let s = browser_session("wf-flow-browser-finder-", &serve_page(FINDER_PAGE));
     s.wf(&["start-device", "--device", "t"]);

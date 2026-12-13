@@ -537,7 +537,12 @@ impl Daemon {
                     let platform = b.session.as_ref().map_or_else(|| "ios".to_string(), |s| s.platform());
                     let page = b.page();
                     page.emulate_focus()?;
-                    if !page.ref_has_focus(&reference)? {
+                    let focused = if reference == ":focus" {
+                        page.focused_editable()?
+                    } else {
+                        page.ref_has_focus(&reference)?
+                    };
+                    if !focused {
                         return Err(format!("type --at-caret: focus is not in \"{reference}\" -- tap where the caret should go first"));
                     }
                     let mut starts: Vec<std::time::Instant> = Vec::new();

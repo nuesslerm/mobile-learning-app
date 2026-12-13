@@ -5579,3 +5579,7 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 
 - One standard `wf fuzzer crawl` run opened the Coding Agent from the sidebar and reached Settings and About in four actions and 58.879 seconds. Better Stack readback found 16 spans and five metrics for `fuzz-9a0cd8594a2481d69399c59af98fce2c`. Both payloads are sent once at the end of the run. The browser continues to use its existing hierarchy and action commands.
 - The same journey against a credential-enabled browser export took 49.14 seconds. Better Stack returned 16 spans with zero trace errors, five metrics, and 24 app logs from the separate Mobile Learning App source. The navigation log entries shared run ID `fuzz-9755bc58c91386ab27e97ea5103d5504`.
+
+## 2026-12-13 · Type into a review field while the editor iframe is open
+
+- A real framed Chromium regression reproduced the caret refusal in 5.76 seconds. With the existing focused-editable check, the same test passed in 7.13 seconds. The review textarea received the text and the textarea in the background iframe kept its original value. Explicit element selectors still use their existing focus check.
