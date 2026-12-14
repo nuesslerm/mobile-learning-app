@@ -32,7 +32,9 @@ runs:
         fi
         # Signed in: an anonymous download from a shared runner address was answered 403 five times in a row (run 48902501932), and GitHub once answered 618 (run 46504005920).
         asset="bws-${platform}-${version}.zip"
-        [ -s /tmp/bws.zip ] || waits_retry "the bws download" --attempts 4 --first 3s --longest 20s -- timeout 300 gh release download "$tag" --repo bitwarden/sdk-sm --pattern "$asset" --output /tmp/bws.zip --clobber
+        # macOS has no `timeout`
+        limit=$(command -v timeout || command -v gtimeout || true)
+        [ -s /tmp/bws.zip ] || waits_retry "the bws download" --attempts 4 --first 3s --longest 20s -- ${limit:+$limit 300} gh release download "$tag" --repo bitwarden/sdk-sm --pattern "$asset" --output /tmp/bws.zip --clobber
         mkdir -p "$bin"
         unzip -o /tmp/bws.zip -d "$bin"
         chmod +x "$bin/bws"
