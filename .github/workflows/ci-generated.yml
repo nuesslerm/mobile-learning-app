@@ -522,6 +522,9 @@ jobs:
           job: node-1
           wf-source: artifact
           tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
       - name: "check:bundle:editor"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -693,6 +696,9 @@ jobs:
           job: node-2
           wf-source: artifact
           tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
       - name: "check:bundle:pyodide"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -871,6 +877,9 @@ jobs:
           job: node-3
           wf-source: artifact
           tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
       - name: "check:bundle"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"

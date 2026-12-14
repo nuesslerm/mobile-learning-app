@@ -1,15 +1,16 @@
+import { useLifetime } from '@lib/effects';
 import { SkinThemeProvider } from '@lib/skin';
 import { useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import { useOrcaScheme } from './appearance';
 import { useChatPalette } from './chatPalette';
 import { tabPalettes } from './tabPalette';
 
-export function OrcaThemeProvider({ children }: { children: ReactNode }) {
+export function useOrcaSkinTheme() {
   const scheme = useOrcaScheme();
   const colors = useChatPalette();
   const tabs = tabPalettes[useColorScheme() === 'dark' ? 'dark' : 'light'];
-  const theme = useMemo(
+  return useMemo(
     () => ({
       scheme,
       appearanceName: 'Orca',
@@ -29,5 +30,18 @@ export function OrcaThemeProvider({ children }: { children: ReactNode }) {
     }),
     [scheme, colors, tabs]
   );
-  return <SkinThemeProvider value={theme}>{children}</SkinThemeProvider>;
+}
+
+function SetNativeScheme({ scheme }: { scheme: 'light' | 'dark' }) {
+  useLifetime(() => { Appearance.setColorScheme(scheme); });
+  return null;
+}
+
+export function OrcaNativeAppearance({ scheme }: { scheme: 'light' | 'dark' }) {
+  return Platform.OS === 'ios' ? <SetNativeScheme key={scheme} scheme={scheme} /> : null;
+}
+
+export function OrcaThemeProvider({ children }: { children: ReactNode }) {
+  const theme = useOrcaSkinTheme();
+  return <SkinThemeProvider value={theme}><OrcaNativeAppearance scheme={theme.scheme} />{children}</SkinThemeProvider>;
 }

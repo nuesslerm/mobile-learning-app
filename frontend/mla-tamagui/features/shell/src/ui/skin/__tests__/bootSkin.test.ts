@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BOOT_SKIN_STORAGE_KEY,
   parseSkinId,
-  persistAndReloadWebSkin,
+  persistWebSkin,
   resolveWebBootSkin,
 } from '../bootSkin';
 
@@ -37,13 +37,11 @@ describe('bootSkin', () => {
     ).toBe('orca');
   });
 
-  it('persists new selection and calls reload', () => {
-    const writeStorage = vi.fn();
-    const reload = vi.fn();
+  it('Given a new selection, when it is saved, then the next page load reads it', () => {
+    const storage = new Map<string, string>();
 
-    persistAndReloadWebSkin('orca', { writeStorage, reload });
+    persistWebSkin('orca', { writeStorage: (key, value) => storage.set(key, value) });
 
-    expect(writeStorage).toHaveBeenCalledWith(BOOT_SKIN_STORAGE_KEY, 'orca');
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(resolveWebBootSkin({ search: '', readStorage: (key) => storage.get(key) ?? null })).toBe('orca');
   });
 });

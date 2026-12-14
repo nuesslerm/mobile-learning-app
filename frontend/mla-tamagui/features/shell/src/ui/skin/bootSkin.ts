@@ -11,7 +11,6 @@ export interface WebBootSkinDeps {
   search?: string;
   readStorage?: (key: string) => string | null;
   writeStorage?: (key: string, value: string) => void;
-  reload?: () => void;
   defaultSkin?: SkinId;
 }
 
@@ -33,22 +32,11 @@ export function resolveWebBootSkin(deps: WebBootSkinDeps = {}): SkinId {
   return deps.defaultSkin ?? defaultSkinForEnv(process.env.EXPO_PUBLIC_SKIN);
 }
 
-export function persistAndReloadWebSkin(next: SkinId, deps: WebBootSkinDeps = {}): void {
-  try {
-    const write =
-      deps.writeStorage ??
-      (typeof localStorage !== 'undefined' ? (key: string, value: string) => localStorage.setItem(key, value) : undefined);
-    write?.(BOOT_SKIN_STORAGE_KEY, next);
-  } catch (error) {
-    Logger.withError(error).warn('shell.boot_skin.web_write_failed');
-  }
-  if (deps.reload) {
-    deps.reload();
-    return;
-  }
-  if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
-    window.location.reload();
-  }
+export function persistWebSkin(next: SkinId, deps: WebBootSkinDeps = {}): void {
+  const write =
+    deps.writeStorage ??
+    (typeof localStorage !== 'undefined' ? (key: string, value: string) => localStorage.setItem(key, value) : undefined);
+  write?.(BOOT_SKIN_STORAGE_KEY, next);
 }
 
 let initializedBootSkin: SkinId | null = null;
@@ -58,8 +46,6 @@ export function resolveBootSkin(): SkinId {
   const resolved = resolveWebBootSkin();
   initializedBootSkin = resolved;
   setBootSkin(resolved);
-  registerSkinSwitchHandler((next) => {
-    persistAndReloadWebSkin(next);
-  });
+  registerSkinSwitchHandler(persistWebSkin);
   return resolved;
 }

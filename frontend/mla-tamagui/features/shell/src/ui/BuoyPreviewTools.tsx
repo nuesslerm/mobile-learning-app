@@ -4,13 +4,65 @@ import {
   AccountSetupButton,
   BuoyNeedsPlanCard,
   BuoySignInCard,
+  NightButton,
+  NightFootnote,
   useSignInState,
 } from '@buoy-gg/shared-ui';
-import { useMemo, useRef, useState } from 'react';
+import { Logger } from '@lib/logging';
+import { useOpenSheetStore } from '@lib/navigation';
+import { ALL_SKINS, DESIGN_LABELS, switchAppSkin, useSkinSelection, type SkinId } from '@lib/skin';
+import { debugStores } from '@lib/skin/ui';
+import { useMemo, useRef, useState, type ComponentProps } from 'react';
 import { PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useOpenSheetStore } from '@lib/navigation';
-import { debugStores } from '@lib/skin/ui';
+
+import { LAB_SKINS } from './skin/labSkins';
+
+function BuoySkinPicker() {
+  const activeSkin = useSkinSelection();
+  const switching = useRef(false);
+  const [status, setStatus] = useState<'ready' | 'switching' | 'failed'>('ready');
+
+  async function selectSkin(next: SkinId) {
+    if (switching.current || next === activeSkin) return;
+    switching.current = true;
+    setStatus('switching');
+    try {
+      await switchAppSkin(next);
+      setStatus('ready');
+    } catch (error) {
+      Logger.withError(error).warn('shell.buoy_skin.switch_failed', { skin: next });
+      setStatus('failed');
+    } finally {
+      switching.current = false;
+    }
+  }
+
+  return (
+    <View style={styles.skinPicker}>
+      {ALL_SKINS.map((id) => (
+        <NightButton
+          key={id}
+          testID={`buoy-skin-${id}`}
+          label={id === activeSkin ? `${DESIGN_LABELS[id]} (current)` : DESIGN_LABELS[id]}
+          disabled={id === activeSkin || status === 'switching'}
+          fullWidth
+          onPress={() => void selectSkin(id)}
+        />
+      ))}
+      {status === 'failed' && <NightFootnote tone="danger">Couldn’t switch skins. Try again.</NightFootnote>}
+    </View>
+  );
+}
+
+const apps: ComponentProps<typeof FloatingDevTools>['apps'] = LAB_SKINS ? [{
+  id: 'mla-skin',
+  name: 'Skin',
+  icon: 'SKIN',
+  component: BuoySkinPicker,
+  modal: { subtitle: 'Preview a skin on the current page.' },
+  singleton: true,
+}] : undefined;
 
 const stores = { ...debugStores, sheets: useOpenSheetStore };
 // What Buoy Desktop may do in a preview build: it measures (renders, frames), and to do so it taps and changes the route.
@@ -71,6 +123,7 @@ export function BuoyPreviewTools() {
   return (
     <>
       <FloatingDevTools
+        apps={apps}
         licenseKey={process.env.EXPO_PUBLIC_BUOY_KEY || undefined}
         signIn={!__DEV__}
         headless={accountOnly}
@@ -85,5 +138,6 @@ export function BuoyPreviewTools() {
 }
 
 const styles = StyleSheet.create({
+  skinPicker: { gap: 8, padding: 16 },
   scrim: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.65)' },
 });

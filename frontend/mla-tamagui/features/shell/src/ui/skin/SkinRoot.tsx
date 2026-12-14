@@ -1,7 +1,9 @@
 import { useOpenSheetStore } from '@lib/navigation';
-import { ActiveSkinThemeProvider, SheetPresenceProvider, SkinProvider, setBootSkin, type SheetPresence } from '@lib/skin';
+import { ActiveSkinThemeProvider, SheetPresenceProvider, SkinProvider, setBootSkin, useSkinSelection, type SheetPresence } from '@lib/skin';
 import { ThemeProvider, skin, skinName } from '@lib/skin/ui';
 import type { ReactNode } from 'react';
+
+import { LAB_SKINS } from './labSkins';
 
 setBootSkin(skinName);
 
@@ -12,12 +14,12 @@ const sheetPresence: SheetPresence = {
   useAnyOpen: () => useOpenSheetStore((state) => state.count > 0),
 };
 
-/** Provides the build's skin to every screen. The skin is chosen when the app is built (EXPO_PUBLIC_SKIN): the bundler resolves `@lib/skin/ui` to it. */
 export function SkinRoot({ children }: { children: ReactNode }) {
+  const selection = useSkinSelection();
   return (
     <ActiveSkinThemeProvider value={ThemeProvider}>
       <SheetPresenceProvider value={sheetPresence}>
-        <SkinProvider value={skin}>{children}</SkinProvider>
+        <SkinProvider value={LAB_SKINS?.[selection].skin ?? skin}>{children}</SkinProvider>
       </SheetPresenceProvider>
     </ActiveSkinThemeProvider>
   );

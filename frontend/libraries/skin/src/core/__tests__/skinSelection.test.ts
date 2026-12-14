@@ -41,12 +41,28 @@ describe('skinSelection', () => {
     expect(handler).toHaveBeenCalledWith('orca');
   });
 
-  it('Given the same skin is already selected, When switchAppSkin is called, Then it does not restart', async () => {
+  it('Given the same skin is already selected, When switchAppSkin is called, Then it does not write the selection again', async () => {
     const handler = vi.fn();
     registerSkinSwitchHandler(handler);
 
     await switchAppSkin('tamagui');
 
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('Given a failed write, when trying two skin changes in order, then the failed skin is never applied and the next succeeds', async () => {
+    const error = new Error('Storage unavailable');
+    const handler = vi.fn(async (next) => {
+      expect(getBootSkin()).toBe('tamagui');
+      if (next === 'orca') throw error;
+    });
+    registerSkinSwitchHandler(handler);
+
+    const failed = switchAppSkin('orca');
+    const success = switchAppSkin('rn');
+
+    await expect(failed).rejects.toBe(error);
+    await success;
+    expect(getBootSkin()).toBe('rn');
   });
 });

@@ -18,7 +18,9 @@
       "wf-source": "artifact",
       "tailnet": "false"
     },
-    "tools": {}
+    "tools": {
+      "playwright": "true"
+    }
   },
   "browser": {
     "runs_on": "ubuntu-24.04",

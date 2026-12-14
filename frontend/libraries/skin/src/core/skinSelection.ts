@@ -25,6 +25,7 @@ export function availableSkinsForBuild(options: {
 
 let bootSkin: SkinId = 'tamagui';
 let switchHandler: ((next: SkinId) => void | Promise<void>) | null = null;
+let pendingSwitch = Promise.resolve();
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -50,11 +51,14 @@ export function registerSkinSwitchHandler(handler: ((next: SkinId) => void | Pro
   switchHandler = handler;
 }
 
-export async function switchAppSkin(next: SkinId, current: SkinId = bootSkin): Promise<void> {
-  if (current === next && bootSkin === next) return;
-  bootSkin = next;
-  notify();
-  if (switchHandler) await switchHandler(next);
+export function switchAppSkin(next: SkinId): Promise<void> {
+  const change = pendingSwitch.then(async () => {
+    if (getBootSkin() === next) return;
+    await switchHandler?.(next);
+    setBootSkin(next);
+  });
+  pendingSwitch = change.catch(() => undefined);
+  return change;
 }
 
 export function subscribeSkinSelection(listener: () => void): () => void {

@@ -10,7 +10,8 @@ import '@lib/app-platform/crashHandlerBoot';
 import { useLifetime } from '@lib/effects';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
-import { RootProvider, skinName } from '@lib/skin/ui';
+import { getBootSkin, subscribeSkinSelection } from '@lib/skin';
+import { RootProvider } from '@lib/skin/ui';
 import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef, type Href } from 'expo-router';
@@ -63,9 +64,9 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
 // Reanimated on web only runs predefined entering/exiting animations; sonner's custom worklets log a warning.
 const systemTheme = { getSnapshot: () => 'system' as const, subscribe: () => () => undefined };
 
-function observeAppChrome() {
+function observeAppChrome(tamagui: boolean) {
   if (Platform.OS !== 'ios') return;
-  if (skinName === 'orca') return observeNativeChrome(systemTheme);
+  if (!tamagui) return observeNativeChrome(systemTheme);
 
   const { usePresetThemeStore } = require('@lib/tamagui-design-system/theme') as typeof import('@lib/tamagui-design-system/theme');
   return observeNativeChrome({
@@ -120,7 +121,15 @@ export default function RootLayout() {
   const initialPathHandled = useRef(false);
   // The route tree is the build's own and the navigation ref never changes: both are read once, as the root appears.
   useLifetime(() => {
-    const stopChrome = observeAppChrome();
+    let tamagui = getBootSkin() === 'tamagui';
+    let stopChrome = observeAppChrome(tamagui);
+    const stopSkin = subscribeSkinSelection(() => {
+      const next = getBootSkin() === 'tamagui';
+      if (next === tamagui) return;
+      tamagui = next;
+      stopChrome?.();
+      stopChrome = observeAppChrome(tamagui);
+    });
     const stopBuoy = PreviewTools ? registerBuoyRouteTree(buoyRouteTree) : undefined;
     const stopLogging = observeRouteChanges(
       () => {
@@ -148,6 +157,7 @@ export default function RootLayout() {
     return () => {
       stopLogging();
       stopBuoy?.();
+      stopSkin();
       stopChrome?.();
     };
   });

@@ -123,8 +123,9 @@ config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string
     };
   }
   // Production releases keep the single EXPO_PUBLIC_SKIN statically resolved for the Tamagui compiler.
-  // Dev builds and EXPO_PUBLIC_DEVICE_LAB=1 exports bundle both skins and pick the persisted boot skin at startup.
-  const multiSkin = process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1';
+  // Native staging previews carry every skin so the Buoy picker can switch between them.
+  const stagingPreview = (platform === 'ios' || platform === 'android') && process.env.EXPO_PUBLIC_APP_ENV === 'staging';
+  const multiSkin = process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1' || stagingPreview;
   const labSkinsPath = path.join(__dirname, 'features/shell/src/ui/skin/labSkins.ts');
   const isLabSkinsImport =
     moduleName === '@feature/shell/labSkins' ||

@@ -2,6 +2,8 @@ import type { BoxProps } from '@lib/skin/layout';
 
 import { Row as SkinRow, Stack as SkinStack } from './layout';
 
+export { useOrcaBoxStyle } from './layout';
+
 // What a screen imports statically in a build made for this skin: the boxes the skin object carries, under the static props.
 export function Row({ fill, distribute, ...rest }: BoxProps) {
   return <SkinRow {...rest} grow={fill} justify={distribute} />;

@@ -10,7 +10,7 @@ const RADIUS = { none: 0, sm: homeRadii.mark, md: homeRadii.control, lg: homeRad
 const ALIGN = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch' } as const;
 const JUSTIFY = { start: 'flex-start', center: 'center', end: 'flex-end', between: 'space-between' } as const;
 
-function useBox(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
+export function useOrcaBoxStyle(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
   const colors = homePalettes[useOrcaScheme()];
   const surfaces = { none: undefined, base: colors.bgBase, group: colors.bgGroup, raised: colors.bgRaised, accent: colors.accentBlue, onAccent: 'rgba(255,255,255,0.2)', done: 'rgba(52,199,89,0.16)' };
   return {
@@ -35,11 +35,11 @@ function useBox(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
 }
 
 export function Row(props: LayoutProps) {
-  return <View testID={props.testID} style={useBox(props, 'row')}>{props.children}</View>;
+  return <View testID={props.testID} style={useOrcaBoxStyle(props, 'row')}>{props.children}</View>;
 }
 
 export function Stack(props: LayoutProps) {
-  return <View testID={props.testID} style={useBox(props, 'column')}>{props.children}</View>;
+  return <View testID={props.testID} style={useOrcaBoxStyle(props, 'column')}>{props.children}</View>;
 }
 
 const VARIANT: Record<NonNullable<TextProps['variant']>, TextStyle> = {
