@@ -1,14 +1,17 @@
-"""Export exact replay evidence and its static action backlinks from SQLite."""
+"""Export saved path evidence and its static action backlinks from SQLite."""
 
+from collections import Counter
+from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
-from contextlib import closing
 import sqlite3
 from typing import Any
 
 from ..domain.action_priority import RuntimeControl, canonical_route
 from ..domain.recorded_actions import ActionIndex, MappedAction, RecordedAction
 from .action_priority import map_control
+from .paths import _write
 
 
 def _index(mapping: dict[str, Any]) -> ActionIndex:
@@ -114,3 +117,58 @@ def replay_links(database: Path, mapping: dict[str, Any], requested: list[str]) 
     if missing:
         raise ValueError("No complete ordered route receipt for " + ", ".join(sorted(missing)))
     return {"schema": "fuzzer-replay-links/1", "paths": paths, "actions": backlinks}
+
+
+def _observed_shard(db: sqlite3.Connection, crawl: str, index: ActionIndex) -> dict[str, Any]:
+    steps: list[dict[str, Any]] = []
+    step_ids: dict[tuple[str, str, str], int] = {}
+    paths: dict[str, dict[str, Any]] = {}
+    for path, kind, name, end, position, source, action, destination in db.execute("""
+        SELECT p.id, p.kind, p.name, p.destination, s.position, s.source, s.action, s.destination
+        FROM paths p LEFT JOIN path_steps s ON s.crawl=p.crawl AND s.path=p.id
+        WHERE p.crawl=? ORDER BY p.id, s.position
+    """, (crawl,)):
+        saved = paths.setdefault(path, {"id": path, "kind": kind, "name": name, "destination": end, "steps": []})
+        if position is None:
+            continue
+        if position != len(saved["steps"]):
+            raise ValueError(f"Saved path {path} in crawl {crawl} has a missing step")
+        key = (source, action, destination)
+        if key not in step_ids:
+            step_ids[key] = len(steps)
+            step = {"screen": source, "target": action, "nextScreen": destination}
+            steps.append(_runtime_step(db, crawl, step, False, index))
+        saved["steps"].append(step_ids[key])
+    return {"schema": "fuzzer-observed-paths-shard/1", "crawl": crawl, "steps": steps, "paths": list(paths.values())}
+
+
+def observed_links(database: Path, mapping: dict[str, Any], directory: Path) -> dict[str, Any]:
+    index = _index(mapping)
+    shards: list[dict[str, Any]] = []
+    backlinks: dict[str, list[dict[str, Any]]] = {}
+    path_count = step_references = distinct_steps = 0
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("BEGIN")
+        for crawl, fixture, platform, build in db.execute("""
+            SELECT id, fixture, platform, build FROM crawls
+            WHERE EXISTS(SELECT 1 FROM paths WHERE paths.crawl=crawls.id) ORDER BY fixture, platform, build
+        """):
+            shard = _observed_shard(db, crawl, index)
+            key = sha256(json.dumps(shard, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            counts: Counter[str] = Counter()
+            for path in shard["paths"]:
+                candidates = {match["candidate"] for position in path["steps"]
+                              for match in shard["steps"][position]["staticActions"]}
+                counts.update(candidates)
+                step_references += len(path["steps"])
+            for candidate, count in sorted(counts.items()):
+                backlinks.setdefault(candidate, []).append({"shard": key, "paths": count})
+            path_count += len(shard["paths"])
+            distinct_steps += len(shard["steps"])
+            shards.append({"key": key, "crawl": crawl, "fixture": fixture, "platform": platform,
+                           "build": build, "paths": len(shard["paths"])})
+            _write(directory / f"{key}.json", shard)
+    manifest = {"schema": "fuzzer-observed-paths/1", "shards": shards, "actions": backlinks,
+                "counts": {"paths": path_count, "steps": distinct_steps, "stepReferences": step_references}}
+    _write(directory / "index.json", manifest)
+    return manifest

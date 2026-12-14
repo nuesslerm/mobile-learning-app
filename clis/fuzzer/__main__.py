@@ -137,6 +137,9 @@ def _parse() -> argparse.Namespace:
     replay_links.add_argument("--map", type=Path, required=True)
     replay_links.add_argument("--replay", action="append", default=[], help="Select a saved replay ID")
     replay_links.add_argument("--out", type=Path, required=True)
+    observed_links = dataset.add_parser("observed-links", parents=[database], help="Export all saved observed paths in per-crawl files")
+    observed_links.add_argument("--map", type=Path, required=True)
+    observed_links.add_argument("--directory", type=Path, required=True)
     archive = dataset.add_parser("archive")
     archive.add_argument("--store", required=True, type=Path, action="append")
     archive.add_argument("--out", required=True, type=Path)
@@ -347,6 +350,15 @@ def main() -> int:
                     raise ValueError(f"Could not read replay evidence from SQLite: {error}") from error
                 _write(args.out, links)
                 report.update(out=str(args.out.resolve()), paths=len(links["paths"]), actions=len(links["actions"]))
+            elif args.dataset_op == "observed-links":
+                from .infrastructure.recorded_actions import observed_links
+
+                try:
+                    manifest = observed_links(args.database, read_document(args.map), args.directory)
+                except sqlite3.Error as error:
+                    raise ValueError(f"Could not read observed paths from SQLite: {error}") from error
+                report.update(out=str((args.directory / "index.json").resolve()), shards=len(manifest["shards"]),
+                              actions=len(manifest["actions"]), **manifest["counts"])
             else:
                 dataset = Dataset(args.wf, args.database)
                 if args.dataset_op == "import":

@@ -3,15 +3,22 @@ import { tracedFetch } from '@lib/tracing';
 import { Suspense, use, useState, useSyncExternalStore } from 'react';
 import { actionName, groupKey, outcome, readMap, sourceUrl, words } from '../../core/interaction-map';
 import type { Action, ActionPriority, Condition, Location, MapIndex, RankingEvidence, Resolution, RouteGroup } from '../../core/interaction-map';
+import { readObservedManifest } from '../../core/observed-paths';
+import type { ObservedManifest } from '../../core/observed-paths';
 import { readReplayLinks } from '../../core/recorded-paths';
-import type { ReplayLinks } from '../../core/recorded-paths';
+import type { RecordedStep, ReplayLinks } from '../../core/recorded-paths';
 import { InteractionCanvas } from './canvas';
+import { ObservedInspector } from './observed-paths';
 import { ActionReplays, ReplayInspector } from './recorded-paths';
 
-type Selection = { route?: string; action?: string; branch?: string; replay?: string; step?: number };
+type Selection = {
+  route?: string; action?: string; branch?: string; replay?: string; step?: number;
+  observed?: string; path?: string; observedAction?: string;
+};
 type Filter = 'all' | Resolution;
 type ReplayLoad = { replays?: ReplayLinks; replayError?: string };
-type Load = ReplayLoad & { map?: MapIndex; error?: string };
+type ObservedLoad = { observed?: ObservedManifest; observedError?: string };
+type Load = ReplayLoad & ObservedLoad & { map?: MapIndex; error?: string };
 
 const FILTERS: readonly [Filter, string][] = [
   ['all', 'All effects'], ['resolved', 'Resolved'], ['conditional', 'Conditional'], ['unresolved', 'Unresolved'],
@@ -22,6 +29,8 @@ function selectionFromHash(hash: string): Selection {
   const step = Number(values.get('step'));
   return { route: values.get('route') ?? undefined, action: values.get('action') ?? undefined,
     branch: values.get('view') ?? undefined, replay: values.get('replay') ?? undefined,
+    observed: values.get('observed') ?? undefined, path: values.get('path') ?? undefined,
+    observedAction: values.get('via') ?? undefined,
     step: Number.isSafeInteger(step) && step > 0 ? step : 0 };
 }
 
@@ -31,6 +40,9 @@ function moveHash(selection: Selection): void {
   if (selection.action) params.set('action', selection.action);
   if (selection.branch) params.set('view', selection.branch);
   if (selection.replay !== undefined) params.set('replay', selection.replay);
+  if (selection.observed !== undefined) params.set('observed', selection.observed);
+  if (selection.path) params.set('path', selection.path);
+  if (selection.observedAction) params.set('via', selection.observedAction);
   if (selection.step) params.set('step', String(selection.step));
   location.hash = params.toString();
 }
@@ -89,13 +101,16 @@ function Effects({ actions, choose }: { actions: Action[]; choose: (action: Acti
   </li>)}</ul>;
 }
 
-function Inspector({ map, current, action, branchId, actions, choose, replays, openReplay }: {
+function Inspector({ map, current, action, branchId, actions, choose, replays, openReplay, observed }: {
   map: MapIndex; current?: RouteGroup; action?: Action; branchId?: string;
   actions: Action[]; choose: (value: Selection) => void;
   replays?: ReplayLinks; openReplay: (id: string, position: number) => void;
+  observed?: ObservedManifest;
 }) {
   const branch = branchId ? map.byBranch.get(branchId) : undefined;
   const priority = action && map.byPriority.get(action.id);
+  const observedPathCount = action
+    ? (observed?.actions[action.id] ?? []).reduce((count, item) => count + item.paths, 0) : 0;
   const chooseAction = (value: Action) => choose({ route: current?.id ?? groupKey(value.from), action: value.id });
   if (branch) {
     const triggers = (map.branchTriggers.get(branch.id) ?? []).flatMap(id => {
@@ -131,6 +146,13 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
+    {observedPathCount > 0 && <section className="map-detail-section">
+      <button type="button" className="map-text-button" data-testid="Open-Observed-Paths"
+        onClick={() => choose({ route: current?.id, action: action.id, observed: '', observedAction: action.id })}>
+        Observed paths <span>{observedPathCount}</span>
+        <ArrowRight size={14} />
+      </button>
+    </section>}
     <Conditions conditions={action.conditions} />
     {(action.handlerExpression || action.targetExpression || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
@@ -174,7 +196,7 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
   </aside>;
 }
 
-function Explorer({ map, replays, replayError }: { map: MapIndex } & ReplayLoad) {
+function Explorer({ map, replays, replayError, observed, observedError, resource }: { map: MapIndex; resource: URL } & ReplayLoad & ObservedLoad) {
   const selection = selectionFromHash(useSyncExternalStore(subscribeToHash, readHash));
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -201,16 +223,23 @@ function Explorer({ map, replays, replayError }: { map: MapIndex } & ReplayLoad)
   const families = new Map<string, RouteGroup[]>();
   for (const group of visible) families.set(group.family, [...(families.get(group.family) ?? []), group]);
 
-  function openReplay(id: string, position: number) {
-    const step = replays?.paths.find(path => path.id === id)?.steps[position];
+  function showStep(step: RecordedStep | undefined, target: Selection) {
     const matches = step?.staticActions ?? [];
     const match = matches.find(item => item.status === 'replay-verified' && map.byAction.has(item.candidate))
       ?? matches.find(item => item.status === 'observed' && map.byAction.has(item.candidate));
     const selected = match && map.byAction.get(match.candidate);
     setSearch('');
     setFilter('all');
-    moveHash({ route: selected ? groupKey(selected.from) : step?.before.route ?? undefined,
-      action: selected?.id, replay: id, step: position });
+    moveHash({ ...target, route: selected ? groupKey(selected.from) : step?.before.route ?? undefined,
+      action: selected?.id });
+  }
+
+  function openReplay(id: string, position: number) {
+    showStep(replays?.paths.find(path => path.id === id)?.steps[position], { replay: id, step: position });
+  }
+
+  function closeEvidence() {
+    moveHash({ route: selection.route, action: selection.action });
   }
 
   return <main className="map-workspace">
@@ -219,10 +248,14 @@ function Explorer({ map, replays, replayError }: { map: MapIndex } & ReplayLoad)
         <input type="search" aria-label="Search routes and controls" placeholder="Search routes and controls" value={search}
           onChange={event => setSearch(event.currentTarget.value)} />
       </label>
-      <button type="button" className="map-home" aria-pressed={!current} onClick={() => moveHash({})}><Layers size={16} />All routes</button>
+      <button type="button" className="map-home" aria-pressed={!current && selection.replay === undefined && selection.observed === undefined}
+        onClick={() => moveHash({})}><Layers size={16} />All routes</button>
       {replays && <button type="button" className="map-home" aria-pressed={selection.replay !== undefined}
         onClick={() => openReplay('', 0)}><BookOpen size={16} />Replays</button>}
       {replayError && <p className="map-muted" role="status">{replayError}</p>}
+      {observed && <button type="button" className="map-home" aria-pressed={selection.observed !== undefined}
+        onClick={() => moveHash({ observed: '' })}><BookOpen size={16} />Observed paths</button>}
+      {observedError && <p className="map-muted" role="status">{observedError}</p>}
       {visible.length === 0 && <p className="map-muted">No matching routes or controls.</p>}
       <div className="map-families">{[...families].map(([label, routes]) => <details key={label} open>
         <summary>{label}<span>{routes.length}</span></summary>
@@ -247,11 +280,18 @@ function Explorer({ map, replays, replayError }: { map: MapIndex } & ReplayLoad)
       <InteractionCanvas key={current?.id} groups={map.routes} visible={visible} current={current} actions={actions}
         selection={selection} highlighted={highlighted} showConnections={connections} choose={moveHash} />
     </div>
-    {replays && selection.replay !== undefined
+    {observed && selection.observed !== undefined
+      ? <ObservedInspector manifest={observed} assetBase={resource} shardKey={selection.observed} action={selection.observedAction}
+          pathId={selection.path} position={selection.step ?? 0} previews={replays?.previews ?? []}
+          openShard={key => moveHash({ observed: key, observedAction: selection.observedAction })}
+          openStep={(key, path, position, step) => showStep(step, {
+            observed: key, observedAction: selection.observedAction, path, step: position,
+          })} close={closeEvidence} />
+      : replays && selection.replay !== undefined
       ? <ReplayInspector links={replays} replay={selection.replay} position={selection.step ?? 0}
-          open={openReplay} close={() => moveHash({ route: selection.route, action: selection.action })} />
+          open={openReplay} close={closeEvidence} />
       : <Inspector map={map} current={current} action={action} branchId={selection.branch} actions={actions}
-          choose={moveHash} replays={replays} openReplay={openReplay} />}
+          choose={moveHash} replays={replays} openReplay={openReplay} observed={observed} />}
   </main>;
 }
 
@@ -263,15 +303,23 @@ export function loadInteractionMap(resource: URL): Promise<Load> {
   }).catch((error: unknown) => ({
     replayError: error instanceof Error ? error.message : 'The replay index could not be loaded.',
   }));
+  const observed: Promise<ObservedLoad> = tracedFetch(new URL('./observed-paths/index.json', resource).href).then(async response => {
+    if (response.status === 404) return {};
+    if (!response.ok) throw new Error(`The observed-path index could not be loaded (HTTP ${response.status}).`);
+    return { observed: readObservedManifest(await response.json()) };
+  }).catch((error: unknown) => ({
+    observedError: error instanceof Error ? error.message : 'The observed-path index could not be loaded.',
+  }));
   return tracedFetch(resource.href).then(async response => {
     if (!response.ok) throw new Error(`The graph could not be loaded (HTTP ${response.status}).`);
-    return { map: readMap(await response.json()), ...await replays };
+    return { map: readMap(await response.json()), ...await replays, ...await observed };
   }).catch((error: unknown) => ({ error: error instanceof Error ? error.message : 'The graph could not be loaded.' }));
 }
 
-function MapContent({ pending }: { pending: Promise<Load> }) {
+function MapContent({ pending, resource }: { pending: Promise<Load>; resource: URL }) {
   const load = use(pending);
-  if (load.map) return <Explorer map={load.map} replays={load.replays} replayError={load.replayError} />;
+  if (load.map) return <Explorer map={load.map} replays={load.replays} replayError={load.replayError}
+    observed={load.observed} observedError={load.observedError} resource={resource} />;
   return <main className="map-load" role="alert">
     <p>{load.error}</p>
     <button type="button" onClick={() => location.reload()}>Reload graph</button>
@@ -288,7 +336,7 @@ export function InteractionMapPage({ resource, pending }: { resource: URL; pendi
       </div>
     </header>
     <Suspense fallback={<main className="map-load" role="status"><p>Loading the interaction graph…</p></main>}>
-      <MapContent pending={pending} />
+      <MapContent pending={pending} resource={resource} />
     </Suspense>
   </>;
 }

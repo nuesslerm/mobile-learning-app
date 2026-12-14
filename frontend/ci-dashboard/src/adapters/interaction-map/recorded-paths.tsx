@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { words } from '../../core/interaction-map';
 import type { RecordedPath, RecordedStep, ReplayLinks, Screen } from '../../core/recorded-paths';
 
-function stepLabel(step: RecordedStep): string {
+export function stepLabel(step: RecordedStep): string {
   return step.control?.selector ?? step.action.split(':')[0];
 }
 
@@ -12,7 +12,7 @@ function pathLabel(path: RecordedPath): string {
   return first === last ? first : `${first} → ${last}`;
 }
 
-function Fingerprint({ label, screen, previews }: { label: string; screen: Screen; previews: string[] }) {
+export function Fingerprint({ label, screen, previews }: { label: string; screen: Screen; previews: string[] }) {
   const archive = screen.images[0];
   const digest = screen.images.find(image => previews.includes(image.sha256))?.sha256;
   return <section className="map-detail-section"><h3>{label}</h3>

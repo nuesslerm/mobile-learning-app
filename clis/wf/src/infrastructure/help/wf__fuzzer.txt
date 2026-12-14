@@ -15,6 +15,7 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
        wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
        wf fuzzer dataset replay-links --database PATH --map FILE --out FILE [--replay ID]
+       wf fuzzer dataset observed-links --database PATH --map FILE --directory DIRECTORY
        wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
        wf fuzzer queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
