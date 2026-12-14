@@ -360,7 +360,9 @@ fn layout(rest: &[String]) -> Option<i32> {
 /// The plan job decides, from Nx's affected set against the commit before the push, which layout jobs have a project to run; every other job is skipped. A dispatch, or a base the clone lacks, runs them all.
 fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
     let mut script = String::from("set -eu\nall=true\naffected=\"\"\ncase \"${BASE:-}\" in \"\"|0000000000000000000000000000000000000000) ;; *) git cat-file -e \"$BASE^{commit}\" 2>/dev/null && all=false ;; esac\nif [ \"$all\" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base=\"$BASE\" --head=\"$GITHUB_SHA\" | tr -d '[]\"' | tr ',' '\\n'); echo \"affected: $(echo \"$affected\" | wc -l) projects since $BASE\"; fi\nhit() { [ \"$all\" = true ] && return 0; for p in \"$@\"; do grep -qxF \"$p\" <<<\"$affected\" && return 0; done; return 1; }\n");
+    script.push_str("if [ \"$all\" = true ]; then echo \"affected=all\" >> \"$GITHUB_OUTPUT\"; else echo \"affected=$(echo \"$affected\" | paste -sd, -)\" >> \"$GITHUB_OUTPUT\"; fi\n");
     let mut outputs = serde_json::Map::new();
+    outputs.insert("affected".into(), json!("${{ steps.affected.outputs.affected }}"));
     for (id, projects) in scopes {
         script.push_str(&format!("if hit {}; then echo \"{id}=true\" >> \"$GITHUB_OUTPUT\"; else echo \"{id}=false\" >> \"$GITHUB_OUTPUT\"; fi\n", projects.join(" ")));
         outputs.insert(id.clone(), json!(format!("${{{{ steps.affected.outputs.{id} }}}}")));
@@ -458,7 +460,9 @@ pub fn job_spec(class_name: &str, index: usize, name: &str, tasks: &[Task], memb
     for (target, projects) in by_target {
         let mut projects = projects;
         projects.sort_unstable();
-        steps.push(json!({"name": target, "run": format!("pnpm exec nx run-many -t {target} -p {}", projects.join(","))}));
+        let list = projects.join(",");
+        let run = format!("projects=\"{list}\"\nif [ \"$AFFECTED\" != all ]; then projects=$(printf '%s\\n' ${{projects//,/ }} | grep -xFf <(printf '%s\\n' \"${{AFFECTED//,/$'\\n'}}\") | paste -sd, - || true); fi\n[ -z \"$projects\" ] || pnpm exec nx run-many -t {target} -p \"$projects\"");
+        steps.push(json!({"name": target, "env": {"AFFECTED": "${{ needs.plan.outputs.affected }}"}, "run": run}));
     }
     let build = if class_name == "macos" { "wf-build-arm" } else { "wf-build" };
     json!({"id": id, "name": name, "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
@@ -547,7 +551,9 @@ mod tests {
         assert_eq!(spec["name"], json!("lint, test:unit · a, b"));
         assert_eq!(spec["runs_on"], json!("ubuntu-24.04"));
         let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
-        assert_eq!(runs, vec!["pnpm exec nx run-many -t lint -p a,b", "pnpm exec nx run-many -t test:unit -p a"]);
+        assert_eq!(runs.len(), 2);
+        assert!(runs[0].starts_with("projects=\"a,b\"") && runs[0].ends_with("pnpm exec nx run-many -t lint -p \"$projects\""));
+        assert!(runs[1].starts_with("projects=\"a\"") && runs[1].ends_with("pnpm exec nx run-many -t test:unit -p \"$projects\""));
     }
 
     #[test]

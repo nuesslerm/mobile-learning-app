@@ -18,6 +18,7 @@ jobs:
     if: "github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')"
     runs-on: ubuntu-24.04
     outputs:
+      affected: "${{ steps.affected.outputs.affected }}"
       rust-1: "${{ steps.affected.outputs.rust-1 }}"
       rust-2: "${{ steps.affected.outputs.rust-2 }}"
       rust-3: "${{ steps.affected.outputs.rust-3 }}"
@@ -62,6 +63,7 @@ jobs:
           case "${BASE:-}" in ""|0000000000000000000000000000000000000000) ;; *) git cat-file -e "$BASE^{commit}" 2>/dev/null && all=false ;; esac
           if [ "$all" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base="$BASE" --head="$GITHUB_SHA" | tr -d '[]"' | tr ',' '\n'); echo "affected: $(echo "$affected" | wc -l) projects since $BASE"; fi
           hit() { [ "$all" = true ] && return 0; for p in "$@"; do grep -qxF "$p" <<<"$affected" && return 0; done; return 1; }
+          if [ "$all" = true ]; then echo "affected=all" >> "$GITHUB_OUTPUT"; else echo "affected=$(echo "$affected" | paste -sd, -)" >> "$GITHUB_OUTPUT"; fi
           if hit crate-deploy crate-wf-bench crate-wf crate-harness-android crate-harness-flow crate-telemetry crate-harness-flow crate-wf-login crate-wf-lib crate-mimic-core crate-orca-map-accounts crate-agent-api-client crate-secrets crate-orca-crypto crate-orca-crypto crate-cdp crate-agent-api-client crate-pipeline-reporting crate-rca-group-accounts crate-rca-group-catalog crate-rca-group-preview crate-rca-group-workspace crate-remote-chat-agent-host crate-mimic-plan-core crate-orca-map-workspace crate-mimic-script-net crate-mimic-plan-core crate-electron-run crate-rca-ladder crate-exec-git crate-rca-core crate-orca-core crate-agent-api-schedules crate-exec-proto; then echo "rust-1=true" >> "$GITHUB_OUTPUT"; else echo "rust-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit crate-wf crate-wf-mimic crate-pipeline crate-orca-serve crate-harness-android crate-wf-mimic crate-harness-core crate-rca crate-wf-bench crate-mimic-script-orca crate-orca-map-agent crate-harness-flow crate-mimic-script-core crate-serve-lifecycle crate-orca-map-hosted crate-rca-core crate-blob-cache crate-rca-code crate-pipeline-architecture crate-rca-cli-driver crate-rca-group-attachments crate-rca-group-git crate-rca-group-state crate-rca-service crate-remote-chat-agent-render crate-mimic-script-orca crate-wf-lazy crate-agent-api-client crate-device-api crate-wf-kit crate-agent-api-catalog crate-agent-api-accounts crate-exec-proc crate-agent-api-proto crate-agent-api-service; then echo "rust-2=true" >> "$GITHUB_OUTPUT"; else echo "rust-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit crate-pipeline crate-rca-exec crate-wf-bucket crate-fuzzer-store crate-wf-harness crate-deploy crate-wf-bucket crate-conductor-serve crate-orca-map-settings crate-cli-http crate-agent-config-sync crate-rca-exec crate-wf-tailnet crate-orca-map-browser crate-mimic-script-core crate-orca-map-mobile crate-orca-map-schedules crate-mimic-script-core crate-t3-core crate-rca-group-accounts crate-rca-group-catalog crate-rca-group-preview crate-rca-group-workspace crate-remote-chat-agent-host crate-rca-ladder crate-rca-code crate-orca-map-workspace crate-exec-hosted crate-waits crate-agent-api-git crate-mimic-script-host crate-agent-api-terminal crate-exec-browser crate-agent-api-browser crate-agent-api-state crate-agent-api-browser; then echo "rust-3=true" >> "$GITHUB_OUTPUT"; else echo "rust-3=false" >> "$GITHUB_OUTPUT"; fi
@@ -154,11 +156,26 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-schedules,crate-exec-git,crate-exec-proto,crate-harness-android,crate-mimic-plan-core,crate-orca-core,crate-orca-crypto,crate-pipeline-reporting,crate-rca-core,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-wf"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-schedules,crate-exec-git,crate-exec-proto,crate-harness-android,crate-mimic-plan-core,crate-orca-core,crate-orca-crypto,crate-pipeline-reporting,crate-rca-core,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-wf"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-api-client,crate-deploy,crate-harness-flow,crate-mimic-core,crate-orca-map-accounts,crate-wf-bench"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-client,crate-deploy,crate-harness-flow,crate-mimic-core,crate-orca-map-accounts,crate-wf-bench"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-client,crate-cdp,crate-electron-run,crate-harness-flow,crate-mimic-plan-core,crate-mimic-script-net,crate-orca-crypto,crate-orca-map-workspace,crate-secrets,crate-telemetry,crate-wf-lib,crate-wf-login"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-client,crate-cdp,crate-electron-run,crate-harness-flow,crate-mimic-plan-core,crate-mimic-script-net,crate-orca-crypto,crate-orca-map-workspace,crate-secrets,crate-telemetry,crate-wf-lib,crate-wf-login"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   rust-2:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-client +30"
     needs:
@@ -183,11 +200,26 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-client,crate-agent-api-proto,crate-agent-api-service,crate-blob-cache,crate-exec-proc,crate-harness-flow,crate-mimic-script-orca,crate-pipeline-architecture,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bench,crate-wf-kit,crate-wf-mimic"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-client,crate-agent-api-proto,crate-agent-api-service,crate-blob-cache,crate-exec-proc,crate-harness-flow,crate-mimic-script-orca,crate-pipeline-architecture,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bench,crate-wf-kit,crate-wf-mimic"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-mimic-script-core,crate-mimic-script-orca,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-code,crate-rca-core,crate-wf,crate-wf-lazy,crate-wf-mimic"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-mimic-script-core,crate-mimic-script-orca,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-code,crate-rca-core,crate-wf,crate-wf-lazy,crate-wf-mimic"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-accounts,crate-agent-api-catalog,crate-device-api,crate-harness-android,crate-harness-core,crate-orca-serve,crate-pipeline,crate-rca,crate-remote-chat-agent-render,crate-serve-lifecycle"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-accounts,crate-agent-api-catalog,crate-device-api,crate-harness-android,crate-harness-core,crate-orca-serve,crate-pipeline,crate-rca,crate-remote-chat-agent-render,crate-serve-lifecycle"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   rust-3:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-browser, crate-agent-api-git, crate-agent-api-state +29"
     needs:
@@ -212,11 +244,26 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-browser,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-mimic-script-core,crate-orca-map-schedules,crate-orca-map-workspace,crate-rca-exec,crate-waits,crate-wf-bucket"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-browser,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-mimic-script-core,crate-orca-map-schedules,crate-orca-map-workspace,crate-rca-exec,crate-waits,crate-wf-bucket"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-hosted,crate-mimic-script-host,crate-orca-map-browser,crate-pipeline,crate-rca-exec,crate-wf-bucket"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-exec-hosted,crate-mimic-script-host,crate-orca-map-browser,crate-pipeline,crate-rca-exec,crate-wf-bucket"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-browser,crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-agent-config-sync,crate-cli-http,crate-fuzzer-store,crate-mimic-script-core,crate-orca-map-mobile,crate-orca-map-settings,crate-rca-code,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-t3-core,crate-wf-harness,crate-wf-tailnet"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-browser,crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-agent-config-sync,crate-cli-http,crate-fuzzer-store,crate-mimic-script-core,crate-orca-map-mobile,crate-orca-map-settings,crate-rca-code,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-t3-core,crate-wf-harness,crate-wf-tailnet"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   rust-4:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-runs, crate-agent-api-schedules, crate-agent-api-workspace +29"
     needs:
@@ -241,11 +288,26 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-runs,crate-agent-api-workspace,crate-agent-config-sync,crate-exec-fs,crate-exec-testkit,crate-harness-browser,crate-mimic-proxy-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-secrets,crate-t3-http,crate-telemetry"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-runs,crate-agent-api-workspace,crate-agent-config-sync,crate-exec-fs,crate-exec-testkit,crate-harness-browser,crate-mimic-proxy-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-secrets,crate-t3-http,crate-telemetry"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-blob-cache,crate-cli-http,crate-orca-core,crate-rca,crate-wf-lib,crate-wf-tailnet"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-blob-cache,crate-cli-http,crate-orca-core,crate-rca,crate-wf-lib,crate-wf-tailnet"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-schedules,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-exec-fs,crate-exec-preview,crate-exec-proc,crate-exec-testkit,crate-mimic-core,crate-orca-core,crate-orca-map-git,crate-wf-bench,crate-wf-mimic,crate-wf-testkit"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-schedules,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-exec-fs,crate-exec-preview,crate-exec-proc,crate-exec-testkit,crate-mimic-core,crate-orca-core,crate-orca-map-git,crate-wf-bench,crate-wf-mimic,crate-wf-testkit"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   rust-5:
     name: "cargo-clippy, cargo-contract-nx_crates, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-hosted +30"
     needs:
@@ -270,13 +332,33 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-accounts,crate-agent-api-catalog,crate-agent-api-hosted,crate-cdp,crate-knowledge,crate-mimic-coverage-core,crate-mimic-script-net,crate-model-call,crate-rca,crate-rca-agent-core,crate-rca-code,crate-remote-chat-agent-render,crate-serve-lifecycle,crate-t3-contracts"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-accounts,crate-agent-api-catalog,crate-agent-api-hosted,crate-cdp,crate-knowledge,crate-mimic-coverage-core,crate-mimic-script-net,crate-model-call,crate-rca,crate-rca-agent-core,crate-rca-code,crate-remote-chat-agent-render,crate-serve-lifecycle,crate-t3-contracts"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-contract-nx_crates
-        run: "pnpm exec nx run-many -t cargo-contract-nx_crates -p crate-pipeline"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-pipeline"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-contract-nx_crates -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-conductor-serve,crate-electron-run,crate-orca-crypto,crate-orca-map-git,crate-orca-serve,crate-telemetry,crate-wf-login"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-conductor-serve,crate-electron-run,crate-orca-crypto,crate-orca-map-git,crate-orca-serve,crate-telemetry,crate-wf-login"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-exec-git,crate-mimic-coverage-core,crate-mimic-proxy-core,crate-mimic-script-host,crate-orca-map-schedules,crate-orca-map-terminal,crate-rca-agent-core,crate-rca-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-t3-http"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-exec-git,crate-mimic-coverage-core,crate-mimic-proxy-core,crate-mimic-script-host,crate-orca-map-schedules,crate-orca-map-terminal,crate-rca-agent-core,crate-rca-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-t3-http"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   rust-6:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-git +30"
     needs:
@@ -301,11 +383,26 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-ci-store,crate-exec-hosted,crate-exec-pty,crate-mimic-script-host,crate-orca-map-agent,crate-orca-map-mobile,crate-orca-map-settings,crate-orca-map-state,crate-orca-map-terminal,crate-pipeline,crate-remote-chat-agent-speech,crate-wf-login,crate-wf-tailnet"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-ci-store,crate-exec-hosted,crate-exec-pty,crate-mimic-script-host,crate-orca-map-agent,crate-orca-map-mobile,crate-orca-map-settings,crate-orca-map-state,crate-orca-map-terminal,crate-pipeline,crate-remote-chat-agent-speech,crate-wf-login,crate-wf-tailnet"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-cdp,crate-knowledge,crate-orca-map-mobile,crate-secrets,crate-t3-serve"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-cdp,crate-knowledge,crate-orca-map-mobile,crate-secrets,crate-t3-serve"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-agent,crate-agent-api-attachments,crate-agent-api-proto,crate-blob-cache,crate-ci-store,crate-orca-map-browser,crate-orca-map-state,crate-perf-store,crate-pipeline-reporting,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bucket"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-agent,crate-agent-api-attachments,crate-agent-api-proto,crate-blob-cache,crate-ci-store,crate-orca-map-browser,crate-orca-map-state,crate-perf-store,crate-pipeline-reporting,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bucket"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   rust-7:
     name: "cargo-clippy, cargo-contract, cargo-flow, cargo-unit · crate-agent-api-preview, crate-agent-api-service, crate-agent-api-workspace +31"
     needs:
@@ -330,13 +427,33 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-preview,crate-cli-http,crate-device-api,crate-electron-run,crate-exec-preview,crate-fuzzer-store,crate-harness-core,crate-orca-map-git,crate-orca-map-hosted,crate-orca-serve,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-t3-core,crate-t3-serve,crate-wf-harness,crate-wf-testkit"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-preview,crate-cli-http,crate-device-api,crate-electron-run,crate-exec-preview,crate-fuzzer-store,crate-harness-core,crate-orca-map-git,crate-orca-map-hosted,crate-orca-serve,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-t3-core,crate-t3-serve,crate-wf-harness,crate-wf-testkit"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-contract
-        run: "pnpm exec nx run-many -t cargo-contract -p crate-pipeline"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-pipeline"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-contract -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-testkit,crate-orca-map-state,crate-rca-ladder,crate-wf-harness"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-exec-testkit,crate-orca-map-state,crate-rca-ladder,crate-wf-harness"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-service,crate-agent-api-workspace,crate-exec-hosted,crate-exec-proto,crate-harness-browser,crate-knowledge,crate-pipeline-architecture,crate-rca-exec,crate-remote-chat-agent-speech,crate-t3-contracts,crate-wf"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-service,crate-agent-api-workspace,crate-exec-hosted,crate-exec-proto,crate-harness-browser,crate-knowledge,crate-pipeline-architecture,crate-rca-exec,crate-remote-chat-agent-speech,crate-t3-contracts,crate-wf"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   rust-8:
     name: "cargo-clippy, cargo-contract-nx_cache, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-hosted +24"
     needs:
@@ -361,13 +478,33 @@ jobs:
           opencode: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-agent,crate-agent-api-attachments,crate-mimic-core,crate-orca-map-accounts,crate-orca-map-browser,crate-perf-store,crate-t3-store,crate-wf-lazy,crate-wf-lib"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-agent,crate-agent-api-attachments,crate-mimic-core,crate-orca-map-accounts,crate-orca-map-browser,crate-perf-store,crate-t3-store,crate-wf-lazy,crate-wf-lib"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
       - name: cargo-contract-nx_cache
-        run: "pnpm exec nx run-many -t cargo-contract-nx_cache -p crate-pipeline"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-pipeline"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-contract-nx_cache -p "$projects"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-config-sync,crate-mimic-script-net,crate-orca-map-schedules,crate-orca-map-terminal,crate-orca-map-workspace"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-config-sync,crate-mimic-script-net,crate-orca-map-schedules,crate-orca-map-terminal,crate-orca-map-workspace"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-hosted,crate-agent-api-preview,crate-agent-api-runs,crate-exec-pty,crate-orca-map-accounts,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-wf-kit"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="crate-agent-api-hosted,crate-agent-api-preview,crate-agent-api-runs,crate-exec-pty,crate-orca-map-accounts,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-wf-kit"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
   node-1:
     name: "check:bundle:editor, check:imports, lint, lint:adapters +18 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +42"
     needs:
@@ -386,49 +523,159 @@ jobs:
           wf-source: artifact
           tailnet: "false"
       - name: "check:bundle:editor"
-        run: "pnpm exec nx run-many -t check:bundle:editor -p feature-leetcode"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t check:bundle:editor -p "$projects"
       - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-dashboards,feature-storage,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-dashboards,feature-storage,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t check:imports -p "$projects"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@lib/code-editor-api,@lib/flow-test-harness,@lib/gesture-geometry,@lib/hook-runtime,@lib/mock-keyboard,@lib/skin,@lib/tamagui-design-system,@lib/tracing,@lib/webview-rpc,@tooling/ci-dashboard,feature-about,feature-leetcode,feature-storage,feature-tamil-writing,mimic-drivers,mla-tamagui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@lib/code-editor-api,@lib/flow-test-harness,@lib/gesture-geometry,@lib/hook-runtime,@lib/mock-keyboard,@lib/skin,@lib/tamagui-design-system,@lib/tracing,@lib/webview-rpc,@tooling/ci-dashboard,feature-about,feature-leetcode,feature-storage,feature-tamil-writing,mimic-drivers,mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint -p "$projects"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/keyboard,@lib/tracing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/keyboard,@lib/tracing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:adapters -p "$projects"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/device-frame,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/device-frame,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:core -p "$projects"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p @feature/coding-agent,feature-about,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-about,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:data -p "$projects"
       - name: "lint:di"
-        run: "pnpm exec nx run-many -t lint:di -p feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:di -p "$projects"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p feature-dashboards,feature-leetcode,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-dashboards,feature-leetcode,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:domain -p "$projects"
       - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/code-editor-api"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/code-editor-api"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:ports -p "$projects"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p @feature/coding-agent,feature-about,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-about,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:routes -p "$projects"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p @feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:state -p "$projects"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p @feature/coding-agent,feature-leetcode,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-leetcode,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:ui -p "$projects"
       - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p @app/remote-chat-agent,@lib/service-kit"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/remote-chat-agent,@lib/service-kit"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:flow -p "$projects"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent,@lib/app-config,@lib/app-di,@lib/code-editor-api,@lib/device-frame,@lib/lint-rules,@lib/waits,@tooling/browser-harness,feature-leetcode,feature-profile,feature-tamil-writing,mimic-drivers,mla-tamagui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/remote-chat-agent,@lib/app-config,@lib/app-di,@lib/code-editor-api,@lib/device-frame,@lib/lint-rules,@lib/waits,@tooling/browser-harness,feature-leetcode,feature-profile,feature-tamil-writing,mimic-drivers,mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit -p "$projects"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/keyboard,@lib/logging,@lib/mock-keyboard,@lib/tamagui-skin,@tooling/device-frame-ui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/keyboard,@lib/logging,@lib/mock-keyboard,@lib/tamagui-skin,@tooling/device-frame-ui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:adapters -p "$projects"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/code-editor-api,@lib/device-frame,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/webview-rpc,@tooling/browser-harness"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/code-editor-api,@lib/device-frame,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/webview-rpc,@tooling/browser-harness"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:core -p "$projects"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-about,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-about,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:data -p "$projects"
       - name: "test:unit:di"
-        run: "pnpm exec nx run-many -t test:unit:di -p feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:di -p "$projects"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p @feature/coding-agent,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:domain -p "$projects"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p @feature/coding-agent,feature-about,feature-leetcode,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-about,feature-leetcode,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:state -p "$projects"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p @lib/tamagui-design-system,feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/tamagui-design-system,feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:ui -p "$projects"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @db/fuzzer-store,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/effects,@lib/keyboard,@lib/lint-rules,@lib/mock-keyboard,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/device-frame-ui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@db/fuzzer-store,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/effects,@lib/keyboard,@lib/lint-rules,@lib/mock-keyboard,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/device-frame-ui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t typecheck -p "$projects"
   node-2:
     name: "check:bundle:pyodide, check:imports, lint, lint:adapters +19 · @app/leetcode-backend, @app/remote-chat-agent-contracts, @db/ci-store +37"
     needs:
@@ -447,51 +694,166 @@ jobs:
           wf-source: artifact
           tailnet: "false"
       - name: "check:bundle:pyodide"
-        run: "pnpm exec nx run-many -t check:bundle:pyodide -p feature-leetcode"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t check:bundle:pyodide -p "$projects"
       - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-leetcode"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t check:imports -p "$projects"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @app/remote-chat-agent-contracts,@db/ci-store,@db/fuzzer-store,@feature/coding-agent,@feature/shell,@lib/browser-client,@lib/device-frame,@lib/keyboard,@lib/lint-rules,@lib/navigation,@tooling/browser-harness,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,feature-appearance,feature-dashboards"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/remote-chat-agent-contracts,@db/ci-store,@db/fuzzer-store,@feature/coding-agent,@feature/shell,@lib/browser-client,@lib/device-frame,@lib/keyboard,@lib/lint-rules,@lib/navigation,@tooling/browser-harness,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,feature-appearance,feature-dashboards"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint -p "$projects"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-config,@lib/logging,@lib/navigation,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/app-config,@lib/logging,@lib/navigation,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:adapters -p "$projects"
       - name: "lint:affected"
-        run: "pnpm exec nx run-many -t lint:affected -p mla-tamagui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:affected -p "$projects"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/mock-keyboard,@lib/tamagui-design-system,@tooling/browser-harness,@tooling/device-frame-ui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/mock-keyboard,@lib/tamagui-design-system,@tooling/browser-harness,@tooling/device-frame-ui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:core -p "$projects"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:data -p "$projects"
       - name: "lint:di"
-        run: "pnpm exec nx run-many -t lint:di -p feature-leetcode,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:di -p "$projects"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p feature-about,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-about,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:domain -p "$projects"
       - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/keyboard"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/keyboard"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:ports -p "$projects"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:routes -p "$projects"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p feature-leetcode,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:state -p "$projects"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p @lib/tamagui-design-system,feature-about,feature-dashboards,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/tamagui-design-system,feature-about,feature-dashboards,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:ui -p "$projects"
       - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p mla-tamagui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:flow -p "$projects"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent-contracts,@db/perf-store,@lib/effects,@lib/flow-test-harness,@lib/keyboard,@lib/mock-keyboard,@lib/navigation,@lib/skin,@lib/webview-rpc,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-notifications,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/remote-chat-agent-contracts,@db/perf-store,@lib/effects,@lib/flow-test-harness,@lib/keyboard,@lib/mock-keyboard,@lib/navigation,@lib/skin,@lib/webview-rpc,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-notifications,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit -p "$projects"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-config,@lib/rn-skin,@lib/shadcn-skin,@lib/waits,@lib/webview-rpc"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/app-config,@lib/rn-skin,@lib/shadcn-skin,@lib/waits,@lib/webview-rpc"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:adapters -p "$projects"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/hook-runtime,@lib/navigation,@lib/tamagui-skin"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/hook-runtime,@lib/navigation,@lib/tamagui-skin"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:core -p "$projects"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-appearance,feature-dashboards,feature-leetcode,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-appearance,feature-dashboards,feature-leetcode,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:data -p "$projects"
       - name: "test:unit:di"
-        run: "pnpm exec nx run-many -t test:unit:di -p feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:di -p "$projects"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p feature-about,feature-dashboards,feature-leetcode,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-about,feature-dashboards,feature-leetcode,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:domain -p "$projects"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:state -p "$projects"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/coding-agent,feature-dashboards,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-dashboards,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:ui -p "$projects"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @app/leetcode-backend,@app/remote-chat-agent-contracts,@db/perf-store,@feature/shell,@lib/app-config,@lib/flow-test-harness,@lib/navigation,@lib/orca-skin,@tooling/browser-harness,@tooling/ci-dashboard,mimic-drivers"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/leetcode-backend,@app/remote-chat-agent-contracts,@db/perf-store,@feature/shell,@lib/app-config,@lib/flow-test-harness,@lib/navigation,@lib/orca-skin,@tooling/browser-harness,@tooling/ci-dashboard,mimic-drivers"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t typecheck -p "$projects"
   node-3:
     name: "check:bundle, check:bundle:javascript, check:imports, lint +21 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent +44"
     needs:
@@ -510,55 +872,180 @@ jobs:
           wf-source: artifact
           tailnet: "false"
       - name: "check:bundle"
-        run: "pnpm exec nx run-many -t check:bundle -p @lib/mock-keyboard"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/mock-keyboard"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t check:bundle -p "$projects"
       - name: "check:bundle:javascript"
-        run: "pnpm exec nx run-many -t check:bundle:javascript -p feature-leetcode"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t check:bundle:javascript -p "$projects"
       - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-about,feature-appearance,feature-notifications,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-about,feature-appearance,feature-notifications,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t check:imports -p "$projects"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @lib/app-config,@lib/app-di,@lib/app-platform,@lib/effects,@lib/logging,@lib/waits,feature-notifications,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/app-config,@lib/app-di,@lib/app-platform,@lib/effects,@lib/logging,@lib/waits,feature-notifications,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint -p "$projects"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/mock-keyboard,@lib/orca-skin,@lib/tamagui-skin,@lib/waits,@tooling/browser-harness,@tooling/device-frame-ui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/mock-keyboard,@lib/orca-skin,@lib/tamagui-skin,@lib/waits,@tooling/browser-harness,@tooling/device-frame-ui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:adapters -p "$projects"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/code-editor-api,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/skin,@lib/tamagui-skin,@lib/tracing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/code-editor-api,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/skin,@lib/tamagui-skin,@lib/tracing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:core -p "$projects"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-leetcode,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:data -p "$projects"
       - name: "lint:di"
-        run: "pnpm exec nx run-many -t lint:di -p @feature/coding-agent,feature-about,feature-dashboards,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-about,feature-dashboards,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:di -p "$projects"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p @feature/coding-agent,feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:domain -p "$projects"
       - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/skin,@lib/webview-rpc"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/skin,@lib/webview-rpc"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:ports -p "$projects"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-dashboards,feature-leetcode,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-dashboards,feature-leetcode,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:routes -p "$projects"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p @feature/coding-agent,feature-about,feature-dashboards,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-about,feature-dashboards,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:state -p "$projects"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p @feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t lint:ui -p "$projects"
       - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p @app/leetcode-auth-cookie-capture,@app/leetcode-backend,@backend/reporting-service,@feature/coding-agent,mimic-drivers"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/leetcode-auth-cookie-capture,@app/leetcode-backend,@backend/reporting-service,@feature/coding-agent,mimic-drivers"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:flow -p "$projects"
       - name: "test:layer-coverage"
-        run: "pnpm exec nx run-many -t test:layer-coverage -p mla-tamagui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:layer-coverage -p "$projects"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @db/ci-store,@db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/browser-client,@lib/gesture-geometry,@lib/hook-runtime,@lib/logging,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-design-system,@lib/tamagui-skin,@lib/tracing,feature-about,feature-appearance,feature-dashboards,feature-kit"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@db/ci-store,@db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/browser-client,@lib/gesture-geometry,@lib/hook-runtime,@lib/logging,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-design-system,@lib/tamagui-skin,@lib/tracing,feature-about,feature-appearance,feature-dashboards,feature-kit"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit -p "$projects"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/tracing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/tracing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:adapters -p "$projects"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/orca-skin,@lib/tracing,@tooling/device-frame-ui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/orca-skin,@lib/tracing,@tooling/device-frame-ui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:core -p "$projects"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p @feature/coding-agent,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/coding-agent,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:data -p "$projects"
       - name: "test:unit:di"
-        run: "pnpm exec nx run-many -t test:unit:di -p feature-about,feature-dashboards,feature-leetcode,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-about,feature-dashboards,feature-leetcode,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:di -p "$projects"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p feature-appearance,feature-notifications,feature-tamil-writing"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:domain -p "$projects"
       - name: "test:unit:judge"
-        run: "pnpm exec nx run-many -t test:unit:judge -p feature-leetcode"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="feature-leetcode"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:judge -p "$projects"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p @feature/shell,feature-dashboards,feature-profile"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/shell,feature-dashboards,feature-profile"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:state -p "$projects"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/shell,feature-about,feature-leetcode,feature-storage"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@feature/shell,feature-about,feature-leetcode,feature-storage"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t test:unit:ui -p "$projects"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @app/remote-chat-agent,@db/ci-store,@feature/coding-agent,@lib/app-di,@lib/app-platform,@lib/gesture-geometry,@lib/logging,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tamagui-design-system,@lib/tamagui-skin,expo-hello-world-app-2-workspace,mla-tamagui"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/remote-chat-agent,@db/ci-store,@feature/coding-agent,@lib/app-di,@lib/app-platform,@lib/gesture-geometry,@lib/logging,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tamagui-design-system,@lib/tamagui-skin,expo-hello-world-app-2-workspace,mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || pnpm exec nx run-many -t typecheck -p "$projects"
   cli-e2e-1:
     name: "cli-e2e-tests 1/2 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
     needs:
