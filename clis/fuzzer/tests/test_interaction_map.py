@@ -62,6 +62,13 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(candidates["AppDrawerAccount"]["action"], "push")
         self.assertEqual(candidates["AppDrawerAccount"]["target"], "/settings")
         self.assertEqual(candidates["SettingsHeader"]["route"], "/settings")
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        account = edges[candidates["AppDrawerAccount"]["id"]]
+        sidebar = edges[candidates["DrawerItemSettings"]["id"]]
+        self.assertEqual(account["from"], sidebar["from"])
+        self.assertEqual(nodes[sidebar["from"]]["state"], {"kind": "overlay", "overlay": "sidebar", "open": True})
+        self.assertEqual(nodes[sidebar["to"]]["route"], "/settings")
 
     def test_given_the_tamil_course_layout_when_mapped_then_back_uses_its_rendered_control(self):
         self.write("features/tamil-writing/ui/library/CourseLayout.tsx", """
@@ -115,3 +122,97 @@ class InteractionMapTests(unittest.TestCase):
         second = self.analyze()["interactions"]
         self.assertEqual([row["id"] for row in first], [row["id"] for row in second])
         self.assertEqual(second[0]["source"]["line"], first[0]["source"]["line"] + 2)
+
+    def test_given_a_filter_and_unknown_handler_when_mapped_then_graph_separates_their_outcomes(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              const [query, setQuery] = useState('');
+              const [tab, setTab] = React.useState('all');
+              return <>
+                <Search testID="Search" onChangeText={setQuery} />
+                <FilterButton testID="SavedTab" onPress={() => setTab('saved')} />
+                <Pressable testID="Refresh" onPress={refreshRemoteData} />
+              </>;
+            }
+        """)
+
+        result = self.analyze()
+        actions = {action["selector"]["value"]: action for action in result["interactions"]}
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        search = nodes[edges[actions["Search"]["id"]]["to"]]
+        saved = nodes[edges[actions["SavedTab"]["id"]]["to"]]
+        refresh = edges[actions["Refresh"]["id"]]
+
+        self.assertEqual(search["route"], "/")
+        self.assertEqual(search["state"]["label"], "query")
+        self.assertEqual(search["state"]["value"], {"kind": "input"})
+        self.assertEqual(saved["route"], "/")
+        self.assertEqual(saved["state"]["value"], {"kind": "literal", "value": "saved"})
+        self.assertIsNone(refresh["to"])
+        self.assertEqual(refresh["resolution"], "unresolved")
+        self.assertEqual(actions["Refresh"]["handlerExpression"], "refreshRemoteData")
+        self.assertEqual(nodes[refresh["from"]]["route"], "/")
+
+    def test_given_a_zustand_preference_when_mapped_then_edge_names_the_written_store_field(self) -> None:
+        self.write("preferences.ts", """
+            import { create } from 'zustand';
+            export const usePreferences = create<Preferences>()((set) => ({
+              mode: 'all',
+              setMode: (mode) => set({ mode }),
+              reset: () => set((state) => ({ mode: 'all', visits: state.visits + 1 })),
+            }));
+        """)
+        self.write("app/index.tsx", """
+            import { usePreferences } from '../preferences';
+            export default function Home() {
+              const setMode = usePreferences((state) => state.setMode);
+              return <>
+                <Button testID="Favorites" onPress={() => setMode('favorites')} />
+                <Button testID="Reset" onPress={() => usePreferences.getState().reset()} />
+              </>;
+            }
+        """)
+
+        records = self.analyze()
+        by_label = {
+            label: [action["stateEffect"] for action in records["interactions"] if action["selector"]["value"] == label]
+            for label in ("Favorites", "Reset")
+        }
+        favorites = by_label["Favorites"][0]
+        self.assertEqual(favorites["state"], "mode")
+        self.assertEqual(favorites["storage"], "zustand")
+        self.assertEqual(favorites["store"], "usePreferences")
+        self.assertEqual(favorites["operation"], "setMode")
+        self.assertEqual(favorites["value"], {"kind": "literal", "value": "favorites"})
+        reset = {effect["state"]: effect for effect in by_label["Reset"]}
+        self.assertEqual(reset["mode"]["binding"], favorites["binding"])
+        self.assertEqual(reset["visits"]["value"], {"kind": "expression", "expression": "state.visits + 1"})
+
+    def test_given_a_composed_gesture_when_mapped_then_it_keeps_its_enabled_guard_and_effect(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              const [dragged, setDragged] = useState(false);
+              const position = useSharedValue(0);
+              const pan = Gesture.Pan().enabled(canDrag)
+                .onUpdate((event) => { position.value = event.translationX; })
+                .onEnd(() => setDragged(true));
+              const tap = Gesture.Tap().onEnd(() => externalAction());
+              return <GestureDetector gesture={Gesture.Simultaneous(pan, tap)}>
+                <Animated.View testID="Mascot" />
+              </GestureDetector>;
+            }
+        """)
+
+        result = self.analyze()
+        gestures = {row["event"]: row for row in result["interactions"]}
+        pan = gestures["gesture-pan:onEnd"]
+        tap = gestures["gesture"]
+        self.assertEqual(pan["selector"], {"strategy": "id", "value": "Mascot"})
+        self.assertEqual(pan["conditions"], [{"expression": "canDrag", "when": True}])
+        self.assertEqual(pan["stateEffect"]["state"], "dragged")
+        movement = gestures["gesture-pan:onUpdate"]
+        self.assertEqual(movement["stateEffect"]["storage"], "animated")
+        self.assertEqual(movement["stateEffect"]["value"]["expression"], "event.translationX")
+        self.assertEqual(tap["action"], "gesture-tap")
+        self.assertEqual(tap["resolution"], "unresolved")

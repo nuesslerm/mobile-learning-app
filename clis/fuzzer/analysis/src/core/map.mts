@@ -1,7 +1,10 @@
 import path from 'node:path';
 import type * as ts from 'typescript';
+import { buildGraph } from './graph.mts';
+import type { InteractionGraph } from './graph.mts';
+import type { StateValue } from './state-effects.mts';
 import {
-  ACTION_PROPS, FALLBACK_KINDS, guardContext, handlerActions, isSheet, literal, location, properties,
+  ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, properties,
   selector, sheetSetters, stableId, targetOf, unwrap,
 } from './source.mts';
 import type { Compiler, Condition, Declaration, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
@@ -15,6 +18,7 @@ export type Interaction = {
   id: string;
   route: string | null;
   entryMode: string | null;
+  layout?: string;
   component: string;
   element?: string;
   action: string;
@@ -28,15 +32,29 @@ export type Interaction = {
   template: boolean;
   source: ReturnType<typeof location>;
   handlerExpression?: string;
+  stateEffect?: { storage: "local" | "zustand" | "animated"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
-export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[] };
+export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; graph?: InteractionGraph };
 type Context = {
   relative: (filename: string) => string;
   declaration: Declaration;
   isSource: SourceFilter;
 };
 type Entry = { route: string | null; source: string; entryMode?: string };
-type Sources = { program: ts.Program; files: string[]; registry: string; router: string };
+type Sources = { program: ts.Program; files: string[]; layouts: string[]; registry: string; router: string };
+
+function bindingScope(ts: Compiler, binding: ts.Node): string[] {
+  const scopes: string[] = [];
+  for (let cursor: ts.Node = binding; cursor.parent; cursor = cursor.parent) {
+    if (ts.isFunctionLike(cursor)) {
+      const parent = cursor.parent;
+      scopes.unshift(cursor.name?.getText() ?? (
+        ts.isVariableDeclaration(parent) ? parent.name.getText() : 'anonymous'
+      ));
+    }
+  }
+  return scopes;
+}
 
 function routeOf(app: string, filename: string): string {
   const parts = path.relative(app, filename).replace(ROUTE_FILE, '').split(path.sep)
@@ -99,6 +117,17 @@ function drawerEntries(ts: Compiler, node: ts.Node | undefined, relative: Contex
   });
 }
 
+function gestureControl(ts: Compiler, node: ts.JsxOpeningLikeElement): Selector | null {
+  if (!ts.isJsxOpeningElement(node) || !ts.isJsxElement(node.parent)) return null;
+  const targets = node.parent.children.flatMap(child => {
+    const childNode = ts.isJsxElement(child) ? child.openingElement : child;
+    if (!ts.isJsxOpeningElement(childNode) && !ts.isJsxSelfClosingElement(childNode)) return [];
+    const control = selector(ts, properties(ts, childNode));
+    return control ? [control] : [];
+  });
+  return targets.length === 1 ? targets[0] : null;
+}
+
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null): Interaction[] {
   const { relative, declaration, isSource } = context;
   const active = new Set<ts.Node>();
@@ -132,7 +161,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           name, expression && ts.isIdentifier(expression)
             ? bindings.get(declaration(expression)) ?? expression : expression,
         ]));
-        const control = selector(ts, props);
+        const control = selector(ts, props) ?? (props.has("gesture") ? gestureControl(ts, node) : null);
         const own = guardContext(ts, node, owner);
         const guards = [...inherited.guards, ...own.guards];
         const repeated = inherited.repeated || own.repeated;
@@ -145,12 +174,28 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         for (const event of ACTION_PROPS) {
           const handler = props.get(event);
           if (!handler) continue;
-          const actions = handlerActions(ts, handler, sheets, resolve, isSource);
+          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event);
           const fallback = FALLBACK_KINDS.get(event);
-          if (!actions.length && (fallback || isSheet(tag))) {
-            actions.push({ kind: fallback ?? 'sheet-action', handlerExpression: handler.getText() });
+          const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
+          if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
+            actions.push({ kind: existingFallback ?? 'unknown-effect', handlerExpression: handler.getText() });
           }
           effects.push(...actions.map(action => ({ ...action, event })));
+        }
+
+        const gesture = props.get('gesture');
+        if (gesture) {
+          for (const builder of gestures(ts, gesture, resolve)) {
+            const gestureKind = `gesture-${builder.kind.toLowerCase()}`;
+            const callbacks = builder.callbacks.flatMap(({ event, handler }) =>
+              handlerActions(ts, handler, sheets, resolve, isSource, event).map(effect => ({
+                ...effect, event: `${gestureKind}:${event}`, guards: [...builder.guards, ...(effect.guards ?? [])],
+              })),
+            );
+            effects.push(...(callbacks.length ? callbacks : [{
+              kind: gestureKind, event: 'gesture', handlerExpression: builder.expression, guards: builder.guards,
+            }]));
+          }
         }
 
         for (const effect of effects) {
@@ -168,15 +213,25 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             : control;
           const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
             : guards.length || effect.guards?.length || repeated || renderedControl?.expression ? 'conditional' : 'resolved';
+          const write = effect.stateEffect;
+          const stateSource = write && location(write.declaration, relative);
+          const stateEffect = write && stateSource && {
+            storage: write.storage, state: write.state, value: write.value, source: stateSource,
+            binding: stableId([stateSource.path, bindingScope(ts, write.declaration),
+              write.storage === 'zustand' ? write.store : null, write.state]),
+            ...(write.storage === 'zustand' ? { store: write.store, operation: write.operation } : {}),
+          };
           candidates.push({
             id: stableId([...key, occurrence]), route: entry.route, entryMode: entry.entryMode ?? null, component: componentName,
             element: tag, action: effect.kind, event: effect.event, selector: renderedControl,
+            ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
             ...destination, resolution: status, conditions: [...guards, ...(effect.guards ?? [])],
             template: repeated || Boolean(renderedControl?.expression), source,
             ...(effect.handlerExpression ? { handlerExpression: effect.handlerExpression } : {}),
+            ...(stateEffect ? { stateEffect } : {}),
           });
         }
-        if (!effects.length) {
+        if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.kind.startsWith("gesture-"))) {
           scan(componentOf(ts, declaration(node.tagName), declaration), props, { guards, repeated });
         }
       }
@@ -191,10 +246,10 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
 }
 
 export function buildMap(ts: Compiler, workspace: string, app: string, sources: Sources): InteractionMap {
-  const { program, files, registry, router } = sources;
+  const { program, files, layouts, registry, router } = sources;
   const symbols = symbolResolver(ts, program.getTypeChecker());
   const relative = (filename: string) => path.relative(workspace, filename).split(path.sep).join('/');
-  const roots = [app, path.join(workspace, 'frontend/libraries/skin/src/core')];
+  const roots = [app, path.join(workspace, 'frontend/libraries')];
   const isSource: SourceFilter = node => roots.some(root => node.getSourceFile().fileName.startsWith(root + path.sep)) &&
     !node.getSourceFile().isDeclarationFile && !relative(node.getSourceFile().fileName).split('/').includes('node_modules');
   const drawerSource = program.getSourceFile(registry);
@@ -221,5 +276,9 @@ export function buildMap(ts: Compiler, workspace: string, app: string, sources: 
     routes.push(entry);
     interactions.push(...collectRoute(ts, context, entry, component));
   }
-  return { schema: SCHEMA, routes, interactions };
+  for (const file of layouts) {
+    const component = componentOf(ts, symbols.exported(program.getSourceFile(file), 'default'), symbols.declaration);
+    interactions.push(...collectRoute(ts, context, { route: null, source: relative(file), entryMode: 'layout' }, component));
+  }
+  return { schema: SCHEMA, routes, interactions, graph: buildGraph(routes, interactions) };
 }

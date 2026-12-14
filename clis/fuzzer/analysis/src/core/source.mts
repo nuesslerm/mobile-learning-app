@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type * as ts from 'typescript';
+import { animatedWrite, localWrite, zustandWrites } from './state-effects.mts';
+import type { StateEffect } from './state-effects.mts';
 
 export type Compiler = typeof ts;
 export type Declaration = (node: ts.Node) => ts.Node | undefined;
@@ -14,6 +16,7 @@ export type Effect = {
   target?: string;
   guards?: Condition[];
   handlerExpression?: string;
+  stateEffect?: StateEffect;
 };
 
 export function unwrap(ts: Compiler, node: ts.Node | undefined): ts.Node | undefined {
@@ -88,7 +91,12 @@ const NAVIGATION_METHODS = new Map([
 const NAVIGATION_HELPERS = new Map([
   ['pushRoute', 'push'], ['backTo', 'back'], ['backOrReplace', 'back'],
 ]);
-export const ACTION_PROPS = ['onPress', 'onSelect', 'onOpen', 'onBack', 'onClose', 'onDismiss', 'onOpenChange'];
+export const ACTION_PROPS = [
+  'onPress', 'onSelect', 'onOpen', 'onBack', 'onClose', 'onDismiss', 'onOpenChange',
+  'onClick', 'onLongPress', 'onChangeText', 'onValueChange', 'onCheckedChange', 'onChange', 'onSubmitEditing',
+  'onSubmit', 'onScroll', 'onSwipe', 'onDrag', 'onDragEnd', 'onRefresh', 'onToggle', 'onAccessibilityTap',
+];
+const INPUT_EVENTS = new Set(['onChangeText', 'onValueChange', 'onCheckedChange', 'onChange', 'onToggle', 'onOpenChange']);
 export const FALLBACK_KINDS = new Map([
   ['onBack', 'back'], ['onClose', 'close'], ['onDismiss', 'dismiss'], ['onOpen', 'open'],
   ['onOpenChange', 'sheet-visibility'],
@@ -156,17 +164,25 @@ export function isSheet(tag: string): boolean {
 }
 
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
-                               declaration: Declaration, isSource: SourceFilter): Effect[] {
+                               declaration: Declaration, isSource: SourceFilter, event: string): Effect[] {
   const actions: Effect[] = [];
   const seen = new Set();
   function visit(node: ts.Node, boundary: ts.Node, guards: Condition[]): void {
     if (ts.isFunctionLike(node) && node !== boundary) return;
+    if (ts.isBinaryExpression(node)) {
+      const stateEffect = animatedWrite(ts, node, declaration);
+      if (stateEffect) actions.push({
+        kind: 'state-write', stateEffect, guards: [...guards, ...guardContext(ts, node, boundary).guards],
+      });
+    }
     if (ts.isCallExpression(node)) {
-      const action = callAction(ts, node, sheets);
-      if (action) actions.push({ ...action, guards: [...guards, ...guardContext(ts, node, boundary).guards] });
-      else if (ts.isIdentifier(node.expression)) {
-        inspect(node.expression, [...guards, ...guardContext(ts, node, boundary).guards]);
-      }
+      const context = [...guards, ...guardContext(ts, node, boundary).guards];
+      const navigation = callAction(ts, node, sheets);
+      const local = navigation ? undefined : localWrite(ts, node.expression, declaration, node.arguments[0]);
+      const stateEffects = navigation ? [] : local ? [local] : zustandWrites(ts, node.expression, declaration, node.arguments);
+      if (navigation) actions.push({ ...navigation, guards: context });
+      for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards: context });
+      if (!navigation && !stateEffects.length && ts.isIdentifier(node.expression)) inspect(node.expression, context);
     }
     ts.forEachChild(node, child => visit(child, boundary, guards));
   }
@@ -175,6 +191,12 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     if (!node || seen.has(node)) return;
     seen.add(node);
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+      if (INPUT_EVENTS.has(event)) {
+        const local = localWrite(ts, node, declaration);
+        const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
+        for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
+        if (stateEffects.length) return;
+      }
       const resolved = declaration(node);
       if (resolved && isSource(resolved)) inspect(resolved, guards);
     } else if (ts.isVariableDeclaration(node)) {
@@ -198,4 +220,43 @@ export function targetOf(ts: Compiler, action: Effect): { target: string | null;
     : arg;
   const target = literal(ts, pathname);
   return target === null ? { target: null, targetExpression: arg.getText() } : { target };
+}
+
+type Gesture = {
+  kind: string;
+  expression: string;
+  callbacks: { event: string; handler: ts.Node }[];
+  guards: Condition[];
+};
+const GESTURES = new Set(['Pan', 'Tap', 'LongPress', 'Pinch', 'Rotation', 'Fling', 'Hover']);
+const COMPOSERS = new Set(['Race', 'Simultaneous', 'Exclusive']);
+const GESTURE_CALLBACKS = new Set(['onBegin', 'onStart', 'onUpdate', 'onChange', 'onEnd', 'onFinalize']);
+
+export function gestures(ts: Compiler, expression: ts.Node, declaration: Declaration, seen = new Set<ts.Node>()): Gesture[] {
+  const node = unwrap(ts, expression);
+  if (!node || seen.has(node)) return [];
+  const visited = new Set([...seen, node]);
+  if (ts.isIdentifier(node)) {
+    const binding = declaration(node);
+    return binding && ts.isVariableDeclaration(binding) && binding.initializer
+      ? gestures(ts, binding.initializer, declaration, visited) : [];
+  }
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return [];
+  const member = node.expression;
+  const name = member.name.text;
+  const receiver = member.expression;
+  if (receiver.getText() === 'Gesture') {
+    if (COMPOSERS.has(name)) return node.arguments.flatMap(argument => gestures(ts, argument, declaration, visited));
+    return GESTURES.has(name) ? [{ kind: name, expression: node.getText(), callbacks: [], guards: [] }] : [];
+  }
+  const builders = gestures(ts, receiver, declaration, visited);
+  const argument = node.arguments[0];
+  if (!argument) return builders;
+  if (GESTURE_CALLBACKS.has(name)) return builders.map(builder => ({
+    ...builder, callbacks: [...builder.callbacks, { event: name, handler: argument }],
+  }));
+  if (name === 'enabled') return builders.map(builder => ({
+    ...builder, guards: [...builder.guards, { expression: argument.getText(), when: true }],
+  }));
+  return builders;
 }

@@ -1,0 +1,165 @@
+import type * as ts from 'typescript';
+import type { Compiler, Declaration } from './source.mts';
+
+export type StateValue =
+  | { kind: 'literal'; value: string | number | boolean | null }
+  | { kind: 'input' }
+  | { kind: 'expression' | 'update'; expression: string };
+
+export type StateEffect = {
+  state: string;
+  declaration: ts.Node;
+  value: StateValue;
+} & ({ storage: 'local' | 'animated' } | { storage: 'zustand'; store: string; operation: string });
+
+function argumentValue(ts: Compiler, argument: ts.Node | undefined): StateValue {
+  if (!argument) return { kind: 'input' };
+  if (ts.isStringLiteralLike(argument)) return { kind: 'literal', value: argument.text };
+  if (ts.isNumericLiteral(argument)) return { kind: 'literal', value: Number(argument.text) };
+  switch (argument.kind) {
+    case ts.SyntaxKind.TrueKeyword: return { kind: 'literal', value: true };
+    case ts.SyntaxKind.FalseKeyword: return { kind: 'literal', value: false };
+    case ts.SyntaxKind.NullKeyword: return { kind: 'literal', value: null };
+  }
+  return {
+    kind: ts.isArrowFunction(argument) || ts.isFunctionExpression(argument) ? 'update' : 'expression',
+    expression: argument.getText(),
+  };
+}
+
+export function localWrite(ts: Compiler, callee: ts.Node, declaration: Declaration,
+                           argument?: ts.Node): StateEffect | undefined {
+  const setter = declaration(callee);
+  if (!setter || !ts.isBindingElement(setter) || !ts.isArrayBindingPattern(setter.parent)) return;
+  const [state, writer] = setter.parent.elements;
+  if (writer !== setter || !state || !ts.isBindingElement(state) || !ts.isIdentifier(state.name)) return;
+  const owner = setter.parent.parent;
+  if (!ts.isVariableDeclaration(owner) || !owner.initializer || !ts.isCallExpression(owner.initializer) ||
+      !/(?:^|\.)useState$/.test(owner.initializer.expression.getText())) return;
+
+  return { storage: 'local', state: state.name.text, declaration: state, value: argumentValue(ts, argument) };
+}
+
+export function animatedWrite(ts: Compiler, assignment: ts.BinaryExpression, declaration: Declaration):
+  StateEffect | undefined {
+  const target = assignment.left;
+  if (assignment.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isPropertyAccessExpression(target) ||
+      target.name.text !== 'value') return;
+  const binding = declaration(target.expression);
+  if (!binding || !ts.isVariableDeclaration(binding) || !ts.isIdentifier(binding.name) || !binding.initializer ||
+      !ts.isCallExpression(binding.initializer) || !/(?:^|\.)useSharedValue$/.test(binding.initializer.expression.getText())) return;
+
+  return { storage: 'animated', declaration: binding, state: binding.name.text, value: argumentValue(ts, assignment.right) };
+}
+
+function unparenthesized(ts: Compiler, node: ts.Node): ts.Node {
+  while (ts.isParenthesizedExpression(node)) node = node.expression;
+  return node;
+}
+
+function objectReturns(ts: Compiler, node: ts.Node): ts.ObjectLiteralExpression[] {
+  const expression = unparenthesized(ts, node);
+  if (ts.isObjectLiteralExpression(expression)) return [expression];
+  if (!ts.isBlock(expression)) return [];
+  const values: ts.ObjectLiteralExpression[] = [];
+  function visit(child: ts.Node): void {
+    if (ts.isFunctionLike(child)) return;
+    if (ts.isReturnStatement(child) && child.expression) {
+      const result = unparenthesized(ts, child.expression);
+      if (ts.isObjectLiteralExpression(result)) values.push(result);
+    }
+    ts.forEachChild(child, visit);
+  }
+  visit(expression);
+  return values;
+}
+
+function callbacks(ts: Compiler, expression: ts.Node): (ts.ArrowFunction | ts.FunctionExpression)[] {
+  const node = unparenthesized(ts, expression);
+  if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return [node];
+  if (ts.isCallExpression(node) && /^(?:persist|immer|devtools|subscribeWithSelector)$/.test(node.expression.getText())) {
+    return node.arguments[0] ? callbacks(ts, node.arguments[0]) : [];
+  }
+  return [];
+}
+
+function storeFactory(ts: Compiler, store: ts.VariableDeclaration): ts.CallExpression | undefined {
+  const creation = store.initializer;
+  if (!creation || !ts.isCallExpression(creation)) return;
+  const constructor = ts.isCallExpression(creation.expression) ? creation.expression.expression : creation.expression;
+  if (!ts.isIdentifier(constructor)) return;
+  const imported = store.getSourceFile().statements.some(statement => {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
+        !/^zustand(?:\/|$)/.test(statement.moduleSpecifier.text)) return false;
+    const bindings = statement.importClause?.namedBindings;
+    return bindings && ts.isNamedImports(bindings) && bindings.elements.some(element =>
+      element.name.text === constructor.text && /^(create|createStore|createWithEqualityFn)$/.test(
+        (element.propertyName ?? element.name).text,
+      ));
+  });
+  return imported ? creation : undefined;
+}
+
+function selectedStoreOperation(ts: Compiler, callee: ts.Node, declaration: Declaration):
+  { store: ts.VariableDeclaration; operation: string } | undefined {
+  if (ts.isPropertyAccessExpression(callee) && ts.isCallExpression(callee.expression)) {
+    const access = callee.expression.expression;
+    if (ts.isPropertyAccessExpression(access) && access.name.text === 'getState') {
+      const store = declaration(access.expression);
+      if (store && ts.isVariableDeclaration(store)) return { store, operation: callee.name.text };
+    }
+  }
+  const alias = declaration(callee);
+  if (!alias || !ts.isVariableDeclaration(alias) || !alias.initializer || !ts.isCallExpression(alias.initializer)) return;
+  const selection = alias.initializer.arguments[0];
+  if (!selection || !ts.isArrowFunction(selection)) return;
+  const selected = unparenthesized(ts, selection.body);
+  if (!ts.isPropertyAccessExpression(selected) || selected.expression.getText() !== selection.parameters[0]?.name.getText()) return;
+  const store = declaration(alias.initializer.expression);
+  if (store && ts.isVariableDeclaration(store)) return { store, operation: selected.name.text };
+}
+
+export function zustandWrites(ts: Compiler, callee: ts.Node, declaration: Declaration,
+                             arguments_: readonly ts.Node[] = []): StateEffect[] {
+  const selected = selectedStoreOperation(ts, callee, declaration);
+  if (!selected) return [];
+  const { store, operation } = selected;
+  const factory = storeFactory(ts, store);
+  if (!factory?.arguments[0]) return [];
+  return callbacks(ts, factory.arguments[0]).flatMap(initializer => {
+    const setter = initializer.parameters[0]?.name;
+    if (!setter || !ts.isIdentifier(setter)) return [];
+    const setterSymbol = declaration(setter);
+    if (!setterSymbol) return [];
+    return objectReturns(ts, initializer.body).flatMap(initial =>
+      initial.properties.filter(ts.isPropertyAssignment).filter(property => property.name.getText() === operation)
+        .flatMap(property => callbacks(ts, property.initializer).flatMap(action => {
+          const writes: StateEffect[] = [];
+          function visit(node: ts.Node): void {
+            if (ts.isFunctionLike(node)) return;
+            if (ts.isCallExpression(node) && declaration(node.expression) === setterSymbol && node.arguments[0]) {
+              const update = node.arguments[0];
+              const objects = [...objectReturns(ts, update),
+                ...callbacks(ts, update).flatMap(callback => objectReturns(ts, callback.body))];
+              for (const result of objects) {
+                for (const field of result.properties) {
+                  if (!ts.isPropertyAssignment(field) && !ts.isShorthandPropertyAssignment(field)) continue;
+                  if (!ts.isIdentifier(field.name) && !ts.isStringLiteralLike(field.name)) continue;
+                  const value = ts.isPropertyAssignment(field) ? field.initializer : field.name;
+                  const parameter = ts.isIdentifier(value)
+                    ? action.parameters.findIndex(candidate => candidate.name.getText() === value.text) : -1;
+                  writes.push({
+                    storage: 'zustand', store: store.name.getText(), operation, declaration: store,
+                    state: field.name.text, value: argumentValue(ts, parameter < 0 ? value : arguments_[parameter]),
+                  });
+                }
+              }
+              return;
+            }
+            ts.forEachChild(node, visit);
+          }
+          visit(action.body);
+          return writes;
+        })));
+  });
+}

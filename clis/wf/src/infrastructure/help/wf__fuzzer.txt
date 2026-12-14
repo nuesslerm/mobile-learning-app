@@ -21,9 +21,10 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer queue steer NOTE --socket PATH
        wf fuzzer queue stop --socket PATH
 
-Interaction-map reads Expo routes and TypeScript/JSX controls without opening
-a device. It reports source locations, stable candidate IDs, navigation and
-sheet targets, and conditions that need runtime verification.
+Interaction-map reads Expo routes, layouts, and controls without opening a
+device. It reports source locations, stable candidate IDs, conditions, and
+a graph of route and state nodes linked by actions. A null destination marks
+an effect the source analysis could not resolve.
 
 Compact-archive builds one lossless screenshot tar from existing archives. It
 keeps the captures selected by the SQLite index and deduplicates identical
