@@ -4537,7 +4537,7 @@ Commands:
   status                   Inspect the local service, executor, and mappers
   start                    Start a local executor or mapper
   stop                     Stop the selected local service, executor, or mapper
-  pair                     Mint a T3 or Orca pairing link
+  pair                     Mint a pairing code (service) or a T3 or Orca link
   traffic                  Follow live traffic from a local RCA process
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
@@ -4580,10 +4580,13 @@ to see those options.
 ### `wf rca pair`
 
 ```text
-Usage: wf rca pair --serve <t3|orca> [options]
+Usage: wf rca pair --service
+       wf rca pair --serve <t3|orca> [options]
 
-Mint a pairing link through the selected T3 or Orca mapper. Put the selector
-first, followed by that program's pairing options.
+--service mints a five-minute single-use code on the rca service; the device
+redeems it at POST /agent/v1/pair/redeem for its own bearer.
+--serve mints a pairing link through the selected T3 or Orca mapper. Put the
+selector first, followed by that program's pairing options.
 ```
 
 ### `wf rca traffic`

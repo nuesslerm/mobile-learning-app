@@ -24,6 +24,9 @@ pub fn run(action: &str, args: &[String]) -> Option<i32> {
     if action == "traffic" {
         return traffic(args);
     }
+    if action == "pair" && args == ["--service"] {
+        return Some(crate::infrastructure::bearers::invite());
+    }
     if matches!(action, "start" | "pair") {
         return Some(launch(action, args));
     }
@@ -175,7 +178,7 @@ fn launch(action: &str, args: &[String]) -> i32 {
         ("pair", _) => {
             return usage(
                 action,
-                "Pairing is available with --serve t3 or --serve orca.",
+                "Pairing is available with --service, --serve t3, or --serve orca.",
             )
         }
         _ => return usage(action, "Start with --exec or --serve t3|orca|conductor."),

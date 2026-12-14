@@ -1,4 +1,7 @@
-Usage: wf rca pair --serve <t3|orca> [options]
+Usage: wf rca pair --service
+       wf rca pair --serve <t3|orca> [options]
 
-Mint a pairing link through the selected T3 or Orca mapper. Put the selector
-first, followed by that program's pairing options.
+--service mints a five-minute single-use code on the rca service; the device
+redeems it at POST /agent/v1/pair/redeem for its own bearer.
+--serve mints a pairing link through the selected T3 or Orca mapper. Put the
+selector first, followed by that program's pairing options.
