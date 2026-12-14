@@ -97,7 +97,6 @@ fn traffic_follows_the_selected_target_and_preserves_every_line() {
         (&["--serve", "t3"][..], "t3-traffic/1"),
         (&["--serve", "orca"][..], "orca-traffic/1"),
         (&["--serve", "conductor"][..], "conductor-traffic/1"),
-        (&["--serve", "rca"][..], "rca-serve-traffic/1"),
         (&["--exec"][..], "exec-traffic/1"),
         (&["--service"][..], "rca-service-traffic/1"),
     ] {

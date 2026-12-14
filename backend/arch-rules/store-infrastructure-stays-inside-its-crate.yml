@@ -46,8 +46,6 @@ files:
   - "**/clis/pipeline/src/**/*.rs"
   - "**/clis/rca-code/src/**/*.rs"
   - "**/clis/rca-exec/src/**/*.rs"
-  - "**/clis/rca-serve/core/src/**/*.rs"
-  - "**/clis/rca-serve/src/**/*.rs"
   - "**/clis/rca/src/**/*.rs"
   - "**/clis/secrets/src/**/*.rs"
   - "**/clis/serve-lifecycle/src/**/*.rs"

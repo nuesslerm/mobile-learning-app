@@ -86,10 +86,9 @@ fn traffic(args: &[String]) -> Option<i32> {
         (["t3"], []) => "t3-traffic/1",
         (["orca"], []) => "orca-traffic/1",
         (["conductor"], []) => "conductor-traffic/1",
-        (["rca"], []) => "rca-serve-traffic/1",
         ([], [flag]) if *flag == "exec" => "exec-traffic/1",
         ([], [flag]) if *flag == "service" => "rca-service-traffic/1",
-        _ => return Some(usage("traffic", "Supply exactly one of --serve t3|orca|conductor|rca, --exec, or --service.")),
+        _ => return Some(usage("traffic", "Supply exactly one of --serve t3|orca|conductor, --exec, or --service.")),
     };
     if parsed.values("traffic-dir").len() != 1 {
         return Some(usage("traffic", "Supply one --traffic-dir."));

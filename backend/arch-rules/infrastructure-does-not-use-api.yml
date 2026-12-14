@@ -33,7 +33,6 @@ files:
   - "**/clis/pipeline/src/infrastructure/**/*.rs"
   - "**/clis/rca-code/src/infrastructure/**/*.rs"
   - "**/clis/rca-exec/src/infrastructure/**/*.rs"
-  - "**/clis/rca-serve/src/infrastructure/**/*.rs"
   - "**/clis/rca/src/infrastructure/**/*.rs"
   - "**/clis/secrets/src/infrastructure/**/*.rs"
   - "**/clis/serve-lifecycle/src/infrastructure/**/*.rs"

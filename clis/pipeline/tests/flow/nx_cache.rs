@@ -579,7 +579,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     // When a file of the kit, the secrets crate or the shared doubles changes, Then every crate with tests is planned, which is every
     // one that builds it, the planner and the bucket through the crates they depend on
     let (builds_kit, builds_testkit) = (crates_that_build("wf-kit"), crates_that_build("wf-testkit"));
-    // Which dependency the plan names as the reason depends on the graph's order (rca-serve reaches the kit through t3-serve), so the crates are compared
+    // Which dependency the plan names as the reason depends on the graph's order (a crate reaches the kit through another), so the crates are compared
     let crate_of = |plan: BTreeSet<String>| -> BTreeSet<String> { plan.into_iter().filter_map(|entry| entry.split(' ').next().map(str::to_string)).collect() };
     assert_eq!(crate_of(planned("clis/wf-kit/src/infrastructure/args.rs")), crate_of(with(dependants("wf-kit", &builds_kit.iter().map(String::as_str).collect::<Vec<_>>()), &flow_runners_of("wf-kit").iter().map(String::as_str).collect::<Vec<_>>())));
     // The crates that build the shared doubles, and the ones whose flow tests run a binary built from them
@@ -609,8 +609,8 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("clis/wf-bench/src/infrastructure/bench.rs"), with(dependants("wf-bench", &["wf"]), &["wf-bench changed"]));
     // When a file of wf itself changes, Then only wf's tests are planned
     assert_eq!(planned("clis/wf/src/main.rs"), set(&["wf changed"]));
-    // When a file of a crate wf runs as a separate binary changes, Then that crate's tests are planned and those of rca-serve, which builds it: wf does not
-    assert_eq!(planned("clis/t3-serve/src/infrastructure/verbs.rs"), set(&["t3-serve changed", "rca-serve depends on t3-serve (cargo)"]));
+    // When a file of a crate wf runs as a separate binary changes, Then that crate's tests are planned: wf does not build it
+    assert_eq!(planned("clis/t3-serve/src/infrastructure/verbs.rs"), set(&["t3-serve changed"]));
     // wf-mimic builds rca-exec (its GitHub Projects recording verb runs the hosted project actions), so a change there plans wf-mimic and the crates whose flow tests run it
     assert_eq!(planned("clis/rca-exec/src/infrastructure/verbs.rs"), set(&["rca-exec changed", "wf-mimic depends on rca-exec (cargo)", "orca-map-mobile its flow tests run wf-mimic"]));
     // When a file that shapes the Nx graph changes, Then the planner's tests, which hold the cache's contract, are planned, and the ship

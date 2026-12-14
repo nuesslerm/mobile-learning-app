@@ -6,11 +6,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 
 /// Each command word served by a separate binary, and that binary.
-const EXTERNAL: &[(&str, &str)] = &[("rca-serve", "rca-serve"), ("conductor-serve", "conductor-serve"), ("orca-serve", "orca-serve"), ("t3", "t3-serve"), ("exec", "rca-exec"), ("mimic", "wf-mimic")];
-
-pub fn mobile(rest: &[String]) -> Option<i32> {
-    run("rca-serve", "rca-serve", rest)
-}
+const EXTERNAL: &[(&str, &str)] = &[("conductor-serve", "conductor-serve"), ("orca-serve", "orca-serve"), ("t3", "t3-serve"), ("exec", "rca-exec"), ("mimic", "wf-mimic")];
 
 pub fn conductor(rest: &[String]) -> Option<i32> {
     run("conductor-serve", "conductor-serve", rest)

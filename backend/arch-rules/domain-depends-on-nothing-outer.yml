@@ -35,7 +35,6 @@ files:
   - "**/clis/pipeline/src/domain/**/*.rs"
   - "**/clis/rca-code/src/domain/**/*.rs"
   - "**/clis/rca-exec/src/domain/**/*.rs"
-  - "**/clis/rca-serve/core/src/domain/**/*.rs"
   - "**/clis/rca/src/domain/**/*.rs"
   - "**/clis/t3-serve/contracts/src/domain/**/*.rs"
   - "**/clis/t3-serve/core/src/domain/**/*.rs"

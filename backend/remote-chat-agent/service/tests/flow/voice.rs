@@ -35,7 +35,7 @@ fn edit_rows() -> Vec<Value> {
     lines.into_iter().filter(|l| l.event == "edit_stats.row").map(|l| l.meta).collect()
 }
 
-async fn row(svc: &Service, edit_id: &str) -> Value {
+async fn row(_svc: &Service, edit_id: &str) -> Value {
     let find = || edit_rows().into_iter().find(|r| r["edit_id"] == edit_id);
     eventually(&format!("the row of {edit_id} was emitted"), || find().is_some()).await;
     find().unwrap()

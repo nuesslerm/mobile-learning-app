@@ -17,7 +17,6 @@ pub const TABLE: &[(&str, &str, &str)] = &[
     ("secret", "secrets", "secrets"),
     ("agent-config", "agent-config-sync", "agent-config"),
     ("flow", "harness-flow", "harness-flow"),
-    ("rca-serve", "rca-serve", "rca-serve"),
     ("conductor-serve", "conductor-serve", "conductor-serve"),
     ("orca-serve", "orca-serve", "orca-serve"),
     ("t3", "t3-serve", "t3-serve"),
