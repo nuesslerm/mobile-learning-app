@@ -7,6 +7,7 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["cap", "setup", "days"], flags: &["cold"], positional: Positional::None, ..Spec::NONE };
 const DEFAULT_CAP: usize = 20;
+const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
 const UNKNOWN_TASK_S: f64 = 5.0;
 
@@ -110,6 +111,22 @@ fn split(id: &str) -> (&str, &str) {
     id.split_once(':').unwrap_or((id, ""))
 }
 
+/// The runner class a task needs: the simulator runs on macOS, everything else on Linux.
+fn lane(id: &str) -> &'static str {
+    if split(id).1 == "e2e-ios" {
+        "macos"
+    } else {
+        "linux"
+    }
+}
+
+/// The tasks of one lane with their edges renumbered; an edge that leaves the lane is dropped (it is a job-level `needs`).
+fn in_lane(tasks: &[Task], lane_name: &str) -> Vec<Task> {
+    let keep: Vec<usize> = (0..tasks.len()).filter(|i| lane(&tasks[*i].id) == lane_name).collect();
+    let at = |old: usize| keep.iter().position(|k| *k == old);
+    keep.iter().map(|k| Task { id: tasks[*k].id.clone(), cost_s: tasks[*k].cost_s, deps: tasks[*k].deps.iter().filter_map(|d| at(*d)).collect() }).collect()
+}
+
 /// `typecheck, lint, test:unit · feature-dashboards, feature-profile +3`: the commands, then the packages, a long list cut to a stable count.
 pub fn name(tasks: &[Task], members: &[usize]) -> String {
     let mut targets: BTreeSet<&str> = BTreeSet::new();
@@ -192,23 +209,26 @@ fn layout(rest: &[String]) -> Option<i32> {
             Task { id: id.clone(), cost_s: if parsed.flag("cold") { cold } else { cold * share }, deps: deps[i].iter().filter_map(|d| index.get(d.as_str()).copied()).collect() }
         })
         .collect();
-    let plan = plan(&tasks, setup_s, cap);
-    let jobs: Vec<Value> = plan
-        .bins
+    let lanes: Vec<Value> = [("linux", cap), ("macos", MACOS_CAP)]
         .iter()
-        .map(|b| {
-            let members: Vec<usize> = b.units.iter().flat_map(|u| plan.units[*u].tasks.clone()).collect();
-            json!({ "name": name(&tasks, &members), "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
+        .map(|(lane_name, lane_cap)| {
+            let part = in_lane(&tasks, lane_name);
+            let plan = plan(&part, setup_s, *lane_cap);
+            let jobs: Vec<Value> = plan
+                .bins
+                .iter()
+                .map(|b| {
+                    let members: Vec<usize> = b.units.iter().flat_map(|u| plan.units[*u].tasks.clone()).collect();
+                    json!({ "name": name(&part, &members), "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
+                })
+                .collect();
+            let largest = plan.units.iter().max_by(|a, b| a.cost_s.total_cmp(&b.cost_s)).map(|u| u.tasks.iter().map(|t| part[*t].id.clone()).collect::<Vec<_>>());
+            json!({ "lane": lane_name, "cap": lane_cap, "tasks": part.len(), "total_work_s": plan.total_s.round(), "jobs": jobs.len(), "finish_s": plan.finish_s.round(), "floor_s": plan.floor_s.round(), "largest_unit": largest, "layout": jobs })
         })
         .collect();
-    let largest = plan.units.iter().max_by(|a, b| a.cost_s.total_cmp(&b.cost_s)).map(|u| u.tasks.iter().map(|t| tasks[*t].id.clone()).collect::<Vec<_>>());
     println!(
         "{}",
-        json!({
-            "ok": true, "tasks": tasks.len(), "units": plan.units.len(), "known_costs": tasks.iter().filter(|t| table.contains_key(&t.id)).count(),
-            "cost_model": if parsed.flag("cold") { "cold" } else { "expected" }, "cap": cap, "setup_s": setup_s,
-            "total_work_s": plan.total_s.round(), "jobs": jobs.len(), "finish_s": plan.finish_s.round(), "floor_s": plan.floor_s.round(), "largest_unit": largest, "layout": jobs
-        })
+        json!({ "ok": true, "tasks": tasks.len(), "known_costs": tasks.iter().filter(|t| table.contains_key(&t.id)).count(), "cost_model": if parsed.flag("cold") { "cold" } else { "expected" }, "setup_s": setup_s, "lanes": lanes })
     );
     Some(0)
 }
