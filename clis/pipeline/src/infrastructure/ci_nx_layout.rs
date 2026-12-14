@@ -359,7 +359,7 @@ fn layout(rest: &[String]) -> Option<i32> {
 
 /// The plan job decides, from Nx's affected set against the commit before the push, which layout jobs have a project to run; every other job is skipped. A dispatch, or a base the clone lacks, runs them all.
 fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
-    let mut script = String::from("set -eu\nall=true\naffected=\"\"\ncase \"${BASE:-}\" in \"\"|0000000000000000000000000000000000000000) ;; *) git cat-file -e \"$BASE^{commit}\" 2>/dev/null && all=false ;; esac\nif [ \"$all\" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --base=\"$BASE\" --head=\"$GITHUB_SHA\"); fi\nhit() { [ \"$all\" = true ] && return 0; for p in \"$@\"; do grep -qxF \"$p\" <<<\"$affected\" && return 0; done; return 1; }\n");
+    let mut script = String::from("set -eu\nall=true\naffected=\"\"\ncase \"${BASE:-}\" in \"\"|0000000000000000000000000000000000000000) ;; *) git cat-file -e \"$BASE^{commit}\" 2>/dev/null && all=false ;; esac\nif [ \"$all\" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base=\"$BASE\" --head=\"$GITHUB_SHA\" | tr -d '[]\"' | tr ',' '\\n'); echo \"affected: $(echo \"$affected\" | wc -l) projects since $BASE\"; fi\nhit() { [ \"$all\" = true ] && return 0; for p in \"$@\"; do grep -qxF \"$p\" <<<\"$affected\" && return 0; done; return 1; }\n");
     let mut outputs = serde_json::Map::new();
     for (id, projects) in scopes {
         script.push_str(&format!("if hit {}; then echo \"{id}=true\" >> \"$GITHUB_OUTPUT\"; else echo \"{id}=false\" >> \"$GITHUB_OUTPUT\"; fi\n", projects.join(" ")));
