@@ -579,12 +579,17 @@ class Crawl:
         known_viewports = exact and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions"))
         restore = partial(self.restore, required_action=key, exact=exact, known_viewports=known_viewports,
                           stop_requested=stop_requested)
+        prefer_scrolls = known_viewports and self.platform == "browser" and self.journey is None
         route = next((candidate for screen, candidate, _ in walk(root, blocked)
                       if screen == state and len(candidate) < len(route)), route)
+        if prefer_scrolls:
+            route = self.prefer_checkpoint_scrolls(route, blocked, skipped_outcomes)
         if live_route is not None and self.journey is None:
             suffix = next((candidate for screen, candidate, _ in walk(self.checkpoint[0], blocked)
                            if screen == state and 0 < len(candidate) <= len(route)), None)
             if suffix:
+                if prefer_scrolls:
+                    suffix = self.prefer_checkpoint_scrolls(suffix, blocked, skipped_outcomes)
                 try:
                     return restore(suffix), [*live_route, *suffix]
                 except (checkpoints.CheckpointError, DriverError) as error:
@@ -596,6 +601,24 @@ class Crawl:
                                                         "reason": "live-route-reset", "error": str(error)})
         self.reset()
         return (restore(route) if route else self.read()[0]), route
+
+    def prefer_checkpoint_scrolls(self, route, blocked, skipped_outcomes):
+        if not self.checkpoint_scrolls:
+            return route
+        preferred = []
+        for step in route:
+            source, key, destination = (step[field] for field in ("screen", "target", "nextScreen"))
+            scoped = self.checkpoint_scrolls.get(source, {})
+            if scoped and key not in scoped and self.graph["actions"][key]["verb"] == "scroll":
+                actions = self.graph["screens"][source]
+                alternate = next((candidate for candidate in scoped
+                                  if blocked.get((source, candidate), 0) < 2
+                                  and (source, candidate, destination) not in skipped_outcomes
+                                  and destination in actions.get(candidate, {})), None)
+                if alternate:
+                    step = {**step, "target": alternate}
+            preferred.append(step)
+        return preferred
 
     def viewport_alternative(self, error, root):
         route = error.observed_route

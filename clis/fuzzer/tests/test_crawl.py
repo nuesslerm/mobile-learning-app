@@ -159,6 +159,51 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(session.restore(route, exact=True), target)
             self.assertEqual(driver.actions[-2:], [action, action])
 
+    def test_given_two_scrolls_reach_a_checkpoint_when_resuming_then_it_prefers_the_scoped_route(self):
+        original = {"verb": "scroll", "from": [210, 680], "to": [210, 330]}
+        calibrated = {**original, "to": [210, 325]}
+
+        class Viewport(Fixture):
+            screens = {"start": screen("Top"), "viewport": screen("Saved viewport", "finish"),
+                       "drifted": screen("Changed viewport"), "finish": screen("Finished")}
+            drift = False
+
+            def gesture(self, action, observation):
+                self.actions.append(action)
+                self.current = "drifted" if action == original and self.drift else "viewport"
+
+        fixture = {"id": "test", "reset": "http://localhost/", "discover": ["finish"], "actions": [original]}
+        options = {"platform": "browser", "build": "original", "budget": 1, "traversal": "ranked"}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = Viewport()
+            first = crawl.run(driver, store, fixture, **options)
+            path = Path(first["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            original_key = crawl.action_key(original)
+            calibrated_key = crawl.action_key(calibrated)
+            viewport, = graph["screens"][start][original_key]
+            original_route = graph["screens"][start][original_key][viewport]["route"]
+            crawl.run(driver, store, {**fixture, "checkpointScrolls": {start: [calibrated]}}, **options)
+            self.assertEqual(driver.actions, [original, calibrated])
+
+            driver.actions.clear()
+            driver.drift = True
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                crawl.run(driver, store, fixture, **options)
+            self.assertEqual(driver.actions, [calibrated, "finish"])
+            graph = json.loads(path.read_text())
+            outcome, = next(iter(graph["screens"][viewport].values())).values()
+            self.assertEqual(outcome["route"][0], {"screen": start, "target": calibrated_key, "nextScreen": viewport})
+            self.assertEqual(graph["screens"][start][original_key][viewport]["route"], original_route)
+
+            driver.drift = False
+            driver.actions.clear()
+            replayed = crawl.run(driver, store, fixture, destination=viewport, replay_route=original_route, **options)
+            self.assertEqual(replayed["replayedSteps"], 1)
+            self.assertEqual(driver.actions, [original])
+
     def test_given_a_mascot_swipe_when_discovery_reaches_the_dock_then_it_records_the_resting_edge(self):
         class Mascot(Fixture):
             def open(self, url):
