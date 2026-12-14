@@ -22,9 +22,6 @@ pub struct Settings {
     pub ask_root: PathBuf,
     pub dispatch_run_log: Option<PathBuf>,
     pub worktree_base_dir: String,
-    pub edit_stats_ords_base_url: String,
-    pub health_reports_ords_user: String,
-    pub health_reports_ords_password: String,
     /// Read as set (an empty value counts): each caller applies its own fallback, as it did when it read the variable itself.
     pub fork_dir: Option<String>,
     pub opencode_cwd: Option<String>,
@@ -99,9 +96,6 @@ impl Settings {
             ask_root: set("RCA_ASK_ROOT").map_or_else(|| PathBuf::from("/workspace/rca-asks"), PathBuf::from),
             dispatch_run_log: set("OPENCODE_DISPATCH_RUN_LOG").map(PathBuf::from),
             worktree_base_dir: get("WORKTREE_BASE_DIR").unwrap_or_else(|| "/tmp/worktrees".into()),
-            edit_stats_ords_base_url: get("EDIT_STATS_ORDS_BASE_URL").unwrap_or_default(),
-            health_reports_ords_user: text("HEALTH_REPORTS_ORDS_USER", "health_rpt"),
-            health_reports_ords_password: get("HEALTH_REPORTS_ORDS_PASSWORD").unwrap_or_default(),
             fork_dir: get("FORK_DIR"),
             opencode_cwd: get("OPENCODE_CWD"),
             opencode_db_path: get("OPENCODE_DB_PATH"),
@@ -177,7 +171,7 @@ mod tests {
         assert_eq!((s.port, s.opencode_server_url.as_str(), s.opencode_server_username.as_str()), (8787, "http://localhost:4096", "opencode"));
         assert_eq!((s.opencode_server_password, s.opencode_default_model, s.dispatch_run_log), (None, None, None));
         assert_eq!((s.opencode_response_timeout_ms, s.session_ttl_hours, s.ask_root), (60_000, 24, PathBuf::from("/workspace/rca-asks")));
-        assert_eq!((s.worktree_base_dir.as_str(), s.health_reports_ords_user.as_str()), ("/tmp/worktrees", "health_rpt"));
+        assert_eq!(s.worktree_base_dir.as_str(), "/tmp/worktrees");
         assert_eq!((s.opencode_vision_model.as_str(), s.opencode_tamil_marker_model.as_str()), ("minimax/MiniMax-M3", "opencode-go/gpt-6-luna"));
     }
 

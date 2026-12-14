@@ -3,7 +3,7 @@
 //! since the orchestrators and the edit-stats writer spawn tasks.
 
 use super::{cors, ws};
-use rca_service_core::application::edit_stats::{self, EditStats};
+use rca_service_core::application::edit_stats::EditStats;
 use rca_service_core::application::environment::Environment;
 use rca_service_core::application::ports::{Gateway, Ports};
 use remote_chat_agent_core::application::ports::{Commands, DocumentText, Ledgers, Outbound, SpeechToText};
@@ -55,8 +55,6 @@ pub struct Config {
     pub exec_root: String,
     /// How often a WebSocket connection is pinged.
     pub heartbeat: Duration,
-    /// How long an edit-latency row may wait for others to share its flush.
-    pub edit_stats_flush: Duration,
     /// Requests one caller may make per minute.
     pub requests_per_minute: u32,
     /// Where the state streams' `seq` counts from: above any `seq` an earlier run gave out, so a follower of one is reset.
@@ -87,7 +85,6 @@ impl Config {
             state_dir: s.state_dir,
             exec_root: s.exec_root,
             heartbeat: ws::HEARTBEAT_INTERVAL,
-            edit_stats_flush: edit_stats::FLUSH_EVERY,
             requests_per_minute: crate::api::routes::REQUESTS_PER_MINUTE,
             agent_public_url: s.agent_public_url,
             codex_idle: Duration::from_secs(s.codex_idle_secs),
@@ -160,7 +157,7 @@ impl App {
         let ask = Ask::new(client.clone(), Arc::clone(&ports.ask_commands), Arc::clone(&ports.ledgers), Arc::clone(&ports.ask_files), Arc::clone(&ports.hosts), orch.engine.ids());
         let planner = Planner::new(client.clone(), ask.clone());
         let ws = Arc::new(ws::Context { orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
-        let edit_stats = EditStats::new(&ports.env.settings(), Arc::clone(&ports.outbound), config.edit_stats_flush, rca_service_core::application::edit_stats::host_name(ports.files.as_ref()), client.clone());
+        let edit_stats = EditStats::new(rca_service_core::application::edit_stats::host_name(ports.files.as_ref()));
         Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, ask_files: ports.ask_files, ask_commands: ports.ask_commands, hosts: ports.hosts, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
     }
 

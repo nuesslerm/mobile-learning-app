@@ -171,11 +171,6 @@ services:
       STT_URL: ${STT_URL:-http://localhost:8790/transcribe}
       STT_ENGINE: ${STT_ENGINE:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      # Edit-latency stats table (src/lib/editStats.ts): ORDS auto-REST URL of
-      # HEALTH_RPT.EDIT_EVENTS plus the schema user's password. Both optional;
-      # absent, the module logs edit_stats.disabled once and every edit still works.
-      EDIT_STATS_ORDS_BASE_URL: ${EDIT_STATS_ORDS_BASE_URL:-}
-      HEALTH_REPORTS_ORDS_PASSWORD: ${HEALTH_REPORTS_ORDS_PASSWORD:-}
       # Model-provider keys, all REQUIRED in the remote-chat-agent deploy group,
       # so `wf secret sync-env` fails before this compose ever runs if one is
       # missing from the vault.

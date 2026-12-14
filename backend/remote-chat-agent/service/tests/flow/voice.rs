@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 const CODE: &str = "class Solution:\n    def isPalindrome(self, s: str) -> bool:\n        left = 0\n        right = len(s) - 1\n        while left < right:\n            pass";
-const ORDS: &str = "https://ords.example/edit_events";
 
 fn alternative(over: Value) -> Value {
     let mut alt = json!({ "id": "alt-1", "label": "Return on mismatch", "summary": "Replaces pass with an early return.", "confidence": 0.9, "commands": [{ "type": "replaceLines", "startLine": 6, "endLine": 6, "newText": "            return False" }] });
@@ -30,9 +29,15 @@ fn answers(text: String) -> Script {
     })
 }
 
+/// Every `edit_stats.row` event the process has emitted, as the row's columns.
+fn edit_rows() -> Vec<Value> {
+    let (lines, _) = rca_service_core::application::log::tail().recent(2000, agent_api_service::logs::Level::Info);
+    lines.into_iter().filter(|l| l.event == "edit_stats.row").map(|l| l.meta).collect()
+}
+
 async fn row(svc: &Service, edit_id: &str) -> Value {
-    let find = || svc.outbound.to(ORDS).into_iter().filter_map(|p| p.json).find(|r| r["edit_id"] == edit_id);
-    eventually(&format!("the row of {edit_id} reached the table"), || find().is_some()).await;
+    let find = || edit_rows().into_iter().find(|r| r["edit_id"] == edit_id);
+    eventually(&format!("the row of {edit_id} was emitted"), || find().is_some()).await;
     find().unwrap()
 }
 
@@ -48,18 +53,12 @@ fn reason(answer: &Value, index: usize) -> Value {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_a_spoken_instruction_and_code_when_a_voice_edit_is_planned_then_the_planner_turn_answers_validated_alternatives_and_every_turn_leaves_a_latency_row() {
-    let env = Env::new(&[("EDIT_STATS_ORDS_BASE_URL", "PLACEHOLDER_FILL_ME"), ("HEALTH_REPORTS_ORDS_PASSWORD", "secret-pw")]);
+    let env = Env::new(&[]);
     env.ask_ready();
     let cwd = env.dir("planner").to_string_lossy().into_owned();
     env.set("OPENCODE_CWD", &cwd);
     let stat = json!({ "editId": "e1", "source": "voice", "problemId": "p1", "platform": "ios", "transcribeWallMs": 120, "planWallMs": 800, "postConfirmWaitMs": 5, "speculativeHit": true, "localFastPath": false, "outcome": "auto", "pickedIndex": null, "alternatives": 2, "transcriptChars": 40, "codeCharsBefore": 900, "codeCharsAfter": 910, "error": null, "extra": "dropped" });
 
-    // Given no stats table (a placeholder counts as none), when a client's row is posted, then 202 says it was not stored.
-    let untabled = service(&env, Options::default());
-    let unstored = untabled.send(post("/api/edit-stats").json(stat.clone())).await;
-    assert_eq!((unstored.status, unstored.json()), (StatusCode::ACCEPTED, json!({ "ok": true, "stored": false })));
-    env.set("EDIT_STATS_ORDS_BASE_URL", ORDS);
-    env.set("HEALTH_REPORTS_ORDS_USER", "rpt");
     let svc = service(&env, Options::default());
     let oc = &svc.opencode;
     let plan = |body: Value| {
@@ -85,10 +84,7 @@ async fn given_a_spoken_instruction_and_code_when_a_voice_edit_is_planned_then_t
         "post_confirm_wait_ms": 5, "speculative_hit": 1, "local_fast_path": 0, "outcome": "auto", "picked_index": null, "alternatives": 2, "transcript_chars": 40,
         "code_chars": 900, "code_chars_after": 910, "error_text": null, "ffmpeg_ms": null }));
     assert!(client["host"].is_string() && client.get("extra").is_none());
-    assert!(client["ts"].as_str().unwrap().len() == 24 && client["ts"].as_str().unwrap().ends_with('Z'));
     matches_row(&row(&svc, "failing").await, json!({ "ok": 0, "outcome": "error", "error_text": "timeout" }));
-    let posted = svc.outbound.to(ORDS);
-    assert_eq!((posted[0].url.as_str(), posted[0].basic_auth.clone()), ("https://ords.example/edit_events/", Some(("rpt".to_string(), "secret-pw".to_string()))));
     let broken = [
         (json!({ "outcome": "maybe", "editId": "", "platform": 5 }), "editId: invalid length 0, expected a string of 1 to 64 characters"),
         (json!({ "outcome": "maybe" }), "outcome: unknown variant `maybe`, expected one of `auto`, `picked`, `dismissed`, `error`, `cancelled`"),
@@ -248,13 +244,13 @@ fn whisper_cpp(env: &Env, quiet: bool) -> impl Fn(&Run) -> Option<Result<remote_
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then_the_configured_engine_hears_it_and_every_call_leaves_a_latency_row() {
-    let env = Env::new(&[("STT_URL", " http://stt.local/transcribe "), ("STT_ENGINE", "groq"), ("EDIT_STATS_ORDS_BASE_URL", ORDS), ("HEALTH_REPORTS_ORDS_PASSWORD", "secret-pw"), ("OPENCODE_CWD", "/tmp")]);
+    let env = Env::new(&[("STT_URL", " http://stt.local/transcribe "), ("STT_ENGINE", "groq"), ("OPENCODE_CWD", "/tmp")]);
     env.ask_ready();
     let svc = service(&env, Options::default());
-    let heard = |status: u16, body: Value| svc.outbound.answer(move |p: &Posted| if p.url.contains("ords") { Ok((201, json!({}))) } else { Ok((status, body.clone())) });
+    let heard = |status: u16, body: Value| svc.outbound.answer(move |_: &Posted| Ok((status, body.clone())));
     heard(200, json!({ "transcript": "delete the print statement", "ms": 3, "model": "fake-whisper", "threads": 2 }));
     let clip = |fields: &[(&str, &str)], bytes: &[u8]| fields.iter().fold(Form::default(), |form, (k, v)| form.field(k, v)).file("audio", "clip.wav", "audio/wav", bytes);
-    let stt = || svc.outbound.posts().into_iter().filter(|p| !p.url.contains("ords")).collect::<Vec<_>>();
+    let stt = || svc.outbound.posts();
 
     // Given no recording, when a transcription is asked, then 400 and the engine is not called.
     let none = svc.send(post("/api/voice-transcribe").form(Form::default().field("editId", "x"))).await;
@@ -279,7 +275,7 @@ async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then
         let failed = svc.send(post("/api/voice-transcribe").form(clip(&[], &[0u8; 10]))).await;
         assert_eq!((failed.status, failed.json()), (StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": "voice_transcribe_failed", "message": message })));
     }
-    svc.outbound.answer(|p: &Posted| if p.url.contains("ords") { Ok((201, json!({}))) } else { Err("error sending request for url (http://stt.local/transcribe)".into()) });
+    svc.outbound.answer(|_: &Posted| Err("error sending request for url (http://stt.local/transcribe)".into()));
     let unreachable = svc.send(post("/api/voice-transcribe").form(clip(&[], &[0u8; 10]))).await;
     assert_eq!(unreachable.json()["message"], "fetch failed: error sending request for url (http://stt.local/transcribe)");
 
@@ -296,8 +292,8 @@ async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then
     matches_row(&row(&svc, "whole-1").await, json!({ "route": "transcribe", "chunk_index": null, "source": "voice" }));
     matches_row(&row(&svc, "hex-1").await, json!({ "route": "transcribe-chunk", "chunk_index": 16 }));
     matches_row(&row(&svc, "half-1").await, json!({ "route": "transcribe", "chunk_index": null }));
-    eventually("the anonymous row reached the table", || svc.outbound.to(ORDS).iter().any(|p| p.json.as_ref().unwrap()["audio_bytes"] == 777)).await;
-    let anonymous = svc.outbound.to(ORDS).into_iter().map(|p| p.json.unwrap()).find(|r| r["audio_bytes"] == 777).unwrap();
+    eventually("the anonymous row was emitted", || edit_rows().iter().any(|r| r["audio_bytes"] == 777)).await;
+    let anonymous = edit_rows().into_iter().find(|r| r["audio_bytes"] == 777).unwrap();
     let id = anonymous["edit_id"].as_str().unwrap();
     let parts: Vec<&str> = id.splitn(3, '-').collect();
     assert!(parts[0] == "srv" && parts[1].chars().all(|c| c.is_ascii_alphanumeric()) && parts[2].len() == 6, "{id}");

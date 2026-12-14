@@ -96,7 +96,7 @@ Events. `deploy.yml` runs on `push` to `dev` (paths filter) and `workflow_dispat
 | --- | --- | --- |
 | `vm-ops-api` | 6 | `VM_OPS_API_AUTH_TOKEN` (the admin seed), `VM_OPS_API_CI_AUTH_TOKEN` (the CI port's seed, added by U1.6), `TS_VM_AUTH_KEY`, `VM_PROVISION_GITHUB_TOKEN` |
 | `leetcode-backend` | 7 | `LEETCODE_BACKEND_ADMIN_SECRET`, `LEETCODE_CAPTURE_TRIGGER_SECRET`, `VM_GATEWAY_AUTH_SEED` |
-| `remote-chat-agent` | 18 | `TELEGRAM_BOT_TOKEN`, `OPENCODE_GO_API_KEY`, `MINIMAX_API_KEY`, `KIMI_API_KEY`, `GROQ_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `HEALTH_REPORTS_ORDS_PASSWORD`, `EDIT_STATS_ORDS_BASE_URL` |
+| `remote-chat-agent` | 16 | `TELEGRAM_BOT_TOKEN`, `OPENCODE_GO_API_KEY`, `MINIMAX_API_KEY`, `KIMI_API_KEY`, `GROQ_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
 | `leetcode-auth-cookie-capture` | 7 | `TELEGRAM_NOTIFY_SECRET` |
 | `vnc-auth-session` | 10 | `VNC_AUTH_*` (4), `VM_OPS_API_AUTH_TOKEN` |
 | `reporting-service` | 9 | `HEALTH_REPORTS_ORDS_*` (2), `BETTERSTACK_*` (5), `VM_PROVISION_GITHUB_TOKEN` |
@@ -115,7 +115,7 @@ Against the plan's target scopes:
 
 | Bucket | Count | Keys |
 | --- | --- | --- |
-| In the plan's `ci-open` list and read by a job | 6 | `BUILD_CACHE_READ_PAR_URL`, `HEALTH_REPORTS_ORDS_BASE_URL`, `TEST_RUNS_ORDS_BASE_URL`, `WF_USAGE_ORDS_BASE_URL`, `EDIT_STATS_ORDS_BASE_URL`, `VERIFICATION_ARTIFACTS_PAR_URL` |
+| In the plan's `ci-open` list and read by a job | 5 | `BUILD_CACHE_READ_PAR_URL`, `HEALTH_REPORTS_ORDS_BASE_URL`, `TEST_RUNS_ORDS_BASE_URL`, `WF_USAGE_ORDS_BASE_URL`, `VERIFICATION_ARTIFACTS_PAR_URL` |
 | In the plan's `ci-deploy` list and read by a job | 11 | `VM_GATEWAY_REQUEST_SIGNING_PRIVATE_KEY`, `VM_GATEWAY_AUTH_SEED`, `VM_OPS_API_AUTH_TOKEN`, `DOCKERHUB_TOKEN`, `EXPO_TOKEN`, `BUILD_CACHE_WRITE_PAR_URL`, the five Tailscale keys above |
 | Read by a job, in neither list | 34 | see below |
 
