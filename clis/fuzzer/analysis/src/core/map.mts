@@ -2,6 +2,8 @@ import path from 'node:path';
 import type * as ts from 'typescript';
 import { buildGraph } from './graph.mts';
 import type { InteractionGraph } from './graph.mts';
+import { classifyRender, renderBindings } from './render-states.mts';
+import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, properties,
@@ -34,7 +36,7 @@ export type Interaction = {
   handlerExpression?: string;
   stateEffect?: { storage: "local" | "zustand" | "animated"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
-export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; graph?: InteractionGraph };
+export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
 type Context = {
   relative: (filename: string) => string;
   declaration: Declaration;
@@ -54,6 +56,10 @@ function bindingScope(ts: Compiler, binding: ts.Node): string[] {
     }
   }
   return scopes;
+}
+
+function bindingId(ts: Compiler, relative: Context['relative'], declaration: ts.Node, state: string, store?: string): string {
+  return stableId([relative(declaration.getSourceFile().fileName), bindingScope(ts, declaration), store ?? null, state]);
 }
 
 function routeOf(app: string, filename: string): string {
@@ -128,7 +134,8 @@ function gestureControl(ts: Compiler, node: ts.JsxOpeningLikeElement): Selector 
   return targets.length === 1 ? targets[0] : null;
 }
 
-function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null): Interaction[] {
+function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
+                      renders: Map<string, RenderBranch>): Interaction[] {
   const { relative, declaration, isSource } = context;
   const active = new Set<ts.Node>();
   const candidates: Interaction[] = [];
@@ -164,6 +171,25 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const control = selector(ts, props) ?? (props.has("gesture") ? gestureControl(ts, node) : null);
         const own = guardContext(ts, node, owner);
         const guards = [...inherited.guards, ...own.guards];
+        const branches = [...(inherited.branches ?? []), ...(own.branches ?? [])];
+        const source = location(node, relative);
+        for (const branch of branches) {
+          for (const state of classifyRender(ts, branch)) {
+            const id = stableId([entry.source, source.path, componentName, state.status, guards]);
+            const { binding, match } = state;
+            const matches = binding && match ? renderBindings(ts, binding, match, resolve).map(declaration => ({
+              binding: bindingId(ts, relative, declaration, declaration.name.getText()), ...match,
+            })) : [];
+            const candidate: RenderBranch = {
+              id, route: entry.route, entryMode: entry.entryMode ?? null, status: state.status, source,
+              selector: control, conditions: [...guards],
+              ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
+              ...(matches.length ? { matches } : {}),
+            };
+            const previous = renders.get(id);
+            if (!previous || (!previous.selector && control)) renders.set(id, candidate);
+          }
+        }
         const repeated = inherited.repeated || own.repeated;
         const disabled = props.get('disabled');
         if (props.has('disabled')) {
@@ -199,7 +225,6 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         }
 
         for (const effect of effects) {
-          const source = location(node, relative);
           const key = [entry.source, source.path, componentName, tag, control, effect.event, effect.kind];
           const occurrence = occurrences.get(JSON.stringify(key)) ?? 0;
           occurrences.set(JSON.stringify(key), occurrence + 1);
@@ -217,8 +242,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const stateSource = write && location(write.declaration, relative);
           const stateEffect = write && stateSource && {
             storage: write.storage, state: write.state, value: write.value, source: stateSource,
-            binding: stableId([stateSource.path, bindingScope(ts, write.declaration),
-              write.storage === 'zustand' ? write.store : null, write.state]),
+            binding: bindingId(ts, relative, write.declaration, write.state, write.storage === 'zustand' ? write.store : undefined),
             ...(write.storage === 'zustand' ? { store: write.store, operation: write.operation } : {}),
           };
           candidates.push({
@@ -232,7 +256,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           });
         }
         if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.kind.startsWith("gesture-"))) {
-          scan(componentOf(ts, declaration(node.tagName), declaration), props, { guards, repeated });
+          scan(componentOf(ts, declaration(node.tagName), declaration), props, { guards, branches, repeated });
         }
       }
       ts.forEachChild(node, visit);
@@ -256,9 +280,10 @@ export function buildMap(ts: Compiler, workspace: string, app: string, sources: 
   const sidebar = drawerEntries(ts, symbols.exported(drawerSource, 'DESTINATIONS'), relative);
   const drawer = componentOf(ts, symbols.exported(drawerSource, 'AppDrawerContent'), symbols.declaration);
   const context = { ...symbols, relative, isSource };
+  const renders = new Map<string, RenderBranch>();
   const drawerControls = collectRoute(ts, context, {
     route: null, source: relative(registry), entryMode: 'open-drawer',
-  }, drawer);
+  }, drawer, renders);
   const routes: Route[] = [];
   const interactions = [...sidebar, ...drawerControls];
   for (const file of files) {
@@ -274,11 +299,12 @@ export function buildMap(ts: Compiler, workspace: string, app: string, sources: 
       resolution: component && isSource(component) ? 'resolved' : 'unresolved',
     };
     routes.push(entry);
-    interactions.push(...collectRoute(ts, context, entry, component));
+    interactions.push(...collectRoute(ts, context, entry, component, renders));
   }
   for (const file of layouts) {
     const component = componentOf(ts, symbols.exported(program.getSourceFile(file), 'default'), symbols.declaration);
-    interactions.push(...collectRoute(ts, context, { route: null, source: relative(file), entryMode: 'layout' }, component));
+    interactions.push(...collectRoute(ts, context, { route: null, source: relative(file), entryMode: 'layout' }, component, renders));
   }
-  return { schema: SCHEMA, routes, interactions, graph: buildGraph(routes, interactions) };
+  const renderBranches = [...renders.values()];
+  return { schema: SCHEMA, routes, interactions, renderBranches, graph: buildGraph(routes, interactions, renderBranches) };
 }

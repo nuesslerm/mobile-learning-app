@@ -7,7 +7,8 @@ export type Compiler = typeof ts;
 export type Declaration = (node: ts.Node) => ts.Node | undefined;
 export type SourceFilter = (node: ts.Node) => boolean;
 export type Condition = { expression: string; when: boolean };
-export type GuardContext = { guards: Condition[]; repeated: boolean };
+export type GuardBranch = { expression: ts.Expression; when: boolean };
+export type GuardContext = { guards: Condition[]; repeated: boolean; branches?: GuardBranch[] };
 export type Props = ReadonlyMap<string, ts.Node | undefined>;
 export type Selector = { strategy: 'id' | 'text'; value?: string; expression?: string };
 export type Effect = {
@@ -59,7 +60,7 @@ export function selector(ts: Compiler, props: Props): Selector | null {
 }
 
 export function guardContext(ts: Compiler, node: ts.Node, boundary: ts.Node | null): GuardContext {
-  const guards = [];
+  const branches: GuardBranch[] = [];
   let repeated = false;
   for (let child = node; child.parent && child !== boundary; child = child.parent) {
     const parent = child.parent;
@@ -68,19 +69,20 @@ export function guardContext(ts: Compiler, node: ts.Node, boundary: ts.Node | nu
       const positive = ts.isIfStatement(parent) ? parent.thenStatement : parent.whenTrue;
       const negative = ts.isIfStatement(parent) ? parent.elseStatement : parent.whenFalse;
       if (child === positive || child === negative) {
-        guards.push({ expression: condition.getText(), when: child === positive });
+        branches.push({ expression: condition, when: child === positive });
       }
     }
     if (ts.isBinaryExpression(parent) && child === parent.right &&
         parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
-      guards.push({ expression: parent.left.getText(), when: true });
+      branches.push({ expression: parent.left, when: true });
     }
     if (ts.isCallExpression(parent) && ts.isPropertyAccessExpression(parent.expression) &&
         ['map', 'flatMap'].includes(parent.expression.name.text) && parent.arguments.some(argument => argument === child)) {
       repeated = true;
     }
   }
-  return { guards: guards.reverse(), repeated };
+  branches.reverse();
+  return { branches, guards: branches.map(branch => ({ expression: branch.expression.getText(), when: branch.when })), repeated };
 }
 
 const NAVIGATION_METHODS = new Map([

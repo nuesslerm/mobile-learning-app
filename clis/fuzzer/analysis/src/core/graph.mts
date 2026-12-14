@@ -2,11 +2,13 @@ import { stableId } from './source.mts';
 import type { Interaction, Route } from './map.mts';
 import type { Condition } from './source.mts';
 import type { StateValue } from './state-effects.mts';
+import type { RenderBranch, RenderStatus } from './render-states.mts';
 
 type Scope = { route: string | null; entryMode: string | null; layout?: string };
 type State =
   | { kind: 'base' }
   | { kind: 'overlay'; overlay: string; open: boolean }
+  | { kind: 'render'; branch: string; status: RenderStatus }
   | { kind: 'local' | 'zustand' | 'animated'; binding: string; label: string; value: StateValue };
 type Node = Scope & { id: string; state: State };
 type Edge = {
@@ -16,11 +18,12 @@ type Edge = {
   conditions: Condition[];
   resolution: Interaction['resolution'];
 };
-export type InteractionGraph = { nodes: Node[]; edges: Edge[] };
+type RenderEdge = { from: string; to: string; branch: string; triggers: string[] };
+export type InteractionGraph = { nodes: Node[]; edges: Edge[]; renderEdges: RenderEdge[] };
 
 const NAVIGATION = new Set(['sidebar-select', 'link', 'push', 'navigate', 'replace', 'back', 'dismiss-to']);
 
-export function buildGraph(routes: Route[], actions: Interaction[]): InteractionGraph {
+export function buildGraph(routes: Route[], actions: Interaction[], branches: RenderBranch[]): InteractionGraph {
   const nodes = new Map<string, Node>();
   const edges: Edge[] = [];
   const paths = new Set(routes.map(route => route.route));
@@ -60,5 +63,31 @@ export function buildGraph(routes: Route[], actions: Interaction[]): Interaction
       resolution: to === null ? 'unresolved' : action.resolution });
   }
 
-  return { nodes: [...nodes.values()], edges };
+  const byOutcome = Map.groupBy(edges.filter(edge => edge.to !== null), edge => edge.to);
+  const stateNodes = Map.groupBy([...nodes.values()].filter(item => item.state.kind === 'local'),
+    item => JSON.stringify([item.route, item.entryMode, item.layout]));
+  const renderEdges: RenderEdge[] = [];
+  for (const branch of branches) {
+    const scope = {
+      route: branch.route !== null ? branch.route : null,
+      entryMode: branch.route === null ? branch.entryMode : null,
+      ...(branch.layout ? { layout: branch.layout } : {}),
+    };
+    const from = branch.entryMode === 'open-drawer' ? sidebar() : node(scope, { kind: 'base' });
+    const to = node(scope, { kind: 'render', branch: branch.id, status: branch.status });
+    const scoped = stateNodes.get(JSON.stringify([scope.route, scope.entryMode, scope.layout])) ?? [];
+    const matching = scoped.filter(({ state }) => {
+      if (state.kind !== 'local' || state.value.kind !== 'literal') return false;
+      const { value } = state.value;
+      return branch.matches?.some(match => match.binding === state.binding &&
+        (match.kind === 'equals' ? value === match.value : Boolean(value)));
+    });
+    renderEdges.push({ from, to, branch: branch.id, triggers: [] });
+    for (const item of matching) {
+      renderEdges.push({ from: item.id, to, branch: branch.id,
+        triggers: (byOutcome.get(item.id) ?? []).map(edge => edge.action) });
+    }
+  }
+
+  return { nodes: [...nodes.values()], edges, renderEdges };
 }

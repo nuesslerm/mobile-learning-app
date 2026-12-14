@@ -216,3 +216,39 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(movement["stateEffect"]["value"]["expression"], "event.translationX")
         self.assertEqual(tap["action"], "gesture-tap")
         self.assertEqual(tap["resolution"], "unresolved")
+
+    def test_given_conditional_views_when_mapped_then_writes_link_to_matching_render_branches(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              const [phase, setPhase] = useState('empty');
+              const [actionError, setActionError] = useState('');
+              const error = actionError || remoteError;
+              return <>
+                <Button testID="Run" onPress={() => setPhase('loading')} />
+                <Button testID="Finish" onPress={() => setPhase('success')} />
+                <Button testID="Fail" onPress={() => setActionError('Failed to finish')} />
+                {error && <ErrorView testID="ActionError" />}
+                {phase === 'loading' && <Spinner testID="Loading" />}
+                {phase === 'empty' && <EmptyView testID="Empty" />}
+                {phase === 'error' && <ErrorView testID="Error" />}
+                {phase === 'success' && <Results testID="Success" />}
+                {phase !== 'loading' && <View testID="Idle" />}
+                {!rows.length && <View testID="NoRows" />}
+              </>;
+            }
+        """)
+
+        result = self.analyze()
+        actions = {action["selector"]["value"]: action for action in result["interactions"]}
+        branches = {state["selector"]["value"]: state for state in result["renderBranches"]}
+        self.assertEqual({name: row["status"] for name, row in branches.items()}, {
+            "Loading": "loading", "Empty": "empty", "Error": "error", "ActionError": "error",
+            "Success": "success", "NoRows": "empty",
+        })
+        linked = {edge["branch"]: edge["triggers"] for edge in result["graph"]["renderEdges"] if edge["triggers"]}
+        self.assertEqual(linked, {
+            branches["Loading"]["id"]: [actions["Run"]["id"]],
+            branches["Success"]["id"]: [actions["Finish"]["id"]],
+            branches["ActionError"]["id"]: [actions["Fail"]["id"]],
+        })
+        self.assertEqual(branches["Loading"]["conditions"], [{"expression": "phase === 'loading'", "when": True}])
