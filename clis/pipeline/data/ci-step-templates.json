@@ -27,7 +27,10 @@
     "tools": {
       "playwright": "true",
       "ffmpeg": "true"
-    }
+    },
+    "prepare": [
+      "wf test prepare --web"
+    ]
   },
   "android": {
     "runs_on": "ubuntu-24.04",

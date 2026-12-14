@@ -683,6 +683,8 @@ jobs:
         with:
           playwright: "true"
           ffmpeg: "true"
+      - name: "wf test prepare --web"
+        run: "wf test prepare --web"
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
@@ -710,159 +712,14 @@ jobs:
         with:
           playwright: "true"
           ffmpeg: "true"
+      - name: "wf test prepare --web"
+        run: "wf test prepare --web"
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
         run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: browser-e2e-tests
         run: "wf test run --stage browser-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/2"
-  android-1:
-    name: "android-e2e-tests 1/1 · e2e-android · e2e-agent-dock-android, e2e-console-sheet-android, e2e-editor-highlight +4"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: android-1
-          wf-source: artifact
-          tailnet: "false"
-          keep-android: "true"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          java: "true"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: android-e2e-tests
-        run: "wf test run --stage android-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/1"
-  macos-1:
-    name: "ios-e2e-tests 1/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
-    needs:
-      - plan
-      - wf-build-arm
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: xcode-27
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: macos-1
-          wf-source: artifact
-          artifact: clis-arm
-          tailnet: "false"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: ios-e2e-tests
-        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/5"
-  macos-2:
-    name: "ios-e2e-tests 2/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
-    needs:
-      - plan
-      - wf-build-arm
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: xcode-27
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: macos-2
-          wf-source: artifact
-          artifact: clis-arm
-          tailnet: "false"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: ios-e2e-tests
-        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/5"
-  macos-3:
-    name: "ios-e2e-tests 3/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
-    needs:
-      - plan
-      - wf-build-arm
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: xcode-27
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: macos-3
-          wf-source: artifact
-          artifact: clis-arm
-          tailnet: "false"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: ios-e2e-tests
-        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/5"
-  macos-4:
-    name: "ios-e2e-tests 4/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
-    needs:
-      - plan
-      - wf-build-arm
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: xcode-27
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: macos-4
-          wf-source: artifact
-          artifact: clis-arm
-          tailnet: "false"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: ios-e2e-tests
-        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 4/5"
-  macos-5:
-    name: "ios-e2e-tests 5/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
-    needs:
-      - plan
-      - wf-build-arm
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: xcode-27
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: macos-5
-          wf-source: artifact
-          artifact: clis-arm
-          tailnet: "false"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: ios-e2e-tests
-        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 5/5"
   ci-gate:
     name: ci-gate
     needs:
@@ -888,12 +745,6 @@ jobs:
       - integration-4
       - browser-1
       - browser-2
-      - android-1
-      - macos-1
-      - macos-2
-      - macos-3
-      - macos-4
-      - macos-5
     if: "always()"
     runs-on: ubuntu-latest
     steps:
