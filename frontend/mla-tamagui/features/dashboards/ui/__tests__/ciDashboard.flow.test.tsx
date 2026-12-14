@@ -211,6 +211,7 @@ describe('CI home (fixture gateway, no network)', () => {
     expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(destination.fingerprint);
     await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
     await userEvent.click(screen.getByTestId('Flows-Before'));
+    expect(screen.getByTestId('Flows-CaptureSide').textContent).toBe('Before · Dashboards');
     await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
     expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(source.fingerprint);
     await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
@@ -222,6 +223,7 @@ describe('CI home (fixture gateway, no network)', () => {
     await userEvent.click(screen.getByTestId('Flows-Frame-2'));
     expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Inspect chart total');
     expect(screen.getByTestId('Flows-StepCounter').textContent).toContain('02 / 02');
+    expect(screen.getByTestId('Flows-CaptureSide').textContent).toBe('After · Agents overview');
     await userEvent.click(screen.getByTestId('Flows-PreviousStep'));
     expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Open Agents');
     await userEvent.click(screen.getByTestId('Flows-Frame-0'));

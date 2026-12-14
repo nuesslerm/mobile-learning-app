@@ -192,7 +192,7 @@ function PathBrowser({ fixture, fixtureId, layout }: {
   );
 }
 
-const REPLAY_THUMB_WIDTH = 66;
+const REPLAY_THUMB_WIDTH = 56;
 
 function ReplayViewer({ fixture, fixtureId, path, onClose }: {
   fixture: FlowFixture; fixtureId: number; path: RecordedFlow; onClose: () => void;
@@ -211,6 +211,7 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
   const frame = frames[index]!;
   const screen = before && transition ? fixture.screens[transition[0]]! : frame;
   const action = transition ? describeFlowAction(transition[1]) : 'Starting screen';
+  const phase = transition ? before ? 'Before' : 'After' : 'Start';
   const keepFrameInView = (position: number) => strip.current?.scrollToIndex({ index: position, viewPosition: 0.5, animated: false });
   const select = (position: number) => {
     if (position === index) return;
@@ -260,7 +261,9 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
             <Stack paddingX="md" paddingY="sm" gap="xs" surface="group">
               <Row align="center" distribute="between" gap="sm">
                 <Text variant="small" testID="Flows-StepCounter">{String(index).padStart(2, '0')} / {String(path.steps.length).padStart(2, '0')}</Text>
-                <Text variant="muted" numberOfLines={1}>{before ? 'Before' : screen.name}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Stack align="end"><Text variant="muted" numberOfLines={1} testID="Flows-CaptureSide">{phase} · {screen.name}</Text></Stack>
+                </View>
               </Row>
               <FlatList ref={strip} data={frames} horizontal showsHorizontalScrollIndicator={false} style={{ height: 66, flexGrow: 0 }}
                 testID="Flows-Filmstrip" keyExtractor={(_, position) => String(position)}
@@ -271,10 +274,15 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
                     accessibilityLabel={position ? `Step ${position}: ${path.actions[position - 1]}` : 'Starting screen'}
                     onPress={() => select(position)} testID={`Flows-Frame-${position}`}>
                     <Stack surface={position === index ? 'accent' : 'raised'} radius="sm" padding={2} gap="none">
-                      {item.preview ? <Image source={{ uri: `${FLOW_REPORT_URL}previews/${item.preview}.webp` }}
-                        style={{ width: '100%', height: 44 }} resizeMode="cover" accessible={false} />
-                        : <View style={{ height: 44 }} />}
-                      <Text variant="small" tone={position === index ? 'onAccent' : 'default'}>{String(position).padStart(2, '0')}</Text>
+                      <View style={{ height: 60, borderRadius: 4, overflow: 'hidden' }}>
+                        {item.preview ? <Image source={{ uri: `${FLOW_REPORT_URL}previews/${item.preview}.webp` }}
+                          style={{ width: '100%', height: '100%' }} resizeMode="cover" accessible={false} /> : null}
+                        <View style={{ position: 'absolute', left: 3, bottom: 3 }} pointerEvents="none">
+                          <Stack surface="base" radius="sm" paddingX={4}>
+                            <Text variant="small">{String(position).padStart(2, '0')}</Text>
+                          </Stack>
+                        </View>
+                      </View>
                     </Stack>
                   </Pressable>
                 )} />

@@ -5716,3 +5716,7 @@ The dark Symbol Bar fixture moved group three to the first slot in both clean Ch
 ## 2026-12-13 · Resolve generated browser IDs at replay time
 
 The dark Library proof selected each of two identically named saved rows by its live ID. Only the selected row showed the problem as already added. Discovery offered zero actions for the pair before the change. The focused regression with fresh timestamps exposes both actions with an explicit browser-ID pattern, replays both against their current raw IDs, and refuses a target when two live IDs normalize to the same value.
+
+## 2026-12-14 · Keep Impeccable on demand
+
+One local engine probe returned 0.1.42 in 38 ms. The skill description is 591 bytes. Keep the locked skill in the repository with manual invocation for UI review.
