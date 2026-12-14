@@ -2,6 +2,7 @@
 platform: browser
 against: export
 timeout: 90
+focus: true
 features: shell, dashboards
 ---]]
 local base = env.base or "http://127.0.0.1:8800/mla-tamagui"
