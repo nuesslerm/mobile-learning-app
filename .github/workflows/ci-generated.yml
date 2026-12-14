@@ -89,6 +89,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-schedules,crate-exec-git,crate-exec-proto,crate-harness-android,crate-mimic-plan-core,crate-orca-core,crate-orca-crypto,crate-pipeline-reporting,crate-rca-core,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-wf"
@@ -116,6 +118,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-client,crate-agent-api-proto,crate-agent-api-service,crate-blob-cache,crate-exec-proc,crate-harness-flow,crate-mimic-script-orca,crate-pipeline-architecture,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bench,crate-wf-kit,crate-wf-mimic"
@@ -143,6 +147,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-browser,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-mimic-script-core,crate-orca-map-schedules,crate-orca-map-workspace,crate-rca-exec,crate-waits,crate-wf-bucket"
@@ -170,6 +176,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-runs,crate-agent-api-workspace,crate-agent-config-sync,crate-exec-fs,crate-exec-testkit,crate-harness-browser,crate-mimic-proxy-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-secrets,crate-t3-http,crate-telemetry"
@@ -197,6 +205,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-accounts,crate-agent-api-catalog,crate-agent-api-hosted,crate-cdp,crate-knowledge,crate-mimic-coverage-core,crate-mimic-script-net,crate-model-call,crate-rca,crate-rca-agent-core,crate-rca-code,crate-remote-chat-agent-render,crate-serve-lifecycle,crate-t3-contracts"
@@ -226,6 +236,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-ci-store,crate-exec-hosted,crate-exec-pty,crate-mimic-script-host,crate-orca-map-agent,crate-orca-map-mobile,crate-orca-map-settings,crate-orca-map-state,crate-orca-map-terminal,crate-pipeline,crate-remote-chat-agent-speech,crate-wf-login,crate-wf-tailnet"
@@ -253,6 +265,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-preview,crate-cli-http,crate-device-api,crate-electron-run,crate-exec-preview,crate-fuzzer-store,crate-harness-core,crate-orca-map-git,crate-orca-map-hosted,crate-orca-serve,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-t3-core,crate-t3-serve,crate-wf-harness,crate-wf-testkit"
@@ -282,6 +296,8 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
+          playwright: "true"
+          opencode: "true"
           bun: "true"
       - name: cargo-clippy
         run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-agent,crate-agent-api-attachments,crate-mimic-core,crate-orca-map-accounts,crate-orca-map-browser,crate-perf-store,crate-t3-store,crate-wf-lazy,crate-wf-lib"

@@ -7,6 +7,8 @@
     },
     "tools": {
       "rust": "true",
+      "playwright": "true",
+      "opencode": "true",
       "bun": "true"
     }
   },
