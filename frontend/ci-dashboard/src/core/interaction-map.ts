@@ -30,11 +30,21 @@ export type RenderBranch = Scope & {
   conditions: Condition[];
   selector?: Interaction['selector'];
 };
+export type ActionPriority = {
+  candidate: string;
+  score: number;
+  weights: Record<string, number>;
+  estimatedMs: number;
+  observedTransitions: number;
+};
+export type RankingEvidence = { label: string; sourceRun: string };
 export type InteractionMap = {
   sourceRevision?: string;
   routes: { route: string; source: string; dynamic: boolean }[];
   interactions: Interaction[];
   renderBranches?: RenderBranch[];
+  priorities?: ActionPriority[];
+  rankingEvidence?: RankingEvidence;
   graph: {
     nodes: GraphNode[];
     edges: ActionEdge[];
@@ -57,6 +67,8 @@ export type MapIndex = {
   byRoute: Map<string, RouteGroup>;
   byAction: Map<string, Action>;
   byBranch: Map<string, RenderBranch>;
+  byPriority: Map<string, ActionPriority>;
+  rankingEvidence?: RankingEvidence;
   branchTriggers: Map<string, string[]>;
   nodeCount: number;
   revision: string;
@@ -108,6 +120,7 @@ export function readMap(value: unknown): MapIndex {
   const byRoute = new Map<string, RouteGroup>();
   const byAction = new Map<string, Action>();
   const byBranch = new Map<string, RenderBranch>();
+  const byPriority = new Map<string, ActionPriority>();
   const nodes = new Map(map.graph.nodes.map(node => [node.id, node]));
   const edges = new Map(map.graph.edges.map(edge => [edge.action, edge]));
   function group(scope: Scope, source?: string): RouteGroup {
@@ -134,6 +147,9 @@ export function readMap(value: unknown): MapIndex {
     group(branch, branch.layout).branches.push(branch);
     byBranch.set(branch.id, branch);
   }
+  for (const priority of map.priorities ?? []) {
+    if (byAction.has(priority.candidate)) byPriority.set(priority.candidate, priority);
+  }
   const branches = new Map<string, Set<string>>();
   for (const edge of map.graph.renderEdges ?? []) {
     const ids = branches.get(edge.branch) ?? new Set<string>();
@@ -145,7 +161,7 @@ export function readMap(value: unknown): MapIndex {
   const routes = [...byRoute.values()].sort((first, second) =>
     order.indexOf(first.family) - order.indexOf(second.family) || first.path.localeCompare(second.path));
   return {
-    routes, byRoute, byAction, byBranch, nodeCount: nodes.size,
+    routes, byRoute, byAction, byBranch, byPriority, rankingEvidence: map.rankingEvidence, nodeCount: nodes.size,
     branchTriggers: new Map([...branches].map(([id, triggers]) => [id, [...triggers]])),
     revision: revision && /^[\da-f]{40}$/i.test(revision) ? revision : 'dev',
   };

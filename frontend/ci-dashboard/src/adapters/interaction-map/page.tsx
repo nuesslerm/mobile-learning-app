@@ -2,7 +2,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, ExternalLink, GitBran
 import { tracedFetch } from '@lib/tracing';
 import { Suspense, use, useState, useSyncExternalStore } from 'react';
 import { actionName, groupKey, outcome, readMap, sourceUrl, words } from '../../core/interaction-map';
-import type { Action, Condition, Location, MapIndex, Resolution, RouteGroup } from '../../core/interaction-map';
+import type { Action, ActionPriority, Condition, Location, MapIndex, RankingEvidence, Resolution, RouteGroup } from '../../core/interaction-map';
 import { InteractionCanvas } from './canvas';
 
 type Selection = { route?: string; action?: string; branch?: string };
@@ -56,6 +56,20 @@ function Conditions({ conditions }: { conditions: Condition[] }) {
   </section>;
 }
 
+function Ranking({ priority, evidence }: { priority: ActionPriority; evidence?: RankingEvidence }) {
+  return <section className="map-detail-section"><h3>Fuzzer priority</h3>
+    <dl className="map-fields">
+      <div><dt>Score</dt><dd>{priority.score.toFixed(2)}</dd></div>
+      <div><dt>Estimated cost</dt><dd>{(priority.estimatedMs / 1000).toFixed(2)} s</dd></div>
+      <div><dt>Observed transitions</dt><dd>{priority.observedTransitions}</dd></div>
+      {Object.entries(priority.weights).map(([reason, weight]) =>
+        <div key={reason}><dt>{words(reason)}</dt><dd>+{weight}</dd></div>)}
+    </dl>
+    {evidence && /^\d+$/.test(evidence.sourceRun) &&
+      <a className="map-source" href={`https://github.com/nuesslerm/mobile-learning-app/actions/runs/${evidence.sourceRun}`}>{evidence.label}<ExternalLink size={14} aria-hidden="true" /></a>}
+  </section>;
+}
+
 function Effects({ actions, choose }: { actions: Action[]; choose: (action: Action) => void }) {
   if (!actions.length) return <p className="map-muted">No actions match the current filters.</p>;
   return <ul className="map-effects">{actions.map(action => <li key={action.id}>
@@ -72,6 +86,7 @@ function Inspector({ map, current, action, branchId, actions, choose }: {
   actions: Action[]; choose: (value: Selection) => void;
 }) {
   const branch = branchId ? map.byBranch.get(branchId) : undefined;
+  const priority = action && map.byPriority.get(action.id);
   const chooseAction = (value: Action) => choose({ route: current?.id ?? groupKey(value.from), action: value.id });
   if (branch) {
     const triggers = (map.branchTriggers.get(branch.id) ?? []).flatMap(id => {
@@ -105,6 +120,7 @@ function Inspector({ map, current, action, branchId, actions, choose }: {
         {action.stateEffect.value.kind === 'literal' && <div><dt>Value</dt><dd><code>{JSON.stringify(action.stateEffect.value.value)}</code></dd></div>}
       </>}
     </dl>
+    {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     <Conditions conditions={action.conditions} />
     {(action.handlerExpression || action.targetExpression || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
