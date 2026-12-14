@@ -76,9 +76,9 @@ function FlowSheet({ open, title, onClose, children, testID }: {
     <PageSheet testID={testID} contentStyle={{ paddingHorizontal: 0 }}
       open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <Stack paddingX="lg" paddingY="sm">
-        <Row align="center" distribute="between" gap="sm" wrap>
-          <Text variant="large">{title}</Text>
+        <Row align="center" gap="md" wrap>
           <Button label="Close" emphasis="outline" size="regular" onPress={onClose} testID={`${testID}-Close`} />
+          <Text variant="large">{title}</Text>
         </Row>
       </Stack>
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
@@ -112,11 +112,9 @@ function FixtureView({ fixture }: { fixture: FlowFixture }) {
     steps.length >= 2 && source !== destination));
   const path = paths[Math.max(0, picked)];
   const matchingPaths = useMemo(() => {
-    const terms = search.trim().toLowerCase().split(/\s+/);
-    return paths.map((choice, index) => ({ choice, index })).filter(({ choice }) => {
-      const text = [choice.source, choice.destination, ...choice.actions].join(' ').toLowerCase();
-      return terms.every((term) => text.includes(term));
-    });
+    const phrase = search.trim().toLowerCase().replace(/\s+/g, ' ');
+    return paths.map((choice, index) => ({ choice, index })).filter(({ choice }) =>
+      [choice.source, choice.destination, ...choice.actions].some((text) => text.toLowerCase().includes(phrase)));
   }, [paths, search]);
 
   return (

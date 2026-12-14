@@ -185,7 +185,8 @@ describe('CI home (fixture gateway, no network)', () => {
           { id: 1, name: 'test-fixture', area: 'Dashboards', theme: 'dark' },
           { id: 2, name: 'ci-steps-in-preview', area: 'Dashboards', theme: 'light' },
         ] } }),
-        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1], [0, 'Open token chart', 1]], paths: [[false, 1, [0]], [false, 1, [1]]] } }),
+        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1], [0, 'Open token chart bar 0 segment 1', 1], [0, 'Open token chart bar 1 segment 0', 1]],
+          paths: [[false, 1, [0]], [false, 1, [1]], [false, 1, [2]]] } }),
       },
     } } });
     await userEvent.click(await screen.findByTestId('DashboardsTabs-flows'));
@@ -197,10 +198,11 @@ describe('CI home (fixture gateway, no network)', () => {
 
     await userEvent.click(await screen.findByTestId('Flows-ChoosePath'));
     const search = await screen.findByTestId('Flows-PathSearch');
-    await userEvent.type(search, 'token chart');
+    await userEvent.type(search, 'segment 1');
     expect(screen.queryByTestId('Flows-Path-0')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /to agents overview.*open token chart/i }));
-    expect((await screen.findByTestId('Flows-CurrentAction')).textContent).toBe('Open token chart');
+    expect(screen.queryByTestId('Flows-Path-2')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /to agents overview.*open token chart.*segment 1/i }));
+    expect((await screen.findByTestId('Flows-CurrentAction')).textContent).toBe('Open token chart bar 0 segment 1');
 
     await userEvent.click(screen.getByTestId('Flows-EnlargeScreenshot'));
     expect(await screen.findByTestId('Flows-LargeScreenshot')).toBeTruthy();
