@@ -1,0 +1,6 @@
+{
+  "platform": "browser",
+  "fixture": "editor-symbols-from-library-light",
+  "build": "2a492ecd4088979e0be599f34027245bd154a6d3-sidebar-fixtures",
+  "fingerprint": "edfd69be4bb69843d32fc2b7d96c53feb253a73cea18a786932b19676287af25"
+}
