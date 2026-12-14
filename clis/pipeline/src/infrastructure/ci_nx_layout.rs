@@ -5,7 +5,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const SPEC: Spec = Spec { values: &["cap", "setup", "days"], flags: &["cold"], positional: Positional::None, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["cap", "setup", "days", "spec-out"], flags: &["cold"], positional: Positional::None, ..Spec::NONE };
+const TEMPLATES: &str = include_str!("../../data/ci-step-templates.json");
 const DEFAULT_CAP: usize = 20;
 const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
@@ -254,6 +255,8 @@ fn layout(rest: &[String]) -> Option<i32> {
             caps.insert(c, k);
         }
     }
+    let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);
+    let mut specs: Vec<Value> = Vec::new();
     let lanes: Vec<Value> = parts
         .iter()
         .map(|(class_name, part)| {
@@ -262,20 +265,56 @@ fn layout(rest: &[String]) -> Option<i32> {
             let jobs: Vec<Value> = plan
                 .bins
                 .iter()
-                .map(|b| {
+                .enumerate()
+                .map(|(n, b)| {
                     let members: Vec<usize> = b.units.iter().flat_map(|u| plan.units[*u].tasks.clone()).collect();
-                    json!({ "name": name(part, &members), "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
+                    let job_name = name(part, &members);
+                    specs.push(job_spec(class_name, n, &job_name, part, &members, &templates));
+                    json!({ "name": job_name, "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
                 })
                 .collect();
             let largest = plan.units.iter().max_by(|a, b| a.cost_s.total_cmp(&b.cost_s)).map(|u| u.tasks.iter().map(|t| part[*t].id.clone()).collect::<Vec<_>>());
             json!({ "class": class_name, "runner": runner(class_name), "cap": lane_cap, "tasks": part.len(), "total_work_s": plan.total_s.round(), "jobs": jobs.len(), "finish_s": plan.finish_s.round(), "floor_s": plan.floor_s.round(), "largest_unit": largest, "layout": jobs })
         })
         .collect();
+    if let Some(out) = parsed.val("spec-out") {
+        let plan_job = json!({"id": "plan", "runs_on": "ubuntu-24.04", "steps": [{"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}}, {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "none", "tailnet": "false"}}]});
+        let all: Vec<Value> = std::iter::once(plan_job).chain(specs).collect();
+        if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&all).unwrap_or_default()) {
+            return fail(format!("could not write {out}: {e}"));
+        }
+    }
     println!(
         "{}",
         json!({ "ok": true, "tasks": tasks.len(), "known_costs": tasks.iter().filter(|t| table.contains_key(&t.id)).count(), "cost_model": if parsed.flag("cold") { "cold" } else { "expected" }, "setup_s": setup_s, "lanes": lanes })
     );
     Some(0)
+}
+
+/// One job spec of `wf ci generate` per layout job: the class's template (runner, setup, tools) around one `nx run-many` per target, each over exactly the projects of that target in the job.
+pub fn job_spec(class_name: &str, index: usize, name: &str, tasks: &[Task], members: &[usize], templates: &Value) -> Value {
+    let template = &templates[class_name];
+    let id = format!("{class_name}-{}", index + 1);
+    let mut by_target: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for m in members {
+        let (project, target) = split(&tasks[*m].id);
+        by_target.entry(target).or_default().push(project);
+    }
+    let mut setup = serde_json::Map::new();
+    setup.insert("job".into(), json!(id));
+    for (k, v) in template["setup"].as_object().into_iter().flatten() {
+        setup.insert(k.clone(), v.clone());
+    }
+    let mut steps = vec![json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}), json!({"uses": "./.github/actions/setup-job", "with": setup})];
+    if template["tools"].as_object().is_some_and(|t| !t.is_empty()) {
+        steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": template["tools"]}));
+    }
+    for (target, projects) in by_target {
+        let mut projects = projects;
+        projects.sort_unstable();
+        steps.push(json!({"name": target, "run": format!("pnpm exec nx run-many -t {target} -p {}", projects.join(","))}));
+    }
+    json!({"id": id, "name": name, "runs_on": template["runs_on"], "steps": steps})
 }
 
 /// `wf ci layout`.
@@ -350,5 +389,17 @@ mod tests {
         assert_eq!(k.iter().sum::<usize>(), 10);
         assert!(k.iter().all(|n| *n >= 1));
         assert!(k[0] > k[1] && k[1] >= k[2]);
+    }
+
+    #[test]
+    fn given_a_jobs_tasks_when_a_spec_is_made_then_each_target_runs_once_over_exactly_its_projects_on_the_class_runner() {
+        let tasks = vec![task("b:lint", 1.0, &[]), task("a:lint", 1.0, &[]), task("a:test:unit", 1.0, &[])];
+        let templates: Value = serde_json::from_str(TEMPLATES).unwrap();
+        let spec = job_spec("node", 0, "lint, test:unit · a, b", &tasks, &[0, 1, 2], &templates);
+        assert_eq!(spec["id"], json!("node-1"));
+        assert_eq!(spec["name"], json!("lint, test:unit · a, b"));
+        assert_eq!(spec["runs_on"], json!("ubuntu-24.04"));
+        let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
+        assert_eq!(runs, vec!["pnpm exec nx run-many -t lint -p a,b", "pnpm exec nx run-many -t test:unit -p a"]);
     }
 }
