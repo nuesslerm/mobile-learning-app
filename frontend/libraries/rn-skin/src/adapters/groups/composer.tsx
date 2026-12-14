@@ -1,4 +1,7 @@
 import type { Skin } from '@lib/skin';
 
-// Entries: Composer, ComposerSendButton, ComposerAddButton, ComposerSuggestionList, ComposerOptions. Each one written here replaces Orca's in the `rn` skin.
-export const composerEntries: Partial<Skin> = {};
+import { Composer, ComposerSendButton } from '../screens/Composer';
+import { ComposerAddButton, ComposerSuggestionList } from '../screens/ComposerSuggestions';
+import { ComposerOptions } from '../screens/ComposerOptions';
+
+export const composerEntries: Partial<Skin> = { Composer, ComposerSendButton, ComposerAddButton, ComposerSuggestionList, ComposerOptions };

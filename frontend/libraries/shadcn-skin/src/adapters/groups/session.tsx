@@ -1,4 +1,9 @@
 import type { Skin } from '@lib/skin';
 
-// Entries: SessionHeader, NewTabSheet, SessionTabsSheet, WorkspaceTabControl, WorkspaceTabText, WorkspaceTabInput, WorkspaceTabIcon. Each one written here replaces Orca's in the `shadcn` skin.
-export const sessionEntries: Partial<Skin> = {};
+import { SessionHeader } from '../screens/SessionHeader';
+import { NewTabSheet } from '../screens/NewTabSheet';
+import { SessionTabsSheet } from '../screens/SessionTabsSheet';
+import { WorkspaceTabControl } from '../screens/WorkspaceTabControl';
+import { WorkspaceTabText, WorkspaceTabInput, WorkspaceTabIcon } from '../screens/WorkspaceTabParts';
+
+export const sessionEntries: Partial<Skin> = { SessionHeader, NewTabSheet, SessionTabsSheet, WorkspaceTabControl, WorkspaceTabText, WorkspaceTabInput, WorkspaceTabIcon };
