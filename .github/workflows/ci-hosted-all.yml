@@ -210,6 +210,19 @@ jobs:
           install: "false"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - name: "Check repository language policy"
+        if: "${{ ('core' == 'core' || 'core' == 'all') && ('backend' == 'cli' || 'backend' == 'all') }}"
+        env:
+          BEFORE: "${{ github.event.before }}"
+        run: |
+          wf check --arch
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- ':(glob)**/*.py' clis/fuzzer/analysis \
+            clis/fuzzer/python-known.json .github/workflows/pipeline.yml; then exit 0; fi
+          pnpm --filter . install --frozen-lockfile
+          pipx install uv==0.8.3
+          wf fuzzer check-code
       - name: "Check native T3 recording inputs"
         id: native_t3
         if: "${{ 'core' == 'deploy' && github.event_name == 'push' }}"
@@ -482,12 +495,6 @@ jobs:
       - name: "Check package lint and cache configuration"
         if: "${{ ('backend' == 'mobile' || 'backend' == 'all') && matrix.shard == fromJSON(needs.backend_core-plan.outputs.core_run_shards)[0] }}"
         run: "wf check --task-config"
-      - name: "Check package languages and fuzzer architecture"
-        if: "${{ ('backend' == 'cli' || 'backend' == 'all') && matrix.shard == fromJSON(needs.backend_core-plan.outputs.core_run_shards)[0] }}"
-        run: |
-          pipx install uv==0.8.3
-          wf check --arch
-          wf fuzzer check-code
       - name: "The test plan"
         env:
           PLAN: "${{ needs.backend_core-plan.outputs.plan }}"
@@ -1163,6 +1170,19 @@ jobs:
           install: "false"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - name: "Check repository language policy"
+        if: "${{ ('core' == 'core' || 'core' == 'all') && ('cli' == 'cli' || 'cli' == 'all') }}"
+        env:
+          BEFORE: "${{ github.event.before }}"
+        run: |
+          wf check --arch
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- ':(glob)**/*.py' clis/fuzzer/analysis \
+            clis/fuzzer/python-known.json .github/workflows/pipeline.yml; then exit 0; fi
+          pnpm --filter . install --frozen-lockfile
+          pipx install uv==0.8.3
+          wf fuzzer check-code
       - name: "Check native T3 recording inputs"
         id: native_t3
         if: "${{ 'core' == 'deploy' && github.event_name == 'push' }}"
@@ -1435,12 +1455,6 @@ jobs:
       - name: "Check package lint and cache configuration"
         if: "${{ ('cli' == 'mobile' || 'cli' == 'all') && matrix.shard == fromJSON(needs.cli_core-plan.outputs.core_run_shards)[0] }}"
         run: "wf check --task-config"
-      - name: "Check package languages and fuzzer architecture"
-        if: "${{ ('cli' == 'cli' || 'cli' == 'all') && matrix.shard == fromJSON(needs.cli_core-plan.outputs.core_run_shards)[0] }}"
-        run: |
-          pipx install uv==0.8.3
-          wf check --arch
-          wf fuzzer check-code
       - name: "The test plan"
         env:
           PLAN: "${{ needs.cli_core-plan.outputs.plan }}"
@@ -2229,6 +2243,19 @@ jobs:
           install: "false"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - name: "Check repository language policy"
+        if: "${{ ('cli' == 'core' || 'cli' == 'all') && ('all' == 'cli' || 'all' == 'all') }}"
+        env:
+          BEFORE: "${{ github.event.before }}"
+        run: |
+          wf check --arch
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- ':(glob)**/*.py' clis/fuzzer/analysis \
+            clis/fuzzer/python-known.json .github/workflows/pipeline.yml; then exit 0; fi
+          pnpm --filter . install --frozen-lockfile
+          pipx install uv==0.8.3
+          wf fuzzer check-code
       - name: "Check native T3 recording inputs"
         id: native_t3
         if: "${{ 'cli' == 'deploy' && github.event_name == 'push' }}"
@@ -3111,6 +3138,19 @@ jobs:
           install: "false"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - name: "Check repository language policy"
+        if: "${{ ('deploy' == 'core' || 'deploy' == 'all') && ('all' == 'cli' || 'all' == 'all') }}"
+        env:
+          BEFORE: "${{ github.event.before }}"
+        run: |
+          wf check --arch
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- ':(glob)**/*.py' clis/fuzzer/analysis \
+            clis/fuzzer/python-known.json .github/workflows/pipeline.yml; then exit 0; fi
+          pnpm --filter . install --frozen-lockfile
+          pipx install uv==0.8.3
+          wf fuzzer check-code
       - name: "Check native T3 recording inputs"
         id: native_t3
         if: "${{ 'deploy' == 'deploy' && github.event_name == 'push' }}"
@@ -4186,6 +4226,19 @@ jobs:
           install: "false"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - name: "Check repository language policy"
+        if: "${{ ('core' == 'core' || 'core' == 'all') && ('mobile' == 'cli' || 'mobile' == 'all') }}"
+        env:
+          BEFORE: "${{ github.event.before }}"
+        run: |
+          wf check --arch
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- ':(glob)**/*.py' clis/fuzzer/analysis \
+            clis/fuzzer/python-known.json .github/workflows/pipeline.yml; then exit 0; fi
+          pnpm --filter . install --frozen-lockfile
+          pipx install uv==0.8.3
+          wf fuzzer check-code
       - name: "Check native T3 recording inputs"
         id: native_t3
         if: "${{ 'core' == 'deploy' && github.event_name == 'push' }}"
@@ -4458,12 +4511,6 @@ jobs:
       - name: "Check package lint and cache configuration"
         if: "${{ ('mobile' == 'mobile' || 'mobile' == 'all') && matrix.shard == fromJSON(needs.mobile_core-plan.outputs.core_run_shards)[0] }}"
         run: "wf check --task-config"
-      - name: "Check package languages and fuzzer architecture"
-        if: "${{ ('mobile' == 'cli' || 'mobile' == 'all') && matrix.shard == fromJSON(needs.mobile_core-plan.outputs.core_run_shards)[0] }}"
-        run: |
-          pipx install uv==0.8.3
-          wf check --arch
-          wf fuzzer check-code
       - name: "The test plan"
         env:
           PLAN: "${{ needs.mobile_core-plan.outputs.plan }}"
@@ -5196,6 +5243,19 @@ jobs:
           install: "false"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - name: "Check repository language policy"
+        if: "${{ ('e2e' == 'core' || 'e2e' == 'all') && ('all' == 'cli' || 'all' == 'all') }}"
+        env:
+          BEFORE: "${{ github.event.before }}"
+        run: |
+          wf check --arch
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- ':(glob)**/*.py' clis/fuzzer/analysis \
+            clis/fuzzer/python-known.json .github/workflows/pipeline.yml; then exit 0; fi
+          pnpm --filter . install --frozen-lockfile
+          pipx install uv==0.8.3
+          wf fuzzer check-code
       - name: "Check native T3 recording inputs"
         id: native_t3
         if: "${{ 'e2e' == 'deploy' && github.event_name == 'push' }}"

@@ -45,7 +45,7 @@ pre-commit:
           run: NODE_OPTIONS=--max-old-space-size=8192 ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --staged
 
         - name: fuzzer-code
-          glob: '{**/*.py,clis/fuzzer/analysis/**,clis/fuzzer/python-known.json}'
+          glob: '{*.py,**/*.py,clis/fuzzer/analysis/**,clis/fuzzer/python-known.json}'
           run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy fuzzer check-code
 
         - name: screen-budgets

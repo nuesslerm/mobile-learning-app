@@ -61,7 +61,7 @@ fn entries(rel: &str, text: &str) -> Vec<String> {
 fn repository_javascript(root: &Path, out: &mut Vec<Finding>) {
     let registry = "clis/pipeline/data/package-javascript-known.json";
     let paths = |body: &str| serde_json::from_str::<BTreeMap<String, String>>(body).unwrap_or_default();
-    let known = paths(&read(root, registry));
+    let known = paths(&git(root, &["show", &format!(":{registry}")]).unwrap_or_default());
     if let Some(base) = git(root, &["merge-base", "HEAD", "origin/dev"]) {
         if let Some(previous) = git(root, &["show", &format!("{}:{registry}", base.trim())]) {
             let previous = paths(&previous);
@@ -190,6 +190,7 @@ mod tests {
             root.join("clis/pipeline/data/package-javascript-known.json"),
             json!({"legacy.cjs": hash.trim()}).to_string(),
         ).unwrap();
+        assert!(git(root, &["add", "clis/pipeline/data/package-javascript-known.json"]).is_some());
         assert!(scan(root).is_empty());
 
         // When the legacy file is edited and a new root JavaScript file is added.
