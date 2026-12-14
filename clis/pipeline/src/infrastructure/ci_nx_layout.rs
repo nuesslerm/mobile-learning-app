@@ -367,7 +367,7 @@ fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
     }
     json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}},
-        {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "none", "tailnet": "false"}},
+        {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "none", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
         {"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}"}, "run": script}
     ]})
 }

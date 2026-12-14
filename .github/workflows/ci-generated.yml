@@ -46,7 +46,8 @@ jobs:
         with:
           job: plan
           wf-source: none
-          tailnet: "false"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
       - id: affected
         name: "The affected projects"
         env:
