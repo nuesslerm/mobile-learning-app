@@ -1,23 +1,32 @@
 {
   "platform": "browser",
-  "step": 12,
-  "last_action": "open_link{link='http://127.0.0.1:60632/mla-tamagui/gallery?section=tab-controls&scheme=light'}",
+  "step": 10,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=tab-controls&scheme=light&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:60632/mla-tamagui/gallery?section=tab-controls&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=tab-controls&scheme=light&skin=orca",
     "title": "",
     "testids": [
-      "SkinGallery-tab-controls"
+      "SkinGallery-tab-controls",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Terminal keys\nEsc\nCtrl\nTab\nBrowser tools and keys\n‹\n›\nEnter\nPlain\nCopy\nCopy path\nA tab's own text, field and icons\nlocalhost:3000"
+    "text": "Terminal keys\nEsc\nCtrl\nTab\nBrowser tools and keys\n‹\n›\nEnter\nPlain\nCopy\nCopy path\nA tab's own text, field and icons\nlocalhost:3000\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 27143,
-    "capture_ms": 95
+    "since_start_ms": 116295,
+    "capture_ms": 415
   },
   "tolerance": {
     "threshold": 0.1,

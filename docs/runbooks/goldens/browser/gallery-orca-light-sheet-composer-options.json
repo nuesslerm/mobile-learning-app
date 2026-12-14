@@ -1,27 +1,36 @@
 {
   "platform": "browser",
-  "step": 54,
-  "last_action": "open_link{link='http://127.0.0.1:65442/mla-tamagui/gallery?section=sheet-composer-options&scheme=light'}",
+  "step": 17,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=sheet-composer-options&scheme=light&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:65442/mla-tamagui/gallery?section=sheet-composer-options&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=sheet-composer-options&scheme=light&skin=orca",
     "title": "",
     "testids": [
-      "SkinGallery-sheet-composer-options"
+      "SkinGallery-sheet-composer-options",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "sonnet\nEffort\nDone\nLow\nHigh"
+    "text": "sonnet\nApp\nOrca\nReact Native\nshadcn\nEffort\nDone\nLow\nHigh"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 139636,
-    "capture_ms": 114
+    "since_start_ms": 210002,
+    "capture_ms": 378
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.050000000000000044,
+    "max_ratio": 0.07999999999999996,
     "ignore": []
   },
   "name": "gallery-orca-light-sheet-composer-options",

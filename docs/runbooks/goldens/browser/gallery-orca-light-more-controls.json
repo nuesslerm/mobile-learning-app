@@ -1,23 +1,32 @@
 {
   "platform": "browser",
-  "step": 82,
-  "last_action": "open_link{link='http://127.0.0.1:58217/mla-tamagui/gallery?section=more-controls&scheme=light'}",
+  "step": 24,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=more-controls&scheme=light&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:58217/mla-tamagui/gallery?section=more-controls&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=more-controls&scheme=light&skin=orca",
     "title": "",
     "testids": [
-      "SkinGallery-more-controls"
+      "SkinGallery-more-controls",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Neutral\nAccent\nMuted\nOutline\nPassed\nSlow\nFailed\nArrays\nGraphs\nThinking\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly"
+    "text": "Neutral\nAccent\nMuted\nOutline\nPassed\nSlow\nFailed\nArrays\nGraphs\nThinking\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 204207,
-    "capture_ms": 118
+    "since_start_ms": 305589,
+    "capture_ms": 535
   },
   "tolerance": {
     "threshold": 0.1,

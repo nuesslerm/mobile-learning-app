@@ -1,27 +1,36 @@
 {
   "platform": "browser",
-  "step": 40,
-  "last_action": "open_link{link='http://127.0.0.1:56203/mla-tamagui/gallery?section=sheet-session-tabs&scheme=dark'}",
+  "step": 49,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-session-tabs&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:56203/mla-tamagui/gallery?section=sheet-session-tabs&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-session-tabs&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-sheet-session-tabs",
       "skin-session-tabs",
       "skin-session-tabs-list",
       "skin-session-tab",
-      "skin-session-tabsHandle"
+      "skin-session-tabsHandle",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "2 tabs\nmobile-app\nFix the flaky resume test\nTerminal"
+    "text": "2 tabs\nmobile-app\nFix the flaky resume test\nTerminal\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 102095,
-    "capture_ms": 90
+    "since_start_ms": 546950,
+    "capture_ms": 339
   },
   "tolerance": {
     "threshold": 0.1,

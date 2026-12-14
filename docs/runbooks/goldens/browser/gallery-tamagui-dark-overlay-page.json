@@ -1,24 +1,33 @@
 {
   "platform": "browser",
-  "step": 61,
-  "last_action": "open_link{link='http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-page&scheme=dark'}",
+  "step": 62,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=overlay-page&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-page&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=overlay-page&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-overlay-page",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "gallery-page-sheet"
     ],
-    "text": "A page sheet\nIt covers the page it opened from."
+    "text": "App\nOrca\nReact Native\nshadcn\nA page sheet\nIt covers the page it opened from."
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 157587,
-    "capture_ms": 93
+    "since_start_ms": 701937,
+    "capture_ms": 342
   },
   "tolerance": {
     "threshold": 0.1,

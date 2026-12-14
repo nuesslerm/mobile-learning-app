@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 46,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=controls&scheme=dark'}",
+  "step": 45,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=controls&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=controls&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=controls&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-controls",
@@ -14,17 +14,26 @@
       "skin-notice",
       "AdmonitionUi-Title",
       "AdmonitionUi-Body",
-      "AdmonitionUi-Action"
+      "AdmonitionUi-Action",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Retry\nDiscard\nDisabled\nWorktree unavailable\nThis worktree may have been deleted or moved on the desktop.\nView workspaces"
+    "text": "Retry\nDiscard\nDisabled\nWorktree unavailable\nThis worktree may have been deleted or moved on the desktop.\nView workspaces\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 114633,
-    "capture_ms": 115
+    "since_start_ms": 498264,
+    "capture_ms": 421
   },
   "tolerance": {
     "threshold": 0.1,

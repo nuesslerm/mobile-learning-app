@@ -4,7 +4,7 @@
   "last_action": "tap_on{id='ConsoleBarRun'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:8897/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcignYm9vbScpCg",
+    "url": "http://127.0.0.1:53804/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcignYm9vbScpCg",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
@@ -50,6 +50,10 @@
       "ConsoleFooterRun",
       "ConsoleFooterSubmit",
       "ConsoleSheetHandle",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "PyodideHostWebView"
     ],
     "text": "Unsaved\nPython3\nclass Solution:\n    def isValid(self, s: str) -> bool:\n        raise ValueError('boom')\n\nConsole\nSubmit\nTestcase\nRun Result\nRuntime Error\nValueError: boom\nLine 3 (Solution.py)\nLast Executed Input\nOpen Testcase\ns =\n\"()\"\nReset\nSubmit"
@@ -59,8 +63,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 28923,
-    "capture_ms": 318
+    "since_start_ms": 34981,
+    "capture_ms": 382
   },
   "tolerance": {
     "threshold": 0.1,

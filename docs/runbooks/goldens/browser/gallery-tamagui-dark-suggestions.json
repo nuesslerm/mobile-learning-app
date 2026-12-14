@@ -1,24 +1,33 @@
 {
   "platform": "browser",
-  "step": 31,
-  "last_action": "open_link{link='http://127.0.0.1:64595/mla-tamagui/gallery?section=suggestions&scheme=dark'}",
+  "step": 40,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=suggestions&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:64595/mla-tamagui/gallery?section=suggestions&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=suggestions&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-suggestions",
-      "skin-composer-suggestion"
+      "skin-composer-suggestion",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "COMMANDS\n/review\nReview the current diff\nSKILLS\n/simplify\nskill\nSimplify recent changes"
+    "text": "COMMANDS\n/review\nReview the current diff\nSKILLS\n/simplify\nskill\nSimplify recent changes\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 78882,
-    "capture_ms": 101
+    "since_start_ms": 445006,
+    "capture_ms": 388
   },
   "tolerance": {
     "threshold": 0.1,

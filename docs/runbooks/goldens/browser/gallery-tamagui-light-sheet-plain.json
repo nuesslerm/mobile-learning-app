@@ -1,26 +1,35 @@
 {
   "platform": "browser",
-  "step": 22,
-  "last_action": "open_link{link='http://127.0.0.1:62935/mla-tamagui/gallery?section=sheet-plain&scheme=light'}",
+  "step": 20,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-plain&scheme=light&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:62935/mla-tamagui/gallery?section=sheet-plain&scheme=light",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-plain&scheme=light&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-sheet-plain",
       "skin-bottom-sheet",
       "skin-onboarding-choice",
-      "skin-bottom-sheetHandle"
+      "skin-bottom-sheetHandle",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "A plain bottom sheet holds whatever a screen puts in it.\nDone"
+    "text": "A plain bottom sheet holds whatever a screen puts in it.\nDone\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 56472,
-    "capture_ms": 97
+    "since_start_ms": 227040,
+    "capture_ms": 347
   },
   "tolerance": {
     "threshold": 0.1,

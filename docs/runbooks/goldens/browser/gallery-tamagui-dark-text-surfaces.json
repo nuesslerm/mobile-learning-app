@@ -1,26 +1,35 @@
 {
   "platform": "browser",
-  "step": 56,
-  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=text-surfaces&scheme=dark'}",
+  "step": 60,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=text-surfaces&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=text-surfaces&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=text-surfaces&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-text-surfaces",
       "gallery-code",
       "gallery-diff",
-      "DiffFile-0-Toggle"
+      "DiffFile-0-Toggle",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "retry.ts\n· ts\nexport const attempts = 3;\nexport const delayMs = 250;\nWhat changed\nThe call is tried twice:\n•\nonce at once\n•\nonce after 250 ms\nsrc/retry.ts\n+2\n−1\n@@ -4,4 +4,5 @@\n4\n4\n \nexport async function retry(run) {\n5\n−\n  return run();\n5\n+\n  const first = await run();\n6\n+\n  return first ?? run();\n6\n7\n \n}"
+    "text": "retry.ts\n· ts\nexport const attempts = 3;\nexport const delayMs = 250;\nWhat changed\nThe call is tried twice:\n•\nonce at once\n•\nonce after 250 ms\nsrc/retry.ts\n+2\n−1\n@@ -4,4 +4,5 @@\n4\n4\n \nexport async function retry(run) {\n5\n−\n  return run();\n5\n+\n  const first = await run();\n6\n+\n  return first ?? run();\n6\n7\n \n}\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 144135,
-    "capture_ms": 116
+    "since_start_ms": 675101,
+    "capture_ms": 383
   },
   "tolerance": {
     "threshold": 0.1,

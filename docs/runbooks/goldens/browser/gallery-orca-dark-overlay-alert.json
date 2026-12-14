@@ -1,28 +1,37 @@
 {
   "platform": "browser",
-  "step": 130,
-  "last_action": "open_link{link='http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-alert&scheme=dark'}",
+  "step": 63,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=overlay-alert&scheme=dark&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-alert&scheme=dark",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=overlay-alert&scheme=dark&skin=orca",
     "title": "",
     "testids": [
       "SkinGallery-overlay-alert",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "gallery-alert",
       "gallery-alert-Title",
       "gallery-alert-Description",
       "gallery-alert-Cancel",
       "gallery-alert-Confirm"
     ],
-    "text": "Reset your code?\nThe editor goes back to the starter code. This cannot be undone.\nCancel\nReset"
+    "text": "App\nOrca\nReact Native\nshadcn\nReset your code?\nThe editor goes back to the starter code. This cannot be undone.\nCancel\nReset"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 327898,
-    "capture_ms": 91
+    "since_start_ms": 786235,
+    "capture_ms": 676
   },
   "tolerance": {
     "threshold": 0.1,

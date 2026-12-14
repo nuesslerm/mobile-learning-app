@@ -1,13 +1,22 @@
 {
   "platform": "browser",
-  "step": 66,
-  "last_action": "open_link{link='http://127.0.0.1:55476/mla-tamagui/gallery?section=overlay-content&scheme=dark'}",
+  "step": 64,
+  "last_action": "open_link{link='http://127.0.0.1:56120/mla-tamagui/ds-golden-tests?section=overlay-content&scheme=dark&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:55476/mla-tamagui/gallery?section=overlay-content&scheme=dark",
+    "url": "http://127.0.0.1:56120/mla-tamagui/ds-golden-tests?section=overlay-content&scheme=dark&skin=orca",
     "title": "",
     "testids": [
       "SkinGallery-overlay-content",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "gallery-content-Content",
       "gallery-content-Title",
       "gallery-content-Subtitle",
@@ -16,15 +25,15 @@
       "gallery-content-back",
       "gallery-content-Close"
     ],
-    "text": "Errors on 28 Nov\n3 of 3\nRequest timed out after 30 s.\nUpstream answered 502.\nToken expired.\nView raw JSON\nBack\nClose"
+    "text": "App\nOrca\nReact Native\nshadcn\nErrors on 28 Nov\n3 of 3\nRequest timed out after 30 s.\nUpstream answered 502.\nToken expired.\nView raw JSON\nBack\nClose"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 171145,
-    "capture_ms": 105
+    "since_start_ms": 815921,
+    "capture_ms": 414
   },
   "tolerance": {
     "threshold": 0.1,

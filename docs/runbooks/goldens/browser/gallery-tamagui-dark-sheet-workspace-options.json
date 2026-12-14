@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 43,
-  "last_action": "open_link{link='http://127.0.0.1:62910/mla-tamagui/gallery?section=sheet-workspace-options&scheme=dark'}",
+  "step": 52,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-workspace-options&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:62910/mla-tamagui/gallery?section=sheet-workspace-options&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-workspace-options&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-sheet-workspace-options",
@@ -15,17 +15,26 @@
       "skin-workspace-option-group",
       "skin-workspace-option-switch",
       "skin-workspace-option-page",
-      "skin-workspace-options-sheetHandle"
+      "skin-workspace-options-sheetHandle",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Reset\nWorkspace options\nSynced across your devices\nDone\nGROUP BY\nProject\nStatus\nShow archived\nSort\nRecent"
+    "text": "Reset\nWorkspace options\nSynced across your devices\nDone\nGROUP BY\nProject\nStatus\nShow archived\nSort\nRecent\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 111525,
-    "capture_ms": 111
+    "since_start_ms": 584132,
+    "capture_ms": 378
   },
   "tolerance": {
     "threshold": 0.1,

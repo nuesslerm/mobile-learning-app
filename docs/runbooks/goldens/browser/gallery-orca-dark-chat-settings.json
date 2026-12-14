@@ -1,27 +1,36 @@
 {
   "platform": "browser",
-  "step": 83,
-  "last_action": "open_link{link='http://127.0.0.1:56817/mla-tamagui/gallery?section=chat-settings&scheme=dark'}",
+  "step": 46,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=chat-settings&scheme=dark&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:56817/mla-tamagui/gallery?section=chat-settings&scheme=dark",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=chat-settings&scheme=dark&skin=orca",
     "title": "",
     "testids": [
-      "SkinGallery-chat-settings"
+      "SkinGallery-chat-settings",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Chat UI\nWhy is the resume test flaky?\nRead 3 files · Ran pnpm test\nThe test waits on setTimeout(0) while the stream is still flushing.\nTS\n1\n2\nawait vi.waitFor(() =>\n  expect(rows).toHaveLength(3))\nTEXT\nFont\nSystem\nPinch in a chat to change it; it saves here.\nReset text settings"
+    "text": "Chat UI\nWhy is the resume test flaky?\nRead 3 files · Ran pnpm test\nThe test waits on setTimeout(0) while the stream is still flushing.\nTS\n1\n2\nawait vi.waitFor(() =>\n  expect(rows).toHaveLength(3))\nTEXT\nFont\nSystem\nPinch in a chat to change it; it saves here.\nReset text settings\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 218634,
-    "capture_ms": 108
+    "since_start_ms": 553933,
+    "capture_ms": 415
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.050000000000000044,
+    "max_ratio": 0.07999999999999996,
     "ignore": []
   },
   "name": "gallery-orca-dark-chat-settings",

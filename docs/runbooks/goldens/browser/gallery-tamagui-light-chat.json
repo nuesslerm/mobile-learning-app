@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 8,
-  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=chat&scheme=light'}",
+  "step": 6,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=chat&scheme=light&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=chat&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=chat&scheme=light&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-chat",
@@ -13,17 +13,26 @@
       "skin-session-source-control",
       "skin-session-more",
       "skin-session-new-tab",
-      "skin-composer-add"
+      "skin-composer-add",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "mobile-app\nfix/resume-test\nFix the flaky resume test\nTerminal\nWhy is the resume test flaky?\n09:41\nRead 3 files · Ran pnpm test\nThe test waits on setTimeout(0) while the stream is still flushing.\nts\nawait vi.waitFor(() =>\n  expect(rows).toHaveLength(3))\n🖼 screenshot.png"
+    "text": "mobile-app\nfix/resume-test\nFix the flaky resume test\nTerminal\nWhy is the resume test flaky?\n09:41\nRead 3 files · Ran pnpm test\nThe test waits on setTimeout(0) while the stream is still flushing.\nts\nawait vi.waitFor(() =>\n  expect(rows).toHaveLength(3))\n🖼 screenshot.png\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 18606,
-    "capture_ms": 119
+    "since_start_ms": 104495,
+    "capture_ms": 518
   },
   "tolerance": {
     "threshold": 0.1,

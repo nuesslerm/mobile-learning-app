@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 19,
-  "last_action": "open_link{link='http://127.0.0.1:64083/mla-tamagui/gallery?section=sheet-composer-options&scheme=light'}",
+  "step": 17,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-composer-options&scheme=light&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:64083/mla-tamagui/gallery?section=sheet-composer-options&scheme=light",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-composer-options&scheme=light&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-sheet-composer-options",
@@ -13,17 +13,26 @@
       "skin-composer-options-done",
       "skin-composer-options-choices",
       "skin-composer-options-choice",
-      "skin-composer-options-sheetHandle"
+      "skin-composer-options-sheetHandle",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "sonnet\nEffort\nDone\nLow\nHigh"
+    "text": "sonnet\nEffort\nDone\nLow\nHigh\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 47150,
-    "capture_ms": 92
+    "since_start_ms": 188859,
+    "capture_ms": 360
   },
   "tolerance": {
     "threshold": 0.1,

@@ -4,7 +4,7 @@
   "last_action": "tap_on{id='EditorSettingsButton'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:43915/mla-tamagui/leetcode/two-sum",
+    "url": "http://127.0.0.1:53804/mla-tamagui/leetcode/two-sum",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
@@ -28,9 +28,14 @@
       "ConsoleBarReset",
       "ConsoleBarRun",
       "ConsoleBarSubmit",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "PyodideHostWebView",
       "EditorSettingsButtonBackdrop",
       "EditorSettingsButtonContent",
+      "EditorSettingsButtonScroll",
       "EditorSettingsViewSection",
       "EditorSettingsFontSize",
       "EditorSettingsWhitespace",
@@ -48,8 +53,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 5682,
-    "capture_ms": 327
+    "since_start_ms": 4637,
+    "capture_ms": 441
   },
   "tolerance": {
     "threshold": 0.1,

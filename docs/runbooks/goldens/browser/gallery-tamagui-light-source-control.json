@@ -1,24 +1,33 @@
 {
   "platform": "browser",
-  "step": 11,
-  "last_action": "open_link{link='http://127.0.0.1:54480/mla-tamagui/gallery?section=source-control&scheme=light'}",
+  "step": 9,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=source-control&scheme=light&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:54480/mla-tamagui/gallery?section=source-control&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=source-control&scheme=light&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-source-control",
-      "skin-source-back"
+      "skin-source-back",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Source Control\nfix/resume-test\nChanges\nPull request\nfix/resume-test\n2 commits\nOn this branch 3\nvs main\nM\nThreadFeed.tsx\nsrc/feed\n+18\n−4\nA\nempty.png\nsrc/feed/assets\nD\nREADME.md\n−12"
+    "text": "Source Control\nfix/resume-test\nChanges\nPull request\nfix/resume-test\n2 commits\nOn this branch 3\nvs main\nM\nThreadFeed.tsx\nsrc/feed\n+18\n−4\nA\nempty.png\nsrc/feed/assets\nD\nREADME.md\n−12\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 25582,
-    "capture_ms": 106
+    "since_start_ms": 147981,
+    "capture_ms": 524
   },
   "tolerance": {
     "threshold": 0.1,
