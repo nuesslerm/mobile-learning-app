@@ -395,7 +395,7 @@ fn eas_android_job() -> Value {
         {"uses": "./.github/actions/setup-job", "with": {"job": "eas-android", "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
         {"uses": "./.github/actions/metro-cache", "with": {"mode": "restore", "scope": "export"}},
         {"id": "publish", "name": "Publish the EAS Update the Android e2e tests load", "env": {
-            "WF_NATIVE_UPDATE_BRANCH": "e2e", "EXPO_PUBLIC_DEVICE_LAB": "1", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL": "http://10.0.2.2:8789", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN": "e2e-loopback-bearer",
+            "WF_NATIVE_UPDATE_BRANCH": "e2e", "EXPO_PUBLIC_DEVICE_LAB": "1", "EXPO_PUBLIC_BUOY": "off", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL": "http://10.0.2.2:8789", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN": "e2e-loopback-bearer",
             "EXPO_PUBLIC_AGENT_BASE_URL": "http://10.0.2.2:8787", "EXPO_PUBLIC_VM_OPS_API_BASE_URL": "http://127.0.0.1:1",
             "WF_EAS_POINTER_DIR": "${{ runner.temp }}/eas-pointer", "WF_EAS_MAPS_DIR": "${{ runner.temp }}/eas-maps"}, "run": publish},
         {"name": "Hand the EAS pointers to the e2e jobs", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "eas-pointer", "path": "${{ runner.temp }}/eas-pointer", "retention-days": 2, "if-no-files-found": "error"}}

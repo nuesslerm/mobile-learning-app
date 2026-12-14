@@ -5882,6 +5882,7 @@ jobs:
         env:
           WF_NATIVE_UPDATE_BRANCH: "${{ needs.mobile_build-plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}"
           EXPO_PUBLIC_DEVICE_LAB: "1"
+          EXPO_PUBLIC_BUOY: "off"
           EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: "http://10.0.2.2:8789"
           EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: e2e-loopback-bearer
           EXPO_PUBLIC_AGENT_BASE_URL: "http://10.0.2.2:8787"
