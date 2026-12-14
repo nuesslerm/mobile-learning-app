@@ -15,6 +15,7 @@ pub mod ci_inline;
 pub mod ci_graph_gate;
 pub mod ci_graph_costs;
 pub mod ci_layout;
+pub mod ci_nx_layout;
 pub mod ci_db_verb;
 mod ci_dashboard_suggest;
 pub mod ci_last_run;
