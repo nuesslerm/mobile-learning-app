@@ -185,8 +185,8 @@ describe('CI home (fixture gateway, no network)', () => {
           { id: 1, name: 'test-fixture', area: 'Dashboards', theme: 'dark' },
           { id: 2, name: 'ci-steps-in-preview', area: 'Dashboards', theme: 'light' },
         ] } }),
-        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1], [0, 'Open token chart bar 0 segment 1', 1], [0, 'Open token chart bar 1 segment 0', 1]],
-          paths: [[false, 1, [0]], [false, 1, [1]], [false, 1, [2]]] } }),
+        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1], [0, 'Open token chart bar 0 segment 1', 1], [0, 'Open token chart bar 1 segment 0', 1], [1, 'Inspect chart total', 1]],
+          paths: [[false, 1, [0]], [false, 1, [1]], [false, 1, [2]], [false, 1, [0, 3]]] } }),
       },
     } } });
     await userEvent.click(await screen.findByTestId('DashboardsTabs-flows'));
@@ -205,15 +205,28 @@ describe('CI home (fixture gateway, no network)', () => {
 
     await userEvent.click(screen.getByTestId('Flows-EnlargeScreenshot'));
     expect(await screen.findByTestId('Flows-LargeScreenshot')).toBeTruthy();
-    await userEvent.click(screen.getByTestId('Flows-ScreenshotSheet-Close'));
+    await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
 
     await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
     expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(destination.fingerprint);
-    await userEvent.click(screen.getByTestId('Flows-FingerprintSheet-Close'));
+    await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
     await userEvent.click(screen.getByTestId('Flows-Before'));
     await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
     expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(source.fingerprint);
-    await userEvent.click(screen.getByTestId('Flows-FingerprintSheet-Close'));
+    await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
+    await userEvent.click(screen.getByTestId('Flows-Replay-Close'));
+
+    await userEvent.clear(await screen.findByTestId('Flows-PathSearch'));
+    await userEvent.click(await screen.findByTestId('Flows-Path-0,3'));
+    expect((await screen.findByTestId('Flows-StepCounter')).textContent).toContain('01 / 02');
+    await userEvent.click(screen.getByTestId('Flows-Frame-2'));
+    expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Inspect chart total');
+    expect(screen.getByTestId('Flows-StepCounter').textContent).toContain('02 / 02');
+    await userEvent.click(screen.getByTestId('Flows-PreviousStep'));
+    expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Open Agents');
+    await userEvent.click(screen.getByTestId('Flows-Frame-0'));
+    expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Starting screen');
+    await userEvent.click(screen.getByTestId('Flows-Replay-Close'));
 
     await userEvent.click(screen.getByTestId('Flows-Layout-timeline'));
     expect(await screen.findByText('light recording')).toBeTruthy();

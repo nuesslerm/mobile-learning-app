@@ -1,7 +1,7 @@
 import type { FlowFixture } from './flowReport';
 
 export const FLOW_LAYOUTS = [
-  { value: 'storyboard', label: 'Storyboard' },
+  { value: 'storyboard', label: 'Replay' },
   { value: 'timeline', label: 'Timeline' },
   { value: 'branches', label: 'Branches' },
 ] as const;
