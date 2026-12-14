@@ -59,11 +59,28 @@ export function selector(ts: Compiler, props: Props): Selector | null {
   return null;
 }
 
+function exits(ts: Compiler, statement: ts.Statement | undefined): boolean {
+  if (!statement) return false;
+  if (ts.isReturnStatement(statement) || ts.isThrowStatement(statement)) return true;
+  if (ts.isBlock(statement)) return statement.statements.some(child => exits(ts, child));
+  return ts.isIfStatement(statement) &&
+    exits(ts, statement.thenStatement) && exits(ts, statement.elseStatement);
+}
+
 export function guardContext(ts: Compiler, node: ts.Node, boundary: ts.Node | null): GuardContext {
   const branches: GuardBranch[] = [];
   let repeated = false;
   for (let child = node; child.parent && child !== boundary; child = child.parent) {
     const parent = child.parent;
+    if (ts.isBlock(parent)) {
+      for (let index = parent.statements.findIndex(statement => statement === child) - 1; index >= 0; index--) {
+        const preceding = parent.statements[index];
+        if (!ts.isIfStatement(preceding)) continue;
+        const thenExits = exits(ts, preceding.thenStatement);
+        const elseExits = exits(ts, preceding.elseStatement);
+        if (thenExits !== elseExits) branches.push({ expression: preceding.expression, when: elseExits });
+      }
+    }
     if (ts.isIfStatement(parent) || ts.isConditionalExpression(parent)) {
       const condition = ts.isIfStatement(parent) ? parent.expression : parent.condition;
       const positive = ts.isIfStatement(parent) ? parent.thenStatement : parent.whenTrue;

@@ -327,3 +327,28 @@ class InteractionMapTests(unittest.TestCase):
             branches["ActionError"]["id"]: [actions["Fail"]["id"]],
         })
         self.assertEqual(branches["Loading"]["conditions"], [{"expression": "phase === 'loading'", "when": True}])
+
+    def test_given_early_returns_when_mapped_then_later_actions_require_the_fallthrough(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              const openSettings = () => {
+                if (needsLogin) {
+                  router.push('/login');
+                  return;
+                }
+                if (trackClicks) recordClick();
+                router.push('/settings');
+              };
+              if (isLoading) return <Spinner testID="Loading" />;
+              if (hasError) {
+                return <ErrorView testID="Error" />;
+              }
+              return <Button testID="Settings" onPress={openSettings} />;
+            }
+        """)
+
+        result = self.analyze()
+        routes = {row["target"]: row["conditions"] for row in result["interactions"]}
+        screen_ready = [{"expression": "isLoading", "when": False}, {"expression": "hasError", "when": False}]
+        self.assertEqual(routes["/login"], [*screen_ready, {"expression": "needsLogin", "when": True}])
+        self.assertEqual(routes["/settings"], [*screen_ready, {"expression": "needsLogin", "when": False}])
