@@ -4,18 +4,15 @@
   "last_action": "tap_on{id='ProblemWorkspaceTab-blocks'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:35277/mla-tamagui/leetcode/two-sum?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgdHdvU3VtKHNlbGYsIG51bXMsIHRhcmdldCk6CiAgICAgICAgaWYgbnVtczoKICAgICAgICAgICAgYSA9IDEKICAgICAgICAgICAgYiA9IDIKICAgICAgICByZXR1cm4gYQo",
+    "url": "http://127.0.0.1:60234/mla-tamagui/leetcode/two-sum?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgdHdvU3VtKHNlbGYsIG51bXMsIHRhcmdldCk6CiAgICAgICAgaWYgbnVtczoKICAgICAgICAgICAgYSA9IDEKICAgICAgICAgICAgYiA9IDIKICAgICAgICByZXR1cm4gYQo",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
       "ProblemEditorHeaderBack",
-      "ProblemEditorHeaderTitle",
-      "ProblemEditorHeaderSubtitle",
-      "ProblemEditorHeaderGroup0",
-      "EditorSettingsButton",
-      "ProblemEditorHeaderGroup1",
-      "ProblemEditorInfoButton",
       "ProblemEditorMenuButton",
+      "ProblemEditorHeaderGroup0",
+      "ProblemEditorLanguagePicker-Trigger",
+      "EditorSettingsButton",
       "ProblemWorkspaceTabs",
       "ProblemWorkspaceTab-code",
       "ProblemWorkspaceTab-blocks",
@@ -41,19 +38,21 @@
       "BlockRow-6",
       "BlockHandle-6",
       "BlockRow-7",
-      "PyodideHostWebView",
-      "DebugFabWrap",
-      "DebugFab"
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
+      "PyodideHostWebView"
     ],
-    "text": "Two Sum\nArray & Hashing · Easy\nCode\nBlocks\nif\nfor\nwhile\ndef\nreturn\nclass Solution:\ndef twoSum(self, nums, target):\nif nums:\na = 1\nb = 2\nreturn a\nwhile condition:\npass"
+    "text": "Unsaved\nPython3\nCode\nBlocks\nif\nfor\nwhile\ndef\nreturn\nclass Solution:\ndef twoSum(self, nums, target):\nif nums:\na = 1\nb = 2\nreturn a\nwhile condition:\npass"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 15023,
-    "capture_ms": 371
+    "since_start_ms": 12590,
+    "capture_ms": 403
   },
   "tolerance": {
     "threshold": 0.1,
