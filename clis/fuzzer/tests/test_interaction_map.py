@@ -123,6 +123,30 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in first], [row["id"] for row in second])
         self.assertEqual(second[0]["source"]["line"], first[0]["source"]["line"] + 2)
 
+    def test_given_nested_callback_props_when_mapped_then_the_rendered_action_updates_route_state(self) -> None:
+        self.write("app/index.tsx", """
+            function Action({ commit }: { commit: (value: string) => void }) {
+              return <Pressable testID="Confirm" onPress={() => commit('confirmed')} />;
+            }
+            function Panel({ save }: { save: (value: string) => void }) {
+              return <Action commit={value => save(value)} />;
+            }
+            export default function Home() {
+              const [status, setStatus] = useState('idle');
+              return <Panel save={() => setStatus('confirmed')} />;
+            }
+        """)
+        mapped = self.analyze()
+        effects = [
+            row["stateEffect"] for row in mapped["interactions"]
+            if row["selector"] and row["selector"]["value"] == "Confirm"
+            and row["action"] == "state-write"
+        ]
+        self.assertEqual(len(effects), 1)
+        effect = effects[0]
+        self.assertEqual(effect["state"], "status")
+        self.assertEqual(effect["value"], {"kind": "literal", "value": "confirmed"})
+
     def test_given_a_template_url_when_mapped_then_only_a_unique_route_is_linked(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ id }) {

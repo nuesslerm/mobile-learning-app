@@ -164,21 +164,25 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
   const occurrences = new Map<string, number>();
 
   function scan(owner: ts.SignatureDeclaration | null, supplied: Props = new Map(),
-                inherited: GuardContext = { guards: [], repeated: false }): void {
+                inherited: GuardContext = { guards: [], repeated: false },
+                parentBindings: ReadonlyMap<ts.Node, ts.Node> = new Map()): void {
     if (!owner || active.has(owner) || !isSource(owner)) return;
     active.add(owner);
-    const bindings = new Map<ts.Node | undefined, ts.Node | undefined>();
+    const ownBindings = new Map<ts.Node, ts.Node>();
     const parameter = owner.parameters[0]?.name;
     if (parameter && ts.isObjectBindingPattern(parameter)) {
       for (const binding of parameter.elements) {
         const name = binding.propertyName?.getText() ?? binding.name.getText();
-        if (supplied.has(name)) bindings.set(binding, supplied.get(name));
+        const value = supplied.get(name);
+        if (value) ownBindings.set(binding, value);
       }
     }
-    const resolve: Declaration = symbol => {
+    const bindings = new Map([...parentBindings, ...ownBindings]);
+    const resolveIn = (scope: ReadonlyMap<ts.Node, ts.Node>): Declaration => symbol => {
       const resolved = declaration(symbol);
-      return bindings.get(resolved) ?? resolved;
+      return resolved ? scope.get(resolved) ?? resolved : undefined;
     };
+    const resolve = resolveIn(bindings);
     const parentName = owner.parent && 'name' in owner.parent ? (owner.parent as ts.NamedDeclaration).name : undefined;
     const componentName = owner.name?.getText() ?? parentName?.getText() ?? 'anonymous';
     const sheets = sheetSetters(ts, owner);
@@ -186,10 +190,10 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
     function visit(node: ts.Node): void {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText();
-        const props = new Map([...properties(ts, node)].map(([name, expression]) => [
-          name, expression && ts.isIdentifier(expression)
-            ? bindings.get(declaration(expression)) ?? expression : expression,
-        ]));
+        const props = new Map([...properties(ts, node)].map(([name, expression]) => {
+          const binding = expression && ts.isIdentifier(expression) ? declaration(expression) : undefined;
+          return [name, (binding && bindings.get(binding)) ?? expression];
+        }));
         const control = selector(ts, props) ?? (props.has("gesture") ? gestureControl(ts, node) : null);
         const own = guardContext(ts, node, owner);
         const guards = [...inherited.guards, ...own.guards];
@@ -241,18 +245,24 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         if (props.has('disabled')) {
           guards.push({ expression: disabled?.getText() ?? 'true', when: false });
         }
-        const effects: (Effect & { event: string })[] = [];
+        const effects: (Effect & { event: string; identityKind?: string })[] = [];
         if (props.has('href')) effects.push({ kind: 'link', argument: props.get('href'), event: 'href' });
         for (const event of ACTION_PROPS) {
           const handler = props.get(event);
           if (!handler) continue;
-          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, controlChoices(ts, tag, event, props, resolve));
+          const choices = controlChoices(ts, tag, event, props, resolve);
+          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, choices);
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
+          const promotesFallback = parentBindings.size > 0 && actions[0]?.kind === 'state-write' &&
+            !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event, choices).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
             actions.push({ kind: existingFallback ?? 'unknown-effect', handlerExpression: handler.getText() });
           }
-          effects.push(...actions.map(action => ({ ...action, event })));
+          effects.push(...actions.map((action, index) => ({
+            ...action, event,
+            ...(index === 0 && promotesFallback ? { identityKind: existingFallback ?? 'unknown-effect' } : {}),
+          })));
         }
 
         const gesture = props.get('gesture');
@@ -271,7 +281,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         }
 
         for (const effect of effects) {
-          const identityKind = effect.kind === 'open-url' ? FALLBACK_KINDS.get(effect.event) ?? 'unknown-effect' : effect.kind;
+          const identityKind = effect.identityKind ??
+            (effect.kind === 'open-url' ? FALLBACK_KINDS.get(effect.event) ?? 'unknown-effect' : effect.kind);
           const key = [entry.source, source.path, componentName, tag, control, effect.event, identityKind];
           const occurrence = occurrences.get(JSON.stringify(key)) ?? 0;
           occurrences.set(JSON.stringify(key), occurrence + 1);
@@ -308,7 +319,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           }
         }
         if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.kind.startsWith("gesture-"))) {
-          scan(componentOf(ts, declaration(node.tagName), declaration), props, { guards, branches, repeated });
+          scan(componentOf(ts, declaration(node.tagName), declaration), props, { guards, branches, repeated }, bindings);
         }
       }
       ts.forEachChild(node, visit);
