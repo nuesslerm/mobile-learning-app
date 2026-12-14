@@ -1,13 +1,76 @@
 // The repo's cargo workspaces as Nx projects, each task keyed by exactly the crate sources it builds from. A crate inside a pnpm
 // package is that package's files unless it sets `"nx": {"cargoCrates": true}`; every other crate, and each workspace, is a project.
-const { existsSync, readFileSync, readdirSync } = require('node:fs');
-const { join, dirname, relative, resolve, normalize } = require('node:path');
-const { parse } = require('smol-toml');
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, normalize, relative, resolve } from 'node:path';
+import type { CreateNodes, CreateNodesContext, CreateNodesResult, CreateNodesResultArray } from 'nx/src/project-graph/plugins';
+import { parse } from 'smol-toml';
+
+type ProjectConfiguration = NonNullable<CreateNodesResult['projects']>[string];
+
+// A task input as Nx reads it: a named input, a file set, a runtime command, the external dependencies, or another project's named input
+type Input = string | { fileset: string } | { runtime: string } | { externalDependencies: string[] } | { input: string; projects: string[] };
+
+interface RustTask {
+  executor: string;
+  cache: boolean;
+  inputs: Input[];
+  outputs: string[];
+  options: { cwd: string; command: string };
+}
+
+type Groups = Record<string, string[]>;
+type IntegrationGroups = Record<string, { filter: string; files: string[] }>;
+interface Replay {
+  sets?: string[];
+  rows?: string[];
+  [feature: string]: unknown;
+}
+interface E2e {
+  uses?: string[];
+  groups?: string[];
+  shared?: string[];
+  src?: string[];
+  extra?: string[];
+}
+interface Metadata {
+  flow?: { platform?: boolean; inputs?: string[]; uses?: string[]; shared?: string[]; groups?: Groups };
+  integration?: { inputs?: string[]; uses?: string[]; sources?: string[]; groups?: IntegrationGroups; replay?: Replay };
+  contract?: { groups?: Groups };
+  e2e?: E2e;
+}
+type Dependencies = Record<string, string | { workspace?: boolean; path?: string }>;
+interface Manifest {
+  package?: { name: string; metadata?: Metadata };
+  workspace?: { members?: string[]; dependencies?: Record<string, { path?: string }> };
+  dependencies?: Dependencies;
+  'dev-dependencies'?: Dependencies;
+  'build-dependencies'?: Dependencies;
+  target?: Record<string, { dependencies?: Dependencies; 'dev-dependencies'?: Dependencies }>;
+}
+
+interface Feature {
+  name: string | null;
+  rows: string[];
+  files: string[];
+}
+interface Crate {
+  name: string;
+  dir: string;
+  manifest: string;
+  deps: string[];
+  e2e: E2e | null;
+  platform: boolean | null;
+  flow: { inputs: string[]; uses: string[]; shared: string[]; groups: Groups };
+  contract: { groups: Groups };
+  integration: { inputs: string[]; uses: string[]; sources: string[]; groups: IntegrationGroups };
+  replay: { sets: string[]; features: Feature[] };
+}
+type Tests = 'flow' | 'integration' | 'e2e' | false;
 
 // Read from the manifests, not `cargo metadata`: the graph is built in every CI job, and only some of them have a toolchain
-const toml = (root, file) => parse(readFileSync(join(root, file), 'utf8'));
+const toml = (root: string, file: string) => parse(readFileSync(join(root, file), 'utf8')) as unknown as Manifest;
 
-function crates(root, manifest) {
+function crates(root: string, manifest: string): Crate[] {
   const ws = toml(root, manifest);
   const wsDir = dirname(manifest);
   // `members` is read literally, without globs: a new crate is no project until the workspace manifest lists it
@@ -17,6 +80,7 @@ function crates(root, manifest) {
   ];
   return dirs.map((dir) => {
     const m = toml(root, join(dir, 'Cargo.toml'));
+    const pkg = m.package!;
     const sections = [
       m.dependencies,
       m['dev-dependencies'],
@@ -30,31 +94,31 @@ function crates(root, manifest) {
       .flatMap((deps) => Object.entries(deps ?? {}))
       .map(([key, spec]) => {
         const fromWorkspace =
-          spec?.workspace === true ? ws.workspace?.dependencies?.[key] : null;
+          typeof spec !== 'string' && spec.workspace === true ? ws.workspace?.dependencies?.[key] : null;
         if (fromWorkspace?.path) return join(wsDir, fromWorkspace.path);
-        return spec?.path ? join(dir, spec.path) : null;
+        return typeof spec !== 'string' && spec.path ? join(dir, spec.path) : null;
       });
     // a path dependency is named by its own manifest, whatever key the dependent gives it
     const deps = [
       ...new Set(
         paths
-          .filter(Boolean)
+          .filter((d): d is string => Boolean(d))
           .map(
             (d) =>
               toml(root, join(relative(root, resolve(root, d)), 'Cargo.toml'))
-                .package.name
+                .package!.name
           )
       ),
     ];
-    const flow = m.package.metadata?.flow ?? {};
-    const integration = m.package.metadata?.integration ?? {};
-    const contract = m.package.metadata?.contract ?? {};
+    const flow = pkg.metadata?.flow ?? {};
+    const integration = pkg.metadata?.integration ?? {};
+    const contract = pkg.metadata?.contract ?? {};
     return {
-      name: m.package.name,
+      name: pkg.name,
       dir: relative(root, resolve(root, dir)),
       manifest,
       deps,
-      e2e: m.package.metadata?.e2e ?? null,
+      e2e: pkg.metadata?.e2e ?? null,
       // `[package.metadata.flow] platform`: true opts in to the platform tier, false opts out of the scan's verdict, absent leaves it to the scan
       platform: typeof flow.platform === 'boolean' ? flow.platform : null,
       // what the flow (and integration) tests read beyond the crate: `inputs` (files), `uses` (crates whose binaries they run); `groups`, `shared`
@@ -81,18 +145,21 @@ function crates(root, manifest) {
   });
 }
 
-function replayOf(replay) {
-  const features = [
+function replayOf(replay: Replay): Crate['replay'] {
+  const features: Feature[] = [
     ...(replay.rows ? [{ name: null, rows: replay.rows, files: [] }] : []),
     ...Object.entries(replay)
       .filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
-      .map(([name, v]) => ({ name, rows: v.rows ?? [], files: v.files ?? [] })),
+      .map(([name, v]) => {
+        const table = v as { rows?: string[]; files?: string[] };
+        return { name, rows: table.rows ?? [], files: table.files ?? [] };
+      }),
   ];
   return { sets: replay.sets ?? [], features };
 }
 
 // the pnpm package a directory sits in, if any
-function packageOf(root, dir) {
+function packageOf(root: string, dir: string): string | null {
   for (let d = dir; d && d !== '.'; d = dirname(d)) {
     if (existsSync(join(root, d, 'package.json'))) return d;
   }
@@ -101,10 +168,10 @@ function packageOf(root, dir) {
 
 // What a crate adds to the flow and e2e tests that build it (`^native` in nx.json): its Rust toolchain. The platform is no part of it:
 // a crate's tasks take the `platform` input only in the platform tier (below). No other project defines `native`.
-const NATIVE = { native: ['nativeToolchain'] };
+const NATIVE: Record<string, string[]> = { native: ['nativeToolchain'] };
 
 // Rust source with comments and string and char literals blanked, so a scan sees code only (a `cfg(unix)` in a test string is no cfg)
-function rustCode(text) {
+function rustCode(text: string): string {
   const char = /'(?:\\[^']+|[^\\'])'/y;
   const raw = /b?r(#*)"/y;
   let out = '';
@@ -155,7 +222,7 @@ function rustCode(text) {
 }
 
 // The text inside the parens that open at `open`
-const balanced = (code, open) => {
+const balanced = (code: string, open: number) => {
   let depth = 0;
   for (let i = open; i < code.length; i++) {
     if (code[i] === '(') depth++;
@@ -167,22 +234,22 @@ const balanced = (code, open) => {
 // A cfg that tells CPUs apart: `cfg!(..)`, `#[cfg(..)]`, `#![cfg(..)]` or `cfg_attr(..)` naming the architecture, pointer width or endianness.
 // Not the OS or `unix`: every machine that writes the cache is Linux.
 const CPU_CFG = /\btarget_(?:arch|pointer_width|endian)\b/;
-const hasCpuCfg = (text) => {
+const hasCpuCfg = (text: string) => {
   if (!CPU_CFG.test(text)) return false;
   const code = rustCode(text);
   return [...code.matchAll(/(?<![\w.])cfg(?:_attr)?\s*!?\s*\(/g)].some((m) =>
-    CPU_CFG.test(balanced(code, m.index + m[0].length - 1))
+    CPU_CFG.test(balanced(code, m.index! + m[0].length - 1))
   );
 };
 
 // The scan of one crate (its src, tests and benches and build.rs), once per graph build
-const scanned = new Map();
-const cpuDependent = (root, dir) => {
+const scanned = new Map<string, boolean>();
+const cpuDependent = (root: string, dir: string): boolean => {
   const key = join(root, dir);
   if (!scanned.has(key)) {
     const files = ['src', 'tests', 'benches'].flatMap((d) =>
       existsSync(join(key, d))
-        ? readdirSync(join(key, d), { recursive: true })
+        ? readdirSync(join(key, d), { recursive: true, encoding: 'utf8' })
             .filter((f) => f.endsWith('.rs'))
             .map((f) => join(key, d, f))
         : []
@@ -193,30 +260,30 @@ const cpuDependent = (root, dir) => {
       files.some((f) => hasCpuCfg(readFileSync(f, 'utf8')))
     );
   }
-  return scanned.get(key);
+  return scanned.get(key)!;
 };
 
 // A crate is in the platform tier when its manifest says so (`[package.metadata.flow] platform = true`) or, unless it says `false`, the scan finds CPU-dependent code.
 // Only the crate's own flag counts: a dependent of a platform crate keeps the default tier.
-const platformTier = (root, c) => c.platform ?? cpuDependent(root, c.dir);
+const platformTier = (root: string, c: Crate) => c.platform ?? cpuDependent(root, c.dir);
 
 // Inline unit tests: a `#[cfg(test)]` module anywhere under the crate's src
-const hasUnitTests = (root, dir) => {
+const hasUnitTests = (root: string, dir: string) => {
   const src = join(root, dir, 'src');
   return (
     existsSync(src) &&
-    readdirSync(src, { recursive: true }).some(
+    readdirSync(src, { recursive: true, encoding: 'utf8' }).some(
       (f) => f.endsWith('.rs') && readFileSync(join(src, f), 'utf8').includes('#[cfg(test)]')
     )
   );
 };
 
 // a runnable doctest: a fenced block in a doc comment that is not `text`, `json`, `ignore` or another language
-const hasDocTests = (root, dir) => {
+const hasDocTests = (root: string, dir: string) => {
   const src = join(root, dir, 'src');
   return (
     existsSync(join(src, 'lib.rs')) &&
-    readdirSync(src, { recursive: true }).some(
+    readdirSync(src, { recursive: true, encoding: 'utf8' }).some(
       (f) =>
         f.endsWith('.rs') &&
         /^\s*\/\/[/!]\s*```(rust|no_run|should_panic|compile_fail|edition\d+)?\s*$/m.test(
@@ -226,37 +293,37 @@ const hasDocTests = (root, dir) => {
   );
 };
 
-const packageJson = (root, dir) =>
+const packageJson = (root: string, dir: string): { name: string; scripts?: Record<string, string>; nx?: { cargoCrates?: boolean } } =>
   JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
 
 // a Rust task runs no npm package; the npm graph differs by CPU, so naming none keeps the key the same in the sandbox and on the VM
-const OWN = ['rust', '^rustProduction', { externalDependencies: [] }];
+const OWN: Input[] = ['rust', '^rustProduction', { externalDependencies: [] }];
 
 // What every build in a workspace reads besides the crates: its manifest and cargo config
-const workspaceFiles = (manifest) => [manifest, join(dirname(manifest), '.cargo/config.toml')];
+const workspaceFiles = (manifest: string) => [manifest, join(dirname(manifest), '.cargo/config.toml')];
 
 // The workspace's lockfile entries the crates reach, an input and not a dependency: another workspace building them has its own
-const lockSlice = (manifest, names) => ({
-  runtime: `node tooling/nx/cargo-lock-slice.js ${join(dirname(manifest), 'Cargo.lock')} ${[...new Set(names)].sort().join(' ')}`,
+const lockSlice = (manifest: string, names: string[]): Input => ({
+  runtime: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/cargo-lock-slice.ts ${join(dirname(manifest), 'Cargo.lock')} ${[...new Set(names)].sort().join(' ')}`,
 });
 
 // the directory part of a glob, under which everything it matches lies
-const globBase = (glob) => {
+const globBase = (glob: string) => {
   const parts = glob.split('/');
   const wild = parts.findIndex((p) => /[*?[{]/.test(p));
   return (wild < 0 ? parts : parts.slice(0, wild)).join('/');
 };
-const under = (dir, parent) => parent === '' || dir.startsWith(`${parent}/`);
+const under = (dir: string, parent: string) => parent === '' || dir.startsWith(`${parent}/`);
 
 // A group entry with no `/`, `.` or `*` names a crate; any other is a file glob from the crate dir
-const namesCrate = (entry) => !/[/.*]/.test(entry);
+const namesCrate = (entry: string) => !/[/.*]/.test(entry);
 
-const unique = (inputs) => [...new Map(inputs.map((i) => [JSON.stringify(i), i])).values()];
+const unique = (inputs: Input[]) => [...new Map(inputs.map((i) => [JSON.stringify(i), i])).values()];
 
 // Where a task that runs integration tests leaves its run records (`<suite>/report.json`, `<suite>/trace.json`): a folder of its own in the
 // workspace, so its Nx outputs carry them and a cache hit restores what the run wrote (a shard that replays everything still publishes them)
 const RECORDS = '.agents/tmp/test-output';
-const rustTask = (inputs, command, records) => {
+const rustTask = (inputs: Input[], command: string, records?: string): RustTask => {
   // `{workspaceRoot}` is valid only at the start of an option, and the tests run in their crate's directory: the command takes the absolute path from its cwd
   const dir = records ? `${RECORDS}/${records}` : null;
   return {
@@ -270,9 +337,9 @@ const rustTask = (inputs, command, records) => {
 
 // package.json files are matched too, though only read: Nx re-runs a plugin when a file it matched changed, and a script's
 // `cargo -p <crate>` is a dependency
-exports.createNodes = [
+export const createNodes: CreateNodes = [
   '**/{Cargo.toml,package.json}',
-  (files, _options, context) => {
+  (files: readonly string[], _options: unknown, context: CreateNodesContext) => {
     const root = context.workspaceRoot;
     const workspaces = files.filter(
       (f) =>
@@ -286,29 +353,32 @@ exports.createNodes = [
       workspaces.flatMap((m) => crates(root, m)).map((c) => [c.name, c])
     );
     const crateDirs = [...all.values()].map((c) => c.dir);
-    const optedIn = (pkg) => packageJson(root, pkg).nx?.cargoCrates === true;
+    const optedIn = (pkg: string) => packageJson(root, pkg).nx?.cargoCrates === true;
     // the package whose files a crate is, when it sits in one that did not opt in
-    const heldBy = (c) => {
+    const heldBy = (c: Crate) => {
       const pkg = packageOf(root, c.dir);
       return pkg && !optedIn(pkg) ? pkg : null;
     };
-    const projectOf = (c) =>
-      heldBy(c) ? packageJson(root, heldBy(c)).name : `crate-${c.name}`;
-    const named = (where) => (name) => {
-      if (all.has(name)) return all.get(name);
+    const projectOf = (c: Crate): string => {
+      const held = heldBy(c);
+      return held ? packageJson(root, held).name : `crate-${c.name}`;
+    };
+    const named = (where: string) => (name: string): Crate => {
+      const found = all.get(name);
+      if (found) return found;
       const reason = `${where} names "${name}", which is no crate of the repository's cargo workspaces (their \`members\`)`;
       // `run-many` shows a plugin's error only under --verbose, so the reason goes out first (`wf test run` runs plugins in process:
       // an isolated worker's stderr can be lost when Nx exits)
-      process.stderr.write(`tooling/nx/rust.js: ${reason}\n`);
+      process.stderr.write(`tooling/nx/rust.ts: ${reason}\n`);
       throw new Error(reason);
     };
     // the crates given and every crate they reach through path dependencies
-    const closure = (start) => {
-      const seen = new Map();
-      const visit = (c) => {
+    const closure = (start: Crate[]): Crate[] => {
+      const seen = new Map<string, Crate>();
+      const visit = (c: Crate) => {
         if (seen.has(c.name)) return;
         seen.set(c.name, c);
-        c.deps.filter((d) => all.has(d)).forEach((d) => visit(all.get(d)));
+        c.deps.filter((d) => all.has(d)).forEach((d) => visit(all.get(d)!));
       };
       start.forEach(visit);
       return [...seen.values()];
@@ -316,7 +386,7 @@ exports.createNodes = [
     // Repository-relative globs as file sets. A crate nested under a declared glob is a project of its own and is left out; Nx applies
     // a task's `!` sets to all its file sets, so a crate whose own directory a set names stays in. A repo-wide pattern (`**/x`) names
     // files of every directory, the crates' among them, so it leaves none out.
-    const fileSets = (declared, fixed) => {
+    const fileSets = (declared: string[], fixed: string[]): Input[] => {
       const bases = [...declared, ...fixed].filter((g) => !g.startsWith('!')).map(globBase);
       const nested = crateDirs.filter(
         (d) =>
@@ -332,8 +402,8 @@ exports.createNodes = [
     // What a task of `c` reads beyond the crate projects: its workspace's files and lockfile slice, and `declared`. Its `flow` tests add
     // `[package.metadata.flow] inputs` and `uses`, its `integration` tests `[package.metadata.flow] uses` and `[package.metadata.integration]`
     // `inputs` and `uses`; each used crate's sources, workspace files and lockfile slice are inputs of the task that runs its binary.
-    const extra = (c, declared, tests) => {
-      const usesOf = (key, list) => list.map(named(`${c.name}: [package.metadata.${key}] uses`));
+    const extra = (c: Crate, declared: string[], tests: Tests): Input[] => {
+      const usesOf = (key: string, list: string[]) => list.map(named(`${c.name}: [package.metadata.${key}] uses`));
       const used = tests
         ? [
             ...usesOf('flow', c.flow.uses),
@@ -341,7 +411,7 @@ exports.createNodes = [
             ...(tests === 'e2e' ? usesOf('e2e', c.e2e?.uses ?? []) : []),
           ]
         : [];
-      const slices = new Map([[c.manifest, [c.name]]]);
+      const slices = new Map<string, string[]>([[c.manifest, [c.name]]]);
       for (const u of used) slices.set(u.manifest, [...(slices.get(u.manifest) ?? []), u.name]);
       const sources = closure(used).flatMap((u) => [
         `${u.dir}/**`,
@@ -356,41 +426,41 @@ exports.createNodes = [
     };
     // The other projects whose files a crate's flow and integration tests read (`inputs` globs): a pnpm package, or a crate not among its path
     // dependencies. Each is an edge of the graph, so `nx affected` and the CI compiler see a Rust to TS or service to schema dependency.
-    const readProjects = (c) => {
+    const readProjects = (c: Crate) => {
       const own = projectOf(c);
       const found = [...c.flow.inputs, ...c.integration.inputs].map((f) => {
         const base = globBase(normalize(join(c.dir, f)));
         const pkg = base ? packageOf(root, base) : null;
         if (pkg) return packageJson(root, pkg).name;
         const crate = crateDirs.find((d) => under(base, d));
-        return crate ? projectOf(all.get([...all.keys()].find((n) => all.get(n).dir === crate))) : null;
+        return crate ? projectOf([...all.values()].find((n) => n.dir === crate)!) : null;
       });
-      return found.filter((p) => p && p !== own);
+      return found.filter((p): p is string => Boolean(p) && p !== own);
     };
-    const workspaceProject = (manifest) =>
+    const workspaceProject = (manifest: string) =>
       packageOf(root, dirname(manifest))
         ? null
         : `cargo-${dirname(manifest).replaceAll('/', '-')}`;
-    const byManifest = new Map(workspaces.map((m) => [m, {}]));
+    const byManifest = new Map<string, Record<string, ProjectConfiguration>>(workspaces.map((m) => [m, {}]));
     for (const m of workspaces) {
       if (workspaceProject(m))
-        byManifest.get(m)[dirname(m)] = {
-          name: workspaceProject(m),
+        byManifest.get(m)![dirname(m)] = {
+          name: workspaceProject(m)!,
           tags: ['rust'],
           namedInputs: NATIVE,
           targets: {},
         };
     }
-    const packageDeps = {};
-    const addTo = (pkg, deps) =>
+    const packageDeps: Record<string, Set<string>> = {};
+    const addTo = (pkg: string, deps: (string | null)[]) =>
       deps
-        .filter(Boolean)
+        .filter((d): d is string => Boolean(d))
         .forEach((d) => (packageDeps[pkg] ??= new Set()).add(d));
     for (const c of all.values()) {
       const pkg = packageOf(root, c.dir);
-      const deps = c.deps.filter((d) => all.has(d)).map((d) => all.get(d));
+      const deps = c.deps.filter((d) => all.has(d)).map((d) => all.get(d)!);
       if (heldBy(c)) {
-        addTo(pkg, [workspaceProject(c.manifest), ...deps.filter((d) => heldBy(d) !== pkg).map(projectOf)]);
+        addTo(pkg!, [workspaceProject(c.manifest), ...deps.filter((d) => heldBy(d) !== pkg).map(projectOf)]);
         continue;
       }
       // an opted-in package's crates are its dependencies, with their checks here and their tests in the package's scripts
@@ -403,12 +473,12 @@ exports.createNodes = [
       const clippy = {
         'cargo-clippy': rustTask([...checks, 'archRules'], `cargo clippy --locked -p ${c.name} --all-targets --manifest-path ${c.manifest} -- -D warnings`),
       };
-      const own = (f) => join(c.dir, f);
-      const testTarget = (file, command, inputs, records) =>
+      const own = (f: string) => join(c.dir, f);
+      const testTarget = (file: string, command: string, inputs: Input[], records?: string): RustTask | null =>
         !pkg && existsSync(join(root, c.dir, 'tests', file)) ? rustTask(inputs, command, records) : null;
       // a group's own module and files leave the rest's inputs (and another group's), so an edit to `tests/flow/<group>.rs` reruns that group alone
-      const groupOwn = (g) => [`tests/flow/${g}.rs`, `tests/flow/${g}/**`, ...c.flow.groups[g].filter((e) => !namesCrate(e))];
-      const withoutFlowGroups = (except) =>
+      const groupOwn = (g: string) => [`tests/flow/${g}.rs`, `tests/flow/${g}/**`, ...c.flow.groups[g].filter((e) => !namesCrate(e))];
+      const withoutFlowGroups = (except: string | null): Input[] =>
         Object.keys(c.flow.groups)
           .filter((g) => g !== except)
           .flatMap((g) => groupOwn(g).flatMap((f) => [{ fileset: `!{projectRoot}/${f}` }, { fileset: `!{workspaceRoot}/${own(f)}` }]));
@@ -425,15 +495,15 @@ exports.createNodes = [
       const narrowed = c.integration.sources.length > 0;
       // a `!{projectRoot}` set with no `{projectRoot}` set beside it makes Nx hash the whole project, so a narrowed task names its files by `{workspaceRoot}` alone
       const integrationGroups = Object.keys(c.integration.groups);
-      const groupFiles = (g) => c.integration.groups[g].files.map(own);
+      const groupFiles = (g: string) => c.integration.groups[g].files.map(own);
       // `rust` and the crate's declared inputs name its files as `{projectRoot}` and `{workspaceRoot}` sets, and a `!` set takes only its own kind
-      const withoutGroups = (except) =>
+      const withoutGroups = (except: string | null): Input[] =>
         integrationGroups
           .filter((g) => g !== except)
           .flatMap((g) =>
             c.integration.groups[g].files.flatMap((f) => [...(narrowed ? [] : [{ fileset: `!{projectRoot}/${f}` }]), { fileset: `!{workspaceRoot}/${own(f)}` }])
           );
-      const baseInputs = narrowed ? ['nativeToolchain', '^rustProduction', OWN[2]] : OWN;
+      const baseInputs: Input[] = narrowed ? ['nativeToolchain', '^rustProduction', OWN[2]] : OWN;
       const sourceFiles = narrowed ? ['Cargo.toml', ...c.integration.sources].map(own) : [];
       const integration = testTarget(
         'integration.rs',
@@ -462,7 +532,7 @@ exports.createNodes = [
             const scoped = m.replay.features.some((x) => x.files.length);
             // a feature without files holds the crate's every file; one with files leaves out the files of the others
             const others = f.files.length ? m.replay.features.filter((x) => x !== f).flatMap((x) => x.files).filter((g) => !f.files.includes(g)) : [];
-            const closureRoots = [...deps.filter((d) => d.name !== c.name && !mapperNames.has(d.name)), ...(scoped ? m.deps.filter((d) => all.has(d)).map((d) => all.get(d)) : [m])];
+            const closureRoots = [...deps.filter((d) => d.name !== c.name && !mapperNames.has(d.name)), ...(scoped ? m.deps.filter((d) => all.has(d)).map((d) => all.get(d)!) : [m])];
             const reached = closure(closureRoots).filter((d) => d.name !== c.name && !(scoped && d.name === m.name));
             const mFiles = scoped ? [join(m.dir, 'Cargo.toml'), join(m.dir, 'src/**'), ...others.map((g) => `!${join(m.dir, g)}`)] : [];
             return [
@@ -497,11 +567,11 @@ exports.createNodes = [
       // command skips every group's module and its inputs leave out their files; a `cargo-contract-<group>` task leaves out the other groups' files.
       const contractGroups = Object.keys(c.contract.groups);
       const contractCommand = `cargo test --locked -p ${c.name} --test nx_contract --manifest-path ${c.manifest}`;
-      const withoutContractGroups = (except) =>
+      const withoutContractGroups = (except: string | null): Input[] =>
         contractGroups
           .filter((g) => g !== except)
           .flatMap((g) => c.contract.groups[g].flatMap((f) => [{ fileset: `!{projectRoot}/${f}` }, { fileset: `!{workspaceRoot}/${own(f)}` }]));
-      const contractInputs = [
+      const contractInputs: Input[] = [
         ...checks,
         { fileset: '{workspaceRoot}/nx.json' },
         { fileset: '{workspaceRoot}/.nxignore' },
@@ -531,16 +601,16 @@ exports.createNodes = [
               '^rustProduction',
               { externalDependencies: [] },
               ...tier,
-              ...extra(c, ['Cargo.toml', 'tests/e2e.rs', `tests/e2e/${g}.rs`, ...(c.e2e.shared ?? []), ...(c.e2e.src ?? []), ...(c.e2e.extra ?? [])].map(own), 'e2e'),
+              ...extra(c, ['Cargo.toml', 'tests/e2e.rs', `tests/e2e/${g}.rs`, ...(c.e2e!.shared ?? []), ...(c.e2e!.src ?? []), ...(c.e2e!.extra ?? [])].map(own), 'e2e'),
             ],
-            options: { cwd: '{workspaceRoot}', command: `${e2e.options.command} ${g}::` },
+            options: { cwd: '{workspaceRoot}', command: `${e2e!.options.command} ${g}::` },
           },
         ])
       );
       // `[package.metadata.flow] groups` (`{<group> = [...]}`, a module of `tests/flow.rs` each): one `cargo-flow-<group>` task keyed by
       // the crate's own sources, its module, `shared`, the group's file globs, the crates it names and the deps no other group names.
       const flowGroups = flow ? Object.keys(c.flow.groups) : [];
-      const namedBy = (g) =>
+      const namedBy = (g: string) =>
         c.flow.groups[g].filter(namesCrate).map(named(`${c.name}: [package.metadata.flow] groups.${g}`));
       const flowTargets = Object.fromEntries(
         flowGroups.map((g) => {
@@ -575,12 +645,12 @@ exports.createNodes = [
         ...groupTargets,
         ...(e2eSmoke ? { 'cargo-e2e-smoke': e2eSmoke } : {}),
       };
-      byManifest.get(c.manifest)[c.dir] = {
+      byManifest.get(c.manifest)![c.dir] = {
         name: `crate-${c.name}`,
         tags: ['rust'],
         namedInputs: NATIVE,
         implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
-        targets: { ...clippy, ...targets, ...unit },
+        targets: { ...clippy, ...targets, ...unit } as ProjectConfiguration['targets'],
       };
     }
     // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too
@@ -588,7 +658,7 @@ exports.createNodes = [
       (f) => f.endsWith('package.json') && !f.startsWith('references/')
     )) {
       const scripts = Object.values(
-        JSON.parse(readFileSync(join(root, file), 'utf8')).scripts ?? {}
+        (JSON.parse(readFileSync(join(root, file), 'utf8')) as { scripts?: Record<string, string> }).scripts ?? {}
       ).filter((s) => s.includes('cargo '));
       const pkg = dirname(file);
       for (const name of scripts.flatMap((s) =>
@@ -601,11 +671,11 @@ exports.createNodes = [
     }
     // An opted-in package's test:flow and test:integration list `cargoFlow` / `cargoIntegration` in its package.json: targetDefaults beat
     // a plugin's target inputs, and a named input takes no `projects`, so the suite's crate dir and flow inputs are file sets here.
-    const suite = (pkg, script, tests) => {
+    const suite = (pkg: string, script: string, tests: Tests): Input[] => {
       const text = packageJson(root, pkg).scripts?.[script] ?? '';
       const run = [...text.matchAll(/ -p ([\w-]+)/g)]
         .map((m) => all.get(m[1]))
-        .filter((c) => c && packageOf(root, c.dir) === pkg);
+        .filter((c): c is Crate => Boolean(c) && packageOf(root, c!.dir) === pkg);
       if (!run.length) return ['default'];
       return unique([
         'nativeToolchain',
@@ -614,7 +684,7 @@ exports.createNodes = [
         ...run.flatMap((c) => extra(c, [`${c.dir}/**`, `!${c.dir}/target/**`, `!${c.dir}/**/*.md`], tests)),
       ]);
     };
-    const results = workspaces.map((m) => [m, { projects: byManifest.get(m) }]);
+    const results: CreateNodesResultArray = workspaces.map((m) => [m, { projects: byManifest.get(m) }] as const);
     const packages = Object.fromEntries(
       Object.entries(packageDeps).map(([pkg, deps]) => [
         pkg,
@@ -626,7 +696,7 @@ exports.createNodes = [
         },
       ])
     );
-    if (results.length) Object.assign(results[0][1].projects, packages);
+    if (results.length) Object.assign(results[0][1].projects!, packages);
     return results;
   },
 ];

@@ -14,7 +14,7 @@
     ],
     "browser": [
       {
-        "runtime": "node tooling/nx/chromium-build.js"
+        "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"
       }
     ],
     "nativeToolchain": [
@@ -89,7 +89,7 @@
   },
   "plugins": [
     "./tooling/nx/lua.ts",
-    "./tooling/nx/rust.js"
+    "./tooling/nx/rust.ts"
   ],
   "targetDefaults": {
     "lint": {

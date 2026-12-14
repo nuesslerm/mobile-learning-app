@@ -1014,8 +1014,8 @@ fn the_sandbox_and_the_runner_hash_alike() {
     // When the runner has a newer Chromium, Then only the browser test differs
     std::fs::create_dir(runner.browsers.join("chromium-1201")).unwrap();
     let (code, report) = against(&runner, &[]);
-    assert_eq!((code, drifted(&report)), (1, caused_by(&["e2e-web:e2e-browser"], &["runtime:node tooling/nx/chromium-build.js"])), "{report}");
-    assert_eq!(report["causes"]["runtime:node tooling/nx/chromium-build.js"]["mine"], json!("chromium-1201"), "{report}");
+    assert_eq!((code, drifted(&report)), (1, caused_by(&["e2e-web:e2e-browser"], &["runtime:node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"])), "{report}");
+    assert_eq!(report["causes"]["runtime:node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"]["mine"], json!("chromium-1201"), "{report}");
     std::fs::remove_dir(runner.browsers.join("chromium-1201")).unwrap();
 
     // When a source file of the pure package differs, Then exactly that package's tasks differ, on its files
@@ -1247,7 +1247,7 @@ fn the_chromium_a_browser_test_hashes_on_follows_the_pinned_playwright_not_the_i
             Some(text) => std::fs::write(ws.join("pnpm-lock.yaml"), text).unwrap(),
             None => std::fs::remove_file(ws.join("pnpm-lock.yaml")).unwrap_or(()),
         }
-        let out = Command::new("node").arg(repo_root().join("tooling/nx/chromium-build.js")).current_dir(&ws).env("PLAYWRIGHT_BROWSERS_PATH", &browsers).env_remove("WF_CHROMIUM").output().unwrap();
+        let out = Command::new("node").arg("--disable-warning=MODULE_TYPELESS_PACKAGE_JSON").arg(repo_root().join("tooling/nx/chromium-build.ts")).current_dir(&ws).env("PLAYWRIGHT_BROWSERS_PATH", &browsers).env_remove("WF_CHROMIUM").output().unwrap();
         String::from_utf8(out.stdout).unwrap().trim().to_string()
     };
 

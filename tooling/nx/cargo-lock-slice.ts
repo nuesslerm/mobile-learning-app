@@ -1,25 +1,26 @@
-// `node tooling/nx/cargo-lock-slice.js <Cargo.lock> <crate>...`, an Nx runtime input: the hash of the lock entries the crates'
+// `node tooling/nx/cargo-lock-slice.ts <Cargo.lock> <crate>...`, an Nx runtime input: the hash of the lock entries the crates'
 // closure reaches (as `wf ship` keys images), or of the whole file when it does not parse or lacks a crate.
-const { createHash } = require('node:crypto');
-const { existsSync, readFileSync } = require('node:fs');
-const { parse } = require('smol-toml');
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { parse } from 'smol-toml';
 
-const sha = (text) => createHash('sha256').update(text).digest('hex');
+type LockPackage = { name: string; version?: string; source?: string; checksum?: string; dependencies?: string[] };
 
-function closure(text, roots) {
-  let lock;
+const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+
+function closure(text: string, roots: string[]): string[] | null {
+  let lock: { package?: LockPackage[] };
   try {
-    lock = parse(text);
+    lock = parse(text) as typeof lock;
   } catch {
     return null;
   }
-  const byName = new Map();
+  const byName = new Map<string, LockPackage[]>();
   for (const p of Array.isArray(lock.package) ? lock.package : []) {
-    if (!byName.has(p.name)) byName.set(p.name, []);
-    byName.get(p.name).push(p);
+    byName.set(p.name, [...(byName.get(p.name) ?? []), p]);
   }
   // a dependency is written `name`, `name version` or `name version (source)`
-  const find = (spec) => {
+  const find = (spec: string) => {
     const [name, version, source] = String(spec).split(' ');
     return (byName.get(name) ?? []).find(
       (p) => (!version || p.version === version) && (!source || `(${p.source})` === source)
@@ -27,13 +28,13 @@ function closure(text, roots) {
   };
   const start = roots.map((r) => (byName.get(r) ?? []).find((p) => !p.source));
   if (start.some((p) => !p)) return null;
-  const seen = new Map();
-  for (const stack = [...start]; stack.length; ) {
-    const p = stack.pop();
+  const seen = new Map<string, LockPackage>();
+  for (const stack = start as LockPackage[]; stack.length; ) {
+    const p = stack.pop() as LockPackage;
     const key = [p.name, p.version, p.source ?? '', p.checksum ?? ''].join(' ');
     if (seen.has(key)) continue;
     seen.set(key, p);
-    stack.push(...(p.dependencies ?? []).map(find).filter(Boolean));
+    stack.push(...(p.dependencies ?? []).map(find).filter((d): d is LockPackage => Boolean(d)));
   }
   return [...seen.keys()].sort();
 }

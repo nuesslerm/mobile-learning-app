@@ -12,7 +12,7 @@
   "include": [
     "*.ts",
     "*.mjs",
-    "tooling/nx/lua.ts"
+    "tooling/nx/*.ts"
   ],
   "exclude": [
     "node_modules",
