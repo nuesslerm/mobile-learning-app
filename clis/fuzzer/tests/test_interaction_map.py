@@ -387,6 +387,26 @@ class InteractionMapTests(unittest.TestCase):
             ["unknown-effect"],
         )
 
+    def test_given_simple_viewer_callbacks_when_mapped_then_closing_starts_at_the_overlay(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              const [viewing, setViewing] = useState(false);
+              return <>
+                <Thumbnail testID="OpenPhoto" onOpen={() => setViewing(true)} />
+                {viewing && <PhotoViewer testID="Photo" onClose={() => setViewing(false)} />}
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = {action["action"]: action for action in mapped["interactions"]}
+        edges = {edge["action"]: edge for edge in mapped["graph"]["edges"]}
+        nodes = {node["id"]: node for node in mapped["graph"]["nodes"]}
+        opening = edges[actions["open"]["id"]]
+        closing = edges[actions["close"]["id"]]
+        self.assertEqual(nodes[opening["to"]]["state"]["value"], {"kind": "literal", "value": True})
+        self.assertEqual(nodes[closing["to"]]["state"]["value"], {"kind": "literal", "value": False})
+        self.assertEqual(nodes[closing["from"]]["state"]["status"], "overlay")
+
     def test_given_a_sheet_reads_hook_state_through_props_when_mapped_then_revealing_writes_link(self) -> None:
         self.write("app/index.tsx", """
             function useConsole() {

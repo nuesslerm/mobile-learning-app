@@ -108,6 +108,7 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
   observed?: ObservedManifest;
 }) {
   const branch = branchId ? map.byBranch.get(branchId) : undefined;
+  const origin = action?.from.state.branch ? map.byBranch.get(action.from.state.branch) : undefined;
   const priority = action && map.byPriority.get(action.id);
   const observedPathCount = action
     ? (observed?.actions[action.id] ?? []).reduce((count, item) => count + item.paths, 0) : 0;
@@ -117,14 +118,19 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
       const match = map.byAction.get(id);
       return match ? [match] : [];
     });
+    const available = [...new Map((current?.actions ?? []).filter(candidate => candidate.from.state.branch === branch.id)
+      .map(candidate => [JSON.stringify([candidate.source, candidate.event, candidate.edge.to]), candidate])).values()];
     return <aside className="map-inspector" aria-label="Rendered view details">
       <button className="map-back" type="button" onClick={() => choose({ route: current?.id })}><ArrowLeft size={15} />{current?.label}</button>
       <h2>{branch.selector?.value ?? branch.label ?? words(branch.status)}</h2>
       <p className="map-muted">{words(branch.status)} view</p>
-      <Conditions conditions={branch.conditions} />
+      {available.length > 0 && <section className="map-detail-section"><h3>Actions in this view</h3>
+        <Effects actions={available} choose={chooseAction} />
+      </section>}
       {triggers.length > 0 && <section className="map-detail-section"><h3>Actions that can reveal this view</h3>
         <Effects actions={triggers} choose={chooseAction} />
       </section>}
+      <Conditions conditions={branch.conditions} />
       <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={branch.source} /></section>
     </aside>;
   }
@@ -142,6 +148,10 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
     <dl className="map-fields">
       <div><dt>Control</dt><dd>{action.selector?.strategy ? <code>{action.selector.strategy} · {action.selector.value ?? action.selector.expression}</code> : 'No static selector'}</dd></div>
       <div><dt>Event</dt><dd><code>{action.event ?? action.action}</code></dd></div>
+      {origin && <div><dt>From</dt><dd><button className="map-text-button" type="button"
+        onClick={() => choose({ route: groupKey(action.from), branch: origin.id })}>
+        {origin.selector?.value ?? origin.label ?? words(origin.status)}<ArrowRight size={14} />
+      </button></dd></div>}
       <div><dt>Destination</dt><dd>{action.to?.state.kind === 'base' && map.byRoute.has(groupKey(action.to))
         ? <button className="map-text-button" type="button" onClick={() => choose({ route: groupKey(action.to!) })}>{outcome(action)}<ArrowRight size={14} /></button>
         : outcome(action)}</dd></div>

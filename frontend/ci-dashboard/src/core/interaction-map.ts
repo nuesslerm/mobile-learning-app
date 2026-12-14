@@ -173,6 +173,7 @@ export function actionName(action: Action): string {
   if (action.label) return action.label;
   const selector = action.selector;
   if (selector?.value) return selector.strategy === 'id' ? words(selector.value) : selector.value;
+  if (action.action === 'close' || action.action === 'dismiss') return words(action.action);
   return selector?.expression ?? words(action.event ?? action.action);
 }
 

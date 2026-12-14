@@ -380,7 +380,15 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const promotesFallback = (actions[0]?.kind === 'state-write' || actions[0]?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event, choices).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
-            actions.push({ kind: existingFallback ?? 'unknown-effect', handlerExpression: handler.getText() });
+            const callback = unwrap(ts, handler);
+            const body = callback && ts.isArrowFunction(callback) ? unwrap(ts, callback.body) : undefined;
+            const write = actions.length === 1 ? actions[0].stateEffect : undefined;
+            const literalVisibility = (event === 'onOpen' || event === 'onClose' || event === 'onDismiss') &&
+              body && ts.isCallExpression(body) && !body.questionDotToken &&
+              write?.storage === 'local' && write.value.kind === 'literal' && typeof write.value.value === 'boolean';
+            actions.push({ kind: existingFallback ?? 'unknown-effect',
+              ...(literalVisibility ? { stateEffect: write } : { handlerExpression: handler.getText() }),
+            });
           }
           effects.push(...actions.map((action, index) => ({
             ...action, event,

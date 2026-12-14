@@ -44,6 +44,9 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
   }
   for (const route of routes) node({ route: route.route, entryMode: null }, { kind: 'base' });
   const sidebar = () => node({ route: null, entryMode: 'sidebar' }, { kind: 'overlay', overlay: 'sidebar', open: true });
+  const sourceKey = ({ route, entryMode, layout, source }: Scope & { source: RenderBranch['source'] }) =>
+    JSON.stringify([route, entryMode, layout ?? null, source.path, source.line, source.column]);
+  const overlays = Map.groupBy(branches.filter(branch => branch.status === 'overlay'), sourceKey);
 
   for (const action of actions) {
     const scope = {
@@ -51,8 +54,13 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
       entryMode: action.route === null ? action.entryMode : null,
       ...(action.layout ? { layout: action.layout } : {}),
     };
-    const from = action.entryMode === 'sidebar' || action.entryMode === 'open-drawer'
-      ? sidebar() : node(scope, { kind: 'base' });
+    const closing = action.event === 'onClose' || action.event === 'onDismiss';
+    const matchingOverlays = closing ? (overlays.get(sourceKey(action)) ?? []).filter(branch =>
+      branch.conditions.every(guard => action.conditions.some(condition =>
+        condition.expression === guard.expression && condition.when === guard.when))) : [];
+    const from = action.entryMode === 'sidebar' || action.entryMode === 'open-drawer' ? sidebar() :
+      matchingOverlays.length === 1 ? node(scope, { kind: 'render', branch: matchingOverlays[0].id, status: 'overlay' })
+        : node(scope, { kind: 'base' });
     let to: string | null = null;
     let resolution = action.resolution;
     const path = action.target?.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
