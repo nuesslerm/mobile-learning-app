@@ -19,7 +19,7 @@ export function FlowsTab({ active, fixedLayout }: { active: boolean; fixedLayout
   const layout = fixedLayout ?? pickedLayout;
   return (
     <View style={{ flex: 1, display: active ? 'flex' : 'none' }} testID="DashboardsFlows">
-      {active ? <LayoutExposure key={layout} layout={layout} fixed={fixedLayout !== undefined} /> : null}
+      {active ? <LayoutExposure key={`exposure-${layout}`} layout={layout} fixed={fixedLayout !== undefined} /> : null}
       {fixedLayout ? null : <Stack paddingX="lg" paddingY="xs">
         <Tabs variant="underline" tabs={FLOW_LAYOUTS} value={layout}
           onValueChange={(value) => { const next = flowLayoutOf(value); if (next) setPickedLayout(next); }} testID="Flows-Layout" />
