@@ -5823,3 +5823,7 @@ Opening Home alone hit a root fingerprint mismatch and left the saved Tamil grap
 ### December 14 · Verify compressed fuzzer evidence in CI
 
 One local read of the staged Dashboards bundle reproduced the missing compressed-file checksum failure. Keeping the compressed index alongside the decoded SQLite file verified all four checksums in 0.12 s after 3.18 s of decompression. The decoded index matched the recorded file byte for byte and passed SQLite integrity checking. Keep both files in runner scratch space through verification so the workflow supports both compressed and decoded checksum manifests.
+
+### December 14 · Tamagui compiler: list `@tamagui/stacks` and the DS primitives
+
+The production iOS bundle (`wf ci compiler-output`, single-skin tamagui) went from 74 + 72 to 52 + 48 stacks left to the runtime (146 to 100 counted by the CI gate), 168 to 214 hoisted styles and 31 to 40 theme-bound views after naming `@tamagui/stacks` and `@lib/tamagui-design-system/primitives` in `components`. Listing the whole DS barrel breaks the compile. The sim frame benchmark (`wf perf frames`, Appium driver, production Metro, iPhone 17 sim) did not give matched pairs: one journey per build passed (compiler off coding-agent 449 captured frames, new list settings 547), the others timed out, and the capture gap p95 (31.7 to 33.3 ms) is the recorder's floor, so it cannot tell the builds apart. Keep the bundle counts as the compiler evidence and the CI floors as the guard; a render-count comparison (`measure_renders`) is still open.
