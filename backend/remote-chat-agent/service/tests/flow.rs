@@ -54,6 +54,8 @@ mod agent_opencode;
 mod ask_executor;
 #[path = "flow/ask_executor_files.rs"]
 mod ask_executor_files;
+#[path = "flow/ask_executor_run.rs"]
+mod ask_executor_run;
 #[path = "flow/agent_threads.rs"]
 mod agent_threads;
 #[path = "flow/agent_workspace.rs"]

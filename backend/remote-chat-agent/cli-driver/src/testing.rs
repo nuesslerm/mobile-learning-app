@@ -359,6 +359,7 @@ pub fn opencode_server() -> Arc<ScriptedLinker> {
         let parts: Vec<&str> = route.trim_matches('/').split('/').collect();
         let mut busy = busy.lock().unwrap_or_else(|p| p.into_inner());
         match (m["method"].as_str().unwrap_or_default(), parts.as_slice()) {
+            ("GET", ["find", "file"]) => vec![response(id, 200, json!([]))],
             ("POST", ["session"]) => vec![response(id, 200, json!({"id": format!("ses-{}", sessions.fetch_add(1, Ordering::SeqCst) + 1)}))],
             ("GET", ["session", "ses-missing"]) => vec![response(id, 404, json!({"name": "NotFoundError", "data": {"message": "Session not found: ses-missing"}}))],
             ("GET" | "PATCH", ["session", session]) => vec![response(id, 200, json!({"id": session}))],

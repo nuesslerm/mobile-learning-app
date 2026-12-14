@@ -109,6 +109,9 @@ pub struct App {
     /// The shared pool cooldowns a one-shot run reads and writes.
     pub ledgers: Arc<dyn Ledgers>,
     pub files: Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>,
+    /// What the one-shot ladder reads and writes its staging, run log and ledger files with, and runs its diff stat with.
+    pub ask_files: Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>,
+    pub ask_commands: Arc<dyn Commands>,
     pub hosts: Arc<dyn rca_service_core::application::runs::RunHosts>,
     /// Text out of the PDFs, Word documents and pictures the routes and attachments read.
     pub documents: Arc<dyn DocumentText>,
@@ -152,7 +155,7 @@ impl App {
         let planner = Planner::new(client.clone());
         let ws = Arc::new(ws::Context { orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
         let edit_stats = EditStats::new(&ports.env.settings(), Arc::clone(&ports.outbound), config.edit_stats_flush, rca_service_core::application::edit_stats::host_name(ports.files.as_ref()), client.clone());
-        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, hosts: ports.hosts, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
+        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, ask_files: ports.ask_files, ask_commands: ports.ask_commands, hosts: ports.hosts, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
     }
 
     /// Loads the threads on disk and interrupts the turns a crash left running.

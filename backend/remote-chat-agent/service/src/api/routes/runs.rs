@@ -87,7 +87,7 @@ pub async fn post(Call { app, req, body }: Call) -> Response {
         attach: asked.attach.unwrap_or_default().into_iter().map(String::from).collect(),
         command: asked.command.map(String::from),
     };
-    let (client, commands, ledgers, fs, hosts, ids) = (app.opencode.clone(), app.commands.clone(), app.ledgers.clone(), app.files.clone(), app.hosts.clone(), app.orch.engine.ids());
+    let (client, commands, ledgers, fs, hosts, ids) = (app.opencode.clone(), app.ask_commands.clone(), app.ledgers.clone(), app.ask_files.clone(), app.hosts.clone(), app.orch.engine.ids());
     let cwd = request.cwd.clone().unwrap_or_default();
     // The run is a blocking walk through `rca-core`'s `run_once`; it gets a thread of its own and drives the async calls it makes.
     let handle = tokio::runtime::Handle::current();
@@ -113,7 +113,7 @@ pub async fn purge(Call { app, req, .. }: Call) -> Response {
     let Some(caller) = req.query_param("caller").filter(|c| !c.is_empty()) else {
         return respond(400, &json!({ "error": "caller is required", "code": "INVALID_REQUEST" }));
     };
-    let (client, fs, handle) = (app.opencode.clone(), app.files.clone(), tokio::runtime::Handle::current());
+    let (client, fs, handle) = (app.opencode.clone(), app.ask_files.clone(), tokio::runtime::Handle::current());
     match tokio::task::spawn_blocking(move || runs::purge(&handle, &client, fs.as_ref(), &caller)).await {
         Ok(dropped) => respond(200, &json!({ "dropped": dropped })),
         Err(_) => respond(500, &json!({ "error": "Internal error", "code": "INTERNAL_ERROR" })),
@@ -126,7 +126,7 @@ pub async fn log(Call { app, req, .. }: Call) -> Response {
         return unauthorized();
     }
     let limit = req.query_param("limit").and_then(|n| n.parse::<usize>().ok());
-    respond(200, &json!({ "log": runs::run_log(app.files.as_ref(), &app.env.settings(), limit) }))
+    respond(200, &json!({ "log": runs::run_log(app.ask_files.as_ref(), &app.env.settings(), limit) }))
 }
 
 /// `GET /runs/list[?agent=a][&q=text]`: the newest one-shot runs for the app's runs list, newest first. The service secret as `X-Bot-Secret` or as `Authorization: Bearer`.
@@ -136,7 +136,7 @@ pub async fn list(Call { app, req, .. }: Call) -> Response {
     }
     let file = runs::dispatch_runs_file(&app.env.settings());
     let (agent, q) = (req.query_param("agent").filter(|a| !a.is_empty()), req.query_param("q").filter(|q| !q.is_empty()));
-    let found = dispatch_runs::list(app.files.as_ref(), &file, app.opencode.now_ms() as i64, agent.as_deref(), q.as_deref());
+    let found = dispatch_runs::list(app.ask_files.as_ref(), &file, app.opencode.now_ms() as i64, agent.as_deref(), q.as_deref());
     respond(200, &json!({ "runs": found }))
 }
 
@@ -149,7 +149,7 @@ pub async fn detail(Call { app, req, .. }: Call) -> Response {
         return respond(400, &json!({ "error": "run id is required", "code": "INVALID_REQUEST" }));
     };
     let file = runs::dispatch_runs_file(&app.env.settings());
-    match dispatch_runs::get(app.files.as_ref(), &file, app.opencode.now_ms() as i64, id) {
+    match dispatch_runs::get(app.ask_files.as_ref(), &file, app.opencode.now_ms() as i64, id) {
         Some(run) => respond(200, &run),
         None => respond(404, &json!({ "error": "unknown run", "code": "NOT_FOUND" })),
     }

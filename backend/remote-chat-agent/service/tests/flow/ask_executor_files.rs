@@ -11,13 +11,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-type Files = Arc<Mutex<BTreeMap<String, Vec<u8>>>>;
+pub type Files = Arc<Mutex<BTreeMap<String, Vec<u8>>>>;
 
 fn answer(result: Value) -> Result<ActionOutput, RemoteError> {
     Ok(ActionOutput { result, output: String::new() })
 }
 
-fn executor() -> (Arc<AskExecutor>, Files, Arc<ScriptedChannel>) {
+pub fn executor() -> (Arc<AskExecutor>, Files, Arc<ScriptedChannel>, Arc<Registry>) {
     let files: Files = Arc::default();
     let held = files.clone();
     let b64 = base64::engine::general_purpose::STANDARD;
@@ -80,8 +80,8 @@ fn executor() -> (Arc<AskExecutor>, Files, Arc<ScriptedChannel>) {
     let at = AskExecutor::new("ask-w".into());
     let registry = Arc::new(Registry::default());
     registry.open("ask-w", channel.clone()).unwrap();
-    at.bind(registry);
-    (at, files, channel)
+    at.bind(registry.clone());
+    (at, files, channel, registry)
 }
 
 /// The files adapter blocks, so it is driven from a blocking thread as the ladder's run is.
@@ -91,7 +91,7 @@ async fn on_a_blocking_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send
 
 #[tokio::test]
 async fn given_an_executor_when_files_are_written_appended_read_listed_and_removed_then_each_goes_through_its_action() {
-    let (at, files, _) = executor();
+    let (at, files, _, _) = executor();
     let handle = tokio::runtime::Handle::current();
 
     let seen = on_a_blocking_thread(move || {
@@ -125,7 +125,7 @@ async fn given_an_executor_when_files_are_written_appended_read_listed_and_remov
 
 #[tokio::test]
 async fn given_an_executor_when_a_command_runs_then_the_program_is_quoted_in_the_asked_directory_and_a_failure_carries_its_output() {
-    let (at, _, channel) = executor();
+    let (at, _, channel, _) = executor();
     let commands = ExecCommands::new(at);
 
     let stat = commands.run("git", &["diff", "--stat", "a b"], Some(Path::new("/w/ask/s1")), None).await.expect("the command succeeds");

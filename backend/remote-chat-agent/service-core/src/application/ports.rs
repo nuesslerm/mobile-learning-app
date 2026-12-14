@@ -21,6 +21,9 @@ pub struct Ports {
     pub outbound: Arc<dyn Outbound>,
     pub ledgers: Arc<dyn Ledgers>,
     pub files: Arc<dyn WorkspaceFiles>,
+    /// The files and commands of the one-shot ladder: the service's own, or an executor's when one answers its asks.
+    pub ask_files: Arc<dyn WorkspaceFiles>,
+    pub ask_commands: Arc<dyn Commands>,
     /// The host of a one-shot run's attempts.
     pub hosts: Arc<dyn super::runs::RunHosts>,
     pub env: Arc<dyn Environment>,

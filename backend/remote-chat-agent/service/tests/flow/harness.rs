@@ -111,6 +111,8 @@ pub struct Options {
     pub ledger_error: Option<&'static str>,
     /// The workspace files the routes read; the host's own files when none.
     pub files: Option<Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>>,
+    /// The files of the one-shot ladder; `files` when none.
+    pub ask_files: Option<Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>>,
     /// The CLI of a turn runs at the workspace host through the executor, as in production; otherwise the flow's spawner starts it.
     pub at_workspace: bool,
     /// The `browser` group answers instead of refusing.
@@ -126,7 +128,7 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None }
+        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, ask_files: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None }
     }
 }
 
@@ -206,6 +208,11 @@ pub fn service_over_loopback(env: &Env, options: Options, url: &str) -> Service 
     build(env, options, FakeOpencode::new(), transport, FakeCommands::new(), FakeOutbound::new())
 }
 
+/// The service whose opencode is reached through `transport` (an executor's bridge), the other ports doubled.
+pub fn service_over_transport(env: &Env, options: Options, transport: Arc<dyn remote_chat_agent_core::application::ports::Opencode>) -> Service {
+    build(env, options, FakeOpencode::new(), transport, FakeCommands::new(), FakeOutbound::new())
+}
+
 /// The service whose provider CLIs start where the options say (the workspace's executor, or the flow's own scripted servers), the other ports doubled.
 pub fn service_spawning(env: &Env, options: Options) -> Service {
     let opencode = FakeOpencode::new();
@@ -250,7 +257,7 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
     let settings = env.source().settings();
     let client = rca_service::compose::opencode_client(transport, env.source());
     let (orch, gateway) = rca_service::compose::orchestration(&config, &client, env.source().as_ref());
-    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port, outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), hosts: Arc::new(remote_chat_agent_host::Hosts), env: env.source() };
+    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts), env: env.source() };
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();
     Service { router: router(Arc::clone(&app)), app, opencode, commands, outbound, spawner, models, clock }
