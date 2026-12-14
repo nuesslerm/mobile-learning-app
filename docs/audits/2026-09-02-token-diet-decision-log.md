@@ -5774,3 +5774,7 @@ The new SQLite query reproduced the independently enumerated first missing edges
 ### December 14 · Reattach an archived outcome after strict replay
 
 From a copy of checkpoint 10, Chromium replayed the three-step Tamil handwriting path twice and restored the exact historical outcome. The CLI run took 27.98 seconds including browser startup and recording. It reopened one saved screen with 21 eligible actions and kept all other outcomes on the source action. A separate Settings About recovery reached a different fingerprint. The saved graph stayed byte-identical and SQLite gained one failed replay receipt. Test runs `run-0d19aeb005d26a2d` and `run-b671e085e813003f`.
+
+### December 14 · Rank detached witnesses by actions one replay can reopen
+
+The same 73 checkpoint 15 browser graphs yielded 229 witnesses under both rankings. With one candidate per fixture, the sum of immediately reachable pending actions rose from **3,950 to 4,350**. Nine fixtures improved, and 13 candidates had zero immediately reachable pending actions. The ranking calls took **0.099 seconds** before the change and **0.095 seconds** after it in one local pass excluding SQLite reads. Lead with the immediate count and keep the historical dependent-action count and exact witness for further recovery. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130).

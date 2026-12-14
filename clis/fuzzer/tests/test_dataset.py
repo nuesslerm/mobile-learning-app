@@ -96,6 +96,37 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(candidate["shortestWitness"], [*root_path, missing])
         self.assertIn("current", graph["screens"]["ready"]["configure"])
 
+    def test_given_a_missing_edge_between_reachable_screens_when_ranked_then_new_coverage_comes_first(self):
+        shortcut = {"screen": "root", "target": "shortcut", "nextScreen": "ready"}
+        older = {"screen": "ready", "target": "older", "nextScreen": "distant"}
+        direct = {"screen": "root", "target": "direct", "nextScreen": "near"}
+        graph = {
+            "start": "root",
+            "screens": {
+                "root": {"open": {"ready": {}}},
+                "ready": {},
+                "distant": {"one": {}, "two": {}, "three": {}},
+                "near": {"tap": {}, "covered": {}, "next": {"child": {}}},
+                "child": {"tap": {}},
+            },
+            "actions": {"shortcut": {"verb": "tap-on"}, "direct": {"verb": "tap-on"}},
+            "deferred": {"near": ["covered"]},
+            "replayDrift": [
+                {"priorOutcomes": {"distant": {"route": [shortcut, older]}}},
+                {"priorOutcomes": {"near": {"route": [direct]}}},
+            ],
+        }
+        with TemporaryDirectory() as working:
+            dataset = Dataset("wf", Path(working) / "crawl.sqlite")
+            with patch.object(dataset, "graph", return_value=graph):
+                direct_candidate, historical_candidate = dataset.detached("crawl", limit=2)["candidates"]
+
+        self.assertEqual(direct_candidate["shortestWitness"], [direct])
+        self.assertEqual(direct_candidate["immediatelyReachableActions"], 2)
+        self.assertEqual(historical_candidate["shortestWitness"], [shortcut])
+        self.assertEqual(historical_candidate["pendingActions"], 3)
+        self.assertEqual(historical_candidate["immediatelyReachableActions"], 0)
+
     def test_given_published_crawl_and_replay_runs_when_importing_recordings_then_saved_graphs_are_not_replaced(self):
         graph = {"schema": crawl.SCHEMA, "fixture": "settings", "platform": "browser",
                  "build": "original", "start": "root"}

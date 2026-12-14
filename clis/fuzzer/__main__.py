@@ -106,7 +106,10 @@ def _parse():
     scope.add_argument("--build", required=True)
     journey_query = dataset.add_parser("journey", parents=[database, scope])
     journey_query.add_argument("--journey", required=True)
-    detached = dataset.add_parser("detached", parents=[database, scope])
+    detached = dataset.add_parser(
+        "detached", parents=[database, scope],
+        description="Rank exact recovery witnesses by the pending actions one restored edge makes reachable.",
+    )
     detached.add_argument("--limit", type=int, default=20, help="maximum number of ranked recovery candidates")
     comparison = dataset.add_parser("compare", parents=[database, scope])
     comparison.add_argument("--journey", required=True)

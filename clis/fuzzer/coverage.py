@@ -142,14 +142,20 @@ def detached_candidates(graph):
                         witnesses[edge] = route[:index + 1]
                 break
 
+    detached = {screen: actions for screen, actions in screens.items() if screen not in reachable}
+    targets = {target for _, _, target in witnesses}
+    gained = {target: sum(pending.get(screen, 0) for screen, _, _ in walks(detached, target, {}))
+              for target in targets}
     candidates = []
     for (screen, action, target), witness in witnesses.items():
         screens_affected = affected[(screen, action, target)]
         candidates.append({"source": screen, "action": action, "destination": target,
                            "definition": graph["actions"][action], "shortestWitness": witness,
+                           "immediatelyReachableActions": gained[target],
                            "pendingActions": sum(pending[state] for state in screens_affected),
                            "dependentScreens": len(screens_affected)})
-    candidates.sort(key=lambda item: (-item["pendingActions"], len(item["shortestWitness"]),
+    candidates.sort(key=lambda item: (-item["immediatelyReachableActions"], -item["pendingActions"],
+                                      len(item["shortestWitness"]),
                                       item["source"], item["action"], item["destination"]))
     return {"detachedPendingActions": sum(pending.values()),
             "attributedPendingActions": sum(pending[state] for state in attributed),
