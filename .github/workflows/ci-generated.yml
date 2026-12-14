@@ -159,6 +159,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "1"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -180,6 +197,15 @@ jobs:
           projects="crate-agent-api-client,crate-cdp,crate-electron-run,crate-harness-flow,crate-mimic-plan-core,crate-mimic-script-net,crate-orca-crypto,crate-orca-map-workspace,crate-secrets,crate-telemetry,crate-wf-lib,crate-wf-login"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "1"
+        if: "${{ !cancelled() }}"
   rust-2:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-client +30"
     needs:
@@ -203,6 +229,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "2"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -224,6 +267,15 @@ jobs:
           projects="crate-agent-api-accounts,crate-agent-api-catalog,crate-device-api,crate-harness-android,crate-harness-core,crate-orca-serve,crate-pipeline,crate-rca,crate-remote-chat-agent-render,crate-serve-lifecycle"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "2"
+        if: "${{ !cancelled() }}"
   rust-3:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-browser, crate-agent-api-git, crate-agent-api-state +29"
     needs:
@@ -247,6 +299,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "3"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -268,6 +337,15 @@ jobs:
           projects="crate-agent-api-browser,crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-agent-config-sync,crate-cli-http,crate-fuzzer-store,crate-mimic-script-core,crate-orca-map-mobile,crate-orca-map-settings,crate-rca-code,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-t3-core,crate-wf-harness,crate-wf-tailnet"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "3"
+        if: "${{ !cancelled() }}"
   rust-4:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-runs, crate-agent-api-schedules, crate-agent-api-workspace +29"
     needs:
@@ -291,6 +369,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "4"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -312,6 +407,15 @@ jobs:
           projects="crate-agent-api-schedules,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-exec-fs,crate-exec-preview,crate-exec-proc,crate-exec-testkit,crate-mimic-core,crate-orca-core,crate-orca-map-git,crate-wf-bench,crate-wf-mimic,crate-wf-testkit"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "4"
+        if: "${{ !cancelled() }}"
   rust-5:
     name: "cargo-clippy, cargo-contract-nx_crates, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-hosted +30"
     needs:
@@ -335,6 +439,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "5"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -363,6 +484,15 @@ jobs:
           projects="crate-exec-git,crate-mimic-coverage-core,crate-mimic-proxy-core,crate-mimic-script-host,crate-orca-map-schedules,crate-orca-map-terminal,crate-rca-agent-core,crate-rca-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-t3-http"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "5"
+        if: "${{ !cancelled() }}"
   rust-6:
     name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-git +30"
     needs:
@@ -386,6 +516,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "6"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -407,6 +554,15 @@ jobs:
           projects="crate-agent-api-agent,crate-agent-api-attachments,crate-agent-api-proto,crate-blob-cache,crate-ci-store,crate-orca-map-browser,crate-orca-map-state,crate-perf-store,crate-pipeline-reporting,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bucket"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "6"
+        if: "${{ !cancelled() }}"
   rust-7:
     name: "cargo-clippy, cargo-contract, cargo-flow, cargo-unit · crate-agent-api-preview, crate-agent-api-service, crate-agent-api-workspace +31"
     needs:
@@ -430,6 +586,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "7"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -458,6 +631,15 @@ jobs:
           projects="crate-agent-api-service,crate-agent-api-workspace,crate-exec-hosted,crate-exec-proto,crate-harness-browser,crate-knowledge,crate-pipeline-architecture,crate-rca-exec,crate-remote-chat-agent-speech,crate-t3-contracts,crate-wf"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "7"
+        if: "${{ !cancelled() }}"
   rust-8:
     name: "cargo-clippy, cargo-contract-nx_cache, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-hosted +24"
     needs:
@@ -481,6 +663,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "8"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -509,6 +708,15 @@ jobs:
           projects="crate-agent-api-hosted,crate-agent-api-preview,crate-agent-api-runs,crate-exec-pty,crate-orca-map-accounts,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-wf-kit"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "8"
+        if: "${{ !cancelled() }}"
   node-1:
     name: "check:bundle:editor, check:imports, lint, lint:adapters +18 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +42"
     needs:

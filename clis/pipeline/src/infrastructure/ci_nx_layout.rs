@@ -482,12 +482,26 @@ pub fn job_spec(class_name: &str, index: usize, name: &str, tasks: &[Task], memb
     if template["tools"].as_object().is_some_and(|t| !t.is_empty()) {
         steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": template["tools"]}));
     }
+    let sccache = template["sccache"].as_str().map(|stage| {
+        let driver = "github-actions";
+        let step = |mode: &str| json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "continue-on-error": true, "with": {"driver": driver, "mode": mode, "stage": stage, "shard": (index + 1).to_string()}});
+        let mut save = step("save");
+        save["if"] = json!("${{ !cancelled() }}");
+        (step("restore"), save)
+    });
+    if let Some((restore, _)) = &sccache {
+        steps.push(restore.clone());
+        steps.push(json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "continue-on-error": true, "with": {"driver": "azure", "sccache-driver": "github-actions", "azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "account": "${{ vars.AZURE_NX_CACHE_ACCOUNT }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}}));
+    }
     for (target, projects) in by_target {
         let mut projects = projects;
         projects.sort_unstable();
         let list = projects.join(",");
         let run = format!("projects=\"{list}\"\nif [ \"$AFFECTED\" != all ]; then projects=$(printf '%s\\n' ${{projects//,/ }} | grep -xFf <(printf '%s\\n' \"${{AFFECTED//,/$'\\n'}}\") | paste -sd, - || true); fi\n[ -z \"$projects\" ] || pnpm exec nx run-many -t {target} -p \"$projects\"");
         steps.push(json!({"name": target, "env": {"AFFECTED": "${{ needs.plan.outputs.affected }}"}, "run": run}));
+    }
+    if let Some((_, save)) = sccache {
+        steps.push(save);
     }
     let build = if class_name == "macos" { "wf-build-arm" } else { "wf-build" };
     json!({"id": id, "name": name, "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
@@ -600,5 +614,22 @@ mod tests {
         assert_eq!(publish["env"]["WF_NATIVE_UPDATE_BRANCH"], json!("e2e"));
         assert!(publish["run"].as_str().unwrap().contains("wf ship eas --platform android --branch e2e --pointer"));
         assert!(steps.iter().any(|s| s["with"]["name"] == json!("eas-pointer")));
+    }
+
+    #[test]
+    fn given_a_cargo_class_when_its_job_is_built_then_the_compile_cache_is_restored_before_cargo_and_saved_after() {
+        // Given a rust class that names its sccache stage
+        let templates = json!({"rust": {"runs_on": "ubuntu-24.04", "setup": {}, "tools": {}, "sccache": "flow-tests"}});
+        let tasks = [task("crate-a:cargo-unit", 10.0, &[])];
+
+        // When its second job is built
+        let spec = job_spec("rust", 1, "n", &tasks, &[0], &templates);
+
+        // Then restore comes before the cargo step and a save that runs after failures comes last, keyed by the job's shard
+        let steps = spec["steps"].as_array().unwrap();
+        let modes: Vec<_> = steps.iter().filter(|s| s["uses"] == json!("./.github/actions/sccache-cache")).map(|s| (s["with"]["mode"].clone(), s["with"]["shard"].clone())).collect();
+        assert_eq!(modes, vec![(json!("restore"), json!("2")), (json!("save"), json!("2"))]);
+        assert_eq!(steps.last().unwrap()["if"], json!("${{ !cancelled() }}"));
+        assert!(steps.iter().position(|s| s["uses"] == json!("./.github/actions/sccache-cache")).unwrap() < steps.iter().position(|s| s["name"] == json!("cargo-unit")).unwrap());
     }
 }
