@@ -7,6 +7,8 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["cap", "setup", "days", "spec-out"], flags: &["cold"], positional: Positional::None, ..Spec::NONE };
 const TEMPLATES: &str = include_str!("../../data/ci-step-templates.json");
+/// The generated workflow runs beside the committed one only when asked: a commit message with the marker, or a manual dispatch.
+const GENERATED_WHEN: &str = "github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')";
 const DEFAULT_CAP: usize = 20;
 const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
@@ -278,8 +280,8 @@ fn layout(rest: &[String]) -> Option<i32> {
         })
         .collect();
     if let Some(out) = parsed.val("spec-out") {
-        let plan_job = json!({"id": "plan", "runs_on": "ubuntu-24.04", "steps": [{"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}}, {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "none", "tailnet": "false"}}]});
-        let all: Vec<Value> = std::iter::once(plan_job).chain(specs).collect();
+        let plan_job = json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [{"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}}, {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "none", "tailnet": "false"}}]});
+        let all: Vec<Value> = std::iter::once(plan_job).chain(build_specs()).chain(specs).collect();
         if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&all).unwrap_or_default()) {
             return fail(format!("could not write {out}: {e}"));
         }
@@ -289,6 +291,18 @@ fn layout(rest: &[String]) -> Option<i32> {
         json!({ "ok": true, "tasks": tasks.len(), "known_costs": tasks.iter().filter(|t| table.contains_key(&t.id)).count(), "cost_model": if parsed.flag("cold") { "cold" } else { "expected" }, "setup_s": setup_s, "lanes": lanes })
     );
     Some(0)
+}
+
+/// The jobs that build `wf` once per architecture; every layout job of a class downloads the artifact its setup names.
+pub fn build_specs() -> Vec<Value> {
+    let build = |id: &str, runs_on: &str, artifact: &str| {
+        json!({"id": id, "runs_on": runs_on, "when": GENERATED_WHEN, "steps": [
+            {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
+            {"uses": "./.github/actions/setup-job", "with": {"job": id, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools"}},
+            {"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": artifact, "upload": true}}
+        ]})
+    };
+    vec![build("wf-build", "ubuntu-24.04", "clis"), build("wf-build-arm", "ubuntu-24.04-arm", "clis-arm")]
 }
 
 /// One job spec of `wf ci generate` per layout job: the class's template (runner, setup, tools) around one `nx run-many` per target, each over exactly the projects of that target in the job.
@@ -314,7 +328,8 @@ pub fn job_spec(class_name: &str, index: usize, name: &str, tasks: &[Task], memb
         projects.sort_unstable();
         steps.push(json!({"name": target, "run": format!("pnpm exec nx run-many -t {target} -p {}", projects.join(","))}));
     }
-    json!({"id": id, "name": name, "runs_on": template["runs_on"], "steps": steps})
+    let build = if class_name == "macos" { "wf-build-arm" } else { "wf-build" };
+    json!({"id": id, "name": name, "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
 }
 
 /// `wf ci layout`.

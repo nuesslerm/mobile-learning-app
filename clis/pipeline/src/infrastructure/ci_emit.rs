@@ -22,7 +22,7 @@ fn output_name(artifact: &str) -> String {
     format!("{}_cached", artifact.replace('-', "_"))
 }
 
-/// One job to emit, read from a spec file: `{id, name?, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}`.
+/// One job to emit, read from a spec file: `{id, name?, runs_on, steps, needs?, shards?, produces?, consumes?, when?, outputs?}`.
 /// An artifact declared in `artifacts` with a `key` (an expression over the inputs it is built from) is built once per key: `plan` looks the key up,
 /// its producer is skipped when the key exists, otherwise saves it, and every consumer restores it, so no workflow rebuilds what another already built.
 /// An artifact without a key travels as a run artifact.
@@ -42,6 +42,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
             needs.insert("plan".into());
         }
         let (produces, consumes) = (strs("produces"), strs("consumes"));
+        needs.extend(strs("needs"));
         for artifact in &consumes {
             let from = producer(artifact).ok_or_else(|| format!("{id} consumes `{artifact}` which no job produces"))?;
             needs.insert(from.to_string());
@@ -80,6 +81,11 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
             let conditions: Vec<String> = job["when"].as_str().map(str::to_string).into_iter().chain(skip_if_cached).collect();
             let own = if conditions.is_empty() { String::new() } else { format!(" && ({})", conditions.join(") && (")) };
             body.insert("if".into(), json!(format!("!cancelled() && !contains(needs.*.result, 'failure'){own}")));
+        }
+        if id == "plan" {
+            if let Some(when) = job["when"].as_str() {
+                body.insert("if".into(), json!(when));
+            }
         }
         body.insert("runs-on".into(), job["runs_on"].clone());
         let mut outputs = job["outputs"].as_object().cloned().unwrap_or_default();

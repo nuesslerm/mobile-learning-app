@@ -1,0 +1,910 @@
+name: ci-generated
+"on":
+  workflow_dispatch: {}
+  push:
+    branches:
+      - dev
+jobs:
+  plan:
+    name: plan
+    if: "github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-job
+        with:
+          job: plan
+          wf-source: none
+          tailnet: "false"
+  wf-build:
+    name: wf-build
+    needs:
+      - plan
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: wf-build
+          wf-source: none
+          install: "false"
+          apt-packages: "build-essential musl-tools"
+      - name: "This commit's wf"
+        uses: ./.github/actions/build-wf
+        with:
+          name: clis
+          upload: true
+  wf-build-arm:
+    name: wf-build-arm
+    needs:
+      - plan
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: wf-build-arm
+          wf-source: none
+          install: "false"
+          apt-packages: "build-essential musl-tools"
+      - name: "This commit's wf"
+        uses: ./.github/actions/build-wf
+        with:
+          name: clis-arm
+          upload: true
+  rust-1:
+    name: "cargo-clippy, cargo-e2e, cargo-flow, cargo-unit · crate-agent-api-catalog, crate-agent-api-client, crate-agent-api-git +22"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-1
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-catalog,crate-agent-api-git,crate-agent-api-service,crate-exec-testkit,crate-orca-map-settings"
+      - name: cargo-e2e
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-deploy,crate-mimic-script-core,crate-orca-map-agent,crate-orca-map-workspace,crate-rca-code,crate-wf-lib"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-catalog,crate-agent-api-client,crate-conductor-serve,crate-device-api,crate-exec-hosted,crate-harness-android,crate-mimic-proxy-core,crate-mimic-script-core,crate-orca-map-terminal,crate-orca-serve,crate-pipeline,crate-rca-group-browser,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-wf-testkit"
+  rust-2:
+    name: "cargo-clippy, cargo-contract-nx_crates, cargo-e2e, cargo-flow +2 · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-client +22"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-2
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-workspace,crate-cdp,crate-ci-store,crate-cli-http,crate-exec-fs,crate-harness-flow,crate-orca-core,crate-orca-map-mobile,crate-pipeline,crate-rca-group-agent,crate-rca-group-catalog,crate-rca-ladder,crate-rca-service,crate-wf-testkit"
+      - name: cargo-contract-nx_crates
+        run: "pnpm exec nx run-many -t cargo-contract-nx_crates -p crate-pipeline"
+      - name: cargo-e2e
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-harness-flow"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-api-client,crate-cdp,crate-wf-mimic"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-attachments,crate-t3-store"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-agent,crate-blob-cache,crate-mimic-coverage-core,crate-orca-map-git,crate-orca-map-state,crate-orca-map-workspace,crate-perf-store"
+  rust-3:
+    name: "cargo-clippy, cargo-e2e-ask, cargo-e2e-smoke, cargo-flow +2 · crate-agent-api-runs, crate-agent-config-sync, crate-exec-browser +24"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-3
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-exec-preview,crate-exec-proto,crate-harness-core,crate-knowledge,crate-mimic-script-host,crate-model-call,crate-orca-map-workspace,crate-perf-store,crate-pipeline-reporting,crate-rca-mobile-core,crate-rca-serve,crate-wf,crate-wf-harness"
+      - name: cargo-e2e-ask
+        run: "pnpm exec nx run-many -t cargo-e2e-ask -p crate-rca"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-harness-flow"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-orca-serve,crate-rca-exec,crate-secrets"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-orca-serve"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-runs,crate-agent-config-sync,crate-exec-browser,crate-exec-git,crate-orca-map-agent,crate-rca-group-git,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-host"
+  rust-4:
+    name: "cargo-clippy, cargo-e2e-compare_features, cargo-unit · crate-agent-api-client, crate-agent-api-preview, crate-agent-api-schedules +9"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-4
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-client,crate-agent-api-schedules,crate-rca-code,crate-telemetry,crate-wf-lazy"
+      - name: cargo-e2e-compare_features
+        run: "pnpm exec nx run-many -t cargo-e2e-compare_features -p crate-rca"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-preview,crate-mimic-script-host,crate-rca-core,crate-rca-group-agent,crate-rca-group-catalog,crate-rca-service"
+  rust-5:
+    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-hosted, crate-agent-api-workspace +22"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-5
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-accounts,crate-agent-api-hosted,crate-blob-cache,crate-conductor-serve,crate-mimic-core,crate-mimic-proxy-core,crate-rca-group-browser,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-t3-serve,crate-wf-bench,crate-wf-bucket,crate-wf-kit"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-rca,crate-wf-harness"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-mimic-core,crate-mimic-script-net,crate-wf,crate-wf-harness"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-workspace,crate-deploy,crate-exec-preview,crate-exec-proc,crate-mimic-script-net,crate-serve-lifecycle,crate-wf-login,crate-wf-mimic,crate-wf-tailnet"
+  rust-6:
+    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-integration +1 · crate-agent-api-git, crate-agent-api-preview, crate-agent-api-service +23"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-6
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-preview,crate-orca-crypto,crate-orca-map-accounts,crate-orca-map-terminal,crate-orca-serve,crate-pipeline-architecture,crate-rca-agent-core,crate-rca-core,crate-rca-group-preview,crate-rca-group-workspace,crate-remote-chat-agent-speech,crate-t3-contracts,crate-wf-lib,crate-wf-mimic"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-bench"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-config-sync,crate-cli-http,crate-orca-map-state"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-t3-serve"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-git,crate-agent-api-service,crate-harness-flow,crate-orca-map-accounts,crate-rca-code,crate-rca-exec,crate-t3-http,crate-wf"
+  rust-7:
+    name: "cargo-clippy, cargo-contract, cargo-contract-nx_cache, cargo-flow +1 · crate-agent-api-proto, crate-agent-api-schedules, crate-exec-hosted +19"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-7
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-proto,crate-mimic-coverage-core,crate-mimic-script-core,crate-orca-map-agent,crate-wf-login"
+      - name: cargo-contract
+        run: "pnpm exec nx run-many -t cargo-contract -p crate-pipeline"
+      - name: cargo-contract-nx_cache
+        run: "pnpm exec nx run-many -t cargo-contract-nx_cache -p crate-pipeline"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-hosted,crate-harness-flow,crate-mimic-script-host,crate-mimic-script-orca,crate-orca-map-browser,crate-rca-core,crate-wf-tailnet"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-schedules,crate-exec-pty,crate-harness-browser,crate-orca-map-browser,crate-orca-map-hosted,crate-rca-cli-driver,crate-rca-exec-channel,crate-rca-group-accounts,crate-remote-chat-agent-core,crate-t3-core"
+  rust-8:
+    name: "cargo-clippy, cargo-e2e-compare, cargo-flow, cargo-integration +1 · crate-agent-api-browser, crate-agent-api-terminal, crate-ci-store +20"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-8
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-terminal,crate-device-api,crate-exec-proc,crate-harness-browser,crate-rca-cli-driver,crate-rca-exec-channel,crate-rca-group-accounts,crate-remote-chat-agent-core,crate-t3-http,crate-t3-store,crate-waits"
+      - name: cargo-e2e-compare
+        run: "pnpm exec nx run-many -t cargo-e2e-compare -p crate-rca"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-orca-crypto,crate-rca-ladder"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-knowledge"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-browser,crate-ci-store,crate-exec-fs,crate-knowledge,crate-orca-core,crate-orca-crypto,crate-pipeline-architecture,crate-rca,crate-rca-serve,crate-secrets,crate-t3-contracts"
+  rust-9:
+    name: "cargo-clippy, cargo-e2e-compare_capabilities, cargo-flow, cargo-unit · crate-agent-api-runs, crate-agent-api-terminal, crate-cdp +16"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-9
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-runs,crate-exec-pty,crate-fuzzer-store,crate-mimic-script-net,crate-orca-map-hosted,crate-rca-exec,crate-secrets"
+      - name: cargo-e2e-compare_capabilities
+        run: "pnpm exec nx run-many -t cargo-e2e-compare_capabilities -p crate-rca"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-knowledge"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-terminal,crate-cdp,crate-exec-proto,crate-exec-testkit,crate-mimic-plan-core,crate-orca-map-mobile,crate-rca-agent-core,crate-rca-group-preview,crate-rca-group-workspace,crate-remote-chat-agent-speech"
+  rust-10:
+    name: "cargo-clippy, cargo-e2e, cargo-flow, cargo-integration +1 · crate-agent-api-accounts, crate-agent-api-attachments, crate-agent-api-state +23"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-10
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-electron-run,crate-exec-browser,crate-harness-android,crate-mimic-script-orca,crate-orca-map-browser,crate-orca-map-git,crate-orca-map-state,crate-rca-group-git,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-host,crate-serve-lifecycle"
+      - name: cargo-e2e
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf-harness"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-blob-cache,crate-conductor-serve,crate-orca-core,crate-orca-map-git,crate-t3-serve,crate-wf-bench,crate-wf-bucket,crate-wf-lazy"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-conductor-serve"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-accounts,crate-agent-api-attachments,crate-agent-api-state,crate-cli-http,crate-mimic-core,crate-wf-kit"
+  rust-11:
+    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-hosted +23"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-11
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-agent,crate-agent-api-attachments,crate-agent-api-state,crate-deploy,crate-exec-hosted,crate-mimic-plan-core,crate-orca-map-schedules"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-orca-map-accounts,crate-orca-map-hosted,crate-orca-map-schedules,crate-pipeline,crate-rca,crate-telemetry,crate-wf-login"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-hosted,crate-electron-run,crate-harness-core,crate-orca-map-schedules,crate-orca-map-settings,crate-rca-group-attachments,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-group-state,crate-rca-mobile-core,crate-remote-chat-agent-render,crate-wf-bench,crate-wf-lib"
+  rust-12:
+    name: "cargo-clippy, cargo-e2e, cargo-e2e-smoke, cargo-flow +2 · crate-agent-api-browser, crate-agent-api-proto, crate-agent-config-sync +22"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-12
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-browser,crate-agent-config-sync,crate-exec-git,crate-rca,crate-rca-group-attachments,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-group-state,crate-remote-chat-agent-render,crate-t3-core,crate-wf-tailnet"
+      - name: cargo-e2e
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf-bench,crate-wf-login"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-login"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-electron-run,crate-exec-testkit,crate-orca-map-mobile,crate-orca-map-terminal,crate-rca-serve"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-proto"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-proto,crate-fuzzer-store,crate-pipeline-reporting,crate-rca-ladder,crate-telemetry,crate-wf-bucket,crate-wf-harness"
+  node-1:
+    name: "check:bundle:editor, check:bundle:javascript, check:bundle:pyodide, check:imports +22 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +33"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: node-1
+          wf-source: artifact
+          tailnet: "false"
+      - name: "check:bundle:editor"
+        run: "pnpm exec nx run-many -t check:bundle:editor -p feature-leetcode"
+      - name: "check:bundle:javascript"
+        run: "pnpm exec nx run-many -t check:bundle:javascript -p feature-leetcode"
+      - name: "check:bundle:pyodide"
+        run: "pnpm exec nx run-many -t check:bundle:pyodide -p feature-leetcode"
+      - name: "check:imports"
+        run: "pnpm exec nx run-many -t check:imports -p feature-about,feature-appearance,feature-dashboards,feature-notifications,feature-profile"
+      - name: lint
+        run: "pnpm exec nx run-many -t lint -p @app/remote-chat-agent,@app/remote-chat-agent-contracts,@lib/device-frame,@lib/effects,@lib/keyboard,expo-hello-world-app-2-workspace,feature-dashboards"
+      - name: "lint:adapters"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-config,@lib/device-frame,@tooling/browser-harness"
+      - name: "lint:core"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/code-editor-api,@lib/mock-keyboard"
+      - name: "lint:data"
+        run: "pnpm exec nx run-many -t lint:data -p feature-about,feature-appearance,feature-dashboards,feature-profile"
+      - name: "lint:domain"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-storage"
+      - name: "lint:routes"
+        run: "pnpm exec nx run-many -t lint:routes -p @feature/coding-agent,feature-tamil-writing"
+      - name: "lint:state"
+        run: "pnpm exec nx run-many -t lint:state -p feature-leetcode,feature-notifications"
+      - name: "lint:ui"
+        run: "pnpm exec nx run-many -t lint:ui -p feature-appearance"
+      - name: replay-orca-map-browser
+        run: "pnpm exec nx run-many -t replay-orca-map-browser -p crate-orca-serve"
+      - name: replay-orca-map-schedules
+        run: "pnpm exec nx run-many -t replay-orca-map-schedules -p crate-orca-serve"
+      - name: replay-t3-core-terminal
+        run: "pnpm exec nx run-many -t replay-t3-core-terminal -p crate-t3-serve"
+      - name: replay-t3-core-workspace
+        run: "pnpm exec nx run-many -t replay-t3-core-workspace -p crate-t3-serve"
+      - name: "test:flow"
+        run: "pnpm exec nx run-many -t test:flow -p @backend/reporting-service,mla-tamagui"
+      - name: "test:integration"
+        run: "pnpm exec nx run-many -t test:integration -p @app/leetcode-backend"
+      - name: "test:unit"
+        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent-contracts,@db/ci-store,@db/fuzzer-store,@lib/app-config,@lib/code-editor-api,@lib/device-frame,@lib/keyboard,@lib/navigation,@tooling/ci-dashboard,feature-storage"
+      - name: "test:unit:adapters"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/flow-test-harness,@lib/hook-runtime,@lib/navigation,@lib/tracing"
+      - name: "test:unit:core"
+        run: "pnpm exec nx run-many -t test:unit:core -p @app/remote-chat-agent-contracts,@lib/keyboard,@lib/tamagui-skin,@lib/webview-rpc,@tooling/device-frame-ui"
+      - name: "test:unit:data"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-about,feature-leetcode,feature-profile"
+      - name: "test:unit:domain"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-storage,feature-tamil-writing"
+      - name: "test:unit:state"
+        run: "pnpm exec nx run-many -t test:unit:state -p feature-notifications"
+      - name: "test:unit:ui"
+        run: "pnpm exec nx run-many -t test:unit:ui -p feature-appearance"
+      - name: typecheck
+        run: "pnpm exec nx run-many -t typecheck -p @db/fuzzer-store,@db/perf-store,@lib/tracing,@lib/waits,expo-hello-world-app-2-workspace"
+  node-2:
+    name: "check:imports, lint, lint:adapters, lint:core +20 · @app/leetcode-auth-cookie-capture, @db/perf-store, @feature/coding-agent +32"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: node-2
+          wf-source: artifact
+          tailnet: "false"
+      - name: "check:imports"
+        run: "pnpm exec nx run-many -t check:imports -p feature-leetcode,feature-tamil-writing"
+      - name: lint
+        run: "pnpm exec nx run-many -t lint -p @db/perf-store,@feature/shell,@lib/app-config,@lib/flow-test-harness,@lib/navigation,@lib/skin,@lib/tamagui-design-system,@lib/tracing,@lib/waits,mla-tamagui"
+      - name: "lint:adapters"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/logging"
+      - name: "lint:core"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/keyboard,@lib/orca-skin,@lib/tamagui-design-system,@lib/webview-rpc,@tooling/device-frame-ui"
+      - name: "lint:data"
+        run: "pnpm exec nx run-many -t lint:data -p feature-tamil-writing"
+      - name: "lint:domain"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-notifications"
+      - name: "lint:routes"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-about,feature-appearance,feature-dashboards,feature-profile"
+      - name: "lint:state"
+        run: "pnpm exec nx run-many -t lint:state -p @feature/coding-agent,feature-storage"
+      - name: "lint:ui"
+        run: "pnpm exec nx run-many -t lint:ui -p feature-tamil-writing"
+      - name: replay-orca-map-accounts
+        run: "pnpm exec nx run-many -t replay-orca-map-accounts -p crate-orca-serve"
+      - name: replay-orca-map-agent
+        run: "pnpm exec nx run-many -t replay-orca-map-agent -p crate-orca-serve"
+      - name: replay-orca-map-git
+        run: "pnpm exec nx run-many -t replay-orca-map-git -p crate-orca-serve"
+      - name: replay-t3-core-pull_requests
+        run: "pnpm exec nx run-many -t replay-t3-core-pull_requests -p crate-t3-serve"
+      - name: replay-t3-core-vcs
+        run: "pnpm exec nx run-many -t replay-t3-core-vcs -p crate-t3-serve"
+      - name: "test:flow"
+        run: "pnpm exec nx run-many -t test:flow -p @app/leetcode-auth-cookie-capture"
+      - name: "test:integration"
+        run: "pnpm exec nx run-many -t test:integration -p @app/leetcode-auth-cookie-capture"
+      - name: "test:unit"
+        run: "pnpm exec nx run-many -t test:unit -p @feature/coding-agent,@lib/app-platform,@lib/flow-test-harness,@lib/mock-keyboard,@tooling/device-frame-ui,feature-appearance,feature-profile,feature-tamil-writing,mla-tamagui"
+      - name: "test:unit:adapters"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-config,@lib/code-editor-api,@lib/device-frame"
+      - name: "test:unit:core"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/app-config,@lib/app-di,@lib/mock-keyboard,@tooling/browser-harness"
+      - name: "test:unit:data"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-dashboards,feature-notifications"
+      - name: "test:unit:domain"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-appearance,feature-leetcode"
+      - name: "test:unit:state"
+        run: "pnpm exec nx run-many -t test:unit:state -p feature-about,feature-dashboards,feature-profile"
+      - name: "test:unit:ui"
+        run: "pnpm exec nx run-many -t test:unit:ui -p feature-dashboards,feature-storage,feature-tamil-writing"
+      - name: typecheck
+        run: "pnpm exec nx run-many -t typecheck -p @feature/shell,@lib/browser-client,@lib/device-frame,@lib/keyboard,@lib/tamagui-skin,@tooling/device-frame-ui"
+  node-3:
+    name: "lint, lint:adapters, lint:core, lint:data +21 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +34"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: node-3
+          wf-source: artifact
+          tailnet: "false"
+      - name: lint
+        run: "pnpm exec nx run-many -t lint -p @app/leetcode-backend,@db/ci-store,@lib/app-di,@lib/lint-rules,@lib/mock-keyboard,@lib/webview-rpc,@tooling/ci-dashboard,feature-profile,feature-storage,mimic-drivers"
+      - name: "lint:adapters"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/flow-test-harness,@lib/keyboard,@lib/orca-skin,@lib/waits,@lib/webview-rpc,@tooling/device-frame-ui"
+      - name: "lint:core"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/app-config,@lib/app-di,@lib/device-frame,@tooling/browser-harness"
+      - name: "lint:data"
+        run: "pnpm exec nx run-many -t lint:data -p feature-notifications"
+      - name: "lint:domain"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-about,feature-appearance,feature-dashboards,feature-profile"
+      - name: "lint:ports"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/code-editor-api"
+      - name: "lint:routes"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-storage"
+      - name: "lint:state"
+        run: "pnpm exec nx run-many -t lint:state -p feature-dashboards,feature-tamil-writing"
+      - name: "lint:ui"
+        run: "pnpm exec nx run-many -t lint:ui -p @feature/shell,@lib/tamagui-design-system,feature-leetcode,feature-notifications"
+      - name: replay-orca-core
+        run: "pnpm exec nx run-many -t replay-orca-core -p crate-orca-serve"
+      - name: replay-orca-map-mobile
+        run: "pnpm exec nx run-many -t replay-orca-map-mobile -p crate-orca-serve"
+      - name: replay-orca-map-settings
+        run: "pnpm exec nx run-many -t replay-orca-map-settings -p crate-orca-serve"
+      - name: replay-orca-map-state
+        run: "pnpm exec nx run-many -t replay-orca-map-state -p crate-orca-serve"
+      - name: replay-orca-map-terminal
+        run: "pnpm exec nx run-many -t replay-orca-map-terminal -p crate-orca-serve"
+      - name: replay-t3-core-preview
+        run: "pnpm exec nx run-many -t replay-t3-core-preview -p crate-t3-serve"
+      - name: replay-t3-core-schedules
+        run: "pnpm exec nx run-many -t replay-t3-core-schedules -p crate-t3-serve"
+      - name: "test:flow"
+        run: "pnpm exec nx run-many -t test:flow -p @feature/coding-agent,mimic-drivers"
+      - name: "test:unit"
+        run: "pnpm exec nx run-many -t test:unit -p @db/perf-store,@lib/app-di,@lib/effects,@lib/hook-runtime,@lib/orca-skin,@lib/skin,feature-about,feature-dashboards"
+      - name: "test:unit:adapters"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/mock-keyboard"
+      - name: "test:unit:core"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/hook-runtime,@lib/navigation"
+      - name: "test:unit:data"
+        run: "pnpm exec nx run-many -t test:unit:data -p @feature/coding-agent,feature-appearance"
+      - name: "test:unit:domain"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-about,feature-profile"
+      - name: "test:unit:state"
+        run: "pnpm exec nx run-many -t test:unit:state -p feature-storage,feature-tamil-writing"
+      - name: "test:unit:ui"
+        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/shell,feature-notifications"
+      - name: typecheck
+        run: "pnpm exec nx run-many -t typecheck -p @app/leetcode-backend,@app/remote-chat-agent,@app/remote-chat-agent-contracts,@feature/coding-agent,@lib/lint-rules,@lib/webview-rpc"
+  node-4:
+    name: "lint, lint:adapters, lint:core, lint:data +10 · @db/ci-store, @db/fuzzer-store, @feature/coding-agent +29"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: node-4
+          wf-source: artifact
+          tailnet: "false"
+      - name: lint
+        run: "pnpm exec nx run-many -t lint -p @db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/gesture-geometry,feature-about,feature-tamil-writing"
+      - name: "lint:adapters"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/code-editor-api,@lib/mock-keyboard,@lib/tamagui-skin,@lib/tracing"
+      - name: "lint:core"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/hook-runtime,@lib/navigation,@lib/skin,@lib/tamagui-skin"
+      - name: "lint:data"
+        run: "pnpm exec nx run-many -t lint:data -p feature-storage"
+      - name: "lint:routes"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-leetcode"
+      - name: "lint:ui"
+        run: "pnpm exec nx run-many -t lint:ui -p feature-about,feature-profile"
+      - name: replay-t3-core-core
+        run: "pnpm exec nx run-many -t replay-t3-core-core -p crate-t3-serve"
+      - name: "test:unit"
+        run: "pnpm exec nx run-many -t test:unit -p @lib/browser-client,@lib/logging,@lib/tamagui-skin,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/browser-harness,feature-kit,feature-notifications"
+      - name: "test:unit:adapters"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-platform,@lib/browser-client,@lib/keyboard,@lib/waits,@lib/webview-rpc"
+      - name: "test:unit:core"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/skin"
+      - name: "test:unit:data"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-storage"
+      - name: "test:unit:state"
+        run: "pnpm exec nx run-many -t test:unit:state -p @feature/shell"
+      - name: "test:unit:ui"
+        run: "pnpm exec nx run-many -t test:unit:ui -p feature-leetcode"
+      - name: typecheck
+        run: "pnpm exec nx run-many -t typecheck -p @db/ci-store,@lib/app-config,@lib/app-di,@lib/logging,@lib/navigation,@lib/skin,@lib/tamagui-design-system,@tooling/browser-harness,mimic-drivers,mla-tamagui"
+  node-5:
+    name: "check:bundle, check:imports, lint, lint:adapters +23 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +38"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: node-5
+          wf-source: artifact
+          tailnet: "false"
+      - name: "check:bundle"
+        run: "pnpm exec nx run-many -t check:bundle -p @lib/mock-keyboard"
+      - name: "check:imports"
+        run: "pnpm exec nx run-many -t check:imports -p feature-storage"
+      - name: lint
+        run: "pnpm exec nx run-many -t lint -p @lib/hook-runtime,@lib/logging,@tooling/browser-harness,@tooling/device-frame-ui,feature-appearance,feature-leetcode,feature-notifications"
+      - name: "lint:adapters"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-platform,@lib/browser-client,@lib/hook-runtime,@lib/navigation"
+      - name: "lint:affected"
+        run: "pnpm exec nx run-many -t lint:affected -p mla-tamagui"
+      - name: "lint:core"
+        run: "pnpm exec nx run-many -t lint:core -p @app/remote-chat-agent-contracts,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/tracing"
+      - name: "lint:data"
+        run: "pnpm exec nx run-many -t lint:data -p @feature/coding-agent,feature-leetcode"
+      - name: "lint:domain"
+        run: "pnpm exec nx run-many -t lint:domain -p @feature/coding-agent,feature-leetcode,feature-tamil-writing"
+      - name: "lint:ports"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/keyboard,@lib/skin,@lib/webview-rpc"
+      - name: "lint:routes"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-notifications"
+      - name: "lint:state"
+        run: "pnpm exec nx run-many -t lint:state -p @feature/shell,feature-about,feature-appearance,feature-profile"
+      - name: "lint:ui"
+        run: "pnpm exec nx run-many -t lint:ui -p @feature/coding-agent,feature-dashboards,feature-storage"
+      - name: replay-orca-map-hosted
+        run: "pnpm exec nx run-many -t replay-orca-map-hosted -p crate-orca-serve"
+      - name: replay-orca-map-workspace
+        run: "pnpm exec nx run-many -t replay-orca-map-workspace -p crate-orca-serve"
+      - name: replay-t3-core-attachments
+        run: "pnpm exec nx run-many -t replay-t3-core-attachments -p crate-t3-serve"
+      - name: "test:flow"
+        run: "pnpm exec nx run-many -t test:flow -p @app/leetcode-backend,@app/remote-chat-agent,@lib/service-kit"
+      - name: "test:integration"
+        run: "pnpm exec nx run-many -t test:integration -p @backend/reporting-service"
+      - name: "test:layer-coverage"
+        run: "pnpm exec nx run-many -t test:layer-coverage -p mla-tamagui"
+      - name: "test:unit"
+        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent,@lib/gesture-geometry,@lib/lint-rules,@lib/tamagui-design-system,feature-leetcode,mimic-drivers"
+      - name: "test:unit:adapters"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/logging,@lib/orca-skin,@lib/tamagui-skin,@tooling/device-frame-ui"
+      - name: "test:unit:core"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/code-editor-api,@lib/device-frame,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/orca-skin,@lib/tracing"
+      - name: "test:unit:data"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-tamil-writing"
+      - name: "test:unit:domain"
+        run: "pnpm exec nx run-many -t test:unit:domain -p @feature/coding-agent,feature-dashboards,feature-notifications"
+      - name: "test:unit:judge"
+        run: "pnpm exec nx run-many -t test:unit:judge -p feature-leetcode"
+      - name: "test:unit:state"
+        run: "pnpm exec nx run-many -t test:unit:state -p @feature/coding-agent,feature-appearance,feature-leetcode"
+      - name: "test:unit:ui"
+        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/coding-agent,@lib/tamagui-design-system,feature-about,feature-profile"
+      - name: typecheck
+        run: "pnpm exec nx run-many -t typecheck -p @lib/app-platform,@lib/code-editor-api,@lib/effects,@lib/flow-test-harness,@lib/gesture-geometry,@lib/mock-keyboard,@lib/orca-skin,@tooling/ci-dashboard"
+  browser-1:
+    name: "e2e-browser · e2e-skin-gallery"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: browser-1
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
+          ffmpeg: "true"
+      - name: e2e-browser
+        run: "pnpm exec nx run-many -t e2e-browser -p e2e-skin-gallery"
+  browser-2:
+    name: "e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +15"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: browser-2
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
+          ffmpeg: "true"
+      - name: e2e-browser
+        run: "pnpm exec nx run-many -t e2e-browser -p e2e-app-routes,e2e-block-view,e2e-console-run,e2e-debugger-probe,e2e-editor-cold-start,e2e-editor-completion,e2e-editor-cursor,e2e-editor-language,e2e-editor-settings,e2e-editor-typing,e2e-js-local-run,e2e-local-run,e2e-review-sheet-keyboard,e2e-run-error-line,e2e-stubbed-run-local,e2e-tamil-flash-cards,e2e-tamil-writing,e2e-voice-edit"
+  android-1:
+    name: "e2e-android · e2e-agent-dock-android, e2e-console-sheet-android, e2e-editor-highlight +4"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: android-1
+          wf-source: artifact
+          tailnet: "false"
+          keep-android: "true"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          java: "true"
+      - name: e2e-android
+        run: "pnpm exec nx run-many -t e2e-android -p e2e-agent-dock-android,e2e-console-sheet-android,e2e-editor-highlight,e2e-leetcode-native,e2e-rca-native,e2e-stop-probe,e2e-tamil-native"
+  macos-1:
+    name: "e2e-ios · e2e-leetcode-native"
+    needs:
+      - plan
+      - wf-build-arm
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: xcode-27
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: macos-1
+          wf-source: artifact
+          artifact: clis-arm
+          tailnet: "false"
+      - name: e2e-ios
+        run: "pnpm exec nx run-many -t e2e-ios -p e2e-leetcode-native"
+  macos-2:
+    name: "e2e-ios · e2e-tamil-native"
+    needs:
+      - plan
+      - wf-build-arm
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: xcode-27
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: macos-2
+          wf-source: artifact
+          artifact: clis-arm
+          tailnet: "false"
+      - name: e2e-ios
+        run: "pnpm exec nx run-many -t e2e-ios -p e2e-tamil-native"
+  macos-3:
+    name: "e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-rca-native"
+    needs:
+      - plan
+      - wf-build-arm
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: xcode-27
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: macos-3
+          wf-source: artifact
+          artifact: clis-arm
+          tailnet: "false"
+      - name: e2e-ios
+        run: "pnpm exec nx run-many -t e2e-ios -p e2e-agent-mascot-ios,e2e-console-sheet-ios,e2e-rca-native"
+  ci-gate:
+    name: ci-gate
+    needs:
+      - plan
+      - wf-build
+      - wf-build-arm
+      - rust-1
+      - rust-2
+      - rust-3
+      - rust-4
+      - rust-5
+      - rust-6
+      - rust-7
+      - rust-8
+      - rust-9
+      - rust-10
+      - rust-11
+      - rust-12
+      - node-1
+      - node-2
+      - node-3
+      - node-4
+      - node-5
+      - browser-1
+      - browser-2
+      - android-1
+      - macos-1
+      - macos-2
+      - macos-3
+    if: "always()"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Fail when any job failed or was cancelled"
+        run: "test \"${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}\" = false"
