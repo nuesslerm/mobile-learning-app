@@ -7285,7 +7285,7 @@ drift — a registered key the backend cannot resolve, or a vault secret nothing
 maps to
 
 Options:
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   --if-available    exit 0 with a skip notice when no vault credential is
                     present at all, instead of failing — for `arch`/CI, where a
                     contributor or a fork has no vault access and a hard failure
@@ -7337,7 +7337,7 @@ exposed) with names only. Exits 1 on any missing or exposed key.
 Options:
   --for <app>       the app whose secrets to check (a `sync-env --for` group)
   --scope <scope>   check a CI vault project instead: ci-open | ci-deploy
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   -h, --help        display help for command
 ```
 
@@ -7369,7 +7369,7 @@ Usage: wf secret env [options]
 Print KEY=value lines for all available secrets (eval-safe)
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   --keys <list>     only these registry keys (or env var names), comma-separated
   -h, --help        display help for command
 ```
@@ -7401,7 +7401,7 @@ Usage: wf secret get [options] <KEY>
 Print raw value (exits 1 if missing)
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   -h, --help        display help for command
 ```
 
@@ -7432,7 +7432,7 @@ Usage: wf secret list [options]
 Show all registered secrets and their sources
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   -h, --help        display help for command
 ```
 
@@ -7840,7 +7840,7 @@ Options:
   --json            accepted; the output is always JSON
   --nonce <text>    the key to hash with, at least 16 characters (default: a
                     random one for this run, printed in the output)
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   -h, --help        display help for command
 ```
 
@@ -7984,7 +7984,7 @@ Options:
                     leetcode-auth-cookie-capture, vm-gateway, vnc-auth-session,
                     vm-ops-api, agent-shell, vm-jobs, reporting-service,
                     oracle-terraform
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   --out <file>      write to this file instead of stdout
   --base <file>     non-secret base to merge under the resolved secrets
                     (default: .env.defaults in cwd if present)

@@ -51,7 +51,7 @@ impl Ship {
     }
 
     fn opts(&self, env: &[(&str, &str)]) -> RunOpts {
-        let mut opts = RunOpts::default().clean_env().env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false").env("WF_PREFLIGHT", "off").env("WF_TAILNET_SOCKS", "127.0.0.1:1").bin_dir(&self.dir.path().join("bin")).cwd(self.dir.path()).timeout(Duration::from_secs(120)).env("STUB_DIR", &self.dir.path().display().to_string()).env("REAL_REPO", &repo_root().display().to_string()).env("WF_DEPLOY_POLL_MS", "10").env("WF_DEPLOY_RETRY_MS", "10").env("WF_EAS_POINTER_DIR", &self.pointers.display().to_string());
+        let mut opts = RunOpts::default().clean_env().env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false").env("WF_PREFLIGHT", "off").env("WF_TAILNET_SOCKS", "127.0.0.1:1").bin_dir(&self.dir.path().join("bin")).cwd(self.dir.path()).timeout(Duration::from_secs(120)).env("STUB_DIR", &self.dir.path().display().to_string()).env("REAL_REPO", &repo_root().display().to_string()).env("WF_DEPLOY_POLL_MS", "10").env("WF_DEPLOY_RETRY_MS", "10").env("WF_EAS_POINTER_DIR", &self.pointers.display().to_string());
         for (key, value) in env {
             opts = opts.env(key, value);
         }
@@ -114,7 +114,7 @@ impl Eas {
     fn run(&self, bin: &Path, cwd: &Path, args: &[&str], token: Option<&str>, env: &[(&str, &str)]) -> (RunResult, Vec<String>) {
         let mut full = vec!["ship", "eas"];
         full.extend_from_slice(args);
-        let mut opts = RunOpts::default().bin_dir(bin).cwd(cwd).clean_env().env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false")
+        let mut opts = RunOpts::default().bin_dir(bin).cwd(cwd).clean_env().env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false")
             .env("WF_EAS_POINTER_DIR", &self.dir.path().display().to_string())
             .env("WF_EAS_UPDATES_URL", &format!("http://127.0.0.1:{}", self.updates.port));
         if let Some(token) = token {

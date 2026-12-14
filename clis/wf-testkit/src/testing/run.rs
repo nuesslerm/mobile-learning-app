@@ -133,7 +133,7 @@ fn isolate(command: &mut Command) {
     command.env("WF_CACHE_DEFAULT", "blob");
     // inside a hosted job a fixture's `wf` would write its usage rows into that job's real CI database
     command.env("WF_CI_DB", "off");
-    command.env("WF_TAILNET_SOCKS", "127.0.0.1:1").env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false");
+    command.env("WF_TAILNET_SOCKS", "127.0.0.1:1").env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false");
     // the developer's ~/.config/wf/.env holds real keys; a test that wants one gives wf its own HOME
     let real = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".into()));
     command.env("CARGO_HOME", std::env::var_os("CARGO_HOME").map_or_else(|| real.join(".cargo"), PathBuf::from));

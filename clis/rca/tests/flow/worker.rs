@@ -189,7 +189,7 @@ impl Setting {
             .env("RCA_HOST", "127.0.0.1")
             .env("RCA_PORT", &self.rca.port)
             .env("VITEST", "true")
-            .env("SECRETS_BACKEND", "macos")
+            .env("SECRETS_BACKEND", "bitwarden")
             .env("SECRETS_LOG_BETTERSTACK", "false")
             .env("OPENCODE_DISPATCH_RUN_LOG", &at("runs.jsonl"))
             .env("OPENCODE_POOL_LEDGER", &at("pool.json"))

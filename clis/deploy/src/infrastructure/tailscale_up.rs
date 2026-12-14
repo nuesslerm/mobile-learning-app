@@ -86,7 +86,7 @@ fn wait_for(ready: impl Fn() -> bool) -> bool {
 
 fn backend(explicit: Option<&str>) -> String {
     let nonempty = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    nonempty(explicit.map(str::to_string)).or_else(|| nonempty(std::env::var("SECRETS_BACKEND").ok())).unwrap_or_else(|| if cfg!(target_os = "macos") { "macos".into() } else { "bitwarden".into() })
+    nonempty(explicit.map(str::to_string)).or_else(|| nonempty(std::env::var("SECRETS_BACKEND").ok())).unwrap_or_else(|| "bitwarden".into())
 }
 
 fn ensure_joined(hostname: &str, backend_flag: Option<&str>) -> Result<(bool, bool), Fail> {
@@ -116,7 +116,7 @@ fn ensure_joined(hostname: &str, backend_flag: Option<&str>) -> Result<(bool, bo
     }
     let key = secrets::secret_from("TS_VM_AUTH_KEY", &backend(backend_flag)).ok().flatten().filter(|k| !k.is_empty());
     let Some(key) = key else {
-        return Err(Fail("TS_VM_AUTH_KEY did not resolve from the vault, so there is no way to join. On a non-macOS host the default secrets backend is `macos`, which silently resolves nothing — pass `--backend bitwarden` or set SECRETS_BACKEND=bitwarden.".into()));
+        return Err(Fail("TS_VM_AUTH_KEY did not resolve from the vault, so there is no way to join. Check the Bitwarden access token (BWS_* in the environment or the Keychain).".into()));
     };
     let r = run("tailscale", &["up", &format!("--authkey={key}"), &format!("--hostname={hostname}"), "--accept-dns=false", "--timeout=120s"]);
     if r.code != 0 {
