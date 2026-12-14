@@ -335,6 +335,31 @@ class InteractionMapTests(unittest.TestCase):
                         for trigger in edge["triggers"]]
             self.assertEqual([actions[trigger]["selector"]["value"] for trigger in triggers], [action])
 
+    def test_given_a_sheet_reads_hook_state_through_props_when_mapped_then_revealing_writes_link(self) -> None:
+        self.write("app/index.tsx", """
+            function useConsole() {
+              const [open, setOpen] = useState(false);
+              return { open, reveal: () => setOpen(true), hide: () => setOpen(false) };
+            }
+            function Console({ state }: { state: ReturnType<typeof useConsole> }) {
+              return <PageSheet testID="Console" open={state.open} onClose={state.hide} />;
+            }
+            export default function Home() {
+              const state = useConsole();
+              return <>
+                <Button testID="OpenConsole" onPress={state.reveal} />
+                <Console state={state} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        overlay = next(branch for branch in mapped["renderBranches"]
+                       if branch["selector"]["value"] == "Console")
+        actions = {action["id"]: action for action in mapped["interactions"]}
+        triggers = [actions[trigger]["selector"]["value"] for edge in mapped["graph"]["renderEdges"]
+                    if edge["branch"] == overlay["id"] for trigger in edge["triggers"]]
+        self.assertEqual(triggers, ["OpenConsole"])
+
     def test_given_state_selected_panes_when_mapped_then_tab_writes_reveal_the_matching_pane(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ theme, preferLesson }) {
