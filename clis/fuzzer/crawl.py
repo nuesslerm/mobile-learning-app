@@ -307,6 +307,22 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
     return dict(sorted(found.items()))
 
 
+def reachable_text_locator(action, targets):
+    if (action["verb"] != "tap-on" or action["strategy"] != "text" or len(targets) < 2
+            or any(type(row.get("hitReachable")) is not bool for row in targets)):
+        return None
+    reachable = [row for row in targets if row["hitReachable"]]
+    if len(reachable) == 1 and reachable[0].get("frame") == "app":
+        row, = reachable
+        markup = row.get("html") or ""
+        role = re.search(r' role="([^"]+)"', markup)
+        interactive = ((role and role.group(1) in BROWSER_TAP_ROLES)
+                       or re.match(r"<(?:a|button|input|label|select|summary|textarea)[ >]", markup))
+        locator = row.get("locator")
+        if interactive and locator and locator.startswith(":root > ") and " :: " not in locator:
+            return locator
+
+
 def deferred_actions(observation, actions):
     selectable = visible_rows(observation, selectors=True)
     deferred = []
@@ -315,6 +331,8 @@ def deferred_actions(observation, actions):
             continue
         targets = matching(selectable, BACK_TARGET if action["verb"] == "back" else action)
         reachable = "gestureReachable" if action["verb"] in TARGETED_GESTURES else "hitReachable"
+        if reachable_text_locator(action, targets):
+            continue
         if len(targets) != 1 or targets[0].get(reachable, targets[0].get("hitReachable")) is False:
             deferred.append(key)
     return deferred
@@ -325,6 +343,8 @@ def perform(driver, action, observation):
     if verb in ("tap-on", "input-text"):
         name = action["selector"]
         targets = matching(visible_rows(observation, selectors=True), action)
+        if locator := reachable_text_locator(action, targets):
+            return driver.tap("text", literal_selector(name), css=locator)
         if len(targets) != 1:
             raise DriverError("crawl", f"Selector {name!r} is missing or ambiguous")
         strategy = action["strategy"]
@@ -513,6 +533,7 @@ class Crawl:
                         self.graph["deferred"][state] = hidden
                     else:
                         self.graph["deferred"].pop(state, None)
+                    self.retry_scoped_taps(state, observation, actions)
                 digest = self.store.observe(self.platform, observation)
                 self.graph["observations"].setdefault(state, digest)
                 self.graph["identities"][state] = identity_fields
@@ -533,6 +554,18 @@ class Crawl:
                 last = state
                 stable_since = now
         raise DriverError("crawl", "Screen hierarchy did not settle")
+
+    def retry_scoped_taps(self, state, observation, actions):
+        blocked = self.graph["blocked"].get(state)
+        if not blocked:
+            return
+        selectable = visible_rows(observation, selectors=True)
+        for key, error in list(blocked.items()):
+            action = actions.get(key)
+            if (action and error == f"crawl: Selector {action.get('selector')!r} is missing or ambiguous"
+                    and reachable_text_locator(action, matching(selectable, action))):
+                history = self.graph.setdefault("historicalActionFailures", {})
+                history.setdefault(state, {})[key] = blocked.pop(key)
 
     def apply(self, key):
         if self.console is not None:

@@ -1382,6 +1382,64 @@ class CrawlTest(unittest.TestCase):
             ("swipe", "355,434", "90%,62%", "--duration", "400"),
         ])
 
+    def test_given_an_occluded_label_when_resuming_then_only_the_reachable_settings_control_is_tapped(self):
+        action = {"verb": "tap-on", "strategy": "text", "selector": "Settings"}
+        key = crawl.action_key(action)
+        locator = ":root > body:nth-child(2) > button:nth-child(2)"
+
+        class Menus(Fixture):
+            reachable = False
+
+            def observe_for_path(self):
+                if self.current == "settings":
+                    return {"route": "/settings", "dom": [], "accessibility": []}
+                return {"route": "/home", "dom": [
+                    {"label": "Settings", "locator": ":root > body:nth-child(2) > button:nth-child(1)",
+                     "frame": "app", "hitReachable": False},
+                    {"label": "Settings", "locator": locator, "frame": "app", "hitReachable": self.reachable,
+                     "html": '<div role="button" aria-label="Settings">'},
+                ], "accessibility": []}
+
+            def tap(self, strategy, selector, *, css=None):
+                self.actions.append((strategy, selector, css))
+                self.current = "settings"
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [action]}
+        options = {"platform": "browser", "build": "original", "budget": 1, "traversal": "ranked"}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = Menus()
+            initial = crawl.run(driver, store, fixture, **options)
+            path = Path(initial["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            original_failure = "crawl: Selector 'Settings' is missing or ambiguous"
+            graph["blocked"][start] = {key: original_failure}
+            path.write_text(json.dumps(graph))
+
+            driver.reachable = True
+            crawl.run(driver, store, fixture, **options)
+            self.assertEqual(driver.actions, [("text", "^Settings$", locator)])
+            graph = json.loads(path.read_text())
+            self.assertEqual(graph["start"], start)
+            self.assertEqual(graph["historicalActionFailures"][start][key], original_failure)
+            self.assertNotIn(key, graph["blocked"][start])
+            self.assertEqual(len(graph["screens"][start][key]), 1)
+
+            view = {"dom": [
+                {"label": "Settings", "locator": locator, "frame": "app", "hitReachable": True},
+                {"label": "Settings", "locator": ":root > body:nth-child(2) > button:nth-child(1)",
+                 "frame": "app", "hitReachable": True},
+            ], "accessibility": []}
+            self.assertEqual(crawl.deferred_actions(view, {key: action}), [key])
+            with self.assertRaisesRegex(DriverError, "missing or ambiguous"):
+                crawl.perform(driver, action, view)
+            self.assertEqual(len(driver.actions), 1)
+
+            view["dom"][0]["html"] = '<div aria-label="Settings">'
+            view["dom"][1]["hitReachable"] = False
+            self.assertEqual(crawl.deferred_actions(view, {key: action}), [key])
+
     def test_given_matching_labels_in_two_panels_when_tap_is_scoped_then_only_the_header_is_used(self):
         action = {"verb": "tap-on", "strategy": "text", "selector": "Settings", "within": "FeedHeader"}
         crawl.validate_fixture({"id": "feed", "reset": "http://localhost/", "actions": [action]})

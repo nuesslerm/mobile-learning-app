@@ -5750,3 +5750,7 @@ An archived Golden Tests viewport had the same accessibility tree as the current
 A live-shortcut ranking trial and the current ranker each verified 24 new Library transitions and made 45 browser inputs with zero restore misses. The trial took 64.36 seconds and the current ranker took 65.18 seconds. The paired run showed no input reduction, so the existing ranking remains in use.
 
 Staging the 1,592.12 MiB SQLite index as gzip reduced it to 156.17 MiB. Full decompression reproduced the original SHA-256. Use the existing compressed staging format for the next checkpoint. The hosted job expands and verifies the index before registering the screenshot archive. [Crawl archive checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Scope a duplicate text label to the only reachable browser control
+
+In separate light and dark Coding Agent browser runs, the original and updated fuzzer both reached the saved root fingerprint. The original fuzzer recorded zero new transitions and retained the blocked Settings action in each theme. The updated fuzzer recorded one new transition per theme and reached the same Coding Agent Settings fingerprint. The input logs show a tap scoped by the exact Settings text and the live DOM locator. Reopen an archived ambiguous-text failure when the new observation identifies exactly one reachable matching control. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)

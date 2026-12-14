@@ -120,12 +120,14 @@ class HarnessDriver:
     def assert_visible(self, strategy, selector):
         return self._run("assert-visible", f"--{strategy}", selector)
 
-    def tap(self, strategy, selector, *, within=None):
+    def tap(self, strategy, selector, *, within=None, css=None):
         if strategy not in ("id", "text"):
             raise DriverError("tap-on", "expected an id or text selector")
-        if within and self.platform != "browser":
+        if (within or css) and self.platform != "browser":
             raise DriverError("tap-on", "a containing element is only supported by the browser")
-        scope = ("--css", f'[data-testid="{within}"] *') if within else ()
+        if within:
+            css = f'[data-testid="{within}"] *'
+        scope = ("--css", css) if css else ()
         return self._run("tap-on", f"--{strategy}", selector, *scope)
 
     def compose_fixture(self, anchor, text):
