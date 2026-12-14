@@ -245,6 +245,10 @@ Checkpoint 32 adds **188 rooted transitions across 3 fixture graphs**. The **1,2
 
 Chromium replayed the restored Dashboards Performance mascot swipe in **8 exact steps** and returned from the editor to the Two Sum problem in **5**. The index contains **2,248** exact dispositions, including 817 for Clear and Undo on a blank Tamil review pad. Of these 817, **359** are reachable in the original browser fixture scope. Of the **99,918** actions already eligible in checkpoint 31, **104** gained a verified outcome and **359** gained a disposition. With newly discovered actions the original browser scope has **100,883** reachable pending actions after dispositions. Test runs `run-d28f3d30107e5430` and `run-9d0bd3ae8b2ddd83`.
 
+Checkpoint 33 adds **229 rooted transitions across 5 fixture graphs**. The **1,264,148,480-byte** compact tar contains **12,948 distinct lossless screenshots**. Local SQLite readback resolves **14,826 snapshots**, both endpoints of **1,198,251 path steps**, and **14,068 transition screenshot references**. The **66-image supplement** is **6,840,320 bytes**. The original browser scope contains **103,563 raw reachable pending actions** and **17,783 detached pending actions**.
+
+Two exact Chromium resets recovered the Dashboards edge, reconnecting **8 screens** and **163 pending actions**. The targeted crawl recorded **32 transitions** and verified **11** actions from that reopened set. The index contains **2,409** exact dispositions, including 161 for tapping an already-selected Orca home tab. Of the **100,883** actions already eligible in checkpoint 32, **107** gained a verified outcome and **161** gained a disposition. With newly discovered actions the original browser scope has **101,620** reachable pending actions after dispositions. Both representative replays matched in **11** and **3** steps. Test runs `run-27fc859d1fd5d47c` and `run-6a15abeaf2c3ad03`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
