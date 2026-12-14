@@ -189,8 +189,8 @@ mod tests {
         contract.iter().filter(|m| !served.iter().any(|s| s.method == **m)).map(|m| m.name()).collect()
     }
 
-    /// The executor actions only the accounts group calls: the service root registers that group, so this registry lacks its rows (`rca-group-accounts` checks that its rows name each of these).
-    const CALLED_BY_ROOT_GROUPS: [&str; 8] = ["login_start", "login_send", "login_status", "login_cancel", "logout", "cli_update", "codex_app_server_request", "claude_account_request"];
+    /// The executor actions only the service root calls: the accounts group's (this registry lacks its rows; `rca-group-accounts` checks that its rows name them) and the ask path's file writes (`ExecFiles`).
+    const CALLED_BY_ROOT_GROUPS: [&str; 11] = ["login_start", "login_send", "login_status", "login_cancel", "logout", "cli_update", "codex_app_server_request", "claude_account_request", "remove_path", "append_file", "write_bytes"];
 
     /// Actions unused by both the method exchanges and any CLI they start.
     fn unused<'a>(actions: impl Iterator<Item = &'a str>, served: &[Served], cli_actions: &[&str]) -> Vec<&'a str> {

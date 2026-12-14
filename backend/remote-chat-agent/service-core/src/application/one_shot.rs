@@ -186,12 +186,8 @@ enum ReadError {
     Io(String),
 }
 
-/// Runs one turn. `deadline` is the caller's own budget on top of the silence limit, as a time on the client's clock in milliseconds.
-pub async fn run(client: &Client, message: &str, turn: &Turn, deadline: Option<u64>) -> Result<Reply, Failure> {
-    run_capturing(client, message, turn, deadline, &mut Captured::default()).await
-}
-
-/// `run`, keeping the text and the tool calls in `captured` even when the turn then fails.
+/// Runs one turn, keeping the text and the tool calls in `captured` even when the turn then fails. `deadline` is the caller's own budget
+/// on top of the silence limit, as a time on the client's clock in milliseconds.
 pub async fn run_capturing(client: &Client, message: &str, turn: &Turn, deadline: Option<u64>, captured: &mut Captured) -> Result<Reply, Failure> {
     let cwd = &turn.cwd;
     let started = client.now_ms();
@@ -453,10 +449,4 @@ pub async fn run_capturing(client: &Client, message: &str, turn: &Turn, deadline
         return Err(Failure::Empty { session_id, cwd: cwd.clone(), events });
     }
     Ok(Reply { text: captured.text.clone(), session_id, usage })
-}
-
-/// Stops the session's turn (a budget ran out on it); the answer is not waited for.
-pub async fn abort(client: &Client, session_id: &str, directory: &str) {
-    let path = format!("/session/{}/abort?directory={}", encode_uri_component(session_id), encode_uri_component(directory));
-    let _ = client.request("POST", &path, None).await;
 }
