@@ -1,5 +1,6 @@
 import {
   ActiveSkinThemeProvider,
+  ALL_SKINS,
   availableSkinsForBuild,
   defaultSkinForEnv,
   SHOWCASE_ITEMS,
@@ -13,11 +14,10 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import {
-  renderExpoCounterpart,
   renderShowcaseApprovalSymbol,
   renderShowcaseExternalLink,
   wrapShowcasePickerGlass,
-} from './expoCounterparts';
+} from './showcaseNative';
 
 import { LAB_SKINS } from '../skin/labSkins';
 
@@ -49,12 +49,7 @@ export function ShowcaseRouteScreen() {
     buildSkin,
   });
 
-  const initialSkin: SkinId =
-    availableSkins.includes('orca') && params.skin === 'orca'
-      ? 'orca'
-      : availableSkins.includes('tamagui') && params.skin === 'tamagui'
-        ? 'tamagui'
-        : activeBuildSkin;
+  const initialSkin: SkinId = ALL_SKINS.find((id) => id === params.skin && availableSkins.includes(id)) ?? activeBuildSkin;
   const [previewSkin, setPreviewSkin] = useState<SkinId>(initialSkin);
 
   const initialItemId = SHOWCASE_ITEMS.find((item) => item.id === params.item)?.id ?? SHOWCASE_ITEMS[0].id;
@@ -73,7 +68,6 @@ export function ShowcaseRouteScreen() {
         onSelectSkin={setPreviewSkin}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onOpenDrawer={() => navigation.getParent()?.dispatch({ type: 'OPEN_DRAWER' })}
-        renderNativeCounterpart={renderExpoCounterpart}
         renderApprovalSymbol={renderShowcaseApprovalSymbol}
         renderExternalLink={renderShowcaseExternalLink}
         wrapPickerButton={wrapShowcasePickerGlass}

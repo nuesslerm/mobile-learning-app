@@ -17,7 +17,7 @@ type PresetThemeState = {
 export const usePresetThemeStore = create<PresetThemeState>()(
   persist(
     (set) => ({
-      themeMode: 'system',
+      themeMode: 'dark',
       activeThemeId: null,
       setThemeMode: (mode) => {
         Logger.info('theme.setMode', {

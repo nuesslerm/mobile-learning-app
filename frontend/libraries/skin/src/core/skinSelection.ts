@@ -1,16 +1,18 @@
 import { useSyncExternalStore } from 'react';
 
-export type SkinId = 'tamagui' | 'orca';
+export type SkinId = 'tamagui' | 'orca' | 'rn' | 'shadcn';
 
-export const ALL_SKINS: readonly SkinId[] = ['tamagui', 'orca'] as const;
+export const ALL_SKINS: readonly SkinId[] = ['tamagui', 'orca', 'rn', 'shadcn'] as const;
 
 export const DESIGN_LABELS: Record<SkinId, string> = {
   tamagui: 'App',
   orca: 'Orca',
+  rn: 'React Native',
+  shadcn: 'shadcn',
 };
 
 export function defaultSkinForEnv(rawSkin: string | undefined): SkinId {
-  return rawSkin === 'orca' ? 'orca' : 'tamagui';
+  return ALL_SKINS.find((skin) => skin === rawSkin) ?? 'tamagui';
 }
 
 export function availableSkinsForBuild(options: {

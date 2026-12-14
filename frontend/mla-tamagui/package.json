@@ -66,6 +66,8 @@
     "@lib/tracing": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/orca-skin": "workspace:*",
+    "@lib/rn-skin": "workspace:*",
+    "@lib/shadcn-skin": "workspace:*",
     "@lib/effects": "workspace:*",
     "@lib/keyboard": "workspace:*",
     "@lib/skin": "workspace:*",

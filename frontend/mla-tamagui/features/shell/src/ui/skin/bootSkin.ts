@@ -1,11 +1,10 @@
 import { Logger } from '@lib/logging';
-import { defaultSkinForEnv, registerSkinSwitchHandler, setBootSkin, type SkinId } from '@lib/skin';
+import { ALL_SKINS, defaultSkinForEnv, registerSkinSwitchHandler, setBootSkin, type SkinId } from '@lib/skin';
 
 export const BOOT_SKIN_STORAGE_KEY = 'mla.activeSkin';
 
 export function parseSkinId(raw: string | null | undefined): SkinId | null {
-  if (raw === 'tamagui' || raw === 'orca') return raw;
-  return null;
+  return ALL_SKINS.find((skin) => skin === raw) ?? null;
 }
 
 export interface WebBootSkinDeps {

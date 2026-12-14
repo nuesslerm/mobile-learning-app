@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { defaultSkinForEnv, registerSkinSwitchHandler, setBootSkin, type SkinId } from '@lib/skin';
+import { ALL_SKINS, defaultSkinForEnv, registerSkinSwitchHandler, setBootSkin, type SkinId } from '@lib/skin';
 import { File, Paths } from 'expo-file-system';
 import * as Updates from 'expo-updates';
 import { DevSettings } from 'react-native';
@@ -8,8 +8,7 @@ const SKIN_FILENAME = 'mla-active-skin.txt';
 
 export function parseSkinId(raw: string | null | undefined): SkinId | null {
   const trimmed = raw?.trim();
-  if (trimmed === 'tamagui' || trimmed === 'orca') return trimmed;
-  return null;
+  return ALL_SKINS.find((skin) => skin === trimmed) ?? null;
 }
 
 export interface NativeBootSkinDeps {

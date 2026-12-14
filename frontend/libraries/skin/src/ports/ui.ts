@@ -6,7 +6,7 @@ import type { Skin } from './Skin';
 // The bundler resolves this module to the skin the build was made for (EXPO_PUBLIC_SKIN): these lines only give the names their types.
 
 /** Which skin the build carries. */
-export declare const skinName: 'tamagui' | 'orca';
+export declare const skinName: 'tamagui' | 'orca' | 'rn' | 'shadcn';
 /** The build's skin as one object, for what draws every entry of it (the gallery). */
 export declare const skin: Skin;
 /** A top bar as the options of a navigator's screen, for a layout that declares its screens' headers. */

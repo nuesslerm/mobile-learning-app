@@ -17,7 +17,6 @@ export interface SkinShowcaseProps {
   onSelectSkin: (skin: SkinId) => void;
   onBack: () => void;
   onOpenDrawer?: () => void;
-  renderNativeCounterpart?: ShowcaseEnv['renderNativeCounterpart'];
   renderApprovalSymbol?: ShowcaseEnv['renderApprovalSymbol'];
   renderExternalLink?: ShowcaseEnv['renderExternalLink'];
   wrapPickerButton?: (button: ReactNode) => ReactNode;
@@ -35,7 +34,6 @@ export function SkinShowcase({
   onSelectSkin,
   onBack,
   onOpenDrawer,
-  renderNativeCounterpart,
   renderApprovalSymbol,
   renderExternalLink,
   wrapPickerButton,
@@ -63,8 +61,7 @@ export function SkinShowcase({
     <ShowcaseEnvProvider
       value={{
         skinLabel: DESIGN_LABELS[skinName],
-        renderNativeCounterpart,
-        renderApprovalSymbol,
+              renderApprovalSymbol,
         renderExternalLink,
         onOpenDrawer,
       }}

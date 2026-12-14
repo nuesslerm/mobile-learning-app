@@ -137,12 +137,12 @@ config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string
     };
   }
   if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout') {
-    const orca = process.env.EXPO_PUBLIC_SKIN === 'orca';
+    const buildSkin = ['orca', 'rn', 'shadcn'].find((skin) => skin === process.env.EXPO_PUBLIC_SKIN) ?? 'tamagui';
     const target = multiSkin
       ? `@feature/shell/${moduleName === '@lib/skin/ui' ? 'multiUi' : 'multiLayout'}`
       : moduleName === '@lib/skin/ui'
-        ? `@feature/shell/single${orca ? 'Orca' : 'Tamagui'}Ui`
-        : moduleName.replace('@lib/skin', `@lib/${orca ? 'orca' : 'tamagui'}-skin`);
+        ? `@feature/shell/single${buildSkin[0]!.toUpperCase()}${buildSkin.slice(1)}Ui`
+        : moduleName.replace('@lib/skin', `@lib/${buildSkin}-skin`);
     return context.resolveRequest(
       { ...context, originModulePath: path.join(__dirname, 'package.json') },
       target,

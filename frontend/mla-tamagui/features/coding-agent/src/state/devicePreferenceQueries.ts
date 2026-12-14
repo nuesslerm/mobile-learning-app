@@ -54,7 +54,7 @@ function useStoredPreference<T extends PreferenceValue>(
 }
 
 export function useAppearancePreference(port: SettingsPreferencesPort) {
-  return useStoredPreference<AppearancePreference>('appearance', () => port.readAppearance(), (value) => port.writeAppearance(value), 'system');
+  return useStoredPreference<AppearancePreference>('appearance', () => port.readAppearance(), (value) => port.writeAppearance(value), 'dark');
 }
 
 export function useNotificationsPreference(port: SettingsPreferencesPort) {
