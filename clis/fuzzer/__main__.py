@@ -72,6 +72,10 @@ def _parse():
     mode.add_argument("--from-build")
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
     crawl_parser.add_argument("--recover", action="store_true", help="Use the planner after a rejected fixture action")
+    interaction_map = verbs.add_parser("interaction-map", help="Extract a source-only interaction inventory")
+    interaction_map.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    interaction_map.add_argument("--app", type=Path, default=Path("frontend/mla-tamagui"))
+    interaction_map.add_argument("--out", type=Path, help="Write the full map to this JSON file")
     dataset = verbs.add_parser("dataset").add_subparsers(dest="dataset_op", required=True)
     database = Parser(add_help=False)
     database.add_argument("--database", required=True, type=Path)
@@ -198,7 +202,27 @@ def main():
     try:
         if args.verb == "fixture":
             return desktop_fixture.serve(args.export, args.out, args.port)
-        if args.verb == "dataset":
+        if args.verb == "interaction-map":
+            analyzer = Path(__file__).with_name("interaction_map.cjs")
+            try:
+                result = subprocess.run(
+                    ["node", str(analyzer), str(args.root.resolve()), str(args.app)],
+                    capture_output=True, text=True, timeout=120, check=False,
+                )
+            except subprocess.TimeoutExpired as error:
+                raise ValueError("Interaction map analysis exceeded 120 seconds") from error
+            if result.returncode:
+                raise ValueError(result.stderr.strip() or "Interaction map analysis failed")
+            mapping = json.loads(result.stdout)
+            if args.out:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(json.dumps(mapping, indent=2) + "\n", encoding="utf-8")
+                report.update(out=str(args.out.resolve()), routes=len(mapping["routes"]),
+                              interactions=len(mapping["interactions"]))
+            else:
+                report.update(mapping)
+            report["ok"] = True
+        elif args.verb == "dataset":
             if args.dataset_op == "archive":
                 report.update(image_archive.create(args.store, args.out))
             elif args.dataset_op == "stage":

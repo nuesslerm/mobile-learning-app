@@ -1,5 +1,6 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
        wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer interaction-map [--root DIRECTORY] [--app DIRECTORY] [--out FILE]
        wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
@@ -13,6 +14,10 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
        wf fuzzer queue steer NOTE --socket PATH
        wf fuzzer queue stop --socket PATH
+
+Interaction-map reads Expo routes and TypeScript/JSX controls without opening
+a device. It reports source locations, stable candidate IDs, navigation and
+sheet targets, and conditions that need runtime verification.
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the
