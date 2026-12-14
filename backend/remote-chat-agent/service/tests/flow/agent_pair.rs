@@ -1,0 +1,32 @@
+//! Pairing in the service: an operator asks for a code, a device redeems it for a bearer, and the bearer is then one of the service's own.
+use crate::harness::{get, post, service, Env, Options};
+use axum::http::StatusCode;
+use serde_json::json;
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_an_invite_when_a_device_redeems_it_then_it_gets_a_bearer_once_and_a_second_try_or_a_wrong_code_is_refused() {
+    // Given a service and a code its operator asked for with the service secret
+    let svc = service(&Env::new(&[]), Options::default());
+    let refused = svc.send(post("/agent/v1/pair/invites").json(json!({}))).await;
+    assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "no secret, no invite");
+    let invite = svc.send(post("/agent/v1/pair/invites").secret().json(json!({}))).await;
+    assert_eq!(invite.status, StatusCode::CREATED, "{}", invite.text());
+    let code = invite.json()["code"].as_str().unwrap().to_string();
+    assert!(invite.json()["expiresAt"].as_str().unwrap().ends_with('Z'));
+
+    // When the device redeems it with no secret of its own, Then it gets a labelled bearer whose token the service knows
+    let redeemed = svc.send(post("/agent/v1/pair/redeem").json(json!({ "code": code, "label": "phone" }))).await;
+    assert_eq!(redeemed.status, StatusCode::CREATED, "{}", redeemed.text());
+    let body = redeemed.json();
+    assert_eq!(body["label"], json!("phone"));
+    let token = body["token"].as_str().unwrap();
+    assert!(token.starts_with("rcab_"), "{token}");
+    let listed = svc.send(get("/agent/v1/bearers").secret()).await;
+    assert_eq!(listed.json()["bearers"][0]["label"], json!("phone"));
+
+    // And the code is used up, and a code nobody issued is refused
+    for code in [code.as_str(), "ffffffffffff", ""] {
+        let again = svc.send(post("/agent/v1/pair/redeem").json(json!({ "code": code }))).await;
+        assert_eq!((again.status, again.json()["code"].clone()), (StatusCode::UNAUTHORIZED, json!("UNAUTHORIZED")));
+    }
+}
