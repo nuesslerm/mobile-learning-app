@@ -365,9 +365,12 @@ fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
         script.push_str(&format!("if hit {}; then echo \"{id}=true\" >> \"$GITHUB_OUTPUT\"; else echo \"{id}=false\" >> \"$GITHUB_OUTPUT\"; fi\n", projects.join(" ")));
         outputs.insert(id.clone(), json!(format!("${{{{ steps.affected.outputs.{id} }}}}")));
     }
-    json!({"id": "plan", "runs_on": "ubuntu-24.04", "needs": ["wf-build"], "when": GENERATED_WHEN, "outputs": outputs, "steps": [
+    json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}},
-        {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
+        {"uses": "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1", "with": {"run_install": false}},
+        {"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}},
+        {"uses": "./.github/actions/mla-registry"},
+        {"name": "pnpm install", "run": "pnpm install --frozen-lockfile --prefer-offline --ignore-scripts"},
         {"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}"}, "run": script}
     ]})
 }
@@ -555,6 +558,6 @@ mod tests {
         assert_eq!(spec["needs"], json!(["wf-build", "plan"]));
         assert_eq!(spec["when"], json!(format!("({GENERATED_WHEN}) && needs.plan.outputs.rust-1 == 'true'")));
         assert_eq!(plan["outputs"]["rust-1"], json!("${{ steps.affected.outputs.rust-1 }}"));
-        assert!(plan["steps"][2]["run"].as_str().unwrap().contains("if hit crate-wf crate-rca; then echo \"rust-1=true\""));
+        assert!(plan["steps"][5]["run"].as_str().unwrap().contains("if hit crate-wf crate-rca; then echo \"rust-1=true\""));
     }
 }
