@@ -101,5 +101,5 @@ async fn given_a_handwritten_letter_when_it_is_marked_then_the_ink_is_drawn_besi
     }
     oc.on_prompt(Arc::new(|p: &Prompt| vec![fails(&p.session, "overloaded")]));
     let failed = svc.send(check(json!({ "svg": dot }))).await;
-    assert_eq!((failed.status, failed.json()), (StatusCode::BAD_GATEWAY, json!({ "error": "opencode session error: overloaded" })));
+    assert_eq!((failed.status, failed.json()), (StatusCode::BAD_GATEWAY, json!({ "error": "overloaded" })));
 }
