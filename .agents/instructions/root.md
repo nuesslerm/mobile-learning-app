@@ -22,11 +22,11 @@ Dependencies point inward to a pure core (`domain/` does no I/O), adapters imple
 
 ## Comments
 
-Prefer none. Comment only a non-obvious why, 2 lines max.
+Prefer none; only a non-obvious why, 2 lines max.
 
 ## Capability goes in a `clis/*` package surfaced via `wf`, never `scripts/`
 
-Search `wf --help` first. A wrapper script that sets up env or flags is a smell; fix the `wf` command.
+Search `wf --help` first. A wrapper script for env or flags is a smell; fix the `wf` command.
 
 ## CI runs on GitHub-hosted runners
 
@@ -34,7 +34,7 @@ Pushing to `dev` runs one pipeline, the reusable `pipeline.yml`, called by `ci-h
 
 ## Commit by batch, never wait on CI
 
-One commit per verified batch (a track or round of slices), never per slice. On `dev`, fetch, merge `origin/dev` if needed, then push. Never rebase `dev`. Within an hour, a restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; a newer push supersedes it, a red run is one more item of work.
+One commit per verified batch (a track or round of slices), never per slice. On `dev`, fetch, merge `origin/dev` if needed, then push. Never rebase `dev`. A restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; a newer push supersedes it, a red run is one more item of work.
 
 ## Parallel agents in the sandbox
 
@@ -54,11 +54,13 @@ Every new or changed skill, hook, harness lever or workflow gets a cheap benchma
 
 ## Tests: what counts as verification
 
-Say which type ran (runbook, browser/Android e2e, deployment verification, integration, flow, unit; if only unit, say so plainly): `docs/solutions/testing/verification-ladder.md`. Every recordable run publishes a recording, every harness run a report, every CI run a bundle (`wf test publish`); no flaky test: root-cause a pass-after-fail, never rerun it; Given/When/Then in every test; test behavior, never the implementation; every `wf` verb answers an agent in one call with stable JSON. Visually verify anything visual and show it via `SendUserFile`. Mobile definition of done: an EAS Update (`wf ship eas --initial-route <route>`). All rules: `docs/solutions/testing/verification-rules.md`.
+Say which type ran (runbook, browser/Android e2e, deployment verification, integration, flow, unit; if only unit, say so plainly): `docs/solutions/testing/verification-ladder.md`. Every recordable run publishes a recording, every harness run a report, every CI run a bundle (`wf test publish`); no flaky test: root-cause a pass-after-fail, never rerun it; Given/When/Then in every test; test behavior, never the implementation; every `wf` verb answers an agent in one call with stable JSON. Verify visuals and show them via `SendUserFile`. Mobile definition of done: an EAS Update (`wf ship eas --initial-route <route>`). All rules: `docs/solutions/testing/verification-rules.md`.
 
 ## Deploy targets
 
-The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate. Details: `docs/solutions/` and `infra/local-rca/README.md`.
+The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate.
+
+No ORDS: traces live in BetterStack and local SQLite. No agent CLI or `opencode` runs beside `rca-service`: `docs/solutions/architecture/rca-chain-and-no-ords.md`.
 
 ## Secrets
 
@@ -81,7 +83,7 @@ Name them `<What> clock (<cadence>)` and fire a one-sentence tick into the persi
 - Long cross-builds run in the background, raw output to a log file.
 - Logging: no `console.*`; `Logger.*` (static event names, variables as fields); catch blocks log or rethrow; a log line counts only when a query at the sink returns it.
 - Dependencies: vet maintenance, provenance, license; run `pnpm run audit`.
-- GitHub: `gh` is provisioned at session start; fall back to the GitHub MCP tools if missing.
-- Spawning Claude Code Remote sessions: target the "No holds barred" environment via `list_environments`.
+- GitHub: `gh` is provisioned at session start; else use the GitHub MCP tools.
+- Claude Code Remote sessions: use the "No holds barred" environment (`list_environments`).
 - UI iteration hold: when asked to verify a UI change, make no edits until the user says "resume edits".
 - Submodules: `references/` is shallow, reference-only; `pnpm run submodule:init`.
