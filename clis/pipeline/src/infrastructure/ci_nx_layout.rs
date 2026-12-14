@@ -112,20 +112,44 @@ fn split(id: &str) -> (&str, &str) {
     id.split_once(':').unwrap_or((id, ""))
 }
 
-/// The runner class a task needs: the simulator runs on macOS, everything else on Linux.
-fn lane(id: &str) -> &'static str {
-    if split(id).1 == "e2e-ios" {
+/// The toolchain a task needs. Each class pays its own setup and keeps its own caches, so tasks of different classes never share a job.
+fn class(id: &str) -> &'static str {
+    let target = split(id).1;
+    match target {
+        "e2e-ios" => "macos",
+        "e2e-android" => "android",
+        "e2e-browser" => "browser",
+        t if t.starts_with("cargo-") => "rust",
+        _ => "node",
+    }
+}
+
+/// The runner a class runs on: the simulator needs macOS, everything else Linux.
+fn runner(class_name: &str) -> &'static str {
+    if class_name == "macos" {
         "macos"
     } else {
         "linux"
     }
 }
 
-/// The tasks of one lane with their edges renumbered; an edge that leaves the lane is dropped (it is a job-level `needs`).
-fn in_lane(tasks: &[Task], lane_name: &str) -> Vec<Task> {
-    let keep: Vec<usize> = (0..tasks.len()).filter(|i| lane(&tasks[*i].id) == lane_name).collect();
+/// The tasks of one class with their edges renumbered; an edge that leaves the class is dropped (it is a job-level `needs`).
+fn in_class(tasks: &[Task], class_name: &str) -> Vec<Task> {
+    let keep: Vec<usize> = (0..tasks.len()).filter(|i| class(&tasks[*i].id) == class_name).collect();
     let at = |old: usize| keep.iter().position(|k| *k == old);
     keep.iter().map(|k| Task { id: tasks[*k].id.clone(), cost_s: tasks[*k].cost_s, deps: tasks[*k].deps.iter().filter_map(|d| at(*d)).collect() }).collect()
+}
+
+/// Shares a runner cap among classes: one each, then each next runner to the class whose runners carry the most work.
+pub fn share_cap(work_s: &[f64], cap: usize) -> Vec<usize> {
+    let mut k = vec![1usize; work_s.len()];
+    for _ in work_s.len()..cap.max(work_s.len()) {
+        let busiest = (0..work_s.len()).max_by(|a, b| (work_s[*a] / k[*a] as f64).total_cmp(&(work_s[*b] / k[*b] as f64)));
+        if let Some(i) = busiest {
+            k[i] += 1;
+        }
+    }
+    k
 }
 
 /// `typecheck, lint, test:unit · feature-dashboards, feature-profile +3`: the commands, then the packages, a long list cut to a stable count.
@@ -220,21 +244,31 @@ fn layout(rest: &[String]) -> Option<i32> {
             Task { id: id.clone(), cost_s: if parsed.flag("cold") { cold } else { cold * share }, deps: deps[i].iter().filter_map(|d| index.get(d.as_str()).copied()).collect() }
         })
         .collect();
-    let lanes: Vec<Value> = [("linux", cap), ("macos", MACOS_CAP)]
+    let parts: Vec<(&str, Vec<Task>)> = ["rust", "node", "browser", "android", "macos"].iter().map(|c| (*c, in_class(&tasks, c))).filter(|(_, t)| !t.is_empty()).collect();
+    let mut caps: BTreeMap<&str, usize> = BTreeMap::new();
+    for runner_name in ["linux", "macos"] {
+        let members: Vec<&(&str, Vec<Task>)> = parts.iter().filter(|(c, _)| runner(c) == runner_name).collect();
+        let work: Vec<f64> = members.iter().map(|(_, t)| t.iter().map(|x| x.cost_s).sum()).collect();
+        let runner_cap = if runner_name == "macos" { MACOS_CAP } else { cap };
+        for ((c, _), k) in members.iter().zip(share_cap(&work, runner_cap)) {
+            caps.insert(c, k);
+        }
+    }
+    let lanes: Vec<Value> = parts
         .iter()
-        .map(|(lane_name, lane_cap)| {
-            let part = in_lane(&tasks, lane_name);
-            let plan = plan(&part, setup_s, *lane_cap);
+        .map(|(class_name, part)| {
+            let lane_cap = caps[class_name];
+            let plan = plan(part, setup_s, lane_cap);
             let jobs: Vec<Value> = plan
                 .bins
                 .iter()
                 .map(|b| {
                     let members: Vec<usize> = b.units.iter().flat_map(|u| plan.units[*u].tasks.clone()).collect();
-                    json!({ "name": name(&part, &members), "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
+                    json!({ "name": name(part, &members), "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
                 })
                 .collect();
             let largest = plan.units.iter().max_by(|a, b| a.cost_s.total_cmp(&b.cost_s)).map(|u| u.tasks.iter().map(|t| part[*t].id.clone()).collect::<Vec<_>>());
-            json!({ "lane": lane_name, "cap": lane_cap, "tasks": part.len(), "total_work_s": plan.total_s.round(), "jobs": jobs.len(), "finish_s": plan.finish_s.round(), "floor_s": plan.floor_s.round(), "largest_unit": largest, "layout": jobs })
+            json!({ "class": class_name, "runner": runner(class_name), "cap": lane_cap, "tasks": part.len(), "total_work_s": plan.total_s.round(), "jobs": jobs.len(), "finish_s": plan.finish_s.round(), "floor_s": plan.floor_s.round(), "largest_unit": largest, "layout": jobs })
         })
         .collect();
     println!(
@@ -308,5 +342,13 @@ mod tests {
 
         // Then the name states the commands and the first packages and counts the rest
         assert_eq!(name, "lint, test:unit · a, b, c +2");
+    }
+
+    #[test]
+    fn given_classes_of_unequal_work_when_the_cap_is_shared_then_each_keeps_a_runner_and_the_heavy_one_gets_the_rest() {
+        let k = share_cap(&[900.0, 100.0, 50.0], 10);
+        assert_eq!(k.iter().sum::<usize>(), 10);
+        assert!(k.iter().all(|n| *n >= 1));
+        assert!(k[0] > k[1] && k[1] >= k[2]);
     }
 }
