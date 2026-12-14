@@ -41,7 +41,7 @@ async fn given_a_startup_a_refused_socket_and_a_failed_run_when_the_service_logs
     capture();
     let repo = env.dir("repo");
     std::fs::create_dir(repo.join(".git")).unwrap();
-    let svc = service(&env, Options { ledger_error: Some("POOL_COOLDOWNS_ORDS_BASE_URL must be set"), ..Options::default() });
+    let svc = service(&env, Options { ledger_error: Some("the pool cooldowns cannot be read"), ..Options::default() });
     // When a socket is opened with a wrong token and a run is requested with no usable ledger
     let served = svc.serve();
     assert_eq!(served.connect("?token=wrong").await.err().map(|(status, _)| status), Some(401));
@@ -50,6 +50,6 @@ async fn given_a_startup_a_refused_socket_and_a_failed_run_when_the_service_logs
     // Then each event is one line: level, event name, and the meta object with the typed values
     assert_eq!(printed("agent_threads.started"), vec![r#" INFO agent_threads.started meta={"interrupted":0}"#.to_string()]);
     assert_eq!(printed("ws.upgrade.unauthorized"), vec![r#" WARN request{otel.name=GET /ws http.method=GET http.route=/ws}: ws.upgrade.unauthorized meta={"pathname":"/ws","remoteAddress":"127.0.0.1:40001"}"#.to_string()]);
-    let ledger = format!(r#"ERROR request{{otel.name=POST /runs http.method=POST http.route=/runs}}: runs.ledger_unavailable meta={{"cwd":{},"why":"POOL_COOLDOWNS_ORDS_BASE_URL must be set"}}"#, json!(cwd));
+    let ledger = format!(r#"ERROR request{{otel.name=POST /runs http.method=POST http.route=/runs}}: runs.ledger_unavailable meta={{"cwd":{},"why":"the pool cooldowns cannot be read"}}"#, json!(cwd));
     assert_eq!(printed("runs.ledger_unavailable").iter().map(|l| l.trim_start().to_string()).collect::<Vec<_>>(), vec![ledger]);
 }

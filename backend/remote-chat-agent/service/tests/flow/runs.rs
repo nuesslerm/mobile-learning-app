@@ -221,11 +221,11 @@ async fn given_the_shared_cooldown_ledger_is_unavailable_when_a_run_is_requested
     std::fs::create_dir(repo.join(".git")).unwrap();
     let run_log = env.home.join("runs.jsonl");
     env.set("OPENCODE_DISPATCH_RUN_LOG", &run_log.to_string_lossy());
-    let svc = service(&env, Options { ledger_error: Some("POOL_COOLDOWNS_ORDS_BASE_URL must be set"), ..Options::default() });
+    let svc = service(&env, Options { ledger_error: Some("the pool cooldowns cannot be read"), ..Options::default() });
     // When a run is requested
     let answer = svc.send(post("/runs").secret().json(json!({ "prompt": "p", "cwd": repo.to_string_lossy() }))).await;
     // Then it is refused with the reason, and no attempt was made or logged
-    assert_eq!((answer.status, answer.json()), (StatusCode::SERVICE_UNAVAILABLE, json!({ "error": "POOL_COOLDOWNS_ORDS_BASE_URL must be set", "code": "LEDGER_UNAVAILABLE" })));
+    assert_eq!((answer.status, answer.json()), (StatusCode::SERVICE_UNAVAILABLE, json!({ "error": "the pool cooldowns cannot be read", "code": "LEDGER_UNAVAILABLE" })));
     assert!(!run_log.exists());
 }
 

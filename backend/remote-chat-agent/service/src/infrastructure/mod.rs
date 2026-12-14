@@ -14,7 +14,7 @@ pub mod gateway_upstream;
 pub mod ladder_runs;
 pub mod mcp_address;
 pub mod model_api;
-pub mod ords;
+pub mod ledger_file;
 pub mod panes;
 pub mod outbound;
 pub mod blobs;

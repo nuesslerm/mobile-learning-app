@@ -11,7 +11,7 @@ use rca_service_core::application::runs;
 use rca_service_core::application::startup;
 use rca_service_core::application::log;
 use rca_service::infrastructure::env::ProcessEnv;
-use rca_service::infrastructure::{ords, outbound, secrets};
+use rca_service::infrastructure::{ledger_file, outbound, secrets};
 use remote_chat_agent_host::{Documents, HostFiles, Hosts, System};
 use remote_chat_agent_opencode::Http;
 use rca_service_core::application::environment::Environment as _;
@@ -85,7 +85,7 @@ async fn main() -> ExitCode {
         Some(at) => (Arc::new(rca_service::infrastructure::exec_ports::ExecCommands::new(at.clone())), Arc::new(rca_service::infrastructure::exec_ports::ExecFiles::new(at.clone(), tokio::runtime::Handle::current()))),
         None => (commands.clone(), Arc::new(HostFiles)),
     };
-    let ports = Ports { ask_commands: ask_commands.clone(), ask_files: ask_files.clone(), client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ords::OrdsLedgers::from_settings(&settings)), files: Arc::new(HostFiles), hosts: Arc::new(Hosts::with_threads(ask_threads.clone())), env };
+    let ports = Ports { ask_commands: ask_commands.clone(), ask_files: ask_files.clone(), client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ledger_file::FileLedgers::new(ProcessEnv.home_dir().join(".local/state/rca"))), files: Arc::new(HostFiles), hosts: Arc::new(Hosts::with_threads(ask_threads.clone())), env };
     let speech_engine = match remote_chat_agent_speech::resolve_engine(&settings.stt) {
         remote_chat_agent_speech::Engine::Sidecar(_) => "sidecar",
         remote_chat_agent_speech::Engine::Groq { .. } => "groq",

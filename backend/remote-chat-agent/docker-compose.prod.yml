@@ -176,9 +176,6 @@ services:
       # absent, the module logs edit_stats.disabled once and every edit still works.
       EDIT_STATS_ORDS_BASE_URL: ${EDIT_STATS_ORDS_BASE_URL:-}
       HEALTH_REPORTS_ORDS_PASSWORD: ${HEALTH_REPORTS_ORDS_PASSWORD:-}
-      # The shared model-ladder cooldowns (HEALTH_RPT.POOL_COOLDOWNS, the same user and password as above). REQUIRED: a one-shot run
-      # (POST /runs) answers 503 without them, there is no local ledger to fall back on.
-      POOL_COOLDOWNS_ORDS_BASE_URL: ${POOL_COOLDOWNS_ORDS_BASE_URL:-}
       # Model-provider keys, all REQUIRED in the remote-chat-agent deploy group,
       # so `wf secret sync-env` fails before this compose ever runs if one is
       # missing from the vault.
