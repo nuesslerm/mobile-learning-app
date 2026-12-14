@@ -147,6 +147,26 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(effect["state"], "status")
         self.assertEqual(effect["value"], {"kind": "literal", "value": "confirmed"})
 
+    def test_given_a_state_setter_forwarded_through_props_when_called_then_the_filter_write_is_mapped(self) -> None:
+        self.write("app/index.tsx", """
+            type Filter = { job: string | null };
+            function Run({ apply }: { apply: (filter: Filter) => void }) {
+              return <Button testID="AllJobs" onPress={() => apply({ job: null })} />;
+            }
+            function Filters({ onFilter }: { onFilter: (filter: Filter) => void }) {
+              return <Run apply={onFilter} />;
+            }
+            export default function Home() {
+              const [filter, setFilter] = useState<Filter>({ job: 'build' });
+              return <Filters onFilter={setFilter} />;
+            }
+        """)
+        mapped = self.analyze()
+        effect = next(row["stateEffect"] for row in mapped["interactions"]
+                      if row["selector"]["value"] == "AllJobs" and row["action"] == "state-write")
+        self.assertEqual(effect["state"], "filter")
+        self.assertEqual(effect["value"], {"kind": "expression", "expression": "{ job: null }"})
+
     def test_given_forwarded_props_when_mapped_then_explicit_controls_override_spread_values(self) -> None:
         self.write("app/index.tsx", """
             type Actions = { open: (tab: string) => void; close: () => void };

@@ -50,8 +50,13 @@ function argumentValue(ts: Compiler, argument: ts.Node | undefined, declaration?
 }
 
 export function localWrite(ts: Compiler, callee: ts.Node, declaration: Declaration,
-                           argument?: ts.Node, input?: StateInput): StateEffect | undefined {
-  const setter = declaration(callee);
+                           argument?: ts.Node, input?: StateInput, followAliases = true): StateEffect | undefined {
+  let setter = declaration(callee);
+  const aliases = new Set<ts.Node>();
+  while (followAliases && setter && ts.isIdentifier(setter) && !aliases.has(setter)) {
+    aliases.add(setter);
+    setter = declaration(setter);
+  }
   if (!setter || !ts.isBindingElement(setter) || !ts.isArrayBindingPattern(setter.parent)) return;
   const [state, writer] = setter.parent.elements;
   if (writer !== setter || !state || !ts.isBindingElement(state) || !ts.isIdentifier(state.name)) return;

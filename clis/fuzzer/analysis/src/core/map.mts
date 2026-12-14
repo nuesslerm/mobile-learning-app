@@ -374,11 +374,13 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const handler = props.get(event);
           if (!handler) continue;
           const choices = controlChoices(ts, tag, event, props, resolve);
-          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, choices, resolveMember, promise);
+          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event,
+            { inputChoices: choices, returnedHandler: resolveMember, promise });
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
           const promotesFallback = (actions[0]?.kind === 'state-write' || actions[0]?.afterPromise) &&
-            !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event, choices).length;
+            !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event,
+              { inputChoices: choices, followSetterAliases: false }).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
             const callback = unwrap(ts, handler);
             const body = callback && ts.isArrowFunction(callback) ? unwrap(ts, callback.body) : undefined;
@@ -401,7 +403,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           for (const builder of gestures(ts, gesture, resolve)) {
             const gestureKind = `gesture-${builder.kind.toLowerCase()}`;
             const callbacks = builder.callbacks.flatMap(({ event, handler }) =>
-              handlerActions(ts, handler, sheets, resolve, isSource, event, undefined, resolveMember, promise).map(effect => ({
+              handlerActions(ts, handler, sheets, resolve, isSource, event, { returnedHandler: resolveMember, promise }).map(effect => ({
                 ...effect, event: `${gestureKind}:${event}`, guards: [...builder.guards, ...(effect.guards ?? [])],
               })),
             );
