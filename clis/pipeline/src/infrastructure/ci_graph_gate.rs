@@ -146,7 +146,29 @@ pub fn check(root: &Path, write: bool) -> Report {
         }
         rows.push(json!({"area": name, "file": file, "jobs": spec.len() + 1, "critical_path_s": seconds.round(), "budget_s": area["budget_s"]}));
     }
+    findings.extend(generated_drift(root, write));
     Report { json: json!({"areas": rows, "violations": findings}), findings }
+}
+
+const GENERATED: &str = ".github/workflows/ci-generated.yml";
+
+/// The workflow generated from the Nx task graph equals `wf ci layout --emit`; `--write` regenerates it. It runs as a child because the layout drives Nx.
+fn generated_drift(root: &Path, write: bool) -> Option<String> {
+    if !root.join(GENERATED).exists() {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    let mut args = vec!["ci", "layout", "--emit", GENERATED];
+    if !write {
+        args.push("--check");
+    }
+    let out = std::process::Command::new(exe).args(&args).current_dir(root).output().ok()?;
+    let doc: Value = serde_json::from_slice(&out.stdout).ok()?;
+    if doc["ok"].as_bool() == Some(true) {
+        None
+    } else {
+        Some(format!("{GENERATED}: {} (`{}`)", doc["error"].as_str().unwrap_or("the layout failed"), doc["next"].as_str().unwrap_or("wf ci layout --emit")))
+    }
 }
 
 const COSTS_SPEC: Spec = Spec { values: &[], flags: &["refresh"], positional: Positional::None, ..Spec::NONE };
