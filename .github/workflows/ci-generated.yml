@@ -4,6 +4,13 @@ name: ci-generated
   push:
     branches:
       - dev
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+  checks: write
+env:
+  BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
 jobs:
   plan:
     name: plan
@@ -13,11 +20,6 @@ jobs:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/setup-job
-        with:
-          job: plan
-          wf-source: none
-          tailnet: "false"
   wf-build:
     name: wf-build
     needs:
@@ -35,6 +37,8 @@ jobs:
           wf-source: none
           install: "false"
           apt-packages: "build-essential musl-tools"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
       - name: "This commit's wf"
         uses: ./.github/actions/build-wf
         with:
@@ -57,13 +61,15 @@ jobs:
           wf-source: none
           install: "false"
           apt-packages: "build-essential musl-tools"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
       - name: "This commit's wf"
         uses: ./.github/actions/build-wf
         with:
           name: clis-arm
           upload: true
   rust-1:
-    name: "cargo-clippy, cargo-e2e, cargo-flow, cargo-unit · crate-agent-api-catalog, crate-agent-api-client, crate-agent-api-git +22"
+    name: "cargo-clippy, cargo-e2e-compare_features, cargo-unit · crate-agent-api-catalog, crate-agent-api-runs, crate-agent-api-workspace +7"
     needs:
       - plan
       - wf-build
@@ -84,15 +90,13 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-catalog,crate-agent-api-git,crate-agent-api-service,crate-exec-testkit,crate-orca-map-settings"
-      - name: cargo-e2e
-        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf"
-      - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-deploy,crate-mimic-script-core,crate-orca-map-agent,crate-orca-map-workspace,crate-rca-code,crate-wf-lib"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-catalog,crate-agent-api-workspace,crate-exec-browser,crate-orca-map-accounts"
+      - name: cargo-e2e-compare_features
+        run: "pnpm exec nx run-many -t cargo-e2e-compare_features -p crate-rca"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-catalog,crate-agent-api-client,crate-conductor-serve,crate-device-api,crate-exec-hosted,crate-harness-android,crate-mimic-proxy-core,crate-mimic-script-core,crate-orca-map-terminal,crate-orca-serve,crate-pipeline,crate-rca-group-browser,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-wf-testkit"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-runs,crate-device-api,crate-exec-testkit,crate-rca-agent-core,crate-remote-chat-agent-speech"
   rust-2:
-    name: "cargo-clippy, cargo-contract-nx_crates, cargo-e2e, cargo-flow +2 · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-client +22"
+    name: "cargo-clippy, cargo-e2e, cargo-e2e-smoke, cargo-flow +1 · crate-agent-api-accounts, crate-agent-api-hosted, crate-agent-api-preview +22"
     needs:
       - plan
       - wf-build
@@ -113,19 +117,17 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-workspace,crate-cdp,crate-ci-store,crate-cli-http,crate-exec-fs,crate-harness-flow,crate-orca-core,crate-orca-map-mobile,crate-pipeline,crate-rca-group-agent,crate-rca-group-catalog,crate-rca-ladder,crate-rca-service,crate-wf-testkit"
-      - name: cargo-contract-nx_crates
-        run: "pnpm exec nx run-many -t cargo-contract-nx_crates -p crate-pipeline"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-accounts,crate-agent-api-hosted,crate-agent-config-sync,crate-mimic-script-core,crate-rca,crate-rca-group-terminal,crate-waits,crate-wf-bucket,crate-wf-lazy"
       - name: cargo-e2e
-        run: "pnpm exec nx run-many -t cargo-e2e -p crate-harness-flow"
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-harness-flow,crate-wf-bench"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-api-client,crate-cdp,crate-wf-mimic"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-attachments,crate-t3-store"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-cdp,crate-deploy,crate-wf-lib"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-agent,crate-blob-cache,crate-mimic-coverage-core,crate-orca-map-git,crate-orca-map-state,crate-orca-map-workspace,crate-perf-store"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-hosted,crate-agent-api-preview,crate-harness-browser,crate-orca-map-accounts,crate-orca-map-browser,crate-orca-map-schedules,crate-rca,crate-rca-cli-driver,crate-rca-exec,crate-rca-exec-channel,crate-rca-group-attachments,crate-remote-chat-agent-core"
   rust-3:
-    name: "cargo-clippy, cargo-e2e-ask, cargo-e2e-smoke, cargo-flow +2 · crate-agent-api-runs, crate-agent-config-sync, crate-exec-browser +24"
+    name: "cargo-clippy, cargo-e2e, cargo-e2e-compare, cargo-flow +1 · crate-agent-api-catalog, crate-agent-api-preview, crate-blob-cache +22"
     needs:
       - plan
       - wf-build
@@ -146,19 +148,17 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-exec-preview,crate-exec-proto,crate-harness-core,crate-knowledge,crate-mimic-script-host,crate-model-call,crate-orca-map-workspace,crate-perf-store,crate-pipeline-reporting,crate-rca-mobile-core,crate-rca-serve,crate-wf,crate-wf-harness"
-      - name: cargo-e2e-ask
-        run: "pnpm exec nx run-many -t cargo-e2e-ask -p crate-rca"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-harness-flow"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-preview,crate-exec-preview,crate-exec-proto,crate-mimic-proxy-core,crate-mimic-script-orca,crate-orca-map-browser,crate-orca-map-schedules,crate-orca-map-terminal,crate-rca-group-state,crate-remote-chat-agent-render,crate-t3-contracts,crate-wf-harness"
+      - name: cargo-e2e
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-harness-flow,crate-wf-login"
+      - name: cargo-e2e-compare
+        run: "pnpm exec nx run-many -t cargo-e2e-compare -p crate-rca"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-orca-serve,crate-rca-exec,crate-secrets"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-orca-serve"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-blob-cache,crate-mimic-script-core,crate-orca-map-agent,crate-orca-map-state"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-runs,crate-agent-config-sync,crate-exec-browser,crate-exec-git,crate-orca-map-agent,crate-rca-group-git,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-host"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-catalog,crate-blob-cache,crate-exec-proc,crate-perf-store,crate-rca-group-gateway,crate-rca-ladder,crate-wf-bucket"
   rust-4:
-    name: "cargo-clippy, cargo-e2e-compare_features, cargo-unit · crate-agent-api-client, crate-agent-api-preview, crate-agent-api-schedules +9"
+    name: "cargo-clippy, cargo-e2e-ask, cargo-e2e-smoke, cargo-flow +2 · crate-agent-api-agent, crate-agent-api-client, crate-agent-api-workspace +22"
     needs:
       - plan
       - wf-build
@@ -179,13 +179,19 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-client,crate-agent-api-schedules,crate-rca-code,crate-telemetry,crate-wf-lazy"
-      - name: cargo-e2e-compare_features
-        run: "pnpm exec nx run-many -t cargo-e2e-compare_features -p crate-rca"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-client,crate-fuzzer-store,crate-harness-core,crate-mimic-script-host,crate-rca-group-git,crate-rca-group-hosted,crate-rca-group-schedules,crate-remote-chat-agent-host,crate-wf-bench"
+      - name: cargo-e2e-ask
+        run: "pnpm exec nx run-many -t cargo-e2e-ask -p crate-rca"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-login"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-cli-http,crate-mimic-script-host,crate-orca-serve,crate-rca-exec,crate-rca-ladder"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-orca-serve"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-preview,crate-mimic-script-host,crate-rca-core,crate-rca-group-agent,crate-rca-group-catalog,crate-rca-service"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-agent,crate-agent-api-workspace,crate-exec-pty,crate-fuzzer-store,crate-harness-flow,crate-knowledge,crate-mimic-script-net,crate-orca-map-agent,crate-orca-map-git,crate-orca-map-mobile,crate-rca-group-terminal"
   rust-5:
-    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-hosted, crate-agent-api-workspace +22"
+    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-integration +1 · crate-agent-api-accounts, crate-agent-api-attachments, crate-agent-api-browser +24"
     needs:
       - plan
       - wf-build
@@ -206,15 +212,17 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-accounts,crate-agent-api-hosted,crate-blob-cache,crate-conductor-serve,crate-mimic-core,crate-mimic-proxy-core,crate-rca-group-browser,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-t3-serve,crate-wf-bench,crate-wf-bucket,crate-wf-kit"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-runs,crate-cdp,crate-exec-git,crate-exec-hosted,crate-harness-android,crate-orca-map-git,crate-orca-map-hosted,crate-pipeline-architecture,crate-pipeline-reporting,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-secrets"
       - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-rca,crate-wf-harness"
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-rca"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-mimic-core,crate-mimic-script-net,crate-wf,crate-wf-harness"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-mimic-core,crate-orca-map-schedules,crate-wf-bucket,crate-wf-lazy,crate-wf-login"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-t3-serve"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-workspace,crate-deploy,crate-exec-preview,crate-exec-proc,crate-mimic-script-net,crate-serve-lifecycle,crate-wf-login,crate-wf-mimic,crate-wf-tailnet"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-accounts,crate-agent-api-attachments,crate-agent-api-browser,crate-orca-serve,crate-rca-group-browser,crate-t3-http,crate-telemetry,crate-wf"
   rust-6:
-    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-integration +1 · crate-agent-api-git, crate-agent-api-preview, crate-agent-api-service +23"
+    name: "cargo-clippy, cargo-contract, cargo-e2e-compare_capabilities, cargo-unit · crate-agent-api-git, crate-agent-api-service, crate-agent-api-terminal +16"
     needs:
       - plan
       - wf-build
@@ -235,17 +243,15 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-preview,crate-orca-crypto,crate-orca-map-accounts,crate-orca-map-terminal,crate-orca-serve,crate-pipeline-architecture,crate-rca-agent-core,crate-rca-core,crate-rca-group-preview,crate-rca-group-workspace,crate-remote-chat-agent-speech,crate-t3-contracts,crate-wf-lib,crate-wf-mimic"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-bench"
-      - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-config-sync,crate-cli-http,crate-orca-map-state"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-t3-serve"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-terminal,crate-exec-pty,crate-knowledge,crate-mimic-script-net,crate-orca-map-agent,crate-orca-map-mobile,crate-rca-agent-core,crate-rca-group-accounts,crate-remote-chat-agent-speech,crate-wf-tailnet"
+      - name: cargo-contract
+        run: "pnpm exec nx run-many -t cargo-contract -p crate-pipeline"
+      - name: cargo-e2e-compare_capabilities
+        run: "pnpm exec nx run-many -t cargo-e2e-compare_capabilities -p crate-rca"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-git,crate-agent-api-service,crate-harness-flow,crate-orca-map-accounts,crate-rca-code,crate-rca-exec,crate-t3-http,crate-wf"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-git,crate-agent-api-service,crate-orca-map-terminal,crate-rca-code,crate-rca-group-preview,crate-serve-lifecycle,crate-wf-testkit"
   rust-7:
-    name: "cargo-clippy, cargo-contract, cargo-contract-nx_cache, cargo-flow +1 · crate-agent-api-proto, crate-agent-api-schedules, crate-exec-hosted +19"
+    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-unit · crate-agent-api-state, crate-agent-config-sync, crate-cdp +23"
     needs:
       - plan
       - wf-build
@@ -266,17 +272,15 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-proto,crate-mimic-coverage-core,crate-mimic-script-core,crate-orca-map-agent,crate-wf-login"
-      - name: cargo-contract
-        run: "pnpm exec nx run-many -t cargo-contract -p crate-pipeline"
-      - name: cargo-contract-nx_cache
-        run: "pnpm exec nx run-many -t cargo-contract-nx_cache -p crate-pipeline"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-cli-http,crate-deploy,crate-exec-fs,crate-harness-flow,crate-mimic-plan-core,crate-orca-core,crate-rca-group-preview,crate-t3-http,crate-t3-serve,crate-wf-lib"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-hosted,crate-harness-flow,crate-mimic-script-host,crate-mimic-script-orca,crate-orca-map-browser,crate-rca-core,crate-wf-tailnet"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-config-sync,crate-conductor-serve,crate-orca-crypto,crate-orca-map-accounts,crate-pipeline,crate-rca"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-schedules,crate-exec-pty,crate-harness-browser,crate-orca-map-browser,crate-orca-map-hosted,crate-rca-cli-driver,crate-rca-exec-channel,crate-rca-group-accounts,crate-remote-chat-agent-core,crate-t3-core"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-state,crate-cdp,crate-exec-browser,crate-exec-hosted,crate-exec-proto,crate-mimic-plan-core,crate-orca-crypto,crate-rca-group-state,crate-rca-group-workspace,crate-remote-chat-agent-render,crate-wf-bench"
   rust-8:
-    name: "cargo-clippy, cargo-e2e-compare, cargo-flow, cargo-integration +1 · crate-agent-api-browser, crate-agent-api-terminal, crate-ci-store +20"
+    name: "cargo-clippy, cargo-contract-nx_cache, cargo-flow, cargo-unit · crate-agent-api-client, crate-agent-api-proto, crate-agent-api-state +19"
     needs:
       - plan
       - wf-build
@@ -297,17 +301,15 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-terminal,crate-device-api,crate-exec-proc,crate-harness-browser,crate-rca-cli-driver,crate-rca-exec-channel,crate-rca-group-accounts,crate-remote-chat-agent-core,crate-t3-http,crate-t3-store,crate-waits"
-      - name: cargo-e2e-compare
-        run: "pnpm exec nx run-many -t cargo-e2e-compare -p crate-rca"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-proto,crate-agent-api-state,crate-exec-proc,crate-rca-group-catalog,crate-wf-mimic,crate-wf-testkit"
+      - name: cargo-contract-nx_cache
+        run: "pnpm exec nx run-many -t cargo-contract-nx_cache -p crate-pipeline"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-orca-crypto,crate-rca-ladder"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-knowledge"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-api-client,crate-electron-run,crate-knowledge,crate-orca-map-git,crate-orca-map-hosted,crate-orca-map-workspace,crate-secrets"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-browser,crate-ci-store,crate-exec-fs,crate-knowledge,crate-orca-core,crate-orca-crypto,crate-pipeline-architecture,crate-rca,crate-rca-serve,crate-secrets,crate-t3-contracts"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-client,crate-cli-http,crate-electron-run,crate-exec-fs,crate-exec-git,crate-harness-core,crate-mimic-core,crate-mimic-coverage-core,crate-rca-service-core,crate-remote-chat-agent-opencode"
   rust-9:
-    name: "cargo-clippy, cargo-e2e-compare_capabilities, cargo-flow, cargo-unit · crate-agent-api-runs, crate-agent-api-terminal, crate-cdp +16"
+    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-integration +1 · crate-agent-api-schedules, crate-agent-api-service, crate-agent-api-terminal +21"
     needs:
       - plan
       - wf-build
@@ -328,15 +330,17 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-runs,crate-exec-pty,crate-fuzzer-store,crate-mimic-script-net,crate-orca-map-hosted,crate-rca-exec,crate-secrets"
-      - name: cargo-e2e-compare_capabilities
-        run: "pnpm exec nx run-many -t cargo-e2e-compare_capabilities -p crate-rca"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-service,crate-blob-cache,crate-orca-map-workspace,crate-rca-group-browser,crate-t3-core,crate-wf,crate-wf-kit"
+      - name: cargo-e2e-smoke
+        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-harness"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-knowledge"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-mimic-script-orca,crate-orca-core,crate-rca-code,crate-rca-core,crate-wf,crate-wf-bench"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-knowledge"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-terminal,crate-cdp,crate-exec-proto,crate-exec-testkit,crate-mimic-plan-core,crate-orca-map-mobile,crate-rca-agent-core,crate-rca-group-preview,crate-rca-group-workspace,crate-remote-chat-agent-speech"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-schedules,crate-agent-api-terminal,crate-ci-store,crate-mimic-proxy-core,crate-orca-core,crate-rca-group-git,crate-rca-group-hosted,crate-rca-group-schedules,crate-remote-chat-agent-host,crate-wf-kit,crate-wf-login,crate-wf-mimic"
   rust-10:
-    name: "cargo-clippy, cargo-e2e, cargo-flow, cargo-integration +1 · crate-agent-api-accounts, crate-agent-api-attachments, crate-agent-api-state +23"
+    name: "cargo-clippy, cargo-contract-nx_crates, cargo-flow, cargo-integration +1 · crate-agent-api-attachments, crate-agent-api-browser, crate-agent-api-git +22"
     needs:
       - plan
       - wf-build
@@ -357,17 +361,17 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-electron-run,crate-exec-browser,crate-harness-android,crate-mimic-script-orca,crate-orca-map-browser,crate-orca-map-git,crate-orca-map-state,crate-rca-group-git,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-host,crate-serve-lifecycle"
-      - name: cargo-e2e
-        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf-harness"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-browser,crate-agent-api-git,crate-conductor-serve,crate-device-api,crate-mimic-coverage-core,crate-model-call,crate-orca-map-state,crate-rca-exec,crate-rca-group-gateway,crate-rca-ladder,crate-serve-lifecycle,crate-telemetry"
+      - name: cargo-contract-nx_crates
+        run: "pnpm exec nx run-many -t cargo-contract-nx_crates -p crate-pipeline"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-blob-cache,crate-conductor-serve,crate-orca-core,crate-orca-map-git,crate-t3-serve,crate-wf-bench,crate-wf-bucket,crate-wf-lazy"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-orca-map-browser,crate-wf-harness,crate-wf-mimic"
       - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-conductor-serve"
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-attachments,crate-t3-store"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-accounts,crate-agent-api-attachments,crate-agent-api-state,crate-cli-http,crate-mimic-core,crate-wf-kit"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-proto,crate-orca-map-settings,crate-pipeline,crate-pipeline-reporting,crate-rca-group-agent,crate-rca-service,crate-t3-contracts,crate-t3-core,crate-wf-harness"
   rust-11:
-    name: "cargo-clippy, cargo-e2e-smoke, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-hosted +23"
+    name: "cargo-clippy, cargo-e2e, cargo-flow, cargo-integration +1 · crate-agent-api-attachments, crate-agent-api-proto, crate-agent-config-sync +22"
     needs:
       - plan
       - wf-build
@@ -388,15 +392,17 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-agent,crate-agent-api-attachments,crate-agent-api-state,crate-deploy,crate-exec-hosted,crate-mimic-plan-core,crate-orca-map-schedules"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-attachments,crate-ci-store,crate-exec-testkit,crate-harness-browser,crate-orca-map-settings,crate-perf-store,crate-rca-cli-driver,crate-rca-code,crate-rca-exec-channel,crate-rca-group-attachments,crate-remote-chat-agent-core,crate-wf-login"
+      - name: cargo-e2e
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf-bench"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-orca-map-accounts,crate-orca-map-hosted,crate-orca-map-schedules,crate-pipeline,crate-rca,crate-telemetry,crate-wf-login"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-testkit,crate-mimic-script-net,crate-orca-map-mobile,crate-orca-map-terminal,crate-telemetry,crate-wf-tailnet"
+      - name: cargo-integration
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-proto"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-hosted,crate-electron-run,crate-harness-core,crate-orca-map-schedules,crate-orca-map-settings,crate-rca-group-attachments,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-group-state,crate-rca-mobile-core,crate-remote-chat-agent-render,crate-wf-bench,crate-wf-lib"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-config-sync,crate-exec-preview,crate-mimic-script-host,crate-pipeline-architecture,crate-rca-core,crate-rca-group-accounts,crate-wf-tailnet"
   rust-12:
-    name: "cargo-clippy, cargo-e2e, cargo-e2e-smoke, cargo-flow +2 · crate-agent-api-browser, crate-agent-api-proto, crate-agent-config-sync +22"
+    name: "cargo-clippy, cargo-e2e, cargo-flow, cargo-integration +1 · crate-agent-api-agent, crate-agent-api-schedules, crate-conductor-serve +23"
     needs:
       - plan
       - wf-build
@@ -417,19 +423,17 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-browser,crate-agent-config-sync,crate-exec-git,crate-rca,crate-rca-group-attachments,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-group-state,crate-remote-chat-agent-render,crate-t3-core,crate-wf-tailnet"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-agent,crate-agent-api-schedules,crate-electron-run,crate-mimic-core,crate-orca-crypto,crate-orca-serve,crate-pipeline,crate-rca-core,crate-rca-group-agent,crate-rca-group-workspace,crate-rca-service,crate-t3-store"
       - name: cargo-e2e
-        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf-bench,crate-wf-login"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-login"
+        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf-harness"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-electron-run,crate-exec-testkit,crate-orca-map-mobile,crate-orca-map-terminal,crate-rca-serve"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-hosted,crate-harness-flow,crate-t3-serve"
       - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-proto"
+        run: "pnpm exec nx run-many -t cargo-integration -p crate-conductor-serve"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-proto,crate-fuzzer-store,crate-pipeline-reporting,crate-rca-ladder,crate-telemetry,crate-wf-bucket,crate-wf-harness"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-conductor-serve,crate-deploy,crate-harness-android,crate-mimic-script-core,crate-orca-map-hosted,crate-orca-map-state,crate-orca-map-workspace,crate-rca-group-catalog,crate-secrets,crate-wf-lib"
   node-1:
-    name: "check:bundle:editor, check:bundle:javascript, check:bundle:pyodide, check:imports +22 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +33"
+    name: "check:imports, lint, lint:adapters, lint:core +20 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +35"
     needs:
       - plan
       - wf-build
@@ -445,60 +449,56 @@ jobs:
           job: node-1
           wf-source: artifact
           tailnet: "false"
-      - name: "check:bundle:editor"
-        run: "pnpm exec nx run-many -t check:bundle:editor -p feature-leetcode"
-      - name: "check:bundle:javascript"
-        run: "pnpm exec nx run-many -t check:bundle:javascript -p feature-leetcode"
-      - name: "check:bundle:pyodide"
-        run: "pnpm exec nx run-many -t check:bundle:pyodide -p feature-leetcode"
       - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-about,feature-appearance,feature-dashboards,feature-notifications,feature-profile"
+        run: "pnpm exec nx run-many -t check:imports -p feature-profile,feature-tamil-writing"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @app/remote-chat-agent,@app/remote-chat-agent-contracts,@lib/device-frame,@lib/effects,@lib/keyboard,expo-hello-world-app-2-workspace,feature-dashboards"
+        run: "pnpm exec nx run-many -t lint -p @db/ci-store,@lib/flow-test-harness,@lib/logging,@lib/mock-keyboard,feature-about,feature-profile"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-config,@lib/device-frame,@tooling/browser-harness"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/keyboard,@lib/webview-rpc,@tooling/device-frame-ui"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/code-editor-api,@lib/mock-keyboard"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/app-config,@lib/app-di,@lib/device-frame,@tooling/browser-harness"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-about,feature-appearance,feature-dashboards,feature-profile"
+        run: "pnpm exec nx run-many -t lint:data -p feature-notifications"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p feature-storage"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-about,feature-appearance,feature-profile"
+      - name: "lint:ports"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/code-editor-api"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p @feature/coding-agent,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-storage"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p feature-leetcode,feature-notifications"
+        run: "pnpm exec nx run-many -t lint:state -p feature-dashboards,feature-tamil-writing"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p feature-appearance"
-      - name: replay-orca-map-browser
-        run: "pnpm exec nx run-many -t replay-orca-map-browser -p crate-orca-serve"
-      - name: replay-orca-map-schedules
-        run: "pnpm exec nx run-many -t replay-orca-map-schedules -p crate-orca-serve"
-      - name: replay-t3-core-terminal
-        run: "pnpm exec nx run-many -t replay-t3-core-terminal -p crate-t3-serve"
-      - name: replay-t3-core-workspace
-        run: "pnpm exec nx run-many -t replay-t3-core-workspace -p crate-t3-serve"
+        run: "pnpm exec nx run-many -t lint:ui -p @feature/coding-agent,feature-dashboards,feature-leetcode,feature-notifications"
+      - name: replay-orca-map-accounts
+        run: "pnpm exec nx run-many -t replay-orca-map-accounts -p crate-orca-serve"
+      - name: replay-orca-map-state
+        run: "pnpm exec nx run-many -t replay-orca-map-state -p crate-orca-serve"
+      - name: replay-orca-map-workspace
+        run: "pnpm exec nx run-many -t replay-orca-map-workspace -p crate-orca-serve"
+      - name: replay-t3-core-attachments
+        run: "pnpm exec nx run-many -t replay-t3-core-attachments -p crate-t3-serve"
       - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p @backend/reporting-service,mla-tamagui"
+        run: "pnpm exec nx run-many -t test:flow -p @app/remote-chat-agent,@lib/service-kit,mimic-drivers"
       - name: "test:integration"
-        run: "pnpm exec nx run-many -t test:integration -p @app/leetcode-backend"
+        run: "pnpm exec nx run-many -t test:integration -p @backend/reporting-service"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent-contracts,@db/ci-store,@db/fuzzer-store,@lib/app-config,@lib/code-editor-api,@lib/device-frame,@lib/keyboard,@lib/navigation,@tooling/ci-dashboard,feature-storage"
+        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent,@app/remote-chat-agent-contracts,@feature/coding-agent,@lib/app-di,@lib/device-frame,@lib/gesture-geometry,@lib/hook-runtime,@lib/orca-skin,@lib/tamagui-design-system,@tooling/device-frame-ui,feature-profile"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/flow-test-harness,@lib/hook-runtime,@lib/navigation,@lib/tracing"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/mock-keyboard,@lib/waits"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @app/remote-chat-agent-contracts,@lib/keyboard,@lib/tamagui-skin,@lib/webview-rpc,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/hook-runtime,@lib/navigation"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-about,feature-leetcode,feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:data -p @feature/coding-agent,feature-appearance"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p feature-storage,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-about,feature-profile"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p feature-notifications"
+        run: "pnpm exec nx run-many -t test:unit:state -p feature-storage,feature-tamil-writing"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p feature-appearance"
+        run: "pnpm exec nx run-many -t test:unit:ui -p feature-notifications"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @db/fuzzer-store,@db/perf-store,@lib/tracing,@lib/waits,expo-hello-world-app-2-workspace"
+        run: "pnpm exec nx run-many -t typecheck -p @app/leetcode-backend,@app/remote-chat-agent-contracts,@feature/coding-agent,@lib/app-config,@lib/app-platform,@lib/flow-test-harness,@lib/logging,@lib/orca-skin,@lib/skin,@lib/tamagui-skin"
   node-2:
-    name: "check:imports, lint, lint:adapters, lint:core +20 · @app/leetcode-auth-cookie-capture, @db/perf-store, @feature/coding-agent +32"
+    name: "check:imports, lint, lint:adapters, lint:affected +21 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent +34"
     needs:
       - plan
       - wf-build
@@ -515,27 +515,29 @@ jobs:
           wf-source: artifact
           tailnet: "false"
       - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-leetcode,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t check:imports -p feature-about,feature-leetcode,feature-notifications"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @db/perf-store,@feature/shell,@lib/app-config,@lib/flow-test-harness,@lib/navigation,@lib/skin,@lib/tamagui-design-system,@lib/tracing,@lib/waits,mla-tamagui"
+        run: "pnpm exec nx run-many -t lint -p @app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@lib/app-di,@lib/device-frame,@lib/hook-runtime,@lib/lint-rules,@lib/webview-rpc,@tooling/ci-dashboard,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,feature-notifications,feature-storage,mimic-drivers"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/logging"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-config,@lib/device-frame,@lib/waits,@tooling/browser-harness"
+      - name: "lint:affected"
+        run: "pnpm exec nx run-many -t lint:affected -p mla-tamagui"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/keyboard,@lib/orca-skin,@lib/tamagui-design-system,@lib/webview-rpc,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/code-editor-api,@lib/mock-keyboard"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:data -p feature-about,feature-appearance,feature-dashboards,feature-profile"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p feature-notifications"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-storage"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-about,feature-appearance,feature-dashboards,feature-profile"
+        run: "pnpm exec nx run-many -t lint:routes -p @feature/coding-agent,feature-tamil-writing"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p @feature/coding-agent,feature-storage"
+        run: "pnpm exec nx run-many -t lint:state -p @feature/coding-agent,feature-leetcode,feature-notifications"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p feature-tamil-writing"
-      - name: replay-orca-map-accounts
-        run: "pnpm exec nx run-many -t replay-orca-map-accounts -p crate-orca-serve"
+        run: "pnpm exec nx run-many -t lint:ui -p feature-appearance"
       - name: replay-orca-map-agent
         run: "pnpm exec nx run-many -t replay-orca-map-agent -p crate-orca-serve"
+      - name: replay-orca-map-browser
+        run: "pnpm exec nx run-many -t replay-orca-map-browser -p crate-orca-serve"
       - name: replay-orca-map-git
         run: "pnpm exec nx run-many -t replay-orca-map-git -p crate-orca-serve"
       - name: replay-t3-core-pull_requests
@@ -547,23 +549,23 @@ jobs:
       - name: "test:integration"
         run: "pnpm exec nx run-many -t test:integration -p @app/leetcode-auth-cookie-capture"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @feature/coding-agent,@lib/app-platform,@lib/flow-test-harness,@lib/mock-keyboard,@tooling/device-frame-ui,feature-appearance,feature-profile,feature-tamil-writing,mla-tamagui"
+        run: "pnpm exec nx run-many -t test:unit -p @lib/effects,feature-storage"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-config,@lib/code-editor-api,@lib/device-frame"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/flow-test-harness,@lib/hook-runtime,@lib/navigation,@lib/tamagui-skin,@lib/tracing"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/app-config,@lib/app-di,@lib/mock-keyboard,@tooling/browser-harness"
+        run: "pnpm exec nx run-many -t test:unit:core -p @app/remote-chat-agent-contracts,@lib/keyboard,@lib/tamagui-skin,@lib/webview-rpc,@tooling/device-frame-ui"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-dashboards,feature-notifications"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-about,feature-profile"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p feature-appearance,feature-leetcode"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-storage,feature-tamil-writing"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p feature-about,feature-dashboards,feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:state -p @feature/coding-agent,feature-notifications"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p feature-dashboards,feature-storage,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:ui -p feature-appearance,feature-dashboards"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @feature/shell,@lib/browser-client,@lib/device-frame,@lib/keyboard,@lib/tamagui-skin,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t typecheck -p @db/perf-store,@lib/navigation,@lib/tracing,expo-hello-world-app-2-workspace"
   node-3:
-    name: "lint, lint:adapters, lint:core, lint:data +21 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +34"
+    name: "check:bundle, check:imports, lint, lint:adapters +20 · @app/leetcode-backend, @app/remote-chat-agent, @backend/reporting-service +33"
     needs:
       - plan
       - wf-build
@@ -579,58 +581,56 @@ jobs:
           job: node-3
           wf-source: artifact
           tailnet: "false"
+      - name: "check:bundle"
+        run: "pnpm exec nx run-many -t check:bundle -p @lib/mock-keyboard"
+      - name: "check:imports"
+        run: "pnpm exec nx run-many -t check:imports -p feature-appearance,feature-dashboards"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @app/leetcode-backend,@db/ci-store,@lib/app-di,@lib/lint-rules,@lib/mock-keyboard,@lib/webview-rpc,@tooling/ci-dashboard,feature-profile,feature-storage,mimic-drivers"
+        run: "pnpm exec nx run-many -t lint -p @lib/app-config,@lib/skin,@lib/tracing,@lib/waits,feature-tamil-writing,mla-tamagui"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/flow-test-harness,@lib/keyboard,@lib/orca-skin,@lib/waits,@lib/webview-rpc,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/flow-test-harness,@lib/logging"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/app-config,@lib/app-di,@lib/device-frame,@tooling/browser-harness"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/keyboard,@lib/orca-skin,@lib/tamagui-design-system,@lib/webview-rpc,@tooling/device-frame-ui"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-notifications"
+        run: "pnpm exec nx run-many -t lint:data -p feature-tamil-writing"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p feature-about,feature-appearance,feature-dashboards,feature-profile"
-      - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/code-editor-api"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-dashboards,feature-notifications"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-storage"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-about,feature-appearance,feature-dashboards,feature-profile"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p feature-dashboards,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:state -p feature-storage"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p @feature/shell,@lib/tamagui-design-system,feature-leetcode,feature-notifications"
-      - name: replay-orca-core
-        run: "pnpm exec nx run-many -t replay-orca-core -p crate-orca-serve"
-      - name: replay-orca-map-mobile
-        run: "pnpm exec nx run-many -t replay-orca-map-mobile -p crate-orca-serve"
-      - name: replay-orca-map-settings
-        run: "pnpm exec nx run-many -t replay-orca-map-settings -p crate-orca-serve"
-      - name: replay-orca-map-state
-        run: "pnpm exec nx run-many -t replay-orca-map-state -p crate-orca-serve"
+        run: "pnpm exec nx run-many -t lint:ui -p feature-tamil-writing"
+      - name: replay-orca-map-schedules
+        run: "pnpm exec nx run-many -t replay-orca-map-schedules -p crate-orca-serve"
       - name: replay-orca-map-terminal
         run: "pnpm exec nx run-many -t replay-orca-map-terminal -p crate-orca-serve"
-      - name: replay-t3-core-preview
-        run: "pnpm exec nx run-many -t replay-t3-core-preview -p crate-t3-serve"
-      - name: replay-t3-core-schedules
-        run: "pnpm exec nx run-many -t replay-t3-core-schedules -p crate-t3-serve"
+      - name: replay-t3-core-terminal
+        run: "pnpm exec nx run-many -t replay-t3-core-terminal -p crate-t3-serve"
+      - name: replay-t3-core-workspace
+        run: "pnpm exec nx run-many -t replay-t3-core-workspace -p crate-t3-serve"
       - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p @feature/coding-agent,mimic-drivers"
+        run: "pnpm exec nx run-many -t test:flow -p @backend/reporting-service,mla-tamagui"
+      - name: "test:integration"
+        run: "pnpm exec nx run-many -t test:integration -p @app/leetcode-backend"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @db/perf-store,@lib/app-di,@lib/effects,@lib/hook-runtime,@lib/orca-skin,@lib/skin,feature-about,feature-dashboards"
+        run: "pnpm exec nx run-many -t test:unit -p @db/perf-store,@lib/code-editor-api,@lib/flow-test-harness,@lib/mock-keyboard,feature-about,feature-notifications,feature-tamil-writing"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/mock-keyboard"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-config,@lib/code-editor-api,@lib/device-frame"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/hook-runtime,@lib/navigation"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/app-config,@lib/app-di,@lib/mock-keyboard,@tooling/browser-harness"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p @feature/coding-agent,feature-appearance"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-dashboards,feature-notifications"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p feature-about,feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:domain -p @feature/coding-agent,feature-appearance,feature-leetcode"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p feature-storage,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:state -p feature-about,feature-dashboards,feature-profile"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/shell,feature-notifications"
+        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/coding-agent,feature-storage,feature-tamil-writing"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @app/leetcode-backend,@app/remote-chat-agent,@app/remote-chat-agent-contracts,@feature/coding-agent,@lib/lint-rules,@lib/webview-rpc"
+        run: "pnpm exec nx run-many -t typecheck -p @app/remote-chat-agent,@db/fuzzer-store,@lib/browser-client,@lib/device-frame,@lib/keyboard,@lib/webview-rpc,@tooling/browser-harness,@tooling/ci-dashboard,mimic-drivers"
   node-4:
-    name: "lint, lint:adapters, lint:core, lint:data +10 · @db/ci-store, @db/fuzzer-store, @feature/coding-agent +29"
+    name: "check:bundle:javascript, check:bundle:pyodide, check:imports, lint +23 · @app/leetcode-backend, @app/remote-chat-agent-contracts, @db/ci-store +32"
     needs:
       - plan
       - wf-build
@@ -646,36 +646,62 @@ jobs:
           job: node-4
           wf-source: artifact
           tailnet: "false"
+      - name: "check:bundle:javascript"
+        run: "pnpm exec nx run-many -t check:bundle:javascript -p feature-leetcode"
+      - name: "check:bundle:pyodide"
+        run: "pnpm exec nx run-many -t check:bundle:pyodide -p feature-leetcode"
+      - name: "check:imports"
+        run: "pnpm exec nx run-many -t check:imports -p feature-storage"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/gesture-geometry,feature-about,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint -p @app/remote-chat-agent-contracts,@feature/shell,@lib/app-platform,@lib/effects,@lib/tamagui-design-system,feature-appearance,feature-dashboards"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/code-editor-api,@lib/mock-keyboard,@lib/tamagui-skin,@lib/tracing"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-platform,@lib/browser-client,@lib/hook-runtime,@lib/navigation,@lib/orca-skin"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/hook-runtime,@lib/navigation,@lib/skin,@lib/tamagui-skin"
+        run: "pnpm exec nx run-many -t lint:core -p @app/remote-chat-agent-contracts"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-storage"
+        run: "pnpm exec nx run-many -t lint:data -p @feature/coding-agent"
+      - name: "lint:domain"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-leetcode,feature-tamil-writing"
+      - name: "lint:ports"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/keyboard,@lib/webview-rpc"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-leetcode"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-notifications"
+      - name: "lint:state"
+        run: "pnpm exec nx run-many -t lint:state -p @feature/shell,feature-about,feature-appearance,feature-profile"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p feature-about,feature-profile"
-      - name: replay-t3-core-core
-        run: "pnpm exec nx run-many -t replay-t3-core-core -p crate-t3-serve"
+        run: "pnpm exec nx run-many -t lint:ui -p @feature/shell,@lib/tamagui-design-system,feature-storage"
+      - name: replay-orca-core
+        run: "pnpm exec nx run-many -t replay-orca-core -p crate-orca-serve"
+      - name: replay-orca-map-hosted
+        run: "pnpm exec nx run-many -t replay-orca-map-hosted -p crate-orca-serve"
+      - name: replay-orca-map-mobile
+        run: "pnpm exec nx run-many -t replay-orca-map-mobile -p crate-orca-serve"
+      - name: replay-orca-map-settings
+        run: "pnpm exec nx run-many -t replay-orca-map-settings -p crate-orca-serve"
+      - name: replay-t3-core-preview
+        run: "pnpm exec nx run-many -t replay-t3-core-preview -p crate-t3-serve"
+      - name: replay-t3-core-schedules
+        run: "pnpm exec nx run-many -t replay-t3-core-schedules -p crate-t3-serve"
+      - name: "test:flow"
+        run: "pnpm exec nx run-many -t test:flow -p @app/leetcode-backend,@feature/coding-agent"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @lib/browser-client,@lib/logging,@lib/tamagui-skin,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/browser-harness,feature-kit,feature-notifications"
+        run: "pnpm exec nx run-many -t test:unit -p @db/ci-store,@db/fuzzer-store,@lib/app-platform,@lib/keyboard,@lib/lint-rules,@lib/skin,@lib/tamagui-skin,@lib/webview-rpc,@tooling/ci-dashboard,feature-appearance,feature-dashboards,feature-leetcode,mla-tamagui"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-platform,@lib/browser-client,@lib/keyboard,@lib/waits,@lib/webview-rpc"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/logging,@tooling/device-frame-ui"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/skin"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/code-editor-api,@lib/device-frame,@lib/orca-skin"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-storage"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-leetcode,feature-tamil-writing"
+      - name: "test:unit:domain"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-notifications"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p @feature/shell"
+        run: "pnpm exec nx run-many -t test:unit:state -p feature-appearance,feature-leetcode"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p feature-leetcode"
+        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/shell,@lib/tamagui-design-system,feature-about,feature-profile"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @db/ci-store,@lib/app-config,@lib/app-di,@lib/logging,@lib/navigation,@lib/skin,@lib/tamagui-design-system,@tooling/browser-harness,mimic-drivers,mla-tamagui"
+        run: "pnpm exec nx run-many -t typecheck -p @db/ci-store,@feature/shell,@lib/effects,@lib/gesture-geometry,@lib/tamagui-design-system"
   node-5:
-    name: "check:bundle, check:imports, lint, lint:adapters +23 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +38"
+    name: "check:bundle:editor, lint, lint:adapters, lint:core +16 · @db/fuzzer-store, @feature/coding-agent, @feature/shell +29"
     needs:
       - plan
       - wf-build
@@ -691,60 +717,46 @@ jobs:
           job: node-5
           wf-source: artifact
           tailnet: "false"
-      - name: "check:bundle"
-        run: "pnpm exec nx run-many -t check:bundle -p @lib/mock-keyboard"
-      - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-storage"
+      - name: "check:bundle:editor"
+        run: "pnpm exec nx run-many -t check:bundle:editor -p feature-leetcode"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @lib/hook-runtime,@lib/logging,@tooling/browser-harness,@tooling/device-frame-ui,feature-appearance,feature-leetcode,feature-notifications"
+        run: "pnpm exec nx run-many -t lint -p @db/fuzzer-store,@feature/coding-agent,@lib/browser-client,@lib/code-editor-api,@lib/gesture-geometry,@lib/keyboard,@lib/navigation,@tooling/browser-harness,feature-leetcode"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-platform,@lib/browser-client,@lib/hook-runtime,@lib/navigation"
-      - name: "lint:affected"
-        run: "pnpm exec nx run-many -t lint:affected -p mla-tamagui"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/code-editor-api,@lib/mock-keyboard,@lib/tamagui-skin,@lib/tracing"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @app/remote-chat-agent-contracts,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/tracing"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/gesture-geometry,@lib/hook-runtime,@lib/lint-rules,@lib/logging,@lib/navigation,@lib/skin,@lib/tamagui-skin,@lib/tracing"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p @feature/coding-agent,feature-leetcode"
+        run: "pnpm exec nx run-many -t lint:data -p feature-leetcode,feature-storage"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p @feature/coding-agent,feature-leetcode,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:domain -p @feature/coding-agent"
       - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/keyboard,@lib/skin,@lib/webview-rpc"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/skin"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-notifications"
-      - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p @feature/shell,feature-about,feature-appearance,feature-profile"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-leetcode"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p @feature/coding-agent,feature-dashboards,feature-storage"
-      - name: replay-orca-map-hosted
-        run: "pnpm exec nx run-many -t replay-orca-map-hosted -p crate-orca-serve"
-      - name: replay-orca-map-workspace
-        run: "pnpm exec nx run-many -t replay-orca-map-workspace -p crate-orca-serve"
-      - name: replay-t3-core-attachments
-        run: "pnpm exec nx run-many -t replay-t3-core-attachments -p crate-t3-serve"
-      - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p @app/leetcode-backend,@app/remote-chat-agent,@lib/service-kit"
-      - name: "test:integration"
-        run: "pnpm exec nx run-many -t test:integration -p @backend/reporting-service"
+        run: "pnpm exec nx run-many -t lint:ui -p feature-about,feature-profile"
+      - name: replay-t3-core-core
+        run: "pnpm exec nx run-many -t replay-t3-core-core -p crate-t3-serve"
       - name: "test:layer-coverage"
         run: "pnpm exec nx run-many -t test:layer-coverage -p mla-tamagui"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent,@lib/gesture-geometry,@lib/lint-rules,@lib/tamagui-design-system,feature-leetcode,mimic-drivers"
+        run: "pnpm exec nx run-many -t test:unit -p @lib/app-config,@lib/browser-client,@lib/logging,@lib/navigation,@lib/tracing,@lib/waits,@tooling/browser-harness,feature-kit,mimic-drivers"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/logging,@lib/orca-skin,@lib/tamagui-skin,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-platform,@lib/browser-client,@lib/keyboard,@lib/orca-skin,@lib/webview-rpc"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/code-editor-api,@lib/device-frame,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/orca-skin,@lib/tracing"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/skin,@lib/tracing"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-storage"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p @feature/coding-agent,feature-dashboards,feature-notifications"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-dashboards"
       - name: "test:unit:judge"
         run: "pnpm exec nx run-many -t test:unit:judge -p feature-leetcode"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p @feature/coding-agent,feature-appearance,feature-leetcode"
+        run: "pnpm exec nx run-many -t test:unit:state -p @feature/shell"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/coding-agent,@lib/tamagui-design-system,feature-about,feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:ui -p feature-leetcode"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @lib/app-platform,@lib/code-editor-api,@lib/effects,@lib/flow-test-harness,@lib/gesture-geometry,@lib/mock-keyboard,@lib/orca-skin,@tooling/ci-dashboard"
+        run: "pnpm exec nx run-many -t typecheck -p @lib/app-di,@lib/code-editor-api,@lib/lint-rules,@lib/mock-keyboard,@lib/waits,@tooling/device-frame-ui,mla-tamagui"
   browser-1:
     name: "e2e-browser · e2e-skin-gallery"
     needs:

@@ -280,7 +280,7 @@ fn layout(rest: &[String]) -> Option<i32> {
         })
         .collect();
     if let Some(out) = parsed.val("spec-out") {
-        let plan_job = json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [{"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}}, {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "none", "tailnet": "false"}}]});
+        let plan_job = json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [{"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}}]});
         let all: Vec<Value> = std::iter::once(plan_job).chain(build_specs()).chain(specs).collect();
         if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&all).unwrap_or_default()) {
             return fail(format!("could not write {out}: {e}"));
@@ -298,7 +298,7 @@ pub fn build_specs() -> Vec<Value> {
     let build = |id: &str, runs_on: &str, artifact: &str| {
         json!({"id": id, "runs_on": runs_on, "when": GENERATED_WHEN, "steps": [
             {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
-            {"uses": "./.github/actions/setup-job", "with": {"job": id, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools"}},
+            {"uses": "./.github/actions/setup-job", "with": {"job": id, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
             {"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": artifact, "upload": true}}
         ]})
     };
