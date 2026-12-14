@@ -29,6 +29,7 @@ export type Interaction = {
   label?: string | null;
   target: string | null;
   targetExpression?: string;
+  externalHost?: string;
   targetSegments?: (string | null)[];
   resolution: Resolution;
   conditions: Condition[];
@@ -270,7 +271,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         }
 
         for (const effect of effects) {
-          const key = [entry.source, source.path, componentName, tag, control, effect.event, effect.kind];
+          const identityKind = effect.kind === 'open-url' ? FALLBACK_KINDS.get(effect.event) ?? 'unknown-effect' : effect.kind;
+          const key = [entry.source, source.path, componentName, tag, control, effect.event, identityKind];
           const occurrence = occurrences.get(JSON.stringify(key)) ?? 0;
           occurrences.set(JSON.stringify(key), occurrence + 1);
           const layout = effect.event === 'onBack' && declaration(node.tagName);

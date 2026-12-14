@@ -7,6 +7,7 @@ import type { RenderBranch, RenderStatus } from './render-states.mts';
 type Scope = { route: string | null; entryMode: string | null; layout?: string };
 type State =
   | { kind: 'base' }
+  | { kind: 'external'; host: string; label: string }
   | { kind: 'overlay'; overlay: string; open: boolean }
   | { kind: 'render'; branch: string; status: RenderStatus }
   | { kind: 'local' | 'zustand' | 'animated'; binding: string; label: string; value: StateValue };
@@ -55,6 +56,10 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
     let to: string | null = null;
     let resolution = action.resolution;
     const path = action.target?.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
+    if (action.externalHost && (NAVIGATION.has(action.action) || action.action === 'open-url')) {
+      to = node(scope, { kind: 'external', host: action.externalHost, label: `External · ${action.externalHost}` });
+      if (action.targetExpression) resolution = 'conditional';
+    }
     if (action.resolution !== 'unresolved') {
       if (action.stateEffect) {
         const { storage, binding, state, value } = action.stateEffect;

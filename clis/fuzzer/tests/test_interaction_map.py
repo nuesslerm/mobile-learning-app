@@ -242,6 +242,47 @@ class InteractionMapTests(unittest.TestCase):
                         for trigger in edge["triggers"]]
             self.assertEqual({actions[trigger]["selector"]["value"] for trigger in triggers}, expected)
 
+    def test_given_external_links_when_mapped_then_known_hosts_are_distinct_from_unknown_targets(self) -> None:
+        self.write("app/index.tsx", """
+            import { Linking } from 'react-native';
+            const article = slug => `https://docs.example.com/articles/${slug}/`;
+            export default function Home({ slug, destination, hostname }) {
+              const choose = (name: string) => {
+                if (name === 'External') Linking.openURL('https://store.example.com');
+                else router.push('/catalog');
+              };
+              return <>
+                <Link testID="Guides" href="https://docs.example.com/guides" />
+                <Link testID="Article" href={`${article(slug)}comments`} />
+                <Button testID="Store" onPress={() => Linking.openURL('https://store.example.com')} />
+                <Button testID="Catalog" onPress={() => choose('Catalog')} />
+                <Button testID="Custom" onPress={() => Linking.openURL(destination)} />
+                <Button testID="Shadowed" onPress={() => {
+                  const Linking = { openURL: value => value };
+                  Linking.openURL('https://local-method.example.com');
+                }} />
+                <Link testID="DynamicHost" href={`https://docs${hostname}/articles`} />
+              </>;
+            }
+        """)
+        self.write("app/catalog.tsx", 'export default function Catalog() { return <View />; }')
+        result = self.analyze()
+        actions = {action["selector"]["value"]: action for action in result["interactions"]}
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        for control, host, resolution in (("Guides", "docs.example.com", "resolved"),
+                                           ("Article", "docs.example.com", "conditional"),
+                                           ("Store", "store.example.com", "resolved")):
+            edge = edges[actions[control]["id"]]
+            self.assertEqual(nodes[edge["to"]]["state"]["kind"], "external")
+            self.assertEqual(nodes[edge["to"]]["state"]["host"], host)
+            self.assertEqual(edge["resolution"], resolution)
+        for control in ("Custom", "DynamicHost", "Shadowed"):
+            self.assertIsNone(edges[actions[control]["id"]]["to"])
+        targets = {nodes[edges[action["id"]]["to"]]["route"] for action in result["interactions"]
+                   if action["selector"]["value"] == "Catalog"}
+        self.assertEqual(targets, {"/catalog"})
+
     def test_given_conditional_destinations_when_mapped_then_known_branches_keep_their_guards(self) -> None:
         route = self.write("app/index.tsx", """
             export default function Home({ ready, href, recent }) {
