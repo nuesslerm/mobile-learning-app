@@ -110,7 +110,7 @@ def route_to_frontier(screens, state, repeats):
 def detached_candidates(graph):
     screens = graph["screens"]
     root = graph.get("start")
-    reachable = {screen for screen, _, _ in walks(screens, root, {})}
+    reachable = {screen: route for screen, route, _ in walks(screens, root, {})}
     pending = {}
     for screen, actions in screens.items():
         if screen in reachable:
@@ -157,11 +157,14 @@ def detached_candidates(graph):
     candidates = []
     for (screen, action, target), witness in witnesses.items():
         screens_affected = affected[(screen, action, target)]
-        candidates.append({"source": screen, "action": action, "destination": target,
-                           "definition": graph["actions"][action], "shortestWitness": witness,
-                           "immediatelyReachableActions": gained[target],
-                           "pendingActions": sum(pending[state] for state in screens_affected),
-                           "dependentScreens": len(screens_affected)})
+        candidate = {"source": screen, "action": action, "destination": target,
+                     "definition": graph["actions"][action], "shortestWitness": witness,
+                     "immediatelyReachableActions": gained[target],
+                     "pendingActions": sum(pending[state] for state in screens_affected),
+                     "dependentScreens": len(screens_affected)}
+        if len(reachable[screen]) + 1 < len(witness):
+            candidate["shorterApproach"] = [*reachable[screen], witness[-1]]
+        candidates.append(candidate)
     candidates.sort(key=lambda item: (-item["immediatelyReachableActions"], -item["pendingActions"],
                                       len(item["shortestWitness"]),
                                       item["source"], item["action"], item["destination"]))

@@ -827,17 +827,30 @@ class Crawl:
                           if item["destination"] == destination), None)
         if candidate is None:
             raise DriverError("replay", "No archived detached witness reaches that fingerprint")
-        route = candidate["shortestWitness"]
+        historical = candidate["shortestWitness"]
+        shorter = candidate.get("shorterApproach")
+        routes = [shorter, historical] if shorter else [historical]
         started = monotonic()
-        for attempt in (1, 2):
-            self.reset()
-            try:
-                self.restore(route, exact=True)
-            except checkpoints.CheckpointError as error:
-                evidence = {"attempt": attempt, "route": route}
-                if isinstance(error, checkpoints.CheckpointDrift):
-                    evidence.update(step=error.step, observed=error.observed)
-                raise DriverError("replay", str(error), evidence) from error
+        failures = []
+        for route in routes:
+            for attempt in (1, 2):
+                self.reset()
+                try:
+                    self.restore(route, exact=True)
+                except (checkpoints.CheckpointError, DriverError) as error:
+                    evidence = {"attempt": attempt, "route": route}
+                    if isinstance(error, checkpoints.CheckpointDrift):
+                        evidence.update(step=error.step, observed=error.observed)
+                    if route == historical:
+                        if failures:
+                            evidence["approachFailures"] = failures
+                        if isinstance(error, DriverError) and not failures:
+                            raise
+                        raise DriverError("replay", str(error), evidence) from error
+                    failures.append({**evidence, "error": str(error)})
+                    break
+            else:
+                break
 
         step = route[-1]
         source, action = step["screen"], step["target"]
@@ -846,6 +859,10 @@ class Crawl:
         self.graph.get("replayPending", {}).get(source, {}).pop(action, None)
         report = {"screen": destination, "route": route, "replayedSteps": len(route),
                   "recoveredTransition": step, "exactResets": 2}
+        if shorter:
+            report["historicalWitnessSteps"] = len(historical)
+        if failures:
+            report["approachFailures"] = failures
         if self.journey:
             checks = self.validation.wait(self.driver)
             report["journey"] = {"name": self.journey[0], **checks}

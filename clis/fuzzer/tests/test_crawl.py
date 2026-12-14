@@ -164,6 +164,61 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(set(restored["screens"][start][action]), {current, historical})
             self.assertEqual(restored["replayDrift"], graph["replayDrift"])
 
+    def test_given_a_shorter_approach_when_recovering_then_two_exact_resets_are_required(self):
+        class RecoveryFixture(Fixture):
+            screens = {**Fixture.screens, "b": screen("B", "a")}
+            history_sensitive = False
+
+            def open(self, url):
+                super().open(url)
+                self.visited_b = False
+
+            def tap(self, strategy, selector):
+                super().tap(strategy, selector)
+                if self.current == "b":
+                    self.visited_b = True
+                if self.current == "deep" and self.history_sensitive and not self.visited_b:
+                    self.current = "b"
+
+        actions = [{"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep")]
+        a, b, deep = map(crawl.action_key, actions)
+        fixture = {"id": "alternate-approach", "reset": "http://localhost/", "actions": actions}
+        options = {"platform": "browser", "build": "test", "budget": 4}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = RecoveryFixture()
+            initial = crawl.run(driver, store, fixture, **options)
+            path = Path(initial["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            ready, = graph["screens"][start][a]
+            intermediate, = graph["screens"][start][b]
+            historical, = graph["screens"][ready][deep]
+            evidence = graph["screens"][ready][deep].pop(historical)
+            evidence["route"] = [
+                {"screen": start, "target": b, "nextScreen": intermediate},
+                {"screen": intermediate, "target": a, "nextScreen": ready},
+                evidence["route"][-1],
+            ]
+            graph["screens"][historical]["unexplored"] = {}
+            graph["replayDrift"] = [{"priorOutcomes": {historical: evidence}}]
+            saved = json.dumps(graph)
+            for history_sensitive, expected in (
+                (False, ["a", "deep", "a", "deep"]),
+                (True, ["a", "deep", "b", "a", "deep", "b", "a", "deep"]),
+            ):
+                with self.subTest(history_sensitive=history_sensitive):
+                    path.write_text(saved)
+                    driver.history_sensitive = history_sensitive
+                    driver.actions.clear()
+                    with (patch("fuzzer.checkpoints.time.monotonic", side_effect=count()),
+                          patch("fuzzer.checkpoints.time.sleep")):
+                        result = crawl.run(driver, store, fixture, recover_to=historical, **options)
+                    self.assertEqual(driver.actions, expected)
+                    self.assertEqual(result["exactResets"], 2)
+                    self.assertEqual(result["replayedSteps"], 3 if history_sensitive else 2)
+                    self.assertEqual(json.loads(path.read_text())["replayDrift"], graph["replayDrift"])
+
     def test_given_a_declared_route_control_when_the_route_shell_appears_then_only_the_rendered_screen_is_saved(self):
         class Collection(Fixture):
             def tap(self, strategy, selector):
