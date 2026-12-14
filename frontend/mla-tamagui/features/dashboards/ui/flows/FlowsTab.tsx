@@ -4,6 +4,7 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Badge, Button, InsetGroup, ListItem, PageSheet, ScreenScroll, Separator, Tabs, Text, TextField } from '@lib/skin/ui';
 import { FlatList, Image, Pressable, ScrollView, View } from 'react-native';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeFlowAction, FLOW_LAYOUTS, flowLayoutOf, recordedFlowPaths, type FlowLayout, type RecordedFlow } from '../../domain/flowLayouts';
 import { FLOW_REPORT_URL, flowFingerprintChanges, type FlowCatalog, type FlowFixture, type FlowScreen } from '../../domain/flowReport';
@@ -196,6 +197,7 @@ const REPLAY_THUMB_WIDTH = 66;
 function ReplayViewer({ fixture, fixtureId, path, onClose }: {
   fixture: FlowFixture; fixtureId: number; path: RecordedFlow; onClose: () => void;
 }) {
+  const { bottom } = useSafeAreaInsets();
   const [index, setIndex] = useState(1);
   const [before, setBefore] = useState(false);
   const [panel, setPanel] = useState<'replay' | 'screenshot' | 'fingerprint'>('replay');
@@ -288,7 +290,7 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
               }} testID="Flows-InspectFingerprint" />
             </Row>
             <Separator />
-            <Row align="center" distribute="between" gap="xs" paddingX="sm" paddingBottom="md">
+            <Row align="center" distribute="between" gap="xs" paddingX="sm" paddingBottom={Math.max(bottom, 16)}>
               <Button label="Previous" emphasis="plain" size="regular" disabled={index === 0} onPress={() => select(index - 1)} testID="Flows-PreviousStep" />
               <Button label={before ? 'Show after' : 'Show before'} emphasis="outline" size="regular" disabled={!transition}
                 onPress={() => setBefore(!before)} testID={before ? 'Flows-After' : 'Flows-Before'} />
