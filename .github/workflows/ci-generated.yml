@@ -498,14 +498,14 @@ jobs:
         with:
           job: cli-e2e-1
           wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+          tailnet: "false"
       - uses: ./.github/actions/install-test-deps
         with:
+          playwright: "true"
+          ffmpeg: "true"
+          opencode: "true"
           rust: "true"
-          bun: "true"
-          references: "true"
+          browser-harness: "true"
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
@@ -528,14 +528,14 @@ jobs:
         with:
           job: cli-e2e-2
           wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+          tailnet: "false"
       - uses: ./.github/actions/install-test-deps
         with:
+          playwright: "true"
+          ffmpeg: "true"
+          opencode: "true"
           rust: "true"
-          bun: "true"
-          references: "true"
+          browser-harness: "true"
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
@@ -564,7 +564,7 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
-          bun: "true"
+          playwright: "true"
           references: "true"
       - name: "The test plan"
         env:
@@ -594,7 +594,7 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
-          bun: "true"
+          playwright: "true"
           references: "true"
       - name: "The test plan"
         env:
@@ -624,7 +624,7 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
-          bun: "true"
+          playwright: "true"
           references: "true"
       - name: "The test plan"
         env:
@@ -654,7 +654,7 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
-          bun: "true"
+          playwright: "true"
           references: "true"
       - name: "The test plan"
         env:

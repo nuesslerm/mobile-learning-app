@@ -41,14 +41,14 @@
     "runs_on": "ubuntu-24.04",
     "setup": {
       "wf-source": "artifact",
-      "tailnet": "true",
-      "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}",
-      "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      "tailnet": "false"
     },
     "tools": {
+      "playwright": "true",
+      "ffmpeg": "true",
+      "opencode": "true",
       "rust": "true",
-      "bun": "true",
-      "references": "true"
+      "browser-harness": "true"
     }
   },
   "integration": {
@@ -61,7 +61,7 @@
     },
     "tools": {
       "rust": "true",
-      "bun": "true",
+      "playwright": "true",
       "references": "true"
     }
   }
