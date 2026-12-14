@@ -265,6 +265,10 @@ The downloaded Coding Agent index preserves every saved transition. Independent 
 
 Ranked resumes from Showcase and Settings verified **64 transitions** and added **108 saved paths** and **44 fixture snapshots** across **34 fingerprints**, including **19 new to the corpus**. Every earlier transition remains in SQLite. Chromium matched both saved steps to the NeetCode collection and all three steps to Dashboards. Recordings `run-df3b96f12726b045` and `run-00d418201ada6128`. The two fixtures share a **6,809,600-byte** supplement with **56 distinct lossless WebP images**.
 
+Independent readback verified all 56 WebPs and all 44 new snapshot references. Fresh Chromium matched both saved paths using the downloaded SQLite index. Recordings `run-e776e440f9a6dacd` and `run-d26176d471512082`. [SQLite index](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49390501846/artifacts/16809207268) · [Screenshots](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49390501846/artifacts/16807109773).
+
+The Dashboards resume matched its archived root using the saved action policy and seeded reporting responses. It verified **40 more transitions**, added **67 paths** and **30 fixture snapshots**, and retained every earlier transition. A fresh Chromium replay matched three steps to the Performance p99 fingerprint. The **5,007,360-byte** supplement contains **38 distinct WebPs** and resolves every new snapshot reference. Recordings `run-27e0df3bbecdb329` and `run-411d5a7c4ca524d5`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
