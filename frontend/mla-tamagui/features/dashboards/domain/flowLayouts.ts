@@ -23,7 +23,11 @@ export function describeFlowAction(action: string): string {
 export function recordedFlowPaths(fixture: FlowFixture) {
   const seen = new Set<string>();
   return fixture.paths.filter(([shortest, , steps]) => !shortest && steps.length)
-    .sort((a, b) => a[2].length - b[2].length)
+    .sort((a, b) => {
+      const [aFrom, , aTo] = fixture.edges[a[2][a[2].length - 1]!]!;
+      const [bFrom, , bTo] = fixture.edges[b[2][b[2].length - 1]!]!;
+      return Number(aFrom === aTo) - Number(bFrom === bTo) || a[2].length - b[2].length;
+    })
     .flatMap(([, to, steps]) => {
       const key = steps.join(',');
       if (seen.has(key)) return [];
