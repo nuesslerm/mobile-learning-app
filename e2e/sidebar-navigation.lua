@@ -34,6 +34,13 @@ run_flow("Switching sidebar destinations keeps the menu available on each root",
   end
 end)
 
+run_flow("A direct link to DS golden tests can open the sidebar", function()
+  device:open_link(base .. "/ds-golden-tests?skin=tamagui")
+  device:assert_visible({id = "SkinGallery-index"})
+  device:tap_on(menu)
+  device:assert_visible(close)
+end)
+
 run_flow("A dashboard child returns to a root with a working sidebar menu", function()
   open_sidebar()
   device:tap_on({id = "DrawerItemDashboards"})

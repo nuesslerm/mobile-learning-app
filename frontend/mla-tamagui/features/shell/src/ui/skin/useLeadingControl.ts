@@ -7,13 +7,16 @@ import { DESTINATIONS } from '../AppDrawerContent';
 const TOP_LEVEL: ReadonlySet<string> = new Set(DESTINATIONS.map((d) => d.href));
 
 type Nav = {
+  getId?: () => string | undefined;
   getParent?: () => Nav | undefined;
   getState?: () => { type?: string } | undefined;
   dispatch: (action: { type: string }) => void;
 };
 
 function drawerAbove(start: Nav | undefined): Nav | undefined {
-  for (let nav = start; nav; nav = nav.getParent?.()) if (nav.getState?.()?.type === 'drawer') return nav;
+  for (let nav = start; nav; nav = nav.getParent?.()) {
+    if (nav.getId?.() === '/(app)' || nav.getState?.()?.type === 'drawer') return nav;
+  }
   return undefined;
 }
 
