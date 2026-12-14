@@ -1,6 +1,6 @@
 """Read and write crawl data through the project's SQLite store."""
 
-from contextlib import closing
+from contextlib import ExitStack, closing
 import json
 from pathlib import Path
 import sqlite3
@@ -104,8 +104,9 @@ class Dataset:
             image_archive.extract(archive, reference["image"], output)
         return {**reference, "path": str(output.resolve())}
 
-    def compact_archive(self, archives, output):
+    def compact_archive(self, archives, output, *, include_linked=False):
         captures = {}
+        linked = []
         try:
             with closing(sqlite3.connect(self.database.as_uri() + "?mode=ro", uri=True)) as db:
                 for source, digest in db.execute("""
@@ -119,9 +120,18 @@ class Dataset:
                     UNION SELECT after_screenshot FROM transitions WHERE after_screenshot IS NOT NULL
                 """):
                     captures.setdefault(source, set())
+                if include_linked:
+                    linked = db.execute("SELECT id, archive_sha256 FROM screenshot_archives ORDER BY id").fetchall()
         except sqlite3.Error as error:
             raise ValueError(f"Could not read screenshot references from SQLite: {error}") from error
-        return image_archive.compact(archives, captures, output)
+        sources = list(archives)
+        with ExitStack() as stack:
+            for location, digest in linked:
+                archive = stack.enter_context(repository_artifact.download(location))
+                if image_archive.verify(archive)["sha256"] != digest:
+                    raise ValueError(f"The downloaded archive {location} no longer matches its SQLite reference")
+                sources.append(archive)
+            return image_archive.compact(sources, captures, output)
 
     def import_stores(self, stores, *, runs_only=False):
         graph_count = 0

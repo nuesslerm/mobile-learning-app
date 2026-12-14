@@ -215,8 +215,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Read staged crawl evidence
+        id: staged
         run: |
           evidence_sha="$(git log -1 --format='%(trailers:key=Fuzzer-Evidence,valueonly)' "$GITHUB_SHA")"
+          archive_sha="$(git log -1 --format='%(trailers:key=Fuzzer-Archive-SHA256,valueonly)' "$GITHUB_SHA")"
+          [[ -z "$archive_sha" || "$archive_sha" =~ ^[0-9a-f]{64}$ ]]
+          echo "archive_sha=$archive_sha" >> "$GITHUB_OUTPUT"
           evidence_sha="${evidence_sha:-$GITHUB_SHA}"
           [[ "$evidence_sha" =~ ^[0-9a-f]{40}$ ]]
           evidence_ref="refs/wf/fuzzer-evidence/$evidence_sha"
@@ -252,6 +256,23 @@ jobs:
           fi
           cd "$source"
           sha256sum --strict --check SHA256SUMS
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: clis
+          path: ${{ runner.temp }}/crawl-wf
+      - name: Assemble the standalone screenshot archive
+        if: ${{ steps.staged.outputs.archive_sha != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_SHA: ${{ steps.staged.outputs.archive_sha }}
+        run: |
+          wf="$RUNNER_TEMP/crawl-wf/wf"
+          chmod +x "$wf"
+          cd "$RUNNER_TEMP/crawl-evidence"
+          "$wf" fuzzer dataset compact-archive --database crawl.sqlite --archive screenshots.tar \
+            --include-linked --out compact.tar
+          printf '%s  compact.tar\n' "$ARCHIVE_SHA" | sha256sum --strict --check
+          mv compact.tar screenshots.tar
       - name: Upload crawl evidence
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -260,10 +281,6 @@ jobs:
           path: ${{ runner.temp }}/crawl-evidence/screenshots.tar
           if-no-files-found: error
           compression-level: 0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: clis
-          path: ${{ runner.temp }}/crawl-wf
       - name: Verify the archive and link the SQLite index
         env:
           GH_TOKEN: ${{ github.token }}

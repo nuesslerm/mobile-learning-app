@@ -1,5 +1,5 @@
 from base64 import b64decode
-from contextlib import closing
+from contextlib import closing, nullcontext
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -223,6 +223,42 @@ class DatasetTest(unittest.TestCase):
             repacked = directory / "repacked.tar"
             Dataset("wf", database).compact_archive([output], repacked)
             self.assertEqual(output.read_bytes(), repacked.read_bytes())
+
+    def test_given_a_linked_archive_and_local_supplement_when_compacted_then_both_are_verified(self):
+        red = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")
+        blue = b64decode("UklGRhwAAABXRUJQVlA4TBAAAAAvAAAAAAdQwOh//wMR0f8A")
+        old_source = f"crawl-screenshots/{'a' * 64}/{'b' * 64}.png"
+        new_source = f"crawl-screenshots/{'a' * 64}/{'c' * 64}.png"
+        locator = "github:owner/repo:42"
+        with TemporaryDirectory() as working:
+            directory = Path(working)
+            old, new, output = (directory / name for name in ("old.tar", "new.tar", "output.tar"))
+            write_screenshot_archive(old, [(old_source, "1" * 64, red)])
+            write_screenshot_archive(new, [(new_source, "2" * 64, blue)])
+            database = directory / "crawl.sqlite"
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute("CREATE TABLE snapshots(screenshot, screenshot_sha256)")
+                connection.execute("CREATE TABLE transitions(before_screenshot, after_screenshot)")
+                connection.execute("CREATE TABLE screenshot_archives(id, archive_sha256)")
+                connection.execute("INSERT INTO snapshots VALUES (?, ?)", (old_source, "1" * 64))
+                connection.execute("INSERT INTO transitions VALUES (?, ?)", (old_source, new_source))
+                connection.execute("INSERT INTO screenshot_archives VALUES (?, ?)",
+                                   (locator, sha256(old.read_bytes()).hexdigest()))
+
+            dataset = Dataset("wf", database)
+            with patch("fuzzer.repository_artifact.download", return_value=nullcontext(old)) as download:
+                receipt = dataset.compact_archive([new], output, include_linked=True)
+            download.assert_called_once_with(locator)
+            self.assertEqual(receipt["uniqueImages"], 2)
+            manifest = image_archive.verify(output)["images"]
+            self.assertEqual({row["source"] for row in manifest}, {old_source, new_source})
+
+            saved = output.read_bytes()
+            write_screenshot_archive(old, [(old_source, "1" * 64, blue)])
+            with patch("fuzzer.repository_artifact.download", return_value=nullcontext(old)):
+                with self.assertRaisesRegex(ValueError, "no longer matches its SQLite reference"):
+                    dataset.compact_archive([new], output, include_linked=True)
+            self.assertEqual(output.read_bytes(), saved)
 
     def test_given_a_missing_indexed_version_when_compacted_then_existing_archive_is_preserved(self):
         red = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")

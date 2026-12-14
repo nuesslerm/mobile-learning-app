@@ -8,7 +8,7 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
-       wf fuzzer dataset compact-archive --database PATH --out screenshots.tar --archive FILE [--archive FILE ...]
+       wf fuzzer dataset compact-archive --database PATH --out screenshots.tar --archive FILE [--archive FILE ...] [--include-linked]
        wf fuzzer dataset stage --directory DIRECTORY --revision SHA
        wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
        wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH

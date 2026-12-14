@@ -119,6 +119,7 @@ def _parse():
     archive.add_argument("--out", required=True, type=Path)
     compact = dataset.add_parser("compact-archive", parents=[database])
     compact.add_argument("--archive", required=True, type=Path, action="append")
+    compact.add_argument("--include-linked", action="store_true", help="Download and verify archives linked in SQLite")
     compact.add_argument("--out", required=True, type=Path)
     stage = dataset.add_parser("stage")
     stage.add_argument("--directory", required=True, type=Path)
@@ -315,7 +316,7 @@ def main():
                 if args.dataset_op == "import":
                     report.update(dataset.import_stores(args.store, runs_only=args.runs_only))
                 elif args.dataset_op == "compact-archive":
-                    report.update(dataset.compact_archive(args.archive, args.out))
+                    report.update(dataset.compact_archive(args.archive, args.out, include_linked=args.include_linked))
                 elif args.dataset_op == "link-artifact":
                     report.update(dataset.link_artifact(args.repo, args.artifact, args.run))
                 else:

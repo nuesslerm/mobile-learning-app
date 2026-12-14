@@ -5782,3 +5782,7 @@ The same 73 checkpoint 15 browser graphs yielded 229 witnesses under both rankin
 ### December 14 · Resolve the Tamil course Back control in the static map
 
 The pinned export map scanned **51 routes and 126 interactions** in **3.21 seconds** before the change and **3.37 seconds** after it in one run per version. All candidate identifiers matched. Four default Tamil course headers now resolve to the rendered Back label. One custom header stays unresolved until its own control is identified. Chromium matched both resets for each default header using the rendered control. Three returned to Tamil and the task header returned to All Topics through its history. Test runs `run-a6a12735eb094740` and `run-4fe88b26567ba22f`.
+
+### December 14 · Rebuild a standalone archive in hosted CI
+
+The linked-archive compactor used checkpoint 17’s staged SQLite and screenshot supplement with 15 independently downloaded prior archives. It rebuilt **1,080,012,800 bytes** with **11,048 distinct images** in **11.28 seconds** from local files, matching the verified compact tar byte for byte. Hosted publication can use those same artifact references and check the expected compact SHA-256 before uploading. The compact tar no longer needs to travel through the evidence Git ref when the referenced archives are available.
