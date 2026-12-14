@@ -20,9 +20,11 @@ use tokio::sync::{broadcast, oneshot, Mutex as AsyncMutex};
 const READY_TIMEOUT: Duration = Duration::from_secs(90);
 const EVENT_BACKLOG: usize = 1024;
 
+type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<(u16, String)>>>>;
+
 struct Connection {
     send: Arc<dyn Fn(String) -> bool + Send + Sync>,
-    pending: Arc<Mutex<HashMap<u64, oneshot::Sender<(u16, String)>>>>,
+    pending: Pending,
     events: broadcast::Sender<String>,
     alive: Arc<std::sync::atomic::AtomicBool>,
     next: AtomicU64,
@@ -59,7 +61,7 @@ impl ExecOpencode {
         let workspace = self.workspace.as_deref().ok_or("no executor is configured for the service's own model calls (set RCA_ASK_EXECUTOR to a workspace id)")?;
         let channel = self.executors.get().and_then(|executors| executors.get(workspace)).ok_or_else(|| format!("the executor of workspace {workspace} is not connected"))?;
         let Link { running, send, .. } = self.launcher.linker(&channel).open(Driver::Opencode, Path::new("."), &[]).await?;
-        let pending: Arc<Mutex<HashMap<u64, oneshot::Sender<(u16, String)>>>> = Arc::default();
+        let pending: Pending = Arc::default();
         let (events, _) = broadcast::channel(EVENT_BACKLOG);
         let alive = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let (ready_tx, ready_rx) = oneshot::channel::<()>();
