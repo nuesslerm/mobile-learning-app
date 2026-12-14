@@ -1,0 +1,127 @@
+//! `opencode serve` reached through an executor's bridge instead of an HTTP address: one `session_open` of the opencode driver on the configured
+//! executor, a request out as a line and its answer back as a line, the server's events fanned out to the streams that ask for them.
+
+use async_trait::async_trait;
+use futures_util::StreamExt;
+use rca_cli_driver::application::ports::Link;
+use rca_cli_driver::domain::opencode::{self as oc, Inbound};
+use rca_cli_driver::domain::Driver;
+use rca_exec_channel::Registry;
+use rca_group_agent::host::{AtWorkspace, CliLauncher};
+use remote_chat_agent_core::application::ports::{DataStream, Opencode, Reply};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::{broadcast, oneshot, Mutex as AsyncMutex};
+
+const READY_TIMEOUT: Duration = Duration::from_secs(90);
+const EVENT_BACKLOG: usize = 1024;
+
+struct Connection {
+    send: Arc<dyn Fn(String) -> bool + Send + Sync>,
+    pending: Arc<Mutex<HashMap<u64, oneshot::Sender<(u16, String)>>>>,
+    events: broadcast::Sender<String>,
+    alive: Arc<std::sync::atomic::AtomicBool>,
+    next: AtomicU64,
+}
+
+pub struct ExecOpencode {
+    executors: std::sync::OnceLock<Arc<Registry>>,
+    workspace: Option<String>,
+    launcher: Arc<dyn CliLauncher>,
+    connection: AsyncMutex<Option<Arc<Connection>>>,
+}
+
+impl ExecOpencode {
+    /// `workspace` names the executor's workspace that answers; none is an ask that fails until one is configured.
+    pub fn new(workspace: Option<String>) -> ExecOpencode {
+        ExecOpencode::launched_by(workspace, Arc::new(AtWorkspace))
+    }
+
+    /// The same over another launcher, for a flow that scripts the server.
+    pub fn launched_by(workspace: Option<String>, launcher: Arc<dyn CliLauncher>) -> ExecOpencode {
+        ExecOpencode { executors: std::sync::OnceLock::new(), workspace, launcher, connection: AsyncMutex::new(None) }
+    }
+
+    /// The registry the executors connect to, known once the agent API is built.
+    pub fn bind(&self, executors: Arc<Registry>) {
+        let _ = self.executors.set(executors);
+    }
+
+    async fn connect(&self) -> Result<Arc<Connection>, String> {
+        let mut held = self.connection.lock().await;
+        if let Some(connection) = held.as_ref().filter(|c| c.alive.load(Ordering::SeqCst)) {
+            return Ok(Arc::clone(connection));
+        }
+        let workspace = self.workspace.as_deref().ok_or("no executor is configured for the service's own model calls (set RCA_ASK_EXECUTOR to a workspace id)")?;
+        let channel = self.executors.get().and_then(|executors| executors.get(workspace)).ok_or_else(|| format!("the executor of workspace {workspace} is not connected"))?;
+        let Link { running, send, .. } = self.launcher.linker(&channel).open(Driver::Opencode, Path::new("."), &[]).await?;
+        let pending: Arc<Mutex<HashMap<u64, oneshot::Sender<(u16, String)>>>> = Arc::default();
+        let (events, _) = broadcast::channel(EVENT_BACKLOG);
+        let alive = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let (ready_tx, ready_rx) = oneshot::channel::<()>();
+        let (table, fan, flag) = (Arc::clone(&pending), events.clone(), Arc::clone(&alive));
+        tokio::spawn(async move {
+            let mut lines = running.lines;
+            let mut ready = Some(ready_tx);
+            while let Some(line) = lines.next().await {
+                match oc::parse(&line) {
+                    Inbound::Ready => {
+                        if let Some(ready) = ready.take() {
+                            let _ = ready.send(());
+                        }
+                    }
+                    Inbound::Response { id, status, body } => {
+                        let waiter = table.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+                        if let Some(waiter) = waiter {
+                            let _ = waiter.send((status, body));
+                        }
+                    }
+                    Inbound::Event { kind, properties } => {
+                        let _ = fan.send(serde_json::json!({"type": kind, "properties": properties}).to_string());
+                    }
+                    Inbound::Closed(_) | Inbound::Other => {}
+                }
+            }
+            flag.store(false, Ordering::SeqCst);
+            table.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        });
+        tokio::time::timeout(READY_TIMEOUT, ready_rx).await.map_err(|_| "the opencode server did not become ready in time".to_string())?.map_err(|_| "the opencode session ended before it was ready".to_string())?;
+        let connection = Arc::new(Connection { send, pending, events, alive, next: AtomicU64::new(1) });
+        *held = Some(Arc::clone(&connection));
+        Ok(connection)
+    }
+}
+
+#[async_trait]
+impl Opencode for ExecOpencode {
+    async fn request(&self, method: &str, path: &str, body: Option<&Value>, timeout: Duration) -> Result<Reply, String> {
+        let connection = self.connect().await?;
+        let id = connection.next.fetch_add(1, Ordering::SeqCst);
+        let (tx, rx) = oneshot::channel();
+        connection.pending.lock().unwrap_or_else(|p| p.into_inner()).insert(id, tx);
+        if !(connection.send)(oc::request(id, method, path, body)) {
+            connection.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+            return Err("the opencode session is gone".into());
+        }
+        match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok((0, why))) => Err(why),
+            Ok(Ok((status, body))) => Ok(Reply { status, body: body.into_bytes() }),
+            Ok(Err(_)) => Err("the opencode session ended before it answered".into()),
+            Err(_) => {
+                connection.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+                Err(format!("{method} {path} timed out"))
+            }
+        }
+    }
+
+    async fn open_stream(&self, _path: &str) -> Result<DataStream, String> {
+        let connection = self.connect().await?;
+        let receiver = connection.events.subscribe();
+        let stream = tokio_stream::wrappers::BroadcastStream::new(receiver).map(|item| item.map_err(|e| e.to_string()));
+        Ok(stream.boxed())
+    }
+}

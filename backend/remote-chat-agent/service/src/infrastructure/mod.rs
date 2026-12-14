@@ -6,6 +6,7 @@ pub mod ambient;
 pub mod agent_state;
 pub mod device_bearers;
 pub mod env;
+pub mod exec_opencode;
 pub mod gateway_tokens;
 pub mod gateway_turns;
 pub mod gateway_upstream;

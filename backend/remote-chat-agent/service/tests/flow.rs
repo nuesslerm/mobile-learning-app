@@ -50,6 +50,8 @@ mod agent_claude;
 mod agent_codex;
 #[path = "flow/agent_opencode.rs"]
 mod agent_opencode;
+#[path = "flow/ask_executor.rs"]
+mod ask_executor;
 #[path = "flow/agent_threads.rs"]
 mod agent_threads;
 #[path = "flow/agent_workspace.rs"]
