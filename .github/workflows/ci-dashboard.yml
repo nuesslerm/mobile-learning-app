@@ -3,7 +3,10 @@ name: CI Observatory
 on:
   push:
     branches: [dev]
-    paths: [.github/workflows/ci-dashboard.yml]
+    paths:
+      - .github/workflows/ci-dashboard.yml
+      - clis/fuzzer/analysis/**
+      - frontend/ci-dashboard/**
   workflow_dispatch:
   workflow_call:
     secrets:

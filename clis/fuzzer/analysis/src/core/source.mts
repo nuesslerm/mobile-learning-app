@@ -182,49 +182,124 @@ export function isSheet(tag: string): boolean {
   return /(?:Sheet|Dialog|Modal)$/.test(tag);
 }
 
+type LiteralBindings = ReadonlyMap<ts.Node, ts.StringLiteralLike>;
+
+function literalArgument(ts: Compiler, expression: ts.Node | undefined, declaration: Declaration,
+                         bindings: LiteralBindings): ts.StringLiteralLike | undefined {
+  const node = unwrap(ts, expression);
+  if (!node) return undefined;
+  if (ts.isStringLiteralLike(node)) return node;
+  const binding = ts.isIdentifier(node) ? declaration(node) : undefined;
+  return binding && bindings.get(binding);
+}
+
+function knownRouteGuard(ts: Compiler, expression: ts.Node, declaration: Declaration,
+                         bindings: LiteralBindings): boolean | undefined {
+  const node = unwrap(ts, expression);
+  if (!node || !ts.isBinaryExpression(node)) return undefined;
+  const { kind } = node.operatorToken;
+  if (kind !== ts.SyntaxKind.EqualsEqualsEqualsToken && kind !== ts.SyntaxKind.ExclamationEqualsEqualsToken) return undefined;
+  const left = literalArgument(ts, node.left, declaration, bindings);
+  const right = literalArgument(ts, node.right, declaration, bindings);
+  if (left?.text.startsWith('/') && right?.text.startsWith('/')) {
+    return kind === ts.SyntaxKind.EqualsEqualsEqualsToken ? left.text === right.text : left.text !== right.text;
+  }
+}
+
+function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration): Set<ts.Node> {
+  const written = new Set<ts.Node>();
+  function collect(target: ts.Node): void {
+    if (ts.isIdentifier(target)) {
+      const binding = declaration(target);
+      if (binding) written.add(binding);
+    } else {
+      ts.forEachChild(target, collect);
+    }
+  }
+  function visit(child: ts.Node): void {
+    if (ts.isBinaryExpression(child) && child.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+        child.operatorToken.kind <= ts.SyntaxKind.LastAssignment) collect(child.left);
+    if ((ts.isPrefixUnaryExpression(child) || ts.isPostfixUnaryExpression(child)) &&
+        (child.operator === ts.SyntaxKind.PlusPlusToken || child.operator === ts.SyntaxKind.MinusMinusToken)) {
+      collect(child.operand);
+    }
+    if (ts.isForInStatement(child) || ts.isForOfStatement(child)) collect(child.initializer);
+    ts.forEachChild(child, visit);
+  }
+  visit(node);
+  return written;
+}
+
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string): Effect[] {
   const actions: Effect[] = [];
-  const seen = new Set();
-  function visit(node: ts.Node, boundary: ts.Node, guards: Condition[]): void {
+  const active = new Set<ts.Node>();
+  function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings): void {
     if (ts.isFunctionLike(node) && node !== boundary) return;
+    const context = [...guards];
+    if (ts.isBinaryExpression(node) || ts.isCallExpression(node)) {
+      for (const { expression, when } of guardContext(ts, node, boundary).branches ?? []) {
+        const known = knownRouteGuard(ts, expression, declaration, bindings);
+        if (known === undefined) context.push({ expression: expression.getText(), when });
+        else if (known !== when) return;
+      }
+    }
     if (ts.isBinaryExpression(node)) {
       const stateEffect = animatedWrite(ts, node, declaration);
-      if (stateEffect) actions.push({
-        kind: 'state-write', stateEffect, guards: [...guards, ...guardContext(ts, node, boundary).guards],
-      });
+      if (stateEffect) actions.push({ kind: 'state-write', stateEffect, guards: context });
     }
     if (ts.isCallExpression(node)) {
-      const context = [...guards, ...guardContext(ts, node, boundary).guards];
       const navigation = callAction(ts, node, sheets);
       const local = navigation ? undefined : localWrite(ts, node.expression, declaration, node.arguments[0]);
       const stateEffects = navigation ? [] : local ? [local] : zustandWrites(ts, node.expression, declaration, node.arguments);
-      if (navigation) actions.push({ ...navigation, guards: context });
+      if (navigation) actions.push({
+        ...navigation, argument: literalArgument(ts, navigation.argument, declaration, bindings) ?? navigation.argument,
+        guards: context,
+      });
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards: context });
-      if (!navigation && !stateEffects.length && ts.isIdentifier(node.expression)) inspect(node.expression, context);
+      if (!navigation && !stateEffects.length && ts.isIdentifier(node.expression)) {
+        inspect(node.expression, context, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));
+      }
     }
-    ts.forEachChild(node, child => visit(child, boundary, guards));
+    ts.forEachChild(node, child => visit(child, boundary, guards, bindings));
   }
-  function inspect(expression: ts.Node | undefined, guards: Condition[]): void {
+  function inspect(expression: ts.Node | undefined, guards: Condition[], inherited: LiteralBindings,
+                   passed: readonly (ts.StringLiteralLike | undefined)[] = []): void {
     const node = unwrap(ts, expression);
-    if (!node || seen.has(node)) return;
-    seen.add(node);
+    if (!node || active.has(node)) return;
+    active.add(node);
+    try {
+      inspectNode(node, guards, inherited, passed);
+    } finally {
+      active.delete(node);
+    }
+  }
+  function inspectNode(node: ts.Node, guards: Condition[], inherited: LiteralBindings,
+                       passed: readonly (ts.StringLiteralLike | undefined)[]): void {
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
       const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration) : undefined;
       const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
       if (stateEffects.length) return;
       const resolved = declaration(node);
-      if (resolved && isSource(resolved)) inspect(resolved, guards);
+      if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed);
     } else if (ts.isVariableDeclaration(node)) {
-      inspect(node.initializer, guards);
+      inspect(node.initializer, guards, inherited, passed);
     } else if (ts.isCallExpression(node) && /(?:^|\.)useCallback$/.test(node.expression.getText())) {
-      inspect(node.arguments[0], guards);
+      inspect(node.arguments[0], guards, inherited, passed);
     } else {
-      visit(node, node, guards);
+      const bindings = new Map(inherited);
+      if (passed.some(Boolean) && ts.isFunctionLike(node)) {
+        const written = writtenBindings(ts, node, declaration);
+        node.parameters.forEach((parameter, index) => {
+          const value = passed[index];
+          if (value && !written.has(parameter) && ts.isIdentifier(parameter.name)) bindings.set(parameter, value);
+        });
+      }
+      visit(node, node, guards, bindings);
     }
   }
-  inspect(handler, []);
+  inspect(handler, [], new Map());
   return actions;
 }
 

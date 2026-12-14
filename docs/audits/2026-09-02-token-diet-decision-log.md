@@ -5807,3 +5807,7 @@ On the same pinned Chromium Dashboards fixture, two clean resets reached the sam
 ### December 14 · Port the static analyzer and check package languages
 
 One local run of each analyzer on the same checkout took **10.097 s** for CommonJS and **10.421 s** for strict TypeScript. Both emitted 147,405 bytes and identical parsed maps. The new Ruff, ty, TypeScript, and Python architecture gate took **3.380 s**. Keep the existing extractor semantics during the port and run the language gate once per hosted core run for the CLI area. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Publish Pages when the interaction map changes
+
+The observed-paths build passed, then its publish step skipped because a newer analyzer commit changed its input. Local workflow validation took **0.022 s**. A four-path check matched the workflow, analyzer, and dashboard paths and excluded an audit-only change. Trigger Pages directly for these three inputs and keep the existing check against publishing superseded data. [Skipped deploy](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49371014589)

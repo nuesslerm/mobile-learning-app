@@ -352,3 +352,37 @@ class InteractionMapTests(unittest.TestCase):
         screen_ready = [{"expression": "isLoading", "when": False}, {"expression": "hasError", "when": False}]
         self.assertEqual(routes["/login"], [*screen_ready, {"expression": "needsLogin", "when": True}])
         self.assertEqual(routes["/settings"], [*screen_ready, {"expression": "needsLogin", "when": False}])
+
+    def test_given_literal_sidebar_destinations_when_mapped_then_shared_handler_keeps_only_possible_targets(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              const open = useCallback((href: string, alreadyThere: boolean) => {
+                if (alreadyThere) return;
+                if (href === '/settings') router.push({ pathname: '/settings' });
+                else router.replace(href as Href);
+              }, []);
+              const openDynamic = (href: string) => {
+                if (useSettings) href = '/settings';
+                router.replace(href as Href);
+              };
+              return <>
+                <Button testID="Coding" onPress={() => open('/coding-agent', false)} />
+                <Button testID="Settings" onPress={() => open('/settings', false)} />
+                <Button testID="Either" onPress={() => {
+                  if (useSettings) open('/settings', false);
+                  else open('/coding-agent', false);
+                }} />
+                <Button testID="Dynamic" onPress={() => openDynamic('/coding-agent')} />
+              </>;
+            }
+        """)
+
+        result = self.analyze()
+        targets = {control: {row["target"] for row in result["interactions"] if row["selector"]["value"] == control}
+                   for control in ("Coding", "Settings", "Either")}
+        self.assertEqual(targets, {
+            "Coding": {"/coding-agent"}, "Settings": {"/settings"}, "Either": {"/settings", "/coding-agent"},
+        })
+        dynamic = next(row for row in result["interactions"] if row["selector"]["value"] == "Dynamic")
+        self.assertIsNone(dynamic["target"])
+        self.assertEqual(dynamic["targetExpression"], "href")
