@@ -2136,7 +2136,8 @@ jobs:
           done
           if git cat-file -e "$staged/crawl.sqlite.gz" 2>/dev/null ||
              git cat-file -e "$staged/crawl.sqlite.gz.part-000000" 2>/dev/null; then
-            read_evidence crawl.sqlite.gz | gzip -dc > "$source/crawl.sqlite"
+            read_evidence crawl.sqlite.gz > "$source/crawl.sqlite.gz"
+            gzip -dc "$source/crawl.sqlite.gz" > "$source/crawl.sqlite"
           else
             read_evidence crawl.sqlite > "$source/crawl.sqlite"
           fi

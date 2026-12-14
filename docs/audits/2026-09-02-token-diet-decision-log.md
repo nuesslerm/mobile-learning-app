@@ -5819,3 +5819,7 @@ The Pages build hit the Actions installation rate limit while locating the CLI a
 ### December 14 · Recreate the saved sidebar root during fixture reset
 
 Opening Home alone hit a root fingerprint mismatch and left the saved Tamil graph intact. The browser recording with fixture reset actions shows the menu tap at **1.566 s**, the Tamil sidebar tap at **2.104 s**, and the first ranked action from the verified root at **4.320 s**. Keep the explicit fixture tap and visibility steps outside the coverage budget and verify the resulting root before dispatching exploration actions.
+
+### December 14 · Verify compressed fuzzer evidence in CI
+
+One local read of the staged Dashboards bundle reproduced the missing compressed-file checksum failure. Keeping the compressed index alongside the decoded SQLite file verified all four checksums in 0.12 s after 3.18 s of decompression. The decoded index matched the recorded file byte for byte and passed SQLite integrity checking. Keep both files in runner scratch space through verification so the workflow supports both compressed and decoded checksum manifests.
