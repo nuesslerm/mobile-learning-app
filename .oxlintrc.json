@@ -14,6 +14,8 @@
     "**/fixtures/**",
     "**/__fixtures__/**",
     "references/**",
+    ".agents/skills/**",
+    ".claude/skills/**",
     "artifacts/**",
     // browser-side scripts the Rust CDP crate embeds (include_str!) and calls by name
     "clis/cdp/src/**/*.js",
