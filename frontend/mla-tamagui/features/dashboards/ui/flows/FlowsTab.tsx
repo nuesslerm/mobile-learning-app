@@ -1,24 +1,33 @@
+import { useLifetime } from '@lib/effects';
+import { Logger } from '@lib/logging';
 import { Row, Stack } from '@lib/skin/layout';
 import { Badge, Button, InsetGroup, ListItem, PageSheet, ScreenScroll, Tabs, Text, TextField } from '@lib/skin/ui';
-import { Image, Pressable, ScrollView, View } from 'react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { FlatList, Image, Pressable, ScrollView, View } from 'react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { describeFlowAction, FLOW_LAYOUTS, flowLayoutOf, recordedFlowPaths, type FlowLayout, type RecordedFlow } from '../../domain/flowLayouts';
 import { FLOW_REPORT_URL, flowFingerprintChanges, type FlowCatalog, type FlowFixture, type FlowScreen } from '../../domain/flowReport';
 import { useFlowCatalog, useFlowFixture } from '../../state/flowQueries';
 import { ReportState } from '../shared/StatusCard';
 
 const PAGE_SIZE = 12;
-const VIEWS = [{ label: 'Timeline', value: 'timeline' }, { label: 'Connections', value: 'connections' }] as const;
 
-export function FlowsTab({ active }: { active: boolean }) {
+export function FlowsTab({ active, fixedLayout }: { active: boolean; fixedLayout?: FlowLayout }) {
   const catalog = useFlowCatalog();
-
+  const [pickedId, setPickedId] = useState<number>();
+  const [pickedLayout, setPickedLayout] = useState<FlowLayout>('storyboard');
+  const layout = fixedLayout ?? pickedLayout;
   return (
     <View style={{ flex: 1, display: active ? 'flex' : 'none' }} testID="DashboardsFlows">
-      <ScreenScroll testID="DashboardsFlows-Scroll">
+      {active ? <LayoutExposure key={layout} layout={layout} fixed={fixedLayout !== undefined} /> : null}
+      {fixedLayout ? null : <Stack paddingX="lg" paddingY="xs">
+        <Tabs variant="underline" tabs={FLOW_LAYOUTS} value={layout}
+          onValueChange={(value) => { const next = flowLayoutOf(value); if (next) setPickedLayout(next); }} testID="Flows-Layout" />
+      </Stack>}
+      <ScreenScroll key={layout} testID="DashboardsFlows-Scroll">
         <Stack paddingX="lg" paddingY="md" gap="md">
           <ReportState result={catalog.data} label="flow catalog" testID="FlowCatalog">
-            {(data) => <FlowCatalogView catalog={data} />}
+            {(data) => <FlowCatalogView catalog={data} layout={layout} pickedId={pickedId} onPick={setPickedId} />}
           </ReportState>
           {catalog.data?.status === 'unreachable' ? <Button label="Retry" onPress={() => { void catalog.refetch(); }} /> : null}
         </Stack>
@@ -27,8 +36,17 @@ export function FlowsTab({ active }: { active: boolean }) {
   );
 }
 
-function FlowCatalogView({ catalog }: { catalog: FlowCatalog }) {
-  const [picked, setPicked] = useState(catalog.fixtures.find(({ name }) => name === 'agent-charts-cold-fixed-from-dashboards-dark') ?? catalog.fixtures[0]!);
+function LayoutExposure({ layout, fixed }: { layout: FlowLayout; fixed: boolean }) {
+  useLifetime(() => { Logger.info('dashboards.flows.layout_opened', { layout, mode: fixed ? 'fixed' : 'compare' }); });
+  return null;
+}
+
+function FlowCatalogView({ catalog, layout, pickedId, onPick }: {
+  catalog: FlowCatalog; layout: FlowLayout; pickedId?: number; onPick: (id: number) => void;
+}) {
+  const picked = catalog.fixtures.find(({ id }) => id === pickedId)
+    ?? catalog.fixtures.find(({ name }) => name === 'agent-charts-cold-fixed-from-dashboards-dark')
+    ?? catalog.fixtures[0]!;
   const [choosing, setChoosing] = useState(false);
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -54,14 +72,14 @@ function FlowCatalogView({ catalog }: { catalog: FlowCatalog }) {
         <InsetGroup testID="Flows-FixtureResults">
           {choices.slice(0, limit).map((item) => (
             <FlowRow key={item.id} title={item.area} subtitle={item.name.replaceAll('-', ' ')} selected={item.id === picked.id}
-              onPress={() => { setPicked(item); setChoosing(false); }} testID={`Flows-Fixture-${item.id}`} chevron />
+              onPress={() => { onPick(item.id); setChoosing(false); }} testID={`Flows-Fixture-${item.id}`} chevron />
           ))}
         </InsetGroup>
         {!choices.length ? <Text variant="muted">No matching recordings.</Text> : null}
         {limit < choices.length ? <Button label="Show more recordings" onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
       </FlowSheet>
       <ReportState result={fixture.data} label="flow fixture" testID="FlowFixture">
-        {(data) => <FixtureView key={picked.id} fixture={data} />}
+        {(data) => <FixtureView key={picked.id} fixture={data} fixtureId={picked.id} layout={layout} />}
       </ReportState>
       {fixture.data?.status === 'unreachable' ? <Button label="Retry fixture" onPress={() => { void fixture.refetch(); }} /> : null}
     </Stack>
@@ -88,119 +106,164 @@ function FlowSheet({ open, title, onClose, children, testID }: {
   );
 }
 
-function FixtureView({ fixture }: { fixture: FlowFixture }) {
-  const [view, setView] = useState('timeline');
-  const [focus, setFocus] = useState(fixture.start);
-  const [showPaths, setShowPaths] = useState(false);
+function FixtureView({ fixture, fixtureId, layout }: { fixture: FlowFixture; fixtureId: number; layout: FlowLayout }) {
+  if (layout === 'branches') return <Connections fixture={fixture} fixtureId={fixtureId} />;
+  return <PathBrowser fixture={fixture} fixtureId={fixtureId} layout={layout} />;
+}
+
+function PathBrowser({ fixture, fixtureId, layout }: {
+  fixture: FlowFixture; fixtureId: number; layout: 'storyboard' | 'timeline';
+}) {
+  const paths = useMemo(() => recordedFlowPaths(fixture), [fixture]);
+  const [picked, setPicked] = useState<RecordedFlow>();
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const paths = useMemo(() => {
-    const seen = new Set<string>();
-    return fixture.paths.filter(([shortest, , steps]) => !shortest && steps.length)
-      .sort((a, b) => a[2].length - b[2].length)
-      .flatMap(([, to, steps]) => {
-        const key = steps.join(',');
-        if (seen.has(key)) return [];
-        seen.add(key);
-        const source = fixture.screens[fixture.edges[steps[0]!]![0]]!.name;
-        const destination = fixture.screens[to]!.name;
-        const actions = steps.map((step) => fixture.edges[step]![1]);
-        return [{ key, steps, source, destination, actions }];
-      });
-  }, [fixture]);
-  const [picked, setPicked] = useState(() => paths.findIndex(({ steps, source, destination }) =>
-    steps.length >= 2 && source !== destination));
-  const path = paths[Math.max(0, picked)];
-  const matchingPaths = useMemo(() => {
-    const phrase = search.trim().toLowerCase().replace(/\s+/g, ' ');
-    return paths.map((choice, index) => ({ choice, index })).filter(({ choice }) =>
-      [choice.source, choice.destination, ...choice.actions].some((text) => text.toLowerCase().includes(phrase)));
-  }, [paths, search]);
+  const phrase = search.trim().toLowerCase().replace(/\s+/g, ' ');
+  const matches = paths.filter((path) => [path.source.name, path.destination.name, path.title, ...path.actions]
+    .some((value) => value.toLowerCase().includes(phrase)));
 
+  if (picked) {
+    return (
+      <Stack gap="sm">
+        <Row align="center" gap="sm" wrap>
+          <Button label="All paths" emphasis="outline" size="regular" onPress={() => setPicked(undefined)} testID="Flows-AllPaths" />
+          <Text variant="muted">{picked.steps.length} {picked.steps.length === 1 ? 'step' : 'steps'}</Text>
+        </Row>
+        <Text variant="heading">{picked.title}</Text>
+        {layout === 'storyboard'
+          ? <Storyboard fixture={fixture} fixtureId={fixtureId} steps={picked.steps} />
+          : <VisualTimeline fixture={fixture} fixtureId={fixtureId} steps={picked.steps} />}
+      </Stack>
+    );
+  }
   return (
-    <Stack gap="md">
-      <Tabs variant="underline" tabs={VIEWS} value={view} onValueChange={setView} testID="Flows-View" />
-      {view === 'connections' ? (
-        <Connections fixture={fixture} focus={focus} onFocus={setFocus} />
-      ) : path ? (
-        <Stack gap="md">
-          <FlowRow title="Browse paths" subtitle={`${path.source} → ${path.destination} · ${path.steps.length} ${path.steps.length === 1 ? 'step' : 'steps'}`}
-            label={`Browse paths. Current path from ${path.source} to ${path.destination}`}
-            onPress={() => setShowPaths(true)} testID="Flows-ChoosePath" chevron />
-          <FlowSheet testID="Flows-PathPicker" open={showPaths} title="Browse paths" onClose={() => setShowPaths(false)}>
-            <TextField value={search} onChangeText={(text) => { setSearch(text); setLimit(PAGE_SIZE); }}
-              placeholder="Search screens or actions" accessibilityLabel="Search paths" testID="Flows-PathSearch" />
-            <Text variant="muted">{matchingPaths.length} {matchingPaths.length === 1 ? 'path' : 'paths'}</Text>
-            <InsetGroup testID="Flows-PathResults">
-              {matchingPaths.slice(0, limit).map(({ choice, index }) => (
-                <FlowRow key={choice.key} testID={`Flows-Path-${index}`} title={`To ${choice.destination}`}
-                  subtitle={choice.actions.length > 3
-                    ? `${choice.actions.slice(0, 2).join(' → ')} → … → ${choice.actions[choice.actions.length - 1]} · ${choice.steps.length} steps`
-                    : choice.actions.join(' → ')}
-                  onPress={() => { setPicked(index); setShowPaths(false); }} selected={path === choice} chevron />
-              ))}
-            </InsetGroup>
-            {limit < matchingPaths.length ? <Button label="Show more paths" onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
-          </FlowSheet>
-          <Timeline key={path.key} fixture={fixture} steps={path.steps} />
-        </Stack>
-      ) : <Text variant="muted">This recording has no paths.</Text>}
+    <Stack gap="sm" testID={layout === 'storyboard' ? 'Flows-Library' : 'Flows-TimelineLibrary'}>
+      <Text variant="heading">{layout === 'storyboard' ? 'Recorded journeys' : 'Choose a timeline'}</Text>
+      <TextField value={search} onChangeText={(text) => { setSearch(text); setLimit(PAGE_SIZE); }}
+        placeholder="Search screens or actions" accessibilityLabel="Search paths" testID="Flows-PathSearch" />
+      <InsetGroup testID="Flows-PathResults">
+        {matches.slice(0, limit).map((path) => {
+          const label = `${path.title}. ${path.steps.length} ${path.steps.length === 1 ? 'step' : 'steps'} from ${path.source.name} to ${path.destination.name}`;
+          return (
+            <ListItem key={path.key} variant="grouped" showChevron testID={`Flows-Path-${path.key}`} accessibilityLabel={label}
+              onPress={() => {
+                Logger.info('dashboards.flows.path_opened', { layout, fixtureId, edges: path.steps.length, terminalEdge: path.steps[path.steps.length - 1] });
+                setPicked(path);
+              }}>
+              <Row align="center" gap="md" fill>
+                {layout === 'storyboard' && path.destination.preview ? (
+                  <Image source={{ uri: `${FLOW_REPORT_URL}previews/${path.destination.preview}.webp` }}
+                    style={{ width: 52, height: 80 }} resizeMode="contain" accessible={false} />
+                ) : null}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Stack gap="xs" paddingY="sm">
+                    <Text variant="strong">{path.title}</Text>
+                    <Text variant="muted">{path.destination.name} · {path.steps.length} {path.steps.length === 1 ? 'step' : 'steps'}</Text>
+                    {path.actions.length > 1 ? <Text variant="small">Starts with {describeFlowAction(path.actions[0]!)}</Text> : null}
+                  </Stack>
+                </View>
+              </Row>
+            </ListItem>
+          );
+        })}
+      </InsetGroup>
+      {matches.length === 0 ? <Text variant="muted">{paths.length ? 'No matching paths.' : 'This recording has no paths.'}</Text> : null}
+      {matches.length > limit ? <Button label="Show more paths" onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
     </Stack>
   );
 }
 
-function Timeline({ fixture, steps }: { fixture: FlowFixture; steps: number[] }) {
-  const [current, setCurrent] = useState(0);
-  const [showSteps, setShowSteps] = useState(false);
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const [from, action, to] = fixture.edges[steps[current]!]!;
+function Storyboard({ fixture, fixtureId, steps }: { fixture: FlowFixture; fixtureId: number; steps: number[] }) {
+  const [index, setIndex] = useState(0);
+  const [width, setWidth] = useState(350);
+  const list = useRef<FlatList<number>>(null);
+  const select = (next: number) => {
+    if (next === index) return;
+    setIndex(next);
+    Logger.info('dashboards.flows.step_opened', { layout: 'storyboard', fixtureId, edge: steps[next] });
+  };
+  const page = (next: number) => {
+    select(next);
+    list.current?.scrollToOffset({ offset: next * width, animated: true });
+  };
   return (
-    <Stack gap="md" testID="Flows-Timeline">
-      <Row align="center" distribute="between" gap="sm" wrap>
-        <Button label="Previous" size="regular" disabled={current === 0} onPress={() => setCurrent(current - 1)} testID="Flows-PreviousStep" />
-        <Button label={`Step ${current + 1} of ${steps.length}`} emphasis="outline" size="regular"
-          accessibilityLabel={`Browse steps. Step ${current + 1} of ${steps.length}`} onPress={() => setShowSteps(true)} testID="Flows-BrowseSteps" />
-        <Button label="Next" size="regular" disabled={current + 1 === steps.length} onPress={() => setCurrent(current + 1)} testID="Flows-NextStep" />
+    <Stack gap="sm" testID="Flows-Storyboard">
+      <Row align="center" distribute="between" gap="sm">
+        <Button label="Previous" size="regular" disabled={index === 0} onPress={() => page(index - 1)} testID="Flows-PreviousStep" />
+        <Text variant="muted" testID="Flows-StepCounter">{index + 1} of {steps.length}</Text>
+        <Button label="Next" size="regular" disabled={index + 1 === steps.length} onPress={() => page(index + 1)} testID="Flows-NextStep" />
       </Row>
-      <StepDetail key={current} label={action} source={fixture.screens[from]!} destination={fixture.screens[to]!} />
-      <FlowSheet testID="Flows-StepPicker" open={showSteps} title="Path steps" onClose={() => setShowSteps(false)}>
-        <InsetGroup testID="Flows-StepList">
-          {steps.slice(0, limit).map((edge, index) => {
-            const [source, actionLabel, destination] = fixture.edges[edge]!;
-            return <FlowRow key={index} selected={index === current} title={`${index + 1}. ${actionLabel}`}
-              subtitle={`${source === destination ? 'Stayed on' : fixture.screens[source]!.name === fixture.screens[destination]!.name ? 'Updated' : 'Reached'} ${fixture.screens[destination]!.name}`}
-              onPress={() => { setCurrent(index); setShowSteps(false); }} testID={`Flows-Step-${index + 1}`} chevron />;
-          })}
-        </InsetGroup>
-        {limit < steps.length ? <Button label="Show more steps" onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
-      </FlowSheet>
+      <View onLayout={(event) => {
+        const measured = event.nativeEvent.layout.width;
+        if (measured > 0) setWidth(measured);
+      }}>
+        <FlatList ref={list} data={steps} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+          keyExtractor={(_, position) => String(position)}
+          getItemLayout={(_, position) => ({ index: position, length: width, offset: position * width })}
+          onMomentumScrollEnd={(event) => {
+            const next = Math.max(0, Math.min(steps.length - 1, Math.round(event.nativeEvent.contentOffset.x / width)));
+            select(next);
+          }}
+          renderItem={({ item, index: position }) => (
+            <View style={{ width, paddingRight: 4 }} accessibilityElementsHidden={position !== index}
+              importantForAccessibility={position === index ? 'auto' : 'no-hide-descendants'}>
+              <RecordedStep fixture={fixture} fixtureId={fixtureId} edge={item} layout="storyboard" />
+            </View>
+          )} />
+      </View>
     </Stack>
   );
 }
 
-function StepDetail({ label, source, destination }: { label: string; source: FlowScreen; destination: FlowScreen }) {
+function VisualTimeline({ fixture, fixtureId, steps }: { fixture: FlowFixture; fixtureId: number; steps: number[] }) {
+  const [limit, setLimit] = useState(6);
+  return (
+    <Stack gap="lg" testID="Flows-Timeline">
+      <ScreenPreview screen={fixture.screens[fixture.edges[steps[0]!]![0]]!} height={260} />
+      {steps.slice(0, limit).map((edge, index) => (
+        <Stack key={index} gap="sm" padding="md" surface="group" radius="lg" testID={`Flows-TimelineStep-${index + 1}`}>
+          <Text variant="muted">Step {index + 1}</Text>
+          <RecordedStep fixture={fixture} fixtureId={fixtureId} edge={edge} layout="timeline" />
+        </Stack>
+      ))}
+      {steps.length > limit ? <Button label="Show more steps" onPress={() => setLimit(limit + 6)} /> : null}
+    </Stack>
+  );
+}
+
+function RecordedStep({ fixture, fixtureId, edge, layout }: {
+  fixture: FlowFixture; fixtureId: number; edge: number; layout: FlowLayout;
+}) {
+  const [from, label, to] = fixture.edges[edge]!;
+  return <StepDetail label={label} source={fixture.screens[from]!} destination={fixture.screens[to]!}
+    onInspect={() => Logger.info('dashboards.flows.step_inspected', { layout, fixtureId, edge })} />;
+}
+
+function StepDetail({ label, source, destination, onInspect }: { label: string; source: FlowScreen; destination: FlowScreen; onInspect: () => void }) {
   const [before, setBefore] = useState(false);
   const [details, setDetails] = useState(false);
   const changes = flowFingerprintChanges(source, destination);
   const screen = before ? source : destination;
   return (
     <Stack gap="sm">
-      <Text variant="large" testID="Flows-CurrentAction">{label}</Text>
+      <Text variant="large" testID="Flows-CurrentAction">{describeFlowAction(label)}</Text>
       <Row align="center" gap="sm" wrap>
         <Button label="Before" size="regular" selected={before} onPress={() => setBefore(true)} testID="Flows-Before" />
         <Button label="After" size="regular" selected={!before} onPress={() => setBefore(false)} testID="Flows-After" />
-        <Button label="Fingerprint" size="regular" emphasis="outline" onPress={() => setDetails(true)} testID="Flows-InspectFingerprint" />
+        <Button label="Fingerprint" size="regular" emphasis="outline" onPress={() => { onInspect(); setDetails(true); }} testID="Flows-InspectFingerprint" />
       </Row>
       <ScreenPreview key={screen.fingerprint} screen={screen} />
       <Text variant="muted" testID="Flows-StepChange">{source.fingerprint === destination.fingerprint ? 'Same screen fingerprint' : changes.length ? `Changed: ${changes.join(', ')}` : 'Screen fingerprint changed'}</Text>
       <FlowSheet testID="Flows-FingerprintSheet" open={details} title={screen.name} onClose={() => setDetails(false)}>
+        <Text variant="muted">Recorded action</Text>
+        <Text>{label}</Text>
         <Fingerprint screen={screen} />
       </FlowSheet>
     </Stack>
   );
 }
 
-function ScreenPreview({ screen }: { screen: FlowScreen }) {
+function ScreenPreview({ screen, height = 340 }: { screen: FlowScreen; height?: number }) {
   const [expanded, setExpanded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -211,7 +274,7 @@ function ScreenPreview({ screen }: { screen: FlowScreen }) {
       {uri && !failed ? (
         <Pressable onPress={() => setExpanded(true)} accessibilityRole="button"
           accessibilityLabel={`Enlarge screenshot of ${screen.name}`} testID="Flows-EnlargeScreenshot">
-          <Image key={attempt} source={{ uri }} style={{ width: '100%', height: 360 }} resizeMode="contain"
+          <Image key={attempt} source={{ uri }} style={{ width: '100%', height }} resizeMode="contain"
             onError={() => setFailed(true)} testID="Flows-Screenshot" />
         </Pressable>
       ) : uri ? (
@@ -243,30 +306,61 @@ function Fingerprint({ screen }: { screen: FlowScreen }) {
   );
 }
 
-function Connections({ fixture, focus, onFocus }: { fixture: FlowFixture; focus: number; onFocus: (value: number) => void }) {
-  const screen = fixture.screens[focus]!;
-  const incoming = fixture.edges.filter(([from, , to]) => to === focus && from !== focus);
-  const outgoing = fixture.edges.filter(([from]) => from === focus);
+function Connections({ fixture, fixtureId }: { fixture: FlowFixture; fixtureId: number }) {
+  const [trail, setTrail] = useState<number[]>([]);
+  const [before, setBefore] = useState(false);
+  const [details, setDetails] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
-
+  const latest = trail[trail.length - 1];
+  const transition = latest === undefined ? undefined : fixture.edges[latest];
+  const focus = transition?.[2] ?? fixture.start;
+  const screen = fixture.screens[before ? transition?.[0] ?? focus : focus]!;
+  const outgoing = useMemo(() => fixture.edges.flatMap(([from, action, to], edge) =>
+    from === focus ? [{ action, to, edge }] : []), [fixture, focus]);
+  const choose = (edge: number) => {
+    setTrail((previous) => [...previous, edge]);
+    setBefore(false);
+    setLimit(PAGE_SIZE);
+    Logger.info('dashboards.flows.step_opened', { layout: 'branches', fixtureId, edge });
+  };
   return (
-    <Stack gap="md" testID="Flows-Connections">
-      <Button label="Fixture start" emphasis="plain" onPress={() => { onFocus(fixture.start); setLimit(PAGE_SIZE); }} />
-      <Text variant="large">{screen.name}</Text>
-      {([['Incoming', incoming, 0], ['Outgoing', outgoing, 2]] as const).map(([label, edges, neighbor]) => (
-        <Stack key={label} gap="xs">
-          <Text variant="large">{label} · {edges.length}</Text>
-          {edges.slice(0, limit).map((edge, index) => <FlowRow key={index} testID={`Flows-Connection-${label}-${index}`} title={edge[1]} subtitle={fixture.screens[edge[neighbor]]!.name}
-            onPress={() => { onFocus(edge[neighbor]); setLimit(PAGE_SIZE); }} />)}
-        </Stack>
-      ))}
-      {Math.max(incoming.length, outgoing.length) > limit ? <Button label="Show more connections" onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
-      <ScreenPreview key={screen.fingerprint} screen={screen} />
-      <Fingerprint screen={screen} />
+    <Stack gap="sm" testID="Flows-Connections">
+      <Row align="center" gap="sm" wrap>
+        <Button label="Previous screen" size="regular" disabled={!trail.length}
+          onPress={() => { setTrail(trail.slice(0, -1)); setBefore(false); setLimit(PAGE_SIZE); }} testID="Flows-BranchBack" />
+        <Button label="Start over" size="regular" disabled={!trail.length}
+          onPress={() => { setTrail([]); setBefore(false); setLimit(PAGE_SIZE); }} />
+      </Row>
+      <Text variant="heading" testID="Flows-BranchScreen">{fixture.screens[focus]!.name}</Text>
+      {transition ? <Text variant="muted" testID="Flows-BranchAction">{describeFlowAction(transition[1])}</Text> : null}
+      <Row align="center" gap="sm" wrap>
+        {transition ? <>
+          <Button label="Before" size="regular" selected={before} onPress={() => setBefore(true)} testID="Flows-Before" />
+          <Button label="After" size="regular" selected={!before} onPress={() => setBefore(false)} testID="Flows-After" />
+        </> : null}
+        <Button label="Fingerprint" size="regular" emphasis="outline" onPress={() => {
+          Logger.info('dashboards.flows.step_inspected', { layout: 'branches', fixtureId, edge: latest });
+          setDetails(true);
+        }} testID="Flows-InspectFingerprint" />
+      </Row>
+      <ScreenPreview key={screen.fingerprint} screen={screen} height={224} />
+      <Text variant="heading">What can happen next?</Text>
+      {!outgoing.length ? <Text variant="muted">No further actions were recorded from this screen.</Text> : null}
+      <InsetGroup testID="Flows-Outgoing">
+        {outgoing.slice(0, limit).map(({ action, to, edge }) => (
+          <FlowRow key={edge} testID={`Flows-Branch-${edge}`} title={describeFlowAction(action)}
+            subtitle={to === focus ? `Stayed on ${fixture.screens[to]!.name}` : fixture.screens[to]!.name}
+            onPress={() => choose(edge)} chevron />
+        ))}
+      </InsetGroup>
+      {outgoing.length > limit ? <Button label="Show more actions" onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
+      <FlowSheet testID="Flows-FingerprintSheet" open={details} title={screen.name} onClose={() => setDetails(false)}>
+        {transition ? <><Text variant="muted">Recorded action</Text><Text>{transition[1]}</Text></> : null}
+        <Fingerprint screen={screen} />
+      </FlowSheet>
     </Stack>
   );
 }
-
 
 function FlowRow({ title, subtitle, selected, onPress, testID, label, chevron }: {
   title: string; subtitle: string; selected?: boolean; onPress: () => void; testID: string; label?: string; chevron?: boolean;

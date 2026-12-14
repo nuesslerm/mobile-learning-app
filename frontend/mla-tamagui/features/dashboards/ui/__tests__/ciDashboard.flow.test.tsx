@@ -196,12 +196,11 @@ describe('CI home (fixture gateway, no network)', () => {
     await userEvent.click(screen.getByTestId('Flows-Fixture-2'));
     expect(await screen.findByText('light recording')).toBeTruthy();
 
-    await userEvent.click(await screen.findByTestId('Flows-ChoosePath'));
     const search = await screen.findByTestId('Flows-PathSearch');
     await userEvent.type(search, 'segment 1');
     expect(screen.queryByTestId('Flows-Path-0')).toBeNull();
     expect(screen.queryByTestId('Flows-Path-2')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /to agents overview.*open token chart.*segment 1/i }));
+    await userEvent.click(screen.getByRole('button', { name: /open token chart.*segment 1.*to agents overview/i }));
     expect((await screen.findByTestId('Flows-CurrentAction')).textContent).toBe('Open token chart bar 0 segment 1');
 
     await userEvent.click(screen.getByTestId('Flows-EnlargeScreenshot'));
@@ -214,6 +213,21 @@ describe('CI home (fixture gateway, no network)', () => {
     await userEvent.click(screen.getByTestId('Flows-Before'));
     await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
     expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(source.fingerprint);
+    await userEvent.click(screen.getByTestId('Flows-FingerprintSheet-Close'));
+
+    await userEvent.click(screen.getByTestId('Flows-Layout-timeline'));
+    expect(await screen.findByText('light recording')).toBeTruthy();
+    await userEvent.click(await screen.findByTestId('Flows-Path-1'));
+    const timeline = await screen.findByTestId('Flows-TimelineStep-1');
+    expect(within(timeline).getByTestId('Flows-CurrentAction').textContent).toBe('Open token chart bar 0 segment 1');
+
+    await userEvent.click(screen.getByTestId('Flows-Layout-branches'));
+    expect((await screen.findByTestId('Flows-BranchScreen')).textContent).toBe('Dashboards');
+    await userEvent.click(screen.getByTestId('Flows-Branch-1'));
+    expect(screen.getByTestId('Flows-BranchScreen').textContent).toBe('Agents overview');
+    expect(screen.getByTestId('Flows-BranchAction').textContent).toBe('Open token chart bar 0 segment 1');
+    await userEvent.click(screen.getByTestId('Flows-BranchBack'));
+    expect(screen.getByTestId('Flows-BranchScreen').textContent).toBe('Dashboards');
   });
 });
 

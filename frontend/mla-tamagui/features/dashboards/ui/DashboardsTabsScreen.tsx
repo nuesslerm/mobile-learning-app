@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { isTestKind, type TestFilter } from '../domain/ci/testView';
+import type { FlowLayout } from '../domain/flowLayouts';
 import { CiTab } from './ci/CiTab';
 import { FlowsTab } from './flows/FlowsTab';
 import { PerfTab } from './perf/PerfTab';
@@ -30,7 +31,7 @@ export function testFilterOf(params: { kind?: string; run?: string; job?: string
   return { kind: isTestKind(params.kind) ? params.kind : 'flow', runId: params.run ?? null, job: params.job ?? null };
 }
 
-export function DashboardsTabsScreen({ initialTab, initialFilter }: { initialTab: DashboardTab; initialFilter?: TestFilter }) {
+export function DashboardsTabsScreen({ initialTab, initialFilter, flowLayout }: { initialTab: DashboardTab; initialFilter?: TestFilter; flowLayout?: FlowLayout }) {
   const breakpoint = useBreakpoint();
   const [tab, setTab] = useState<DashboardTab>(initialTab);
   const [openedFlows, setOpenedFlows] = useState(initialTab === 'flows');
@@ -68,7 +69,7 @@ export function DashboardsTabsScreen({ initialTab, initialFilter }: { initialTab
       {tab === 'perf' ? <PerfTab window={perfWindow} onWindow={setPerfWindow} breakpoint={breakpoint} /> : null}
       {tab === 'ci' ? <CiTab window={ciWindow} onWindow={setCiWindow} breakpoint={breakpoint} /> : null}
       {tab === 'tests' ? <TestsTab filter={testFilter} onFilter={setTestFilter} window={ciWindow} onWindow={setCiWindow} breakpoint={breakpoint} /> : null}
-      {openedFlows ? <FlowsTab active={tab === 'flows'} /> : null}
+      {openedFlows ? <FlowsTab active={tab === 'flows'} fixedLayout={flowLayout} /> : null}
     </Stack>
   );
 }
