@@ -1197,6 +1197,29 @@ class CrawlTest(unittest.TestCase):
             ("root", "fallback", []),
         )
 
+    def test_given_live_ranked_actions_when_crawling_then_the_run_reuses_the_screen_and_returns_to_root_work(self):
+        class LiveTasks(Fixture):
+            screens = {"start": screen("Start", "a", "b"),
+                       "a": screen("A", "work-1", "work-2", "work-3", "work-4"), "b": screen("B")}
+
+            def tap(self, strategy, selector):
+                previous = self.current
+                super().tap(strategy, selector)
+                if self.current.startswith("work-"):
+                    self.current = previous
+
+        fixture = {"id": "live-tasks", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": key}
+            for key in ("a", "b", "work-1", "work-2", "work-3", "work-4")
+        ]}
+        driver = LiveTasks()
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(driver, store, fixture, platform="browser", build="a", budget=5, traversal="ranked")
+
+        self.assertEqual(driver.actions, ["a", "work-1", "work-2", "work-3", "b"])
+        self.assertEqual(result["coverage"]["pending"], 1)
+
     def test_given_swipe_recipe_when_its_handle_is_unique_then_dfs_records_and_replays_it(self):
         class SheetFixture(Fixture):
             screens = {"start": screen("Sheet", "SheetHandle"), "closed": screen("Closed")}

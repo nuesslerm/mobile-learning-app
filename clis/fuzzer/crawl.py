@@ -830,7 +830,7 @@ class Crawl:
         restored_viewport_outcomes = Counter()
         observed_frontier = None
         resolved_action = False
-        for _ in range(budget):
+        for index in range(budget):
             if journey_result and journey_result["met"]:
                 break
             if stop_requested is not None and stop_requested():
@@ -848,7 +848,11 @@ class Crawl:
                     task = state, key, [*observed_frontier, *suffix]
                 observed_frontier = None
             if task is None:
-                task = find_frontier(self.graph["screens"], root, blocked)
+                # Periodically reconsider the root so an active branch cannot starve the rest.
+                if traversal == "ranked" and can_resume_viewports and live_route and index % 5 != 4:
+                    task = find_frontier(self.graph["screens"], root, blocked, live_checkpoint=self.checkpoint[0])
+                else:
+                    task = find_frontier(self.graph["screens"], root, blocked)
             if task is None and self.graph.get("inheritedCheckpoints"):
                 pending = self.graph["inheritedCheckpoints"]
                 task = next(((screen, None, route)

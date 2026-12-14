@@ -5732,3 +5732,7 @@ On the same pinned Chromium export, Weekly Contest initially reported `child-bac
 ## 2026-12-14 · Compact screenshot archives using the saved SQLite references
 
 One local CLI run compacted the 15.77 MiB and 38.56 MiB recovery tars against a sample SQLite index of 341 exact screenshot references from the newer checkpoint. It verified the inputs and wrote a 38.56 MiB tar in 0.47 seconds. The output SHA-256 matched the newer input exactly. Keep the offline path so final publication drops superseded captures and reuses the already compressed WebP bytes.
+
+## 2026-12-14 · Reuse the live screen during ranked traversal
+
+Two Chromium runs started from the same exact Tamil checkpoint with 166 saved transitions and a 16-action budget. Root-ranked traversal took 75.084 seconds, 50 inputs, and 17 sidebar reset cycles. Live-checkpoint ranking took 51.540 seconds, 33 inputs, and five sidebar reset cycles. Both retained all 166 saved transitions, verified 16 additional transitions, and recorded zero restore misses. The runs chose different branches. Keep the live preference for browser runs without transition recording and periodically rank from the root to keep other branches moving.
