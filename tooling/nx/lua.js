@@ -33,6 +33,8 @@ const HARNESS = {
   ],
 };
 
+const BROWSER_SHELL = ['@tooling/device-frame-ui', '@tooling/browser-harness', '@lib/device-frame'];
+
 function header(text) {
   if (!text.startsWith('--[[---\n')) return null;
   const end = text.indexOf('\n---]]');
@@ -121,7 +123,8 @@ function project(root, file, fields) {
     name: `e2e-${test}`,
     tags: ['e2e'],
     // not the services it calls: their own deployment verification tests cover them (owner, 18 Oct)
-    implicitDependencies: dependsOn,
+    // a browser test renders in the shell page (the frame, its keyboard and the harness page), so a change there affects it
+    implicitDependencies: list(fields.platform || 'android').includes('browser') ? [...dependsOn, ...BROWSER_SHELL] : dependsOn,
     targets,
   };
 }
