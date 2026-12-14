@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { isTestKind, type TestFilter } from '../domain/ci/testView';
-import type { FlowLayout } from '../domain/flowLayouts';
+import { flowLayoutOf, type FlowLayout } from '../domain/flowLayouts';
 import { CiTab } from './ci/CiTab';
 import { FlowsTab } from './flows/FlowsTab';
 import { PerfTab } from './perf/PerfTab';
@@ -30,6 +30,8 @@ const isTab = (v: string): v is DashboardTab => TABS.some(({ value }) => value =
 export function testFilterOf(params: { kind?: string; run?: string; job?: string }): TestFilter {
   return { kind: isTestKind(params.kind) ? params.kind : 'flow', runId: params.run ?? null, job: params.job ?? null };
 }
+
+export { flowLayoutOf };
 
 export function DashboardsTabsScreen({ initialTab, initialFilter, flowLayout }: { initialTab: DashboardTab; initialFilter?: TestFilter; flowLayout?: FlowLayout }) {
   const breakpoint = useBreakpoint();

@@ -1,8 +1,7 @@
 import { profiledRoute } from '@lib/app-platform';
 import { useLocalSearchParams } from 'expo-router';
 
-import { flowLayoutOf } from '../domain/flowLayouts';
-import { DashboardsTabsScreen } from '../ui/DashboardsTabsScreen';
+import { DashboardsTabsScreen, flowLayoutOf } from '../ui/DashboardsTabsScreen';
 
 function FlowsDashboardRoute() {
   const { variant } = useLocalSearchParams<{ variant?: string }>();
