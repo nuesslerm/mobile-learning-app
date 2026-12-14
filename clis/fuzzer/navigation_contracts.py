@@ -106,8 +106,8 @@ def plan(mapping):
     return {"schema": SCHEMA, "checks": checks, "risks": risks}
 
 
-def fixture_route(driver):
-    observed = driver.observe_for_path().get("route")
+def fixture_route(observation):
+    observed = observation.get("route")
     if not observed:
         raise DriverError("navigation-contract", "The browser fixture must expose fuzzer-fixture-route")
     if observed == "/mla-tamagui" or observed.startswith("/mla-tamagui/"):
@@ -115,17 +115,28 @@ def fixture_route(driver):
     return observed.rstrip("/") or "/"
 
 
-def header_control(driver, kind):
-    for row in driver.observe_for_path()["accessibility"]:
+def header_control(observation, kind):
+    for row in observation["accessibility"]:
         if row.get("role") != "button":
             continue
         name = (row.get("name") or "").casefold()
         identity = row.get("id") or ""
         is_menu = name in {"open menu", "open app menu", "open drawer"} or identity.endswith("HeaderMenu")
-        is_back = name in {"back", "go back"} or identity.endswith(("HeaderBack", "NavigationBack"))
+        is_back = name in {"back", "go back", "back to library"} or identity.endswith(("HeaderBack", "NavigationBack"))
         if (kind == "menu" and is_menu) or (kind == "back" and is_back):
             return {"strategy": "id", "value": identity} if identity else {"strategy": "text", "value": row["name"]}
     return None
+
+
+def child_header(driver, target):
+    deadline = monotonic() + 3
+    while True:
+        observation = driver.observe_for_path()
+        back = header_control(observation, "back")
+        if back and observation.get("route") and fixture_route(observation) == target:
+            return target, back
+        if monotonic() >= deadline:
+            return fixture_route(observation), back
 
 
 def tap(driver, selector):
@@ -154,40 +165,39 @@ def verify_sidebar_child(driver, case, reset, screenshots=None):
             driver.screenshot(image)
             result.setdefault("screenshots", {})[name] = str(image)
 
-    menu = header_control(driver, "menu")
+    menu = header_control(driver.observe_for_path(), "menu")
     if not menu:
         return finish("fixture-menu-missing")
     tap(driver, menu)
     entry = case["entry"]["selector"]
     driver.assert_visible(entry["strategy"], literal_selector(entry["value"]))
     tap(driver, entry)
-    result["opened"] = fixture_route(driver)
+    result["opened"] = fixture_route(driver.observe_for_path())
     capture("sidebar-destination")
     if result["opened"] != case["route"]:
         return finish("wrong-sidebar-destination")
     tap(driver, case["interaction"]["selector"])
-    result["openedChild"] = fixture_route(driver)
+    result["openedChild"], back = child_header(driver, case["target"])
     capture("child")
     if result["openedChild"] != case["target"]:
         return finish("wrong-child-destination")
-    back = header_control(driver, "back")
     if not back:
         return finish("child-back-missing")
     tap(driver, back)
-    result["returnedTo"] = fixture_route(driver)
+    result["returnedTo"] = fixture_route(driver.observe_for_path())
     capture("after-back")
     if result["returnedTo"] != case["route"]:
         return finish("child-back-left-area")
-    menu = header_control(driver, "menu")
+    menu = header_control(driver.observe_for_path(), "menu")
     if menu:
         tap(driver, menu)
         driver.assert_visible(entry["strategy"], literal_selector(entry["value"]))
         capture("drawer-reopened")
         return finish("pass")
-    back = header_control(driver, "back")
+    back = header_control(driver.observe_for_path(), "back")
     if back:
         tap(driver, back)
-        result["rootBackLandedOn"] = fixture_route(driver)
+        result["rootBackLandedOn"] = fixture_route(driver.observe_for_path())
         capture("unexpected-landing")
         return finish("root-menu-replaced-by-back")
     return finish("root-menu-missing")

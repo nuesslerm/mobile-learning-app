@@ -5724,3 +5724,7 @@ One local engine probe returned 0.1.42 in 38 ms. The skill description is 591 by
 ## 2026-12-14 · Use shorter verified restores for the saved fuzzer frontier
 
 One Chromium probe per strategy started from the same exact archived Settings root and added one different, previously pending transition. DFS took 79.008 seconds and 59 inputs (42 taps and 17 swipes). Ranked traversal took 10.496 seconds and five taps. Both matched the stored root hierarchy and kept all 605 archived transitions. Keep ranked traversal as an explicit option for resumed sweeps. This pilot measures the next pending action, so the two strategies exercised different branches.
+
+## 2026-12-14 · Check the mounted child header during navigation replay
+
+On the same pinned Chromium export, Weekly Contest initially reported `child-back-missing` after 3.342 seconds while the screen was blank. The settled-header check recognized the accessible “Back to Library” button and reopened the Library drawer in 6.516 seconds. The Tamil All Topics round trip still passed, taking 5.968 seconds before and 6.092 seconds after. Keep the bounded observation for child routes.
