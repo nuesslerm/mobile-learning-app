@@ -1,4 +1,4 @@
-import { GALLERY_ENTRIES, GALLERY_SECTIONS } from '@lib/skin';
+import { ALL_SKINS, GALLERY_ENTRIES, GALLERY_SECTIONS } from '@lib/skin';
 import { screen, waitFor, flowSkin } from '@lib/flow-test-harness';
 import { describe, expect, it } from 'vitest';
 
@@ -9,6 +9,19 @@ describe(`DS golden tests under the ${flowSkin} skin`, () => {
     await app.render('/ds-golden-tests', section === 'index' ? {} : { search: { section } });
 
     await waitFor(() => expect(screen.getByTestId(`SkinGallery-${section}`)).toBeTruthy());
+  });
+});
+
+describe('DS golden tests skin switch', () => {
+  it('Given a dev/lab build, when another skin is picked on the index, then the gallery still draws and offers every skin', async () => {
+    const session = await app.render('/ds-golden-tests');
+    expect(await screen.findByTestId('GallerySkinSwitch')).toBeTruthy();
+    const other = ALL_SKINS.find((id) => id !== flowSkin) ?? flowSkin;
+
+    await session.tap(`GallerySkinSwitch-${other}`);
+
+    await waitFor(() => expect(screen.getByTestId('SkinGallery-index')).toBeTruthy());
+    expect(screen.getByTestId(`GallerySkinSwitch-${flowSkin}`)).toBeTruthy();
   });
 });
 

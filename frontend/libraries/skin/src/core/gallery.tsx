@@ -8,6 +8,7 @@ import type { SourceCommit, SourceFile } from '../ports/SourceControl';
 import type { DiffFile } from '../ports/Surfaces';
 import { useSkin } from './SkinContext';
 import { useSkinTheme } from './SkinThemeContext';
+import { DESIGN_LABELS, type SkinId } from './skinSelection';
 
 const noop = () => undefined;
 const resolved = async () => undefined;
@@ -1091,14 +1092,15 @@ function Index({ onOpen, topInset, onBack }: { onOpen: (section: GallerySection)
 }
 
 /** One section of the gallery with fixed props, or the list of sections when none is named. */
-type GalleryProps = Insets & { section?: string; onOpen: (section: GallerySection) => void; onBack?: () => void };
+type GalleryProps = Insets & { skins?: { available: readonly SkinId[]; active: SkinId; onSelect: (id: SkinId) => void }; section?: string; onOpen: (section: GallerySection) => void; onBack?: () => void };
 
 export function SkinGallery(props: GalleryProps) {
   return <SkinGalleryQueries><Gallery {...props} /></SkinGalleryQueries>;
 }
 
-function Gallery({ section, topInset, bottomInset, onOpen, onBack }: GalleryProps) {
+function Gallery({ section, skins, topInset, bottomInset, onOpen, onBack }: GalleryProps) {
   const { colors } = useSkinTheme();
+  const skin = useSkin();
   const insets = { topInset, bottomInset };
   const known = GALLERY_SECTIONS.find((candidate) => candidate === section);
   let body: ReactNode;
@@ -1178,6 +1180,16 @@ function Gallery({ section, topInset, bottomInset, onOpen, onBack }: GalleryProp
   return (
     <View testID={`SkinGallery-${known ?? 'index'}`} style={{ flex: 1, paddingTop: ownsTopInset ? 0 : topInset, backgroundColor: colors.bgBase }}>
       {body}
+      {skins && skins.available.length > 1 ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: bottomInset + 8 }}>
+          <skin.SegmentedControl
+            options={skins.available.map((id) => ({ value: id, label: DESIGN_LABELS[id] }))}
+            value={skins.active}
+            onChange={(value) => skins.onSelect(value as SkinId)}
+            testID="GallerySkinSwitch"
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
