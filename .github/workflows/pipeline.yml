@@ -1659,8 +1659,8 @@ jobs:
             echo "### Tamagui compiler"
             jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
           } >> "$GITHUB_STEP_SUMMARY"
-          jq -e '.hoistedStyles >= 100 and .stableStyleViews >= 15 and (.runtimeXStack + .runtimeYStack) <= 230' <<<"$out" > /dev/null \
-            || { echo "::error::the Tamagui compiler left too much to the runtime (floors: 100 hoisted styles, 15 theme-bound views, at most 230 stacks)"; exit 1; }
+          jq -e '.hoistedStyles >= 430 and .stableStyleViews >= 60 and (.runtimeXStack + .runtimeYStack) <= 115' <<<"$out" > /dev/null \
+            || { echo "::error::the Tamagui compiler left too much to the runtime (floors: 430 hoisted styles, 60 theme-bound views, at most 115 stacks)"; exit 1; }
       - uses: ./.github/actions/metro-cache
         if: ${{ inputs.ship && success() }}
         with:

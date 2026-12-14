@@ -5839,3 +5839,7 @@ A dev update reached Expo without the Buoy key. With the vault lookup stubbed to
 ### December 14 · Run the CI matrix packer as TypeScript
 
 Node 22.22.0 produced byte-identical matrices for all projects, two affected projects, and an empty selection. One run per case took 31–33 ms for JavaScript and 58–63 ms for TypeScript. Keep the TypeScript source and use Node's built-in type stripping in CI.
+
+### December 14 · Correction: the Tamagui plan cache made the `components` numbers stale
+
+Tamagui's Metro plugin keeps lowering plans in `frontend/mla-tamagui/node_modules/.cache/tamagui`, keyed by file content, not by the `components` list, so a changed list reuses old plans until that directory is deleted. Remeasured on a cleared cache (production iOS export, tamagui skin): `components: ['tamagui']` leaves 74 + 72 = 146 stacks, 438 hoisted styles, 64 theme-bound views; adding `@tamagui/stacks` and `@lib/tamagui-design-system/primitives` leaves 52 + 48 = 100 stacks, 484 hoisted, 73 theme-bound. The stack drop (146 to 100) holds; the earlier 168 to 214 hoisted and 31 to 40 theme-bound were stale-cache artifacts. The screens' layout boxes (`@lib/skin/layout`) are already flattened: Metro's redirect lets the compiler link them, and adding `@lib/tamagui-skin/layout` to `components` changes nothing (484 and 73 either way). CI starts without this cache, so its floors are now 430 hoisted, 60 theme-bound, at most 115 stacks.
