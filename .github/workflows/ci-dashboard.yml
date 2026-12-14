@@ -157,7 +157,7 @@ jobs:
           [ -n "$head" ] || { echo "::error::could not read the head of $GITHUB_REF_NAME"; exit 1; }
           if [ "$head" != "$GITHUB_SHA" ]; then
             comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head")
-            if ! jq -e --arg pattern '^(\.github/(actions|workflows)/|frontend/ci-dashboard/|clis/(pipeline|wf)/|pnpm-|package\.json$|tsconfig)' '
+            if ! jq -e --arg pattern '^(\.github/(actions/(setup-job|hosted-setup)/|workflows/ci-dashboard\.yml$)|frontend/ci-dashboard/|pnpm-|package\.json$|tsconfig)' '
               .status == "ahead" and (.files | type == "array" and length < 300)
               and all(.files[]; ([.filename, .previous_filename // ""] | all(test($pattern) | not)))
               ' <<< "$comparison" > /dev/null; then
