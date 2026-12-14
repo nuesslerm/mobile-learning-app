@@ -129,7 +129,7 @@ async fn given_an_executor_when_a_command_runs_then_the_program_is_quoted_in_the
     let commands = ExecCommands::new(at);
 
     let stat = commands.run("git", &["diff", "--stat", "a b"], Some(Path::new("/w/ask/s1")), None).await.expect("the command succeeds");
-    let failed = commands.run("git", &["fails"], None, None).await.err().expect("a nonzero exit fails");
+    let failed = commands.run("git", &["fails"], None, None).await.expect_err("a nonzero exit fails");
 
     assert_eq!(stat.stdout, "1 file changed|'git' 'diff' '--stat' 'a b'|/w/ask/s1");
     assert!(failed.message.contains("boom"), "{}", failed.message);
