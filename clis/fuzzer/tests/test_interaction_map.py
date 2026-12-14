@@ -146,6 +146,39 @@ class InteractionMapTests(unittest.TestCase):
         self.assertIsNone(edges[actions["Partial"]["id"]]["to"])
         self.assertIsNone(edges[actions["Missing"]["id"]]["to"])
 
+    def test_given_imported_route_builders_when_mapped_then_route_templates_and_paths_are_linked(self) -> None:
+        self.write("routes.ts", """
+            export function collection(name: string) {
+              return { pathname: '/catalog', params: { name } } as const;
+            }
+            export function chat(id: string, context?: string) {
+              const route = `/thread/${encodeURIComponent(id)}`;
+              return context ? `${route}?context=${encodeURIComponent(context)}` : route;
+            }
+            export function unknown(path: string) { return path; }
+        """)
+        self.write("app/index.tsx", """
+            import { collection, chat, unknown } from '../routes';
+            export default function Home({ name, context }) {
+              const collectionHref = collection(name);
+              return <>
+                <Link testID="Catalog" href={collectionHref} />
+                <Button testID="Chat" onPress={() => router.push(chat(name, context))} />
+                <Button testID="Unknown" onPress={() => router.push(unknown(name))} />
+              </>;
+            }
+        """)
+        for route in ("app/catalog.tsx", "app/thread/[id].tsx"):
+            self.write(route, 'export default function Detail() { return <View />; }')
+        result = self.analyze()
+        actions = {action["id"]: action for action in result["interactions"]}
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        destinations = {}
+        for edge in result["graph"]["edges"]:
+            control = actions[edge["action"]]["selector"]["value"]
+            destinations.setdefault(control, set()).add(nodes[edge["to"]]["route"] if edge["to"] else None)
+        self.assertEqual(destinations, {"Catalog": {"/catalog"}, "Chat": {"/thread/[id]"}, "Unknown": {None}})
+
     def test_given_conditional_destinations_when_mapped_then_known_branches_keep_their_guards(self) -> None:
         route = self.write("app/index.tsx", """
             export default function Home({ ready, href, recent }) {

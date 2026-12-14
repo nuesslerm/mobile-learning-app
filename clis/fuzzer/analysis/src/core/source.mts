@@ -309,7 +309,39 @@ function pathnameArgument(ts: Compiler, arg: ts.Node): ts.Node | undefined {
     : arg;
 }
 
-function targetOf(ts: Compiler, action: Effect): {
+function routeExpression(ts: Compiler, input: ts.Node | undefined, declaration: Declaration, isSource: SourceFilter,
+                         seen = new Set<ts.Node>()): ts.Node | undefined {
+  const node = unwrap(ts, input);
+  if (!node || seen.has(node)) return node;
+  const isCall = ts.isCallExpression(node);
+  const binding = declaration(isCall ? node.expression : node);
+  if (!binding || !isSource(binding)) return node;
+  const next = new Set([...seen, node, binding]);
+  let value = binding;
+  if (ts.isVariableDeclaration(binding) && ts.isVariableDeclarationList(binding.parent) &&
+      (binding.parent.flags & ts.NodeFlags.Const) && binding.initializer) {
+    value = routeExpression(ts, binding.initializer, declaration, isSource, next) ?? binding;
+    if (!isCall) return value;
+  }
+  if (!isCall || (!ts.isArrowFunction(value) && !ts.isFunctionExpression(value) && !ts.isFunctionDeclaration(value)) ||
+      value.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)) return node;
+  const body = value.body;
+  if (!body) return node;
+  if (!ts.isBlock(body)) return routeExpression(ts, body, declaration, isSource, next);
+  const returns: ts.ReturnStatement[] = [];
+  function collect(child: ts.Node): void {
+    if (ts.isFunctionLike(child)) return;
+    if (ts.isReturnStatement(child)) returns.push(child);
+    ts.forEachChild(child, collect);
+  }
+  collect(body);
+  return returns.length === 1 && returns[0].expression
+    ? routeExpression(ts, returns[0].expression, declaration, isSource, next)
+    : node;
+}
+
+function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSource: SourceFilter,
+                  original?: ts.Node): {
   target: string | null; targetExpression?: string; targetSegments?: (string | null)[];
 } {
   if (action.target !== undefined) return { target: action.target };
@@ -319,7 +351,16 @@ function targetOf(ts: Compiler, action: Effect): {
   const target = literal(ts, pathname);
   if (target !== null) return { target };
   const expression = unwrap(ts, pathname);
-  if (!expression || !ts.isTemplateExpression(expression)) return { target, targetExpression: arg.getText() };
+  const targetExpression = (original ?? arg).getText();
+  if (!expression || !ts.isTemplateExpression(expression)) return { target, targetExpression };
+  const first = expression.templateSpans[0];
+  if (!expression.head.text && expression.templateSpans.length && /^[?#]/.test(first.literal.text)) {
+    const prefix = routeExpression(ts, first.expression, declaration, isSource);
+    if (prefix && prefix !== expression && (ts.isStringLiteralLike(prefix) ||
+        (ts.isTemplateExpression(prefix) && prefix.head.text.startsWith('/')))) {
+      return targetOf(ts, { ...action, argument: prefix }, declaration, isSource, original ?? arg);
+    }
+  }
   const pieces = [expression.head.text, ...expression.templateSpans.map(span => span.literal.text)];
   const marker = '\u0000';
   const template = pieces.join(marker);
@@ -327,30 +368,37 @@ function targetOf(ts: Compiler, action: Effect): {
   const segments = path.slice(1).split('/');
   const canonical = path.startsWith('/') && !path.startsWith('//') && pieces.every(piece => !piece.includes(marker)) &&
     segments.every(segment => segment === marker || (segment && !segment.includes(marker)));
-  return { target, targetExpression: arg.getText(),
+  return { target, targetExpression,
     ...(canonical ? { targetSegments: segments.map(segment => segment === marker ? null : segment) } : {}) };
 }
 
-export function targetAlternatives(ts: Compiler, effect: Effect): {
+export function targetAlternatives(ts: Compiler, effect: Effect, declaration: Declaration, isSource: SourceFilter): {
   destination: ReturnType<typeof targetOf>; conditions: Condition[];
 }[] {
-  const arg = unwrap(ts, effect.argument);
+  const original = unwrap(ts, effect.argument);
+  const arg = routeExpression(ts, original, declaration, isSource);
+  const forwarded = original !== arg ? original : undefined;
   const pathname = arg && unwrap(ts, pathnameArgument(ts, arg));
-  if (effect.target !== undefined || !pathname || !ts.isConditionalExpression(pathname)) {
-    return [{ destination: targetOf(ts, effect), conditions: [] }];
+  if (effect.target !== undefined || !arg || !pathname) {
+    return [{ destination: targetOf(ts, effect, declaration, isSource), conditions: [] }];
   }
-  function expand(arg: ts.Node, conditions: Condition[]): ReturnType<typeof targetAlternatives> {
-    const branch = unwrap(ts, arg);
-    if (!branch || !ts.isConditionalExpression(branch)) {
-      return [{ destination: targetOf(ts, { ...effect, argument: arg }), conditions }];
+  function expand(arg: ts.Node, conditions: Condition[], visited: Set<ts.Node>): ReturnType<typeof targetAlternatives> {
+    const branch = routeExpression(ts, arg, declaration, isSource);
+    if (branch && visited.has(branch)) {
+      return [{ destination: { target: null, targetExpression: arg.getText() }, conditions }];
     }
+    if (!branch || !ts.isConditionalExpression(branch)) {
+      return [{ destination: targetOf(ts, { ...effect, argument: branch ?? arg }, declaration, isSource,
+        forwarded), conditions }];
+    }
+    const next = new Set([...visited, branch]);
     const expression = branch.condition.getText();
     return [
-      ...expand(branch.whenTrue, [...conditions, { expression, when: true }]),
-      ...expand(branch.whenFalse, [...conditions, { expression, when: false }]),
+      ...expand(branch.whenTrue, [...conditions, { expression, when: true }], next),
+      ...expand(branch.whenFalse, [...conditions, { expression, when: false }], next),
     ];
   }
-  return expand(pathname, []);
+  return expand(pathname, [], new Set());
 }
 
 type Gesture = {

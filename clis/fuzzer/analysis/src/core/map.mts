@@ -243,7 +243,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             binding: bindingId(ts, relative, write.declaration, write.state, write.storage === 'zustand' ? write.store : undefined),
             ...(write.storage === 'zustand' ? { store: write.store, operation: write.operation } : {}),
           };
-          for (const [index, alternative] of targetAlternatives(ts, effect).entries()) {
+          for (const [index, alternative] of targetAlternatives(ts, effect, resolve, isSource).entries()) {
             const { destination } = alternative;
             const conditions = [...guards, ...(effect.guards ?? []), ...alternative.conditions];
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
