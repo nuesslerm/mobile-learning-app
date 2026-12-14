@@ -23,8 +23,8 @@ describe('skinSelection', () => {
   });
 
   it('Given build flags, When availableSkinsForBuild runs, Then multi-skin is available only in dev or lab builds', () => {
-    expect(availableSkinsForBuild({ dev: true, deviceLab: false, buildSkin: 'tamagui' })).toEqual(['tamagui', 'orca']);
-    expect(availableSkinsForBuild({ dev: false, deviceLab: true, buildSkin: 'orca' })).toEqual(['tamagui', 'orca']);
+    expect(availableSkinsForBuild({ dev: true, deviceLab: false, buildSkin: 'tamagui' })).toEqual(['tamagui', 'orca', 'rn', 'shadcn']);
+    expect(availableSkinsForBuild({ dev: false, deviceLab: true, buildSkin: 'orca' })).toEqual(['tamagui', 'orca', 'rn', 'shadcn']);
     expect(availableSkinsForBuild({ dev: false, deviceLab: false, buildSkin: 'tamagui' })).toEqual(['tamagui']);
     expect(availableSkinsForBuild({ dev: false, deviceLab: false, buildSkin: 'orca' })).toEqual(['orca']);
   });
@@ -32,7 +32,7 @@ describe('skinSelection', () => {
   it('Given a switch handler, When switchAppSkin chooses a new skin, Then it updates selection and invokes the handler', async () => {
     const handler = vi.fn();
     registerSkinSwitchHandler(handler);
-    expect(DESIGN_LABELS).toEqual({ tamagui: 'App', orca: 'Orca' });
+    expect(DESIGN_LABELS).toEqual({ tamagui: 'App', orca: 'Orca', rn: 'React Native', shadcn: 'shadcn' });
     expect(getBootSkin()).toBe('tamagui');
 
     await switchAppSkin('orca');
