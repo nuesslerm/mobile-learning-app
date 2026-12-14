@@ -237,6 +237,10 @@ The index has **1,170 exact Calendar and Discuss dispositions**. There are **1,1
 
 Chromium replayed the Library trie problem and the Tamil Body flashcard from the compact local index in **three exact steps each**. Test runs `run-d1b072661f69d25a` and `run-d22048d5f0d8745d`.
 
+Checkpoint 31 adds **346 rooted transitions across 4 fixture graphs**. The **1,248,471,040-byte** compact tar contains **12,791 distinct lossless screenshots**. Local SQLite readback resolves **14,669 snapshots**, both endpoints of **1,193,578 path steps**, and **13,911 transition screenshot references**. The **282-image supplement** is **25,333,760 bytes**. The original browser scope contains **101,341 raw reachable pending actions** and **17,946 detached pending actions**.
+
+Chromium replayed the Library trie problem in **3 exact steps** and the Tamil Friendship flashcard in **3**. Dashboards added 58 unique rooted transitions. The working crawl reported a net gain of 49 after nine saved edges drifted during restoration. The archive retains those earlier outcomes and the working report retains the drift. The index contains **1,431 action dispositions**, including 261 blank-canvas guards. Of the **97,238** eligible actions already reachable at checkpoint 30, **97** gained a verified outcome and **261** gained a disposition. With newly discovered actions the original browser scope has **99,918 reachable pending actions after dispositions**. Test runs `run-f2e5d4b500d4b37f` and `run-4db9f174350aa52b`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
