@@ -320,6 +320,32 @@ describe('Agent dashboards flow (fixture gateway, no network)', () => {
     expect(router.lastPush()).toBe('/coding-agent/runs/run-001');
   });
 
+  it('given an open unit, when each parent breadcrumb is pressed, then the matching plan and overview return', async () => {
+    const session = await app.render('/dashboards/agents', {
+      overrides: { dashboards: { reportingGateway: readyGateway } },
+    });
+
+    await session.findByTestId('AgentsOverviewChart-Bar-0-Segment-0');
+    await session.tap('AgentsOverviewChart-Bar-0-Segment-0');
+    await session.findByTestId('AgentsPlanChart-Bar-0-Segment-0');
+    await session.tap('AgentsPlanChart-Bar-0-Segment-0');
+    await waitFor(() => {
+      expect(screen.getByTestId('AgentsDetailTitle').textContent).toContain('runs');
+    });
+
+    await session.tap('AgentsBreadcrumb-1');
+    await waitFor(() => {
+      expect(screen.getByTestId('AgentsDetailTitle').textContent).toContain('units');
+    });
+    expect(screen.getByText('The gateway to the reporting service')).toBeTruthy();
+
+    await session.tap('AgentsBreadcrumb-0');
+    await waitFor(() => {
+      expect(screen.getByTestId('AgentsDashboardScreen-OverviewSummary')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('AgentsDetailCard')).toBeNull();
+  });
+
   it('given a not-configured gateway, when each dashboard renders, then it states the reason and draws no chart', async () => {
     await app.render('/dashboards/agents', {
       overrides: { dashboards: { reportingGateway: notConfiguredGateway } },
