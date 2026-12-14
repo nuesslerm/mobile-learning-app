@@ -15,8 +15,8 @@ const SKINS = {
 
 // What `rn` and `shadcn` still take from Orca (issue #134). This list only shrinks: a group written for a skin leaves it, and an empty list is the finish.
 const STILL_ORCAS: Record<'rn' | 'shadcn', string[]> = {
-  rn: ['AppearanceSettings'],
-  shadcn: ['AppearanceSettings'],
+  rn: [],
+  shadcn: [],
 };
 
 describe('The four skins', () => {

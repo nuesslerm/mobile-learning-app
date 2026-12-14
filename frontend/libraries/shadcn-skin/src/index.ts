@@ -1,4 +1,3 @@
-import { orcaSkin } from '@lib/orca-skin';
 import type { Skin } from '@lib/skin';
 
 import { layoutEntries } from './adapters/groups/layout';
@@ -18,9 +17,8 @@ import { sessionEntries } from './adapters/groups/session';
 import { workspaceEntries } from './adapters/groups/workspace';
 import { sourceControlEntries } from './adapters/groups/sourceControl';
 
-// Entries not yet written for this design system fall back to Orca's (issue #134).
-export const shadcnSkin: Skin = {
-  ...orcaSkin,
+// Every entry is written by a group; the skins flow test fails when one is missing.
+export const shadcnSkin = {
   ...layoutEntries,
   ...controlsEntries,
   ...pickersEntries,
@@ -37,6 +35,6 @@ export const shadcnSkin: Skin = {
   ...sessionEntries,
   ...workspaceEntries,
   ...sourceControlEntries,
-};
+} as Skin;
 
 export { ShadcnRootProvider, ShadcnThemeProvider } from './adapters/theme/providers';
