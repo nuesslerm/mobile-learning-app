@@ -145,7 +145,6 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
       <div><dt>Destination</dt><dd>{action.to?.state.kind === 'base' && map.byRoute.has(groupKey(action.to))
         ? <button className="map-text-button" type="button" onClick={() => choose({ route: groupKey(action.to!) })}>{outcome(action)}<ArrowRight size={14} /></button>
         : outcome(action)}</dd></div>
-      {action.to?.state.kind === 'external' && action.target && <div><dt>URL</dt><dd><code>{action.target}</code></dd></div>}
       {action.stateEffect && <>
         <div><dt>State write</dt><dd><code>{action.stateEffect.state}</code> · {action.stateEffect.storage}</dd></div>
         {action.stateEffect.value.choices?.length ? <div><dt>Possible values</dt>

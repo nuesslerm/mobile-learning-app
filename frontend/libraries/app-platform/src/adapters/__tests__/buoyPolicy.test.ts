@@ -17,6 +17,10 @@ describe('Buoy in a preview', () => {
     expect(isBuoyEnabled({ os: 'ios', deviceLab: undefined, dev: false, appEnv: 'production' })).toBe(false);
   });
 
+  it('Given a lab build that opts out with EXPO_PUBLIC_BUOY=off, when the app starts, then Buoy stays out', () => {
+    expect(isBuoyEnabled({ ...preview, appEnv: undefined, deviceLab: '1', optOut: 'off' })).toBe(false);
+  });
+
   it('Given the web, when the app starts, then Buoy stays out', () => {
     expect(isBuoyEnabled({ ...preview, os: 'web' })).toBe(false);
   });

@@ -259,8 +259,6 @@ The Library resume evidence ref is published. Hosted verification uses the **234
 
 The Tamil resume started from the hosted Library index. The fixture recreated its Tamil root through the sidebar, then muted Chromium verified **32 ranked transitions** while retaining all **1,139** prior transitions on that fixture. The index adds **eight fingerprints** and **83 saved paths**. The **2,334,720-byte** supplement contains **31 distinct lossless WebP images**. Local readback confirmed a matching image for every new fingerprint. A fresh replay matched both saved steps to the Vegetables lesson. Recordings `run-27e4bb4e8ae8f899` and `run-29df7625f685dd33`.
 
-The Coding Agent resume added **23 verified transitions**, **nine fingerprints**, and **33 saved paths**. SQLite retains all **979** prior transitions for the fixture and links the hosted Tamil supplement. The new **1,658,880-byte** supplement contains **15 distinct lossless WebP images**. A clean Chromium reset matched the two saved steps to Showcase. Recordings `run-293f0ada274ecf90` and `run-37bc26ddaf7b693e`.
-
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).

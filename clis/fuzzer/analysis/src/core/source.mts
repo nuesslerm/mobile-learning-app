@@ -121,31 +121,11 @@ export const FALLBACK_KINDS = new Map([
   ['onOpenChange', 'sheet-visibility'],
 ]);
 
-function isLinking(ts: Compiler, receiver: ts.Identifier, declaration: Declaration): boolean {
-  const file = receiver.getSourceFile();
-  const binding = declaration(receiver);
-  if (binding?.getSourceFile() === file && !ts.isImportSpecifier(binding) && !ts.isNamespaceImport(binding)) return false;
-  return file.statements.some(statement => {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
-        !['react-native', 'expo-linking'].includes(statement.moduleSpecifier.text)) return false;
-    const names = statement.importClause?.namedBindings;
-    if (!names) return false;
-    if (ts.isNamespaceImport(names)) return statement.moduleSpecifier.text === 'expo-linking' && names.name.text === receiver.text;
-    return names.elements.some(item =>
-      (item.propertyName ?? item.name).text === 'Linking' && item.name.text === receiver.text);
-  });
-}
-
-function callAction(ts: Compiler, call: ts.CallExpression, sheets: ReadonlyMap<string, string>,
-                    declaration: Declaration): Effect | null {
+function callAction(ts: Compiler, call: ts.CallExpression, sheets: ReadonlyMap<string, string>): Effect | null {
   const callee = unwrap(ts, call.expression);
   if (!callee) return null;
   const arg = call.arguments[0];
   const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
-  if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
-      && name === 'openURL' && isLinking(ts, callee.expression, declaration)) {
-    return { kind: 'open-url', argument: arg };
-  }
   if (ts.isPropertyAccessExpression(callee) && /^(?:router|nav|navigation|drawer)$/.test(callee.expression.getText())) {
     if (name === 'dispatch' && arg && ts.isObjectLiteralExpression(arg)) {
       const type = arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'type');
@@ -213,15 +193,15 @@ function literalArgument(ts: Compiler, expression: ts.Node | undefined, declarat
   return binding && bindings.get(binding);
 }
 
-function knownStringGuard(ts: Compiler, expression: ts.Node, declaration: Declaration,
-                          bindings: LiteralBindings, navigation: boolean): boolean | undefined {
+function knownRouteGuard(ts: Compiler, expression: ts.Node, declaration: Declaration,
+                         bindings: LiteralBindings): boolean | undefined {
   const node = unwrap(ts, expression);
   if (!node || !ts.isBinaryExpression(node)) return undefined;
   const { kind } = node.operatorToken;
   if (kind !== ts.SyntaxKind.EqualsEqualsEqualsToken && kind !== ts.SyntaxKind.ExclamationEqualsEqualsToken) return undefined;
   const left = literalArgument(ts, node.left, declaration, bindings);
   const right = literalArgument(ts, node.right, declaration, bindings);
-  if (left && right && (navigation || (left.text.startsWith('/') && right.text.startsWith('/')))) {
+  if (left?.text.startsWith('/') && right?.text.startsWith('/')) {
     return kind === ts.SyntaxKind.EqualsEqualsEqualsToken ? left.text === right.text : left.text !== right.text;
   }
 }
@@ -257,11 +237,10 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
   const active = new Set<ts.Node>();
   function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings, input?: StateInput): void {
     if (ts.isFunctionLike(node) && node !== boundary) return;
-    const navigation = ts.isCallExpression(node) ? callAction(ts, node, sheets, declaration) : null;
     const context = [...guards];
     if (ts.isBinaryExpression(node) || ts.isCallExpression(node)) {
       for (const { expression, when } of guardContext(ts, node, boundary).branches ?? []) {
-        const known = knownStringGuard(ts, expression, declaration, bindings, navigation !== null);
+        const known = knownRouteGuard(ts, expression, declaration, bindings);
         if (known === undefined) context.push({ expression: expression.getText(), when });
         else if (known !== when) return;
       }
@@ -271,6 +250,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       if (stateEffect) actions.push({ kind: 'state-write', stateEffect, guards: context });
     }
     if (ts.isCallExpression(node)) {
+      const navigation = callAction(ts, node, sheets);
       const local = !navigation || navigation.kind === 'sheet-open' || navigation.kind === 'sheet-close'
         ? localWrite(ts, node.expression, declaration, node.arguments[0], input) : undefined;
       const stateEffects = local ? [local] : navigation ? [] : zustandWrites(ts, node.expression, declaration, node.arguments);
@@ -368,22 +348,17 @@ function routeExpression(ts: Compiler, input: ts.Node | undefined, declaration: 
 
 function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSource: SourceFilter,
                   original?: ts.Node): {
-  target: string | null; targetExpression?: string; targetSegments?: (string | null)[]; externalHost?: string;
+  target: string | null; targetExpression?: string; targetSegments?: (string | null)[];
 } {
   if (action.target !== undefined) return { target: action.target };
   const arg = unwrap(ts, action.argument);
   if (!arg) return { target: null };
   const pathname = pathnameArgument(ts, arg);
   const target = literal(ts, pathname);
-  if (target !== null) {
-    const externalHost = webHost(target);
-    return { target, ...(externalHost ? { externalHost } : {}) };
-  }
+  if (target !== null) return { target };
   const expression = unwrap(ts, pathname);
   const targetExpression = (original ?? arg).getText();
   if (!expression || !ts.isTemplateExpression(expression)) return { target, targetExpression };
-  const externalHost = templateHost(ts, expression, declaration, isSource);
-  if (externalHost) return { target, targetExpression, externalHost };
   const first = expression.templateSpans[0];
   if (!expression.head.text && expression.templateSpans.length && /^[?#]/.test(first.literal.text)) {
     const prefix = routeExpression(ts, first.expression, declaration, isSource);
@@ -401,24 +376,6 @@ function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSour
     segments.every(segment => segment === marker || (segment && !segment.includes(marker)));
   return { target, targetExpression,
     ...(canonical ? { targetSegments: segments.map(segment => segment === marker ? null : segment) } : {}) };
-}
-
-function webHost(text: string, complete = true): string | undefined {
-  const match = /^https?:\/\/([a-z0-9.-]+(?::[0-9]+)?)([/?#]|$)/i.exec(text);
-  return match && (complete || match[2]) ? match[1].toLowerCase() : undefined;
-}
-
-function templateHost(ts: Compiler, expression: ts.TemplateExpression, declaration: Declaration, isSource: SourceFilter,
-                      seen = new Set<ts.Node>()): string | undefined {
-  if (seen.has(expression)) return undefined;
-  if (expression.head.text) return webHost(expression.head.text, false);
-  const first = expression.templateSpans[0];
-  if (!first) return undefined;
-  const prefix = routeExpression(ts, first.expression, declaration, isSource);
-  if (prefix && ts.isStringLiteralLike(prefix)) return webHost(prefix.text + first.literal.text, false);
-  if (prefix && ts.isTemplateExpression(prefix)) {
-    return templateHost(ts, prefix, declaration, isSource, new Set([...seen, expression]));
-  }
 }
 
 export function targetAlternatives(ts: Compiler, effect: Effect, declaration: Declaration, isSource: SourceFilter): {
