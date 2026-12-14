@@ -1,6 +1,9 @@
 name: CI Observatory
 
 on:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/ci-dashboard.yml]
   workflow_dispatch:
   workflow_call:
     secrets:
@@ -94,6 +97,17 @@ jobs:
           wf ci cost > "$RUNNER_TEMP/costs.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
           cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
+      - name: Include the DFS crawl dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bundle=dfs-flow-pages-v1.tar.gz
+          gh release download dfs-crawl-130-2026-12-13 --repo "$GITHUB_REPOSITORY" \
+            --pattern "$bundle" --dir "$RUNNER_TEMP"
+          printf '%s  %s\n' 24ca58b8c24e4ee80fa5771c259f38e0cd38cd3c9262afbe8db738c8f29c094f \
+            "$RUNNER_TEMP/$bundle" | sha256sum --check
+          mkdir -p frontend/ci-dashboard/dist/dfs-crawl
+          tar -xzf "$RUNNER_TEMP/$bundle" -C frontend/ci-dashboard/dist/dfs-crawl
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: frontend/ci-dashboard/dist

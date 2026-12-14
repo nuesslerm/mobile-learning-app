@@ -10,6 +10,7 @@ const DEFAULT_CAP: usize = 20;
 const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
 const UNKNOWN_TASK_S: f64 = 5.0;
+const NX_GRAPH_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Task {
@@ -187,14 +188,24 @@ fn layout(rest: &[String]) -> Option<i32> {
     };
     let file = dir.path().join("tasks.json");
     let targets: Vec<String> = targets_run(&table).into_iter().collect();
-    let status = std::process::Command::new("pnpm")
+    let child = std::process::Command::new("pnpm")
         .args(["exec", "nx", "run-many", "-t", &targets.join(","), &format!("--graph={}", file.display())])
         .env("NX_DAEMON", "false")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .status();
-    if !status.is_ok_and(|s| s.success()) {
-        return fail("nx run-many --graph failed".into());
+        .spawn();
+    let mut child = match child {
+        Ok(child) => child,
+        Err(error) => return fail(format!("could not start nx run-many --graph: {error}")),
+    };
+    match waits::wait_until("Nx writes the task graph", NX_GRAPH_DEADLINE, || child.try_wait().transpose()) {
+        Ok(Ok(status)) if status.success() => {}
+        Ok(result) => return fail(format!("nx run-many --graph failed: {result:?}")),
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return fail(error.to_string());
+        }
     }
     let (ids, deps) = match read_graph(&file) {
         Ok(g) => g,
