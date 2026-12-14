@@ -192,16 +192,74 @@ function PathBrowser({ fixture, fixtureId, layout }: {
   );
 }
 
-const REPLAY_THUMB_WIDTH = 56;
+const REPLAY_THUMB_WIDTH = 72;
+
+function ReplayFilmstrip({ frames, actions, index, onSelect }: {
+  frames: FlowScreen[]; actions: RecordedFlow['actions']; index: number; onSelect: (position: number) => void;
+}) {
+  const strip = useRef<FlatList<FlowScreen>>(null);
+  const initialIndex = useRef(index).current;
+  const positioned = useRef(false);
+  const [width, setWidth] = useState(0);
+  const inset = Math.max(0, (width - REPLAY_THUMB_WIDTH) / 2);
+
+  return (
+    <View testID="Flows-Filmstrip" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <FlatList ref={strip} data={frames} horizontal showsHorizontalScrollIndicator={false}
+        style={{ height: 72, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: inset }}
+        keyExtractor={(_, position) => String(position)}
+        snapToInterval={REPLAY_THUMB_WIDTH} decelerationRate="fast" scrollEventThrottle={16}
+        onContentSizeChange={(contentWidth) => {
+          if (positioned.current || width === 0 || contentWidth < inset * 2 + frames.length * REPLAY_THUMB_WIDTH - 1) return;
+          strip.current?.scrollToOffset({ offset: initialIndex * REPLAY_THUMB_WIDTH, animated: false });
+          positioned.current = true;
+        }}
+        getItemLayout={(_, position) => ({
+          index: position, length: REPLAY_THUMB_WIDTH, offset: inset + position * REPLAY_THUMB_WIDTH,
+        })}
+        onScroll={(event) => {
+          if (!positioned.current) return;
+          const position = Math.round(event.nativeEvent.contentOffset.x / REPLAY_THUMB_WIDTH);
+          onSelect(Math.max(0, Math.min(position, frames.length - 1)));
+        }}
+        renderItem={({ item, index: position }) => (
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: position === index }}
+            style={{ width: REPLAY_THUMB_WIDTH, paddingHorizontal: 3 }}
+            accessibilityLabel={position ? `Step ${position}: ${actions[position - 1]}` : 'Starting screen'}
+            onPress={() => {
+              strip.current?.scrollToOffset({ offset: position * REPLAY_THUMB_WIDTH, animated: false });
+              onSelect(position);
+            }} testID={`Flows-Frame-${position}`}>
+            <Stack surface={position === index ? 'accent' : 'raised'} radius="sm" gap="none">
+              <View style={{ height: 68, margin: 2, borderRadius: 4, overflow: 'hidden' }}>
+                {item.preview ? <Image source={{ uri: `${FLOW_REPORT_URL}previews/${item.preview}.webp` }}
+                  style={{ width: '100%', height: '100%' }} resizeMode="cover" accessible={false} /> : null}
+                <View style={{ position: 'absolute', left: 3, bottom: 3 }} pointerEvents="none">
+                  <Stack surface="base" radius="sm" paddingX={4}>
+                    <Text variant="small">{String(position).padStart(2, '0')}</Text>
+                  </Stack>
+                </View>
+              </View>
+            </Stack>
+          </Pressable>
+        )} />
+      <View style={{ alignSelf: 'center', width: 18, marginTop: 4 }} pointerEvents="none">
+        <Stack surface="accent" radius="sm">
+          <View style={{ height: 3 }} />
+        </Stack>
+      </View>
+    </View>
+  );
+}
 
 function ReplayViewer({ fixture, fixtureId, path, onClose }: {
   fixture: FlowFixture; fixtureId: number; path: RecordedFlow; onClose: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
   const [index, setIndex] = useState(1);
+  const selectedIndex = useRef(index);
   const [before, setBefore] = useState(false);
   const [panel, setPanel] = useState<'replay' | 'screenshot' | 'fingerprint'>('replay');
-  const strip = useRef<FlatList<FlowScreen>>(null);
   const frames = useMemo(() => [
     path.source,
     ...path.steps.map((edge) => fixture.screens[fixture.edges[edge]![2]]!),
@@ -212,12 +270,11 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
   const screen = before && transition ? fixture.screens[transition[0]]! : frame;
   const action = transition ? describeFlowAction(transition[1]) : 'Starting screen';
   const phase = transition ? before ? 'Before' : 'After' : 'Start';
-  const keepFrameInView = (position: number) => strip.current?.scrollToIndex({ index: position, viewPosition: 0.5, animated: false });
   const select = (position: number) => {
-    if (position === index) return;
+    if (position === selectedIndex.current) return;
+    selectedIndex.current = position;
     setIndex(position);
     setBefore(false);
-    keepFrameInView(position);
     Logger.info('dashboards.flows.step_opened', { layout: 'storyboard', fixtureId, edge: path.steps[position - 1] });
   };
 
@@ -226,16 +283,20 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
       if (!open) onClose();
     }} testID="Flows-Storyboard" contentStyle={{ paddingHorizontal: 0 }}>
       <Stack fill surface="base">
-        <Row align="center" gap="sm" paddingX="md" paddingY="xs">
-          <Button label={panel === 'replay' ? 'Done' : 'Back'} emphasis="plain" size="regular"
-            testID={panel === 'replay' ? 'Flows-Replay-Close' : 'Flows-Replay-Back'}
-            onPress={panel === 'replay' ? onClose : () => {
-              setPanel('replay');
-            }} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text variant="strong" numberOfLines={1}>{panel === 'replay' ? path.destination.name : screen.name}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 12 }}>
+          <View style={{ width: 76 }}>
+            <Button label={panel === 'replay' ? 'Done' : 'Back'} emphasis="plain" size="regular"
+              look={{ height: 44 }}
+              testID={panel === 'replay' ? 'Flows-Replay-Close' : 'Flows-Replay-Back'}
+              onPress={panel === 'replay' ? onClose : () => setPanel('replay')} />
           </View>
-        </Row>
+          <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+            <Text variant="strong" numberOfLines={1} testID="Flows-Replay-Title">
+              {panel === 'replay' ? path.destination.name : screen.name}
+            </Text>
+          </View>
+          <View style={{ width: 76 }} />
+        </View>
         <Separator />
         {panel === 'fingerprint' ? (
           <ScrollView testID="Flows-FingerprintSheet" style={{ flex: 1 }}
@@ -262,53 +323,30 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
               <ReplayImage key={screen.fingerprint} screen={screen} cropDeviceFrame testID="Flows-Screenshot" />
             </Pressable>
             <Separator />
-            <Stack paddingX="md" paddingY="sm" gap="xs" surface="group">
-              <Row align="center" distribute="between" gap="sm">
-                <Text variant="small" testID="Flows-StepCounter">{String(index).padStart(2, '0')} / {String(path.steps.length).padStart(2, '0')}</Text>
+            <Stack paddingY="sm" gap="sm" surface="group">
+              <Row align="center" distribute="between" gap="sm" paddingX="md">
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Stack align="end"><Text variant="muted" testID="Flows-CaptureSide">{phase}</Text></Stack>
+                  <Text variant="strong" testID="Flows-CurrentAction" numberOfLines={2}>{action}</Text>
                 </View>
+                <Stack align="end" gap="none">
+                  <Text variant="small" testID="Flows-StepCounter">{String(index).padStart(2, '0')} / {String(path.steps.length).padStart(2, '0')}</Text>
+                  <Text variant="muted" testID="Flows-CaptureSide">{phase}</Text>
+                </Stack>
               </Row>
-              <FlatList ref={strip} data={frames} horizontal showsHorizontalScrollIndicator={false} style={{ height: 66, flexGrow: 0 }}
-                testID="Flows-Filmstrip" keyExtractor={(_, position) => String(position)}
-                getItemLayout={(_, position) => ({ index: position, length: REPLAY_THUMB_WIDTH, offset: position * REPLAY_THUMB_WIDTH })}
-                onLayout={() => keepFrameInView(index)}
-                renderItem={({ item, index: position }) => (
-                  <Pressable accessibilityRole="button" accessibilityState={{ selected: position === index }} style={{ width: REPLAY_THUMB_WIDTH, paddingRight: 4 }}
-                    accessibilityLabel={position ? `Step ${position}: ${path.actions[position - 1]}` : 'Starting screen'}
-                    onPress={() => select(position)} testID={`Flows-Frame-${position}`}>
-                    <Stack surface={position === index ? 'accent' : 'raised'} radius="sm" gap="none">
-                      <View style={{ height: 60, margin: 2, borderRadius: 4, overflow: 'hidden' }}>
-                        {item.preview ? <Image source={{ uri: `${FLOW_REPORT_URL}previews/${item.preview}.webp` }}
-                          style={{ width: '100%', height: '100%' }} resizeMode="cover" accessible={false} /> : null}
-                        <View style={{ position: 'absolute', left: 3, bottom: 3 }} pointerEvents="none">
-                          <Stack surface="base" radius="sm" paddingX={4}>
-                            <Text variant="small">{String(position).padStart(2, '0')}</Text>
-                          </Stack>
-                        </View>
-                      </View>
-                    </Stack>
-                  </Pressable>
-                )} />
+              <ReplayFilmstrip frames={frames} actions={path.actions} index={index} onSelect={select} />
             </Stack>
             <Separator />
-            <Row align="center" distribute="between" gap="sm" paddingX="md" paddingY="xs">
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text variant="strong" testID="Flows-CurrentAction" numberOfLines={2}>{action}</Text>
+            <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(bottom, 24) }}>
+              {transition ? <View style={{ flex: 1 }}>
+                <Button label={before ? 'Show after' : 'Show before'} emphasis="outline" size="regular"
+                  look={{ height: 44 }} onPress={() => setBefore(!before)} testID={before ? 'Flows-After' : 'Flows-Before'} />
+              </View> : null}
+              <View style={{ flex: 1 }}>
+                <Button label="Inspect" emphasis="secondary" size="regular" look={{ height: 44 }} onPress={() => {
+                  Logger.info('dashboards.flows.step_inspected', { layout: 'storyboard', fixtureId, edge });
+                  setPanel('fingerprint');
+                }} testID="Flows-InspectFingerprint" />
               </View>
-              <Button label="Inspect" emphasis="plain" size="regular" onPress={() => {
-                Logger.info('dashboards.flows.step_inspected', { layout: 'storyboard', fixtureId, edge });
-                setPanel('fingerprint');
-              }} testID="Flows-InspectFingerprint" />
-            </Row>
-            <Separator />
-            <View style={{ paddingBottom: Math.max(bottom, 24) }}>
-              <Row align="center" distribute="between" gap="xs" paddingX="sm">
-                <Button label="Previous" emphasis="plain" size="regular" disabled={index === 0} onPress={() => select(index - 1)} testID="Flows-PreviousStep" />
-                <Button label={before ? 'Show after' : 'Show before'} emphasis="outline" size="regular" disabled={!transition}
-                  onPress={() => setBefore(!before)} testID={before ? 'Flows-After' : 'Flows-Before'} />
-                <Button label="Next" emphasis="plain" size="regular" disabled={index === frames.length - 1} onPress={() => select(index + 1)} testID="Flows-NextStep" />
-              </Row>
             </View>
           </>
         )}

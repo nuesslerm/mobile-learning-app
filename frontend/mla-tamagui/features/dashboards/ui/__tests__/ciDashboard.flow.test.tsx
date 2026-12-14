@@ -224,7 +224,7 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Inspect chart total');
     expect(screen.getByTestId('Flows-StepCounter').textContent).toContain('02 / 02');
     expect(screen.getByTestId('Flows-CaptureSide').textContent).toBe('After');
-    await userEvent.click(screen.getByTestId('Flows-PreviousStep'));
+    await userEvent.click(screen.getByTestId('Flows-Frame-1'));
     expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Open Agents');
     await userEvent.click(screen.getByTestId('Flows-Frame-0'));
     expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Starting screen');
