@@ -186,7 +186,8 @@ jobs:
             comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head")
             if ! jq -e --arg pattern '^(\.github/(actions/(setup-job|hosted-setup)/|workflows/ci-dashboard\.yml$)|clis/fuzzer/|frontend/(ci-dashboard|mla-tamagui|libraries)/|pnpm-|package\.json$|tsconfig)' '
               .status == "ahead" and (.files | type == "array" and length < 300)
-              and all(.files[]; ([.filename, .previous_filename // ""] | all(test($pattern) | not)))
+              and all(.files[]; ([.filename, .previous_filename // ""] |
+                all(. == "frontend/mla-tamagui/metro.config.ts" or (test($pattern) | not))))
               ' <<< "$comparison" > /dev/null; then
               echo "Newer dev commit changed the Pages inputs. Its run will publish."
               echo "go=false" >> "$GITHUB_OUTPUT"
