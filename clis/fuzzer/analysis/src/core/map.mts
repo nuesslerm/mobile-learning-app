@@ -7,7 +7,7 @@ import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, properties,
-  renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap,
+  renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, withoutValue,
 } from './source.mts';
 import type { Compiler, Condition, Declaration, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
 
@@ -286,10 +286,12 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
 
   function scan(owner: ts.SignatureDeclaration | null, supplied: SuppliedProps = { values: new Map(), complete: false },
                 inherited: GuardContext = { guards: [], repeated: false },
-                parentBindings: ReadonlyMap<ts.Node, ts.Node> = new Map()): void {
+                parentBindings: ReadonlyMap<ts.Node, ts.Node> = new Map(),
+                parentAbsent: ReadonlySet<ts.Node> = new Set(), parentReachable = true): void {
     if (!owner || active.has(owner) || !isSource(owner)) return;
     active.add(owner);
     const ownBindings = new Map<ts.Node, ts.Node>();
+    const absent = new Set(parentAbsent);
     const rests = new Map<ts.Node, SuppliedProps>();
     const parameter = owner.parameters[0]?.name;
     if (parameter && ts.isObjectBindingPattern(parameter)) {
@@ -306,6 +308,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const name = binding.propertyName?.getText() ?? binding.name.getText();
         const value = supplied.values.get(name);
         if (value) ownBindings.set(binding, value);
+        if (!binding.initializer && (value ? withoutValue(ts, value, declaration) :
+          supplied.complete && !supplied.values.has(name))) absent.add(binding);
       }
     }
     const bindings = new Map([...parentBindings, ...ownBindings]);
@@ -320,9 +324,18 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
     const parentName = owner.parent && 'name' in owner.parent ? (owner.parent as ts.NamedDeclaration).name : undefined;
     const componentName = owner.name?.getText() ?? parentName?.getText() ?? 'anonymous';
     const sheets = sheetSetters(ts, owner);
+    const cannotRender = ({ expression, when }: { expression: ts.Expression; when: boolean }) => {
+      const guard = unwrap(ts, expression);
+      const negated = guard && ts.isPrefixUnaryExpression(guard) && guard.operator === ts.SyntaxKind.ExclamationToken;
+      const operand = unwrap(ts, negated ? guard.operand : guard);
+      const binding = operand && ts.isIdentifier(operand) ? declaration(operand) : undefined;
+      return when !== Boolean(negated) && binding && absent.has(binding);
+    };
 
     function visit(node: ts.Node): void {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const own = guardContext(ts, node, owner);
+        const reachable = parentReachable && !own.branches?.some(cannotRender);
         const tag = node.tagName.getText();
         const props = new Map([...properties(ts, node)].map(([name, expression]) => {
           const binding = expression && ts.isIdentifier(expression) ? declaration(expression) : undefined;
@@ -330,11 +343,10 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         }));
         const control = selector(ts, props) ?? (props.has("gesture") ? gestureControl(ts, node) : null);
         const label = control ?? renderedLabel(ts, node, resolve);
-        const own = guardContext(ts, node, owner);
         const guards = [...inherited.guards, ...own.guards];
         const branches = [...(inherited.branches ?? []), ...(own.branches ?? [])];
         const source = location(node, relative);
-        if (isSheet(tag) || tag.endsWith('Viewer')) {
+        if (reachable && (isSheet(tag) || tag.endsWith('Viewer'))) {
           const visibility = unwrap(ts, props.get('open') ?? props.get('visible'));
           const controlled = visibility ? overlayBindings(ts, { expression: visibility as ts.Expression, when: true }, resolveRender) : [];
           const overlayGuards = visibility ? [...guards, { expression: visibility.getText(), when: true }] : guards;
@@ -352,7 +364,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             });
           }
         }
-        for (const branch of branches) {
+        for (const branch of reachable ? branches : []) {
           for (const state of classifyRender(ts, branch)) {
             const ownBranch = own.branches?.indexOf(branch) ?? -1;
             const { binding, match } = state;
@@ -390,7 +402,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             { inputChoices: choices, returnedHandler: resolveMember, promise, isQueryRefetch });
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
-          const promotesFallback = (actions[0]?.kind === 'state-write' || actions[0]?.queryRefetch || actions[0]?.afterPromise) &&
+          const promotesFallback = actions[0]?.afterOptionalHandler ||
+            (actions[0]?.kind === 'state-write' || actions[0]?.queryRefetch || actions[0]?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event,
               { inputChoices: choices, followSetterAliases: false }).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
@@ -431,6 +444,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const key = [entry.source, source.path, componentName, tag, control, effect.event, identityKind];
           const occurrence = occurrences.get(JSON.stringify(key)) ?? 0;
           occurrences.set(JSON.stringify(key), occurrence + 1);
+          if (!reachable) continue;
           const layout = effect.event === 'onBack' && declaration(node.tagName);
           const courseBack = layout && relative(layout.getSourceFile().fileName)
             .endsWith('/features/tamil-writing/ui/library/CourseLayout.tsx');
@@ -469,7 +483,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const child = componentOf(ts, declaration(node.tagName), declaration);
           const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)
             ? forwardedProps(ts, node, declaration, rests) : { values: props, complete: true };
-          scan(child, forwarded, { guards, branches, repeated }, bindings);
+          scan(child, forwarded, { guards, branches, repeated }, bindings, absent, reachable);
         }
       }
       ts.forEachChild(node, visit);

@@ -19,6 +19,7 @@ export type Effect = {
   handlerExpression?: string;
   stateEffect?: StateEffect;
   queryRefetch?: string;
+  afterOptionalHandler?: true;
   afterPromise?: true;
 };
 
@@ -33,6 +34,13 @@ export function unwrap(ts: Compiler, node: ts.Node | undefined): ts.Node | undef
 export function literal(ts: Compiler, node: ts.Node | undefined): string | null {
   node = unwrap(ts, node);
   return node && ts.isStringLiteralLike(node) ? node.text : null;
+}
+
+export function withoutValue(ts: Compiler, node: ts.Node, declaration: Declaration): boolean {
+  const expression = unwrap(ts, node);
+  return Boolean(expression && (expression.kind === ts.SyntaxKind.NullKeyword ||
+    ts.isVoidExpression(expression) ||
+    (ts.isIdentifier(expression) && expression.text === 'undefined' && !declaration(expression))));
 }
 
 export function properties(ts: Compiler, node: ts.JsxOpeningLikeElement): Props {
@@ -366,6 +374,15 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       if (stateEffects.length) return;
       const resolved = returnedHandler?.(node) ?? declaration(node);
       if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed, options);
+    } else if (ts.isConditionalExpression(node) &&
+               (withoutValue(ts, node.whenTrue, declaration) || withoutValue(ts, node.whenFalse, declaration))) {
+      for (const [when, branch] of [[true, node.whenTrue], [false, node.whenFalse]] as const) {
+        if (!withoutValue(ts, branch, declaration)) {
+          const first = actions.length;
+          inspect(branch, [...guards, { expression: node.condition.getText(), when }], inherited, passed, options);
+          for (const action of actions.slice(first)) action.afterOptionalHandler = true;
+        }
+      }
     } else if (ts.isVariableDeclaration(node)) {
       inspect(node.initializer, guards, inherited, passed, options);
     } else if (ts.isCallExpression(node) && /(?:^|\.)useCallback$/.test(node.expression.getText())) {

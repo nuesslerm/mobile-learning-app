@@ -145,6 +145,27 @@ class InteractionMapTests(unittest.TestCase):
         target = next(row for row in data["graph"]["nodes"] if row["id"] == edge["to"])
         self.assertEqual(target["state"]["kind"], "query")
 
+    def test_given_an_optional_retry_prop_when_mapped_then_only_reachable_retry_actions_are_reported(self) -> None:
+        self.write("app/index.tsx", """
+            function Message({ retry }: { retry?: () => void }) {
+              return <View>{retry && <Button testID="Retry" onPress={retry} />}</View>;
+            }
+            export default function Home() {
+              const [tried, setTried] = useState(false);
+              return <>
+                <Message />
+                <Message retry={hasError ? () => setTried(true) : undefined} />
+                <Message {...runtimeProps} />
+              </>;
+            }
+        """)
+        retries = [row for row in self.analyze()["interactions"] if row["selector"]["value"] == "Retry"]
+        self.assertEqual(len(retries), 2)
+        resolved = next(row for row in retries if row["action"] == "state-write")
+        self.assertEqual(resolved["stateEffect"]["state"], "tried")
+        self.assertIn({"expression": "hasError", "when": True}, resolved["conditions"])
+        self.assertTrue(any(row["resolution"] == "unresolved" for row in retries))
+
     def test_given_data_driven_targets_and_a_sheet_when_mapped_then_guards_and_unknowns_survive(self):
         route = self.write("app/index.tsx", """
             export default function Home() {
