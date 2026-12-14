@@ -29,6 +29,7 @@ export type Interaction = {
   label?: string | null;
   target: string | null;
   targetExpression?: string;
+  targetSegments?: (string | null)[];
   resolution: Resolution;
   conditions: Condition[];
   template: boolean;

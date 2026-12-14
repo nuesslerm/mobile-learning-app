@@ -1,5 +1,6 @@
 """Send queue spans to the shared wf performance receiver over OTLP/HTTP JSON."""
 
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 import json
 import logging
@@ -10,6 +11,7 @@ from time import monotonic_ns, time_ns
 from urllib import request
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from ..application.ports import Document, T
 
 _LOG = logging.getLogger(__name__)
 
@@ -67,7 +69,7 @@ class GoalTrace:
         self.platform = platform or "unknown"
         self.fixture = fixture
         self.trace_id = secrets.token_hex(16) if endpoint or self.better_stack else None
-        self.run_id = f"fuzz-{self.trace_id}" if self.better_stack else None
+        self.run_id: str | None = f"fuzz-{self.trace_id}" if self.better_stack else None
         self.active = None
         self.spans = []
 
@@ -80,7 +82,7 @@ class GoalTrace:
         return {"attributes": fields}
 
     @contextmanager
-    def span(self, name):
+    def span(self, name: str) -> Iterator[Document]:
         if not self.trace_id:
             yield {}
             return
@@ -104,7 +106,7 @@ class GoalTrace:
                 record["parentSpanId"] = parent
             self.spans.append(record)
 
-    def call(self, name, operation):
+    def call(self, name: str, operation: Callable[[], T]) -> T:
         with self.span(name) as attributes:
             result = operation()
             if name == "tap" and isinstance(result, str):

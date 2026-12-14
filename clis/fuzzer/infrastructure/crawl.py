@@ -5,9 +5,11 @@ import fcntl
 import json
 from pathlib import Path
 from time import monotonic
+from typing import Any
 
 from ..application.crawl import SCHEMA, Crawl as CrawlWorkflow, graph_path, validate_fixture
-from ..application.ports import Document
+from ..application.ports import Document, Trace
+from ..domain.action_priority import PriorityIndex
 from ..domain.interaction import DriverError
 from .app_console import FixtureConsole
 from .paths import _write, read_document
@@ -42,9 +44,11 @@ class FileCrawlIO:
 
 
 class Crawl(CrawlWorkflow):
-    def __init__(self, driver, store, fixture, platform, build, path, previous, choose, journey, dataset=None, trace=None):
+    def __init__(self, driver: Any, store: Any, fixture: Document, platform: str, build: str, path: Path,
+                 previous: Document | None, choose: Any, journey: tuple[str, Path] | None, dataset: Any = None,
+                 trace: Trace | None = None, *, priorities: PriorityIndex | None = None) -> None:
         super().__init__(driver, store, fixture, platform, build, path, previous, choose, journey, dataset,
-                         trace=trace or GoalTrace(None, platform), io=FileCrawlIO())
+                         trace=trace or GoalTrace(None, platform), io=FileCrawlIO(), priorities=priorities)
 
 
 def catalog_fixture(path, name):
@@ -60,7 +64,7 @@ def catalog_fixture(path, name):
 
 def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None,
         destination=None, traversal="bfs", replay_route=None, journey=None, dataset=None, stop_requested=None,
-        recover_to=None):
+        recover_to: str | None = None, priorities: PriorityIndex | None = None):
     validate_fixture(fixture)
     if traversal not in ("bfs", "dfs", "ranked"):
         raise ValueError("Traversal must be bfs, dfs, or ranked")
@@ -88,7 +92,8 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
             if saved is not None:
                 _write(path, saved)
         trace = GoalTrace(performance_endpoint(), platform, fixture=fixture["id"])
-        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey, dataset, trace)
+        crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey, dataset, trace,
+                        priorities=priorities)
         crawler.console = FixtureConsole.open(driver, fixture, trace.run_id)
         started = monotonic()
         replaying = bool(destination or recover_to)

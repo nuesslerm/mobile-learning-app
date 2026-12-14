@@ -213,7 +213,9 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
   return actions;
 }
 
-export function targetOf(ts: Compiler, action: Effect): { target: string | null; targetExpression?: string } {
+export function targetOf(ts: Compiler, action: Effect): {
+  target: string | null; targetExpression?: string; targetSegments?: (string | null)[];
+} {
   if (action.target !== undefined) return { target: action.target };
   const arg = unwrap(ts, action.argument);
   if (!arg) return { target: null };
@@ -221,7 +223,18 @@ export function targetOf(ts: Compiler, action: Effect): { target: string | null;
     ? arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'pathname')?.initializer
     : arg;
   const target = literal(ts, pathname);
-  return target === null ? { target: null, targetExpression: arg.getText() } : { target };
+  if (target !== null) return { target };
+  const expression = unwrap(ts, pathname);
+  if (!expression || !ts.isTemplateExpression(expression)) return { target, targetExpression: arg.getText() };
+  const pieces = [expression.head.text, ...expression.templateSpans.map(span => span.literal.text)];
+  const marker = '\u0000';
+  const template = pieces.join(marker);
+  const path = template.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+  const segments = path.slice(1).split('/');
+  const canonical = path.startsWith('/') && !path.startsWith('//') && pieces.every(piece => !piece.includes(marker)) &&
+    segments.every(segment => segment === marker || (segment && !segment.includes(marker)));
+  return { target, targetExpression: arg.getText(),
+    ...(canonical ? { targetSegments: segments.map(segment => segment === marker ? null : segment) } : {}) };
 }
 
 type Gesture = {

@@ -5,14 +5,16 @@ from functools import partial
 from pathlib import Path
 import re
 from time import monotonic
+from typing import Any
 from urllib.parse import urlparse
 
 from ..application import checkpoints
 from ..domain import coverage
 from ..domain import identity
 from ..domain import interaction_history
+from ..domain.action_priority import PriorityIndex
 from ..domain.interaction import DriverError, HarnessTimeout, literal_selector
-from .ports import Console, CrawlIO, Trace
+from .ports import Console, CrawlIO, Document, Trace
 from ..domain.checkpoints import stable_key
 
 SCHEMA = "fuzzer-crawl-graph/2"
@@ -358,11 +360,15 @@ def perform(driver, action, observation):
 
 
 class Crawl:
-    def __init__(self, driver, store, fixture, platform, build, path, previous, choose, journey, dataset=None, *, trace: Trace, io: CrawlIO):
+    def __init__(self, driver: Any, store: Any, fixture: Document, platform: str, build: str, path: Path,
+                 previous: Document | None, choose: Any, journey: tuple[str, Path] | None,
+                 dataset: Any = None, *, trace: Trace, io: CrawlIO,
+                 priorities: PriorityIndex | None = None) -> None:
         self.driver = driver
         self.store = store
         self.dataset = dataset
         self.trace = trace
+        self.priorities = priorities
         self.io = io
         self.console: Console | None = None
         self.fixture = fixture
@@ -397,7 +403,7 @@ class Crawl:
             plan_hash = stable_key(io.document(plan))
             self.journey_key = stable_key([name, plan_hash])
         saved = io.load(path)
-        self.graph = (
+        self.graph: Document = (
             saved if saved is not None else
             {"schema": SCHEMA, "fixture": fixture["id"], "platform": platform, "build": build,
              "start": None, "actions": dict(self.declared), "screens": {}, "observations": {}, "identities": {}, "blocked": {}, "recoveries": []}
@@ -879,6 +885,7 @@ class Crawl:
         self.io.save(self.path, self.graph)
 
     def save_replay(self, destination, route, started, checks):
+        assert self.journey is not None
         duration = round((monotonic() - started) * 1000)
         history = self.graph.setdefault("journeyReplays", {}).setdefault(self.journey_key, [])
         receipt = {"name": self.journey[0], "screen": destination, "route": route,
@@ -916,6 +923,23 @@ class Crawl:
                 return self.check_journey(target, reached)
         except (checkpoints.CheckpointError, DriverError) as error:
             self.graph["recoveries"].append({"screen": state, "failed": failed, "error": str(error)})
+
+    def static_priority(self, screen: str, action: str) -> float:
+        if self.priorities is None:
+            return 0.0
+        identities = self.graph.get("identities")
+        controls = self.graph.get("actions")
+        if not isinstance(identities, dict) or not isinstance(controls, dict):
+            return 0.0
+        identity = identities.get(screen)
+        definition = controls.get(action)
+        if not isinstance(identity, dict) or not isinstance(definition, dict):
+            return 0.0
+        route = identity.get("route")
+        strategy, selector, verb = definition.get("strategy"), definition.get("selector"), definition.get("verb")
+        if not isinstance(route, str) or not isinstance(strategy, str) or not isinstance(selector, str) or not isinstance(verb, str):
+            return 0.0
+        return self.priorities.score(route, {"strategy": strategy, "selector": selector, "verb": verb})
 
     def advance(self, budget, traversal, stop_requested=None):
         self.reset()
@@ -961,8 +985,9 @@ class Crawl:
 
         if exact_restore:
             scheduler = coverage.ranked_frontier if traversal == "ranked" else coverage.depth_frontier
+            ranking = {"score": self.static_priority} if traversal == "ranked" and self.priorities is not None else {}
             find_frontier = partial(scheduler, prefer=self.fixture.get("preferActionPrefixes", ()),
-                                    skipped_outcomes=skipped_outcomes, revisit=revisit)
+                                    skipped_outcomes=skipped_outcomes, revisit=revisit, **ranking)
         else:
             find_frontier = partial(coverage.frontier, revisit=revisit)
         live_route = [] if exact_restore else None
@@ -985,8 +1010,11 @@ class Crawl:
                             for key in actions if not self.graph["screens"][state][key] or key in revisit.get(state, {})})
             blocked.update(dict.fromkeys(disposed_actions(), 2))
             task = None
+            select_frontier = partial(find_frontier, reserve_unranked=True) if (
+                traversal == "ranked" and self.priorities is not None and index % 5 == 4
+            ) else find_frontier
             if observed_frontier:
-                task = find_frontier(self.graph["screens"], observed_frontier[-1]["nextScreen"], blocked)
+                task = select_frontier(self.graph["screens"], observed_frontier[-1]["nextScreen"], blocked)
                 if task:
                     state, key, suffix = task
                     task = state, key, [*observed_frontier, *suffix]
@@ -994,9 +1022,9 @@ class Crawl:
             if task is None:
                 # Periodically reconsider the root so an active branch cannot starve the rest.
                 if traversal == "ranked" and can_resume_viewports and live_route and index % 5 != 4:
-                    task = find_frontier(self.graph["screens"], root, blocked, live_checkpoint=self.checkpoint[0])
+                    task = select_frontier(self.graph["screens"], root, blocked, live_checkpoint=self.checkpoint[0])
                 else:
-                    task = find_frontier(self.graph["screens"], root, blocked)
+                    task = select_frontier(self.graph["screens"], root, blocked)
             if task is None and self.graph.get("inheritedCheckpoints"):
                 pending = self.graph["inheritedCheckpoints"]
                 task = next(((screen, None, route)
@@ -1181,6 +1209,7 @@ class Crawl:
         return report
 
     def check_journey(self, state, route):
+        assert self.journey is not None
         result = self.validation.check(self.driver)
         receipt = {"name": self.journey[0], "screen": state, "route": route, **result}
         if result["met"]:

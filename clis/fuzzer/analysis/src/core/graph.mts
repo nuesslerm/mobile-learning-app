@@ -23,6 +23,15 @@ export type InteractionGraph = { nodes: Node[]; edges: Edge[]; renderEdges: Rend
 
 const NAVIGATION = new Set(['sidebar-select', 'link', 'push', 'navigate', 'replace', 'back', 'dismiss-to']);
 
+function templateMatch(paths: Set<string>, segments: (string | null)[]): string | null {
+  const matches = [...paths].filter(path => {
+    const parts = path.slice(1).split('/');
+    return parts.length === segments.length && segments.every((segment, index) =>
+      segment === null ? /^\[[^.[\]]+\]$/.test(parts[index]) : segment === parts[index]);
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
 export function buildGraph(routes: Route[], actions: Interaction[], branches: RenderBranch[]): InteractionGraph {
   const nodes = new Map<string, Node>();
   const edges: Edge[] = [];
@@ -44,6 +53,7 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
     const from = action.entryMode === 'sidebar' || action.entryMode === 'open-drawer'
       ? sidebar() : node(scope, { kind: 'base' });
     let to: string | null = null;
+    let resolution = action.resolution;
     const path = action.target?.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
     if (action.resolution !== 'unresolved') {
       if (action.stateEffect) {
@@ -59,8 +69,15 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
         to = node(scope, { kind: 'overlay', overlay: action.target, open: action.action.endsWith('-open') });
       }
     }
+    if (to === null && action.targetSegments && NAVIGATION.has(action.action)) {
+      const target = templateMatch(paths, action.targetSegments);
+      if (target) {
+        to = node({ route: target, entryMode: null }, { kind: 'base' });
+        resolution = 'conditional';
+      }
+    }
     edges.push({ action: action.id, from, to, conditions: action.conditions,
-      resolution: to === null ? 'unresolved' : action.resolution });
+      resolution: to === null ? 'unresolved' : resolution });
   }
 
   const byOutcome = Map.groupBy(edges.filter(edge => edge.to !== null), edge => edge.to);

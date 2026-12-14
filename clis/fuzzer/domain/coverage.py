@@ -1,8 +1,10 @@
 """Track verified UI transitions and find the next unexplored control."""
 
 from collections import defaultdict
+from collections.abc import Callable, Mapping, Sequence
 from hashlib import sha256
 import json
+from typing import Any
 
 from ..domain.checkpoints import capture_route
 
@@ -75,7 +77,12 @@ def depth_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=(), r
                  if not outcomes or name in revisit.get(current, {})), None)
 
 
-def ranked_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=(), live_checkpoint=None, revisit=None):
+def ranked_frontier(
+    screens: Mapping[str, Mapping[str, Any]], state: str, repeats: Mapping[tuple[str, str], int], *,
+    prefer: Sequence[str] = (), skipped_outcomes: Sequence[tuple[str, str, str]] | set[tuple[str, str, str]] = (),
+    live_checkpoint: str | None = None, revisit: Mapping[str, Mapping[str, Any]] | None = None,
+    score: Callable[[str, str], float] | None = None, reserve_unranked: bool = False,
+) -> tuple[str, str, list[dict[str, str]]] | None:
     revisit = revisit or {}
     live_steps = {}
     if live_checkpoint is not None and live_checkpoint != state:
@@ -91,7 +98,9 @@ def ranked_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=(), 
         if live_steps and not live:
             reset_steps = len(route) + 1
             restore_steps = min(reset_steps, live_steps.get(current, reset_steps))
-        return restore_steps + penalty, priority, not live, len(route), name, current
+        weight = score(current, name) if score is not None else 0
+        reserve = bool(weight) if reserve_unranked else False
+        return reserve, -weight / (1 + restore_steps), restore_steps + penalty, priority, not live, len(route), name, current
 
     tasks = ((current, name, route)
              for current, route, actions in walks(screens, state, repeats, skipped_outcomes=skipped_outcomes)

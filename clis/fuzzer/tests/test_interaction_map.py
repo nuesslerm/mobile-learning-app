@@ -123,6 +123,29 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in first], [row["id"] for row in second])
         self.assertEqual(second[0]["source"]["line"], first[0]["source"]["line"] + 2)
 
+    def test_given_a_template_url_when_mapped_then_only_a_unique_route_is_linked(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home({ id }) {
+              return <>
+                <Pressable testID="Details" onPress={() => router.push(`/details/${id}?origin=home`)} />
+                <Pressable testID="Partial" onPress={() => router.push(`/details/pre-${id}`)} />
+                <Pressable testID="Missing" onPress={() => router.push(`/missing/${id}`)} />
+              </>;
+            }
+        """)
+        for route in ("app/details/[id].tsx", "app/details/new.tsx"):
+            self.write(route, 'export default function Detail() { return <View />; }')
+        result = self.analyze()
+        actions = {action["selector"]["value"]: action for action in result["interactions"]}
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        linked = edges[actions["Details"]["id"]]
+        self.assertEqual(linked["resolution"], "conditional")
+        self.assertEqual(nodes[linked["to"]]["route"], "/details/[id]")
+        self.assertIsNone(actions["Details"]["target"])
+        self.assertIsNone(edges[actions["Partial"]["id"]]["to"])
+        self.assertIsNone(edges[actions["Missing"]["id"]]["to"])
+
     def test_given_a_filter_and_unknown_handler_when_mapped_then_graph_separates_their_outcomes(self) -> None:
         self.write("app/index.tsx", """
             export default function Home() {

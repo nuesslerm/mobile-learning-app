@@ -77,6 +77,7 @@ def _parse() -> argparse.Namespace:
     crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
     crawl_parser.add_argument("--max-actions", type=int, default=25)
     crawl_parser.add_argument("--traversal", choices=["bfs", "dfs", "ranked"], default="bfs")
+    crawl_parser.add_argument("--ranked-map", type=Path, help="Prioritize controls from an interaction map ranked against a crawl")
     crawl_parser.add_argument("--journey", help="Check a named journey from the fixture catalog")
     crawl_parser.add_argument("--database", type=Path, help="Persist this crawl in the SQLite dataset")
     mode = crawl_parser.add_mutually_exclusive_group()
@@ -89,6 +90,9 @@ def _parse() -> argparse.Namespace:
     interaction_map.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     interaction_map.add_argument("--app", type=Path, default=Path("frontend/mla-tamagui"))
     interaction_map.add_argument("--out", type=Path, help="Write the full map to this JSON file")
+    interaction_map.add_argument("--rank-against", type=Path, metavar="SQLITE",
+                                 help="Rank static actions using a saved crawl database")
+    interaction_map.add_argument("--changed", action="append", default=[], help="Prioritize this repository-relative file")
     contracts = verbs.add_parser("navigation-contracts", help="Plan and verify source-derived navigation checks")
     contracts.add_argument("--map", type=Path, required=True)
     contracts.add_argument("--out", type=Path, help="Write the plan or verification receipt as JSON")
@@ -260,6 +264,15 @@ def main() -> int:
             report.update(check(Path(__file__).resolve().parents[2]))
         elif args.verb == "interaction-map":
             mapping = analysis.interaction_map(args.root, args.app)
+            if args.changed and args.rank_against is None:
+                raise ValueError("--changed requires --rank-against")
+            if args.rank_against is not None:
+                from .infrastructure.action_priority import rank_map
+
+                try:
+                    mapping["priorities"] = rank_map(mapping, args.rank_against, set(args.changed))
+                except sqlite3.Error as error:
+                    raise ValueError(f"Could not read the ranking dataset: {error}") from error
             if args.out:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 args.out.write_text(json.dumps(mapping, indent=2) + "\n", encoding="utf-8")
@@ -377,6 +390,13 @@ def main() -> int:
                     message["note"] = args.note
                 report.update(prompt_queue.request(args.socket, message))
         elif args.verb == "crawl":
+            priorities = None
+            if args.ranked_map is not None:
+                from .infrastructure.action_priority import load_priorities
+
+                if args.traversal != "ranked" or args.replay_to or args.recover_to:
+                    raise ValueError("--ranked-map requires --traversal ranked without a replay or recovery destination")
+                priorities = load_priorities(args.ranked_map)
             fixture = crawl.catalog_fixture(args.catalog, args.fixture)
             journey = None
             if args.journey is not None:
@@ -390,7 +410,7 @@ def main() -> int:
                                         build=args.build, budget=args.max_actions, from_build=args.from_build,
                                         choose=_planner_choice if args.recover else None, destination=args.replay_to,
                                         traversal=args.traversal, journey=journey, recover_to=args.recover_to,
-                                        dataset=Dataset(args.wf, args.database) if args.database else None))
+                                        dataset=Dataset(args.wf, args.database) if args.database else None, priorities=priorities))
             report["ok"] = report.get("journey", {}).get("met", True)
         elif args.verb == "test":
             report.update(feature_test.run_cases(
