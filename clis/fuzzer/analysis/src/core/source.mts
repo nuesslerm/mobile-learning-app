@@ -252,7 +252,8 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
 
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string,
-                               inputChoices?: readonly string[]): Effect[] {
+                               inputChoices?: readonly string[],
+                               returnedHandler?: (access: ts.PropertyAccessExpression) => ts.Node | undefined): Effect[] {
   const actions: Effect[] = [];
   const active = new Set<ts.Node>();
   function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings, input?: StateInput): void {
@@ -279,11 +280,19 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
         guards: context,
       });
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards: context });
-      if (!navigation && !stateEffects.length && ts.isIdentifier(node.expression)) {
-        inspect(node.expression, context, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));
+      if (!navigation && !stateEffects.length) {
+        const callee = node.expression;
+        const resolved = ts.isIdentifier(callee) ? callee
+          : ts.isPropertyAccessExpression(callee) ? returnedHandler?.(callee) : undefined;
+        if (resolved && isSource(resolved)) {
+          const callGuards = node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
+            ? [...context, { expression: callee.getText(), when: true }] : context;
+          inspect(resolved, callGuards, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));
+        }
       }
     }
-    ts.forEachChild(node, child => visit(child, boundary, guards, bindings, input));
+    const nestedGuards = ts.isCatchClause(node) ? [...guards, { expression: 'An exception was thrown', when: true }] : guards;
+    ts.forEachChild(node, child => visit(child, boundary, nestedGuards, bindings, input));
   }
   function inspect(expression: ts.Node | undefined, guards: Condition[], inherited: LiteralBindings,
                    passed: readonly (ts.StringLiteralLike | undefined)[] = [], options?: readonly string[]): void {
@@ -304,7 +313,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
       if (stateEffects.length) return;
-      const resolved = declaration(node);
+      const resolved = (ts.isPropertyAccessExpression(node) ? returnedHandler?.(node) : undefined) ?? declaration(node);
       if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed, options);
     } else if (ts.isVariableDeclaration(node)) {
       inspect(node.initializer, guards, inherited, passed, options);

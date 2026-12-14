@@ -147,6 +147,60 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(effect["state"], "status")
         self.assertEqual(effect["value"], {"kind": "literal", "value": "confirmed"})
 
+    def test_given_a_typed_hook_returning_actions_when_mapped_then_the_ui_controls_keep_their_state_writes(self) -> None:
+        self.write("practice.ts", """
+            type Practice = { reveal: () => void; restart: () => void };
+            export function usePractice(): Practice {
+              const [visible, setVisible] = useState(false);
+              const [error, setError] = useState('');
+              const reveal = () => setVisible(true);
+              function restart() {
+                if (busy) return;
+                try {
+                  restore();
+                  setVisible(false);
+                } catch {
+                  setError('Restore failed');
+                }
+              }
+              return { reveal, restart };
+            }
+        """)
+        self.write("app/index.tsx", """
+            import { usePractice } from '../practice';
+            export default function Home() {
+              const practice = usePractice();
+              return <>
+                <Button testID="Reveal" onPress={practice.reveal} />
+                <Button testID="Restart" onPress={() => practice.restart()} />
+              </>;
+            }
+        """)
+        effects = {
+            (row["selector"]["value"], row["stateEffect"]["state"]): row
+            for row in self.analyze()["interactions"] if row["action"] == "state-write"
+        }
+        self.assertEqual(effects["Reveal", "visible"]["stateEffect"]["value"], {"kind": "literal", "value": True})
+        self.assertEqual(effects["Restart", "visible"]["stateEffect"]["value"], {"kind": "literal", "value": False})
+        self.assertEqual(effects["Restart", "visible"]["conditions"], [{"expression": "busy", "when": False}])
+        self.assertIn({"expression": "An exception was thrown", "when": True}, effects["Restart", "error"]["conditions"])
+
+    def test_given_a_factory_with_alternative_returns_when_mapped_then_the_action_stays_unresolved(self) -> None:
+        self.write("app/index.tsx", """
+            function usePractice(): { reveal: () => void } {
+              const [visible, setVisible] = useState(false);
+              if (blocked) return { reveal: () => setVisible(false) };
+              return { reveal: () => setVisible(true) };
+            }
+            export default function Home() {
+              const practice = usePractice();
+              return <Button testID="Reveal" onPress={practice.reveal} />;
+            }
+        """)
+        actions = self.analyze()["interactions"]
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["resolution"], "unresolved")
+
     def test_given_a_template_url_when_mapped_then_only_a_unique_route_is_linked(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ id }) {

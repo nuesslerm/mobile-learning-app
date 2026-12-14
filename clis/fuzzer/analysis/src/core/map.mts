@@ -42,6 +42,7 @@ export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interacti
 type Context = {
   relative: (filename: string) => string;
   declaration: Declaration;
+  returnedHandler: (access: ts.PropertyAccessExpression, declaration: Declaration) => ts.Node | undefined;
   isSource: SourceFilter;
 };
 type Entry = { route: string | null; source: string; entryMode?: string };
@@ -79,6 +80,39 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
     declaration(node: ts.Node) {
       const symbol = resolve(checker.getSymbolAtLocation(node));
       return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+    },
+    returnedHandler(access: ts.PropertyAccessExpression, declaration: Declaration) {
+      const owner = declaration(access.expression);
+      if (!owner || !ts.isVariableDeclaration(owner) || !ts.isVariableDeclarationList(owner.parent) ||
+          !(owner.parent.flags & ts.NodeFlags.Const)) return;
+      const call = unwrap(ts, owner.initializer);
+      if (!call || !ts.isCallExpression(call)) return;
+      const factory = declaration(call.expression);
+      const implementation = factory && ts.isVariableDeclaration(factory) ? unwrap(ts, factory.initializer) : factory;
+      if (!implementation || (!ts.isFunctionDeclaration(implementation) && !ts.isFunctionExpression(implementation) &&
+          !ts.isArrowFunction(implementation))) return;
+      const body = implementation.body;
+      if (!body) return;
+      const returns: ts.ReturnStatement[] = [];
+      function collect(node: ts.Node): void {
+        if (ts.isFunctionLike(node)) return;
+        if (ts.isReturnStatement(node)) returns.push(node);
+        else ts.forEachChild(node, collect);
+      }
+      if (ts.isBlock(body)) collect(body);
+      const result = unwrap(ts, ts.isBlock(body) ? (returns.length === 1 ? returns[0].expression : undefined) : body);
+      if (!result || !ts.isObjectLiteralExpression(result)) return;
+      for (const property of [...result.properties].reverse()) {
+        if (ts.isSpreadAssignment(property) || (property.name && ts.isComputedPropertyName(property.name))) return;
+        if (!property.name || property.name.getText() !== access.name.text) continue;
+        if (ts.isPropertyAssignment(property)) return property.initializer;
+        if (ts.isMethodDeclaration(property)) return property;
+        if (ts.isShorthandPropertyAssignment(property)) {
+          const symbol = resolve(checker.getShorthandAssignmentValueSymbol(property));
+          return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+        }
+        return;
+      }
     },
     exported(source: ts.SourceFile | undefined, name: string) {
       const module = source && checker.getSymbolAtLocation(source);
@@ -158,7 +192,7 @@ function controlChoices(ts: Compiler, tag: string, event: string, props: Props,
 
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
                       renders: Map<string, RenderBranch>): Interaction[] {
-  const { relative, declaration, isSource } = context;
+  const { relative, declaration, returnedHandler, isSource } = context;
   const active = new Set<ts.Node>();
   const candidates: Interaction[] = [];
   const occurrences = new Map<string, number>();
@@ -183,6 +217,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
       return resolved ? scope.get(resolved) ?? resolved : undefined;
     };
     const resolve = resolveIn(bindings);
+    const resolveHandler = (access: ts.PropertyAccessExpression) => returnedHandler(access, resolve);
     const parentName = owner.parent && 'name' in owner.parent ? (owner.parent as ts.NamedDeclaration).name : undefined;
     const componentName = owner.name?.getText() ?? parentName?.getText() ?? 'anonymous';
     const sheets = sheetSetters(ts, owner);
@@ -251,10 +286,10 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const handler = props.get(event);
           if (!handler) continue;
           const choices = controlChoices(ts, tag, event, props, resolve);
-          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, choices);
+          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, choices, resolveHandler);
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
-          const promotesFallback = parentBindings.size > 0 && actions[0]?.kind === 'state-write' &&
+          const promotesFallback = actions[0]?.kind === 'state-write' &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event, choices).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
             actions.push({ kind: existingFallback ?? 'unknown-effect', handlerExpression: handler.getText() });
@@ -270,7 +305,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           for (const builder of gestures(ts, gesture, resolve)) {
             const gestureKind = `gesture-${builder.kind.toLowerCase()}`;
             const callbacks = builder.callbacks.flatMap(({ event, handler }) =>
-              handlerActions(ts, handler, sheets, resolve, isSource, event).map(effect => ({
+              handlerActions(ts, handler, sheets, resolve, isSource, event, undefined, resolveHandler).map(effect => ({
                 ...effect, event: `${gestureKind}:${event}`, guards: [...builder.guards, ...(effect.guards ?? [])],
               })),
             );
