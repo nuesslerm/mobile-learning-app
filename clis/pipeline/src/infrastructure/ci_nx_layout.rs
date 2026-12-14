@@ -393,7 +393,7 @@ pub fn stage_spec(class_name: &str, stage: &str, index: usize, shards: usize, na
     if template["tools"].as_object().is_some_and(|t| !t.is_empty()) {
         steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": template["tools"]}));
     }
-    steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""}));
+    steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""}));
     steps.push(json!({"name": stage, "run": format!("wf test run --stage {stage} --plan \"$RUNNER_TEMP/plan.json\" --shard {}/{shards}", index + 1)}));
     let build = if class_name == "macos" { "wf-build-arm" } else { "wf-build" };
     json!({"id": id, "name": format!("{stage} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})

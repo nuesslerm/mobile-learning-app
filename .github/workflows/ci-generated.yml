@@ -509,7 +509,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: cli-e2e-tests
         run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/2"
   cli-e2e-2:
@@ -539,7 +539,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: cli-e2e-tests
         run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/2"
   integration-1:
@@ -569,7 +569,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: integration-tests
         run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/4"
   integration-2:
@@ -599,7 +599,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: integration-tests
         run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/4"
   integration-3:
@@ -629,7 +629,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: integration-tests
         run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/4"
   integration-4:
@@ -659,7 +659,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: integration-tests
         run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 4/4"
   browser-1:
@@ -686,7 +686,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: browser-e2e-tests
         run: "wf test run --stage browser-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/2"
   browser-2:
@@ -713,7 +713,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: browser-e2e-tests
         run: "wf test run --stage browser-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/2"
   android-1:
@@ -740,7 +740,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: android-e2e-tests
         run: "wf test run --stage android-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/1"
   macos-1:
@@ -764,7 +764,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: ios-e2e-tests
         run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/5"
   macos-2:
@@ -788,7 +788,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: ios-e2e-tests
         run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/5"
   macos-3:
@@ -812,7 +812,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: ios-e2e-tests
         run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/5"
   macos-4:
@@ -836,7 +836,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: ios-e2e-tests
         run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 4/5"
   macos-5:
@@ -860,7 +860,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: ios-e2e-tests
         run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 5/5"
   ci-gate:

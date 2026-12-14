@@ -52,6 +52,7 @@ runs:
     - uses: ./.github/actions/mla-registry
 
     - uses: ./.github/actions/hosted-dns
+      if: ${{ runner.os == 'Linux' }}
     - uses: ./.github/actions/hosted-apt
       if: ${{ inputs.apt-packages != '' }}
       with:
