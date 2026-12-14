@@ -94,6 +94,9 @@ selector and source guide or template. An optional whenText limits drawing
 to one matching visible prompt or a list of prompts that must all be visible.
 The crawl resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
+A fixture can specify resetActions with tap-on and assert-visible steps using
+exact id or text selectors. The steps run after opening the reset URL and before
+sampling the root fingerprint. They are repeated on replay and restore.
 --replay-to verifies the shortest saved path to the specified fingerprint.
 --recover-to takes a destination from dataset detached. It restores the archived
 edge only after the rooted witness reaches the exact same fingerprints on two

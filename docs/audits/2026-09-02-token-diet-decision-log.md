@@ -5815,3 +5815,7 @@ The observed-paths build passed, then its publish step skipped because a newer a
 ### December 14 · Reduce API calls in the Pages build
 
 The Pages build hit the Actions installation rate limit while locating the CLI artifact. The one-request lookup selected the matching dev commit in **0.576 s**. The public release download took **0.622 s** for the 9.2 MB observed-path archive and matched its pinned SHA-256. Workflow validation took **0.021 s**. Use one artifact lookup and fetch the four public release assets directly. [Rate-limited build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49376260616)
+
+### December 14 · Recreate the saved sidebar root during fixture reset
+
+Opening Home alone hit a root fingerprint mismatch and left the saved Tamil graph intact. The browser recording with fixture reset actions shows the menu tap at **1.566 s**, the Tamil sidebar tap at **2.104 s**, and the first ranked action from the verified root at **4.320 s**. Keep the explicit fixture tap and visibility steps outside the coverage budget and verify the resulting root before dispatching exploration actions.

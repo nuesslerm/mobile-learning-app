@@ -51,6 +51,40 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_fixture_entry_actions_when_crawling_and_replaying_then_the_saved_root_is_recreated(self) -> None:
+        class SidebarFixture(Fixture):
+            screens = {**Fixture.screens, "start": screen("Start", "menu"), "menu": screen("Sidebar", "a")}
+            assertion: tuple[str, str] | None = None
+
+            def assert_visible(self, strategy: str, selector: str) -> None:
+                self.assertion = (strategy, selector)
+
+        fixture = {
+            "id": "sidebar-entry", "reset": "http://localhost/",
+            "resetActions": [
+                {"verb": "tap-on", "strategy": "id", "selector": "menu"},
+                {"verb": "assert-visible", "strategy": "text", "selector": "Sidebar"},
+                {"verb": "tap-on", "strategy": "id", "selector": "a"},
+            ],
+            "actions": [{"verb": "tap-on", "strategy": "id", "selector": "deep"}],
+        }
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = SidebarFixture()
+            options = {"platform": "browser", "build": "test", "budget": 1}
+            result = crawl.run(driver, store, fixture, **options)
+            graph = json.loads(Path(result["graph"]).read_text())
+            action = workflow.action_key(fixture["actions"][0])
+            destination, = graph["screens"][graph["start"]][action]
+            self.assertEqual(driver.actions[-3:], ["menu", "a", "deep"])
+            self.assertEqual(result["coverage"]["attempted"], 1)
+            driver.actions.clear()
+            replay = crawl.run(driver, store, fixture, destination=destination, **options)
+            self.assertEqual(replay["screen"], destination)
+            self.assertEqual(replay["replayedSteps"], 1)
+            self.assertEqual(driver.assertion, ("text", "^Sidebar$"))
+            self.assertEqual(driver.actions, ["menu", "a", "deep"])
+
     def test_given_an_exact_action_disposition_when_exploring_then_other_actions_keep_their_budget(self):
         class RecordedDispositions:
             def dispositions(self, identity):

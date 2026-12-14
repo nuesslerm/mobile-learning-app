@@ -79,6 +79,14 @@ def validate_fixture(fixture):
         raise ValueError("routeReadyIds must map browser route paths to nonempty lists of exact test IDs")
     if "startLandmark" in fixture and not isinstance(fixture["startLandmark"], str):
         raise ValueError("startLandmark must be text")
+    reset_actions = fixture.get("resetActions", [])
+    if not isinstance(reset_actions, list) or any(
+        not isinstance(action, dict) or set(action) != {"verb", "strategy", "selector"}
+        or action["verb"] not in ("tap-on", "assert-visible") or action["strategy"] not in ("id", "text")
+        or not isinstance(action["selector"], str) or not action["selector"].strip()
+        for action in reset_actions
+    ):
+        raise ValueError("resetActions must be tap-on or assert-visible actions with exact IDs or text")
     if "captureTransitions" in fixture and type(fixture["captureTransitions"]) is not bool:
         raise ValueError("captureTransitions must be a boolean")
     if "terminalLandmarks" in fixture and (not isinstance(fixture["terminalLandmarks"], list)
@@ -737,12 +745,21 @@ class Crawl:
         self.checkpoint_adjustments.append({"expected": expected, "observed": observed, "reason": match})
         return True
 
-    def reset(self):
+    def reset(self) -> None:
         if self.journey:
             self.validation = self.io.validation(self.journey[1])
         self.projection.mark()
         url = self.io.correlate(self.fixture["reset"], self.trace.run_id) if self.platform == "browser" else self.fixture["reset"]
-        self.trace.call("reset", lambda: self.driver.open(url))
+        def prepare() -> None:
+            self.driver.open(url)
+            for action in self.fixture.get("resetActions", []):
+                selector = literal_selector(action["selector"])
+                if action["verb"] == "assert-visible":
+                    self.driver.assert_visible(action["strategy"], selector)
+                else:
+                    self.driver.tap(action["strategy"], selector)
+
+        self.trace.call("reset", prepare)
         if self.fixture.get("startLandmark"):
             self.driver.assert_visible("text", literal_selector(self.fixture["startLandmark"]))
 
