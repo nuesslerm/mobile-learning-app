@@ -561,9 +561,9 @@ fn an_app_serves_the_commit_its_own_image_was_built_from_when_only_a_sidecar_ima
     assert!(status.success());
     let unchanged = |rev: &str, image: &str| pipeline::image_hash::unchanged_between(Some(clone.path()), "HEAD", rev, image);
 
-    // When only the opencode image's Dockerfile changes, Then remote-chat-agent's own image is unchanged and opencode's is not
-    let opencode = commit_touching(clone.path(), "backend/remote-chat-agent/opencode-server/Dockerfile");
-    assert_eq!((unchanged(&opencode, "remote-chat-agent"), unchanged(&opencode, "opencode-server")), (true, false));
+    // When only the stt image's Dockerfile changes, Then remote-chat-agent's own image is unchanged and stt's is not
+    let stt_change = commit_touching(clone.path(), "backend/remote-chat-agent/stt/Dockerfile");
+    assert_eq!((unchanged(&stt_change, "remote-chat-agent"), unchanged(&stt_change, "remote-chat-agent-stt")), (true, false));
 
     // When the app's own Dockerfile changes, Then its own image is changed
     let own = commit_touching(clone.path(), "backend/remote-chat-agent/Dockerfile");

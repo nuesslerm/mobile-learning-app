@@ -62,14 +62,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git util-linux \
     && useradd -m -u 1001 -s /bin/bash agent
-# The versions tooling/mimic-drivers/provision/real-agents-pin.json records; opencode is the one `opencode serve` runs at in the real-backend tests.
+# The versions tooling/mimic-drivers/provision/real-agents-pin.json records; opencode is the one the executor's opencode driver starts.
 ARG OPENCODE_VERSION=1.19.0
 ARG CLAUDE_CODE_VERSION=2.1.327
 ARG CODEX_VERSION=0.170.0
 RUN --mount=type=cache,target=/root/.npm npm install -g opencode-ai@${OPENCODE_VERSION} @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} @openai/codex@${CODEX_VERSION}
 COPY --from=builder /rca-exec /usr/local/bin/rca-exec
 COPY --chmod=755 infra/rca-exec/rca-exec-run /usr/local/bin/rca-exec-run
-COPY backend/remote-chat-agent/opencode-server/server-config.json /etc/opencode/server-config.json
+COPY infra/rca-exec/opencode-config.json /etc/opencode/server-config.json
 RUN test -x /usr/local/bin/rca-exec && command -v opencode claude codex >/dev/null && mkdir -p /workspace && chown agent:agent /workspace
 ENV OPENCODE_CONFIG=/etc/opencode/server-config.json \
     OPENCODE_WORKSPACE=/workspace \
@@ -77,5 +77,4 @@ ENV OPENCODE_CONFIG=/etc/opencode/server-config.json \
 ARG GIT_COMMIT=unknown
 ENV GIT_COMMIT=$GIT_COMMIT
 WORKDIR /workspace
-EXPOSE 4096
 CMD ["rca-exec-run"]

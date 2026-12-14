@@ -45,11 +45,10 @@ terraform -chdir="$module" init -input=false -lockfile=readonly
 
 socket=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
 if [ ! -f "$active" ]; then
-    jq -n --arg seed "$(openssl rand -hex 32)" --arg password "$(openssl rand -hex 32)" --arg socket "$socket" '{
+    jq -n --arg seed "$(openssl rand -hex 32)" --arg socket "$socket" '{
       name: "mla-rca-test",
       docker_socket: $socket,
-      rca_secret: $seed,
-      opencode_password: $password
+      rca_secret: $seed
     }' > "$candidate"
 else
     cp "$active" "$candidate"
@@ -71,12 +70,6 @@ apply() {
 rca_health() {
     curl -fsS --max-time 3 "http://127.0.0.1:$rca_port/health" |
         jq -e --arg commit "$commit" '.status == "ok" and .commit == $commit' >/dev/null
-}
-
-opencode_health() {
-    # shellcheck disable=SC2016
-    docker exec mla-rca-test-rca-exec sh -c 'curl -fsS --max-time 3 --user "opencode:$OPENCODE_SERVER_PASSWORD" http://127.0.0.1:4096/global/health' |
-        jq -e '.healthy == true' >/dev/null
 }
 
 wait_for_health() {
@@ -112,8 +105,7 @@ deploy() {
         mv "$candidate.new" "$candidate" || return 1
         apply "$candidate" || return 1
     fi
-    wait_for_health opencode opencode_health &&
-        wait_for_health t3 docker exec mla-rca-test-map t3-serve t3 serve --healthcheck &&
+    wait_for_health t3 docker exec mla-rca-test-map t3-serve t3 serve --healthcheck &&
         wait_for_health orca docker exec mla-rca-test-map orca-serve serve --healthcheck
 }
 

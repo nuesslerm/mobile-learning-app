@@ -35,76 +35,6 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # `opencode serve` — the HTTP dependency the agent's opencode gateway dials.
-  # Shares the tailscale network namespace with `agent`, so the agent's default
-  # OPENCODE_SERVER_URL (http://localhost:4096) resolves with no extra config.
-  #
-  # Was missing entirely: the agent shipped only @opencode-ai/sdk (an HTTP
-  # client, `package: null` in config/agentClis.ts) and deliberately never
-  # spawns the server itself, so nothing on the VM provided it and every chat
-  # turn failed with `session_create: returned no session ID`.
-  opencode:
-    image: docker.io/${IMAGE_NAMESPACE:-nuesslerm}/opencode-server:${OPENCODE_IMAGE_TAG:-${IMAGE_TAG:-latest}}
-    container_name: remote-chat-agent-opencode
-    network_mode: service:tailscale
-    environment:
-      # The name the opencode binary itself reads; stored in the vault under the
-      # canonical OPENCODE_GO_API_KEY, same mapping the agent uses. This alone
-      # authenticates the provider — `opencode auth list` reports it as
-      # `Environment / OpenCode Go [OPENCODE_API_KEY]` and the full model
-      # catalogue resolves. No interactive `opencode auth login` is involved.
-      OPENCODE_API_KEY: ${OPENCODE_GO_API_KEY:-}
-      MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
-      KIMI_API_KEY: ${KIMI_API_KEY:-}
-      # Basic-auth for this server. It binds 0.0.0.0 inside the tailnet netns,
-      # so without this ANY tailnet device can create, read and delete agent
-      # sessions -- confirmed by doing exactly that from an unrelated machine.
-      # Empty = unsecured, which is the pre-existing behaviour, so image and
-      # secret can land in either order.
-      OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-}
-      # opencode's session store is $HOME/.local/share/opencode. Putting HOME on
-      # the shared volume is what lets `opencode attach` from agent-shell reach
-      # the SAME sessions this server serves to the bot, instead of a second
-      # private copy. This replaces the old dedicated opencode-state volume.
-      HOME: /workspace/home
-    volumes:
-      # THE WORKING DIRECTORY MUST BE THE SAME PATH IN BOTH CONTAINERS.
-      #
-      # The agent sends `directory: <cwd>` with every session and prompt, and
-      # opencode resolves that path against ITS OWN filesystem. Sharing a
-      # network namespace (below) shares no files, so before this mount every
-      # turn failed inside opencode with
-      #   prompt_async failed … NotFound: FileSystem.realPath (/app/.worktrees…)
-      # which it logs to its own file and never emits as a `session.error`. The
-      # stream therefore went straight to `session.idle` with zero tokens and no
-      # text part, and the agent forwarded a well-formed empty answer.
-      #
-      # `lib/opencodeClient.ts` now probes the directory before each turn, so a
-      # regression here fails loudly instead of silently — but the mount is what
-      # makes it work.
-      - workspace:/workspace
-    # opencode's session store lives under $HOME/.local/share/opencode. Pointing
-    # HOME at the shared volume puts it on that volume too, which is what lets
-    # `opencode attach` from agent-shell see the SAME sessions this server is
-    # serving to the bot -- rather than a second, private copy. The dedicated
-    # opencode-state volume it used before is therefore gone.
-    # Any HTTP status counts: the server may sit behind OPENCODE_SERVER_PASSWORD basic auth.
-    healthcheck:
-      test: ["CMD", "curl", "-sS", "-o", "/dev/null", "http://127.0.0.1:4096/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    depends_on:
-      - tailscale
-    # opencode keeps every session it served in memory and gives none back (4.8 GB on 30 Oct with nothing but CI's tests running against it,
-    # on a 12 GB host); a cap makes the kernel restart it, with its sessions still on the workspace volume, instead of starving the host.
-    # 3 GB was too tight: the CLI parity suite pushed it past 3.2 GB and the kernel killed it mid-test (31 Oct 04:17, exit 137, `oom`), a 36 min red stage.
-    mem_limit: 5g
-    memswap_limit: 5g
-    restart: unless-stopped
-    logging: *logging
-
   # faster-whisper (CTranslate2 int8) speech-to-text sidecar -- stt/server.py.
   # Same netns as the agent, which calls it at localhost:8790. Measured on
   # the 10-sentence fixture set: p50 371ms / p90 456ms for tiny.en against
@@ -149,6 +79,8 @@ services:
       # Selects the agent-CLI gateway. The Rust service serves opencode alone;
       # naming claude or codex makes the container refuse to start, by name.
       AGENT_CLI: ${AGENT_CLI:-opencode}
+      # The workspace of the executor that answers asks and runs the agent CLIs (opencode among them); empty = no executor.
+      RCA_ASK_EXECUTOR: ${RCA_ASK_EXECUTOR:-}
       # routes/chat.ts's resolveCompatibleModel fallback for any request with
       # no explicit model override -- see .env.defaults for why this must be
       # forwarded explicitly (present in .env is not the same as present in
@@ -250,11 +182,6 @@ services:
       # process.cwd() here is /app, which exists only in THIS container, and
       # opencode silently produces nothing for a directory it cannot resolve.
       OPENCODE_CWD: /workspace/worktrees
-      # The agent must authenticate to its own opencode server once that server
-      # requires a password -- otherwise enabling auth breaks every chat turn.
-      # Sent as a header, never in the URL: Node refuses to construct a request
-      # from a URL containing credentials (see buildOpencodeAuthHeaders).
-      OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-}
       # U6a reactive-interrupt (src/lib/authRecovery.ts). The two *_URL vars
       # are non-secret (.env.defaults); the other three are vault secrets.
       # All optional -- absent, createOpencodeAuthRecovery returns undefined
@@ -303,10 +230,6 @@ services:
     # No command override: the image ENTRYPOINT prepares the container, then execs the CMD (`rca-service`).
     depends_on:
       - tailscale
-      # Ordering only, not readiness: compose has no health gate here, and the
-      # agent tolerates a not-yet-listening opencode because it dials per turn
-      # rather than at boot.
-      - opencode
     restart: unless-stopped
     logging: *logging
 
@@ -316,7 +239,7 @@ volumes:
     external: true
     name: clis
   tailscale-state:
-  # Shared by `agent`, `opencode`, AND agent-shell's container in its own
+  # Shared by `agent` AND agent-shell's container in its own
   # compose project — `name:` pins the real volume name so it is addressable
   # across projects, instead of being prefixed to `remote-chat-agent_...`.
   # Deliberately not `external: true`: that requires the volume to exist

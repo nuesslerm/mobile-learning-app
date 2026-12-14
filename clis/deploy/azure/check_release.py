@@ -14,7 +14,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
 PROJECTS = ("mla-azure-rca", "mla-azure-t3", "mla-azure-orca")
-IMAGES = {"remote-chat-agent", "opencode-server", "remote-chat-agent-stt", "t3-serve", "orca-serve", "mla-map", "rca-exec"}
+IMAGES = {"remote-chat-agent", "remote-chat-agent-stt", "t3-serve", "orca-serve", "mla-map", "rca-exec"}
 
 
 def fake_command(command, args):

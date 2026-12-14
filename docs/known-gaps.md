@@ -77,7 +77,6 @@ Pre-2026-10 history: [archive](archive/README.md).
 - rca-parity · Orca terminal-artifact rows are served from authored shapes, behind a grant that is off by default · 2d · [orca-terminal-artifact-grants-authored-shapes](gaps/orca-terminal-artifact-grants-authored-shapes.md)
 - remote-chat-agent · Claude and Codex backends of remote-chat-agent were removed unproven; the credential relay awaits a human sign-in (blocked) · 95d · [agent-backends-await-human-login](gaps/agent-backends-await-human-login.md)
 - remote-chat-agent · `POST /api/edit-stats` answers `stored: true` for a row the table then rejects · 69d · [edit-stats-false-stored](gaps/edit-stats-false-stored.md)
-- remote-chat-agent · The published `opencode-server` image is arm64-only · 50d · [opencode-server-image-arm64-only](gaps/opencode-server-image-arm64-only.md)
 - remote-chat-agent · The model gateway has only run against an authored scripted upstream, and Headroom has no sidecar · 3d · [model-gateway-unproven-against-real-binaries](gaps/model-gateway-unproven-against-real-binaries.md)
 - remote-chat-agent · Claude Code's live session has run against authored conversations and, in CI only, one real turn and its follow-up · 1d · [claude-live-session-not-run-against-the-real-cli](gaps/claude-live-session-not-run-against-the-real-cli.md)
 - remote-chat-agent · A Claude Code thread is never routed through the model gateway · 1d · [claude-session-not-through-gateway](gaps/claude-session-not-through-gateway.md)

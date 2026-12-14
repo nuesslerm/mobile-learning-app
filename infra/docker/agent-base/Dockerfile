@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1
 #
 # The shared foundation for every image that runs Node in this repo's VM stack:
-# remote-chat-agent, opencode-server, and agent-shell.
+# remote-chat-agent and agent-shell.
 #
 # WHY THIS EXISTS. Two problems, only one of which is duplication.
 #
 # 1. VERSION DRIFT, which is the one that bites. agent-shell built from
-#    `node:22-bookworm-slim` (floating) while remote-chat-agent and
-#    opencode-server pinned `node:22.14.0-slim`. So the Node running an agent
+#    `node:22-bookworm-slim` (floating) while remote-chat-agent
+#    pinned `node:22.14.0-slim`. So the Node running an agent
 #    CLI over SSH could silently differ from the Node running the same CLI for
 #    Telegram — the exact "two surfaces that look alike but aren't" failure the
 #    shared-workspace work exists to eliminate. A shared base makes that

@@ -30,7 +30,7 @@ if [[ -n ${DOCKER_CONFIG_B64:-} ]]; then
     unset DOCKER_CONFIG_B64
 fi
 
-export IMAGE_TAG="$project_tag" AGENT_IMAGE_TAG="$project_tag" OPENCODE_IMAGE_TAG="$project_tag" STT_IMAGE_TAG="$project_tag"
+export IMAGE_TAG="$project_tag" AGENT_IMAGE_TAG="$project_tag" STT_IMAGE_TAG="$project_tag"
 for index in "${!paths[@]}"; do
     project=${projects[index]}
     curl -fsSL --retry 2 --max-time 60 "$source_url/${paths[index]}/docker-compose.prod.yml" -o "$incoming/$project.yml"
@@ -85,9 +85,9 @@ if [[ -n ${DOCKER_CONFIG:-} && $DOCKER_CONFIG == "$incoming/docker" ]]; then
     rm -rf "$DOCKER_CONFIG"
     unset DOCKER_CONFIG
 fi
-printf '\nIMAGE_TAG=%s\nAGENT_IMAGE_TAG=%s\nOPENCODE_IMAGE_TAG=%s\nSTT_IMAGE_TAG=%s\n' \
-    "$project_tag" "$project_tag" "$project_tag" "$project_tag" >> "$incoming/compose.env"
-unset IMAGE_TAG AGENT_IMAGE_TAG OPENCODE_IMAGE_TAG STT_IMAGE_TAG
+printf '\nIMAGE_TAG=%s\nAGENT_IMAGE_TAG=%s\nSTT_IMAGE_TAG=%s\n' \
+    "$project_tag" "$project_tag" "$project_tag" >> "$incoming/compose.env"
+unset IMAGE_TAG AGENT_IMAGE_TAG STT_IMAGE_TAG
 
 previous=$(readlink "$home/current" || true)
 

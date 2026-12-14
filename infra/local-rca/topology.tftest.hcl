@@ -1,10 +1,9 @@
 mock_provider "docker" {}
 
 variables {
-  docker_socket     = "unix:///var/run/docker.sock"
-  rca_secret        = "unit-test-rca-value-0123456789-0123456789"
-  opencode_password = "unit-test-opencode-0123456789-0123456789"
-  device_bearers    = { t3 = "unit-test-t3", orca = "unit-test-orca" }
+  docker_socket  = "unix:///var/run/docker.sock"
+  rca_secret     = "unit-test-rca-value-0123456789-0123456789"
+  device_bearers = { t3 = "unit-test-t3", orca = "unit-test-orca" }
 }
 
 run "rca_services_publish_only_loopback_endpoints" {

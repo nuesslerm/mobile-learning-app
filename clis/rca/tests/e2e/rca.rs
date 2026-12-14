@@ -53,7 +53,7 @@ pub(crate) fn rca_env(model: Model) -> &'static [(&'static str, String)] {
 }
 
 fn start(model: Model) -> Vec<(&'static str, String)> {
-    let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../backend/remote-chat-agent/opencode-server/server-config.json");
+    let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../infra/rca-exec/opencode-config.json");
     let (fake, opencode) = match model {
         Model::Scripted => {
             let fake = FakeModel::start();

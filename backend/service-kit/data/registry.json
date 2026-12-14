@@ -62,9 +62,6 @@
   "OPENCODE_GO_API_KEY": {
     "envVar": "OPENCODE_GO_API_KEY"
   },
-  "OPENCODE_SERVER_PASSWORD": {
-    "envVar": "OPENCODE_SERVER_PASSWORD"
-  },
   "MINIMAX_API_KEY": {
     "envVar": "MINIMAX_API_KEY"
   },
