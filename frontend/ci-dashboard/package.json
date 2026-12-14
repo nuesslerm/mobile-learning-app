@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@azure/msal-browser": "^4.25.0",
+    "@lib/tracing": "workspace:*",
     "@radix-ui/react-toggle-group": "^1.1.11",
     "@tanstack/react-table": "^8.21.3",
     "echarts": "^6.0.0",
@@ -34,6 +35,7 @@
     "type": "ts-tool",
     "dirs": [
       "index.html",
+      "interaction-map",
       "vite.config.ts",
       "public"
     ]

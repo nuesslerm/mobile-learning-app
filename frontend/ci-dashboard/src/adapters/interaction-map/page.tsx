@@ -1,0 +1,232 @@
+import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, ExternalLink, GitBranch, Layers, Search } from 'lucide-react';
+import { tracedFetch } from '@lib/tracing';
+import { Suspense, use, useState, useSyncExternalStore } from 'react';
+import { actionName, groupKey, outcome, readMap, sourceUrl, words } from '../../core/interaction-map';
+import type { Action, Condition, Location, MapIndex, Resolution, RouteGroup } from '../../core/interaction-map';
+import { InteractionCanvas } from './canvas';
+
+type Selection = { route?: string; action?: string; branch?: string };
+type Filter = 'all' | Resolution;
+type Load = { map?: MapIndex; error?: string };
+
+const FILTERS: readonly [Filter, string][] = [
+  ['all', 'All effects'], ['resolved', 'Resolved'], ['conditional', 'Conditional'], ['unresolved', 'Unresolved'],
+];
+
+function selectionFromHash(hash: string): Selection {
+  const values = new URLSearchParams(hash.slice(1));
+  return { route: values.get('route') ?? undefined, action: values.get('action') ?? undefined,
+    branch: values.get('view') ?? undefined };
+}
+
+function moveHash(selection: Selection): void {
+  const params = new URLSearchParams();
+  if (selection.route) params.set('route', selection.route);
+  if (selection.action) params.set('action', selection.action);
+  if (selection.branch) params.set('view', selection.branch);
+  location.hash = params.toString();
+}
+
+function subscribeToHash(listener: () => void): () => void {
+  window.addEventListener('hashchange', listener);
+  return () => window.removeEventListener('hashchange', listener);
+}
+
+function readHash(): string {
+  return location.hash;
+}
+
+function searchable(action: Action): string {
+  return [actionName(action), action.event, action.action, action.component, action.target, outcome(action)]
+    .join(' ').toLowerCase();
+}
+
+function Source({ revision, source }: { revision: string; source: Location }) {
+  return <a className="map-source" href={sourceUrl(revision, source)} target="_blank" rel="noreferrer">
+    <code>{source.path}:{source.line}</code><ExternalLink size={14} aria-hidden="true" />
+  </a>;
+}
+
+function Conditions({ conditions }: { conditions: Condition[] }) {
+  if (!conditions.length) return null;
+  return <section className="map-detail-section"><h3>Render guards</h3>
+    <ul className="map-conditions">{conditions.map((condition, index) => <li key={index}>
+      <code>{condition.expression}</code><small>{condition.when ? 'True' : 'False'}</small>
+    </li>)}</ul>
+  </section>;
+}
+
+function Effects({ actions, choose }: { actions: Action[]; choose: (action: Action) => void }) {
+  if (!actions.length) return <p className="map-muted">No actions match the current filters.</p>;
+  return <ul className="map-effects">{actions.map(action => <li key={action.id}>
+    <button type="button" data-testid={`InteractionMap-Action-${action.id}`} onClick={() => choose(action)}>
+      <span className="map-effect-name">{actionName(action)}</span>
+      <span className="map-effect-outcome" data-resolution={action.edge.resolution}>{outcome(action)}</span>
+      <ArrowRight size={14} aria-hidden="true" />
+    </button>
+  </li>)}</ul>;
+}
+
+function Inspector({ map, current, action, branchId, actions, choose }: {
+  map: MapIndex; current?: RouteGroup; action?: Action; branchId?: string;
+  actions: Action[]; choose: (value: Selection) => void;
+}) {
+  const branch = branchId ? map.byBranch.get(branchId) : undefined;
+  const chooseAction = (value: Action) => choose({ route: current?.id ?? groupKey(value.from), action: value.id });
+  if (branch) {
+    const triggers = (map.branchTriggers.get(branch.id) ?? []).flatMap(id => {
+      const match = map.byAction.get(id);
+      return match ? [match] : [];
+    });
+    return <aside className="map-inspector" aria-label="Rendered view details">
+      <button className="map-back" type="button" onClick={() => choose({ route: current?.id })}><ArrowLeft size={15} />{current?.label}</button>
+      <h2>{branch.selector?.value ?? words(branch.status)}</h2>
+      <p className="map-muted">{words(branch.status)} view</p>
+      <Conditions conditions={branch.conditions} />
+      {triggers.length > 0 && <section className="map-detail-section"><h3>Actions that can reveal this view</h3>
+        <Effects actions={triggers} choose={chooseAction} />
+      </section>}
+      <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={branch.source} /></section>
+    </aside>;
+  }
+  if (action) return <aside className="map-inspector" aria-label="Action details">
+    <button className="map-back" type="button" onClick={() => choose({ route: current?.id })}><ArrowLeft size={15} />{current?.label}</button>
+    <h2>{actionName(action)}</h2>
+    <p className="map-pill" data-resolution={action.edge.resolution}>{words(action.edge.resolution)}</p>
+    <dl className="map-fields">
+      <div><dt>Control</dt><dd>{action.selector?.strategy ? <code>{action.selector.strategy} · {action.selector.value ?? action.selector.expression}</code> : 'No static selector'}</dd></div>
+      <div><dt>Event</dt><dd><code>{action.event ?? action.action}</code></dd></div>
+      <div><dt>Destination</dt><dd>{action.to?.state.kind === 'base' && map.byRoute.has(groupKey(action.to))
+        ? <button className="map-text-button" type="button" onClick={() => choose({ route: groupKey(action.to!) })}>{outcome(action)}<ArrowRight size={14} /></button>
+        : outcome(action)}</dd></div>
+      {action.stateEffect && <>
+        <div><dt>State write</dt><dd><code>{action.stateEffect.state}</code> · {action.stateEffect.storage}</dd></div>
+        {action.stateEffect.value.kind === 'input' && <div><dt>Value</dt><dd>Control input</dd></div>}
+        {action.stateEffect.value.kind === 'literal' && <div><dt>Value</dt><dd><code>{JSON.stringify(action.stateEffect.value.value)}</code></dd></div>}
+      </>}
+    </dl>
+    <Conditions conditions={action.conditions} />
+    {(action.handlerExpression || action.targetExpression || action.stateEffect?.value.expression) &&
+      <section className="map-detail-section"><h3>Source expression</h3>
+        <pre>{action.handlerExpression ?? action.targetExpression ?? action.stateEffect?.value.expression}</pre>
+      </section>}
+    <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={action.source} />
+      {action.stateEffect && action.stateEffect.source.path !== action.source.path &&
+        <Source revision={map.revision} source={action.stateEffect.source} />}
+    </section>
+  </aside>;
+
+  return <aside className="map-inspector" aria-label={current ? 'Route details' : 'Graph overview'}>
+    {current ? <>
+      <button className="map-back" type="button" onClick={() => choose({})}><ArrowLeft size={15} />Overview</button>
+      <h2>{current.label}</h2><p className="map-path">{current.path}</p>
+      <section className="map-detail-section">
+        <h3>Actions <span>{actions.length}</span></h3><Effects actions={actions} choose={chooseAction} />
+      </section>
+      {current.branches.length > 0 && <section className="map-detail-section">
+        <h3>Rendered views <span>{current.branches.length}</span></h3>
+        <ul className="map-effects">{current.branches.map(view => <li key={view.id}>
+          <button type="button" onClick={() => choose({ route: current.id, branch: view.id })}>
+            <span className="map-effect-name">{view.selector?.value ?? words(view.status)}</span>
+            <span className="map-effect-outcome">{words(view.status)}</span><ArrowRight size={14} />
+          </button>
+        </li>)}</ul>
+      </section>}
+      {current.source && <section className="map-detail-section"><h3>Route source</h3>
+        <Source revision={map.revision} source={{ path: current.source, line: 1, column: 1 }} />
+      </section>}
+    </> : <>
+      <h2>Graph overview</h2>
+      <p className="map-muted">Select a screen to see its actions, destinations, and rendered views.</p>
+      <dl className="map-overview">
+        <div><dt>Screens and layouts</dt><dd>{map.routes.length}</dd></div>
+        <div><dt>Action candidates</dt><dd>{map.byAction.size}</dd></div>
+        <div><dt>Graph nodes</dt><dd>{map.nodeCount}</dd></div>
+        <div><dt>Unresolved effects</dt><dd>{[...map.byAction.values()].filter(value => value.edge.resolution === 'unresolved').length}</dd></div>
+      </dl>
+    </>}
+  </aside>;
+}
+
+function Explorer({ map }: { map: MapIndex }) {
+  const selection = selectionFromHash(useSyncExternalStore(subscribeToHash, readHash));
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [connections, setConnections] = useState(false);
+  const current = selection.route ? map.byRoute.get(selection.route) : undefined;
+  const action = selection.action ? map.byAction.get(selection.action) : undefined;
+  const query = search.trim().toLowerCase();
+  const matches = (group: RouteGroup) => `${group.label} ${group.path} ${group.family}`.toLowerCase().includes(query);
+  function visibleActions(group: RouteGroup) {
+    return group.actions.filter(item => (filter === 'all' || item.edge.resolution === filter) &&
+      (!query || matches(group) || searchable(item).includes(query)));
+  }
+  const visible = map.routes.filter(group => (filter === 'all' && matches(group)) || visibleActions(group).length);
+  const actions = current ? visibleActions(current) : [];
+  const families = new Map<string, RouteGroup[]>();
+  for (const group of visible) families.set(group.family, [...(families.get(group.family) ?? []), group]);
+
+  return <main className="map-workspace">
+    <nav className="map-nav" aria-label="Browse routes">
+      <label className="map-search"><Search size={16} aria-hidden="true" />
+        <input type="search" aria-label="Search routes and controls" placeholder="Search routes and controls" value={search}
+          onChange={event => setSearch(event.currentTarget.value)} />
+      </label>
+      <button type="button" className="map-home" aria-pressed={!current} onClick={() => moveHash({})}><Layers size={16} />All routes</button>
+      {visible.length === 0 && <p className="map-muted">No matching routes or controls.</p>}
+      <div className="map-families">{[...families].map(([label, routes]) => <details key={label} open>
+        <summary>{label}<span>{routes.length}</span></summary>
+        <ul>{routes.map(route => <li key={route.id}>
+          <button type="button" data-testid={`InteractionMap-Route-${encodeURIComponent(route.id)}`}
+            aria-pressed={route.id === current?.id} onClick={() => moveHash({ route: route.id })}>
+            <strong>{route.label}</strong><small>{route.path}</small>
+          </button>
+        </li>)}</ul>
+      </details>)}</div>
+    </nav>
+    <div className="map-center">
+      <div className="map-toolbar">
+        <span><GitBranch size={16} aria-hidden="true" />{current ? current.path : 'All routes'}</span>
+        <div className="map-options">
+          {!current && <label><input type="checkbox" checked={connections} onChange={event => setConnections(event.target.checked)} />Route links</label>}
+          <select aria-label="Filter by resolution" value={filter} onChange={event => setFilter(event.target.value as Filter)}>
+            {FILTERS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </div>
+      </div>
+      <InteractionCanvas key={current?.id} groups={map.routes} visible={visible} current={current} actions={actions} selection={selection} showConnections={connections} choose={moveHash} />
+    </div>
+    <Inspector map={map} current={current} action={action} branchId={selection.branch} actions={actions} choose={moveHash} />
+  </main>;
+}
+
+export function loadInteractionMap(resource: URL): Promise<Load> {
+  return tracedFetch(resource.href).then(async response => {
+    if (!response.ok) throw new Error(`The graph could not be loaded (HTTP ${response.status}).`);
+    return { map: readMap(await response.json()) };
+  }).catch((error: unknown) => ({ error: error instanceof Error ? error.message : 'The graph could not be loaded.' }));
+}
+
+function MapContent({ pending }: { pending: Promise<Load> }) {
+  const load = use(pending);
+  if (load.map) return <Explorer map={load.map} />;
+  return <main className="map-load" role="alert">
+    <p>{load.error}</p>
+    <button type="button" onClick={() => location.reload()}>Reload graph</button>
+  </main>;
+}
+
+export function InteractionMapPage({ resource, pending }: { resource: URL; pending: Promise<Load> }) {
+  return <>
+    <header className="map-header">
+      <h1>App interaction map</h1>
+      <div className="map-header-links">
+        <a href="../dfs-crawl/"><BookOpen size={16} aria-hidden="true" />Recorded flows</a>
+        <a href={resource.href} download><ArrowDownToLine size={16} aria-hidden="true" />Graph JSON</a>
+      </div>
+    </header>
+    <Suspense fallback={<main className="map-load" role="status"><p>Loading the interaction graph…</p></main>}>
+      <MapContent pending={pending} />
+    </Suspense>
+  </>;
+}

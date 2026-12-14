@@ -57,8 +57,15 @@ jobs:
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
       - name: Build the dashboard
         run: |
-          pnpm --filter @tooling/ci-dashboard... install --frozen-lockfile --ignore-scripts
+          pnpm --filter @tooling/ci-dashboard... --filter mla-tamagui... install --frozen-lockfile --ignore-scripts
           pnpm --filter @tooling/ci-dashboard build
+      - name: Export the app interaction map
+        run: |
+          wf fuzzer interaction-map --out "$RUNNER_TEMP/interaction-map.json"
+          jq -e --arg commit "$GITHUB_SHA" '
+            select(.schema == "fuzzer-interaction-map/1" and (.graph.nodes | length > 0) and (.graph.edges | length > 0))
+            | .sourceRevision = $commit
+          ' "$RUNNER_TEMP/interaction-map.json" > frontend/ci-dashboard/dist/interaction-map/map.json
       - name: Export the latest ledger
         run: |
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json"
@@ -157,7 +164,7 @@ jobs:
           [ -n "$head" ] || { echo "::error::could not read the head of $GITHUB_REF_NAME"; exit 1; }
           if [ "$head" != "$GITHUB_SHA" ]; then
             comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head")
-            if ! jq -e --arg pattern '^(\.github/(actions/(setup-job|hosted-setup)/|workflows/ci-dashboard\.yml$)|frontend/ci-dashboard/|pnpm-|package\.json$|tsconfig)' '
+            if ! jq -e --arg pattern '^(\.github/(actions/(setup-job|hosted-setup)/|workflows/ci-dashboard\.yml$)|clis/fuzzer/|frontend/(ci-dashboard|mla-tamagui|libraries)/|pnpm-|package\.json$|tsconfig)' '
               .status == "ahead" and (.files | type == "array" and length < 300)
               and all(.files[]; ([.filename, .previous_filename // ""] | all(test($pattern) | not)))
               ' <<< "$comparison" > /dev/null; then
