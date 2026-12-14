@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from functools import partial
 from hashlib import sha256
+from itertools import count
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
@@ -46,6 +47,53 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_detached_candidate_when_recovered_then_only_two_exact_replays_restore_its_edge(self):
+        class RecoveryFixture(Fixture):
+            drift = False
+
+            def tap(self, strategy, selector):
+                super().tap(strategy, selector)
+                if self.drift and self.current == "a":
+                    self.current = "b"
+
+        fixture = {"id": "detached-replay", "reset": "http://localhost/",
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep")]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = RecoveryFixture()
+            options = {"platform": "browser", "build": "test", "budget": 2}
+            report = crawl.run(driver, store, fixture, **options)
+            path = Path(report["graph"])
+            graph = json.loads(path.read_text())
+            start = graph["start"]
+            action = crawl.action_key(fixture["actions"][0])
+            sibling_action = crawl.action_key(fixture["actions"][1])
+            historical, = graph["screens"][start][action]
+            current, = graph["screens"][start][sibling_action]
+            evidence = graph["screens"][start][action].pop(historical)
+            graph["screens"][start][action][current] = {"route": [
+                {"screen": start, "target": action, "nextScreen": current},
+            ]}
+            graph["replayDrift"] = [{"priorOutcomes": {historical: evidence}}]
+            previous = json.dumps(graph)
+            path.write_text(previous)
+
+            driver.drift = True
+            with (patch("fuzzer.checkpoints.time.monotonic", side_effect=count()),
+                  patch("fuzzer.checkpoints.time.sleep"),
+                  self.assertRaisesRegex(DriverError, "Checkpoint expected screen")):
+                crawl.run(driver, store, fixture, recover_to=historical, **options)
+            self.assertEqual(path.read_text(), previous)
+
+            driver.drift = False
+            driver.actions.clear()
+            result = crawl.run(driver, store, fixture, recover_to=historical, **options)
+            restored = json.loads(path.read_text())
+            self.assertEqual(driver.actions, ["a", "a"])
+            self.assertEqual(result["recoveredTransition"], evidence["route"][-1])
+            self.assertEqual(set(restored["screens"][start][action]), {current, historical})
+            self.assertEqual(restored["replayDrift"], graph["replayDrift"])
+
     def test_given_a_declared_route_control_when_the_route_shell_appears_then_only_the_rendered_screen_is_saved(self):
         class Collection(Fixture):
             def tap(self, strategy, selector):

@@ -799,6 +799,37 @@ class Crawl:
             report["pathDurationMs"] = self.save_replay(destination, route, started, checks)
         return report
 
+    def recover_detached(self, destination):
+        candidate = next((item for item in coverage.detached_candidates(self.graph)["candidates"]
+                          if item["destination"] == destination), None)
+        if candidate is None:
+            raise DriverError("replay", "No archived detached witness reaches that fingerprint")
+        route = candidate["shortestWitness"]
+        started = monotonic()
+        for attempt in (1, 2):
+            self.reset()
+            try:
+                self.restore(route, exact=True)
+            except checkpoints.CheckpointError as error:
+                evidence = {"attempt": attempt, "route": route}
+                if isinstance(error, checkpoints.CheckpointDrift):
+                    evidence.update(step=error.step, observed=error.observed)
+                raise DriverError("replay", str(error), evidence) from error
+
+        step = route[-1]
+        source, action = step["screen"], step["target"]
+        outcomes = self.graph["screens"][source].setdefault(action, {})
+        outcomes[destination] = self.evidence(route, destination, None)
+        self.graph.get("replayPending", {}).get(source, {}).pop(action, None)
+        report = {"screen": destination, "route": route, "replayedSteps": len(route),
+                  "recoveredTransition": step, "exactResets": 2}
+        if self.journey:
+            checks = self.validation.wait(self.driver)
+            report["journey"] = {"name": self.journey[0], **checks}
+            report["pathDurationMs"] = self.save_replay(destination, route, started, checks)
+        _write(self.path, self.graph)
+        return report
+
     def invalidate_replay_step(self, error):
         step = error.step
         state, action, target = (step[field] for field in ("screen", "target", "nextScreen"))
@@ -1197,7 +1228,8 @@ def graph_path(directory, fixture, platform, build):
 
 
 def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None,
-        destination=None, traversal="bfs", replay_route=None, journey=None, dataset=None, stop_requested=None):
+        destination=None, traversal="bfs", replay_route=None, journey=None, dataset=None, stop_requested=None,
+        recover_to=None):
     validate_fixture(fixture)
     if traversal not in ("bfs", "dfs", "ranked"):
         raise ValueError("Traversal must be bfs, dfs, or ranked")
@@ -1228,17 +1260,25 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
         crawler = Crawl(driver, store, fixture, platform, build, path, previous, choose, journey, dataset, trace)
         crawler.console = FixtureConsole.open(driver, fixture, trace.run_id)
         started = monotonic()
+        replaying = bool(destination or recover_to)
         try:
-            with trace.span("replay" if destination else "crawl") as fields:
-                report = (crawler.replay(destination, replay_route) if destination
-                          else crawler.advance(budget, traversal, stop_requested))
+            with trace.span("replay" if replaying else "crawl") as fields:
+                if recover_to:
+                    report = crawler.recover_detached(recover_to)
+                elif destination:
+                    report = crawler.replay(destination, replay_route)
+                else:
+                    report = crawler.advance(budget, traversal, stop_requested)
                 fields["api.outcome"] = "passed" if report.get("journey", {}).get("met", True) else "unmet"
         except DriverError as error:
             trace.flush({"fuzzer.duration": (round((monotonic() - started) * 1000), "ms")})
             if dataset is not None and crawler.graph.get("start"):
                 failure = {"ok": False, "error": str(error), "verb": error.verb,
                            "evidence": error.evidence, "durationMs": round((monotonic() - started) * 1000)}
-                dataset.save(crawler.graph, store.directory, failure, replay=bool(destination))
+                if recover_to:
+                    dataset.record_replay(path.stem, failure)
+                else:
+                    dataset.save(crawler.graph, store.directory, failure, replay=replaying)
             raise
         finally:
             app_delivery = crawler.console.close() if crawler.console is not None else {}
@@ -1254,5 +1294,5 @@ def run(driver, store, fixture, *, platform, build, budget, from_build=None, cho
             dataset.save(crawler.graph, store.directory, {
                 **report, "ok": report.get("journey", {}).get("met", True),
                 "durationMs": elapsed,
-            }, replay=bool(destination))
+            }, replay=replaying)
         return report

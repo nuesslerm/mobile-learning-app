@@ -1,5 +1,5 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
        wf fuzzer interaction-map [--root DIRECTORY] [--app DIRECTORY] [--out FILE]
        wf fuzzer navigation-contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
        wf fuzzer navigation-contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
@@ -91,6 +91,9 @@ to one matching visible prompt or a list of prompts that must all be visible.
 The crawl resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+--recover-to takes a destination from dataset detached. It restores the archived
+edge only after the rooted witness reaches the exact same fingerprints on two
+fresh resets. A failed recovery keeps the existing crawl edges.
 DFS continues directly when the live checkpoint matches the selected
 branch. When it backtracks, it can reuse a shorter verified path from the
 live screen. If that path fails a checkpoint, it resets the fixture and

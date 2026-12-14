@@ -5770,3 +5770,7 @@ A Chromium benchmark replayed the saved empty Library shell before observing the
 ### December 14 · Rank detached actions from their archived witness paths
 
 The new SQLite query reproduced the independently enumerated first missing edges in three fixture graphs. It took **341 ms** for the classic toolbar, **360 ms** for Library, and **423 ms** for Settings. The leading exact witnesses account for **1,154**, **712**, and **275** pending actions, respectively. The query keeps branches without a rooted witness in the unresolved total. Candidate counts can overlap, so the attributed total deduplicates pending actions.
+
+### December 14 · Reattach an archived outcome after strict replay
+
+From a copy of checkpoint 10, Chromium replayed the three-step Tamil handwriting path twice and restored the exact historical outcome. The CLI run took 27.98 seconds including browser startup and recording. It reopened one saved screen with 21 eligible actions and kept all other outcomes on the source action. A separate Settings About recovery reached a different fingerprint. The saved graph stayed byte-identical and SQLite gained one failed replay receipt. Test runs `run-0d19aeb005d26a2d` and `run-b671e085e813003f`.

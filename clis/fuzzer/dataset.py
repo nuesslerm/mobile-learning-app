@@ -77,11 +77,12 @@ class Dataset:
 
     def save(self, graph, store, report, *, replay=False):
         batch = [{"operation": "save", "document": document(graph, store)}]
-        run = {"kind": "replay" if replay else "crawl",
-               "verdict": "pass" if report["ok"] else "fail",
-               "durationMs": report["durationMs"], "report": encode(report), "recordings": []}
-        batch.append(run_request(batch[0]["document"]["identity"]["id"], run))
+        batch.append(crawl_run_request(batch[0]["document"]["identity"]["id"], report, replay))
         self.send(batch)
+
+    def record_replay(self, crawl, report):
+        if self.graph(crawl) is not None:
+            self.send([crawl_run_request(crawl, report, True)])
 
     def link_artifact(self, repository, artifact_id, run):
         location = repository_artifact.locator(repository, artifact_id)
@@ -185,6 +186,12 @@ def path_metrics(graph, path):
 def run_request(crawl, run, known_id=None):
     return {"operation": "run", "crawl": crawl,
             "run": {"id": known_id or checkpoints.stable_key([crawl, run]), **run}}
+
+
+def crawl_run_request(crawl, report, replay):
+    run = {"kind": "replay" if replay else "crawl", "verdict": "pass" if report["ok"] else "fail",
+           "durationMs": report["durationMs"], "report": encode(report), "recordings": []}
+    return run_request(crawl, run)
 
 
 def recorded_runs(source, graph):

@@ -73,6 +73,7 @@ def _parse():
     mode = crawl_parser.add_mutually_exclusive_group()
     mode.add_argument("--from-build")
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
+    mode.add_argument("--recover-to", help="Reattach an archived destination after two exact replays")
     crawl_parser.add_argument("--recover", action="store_true", help="Use the planner after a rejected fixture action")
     interaction_map = verbs.add_parser("interaction-map", help="Extract a source-only interaction inventory")
     interaction_map.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
@@ -371,7 +372,7 @@ def main():
                 report.update(crawl.run(driver, PathStore(args.store), fixture, platform=args.platform,
                                         build=args.build, budget=args.max_actions, from_build=args.from_build,
                                         choose=_planner_choice if args.recover else None, destination=args.replay_to,
-                                        traversal=args.traversal, journey=journey,
+                                        traversal=args.traversal, journey=journey, recover_to=args.recover_to,
                                         dataset=Dataset(args.wf, args.database) if args.database else None))
             report["ok"] = report.get("journey", {}).get("met", True)
         elif args.verb == "test":
