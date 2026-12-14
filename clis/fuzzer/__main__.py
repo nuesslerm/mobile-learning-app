@@ -110,6 +110,9 @@ def _parse():
     archive = dataset.add_parser("archive")
     archive.add_argument("--store", required=True, type=Path, action="append")
     archive.add_argument("--out", required=True, type=Path)
+    compact = dataset.add_parser("compact-archive", parents=[database])
+    compact.add_argument("--archive", required=True, type=Path, action="append")
+    compact.add_argument("--out", required=True, type=Path)
     stage = dataset.add_parser("stage")
     stage.add_argument("--directory", required=True, type=Path)
     stage.add_argument("--revision", required=True)
@@ -304,6 +307,8 @@ def main():
                 dataset = Dataset(args.wf, args.database)
                 if args.dataset_op == "import":
                     report.update(dataset.import_stores(args.store))
+                elif args.dataset_op == "compact-archive":
+                    report.update(dataset.compact_archive(args.archive, args.out))
                 elif args.dataset_op == "link-artifact":
                     report.update(dataset.link_artifact(args.repo, args.artifact, args.run))
                 else:

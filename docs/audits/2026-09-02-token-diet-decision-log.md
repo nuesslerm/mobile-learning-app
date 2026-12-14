@@ -5728,3 +5728,7 @@ One Chromium probe per strategy started from the same exact archived Settings ro
 ## 2026-12-14 · Check the mounted child header during navigation replay
 
 On the same pinned Chromium export, Weekly Contest initially reported `child-back-missing` after 3.342 seconds while the screen was blank. The settled-header check recognized the accessible “Back to Library” button and reopened the Library drawer in 6.516 seconds. The Tamil All Topics round trip still passed, taking 5.968 seconds before and 6.092 seconds after. Keep the bounded observation for child routes.
+
+## 2026-12-14 · Compact screenshot archives using the saved SQLite references
+
+One local CLI run compacted the 15.77 MiB and 38.56 MiB recovery tars against a sample SQLite index of 341 exact screenshot references from the newer checkpoint. It verified the inputs and wrote a 38.56 MiB tar in 0.47 seconds. The output SHA-256 matched the newer input exactly. Keep the offline path so final publication drops superseded captures and reuses the already compressed WebP bytes.

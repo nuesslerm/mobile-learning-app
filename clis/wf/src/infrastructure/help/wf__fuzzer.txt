@@ -7,6 +7,7 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset compact-archive --database PATH --out screenshots.tar --archive FILE [--archive FILE ...]
        wf fuzzer dataset stage --directory DIRECTORY --revision SHA
        wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
        wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
@@ -21,6 +22,10 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
 Interaction-map reads Expo routes and TypeScript/JSX controls without opening
 a device. It reports source locations, stable candidate IDs, navigation and
 sheet targets, and conditions that need runtime verification.
+
+Compact-archive builds one lossless screenshot tar from existing archives. It
+keeps the captures selected by the SQLite index and deduplicates identical
+WebP bytes without recompressing. Missing or ambiguous references fail the run.
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the

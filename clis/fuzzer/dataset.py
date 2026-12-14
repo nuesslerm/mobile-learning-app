@@ -1,5 +1,6 @@
 """Read and write crawl data through the project's SQLite store."""
 
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -92,6 +93,26 @@ class Dataset:
                 raise ValueError("The downloaded archive no longer matches its SQLite reference")
             image_archive.extract(archive, reference["image"], output)
         return {**reference, "path": str(output.resolve())}
+
+    def compact_archive(self, archives, output):
+        captures = {}
+        try:
+            with closing(sqlite3.connect(self.database.as_uri() + "?mode=ro", uri=True)) as db:
+                for source, digest in db.execute("""
+                    SELECT DISTINCT screenshot, screenshot_sha256 FROM snapshots WHERE screenshot IS NOT NULL
+                """):
+                    previous = captures.get(source)
+                    if previous and digest and previous != digest:
+                        raise ValueError(f"SQLite refers to multiple versions of screenshot {source}")
+                    captures[source] = digest or previous
+                for source, in db.execute("""
+                    SELECT before_screenshot FROM transitions WHERE before_screenshot IS NOT NULL
+                    UNION SELECT after_screenshot FROM transitions WHERE after_screenshot IS NOT NULL
+                """):
+                    captures.setdefault(source, None)
+        except sqlite3.Error as error:
+            raise ValueError(f"Could not read screenshot references from SQLite: {error}") from error
+        return image_archive.compact(archives, captures, output)
 
     def import_stores(self, stores):
         graph_count = 0

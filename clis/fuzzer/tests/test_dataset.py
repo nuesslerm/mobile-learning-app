@@ -1,10 +1,84 @@
+from base64 import b64decode
+from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
 import json
+from pathlib import Path
+import sqlite3
+import tarfile
+from tempfile import TemporaryDirectory
 import unittest
 
-from fuzzer.dataset import path_metrics
+from fuzzer import image_archive
+from fuzzer.dataset import Dataset, path_metrics
+
+
+def write_screenshot_archive(path, screenshots):
+    entries = []
+    with tarfile.open(path, "w") as archive:
+        def append(name, content):
+            member = tarfile.TarInfo(name)
+            member.size = len(content)
+            archive.addfile(member, BytesIO(content))
+
+        for source, png_digest, image in screenshots:
+            digest = sha256(image).hexdigest()
+            member = f"images/{digest}.webp"
+            if not any(row["member"] == member for row in entries):
+                append(member, image)
+            entries.append({"source": source, "sourceSha256": png_digest, "member": member,
+                            "sha256": digest, "width": 1, "height": 1})
+        append("manifest.json", json.dumps({"schema": image_archive.SCHEMA, "images": entries}).encode())
 
 
 class DatasetTest(unittest.TestCase):
+    def test_given_superseded_screenshots_when_compacted_then_only_indexed_captures_are_kept(self):
+        red = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")
+        blue = b64decode("UklGRhwAAABXRUJQVlA4TBAAAAAvAAAAAAdQwOh//wMR0f8A")
+        primary = f"crawl-screenshots/{'a' * 64}/{'b' * 64}.png"
+        variant = f"crawl-screenshots/{'c' * 64}/{'b' * 64}.png"
+        extra = f"crawl-screenshots/{'a' * 64}/{'d' * 64}.png"
+        discarded = f"crawl-screenshots/{'a' * 64}/{'e' * 64}.png"
+        with TemporaryDirectory() as working:
+            directory = Path(working)
+            old, new, output = (directory / name for name in ("old.tar", "new.tar", "output.tar"))
+            write_screenshot_archive(old, [(primary, "1" * 64, red), (variant, "1" * 64, red),
+                                           (discarded, "1" * 64, red)])
+            write_screenshot_archive(new, [(primary, "2" * 64, blue), (extra, "2" * 64, blue)])
+            database = directory / "crawl.sqlite"
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute("CREATE TABLE snapshots(screenshot, screenshot_sha256)")
+                connection.execute("CREATE TABLE transitions(before_screenshot, after_screenshot)")
+                connection.executemany("INSERT INTO snapshots VALUES (?, ?)",
+                                       [(primary, "2" * 64), (variant, "1" * 64)])
+                connection.execute("INSERT INTO transitions VALUES (?, ?)", (primary, extra))
+
+            receipt = Dataset("wf", database).compact_archive([old, new], output)
+
+            self.assertEqual(receipt["uniqueImages"], 2)
+            manifest = image_archive.verify(output)["images"]
+            self.assertEqual({row["source"]: row["sourceSha256"] for row in manifest},
+                             {primary: "2" * 64, extra: "2" * 64, variant: "1" * 64})
+
+    def test_given_a_missing_indexed_version_when_compacted_then_existing_archive_is_preserved(self):
+        red = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")
+        source = f"crawl-screenshots/{'a' * 64}/{'b' * 64}.png"
+        with TemporaryDirectory() as working:
+            directory = Path(working)
+            archive, output = directory / "input.tar", directory / "output.tar"
+            write_screenshot_archive(archive, [(source, "1" * 64, red)])
+            output.write_bytes(archive.read_bytes())
+            database = directory / "crawl.sqlite"
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute("CREATE TABLE snapshots(screenshot, screenshot_sha256)")
+                connection.execute("CREATE TABLE transitions(before_screenshot, after_screenshot)")
+                connection.execute("INSERT INTO snapshots VALUES (?, ?)", (source, "2" * 64))
+
+            with self.assertRaisesRegex(ValueError, "No archived screenshot matches the SQLite hash"):
+                Dataset("wf", database).compact_archive([archive], output)
+
+            self.assertEqual(output.read_bytes(), archive.read_bytes())
+
     def test_given_a_journey_with_a_detour_and_a_replay_failure_when_compared_then_both_are_reported(self):
         plan = {"met": True, "checks": {"kind": "visible", "selector": {"id": "complete"}}}
         steps = [{"source": "root", "action": "open", "destination": "side"},

@@ -1,5 +1,6 @@
 """Lossless screenshot archives and verification by manifest."""
 
+from contextlib import ExitStack
 from hashlib import sha256
 import io
 import json
@@ -105,6 +106,46 @@ def verify(archive):
         return _verify(archive)
     except (AttributeError, KeyError, TypeError, tarfile.TarError) as error:
         raise ValueError("Invalid screenshot archive") from error
+
+
+def compact(archives, captures, output):
+    if not captures:
+        raise ValueError("SQLite has no screenshot references")
+    output = output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as stack, tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        available = {}
+        for path in sorted({path.resolve() for path in archives}):
+            verified = verify(path)
+            source_tar = stack.enter_context(tarfile.open(path, "r:"))
+            for entry in verified["images"]:
+                source = entry["source"]
+                if source in captures:
+                    available.setdefault(source, {}).setdefault(entry["sourceSha256"], (source_tar, entry))
+
+        archive = Path(temp) / "screenshots.tar"
+        entries = []
+        written = set()
+        with tarfile.open(archive, "w") as tar:
+            for source, expected in sorted(captures.items()):
+                candidates = available.get(source, {})
+                if expected is None:
+                    if len(candidates) != 1:
+                        raise ValueError(f"SQLite has no hash for screenshot {source} and the archive match is not unique")
+                    expected = next(iter(candidates))
+                if expected not in candidates:
+                    raise ValueError(f"No archived screenshot matches the SQLite hash for {source}")
+                source_tar, entry = candidates[expected]
+                member = entry["member"]
+                if member not in written:
+                    _write_member(tar, member, source_tar.extractfile(member).read())
+                    written.add(member)
+                entries.append(entry)
+            _write_member(tar, MANIFEST, encode({"schema": SCHEMA, "images": entries}).encode())
+        receipt = verify(archive)
+        archive.replace(output)
+    return {"archive": str(output), "sha256": receipt["sha256"], "archiveBytes": receipt["archiveBytes"],
+            "captureReferences": len(entries), "uniqueImages": len(written)}
 
 
 def _verify(archive):
