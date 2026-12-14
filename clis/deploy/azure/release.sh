@@ -19,7 +19,7 @@ source_url="https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/$SOU
 wf_url=https://github.com/nuesslerm/mobile-learning-app/releases/download/azure-rca-$SOURCE_COMMIT/wf-linux-arm64.tar.gz
 paths=(backend/remote-chat-agent clis/t3-serve clis/orca-serve)
 projects=(mla-azure-rca mla-azure-t3 mla-azure-orca)
-services=("agent opencode stt tailscale" "app tailscale" "app tailscale")
+services=("agent stt tailscale" "app tailscale" "app tailscale")
 
 printf '%s' "$RCA_ENV_B64" | base64 --decode > "$incoming/compose.env"
 unset RCA_ENV_B64
