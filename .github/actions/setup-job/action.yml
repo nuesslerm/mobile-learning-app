@@ -9,6 +9,9 @@ inputs:
   artifact:
     description: The artifact holding the binaries (clis for x64, clis-arm for arm64)
     default: clis
+  clis-run-id:
+    description: Run that uploaded the CLI artifact, when it was built in a separate workflow
+    default: ""
   job:
     description: The job's name (the runner sampler's file name)
     required: true
@@ -65,6 +68,7 @@ runs:
         pnpm-cache-driver: ${{ inputs.pnpm-cache-driver }}
         save-pnpm: ${{ inputs.save-pnpm }}
         clis-artifact: ${{ inputs.artifact }}
+        clis-run-id: ${{ inputs.clis-run-id }}
         keep-android: ${{ inputs.keep-android }}
     - uses: ./.github/actions/hosted-stats
       if: ${{ inputs.wf-source == 'none' }}

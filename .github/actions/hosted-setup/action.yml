@@ -27,6 +27,9 @@ inputs:
   clis-artifact:
     description: The artifact holding the binaries (clis for x64, clis-arm for an arm64 runner)
     default: clis
+  clis-run-id:
+    description: Run that uploaded the CLI artifact, when it was built in a separate workflow
+    default: ""
   keep-android:
     description: Keep the Android SDK the hosted image carries (the Android e2e job boots its emulator from it)
     default: "false"
@@ -68,6 +71,8 @@ runs:
       with:
         name: ${{ inputs.clis-artifact }}
         path: ${{ runner.temp }}/clis-bin
+        run-id: ${{ inputs.clis-run-id || github.run_id }}
+        github-token: ${{ inputs.clis-run-id != '' && github.token || '' }}
     - name: wf and its sibling binaries on PATH
       shell: bash
       run: |

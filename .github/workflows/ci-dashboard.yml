@@ -36,10 +36,24 @@ jobs:
         with:
           ref: dev
           fetch-depth: 0
+      - name: Locate the hosted dev CLI build
+        id: clis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-hosted-all.yml/runs?branch=dev&event=push&per_page=40" \
+            --jq '[.workflow_runs[].id]')
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=clis&per_page=100" \
+            | jq -er --argjson runs "$runs" '
+                [ .artifacts[] | select(.expired == false)
+                  | .workflow_run.id as $id | select($runs | index($id)) ]
+                | max_by(.created_at) | .workflow_run.id // empty')
+          echo "run-id=$run" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-job
         with:
           job: report
           install: 'false'
+          clis-run-id: ${{ steps.clis.outputs.run-id }}
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
       - name: Build the dashboard
