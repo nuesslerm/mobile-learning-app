@@ -5720,3 +5720,7 @@ The dark Library proof selected each of two identically named saved rows by its 
 ## 2026-12-14 · Keep Impeccable on demand
 
 One local engine probe returned 0.1.42 in 38 ms. The skill description is 591 bytes. Keep the locked skill in the repository with manual invocation for UI review.
+
+## 2026-12-14 · Use shorter verified restores for the saved fuzzer frontier
+
+One Chromium probe per strategy started from the same exact archived Settings root and added one different, previously pending transition. DFS took 79.008 seconds and 59 inputs (42 taps and 17 swipes). Ranked traversal took 10.496 seconds and five taps. Both matched the stored root hierarchy and kept all 605 archived transitions. Keep ranked traversal as an explicit option for resumed sweeps. This pilot measures the next pending action, so the two strategies exercised different branches.

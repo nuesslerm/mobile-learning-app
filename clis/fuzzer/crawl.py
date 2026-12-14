@@ -809,16 +809,20 @@ class Crawl:
             journey_result = self.graph.get("journeys", {}).get(self.journey_key)
             if not journey_result:
                 journey_result = self.check_journey(root, [])
-        can_resume_viewports = (self.platform == "browser" and traversal == "dfs" and not self.journey
+        exact_restore = traversal in ("dfs", "ranked")
+        can_resume_viewports = (self.platform == "browser" and exact_restore and not self.journey
                                 and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions")))
         prior_deferrals = ({tuple(outcome) for outcome in self.graph.pop("viewportRestoreSweep", [])}
                            if can_resume_viewports else set())
         skipped_outcomes = prior_deferrals.copy()
         viewport_misses = Counter()
-        find_frontier = (partial(coverage.depth_frontier, prefer=self.fixture.get("preferActionPrefixes", ()),
-                                 skipped_outcomes=skipped_outcomes)
-                         if traversal == "dfs" else coverage.frontier)
-        live_route = [] if traversal == "dfs" else None
+        if exact_restore:
+            scheduler = coverage.ranked_frontier if traversal == "ranked" else coverage.depth_frontier
+            find_frontier = partial(scheduler, prefer=self.fixture.get("preferActionPrefixes", ()),
+                                    skipped_outcomes=skipped_outcomes)
+        else:
+            find_frontier = coverage.frontier
+        live_route = [] if exact_restore else None
         restore_failures = {}
         drift_attempts = Counter()
         checkpointed = False
@@ -863,7 +867,7 @@ class Crawl:
                     current, offered = self.checkpoint
                 else:
                     current, route = self.restore_frontier(state, key, route, live_route, root, blocked,
-                                                           traversal == "dfs", skipped_outcomes=skipped_outcomes,
+                                                           exact_restore, skipped_outcomes=skipped_outcomes,
                                                            stop_requested=stop_requested)
                     if stop_requested is not None and stop_requested():
                         raise RestoreInterrupted
@@ -874,7 +878,7 @@ class Crawl:
                 if key is None:
                     self.reuse_build(current, route)
                     _write(self.path, self.graph)
-                    live_route = route if traversal == "dfs" and self.checkpoint[0] == current else None
+                    live_route = route if exact_restore and self.checkpoint[0] == current else None
                     continue
                 if current != state or key not in offered:
                     raise DriverError("checkpoint", "Selected action is unavailable on the restored screen")
@@ -882,7 +886,7 @@ class Crawl:
                     raise DriverError("checkpoint", "Scroll retry requires the exact source checkpoint")
                 if key in self.graph["deferred"].get(self.checkpoint[0], ()):
                     _write(self.path, self.graph)
-                    live_route = route if traversal == "dfs" and self.checkpoint[0] == current else None
+                    live_route = route if exact_restore and self.checkpoint[0] == current else None
                     if self.checkpoint[0] != current:
                         restore_failures[state, key] = {"screen": state, "action": key,
                                                         "error": "Action is covered in the restored viewport"}
@@ -902,7 +906,7 @@ class Crawl:
             except checkpoints.CheckpointDrift as error:
                 step = error.step
                 pair = (step["screen"], step["target"])
-                alternate = self.viewport_alternative(error, root) if traversal == "dfs" else None
+                alternate = self.viewport_alternative(error, root) if exact_restore else None
                 if alternate and not (self.fixture.get("mimicTrace") or self.fixture.get("captureTransitions")):
                     missed = (*pair, step["nextScreen"])
                     viewport_misses[missed] += 1
@@ -934,7 +938,7 @@ class Crawl:
                     restore_failures[state, key] = {"screen": state, "action": key, "error": str(error)}
                     live_route = None
                     continue
-                if (traversal == "dfs" and isinstance(error, HarnessTimeout) and error.verb == "swipe"
+                if (exact_restore and isinstance(error, HarnessTimeout) and error.verb == "swipe"
                         and self.graph["actions"][key]["verb"] == "scroll" and not scroll_timeout):
                     self.graph.setdefault("pendingScrollTimeouts", {}).setdefault(state, {})[key] = str(error)
                     scroll_retry = {"screen": state, "action": key, "error": str(error)}
@@ -964,7 +968,7 @@ class Crawl:
                 self.reuse_build(target, reached)
                 if peers:
                     coverage.reuse_reachable(self.graph, peers, target, reached)
-                live_route = (reached if target != state else route) if traversal == "dfs" else None
+                live_route = (reached if target != state else route) if exact_restore else None
                 if self.journey:
                     journey_result = self.check_journey(target, reached)
             _write(self.path, self.graph)
@@ -1112,8 +1116,8 @@ def graph_path(directory, fixture, platform, build):
 def run(driver, store, fixture, *, platform, build, budget, from_build=None, choose=None,
         destination=None, traversal="bfs", replay_route=None, journey=None, dataset=None, stop_requested=None):
     validate_fixture(fixture)
-    if traversal not in ("bfs", "dfs"):
-        raise ValueError("Traversal must be bfs or dfs")
+    if traversal not in ("bfs", "dfs", "ranked"):
+        raise ValueError("Traversal must be bfs, dfs, or ranked")
     if not build or budget < 1:
         raise ValueError("Supply a build identity and a positive action budget")
     if from_build == build:

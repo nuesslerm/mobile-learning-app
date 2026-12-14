@@ -1174,6 +1174,29 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual((current, action), ("child", "deep"))
         self.assertEqual(route, [{"screen": "root", "target": "a", "nextScreen": "child"}])
 
+    def test_given_ranked_frontier_when_preferred_action_is_near_then_ranker_preserves_cost_and_reachability(self):
+        from fuzzer.coverage import ranked_frontier
+
+        screens = {
+            "root": {"go": {"child": {}}, "fallback": {}},
+            "child": {"continue": {"middle": {}}, "relevant": {}},
+            "middle": {"continue": {"deep": {}}},
+            "deep": {"relevant": {}},
+        }
+        self.assertEqual(
+            ranked_frontier(screens, "root", {}, prefer=("relevant",)),
+            ("child", "relevant", [{"screen": "root", "target": "go", "nextScreen": "child"}]),
+        )
+        self.assertEqual(
+            ranked_frontier(screens, "root", {("child", "relevant"): 2}, prefer=("relevant",)),
+            ("root", "fallback", []),
+        )
+        self.assertEqual(
+            ranked_frontier(screens, "root", {}, prefer=("relevant",),
+                            skipped_outcomes={("root", "go", "child")}),
+            ("root", "fallback", []),
+        )
+
     def test_given_swipe_recipe_when_its_handle_is_unique_then_dfs_records_and_replays_it(self):
         class SheetFixture(Fixture):
             screens = {"start": screen("Sheet", "SheetHandle"), "closed": screen("Closed")}

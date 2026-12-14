@@ -67,7 +67,7 @@ def _parse():
     crawl_parser.add_argument("--catalog", type=Path, required=True)
     crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
     crawl_parser.add_argument("--max-actions", type=int, default=25)
-    crawl_parser.add_argument("--traversal", choices=["bfs", "dfs"], default="bfs")
+    crawl_parser.add_argument("--traversal", choices=["bfs", "dfs", "ranked"], default="bfs")
     crawl_parser.add_argument("--journey", help="Check a named journey from the fixture catalog")
     crawl_parser.add_argument("--database", type=Path, help="Persist this crawl in the SQLite dataset")
     mode = crawl_parser.add_mutually_exclusive_group()

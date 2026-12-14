@@ -1,5 +1,5 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
        wf fuzzer interaction-map [--root DIRECTORY] [--app DIRECTORY] [--out FILE]
        wf fuzzer navigation-contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
        wf fuzzer navigation-contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
@@ -42,7 +42,10 @@ validated command names, and replay can search by command.
 
 Crawl starts from a resettable fixture. Breadth-first traversal is the default.
 Use --traversal dfs to follow a verified branch before trying its siblings.
-Both orders can resume the same graph and retain screen and action evidence. The
+Use --traversal ranked to minimize the verified restore path while favoring
+preferActionPrefixes. Ranked compares each unmatched action as if it required
+two extra restore steps. It uses the same exact restore rules as DFS.
+All orders can resume the same graph and retain screen and action evidence. The
 catalog contains fixtures with an id, a reset URL, and safe actions.
 
 Configured Better Stack OTLP credentials enable telemetry for crawls and

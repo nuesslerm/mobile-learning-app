@@ -70,6 +70,19 @@ def depth_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=()):
                  if not outcomes), None)
 
 
+def ranked_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=()):
+    def cost(task):
+        current, name, route = task
+        priority = next((index for index, prefix in enumerate(prefer) if name.startswith(prefix)), len(prefer))
+        penalty = 2 if prefer and priority == len(prefer) else 0
+        return len(route) + penalty, priority, len(route), name, current
+
+    tasks = ((current, name, route)
+             for current, route, actions in walks(screens, state, repeats, skipped_outcomes=skipped_outcomes)
+             for name, outcomes in actions.items() if not outcomes)
+    return min(tasks, key=cost, default=None)
+
+
 def route_to_frontier(screens, state, repeats):
     next_action = frontier(screens, state, repeats)
     if next_action is None:
