@@ -76,6 +76,13 @@ def _parse():
     interaction_map.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     interaction_map.add_argument("--app", type=Path, default=Path("frontend/mla-tamagui"))
     interaction_map.add_argument("--out", type=Path, help="Write the full map to this JSON file")
+    contracts = verbs.add_parser("navigation-contracts", help="Plan and verify source-derived navigation checks")
+    contracts.add_argument("--map", type=Path, required=True)
+    contracts.add_argument("--out", type=Path, help="Write the plan or verification receipt as JSON")
+    contracts.add_argument("--verify", metavar="CONTRACT_ID", help="Replay a runnable sidebar child-return check")
+    contracts.add_argument("--reset", help="Browser fixture reset URL for verification")
+    contracts.add_argument("--device", help="Use an existing browser device")
+    contracts.add_argument("--screenshots", type=Path, help="Save verification screenshots in this directory")
     dataset = verbs.add_parser("dataset").add_subparsers(dest="dataset_op", required=True)
     database = Parser(add_help=False)
     database.add_argument("--database", required=True, type=Path)
@@ -131,6 +138,8 @@ def _parse():
     queue.add_parser("steer", parents=[socket]).add_argument("note")
     queue.add_parser("stop", parents=[socket])
     args = parser.parse_args()
+    if args.verb == "navigation-contracts" and bool(args.verify) != bool(args.reset):
+        parser.error("--verify and --reset must be supplied together")
     if args.verb == "crawl" and (args.validate or args.open):
         parser.error("crawl reads the fixture reset and action policy from --catalog")
     if args.verb == "test" and args.validate is not None:
@@ -222,6 +231,27 @@ def main():
             else:
                 report.update(mapping)
             report["ok"] = True
+        elif args.verb == "navigation-contracts":
+            from . import navigation_contracts
+
+            planned = navigation_contracts.plan(json.loads(args.map.read_text(encoding="utf-8")))
+            if args.verify:
+                case = next((item for item in planned["checks"] if item["id"] == args.verify), None)
+                if case is None:
+                    raise ValueError(f"Unknown navigation contract {args.verify}")
+                if args.screenshots:
+                    args.screenshots.mkdir(parents=True, exist_ok=True)
+                with HarnessDriver.connect(args.wf, "browser", device=args.device) as driver:
+                    checked = navigation_contracts.verify_sidebar_child(driver, case, args.reset, args.screenshots)
+                report.update(verification=checked, ok=checked["passed"])
+            else:
+                report.update(planned, ok=True)
+            if args.out:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+                if not args.verify:
+                    report = {"schema": report["schema"], "ok": True, "out": str(args.out.resolve()),
+                              "checks": len(planned["checks"]), "risks": len(planned["risks"])}
         elif args.verb == "dataset":
             if args.dataset_op == "archive":
                 report.update(image_archive.create(args.store, args.out))
