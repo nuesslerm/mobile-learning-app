@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const SPEC: Spec = Spec { values: &["only", "dir", "wait", "rca-port", "leetcode-port", "stt-port", "opencode-port"], flags: &["no-build"], positional: Positional::Exactly(1), ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["only", "dir", "wait", "rca-port", "leetcode-port", "stt-port"], flags: &["no-build"], positional: Positional::Exactly(1), ..Spec::NONE };
 const STATE: &str = "backends.json";
 const DEFAULT_WAIT_S: u64 = 60;
 const STOP_WAIT: Duration = Duration::from_secs(5);
@@ -20,8 +20,9 @@ const STOP_WAIT: Duration = Duration::from_secs(5);
 enum Kind {
     /// A crate `cargo build` makes.
     Cargo,
-    /// `opencode serve` of the PATH (or OPENCODE_BIN), for rca-service's model calls; asked at `/app`.
-    Opencode,
+    /// `rca-exec serve`, attached to the rca-service started before it: the executor that runs `opencode` for rca-service's model calls. It listens
+    /// on nothing; it says `attached` when the service has accepted it.
+    Exec,
     /// The faster-whisper sidecar (`backend/remote-chat-agent/stt/server.py`, run by STT_PYTHON or python3), for rca-service's transcription.
     Stt,
     /// A desktop a phone pairs with: the integration tests' chain (`clis/t3-serve/examples/chain.rs`), t3-serve over an rca service and executor of
@@ -42,11 +43,11 @@ struct Def {
     default: bool,
 }
 
-// the order is the start order: rca-service reads the urls of the two before it
+// the order is the start order: rca-service reads the url of stt, and rca-exec attaches to rca-service
 const DEFS: [Def; 5] = [
     Def { name: "stt", kind: Kind::Stt, manifest: "", package: "stt", bin_env: "STT_SERVER", port_flag: "stt-port", health: "/health", default: false },
-    Def { name: "opencode-server", kind: Kind::Opencode, manifest: "", package: "opencode", bin_env: "OPENCODE_BIN", port_flag: "opencode-port", health: "/app", default: false },
     Def { name: "rca-service", kind: Kind::Cargo, manifest: "backend/remote-chat-agent/Cargo.toml", package: "rca-service", bin_env: "RCA_SERVICE_BIN", port_flag: "rca-port", health: "/health", default: true },
+    Def { name: "rca-exec", kind: Kind::Exec, manifest: "clis/Cargo.toml", package: "rca-exec", bin_env: "RCA_EXEC_BIN", port_flag: "", health: "", default: false },
     Def { name: "leetcode-backend", kind: Kind::Cargo, manifest: "backend/leetcode-backend/Cargo.toml", package: "leetcode-backend-rs", bin_env: "LEETCODE_BACKEND_BIN", port_flag: "leetcode-port", health: "/health", default: true },
     Def { name: "agent-desktop", kind: Kind::Desktop, manifest: "clis/Cargo.toml", package: "t3-serve", bin_env: "AGENT_DESKTOP_BIN", port_flag: "", health: "/.well-known/t3/environment", default: false },
 ];
@@ -55,6 +56,8 @@ const DEFS: [Def; 5] = [
 const DESKTOP_REPLY: &str = "Hello from the scripted agent";
 /// The desktop's first start builds the programs of its chain that no variable names.
 const DESKTOP_BUILD_WAIT: Duration = Duration::from_secs(900);
+/// The workspace rca-service's asks run at, and the one `rca-exec` attaches as.
+const EXEC_WORKSPACE: &str = "e2e";
 
 fn fail(error: impl Into<String>, next: &str) -> i32 {
     println!("{}", json!({ "ok": false, "error": error.into(), "next": next }));
@@ -75,7 +78,7 @@ pub fn run(args: &[String]) -> i32 {
 fn up(p: &wf_kit::args::Parsed, dir: &Path) -> i32 {
     let wanted: Vec<&str> = p.val("only").map(|v| v.split(',').map(str::trim).filter(|s| !s.is_empty()).collect()).unwrap_or_else(|| DEFS.iter().filter(|d| d.default).map(|d| d.name).collect());
     if let Some(bad) = wanted.iter().find(|w| !DEFS.iter().any(|d| d.name == **w)) {
-        return fail(format!("unknown backend '{bad}'"), "wf test backends up [--only stt,opencode-server,rca-service,leetcode-backend,agent-desktop]");
+        return fail(format!("unknown backend '{bad}'"), "wf test backends up [--only stt,rca-service,rca-exec,leetcode-backend,agent-desktop]");
     }
     if let Some(state) = read_state(dir) {
         let alive: Vec<String> = recorded(&state).into_iter().filter(is_ours).map(|r| format!("{} (pid {})", r.name, r.pid)).collect();
@@ -111,6 +114,9 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
     if def.kind == Kind::Desktop {
         return start_desktop(def, &bin, dir, wait.max(DESKTOP_BUILD_WAIT), peers);
     }
+    if def.kind == Kind::Exec {
+        return start_exec(def, &bin, dir, wait, peers);
+    }
     let port = match p.val(def.port_flag) {
         Some(v) => v.parse::<u16>().map_err(|_| format!("--{} wants a port number, got '{v}'", def.port_flag))?,
         None => free_port()?,
@@ -122,17 +128,12 @@ fn start_one(def: &Def, p: &wf_kit::args::Parsed, dir: &Path, wait: Duration, pe
     let log_file = std::fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
     let mut command = match def.kind {
         Kind::Cargo => Command::new(&bin),
-        Kind::Opencode => {
-            let mut c = Command::new(&bin);
-            c.args(["serve", "--hostname", "127.0.0.1", "--port", &port.to_string()]);
-            c
-        }
         Kind::Stt => {
             let mut c = Command::new(std::env::var_os("STT_PYTHON").filter(|v| !v.is_empty()).unwrap_or_else(|| "python3".into()));
             c.arg(&bin);
             c
         }
-        Kind::Desktop => unreachable!("start_desktop starts it"),
+        Kind::Desktop | Kind::Exec => unreachable!("start_desktop and start_exec start them"),
     };
     command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default()).env("HOME", &home).current_dir(&home).envs(server_env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     // its own process group, so `down` stops it with whatever it started and it outlives this command
@@ -224,6 +225,46 @@ fn start_desktop(def: &Def, bin: &Path, dir: &Path, wait: Duration, peers: &[Val
     }))
 }
 
+/// Starts the executor and waits for the `attached` line it prints once rca-service has accepted it. Its root is rca-service's own home, so the
+/// directory of the service's asks (`RCA_ASK_ROOT`) is inside it. The provider key reaches opencode through the executor's environment only.
+fn start_exec(def: &Def, bin: &Path, dir: &Path, wait: Duration, peers: &[Value]) -> Result<Value, String> {
+    let service = peers.iter().find(|p| p["name"] == "rca-service").ok_or("rca-exec attaches to rca-service: start it too (--only rca-service,rca-exec)")?;
+    let url = service["url"].as_str().ok_or("rca-service has no url")?;
+    let bearer = service["env"]["CHAT_AGENT_API_SECRET"].as_str().ok_or("rca-service names no CHAT_AGENT_API_SECRET")?;
+    let key = std::env::var("OPENCODE_GO_API_KEY").ok().filter(|v| !v.is_empty()).ok_or("rca-exec needs OPENCODE_GO_API_KEY in its environment")?;
+    let root = dir.join("rca-service-home");
+    let home = dir.join(format!("{}-home", def.name));
+    std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
+    let log = dir.join(format!("{}.log", def.name));
+    let said = dir.join(format!("{}.json", def.name));
+    let open = |path: &Path| std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()));
+    let config = wf_kit::root::repo_root().join("infra/rca-exec/opencode-config.json");
+    let mut command = Command::new(bin);
+    command.args(["serve", "--rca-url", url, "--workspace", EXEC_WORKSPACE, "--root"]).arg(&root).arg("--worktree-base").arg(home.join("worktrees")).arg("--reconnect");
+    command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default()).env("HOME", &home).current_dir(&home);
+    command.env("CHAT_AGENT_API_SECRET", bearer).env("OPENCODE_API_KEY", key).env("OPENCODE_CONFIG", config).env("npm_config_cache", home.join("npm-cache"));
+    command.process_group(0).stdin(Stdio::null()).stdout(open(&said)?).stderr(open(&log)?);
+    let mut child = command.spawn().map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
+    let pid = child.id();
+    let attached = waits::wait_until("the executor says it is attached", wait, || {
+        if let Ok(Some(status)) = child.try_wait() {
+            return Some(Err(status));
+        }
+        let line = std::fs::read_to_string(&said).unwrap_or_default();
+        line.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|v| v["event"] == "attached").map(Ok)
+    });
+    match attached {
+        Ok(Ok(_)) => {}
+        Ok(Err(status)) => return Err(format!("{} ended with {status} before it attached; log {}:\n{}\n{}", def.name, log.display(), tail(&log), tail(&said))),
+        Err(_) => {
+            kill_group(pid, true);
+            let _ = child.wait();
+            return Err(format!("{} did not attach within {}s; log {}:\n{}", def.name, wait.as_secs(), log.display(), tail(&log)));
+        }
+    }
+    Ok(json!({ "name": def.name, "url": url, "pid": pid, "bin": bin.display().to_string(), "log": log.display().to_string(), "env": {} }))
+}
+
 /// The server's own environment and the one a test (or an app export) points at it with. Secrets are made for this run alone.
 type EnvPairs = Vec<(String, String)>;
 
@@ -233,17 +274,6 @@ fn environment(def: &Def, port: u16, home: &Path, peers: &[Value]) -> Result<(En
     let peer_url = |name: &str| peers.iter().find(|p| p["name"] == name).and_then(|p| p["url"].as_str().map(str::to_string));
     Ok(match def.name {
         "stt" => (vec![s("PORT", port.to_string()), s("STT_MODEL", std::env::var("STT_MODEL").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "tiny.en".into()))], vec![s("STT_URL", format!("{url}/transcribe"))]),
-        "opencode-server" => {
-            // the key reaches the child through its environment only: not argv, not a file, not the JSON printed below
-            let key = std::env::var("OPENCODE_GO_API_KEY").ok().filter(|v| !v.is_empty()).ok_or("opencode-server needs OPENCODE_GO_API_KEY in the environment (wf secret get OPENCODE_GO_API_KEY --backend bitwarden)")?;
-            let config = wf_kit::root::repo_root().join("backend/remote-chat-agent/opencode-server/server-config.json");
-            let server = vec![
-                s("OPENCODE_API_KEY", key),
-                s("OPENCODE_CONFIG", config.display().to_string()),
-                s("npm_config_cache", home.join("npm-cache").display().to_string()),
-            ];
-            (server, vec![s("OPENCODE_SERVER_URL", url)])
-        }
         "rca-service" => {
             let secret = random_hex();
             let mut server = vec![
@@ -254,25 +284,11 @@ fn environment(def: &Def, port: u16, home: &Path, peers: &[Value]) -> Result<(En
                 s("RCA_ASK_ROOT", home.join("asks").display().to_string()),
                 s("RCA_LEDGER_FILE", home.join("ledger.json").display().to_string()),
             ];
-            // the opencode server and the speech sidecar: the ones started just before (--only), else the caller's environment
-            if let Some(u) = peer_url("opencode-server") {
-                server.push(s("OPENCODE_SERVER_URL", u));
-            } else {
-                for key in ["OPENCODE_SERVER_URL", "OPENCODE_SERVER_PASSWORD"] {
-                    if let Some(v) = std::env::var(key).ok().filter(|v| !v.is_empty()) {
-                        server.push(s(key, v));
-                    }
-                }
-            }
+            // the executor that answers asks and runs opencode attaches under this workspace (when `rca-exec` is started)
+            server.push(s("RCA_ASK_EXECUTOR", EXEC_WORKSPACE.into()));
+            // the speech sidecar: the one started just before (--only), else the caller's environment
             if let Some(u) = peer_url("stt") {
                 server.push(s("STT_URL", format!("{u}/transcribe")));
-            }
-            if peer_url("opencode-server").is_some() {
-                server.push(s("OPENCODE_CWD", home.display().to_string()));
-                // the planner's own default model signs in with a Kimi key this job does not hold (every plan answered "Invalid Authentication"): the model it
-                // plans with is one the opencode-go key serves, unless the caller names another
-                let model = std::env::var("OPENCODE_TEXT_MODEL").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "opencode-go/kimi-k2.7-code".into());
-                server.push(s("OPENCODE_TEXT_MODEL", model));
             }
             let consumer = vec![
                 s("RCA_HOST", "127.0.0.1".into()),
@@ -307,16 +323,20 @@ fn environment(def: &Def, port: u16, home: &Path, peers: &[Value]) -> Result<(En
 /// the chain tests' rigs share for `rca-service`, so the same build serves both).
 fn binary(def: &Def, no_build: bool) -> Result<PathBuf, String> {
     match def.kind {
-        Kind::Opencode => return on_path(def, "opencode"),
         Kind::Stt => {
             let path = std::env::var_os(def.bin_env).filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join("backend/remote-chat-agent/stt/server.py"));
             return if path.is_file() { Ok(path) } else { Err(format!("{} is no file", path.display())) };
         }
-        Kind::Cargo | Kind::Desktop => {}
+        Kind::Cargo | Kind::Desktop | Kind::Exec => {}
     }
     if let Some(named) = std::env::var_os(def.bin_env).filter(|v| !v.is_empty()) {
         let path = PathBuf::from(named);
         return if path.is_file() { Ok(path) } else { Err(format!("{}={} is no file", def.bin_env, path.display())) };
+    }
+    if def.kind == Kind::Exec {
+        if let Some((_, beside)) = beside_wf(def.bin_env, "rca-exec") {
+            return Ok(PathBuf::from(beside));
+        }
     }
     let repo = wf_kit::root::repo_root();
     let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| repo.join("target")).join(format!("{}-build", def.name));
@@ -341,15 +361,6 @@ fn binary(def: &Def, no_build: bool) -> Result<PathBuf, String> {
     } else {
         Err(format!("building {} failed ({status})", def.package))
     }
-}
-
-/// The program a variable names, else `program` found on the PATH (as a full path, which is also what the process's command line shows).
-fn on_path(def: &Def, program: &str) -> Result<PathBuf, String> {
-    if let Some(named) = std::env::var_os(def.bin_env).filter(|v| !v.is_empty()) {
-        let path = PathBuf::from(named);
-        return if path.is_file() { Ok(path) } else { Err(format!("{}={} is no file", def.bin_env, path.display())) };
-    }
-    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).map(|d| d.join(program)).find(|p| p.is_file()).ok_or_else(|| format!("no `{program}` on the PATH (or name one in {})", def.bin_env))
 }
 
 fn free_port() -> Result<u16, String> {

@@ -315,13 +315,13 @@ mod changed_images_tests {
     fn given_the_hashes_of_three_images_when_one_moved_and_one_cannot_be_hashed_then_those_two_are_named() {
         // Given three images, the second moved between the two commits and the third cannot be hashed at the running one
         let then = |image: &str| if image == "stt" { Err("no Dockerfile".to_string()) } else { Ok(format!("{image}-1")) };
-        let now = |image: &str| Ok(if image == "opencode-server" { "opencode-server-2".to_string() } else { format!("{image}-1") });
+        let now = |image: &str| Ok(if image == "mla-map" { "mla-map-2".to_string() } else { format!("{image}-1") });
 
         // When the changed images are listed
-        let moved = changed_images(&["remote-chat-agent", "opencode-server", "stt"], &then, &now);
+        let moved = changed_images(&["remote-chat-agent", "mla-map", "stt"], &then, &now);
 
         // Then the moved one and the one that cannot be shown unchanged are named, in order
-        assert_eq!(moved, ["opencode-server", "stt"]);
+        assert_eq!(moved, ["mla-map", "stt"]);
     }
 }
 

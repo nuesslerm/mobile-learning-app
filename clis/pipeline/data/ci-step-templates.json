@@ -1,27 +1,66 @@
 {
   "rust": {
     "runs_on": "ubuntu-24.04",
-    "setup": { "wf-source": "artifact", "tailnet": "false" },
-    "tools": { "rust": "true", "bun": "true" }
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "false"
+    },
+    "tools": {
+      "rust": "true",
+      "bun": "true"
+    }
   },
   "node": {
     "runs_on": "ubuntu-24.04",
-    "setup": { "wf-source": "artifact", "tailnet": "false" },
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "false"
+    },
     "tools": {}
   },
   "browser": {
     "runs_on": "ubuntu-24.04",
-    "setup": { "wf-source": "artifact", "tailnet": "false" },
-    "tools": { "playwright": "true", "ffmpeg": "true" }
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "false"
+    },
+    "tools": {
+      "playwright": "true",
+      "ffmpeg": "true"
+    }
   },
   "android": {
     "runs_on": "ubuntu-24.04",
-    "setup": { "wf-source": "artifact", "tailnet": "false", "keep-android": "true" },
-    "tools": { "java": "true" }
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "false",
+      "keep-android": "true"
+    },
+    "tools": {
+      "java": "true"
+    }
   },
   "macos": {
     "runs_on": "xcode-27",
-    "setup": { "wf-source": "artifact", "artifact": "clis-arm", "tailnet": "false" },
+    "setup": {
+      "wf-source": "artifact",
+      "artifact": "clis-arm",
+      "tailnet": "false"
+    },
     "tools": {}
+  },
+  "service": {
+    "runs_on": "ubuntu-24.04",
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "true",
+      "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}",
+      "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+    },
+    "tools": {
+      "rust": "true",
+      "bun": "true",
+      "references": "true"
+    }
   }
 }

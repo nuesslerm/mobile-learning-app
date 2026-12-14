@@ -122,6 +122,7 @@ fn class(id: &str) -> &'static str {
         "e2e-ios" => "macos",
         "e2e-android" => "android",
         "e2e-browser" => "browser",
+        t if t.starts_with("cargo-e2e") || t.starts_with("cargo-integration") || t.starts_with("replay-") => "service",
         t if t.starts_with("cargo-") => "rust",
         _ => "node",
     }
@@ -247,7 +248,7 @@ fn layout(rest: &[String]) -> Option<i32> {
             Task { id: id.clone(), cost_s: if parsed.flag("cold") { cold } else { cold * share }, deps: deps[i].iter().filter_map(|d| index.get(d.as_str()).copied()).collect() }
         })
         .collect();
-    let parts: Vec<(&str, Vec<Task>)> = ["rust", "node", "browser", "android", "macos"].iter().map(|c| (*c, in_class(&tasks, c))).filter(|(_, t)| !t.is_empty()).collect();
+    let parts: Vec<(&str, Vec<Task>)> = ["rust", "service", "node", "browser", "android", "macos"].iter().map(|c| (*c, in_class(&tasks, c))).filter(|(_, t)| !t.is_empty()).collect();
     let mut caps: BTreeMap<&str, usize> = BTreeMap::new();
     for runner_name in ["linux", "macos"] {
         let members: Vec<&(&str, Vec<Task>)> = parts.iter().filter(|(c, _)| runner(c) == runner_name).collect();

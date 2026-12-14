@@ -497,7 +497,7 @@ fn a_change_to_only_a_service_s_container_files_or_docs_reruns_none_of_its_typec
     // When only a Dockerfile, a compose file or a doc of the package changes, Then none of them runs again
     let replayed = [
         ("the agent's Dockerfile", "backend/remote-chat-agent/Dockerfile"),
-        ("the opencode image's Dockerfile", "backend/remote-chat-agent/opencode-server/Dockerfile"),
+        ("the executor image's Dockerfile", "infra/rca-exec/Dockerfile"),
         ("the agent's compose file", "backend/remote-chat-agent/docker-compose.prod.yml"),
         ("a doc beside the sources", "backend/remote-chat-agent/core/NOTES.md"),
         ("the backend's Dockerfile", "backend/leetcode-backend/Dockerfile"),
@@ -691,7 +691,7 @@ fn nx_reruns_an_e2e_group_exactly_when_its_test_file_or_what_every_group_reads_c
         ("the lockfile", "clis/Cargo.lock", every.clone()),
         ("a crate it builds on", "clis/wf-kit/src/infrastructure/args.rs", every.clone()),
         ("the read-only agent every group's checkout holds", ".opencode/agents/read-only.md", every.clone()),
-        ("the opencode version the service pins", "backend/remote-chat-agent/opencode-server/Dockerfile", every.clone()),
+        ("the opencode version the executor image pins", "infra/rca-exec/Dockerfile", every.clone()),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     for (what, file, expected) in cases {
