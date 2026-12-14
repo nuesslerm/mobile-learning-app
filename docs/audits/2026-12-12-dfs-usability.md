@@ -231,6 +231,12 @@ Dispositions link a crawl, source fingerprint, interaction, and saved observatio
 
 The Discuss tab attempted to open the LeetCode discussion site on two clean Chromium resets in each of three fixtures. The fixture recorded that handoff and preserved the app fingerprint. This supports an external navigation disposition for the mapped Discuss actions. Test runs run-cc3820c90db43644, run-2e5465f27b816b31, and run-533f099d5773b5a2.
 
+Checkpoint 30 adds **253 rooted transitions across four fixture graphs**. Local readback found **12,510 distinct lossless screenshots** in the **1,223,219,200-byte** compact tar. It resolved **14,387 snapshots**, **13,629 transition screenshot references**, and both ends of **1,190,337 path steps**. SQLite links **1,937 recordings**. The **19,630,080-byte** supplement contains **205 screenshots**.
+
+The index has **1,170 exact Calendar and Discuss dispositions**. There are **1,167 active pending records**, of which **1,162** are reachable in the original browser fixture scope. That scope has **98,400 raw reachable pending actions**, **97,238 after dispositions**, and **17,946 detached pending actions**. Each fixture recorded two external handoffs at its original app fingerprint.
+
+Chromium replayed the Library trie problem and the Tamil Body flashcard from the compact local index in **three exact steps each**. Test runs `run-d1b072661f69d25a` and `run-d22048d5f0d8745d`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
