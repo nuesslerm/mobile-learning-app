@@ -269,6 +269,8 @@ Independent readback verified all 56 WebPs and all 44 new snapshot references. F
 
 The Dashboards resume matched its archived root using the saved action policy and seeded reporting responses. It verified **40 more transitions**, added **67 paths** and **30 fixture snapshots**, and retained every earlier transition. A fresh Chromium replay matched three steps to the Performance p99 fingerprint. The **5,007,360-byte** supplement contains **38 distinct WebPs** and resolves every new snapshot reference. Recordings `run-27e0df3bbecdb329` and `run-411d5a7c4ca524d5`.
 
+The Editor Symbol Bar resume from the verified Dashboards index added **32 transitions**, **37 paths**, and **six fingerprints**, while preserving every prior transition. Local readback checked all six screenshot references and all **13 lossless WebPs** in the **1,628,160-byte** supplement. A fresh browser matched the four-step editor scroll. The six-step reorder replay matched through the Symbol Bar opening and then swapped the first two groups, reaching a different fingerprint. The bundle preserves both replay receipts and the hierarchy diff. Crawl and exact scroll recordings `run-aa775813d4a40bf1` and `run-9504cd6ee48bed8d`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
