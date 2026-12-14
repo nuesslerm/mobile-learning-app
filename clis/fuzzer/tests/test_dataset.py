@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import tarfile
 from tempfile import TemporaryDirectory
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -33,6 +34,33 @@ def write_screenshot_archive(path, screenshots):
 
 
 class DatasetTest(unittest.TestCase):
+    def test_given_two_screenshots_when_encoded_together_then_archive_order_and_deduplication_are_preserved(self):
+        png = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==")
+        webp = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")
+        first = f"crawl-screenshots/{'a' * 64}/{'b' * 64}.png"
+        second = f"crawl-screenshots/{'a' * 64}/{'c' * 64}.png"
+        second_started = Event()
+        overlapped = []
+
+        def encode_capture(source, destination):
+            if source.name == Path(first).name:
+                overlapped.append(second_started.wait(5))
+            else:
+                second_started.set()
+            return webp
+
+        with TemporaryDirectory() as working:
+            root = Path(working)
+            (root / first).parent.mkdir(parents=True)
+            (root / first).write_bytes(png)
+            (root / second).write_bytes(png)
+            with patch.object(image_archive, "_compress", side_effect=encode_capture):
+                archive = image_archive.create([root], root / "screenshots.tar")
+
+        self.assertEqual(overlapped, [True])
+        self.assertEqual([entry["source"] for entry in archive["images"]], [first, second])
+        self.assertEqual({entry["member"] for entry in archive["images"]}, {f"images/{sha256(webp).hexdigest()}.webp"})
+
     def test_given_a_detached_branch_when_ranked_then_the_first_missing_edge_counts_its_pending_actions(self):
         root_path = [{"screen": "root", "target": "open", "nextScreen": "ready"}]
         missing = {"screen": "ready", "target": "configure", "nextScreen": "historical"}

@@ -1,8 +1,11 @@
 """Lossless screenshot archives and verification by manifest."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from functools import partial
 from hashlib import sha256
 import io
+from itertools import islice
 import json
 from pathlib import Path
 import re
@@ -68,6 +71,21 @@ def _compress(source, destination):
     return destination.read_bytes()
 
 
+def _encode_capture(capture, directory):
+    name, source = capture
+    image = source.read_bytes()
+    width, height = _dimensions(image)
+    compressed = directory / f"{_digest(name.encode())}.webp"
+    try:
+        webp = _compress(source, compressed)
+    finally:
+        compressed.unlink(missing_ok=True)
+    digest = _digest(webp)
+    entry = {"source": name, "member": f"images/{digest}.webp", "width": width, "height": height,
+             "sha256": digest, "sourceSha256": _digest(image)}
+    return entry, webp
+
+
 def create(stores, output):
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -85,22 +103,21 @@ def create(stores, output):
         raise ValueError("No crawl screenshots found in the selected stores")
 
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
-        archive = Path(temp) / "screenshots.tar"
-        compressed = Path(temp) / "compressed.webp"
+        directory = Path(temp)
+        archive = directory / "screenshots.tar"
         entries = []
         written = set()
-        with tarfile.open(archive, "w") as tar:
-            for name, source in sorted(inputs.items()):
-                image = source.read_bytes()
-                width, height = _dimensions(image)
-                webp = _compress(source, compressed)
-                digest = _digest(webp)
-                member = f"images/{digest}.webp"
-                if member not in written:
-                    _write_member(tar, member, webp)
-                    written.add(member)
-                entries.append({"source": name, "member": member, "width": width, "height": height,
-                                "sha256": digest, "sourceSha256": _digest(image)})
+        workers = 4
+        captures = iter(sorted(inputs.items()))
+        encode_capture = partial(_encode_capture, directory=directory)
+        with ThreadPoolExecutor(max_workers=workers) as pool, tarfile.open(archive, "w") as tar:
+            while batch := tuple(islice(captures, workers)):
+                for entry, webp in pool.map(encode_capture, batch):
+                    member = entry["member"]
+                    if member not in written:
+                        _write_member(tar, member, webp)
+                        written.add(member)
+                    entries.append(entry)
             _write_manifest(tar, entries)
         receipt = verify(archive)
         archive.replace(output)
