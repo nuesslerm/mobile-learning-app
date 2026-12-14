@@ -108,7 +108,9 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
             body.insert("outputs".into(), Value::Object(outputs));
         }
         let shards = job["shards"].as_u64().unwrap_or(1);
-        if shards > 1 {
+        if let Some(matrix) = job["matrix"].as_str() {
+            body.insert("strategy".into(), json!({"fail-fast": false, "matrix": {"bin": matrix}}));
+        } else if shards > 1 {
             body.insert("strategy".into(), json!({"fail-fast": false, "matrix": {"shard": (1..=shards).collect::<Vec<_>>()}}));
         }
         body.insert("steps".into(), json!(steps));

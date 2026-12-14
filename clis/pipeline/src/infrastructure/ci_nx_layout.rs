@@ -15,6 +15,10 @@ const COMBINED_MAX_BYTES: usize = 450_000;
 const CLASSES: [&str; 7] = ["rust", "node", "cli-e2e", "integration", "browser", "android", "macos"];
 /// Stages that hang on the EAS update, a device or a Darwin build: the hand-written reusable workflows keep them until the emitter can call those.
 const DELEGATED: [&str; 1] = ["macos"];
+/// Classes whose runners are packed by the plan job from the affected set of the push, not once for the whole graph.
+const DYNAMIC: [&str; 1] = ["rust"];
+// checkout 13 s, setup-job 91 s and test deps 35 s per runner, read from the steps of run 49385873455: the run-time packer weighs a runner by this
+const DYNAMIC_SETUP_S: f64 = 140.0;
 const DEFAULT_CAP: usize = 20;
 const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
@@ -289,6 +293,7 @@ fn layout(rest: &[String]) -> Option<i32> {
     let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);
     let mut specs: Vec<Value> = Vec::new();
     let mut scopes: Vec<(String, Vec<String>)> = Vec::new();
+    let mut dynamic: Vec<Dynamic> = Vec::new();
     let lanes: Vec<Value> = parts
         .iter()
         .map(|(class_name, part)| {
@@ -321,6 +326,11 @@ fn layout(rest: &[String]) -> Option<i32> {
                 return json!({ "class": class_name, "runner": runner(class_name), "cap": lane_cap, "tasks": part.len(), "total_work_s": total.round(), "jobs": jobs.len(), "finish_s": finish.round(), "floor_s": finish.round(), "largest_unit": largest, "layout": jobs });
             }
             let plan = plan(part, setup_s, lane_cap);
+            if DYNAMIC.contains(class_name) {
+                let projects: Vec<String> = part.iter().map(|t| split(&t.id).0.to_string()).collect();
+                specs.push(scoped(dynamic_job(class_name, part, &templates), projects, &mut scopes));
+                dynamic.push(Dynamic { class: class_name.to_string(), tasks: part.clone(), cap: lane_cap, setup_s: DYNAMIC_SETUP_S });
+            }
             let jobs: Vec<Value> = plan
                 .bins
                 .iter()
@@ -328,7 +338,9 @@ fn layout(rest: &[String]) -> Option<i32> {
                 .map(|(n, b)| {
                     let members: Vec<usize> = b.units.iter().flat_map(|u| plan.units[*u].tasks.clone()).collect();
                     let job_name = name(part, &members);
-                    specs.push(scoped(job_spec(class_name, n, &job_name, part, &members, &templates), members.iter().map(|m| split(&part[*m].id).0.to_string()).collect(), &mut scopes));
+                    if !DYNAMIC.contains(class_name) {
+                        specs.push(scoped(job_spec(class_name, n, &job_name, part, &members, &templates), members.iter().map(|m| split(&part[*m].id).0.to_string()).collect(), &mut scopes));
+                    }
                     json!({ "name": job_name, "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
                 })
                 .collect();
@@ -337,13 +349,13 @@ fn layout(rest: &[String]) -> Option<i32> {
         })
         .collect();
     if let Some(out) = parsed.val("spec-out") {
-        let all: Vec<Value> = std::iter::once(plan_job(&scopes)).chain(build_specs()).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs()).chain(specs.clone()).collect();
         if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&all).unwrap_or_default()) {
             return fail(format!("could not write {out}: {e}"));
         }
     }
     if let Some(path) = parsed.val("emit") {
-        let all: Vec<Value> = std::iter::once(plan_job(&scopes)).chain(build_specs()).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs()).chain(specs.clone()).collect();
         let text = match super::ci_emit::workflow("ci-generated", &all, &json!({})) {
             Ok(w) => format!("{GENERATED_HEADER}{}", super::ci_emit::yaml(&w)),
             Err(e) => return fail(e),
@@ -368,7 +380,7 @@ fn layout(rest: &[String]) -> Option<i32> {
 }
 
 /// The plan job decides, from Nx's affected set against the commit before the push, which layout jobs have a project to run; every other job is skipped. A dispatch, or a base the clone lacks, runs them all.
-fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
+fn plan_job(scopes: &[(String, Vec<String>)], dynamic: &[Dynamic]) -> Value {
     let mut script = String::from("set -eu\nall=true\naffected=\"\"\ncase \"${BASE:-}\" in \"\"|0000000000000000000000000000000000000000) ;; *) git cat-file -e \"$BASE^{commit}\" 2>/dev/null && all=false ;; esac\ncase \"${MSG:-}\" in *'[ci:all]'*) all=true ;; esac\nif [ \"$all\" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base=\"$BASE\" --head=\"$GITHUB_SHA\" | tr -d '[]\"' | tr ',' '\\n'); echo \"affected: $(echo \"$affected\" | wc -l) projects since $BASE\"; fi\nhit() { [ \"$all\" = true ] && return 0; for p in \"$@\"; do grep -qxF \"$p\" <<<\"$affected\" && return 0; done; return 1; }\n");
     script.push_str("if [ \"$all\" = true ]; then echo \"affected=all\" >> \"$GITHUB_OUTPUT\"; else echo \"affected=$(echo \"$affected\" | paste -sd, -)\" >> \"$GITHUB_OUTPUT\"; fi\n");
     let mut outputs = serde_json::Map::new();
@@ -377,14 +389,22 @@ fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
         script.push_str(&format!("if hit {}; then echo \"{id}=true\" >> \"$GITHUB_OUTPUT\"; else echo \"{id}=false\" >> \"$GITHUB_OUTPUT\"; fi\n", projects.join(" ")));
         outputs.insert(id.clone(), json!(format!("${{{{ steps.affected.outputs.{id} }}}}")));
     }
-    json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": [
-        {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}},
-        {"uses": "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1", "with": {"run_install": false}},
-        {"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}},
-        {"uses": "./.github/actions/mla-registry"},
-        {"name": "pnpm install", "run": "pnpm install --frozen-lockfile --prefer-offline --ignore-scripts"},
-        {"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"}, "run": script}
-    ]})
+    let mut steps = vec![
+        json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}}),
+        json!({"uses": "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1", "with": {"run_install": false}}),
+        json!({"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}}),
+        json!({"uses": "./.github/actions/mla-registry"}),
+        json!({"name": "pnpm install", "run": "pnpm install --frozen-lockfile --prefer-offline --ignore-scripts"}),
+        json!({"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"}, "run": script}),
+    ];
+    for d in dynamic {
+        let key = d.class.replace('-', "_");
+        let tasks: Vec<Value> = d.tasks.iter().map(|t| json!({"id": t.id, "cost_s": (t.cost_s * 10.0).round() / 10.0, "deps": t.deps})).collect();
+        let run = format!("cat > \"$RUNNER_TEMP/{key}-tasks.json\" <<'TASKS'\n{}\nTASKS\necho \"{key}_matrix=$(node tooling/ci/pack-bins.mjs \"$RUNNER_TEMP/{key}-tasks.json\" \"$AFFECTED\" {} {})\" >> \"$GITHUB_OUTPUT\"", serde_json::to_string(&tasks).unwrap_or_default(), d.cap, d.setup_s);
+        steps.push(json!({"id": format!("pack-{key}"), "name": format!("The {} runners for these projects", d.class), "env": {"AFFECTED": "${{ steps.affected.outputs.affected }}"}, "run": run}));
+        outputs.insert(format!("{key}_matrix"), json!(format!("${{{{ steps.pack-{key}.outputs.{key}_matrix }}}}")));
+    }
+    json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": steps})
 }
 
 /// The EAS Update the Android e2e tests load (branch `e2e`, the backends at the emulator's 10.0.2.2), published once before the Android shards; they read its pointer from this run's artifact.
@@ -507,6 +527,42 @@ pub fn job_spec(class_name: &str, index: usize, name: &str, tasks: &[Task], memb
     json!({"id": id, "name": name, "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
 }
 
+/// A class packed at run time: its tasks go to the plan job, which packs the affected ones.
+struct Dynamic {
+    class: String,
+    tasks: Vec<Task>,
+    cap: usize,
+    setup_s: f64,
+}
+
+/// The one matrix job of a dynamic class: a runner per bin the plan job packed, each running the targets of its bin on its projects.
+fn dynamic_job(class_name: &str, part: &[Task], templates: &Value) -> Value {
+    let template = &templates[class_name];
+    let key = class_name.replace('-', "_");
+    let mut setup = serde_json::Map::new();
+    setup.insert("job".into(), json!(format!("{class_name}-${{{{ matrix.bin.i }}}}")));
+    for (k, v) in template["setup"].as_object().into_iter().flatten() {
+        setup.insert(k.clone(), v.clone());
+    }
+    let mut steps = vec![json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}), json!({"uses": "./.github/actions/setup-job", "with": setup})];
+    if template["tools"].as_object().is_some_and(|t| !t.is_empty()) {
+        steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": template["tools"]}));
+    }
+    let sccache = template["sccache"].as_str();
+    if let Some(stage) = sccache {
+        steps.push(json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "continue-on-error": true, "with": {"driver": "github-actions", "mode": "restore", "stage": stage, "shard": "${{ matrix.bin.i }}"}}));
+        steps.push(json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "continue-on-error": true, "with": {"driver": "azure", "sccache-driver": "github-actions", "azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "account": "${{ vars.AZURE_NX_CACHE_ACCOUNT }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}}));
+    }
+    let targets: BTreeSet<&str> = part.iter().map(|t| split(&t.id).1).collect();
+    for target in targets {
+        steps.push(json!({"name": target, "if": format!("${{{{ matrix.bin.t['{target}'] != '' }}}}"), "env": {"PROJECTS": format!("${{{{ matrix.bin.t['{target}'] }}}}")}, "run": format!("pnpm exec nx run-many -t {target} -p \"$PROJECTS\"")}));
+    }
+    if let Some(stage) = sccache {
+        steps.push(json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "continue-on-error": true, "if": "${{ !cancelled() }}", "with": {"driver": "github-actions", "mode": "save", "stage": stage, "shard": "${{ matrix.bin.i }}"}}));
+    }
+    json!({"id": class_name, "name": "${{ matrix.bin.label }}", "runs_on": template["runs_on"], "needs": ["wf-build"], "when": GENERATED_WHEN, "matrix": format!("${{{{ fromJSON(needs.plan.outputs.{key}_matrix) }}}}"), "steps": steps})
+}
+
 /// `wf ci layout`.
 pub fn run(verb: &str, rest: &[String]) -> Option<i32> {
     (verb == "layout").then(|| layout(rest)).flatten()
@@ -599,7 +655,7 @@ mod tests {
     fn given_a_scoped_job_when_the_plan_is_built_then_the_job_waits_on_its_own_affected_output() {
         let mut scopes = Vec::new();
         let spec = scoped(json!({"id": "rust-1", "needs": ["wf-build"], "when": "x"}), vec!["crate-wf".into(), "crate-rca".into()], &mut scopes);
-        let plan = plan_job(&scopes);
+        let plan = plan_job(&scopes, &[]);
         assert_eq!(spec["needs"], json!(["wf-build", "plan"]));
         assert_eq!(spec["when"], json!(format!("({GENERATED_WHEN}) && needs.plan.outputs.rust-1 == 'true'")));
         assert_eq!(plan["outputs"]["rust-1"], json!("${{ steps.affected.outputs.rust-1 }}"));
@@ -631,5 +687,48 @@ mod tests {
         assert_eq!(modes, vec![(json!("restore"), json!("2")), (json!("save"), json!("2"))]);
         assert_eq!(steps.last().unwrap()["if"], json!("${{ !cancelled() }}"));
         assert!(steps.iter().position(|s| s["uses"] == json!("./.github/actions/sccache-cache")).unwrap() < steps.iter().position(|s| s["name"] == json!("cargo-unit")).unwrap());
+    }
+
+    #[test]
+    fn given_the_same_tasks_when_packed_by_the_plan_script_then_its_bins_are_the_ones_of_the_static_plan() {
+        // Given a graph of three crates, each with unit and clippy tasks, one pair tied by an edge
+        let tasks = vec![task("a:cargo-unit", 40.0, &[]), task("a:cargo-clippy", 30.0, &[0]), task("b:cargo-unit", 25.0, &[]), task("c:cargo-clippy", 20.0, &[]), task("c:cargo-unit", 10.0, &[])];
+        let in_json: Vec<Value> = tasks.iter().map(|t| json!({"id": t.id, "cost_s": t.cost_s, "deps": t.deps})).collect();
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("tasks.json");
+        std::fs::write(&file, serde_json::to_string(&in_json).unwrap()).unwrap();
+        let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tooling/ci/pack-bins.mjs");
+        let ran = std::process::Command::new("node").arg(&script).arg(&file).args(["all", "3", "30"]).output();
+        let Ok(ran) = ran else { return };
+
+        // When both pack them with 3 runners and 30 s of setup
+        let want = plan(&tasks, 30.0, 3);
+        let got: Vec<Value> = serde_json::from_slice(&ran.stdout).unwrap();
+
+        // Then the script's bins carry the same work and the same names, heaviest first
+        let names: Vec<String> = want.bins.iter().map(|b| name(&tasks, &b.units.iter().flat_map(|u| want.units[*u].tasks.clone()).collect::<Vec<_>>())).collect();
+        assert_eq!(got.iter().map(|b| b["label"].as_str().unwrap().to_string()).collect::<Vec<_>>(), names);
+
+        // And a push touching only crate b leaves one bin with b's unit task alone
+        let scoped = std::process::Command::new("node").arg(&script).arg(&file).args(["b", "3", "30"]).output().unwrap();
+        let bins: Vec<Value> = serde_json::from_slice(&scoped.stdout).unwrap();
+        assert_eq!(bins.len(), 1);
+        assert_eq!(bins[0]["t"]["cargo-unit"], json!("b"));
+        assert_eq!(bins[0]["t"]["cargo-clippy"], json!(""));
+    }
+
+    #[test]
+    fn given_a_dynamic_class_when_its_job_is_built_then_it_is_one_matrix_job_over_the_bins_the_plan_packs() {
+        // Given the rust class with two targets
+        let templates = json!({"rust": {"runs_on": "ubuntu-24.04", "setup": {}, "tools": {}}});
+        let tasks = [task("a:cargo-unit", 1.0, &[]), task("a:cargo-clippy", 1.0, &[])];
+
+        // When its job is built
+        let spec = dynamic_job("rust", &tasks, &templates);
+
+        // Then it expands the plan's matrix and runs each target only on the bins that hold projects for it
+        assert_eq!(spec["matrix"], json!("${{ fromJSON(needs.plan.outputs.rust_matrix) }}"));
+        let guards: Vec<_> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["if"].as_str()).collect();
+        assert_eq!(guards, vec!["${{ matrix.bin.t['cargo-clippy'] != '' }}", "${{ matrix.bin.t['cargo-unit'] != '' }}"]);
     }
 }

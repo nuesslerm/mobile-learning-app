@@ -19,14 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       affected: "${{ steps.affected.outputs.affected }}"
-      rust-1: "${{ steps.affected.outputs.rust-1 }}"
-      rust-2: "${{ steps.affected.outputs.rust-2 }}"
-      rust-3: "${{ steps.affected.outputs.rust-3 }}"
-      rust-4: "${{ steps.affected.outputs.rust-4 }}"
-      rust-5: "${{ steps.affected.outputs.rust-5 }}"
-      rust-6: "${{ steps.affected.outputs.rust-6 }}"
-      rust-7: "${{ steps.affected.outputs.rust-7 }}"
-      rust-8: "${{ steps.affected.outputs.rust-8 }}"
+      rust: "${{ steps.affected.outputs.rust }}"
       node-1: "${{ steps.affected.outputs.node-1 }}"
       node-2: "${{ steps.affected.outputs.node-2 }}"
       node-3: "${{ steps.affected.outputs.node-3 }}"
@@ -40,6 +33,7 @@ jobs:
       browser-2: "${{ steps.affected.outputs.browser-2 }}"
       eas-android: "${{ steps.affected.outputs.eas-android }}"
       android-1: "${{ steps.affected.outputs.android-1 }}"
+      rust_matrix: "${{ steps.pack-rust.outputs.rust_matrix }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -67,14 +61,7 @@ jobs:
           if [ "$all" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base="$BASE" --head="$GITHUB_SHA" | tr -d '[]"' | tr ',' '\n'); echo "affected: $(echo "$affected" | wc -l) projects since $BASE"; fi
           hit() { [ "$all" = true ] && return 0; for p in "$@"; do grep -qxF "$p" <<<"$affected" && return 0; done; return 1; }
           if [ "$all" = true ]; then echo "affected=all" >> "$GITHUB_OUTPUT"; else echo "affected=$(echo "$affected" | paste -sd, -)" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-deploy crate-wf-bench crate-wf crate-harness-android crate-harness-flow crate-telemetry crate-harness-flow crate-wf-login crate-wf-lib crate-mimic-core crate-orca-map-accounts crate-agent-api-client crate-secrets crate-orca-crypto crate-orca-crypto crate-cdp crate-agent-api-client crate-pipeline-reporting crate-rca-group-accounts crate-rca-group-catalog crate-rca-group-preview crate-rca-group-workspace crate-remote-chat-agent-host crate-mimic-plan-core crate-orca-map-workspace crate-mimic-script-net crate-mimic-plan-core crate-electron-run crate-rca-ladder crate-exec-git crate-rca-core crate-orca-core crate-agent-api-schedules crate-exec-proto; then echo "rust-1=true" >> "$GITHUB_OUTPUT"; else echo "rust-1=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-wf crate-wf-mimic crate-pipeline crate-orca-serve crate-harness-android crate-wf-mimic crate-harness-core crate-rca crate-wf-bench crate-mimic-script-orca crate-orca-map-agent crate-harness-flow crate-mimic-script-core crate-serve-lifecycle crate-orca-map-hosted crate-rca-core crate-blob-cache crate-rca-code crate-pipeline-architecture crate-rca-cli-driver crate-rca-group-attachments crate-rca-group-git crate-rca-group-state crate-rca-service crate-remote-chat-agent-render crate-mimic-script-orca crate-wf-lazy crate-agent-api-client crate-device-api crate-wf-kit crate-agent-api-catalog crate-agent-api-accounts crate-exec-proc crate-agent-api-proto crate-agent-api-service; then echo "rust-2=true" >> "$GITHUB_OUTPUT"; else echo "rust-2=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-pipeline crate-rca-exec crate-wf-bucket crate-fuzzer-store crate-wf-harness crate-deploy crate-wf-bucket crate-conductor-serve crate-orca-map-settings crate-cli-http crate-agent-config-sync crate-rca-exec crate-wf-tailnet crate-orca-map-browser crate-mimic-script-core crate-orca-map-mobile crate-orca-map-schedules crate-mimic-script-core crate-t3-core crate-rca-group-accounts crate-rca-group-catalog crate-rca-group-preview crate-rca-group-workspace crate-remote-chat-agent-host crate-rca-ladder crate-rca-code crate-orca-map-workspace crate-exec-hosted crate-waits crate-agent-api-git crate-mimic-script-host crate-agent-api-terminal crate-exec-browser crate-agent-api-browser crate-agent-api-state crate-agent-api-browser; then echo "rust-3=true" >> "$GITHUB_OUTPUT"; else echo "rust-3=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-rca crate-wf-mimic crate-deploy crate-wf-bench crate-cli-http crate-harness-browser crate-orca-core crate-wf-lib crate-mimic-core crate-conductor-serve crate-t3-http crate-wf-testkit crate-wf-tailnet crate-orca-core crate-secrets crate-blob-cache crate-agent-config-sync crate-orca-map-git crate-mimic-proxy-core crate-rca-group-agent crate-rca-group-gateway crate-rca-group-schedules crate-rca-service-core crate-remote-chat-agent-opencode crate-telemetry crate-exec-testkit crate-exec-preview crate-exec-testkit crate-exec-browser crate-exec-proc crate-exec-fs crate-agent-api-schedules crate-exec-fs crate-agent-api-runs crate-agent-api-workspace; then echo "rust-4=true" >> "$GITHUB_OUTPUT"; else echo "rust-4=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-pipeline crate-orca-serve crate-t3-contracts crate-telemetry crate-serve-lifecycle crate-cdp crate-mimic-proxy-core crate-conductor-serve crate-orca-crypto crate-wf-login crate-rca crate-mimic-coverage-core crate-t3-http crate-orca-map-schedules crate-model-call crate-orca-map-terminal crate-orca-map-git crate-knowledge crate-rca-agent-core crate-rca-agent-core crate-rca-group-agent crate-rca-group-gateway crate-rca-group-schedules crate-rca-service-core crate-remote-chat-agent-render crate-mimic-coverage-core crate-exec-git crate-mimic-script-net crate-electron-run crate-mimic-script-host crate-rca-code crate-rca-core crate-agent-api-hosted crate-agent-api-catalog crate-agent-api-accounts; then echo "rust-5=true" >> "$GITHUB_OUTPUT"; else echo "rust-5=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-orca-map-mobile crate-t3-serve crate-ci-store crate-pipeline crate-wf-bucket crate-orca-map-settings crate-perf-store crate-wf-login crate-ci-store crate-orca-map-terminal crate-secrets crate-orca-map-state crate-orca-map-browser crate-wf-tailnet crate-cdp crate-pipeline-reporting crate-orca-map-agent crate-orca-map-state crate-knowledge crate-rca-cli-driver crate-rca-group-attachments crate-rca-group-git crate-rca-group-state crate-rca-service crate-remote-chat-agent-speech crate-orca-map-mobile crate-blob-cache crate-exec-hosted crate-agent-api-agent crate-agent-api-attachments crate-agent-api-proto crate-agent-api-git crate-agent-api-terminal crate-mimic-script-host crate-exec-pty crate-agent-api-state; then echo "rust-6=true" >> "$GITHUB_OUTPUT"; else echo "rust-6=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-exec-testkit crate-wf crate-cli-http crate-wf-harness crate-t3-serve crate-harness-browser crate-harness-core crate-orca-serve crate-wf-harness crate-orca-map-hosted crate-rca-exec crate-rca-ladder crate-fuzzer-store crate-orca-map-state crate-orca-map-git crate-wf-testkit crate-knowledge crate-pipeline-architecture crate-t3-contracts crate-rca-exec-channel crate-rca-group-browser crate-rca-group-hosted crate-rca-group-terminal crate-remote-chat-agent-core crate-remote-chat-agent-speech crate-exec-hosted crate-device-api crate-t3-core crate-pipeline crate-electron-run crate-exec-proto crate-exec-preview crate-agent-api-workspace crate-agent-api-service crate-agent-api-preview; then echo "rust-7=true" >> "$GITHUB_OUTPUT"; else echo "rust-7=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-pipeline crate-orca-map-hosted crate-perf-store crate-wf-kit crate-mimic-core crate-agent-config-sync crate-orca-map-agent crate-orca-map-terminal crate-orca-map-schedules crate-mimic-script-net crate-wf-lib crate-orca-map-browser crate-rca-exec-channel crate-rca-group-browser crate-rca-group-hosted crate-rca-group-terminal crate-remote-chat-agent-core crate-orca-map-workspace crate-t3-store crate-wf-lazy crate-orca-map-accounts crate-orca-map-accounts crate-agent-api-runs crate-agent-api-hosted crate-agent-api-agent crate-agent-api-preview crate-agent-api-attachments crate-exec-pty; then echo "rust-8=true" >> "$GITHUB_OUTPUT"; else echo "rust-8=false" >> "$GITHUB_OUTPUT"; fi
+          if hit crate-agent-api-accounts crate-agent-api-accounts crate-agent-api-agent crate-agent-api-agent crate-agent-api-attachments crate-agent-api-attachments crate-agent-api-browser crate-agent-api-browser crate-agent-api-catalog crate-agent-api-catalog crate-agent-api-client crate-agent-api-client crate-agent-api-client crate-agent-api-git crate-agent-api-git crate-agent-api-hosted crate-agent-api-hosted crate-agent-api-preview crate-agent-api-preview crate-agent-api-proto crate-agent-api-proto crate-agent-api-runs crate-agent-api-runs crate-agent-api-schedules crate-agent-api-schedules crate-agent-api-service crate-agent-api-service crate-agent-api-state crate-agent-api-state crate-agent-api-terminal crate-agent-api-terminal crate-agent-api-workspace crate-agent-api-workspace crate-agent-config-sync crate-agent-config-sync crate-agent-config-sync crate-blob-cache crate-blob-cache crate-blob-cache crate-cdp crate-cdp crate-cdp crate-ci-store crate-ci-store crate-cli-http crate-cli-http crate-cli-http crate-conductor-serve crate-conductor-serve crate-conductor-serve crate-deploy crate-deploy crate-deploy crate-device-api crate-device-api crate-electron-run crate-electron-run crate-electron-run crate-exec-browser crate-exec-browser crate-exec-fs crate-exec-fs crate-exec-git crate-exec-git crate-exec-hosted crate-exec-hosted crate-exec-hosted crate-exec-preview crate-exec-preview crate-exec-proc crate-exec-proc crate-exec-proto crate-exec-proto crate-exec-pty crate-exec-pty crate-exec-testkit crate-exec-testkit crate-exec-testkit crate-fuzzer-store crate-fuzzer-store crate-harness-android crate-harness-android crate-harness-browser crate-harness-browser crate-harness-core crate-harness-core crate-harness-flow crate-harness-flow crate-harness-flow crate-knowledge crate-knowledge crate-knowledge crate-mimic-core crate-mimic-core crate-mimic-core crate-mimic-coverage-core crate-mimic-coverage-core crate-mimic-plan-core crate-mimic-plan-core crate-mimic-proxy-core crate-mimic-proxy-core crate-mimic-script-core crate-mimic-script-core crate-mimic-script-core crate-mimic-script-host crate-mimic-script-host crate-mimic-script-host crate-mimic-script-net crate-mimic-script-net crate-mimic-script-net crate-mimic-script-orca crate-mimic-script-orca crate-model-call crate-orca-core crate-orca-core crate-orca-core crate-orca-crypto crate-orca-crypto crate-orca-crypto crate-orca-map-accounts crate-orca-map-accounts crate-orca-map-accounts crate-orca-map-agent crate-orca-map-agent crate-orca-map-agent crate-orca-map-browser crate-orca-map-browser crate-orca-map-browser crate-orca-map-git crate-orca-map-git crate-orca-map-git crate-orca-map-hosted crate-orca-map-hosted crate-orca-map-hosted crate-orca-map-mobile crate-orca-map-mobile crate-orca-map-mobile crate-orca-map-schedules crate-orca-map-schedules crate-orca-map-schedules crate-orca-map-settings crate-orca-map-settings crate-orca-map-state crate-orca-map-state crate-orca-map-state crate-orca-map-terminal crate-orca-map-terminal crate-orca-map-terminal crate-orca-map-workspace crate-orca-map-workspace crate-orca-map-workspace crate-orca-serve crate-orca-serve crate-orca-serve crate-perf-store crate-perf-store crate-pipeline-architecture crate-pipeline-architecture crate-pipeline-reporting crate-pipeline-reporting crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-rca-agent-core crate-rca-agent-core crate-rca-cli-driver crate-rca-cli-driver crate-rca-code crate-rca-code crate-rca-code crate-rca-core crate-rca-core crate-rca-core crate-rca-exec-channel crate-rca-exec-channel crate-rca-exec crate-rca-exec crate-rca-exec crate-rca-group-accounts crate-rca-group-accounts crate-rca-group-agent crate-rca-group-agent crate-rca-group-attachments crate-rca-group-attachments crate-rca-group-browser crate-rca-group-browser crate-rca-group-catalog crate-rca-group-catalog crate-rca-group-gateway crate-rca-group-gateway crate-rca-group-git crate-rca-group-git crate-rca-group-hosted crate-rca-group-hosted crate-rca-group-preview crate-rca-group-preview crate-rca-group-schedules crate-rca-group-schedules crate-rca-group-state crate-rca-group-state crate-rca-group-terminal crate-rca-group-terminal crate-rca-group-workspace crate-rca-group-workspace crate-rca-ladder crate-rca-ladder crate-rca-ladder crate-rca-service-core crate-rca-service-core crate-rca-service crate-rca-service crate-rca crate-rca crate-rca crate-remote-chat-agent-core crate-remote-chat-agent-core crate-remote-chat-agent-host crate-remote-chat-agent-host crate-remote-chat-agent-opencode crate-remote-chat-agent-render crate-remote-chat-agent-render crate-remote-chat-agent-speech crate-remote-chat-agent-speech crate-secrets crate-secrets crate-secrets crate-serve-lifecycle crate-serve-lifecycle crate-t3-contracts crate-t3-contracts crate-t3-core crate-t3-core crate-t3-http crate-t3-http crate-t3-serve crate-t3-serve crate-t3-store crate-telemetry crate-telemetry crate-telemetry crate-waits crate-wf-bench crate-wf-bench crate-wf-bench crate-wf-bucket crate-wf-bucket crate-wf-bucket crate-wf-harness crate-wf-harness crate-wf-harness crate-wf-kit crate-wf-kit crate-wf-lazy crate-wf-lazy crate-wf-lib crate-wf-lib crate-wf-lib crate-wf-login crate-wf-login crate-wf-login crate-wf-mimic crate-wf-mimic crate-wf-mimic crate-wf-tailnet crate-wf-tailnet crate-wf-tailnet crate-wf-testkit crate-wf-testkit crate-wf crate-wf crate-wf; then echo "rust=true" >> "$GITHUB_OUTPUT"; else echo "rust=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/remote-chat-agent @app/remote-chat-agent @lib/service-kit feature-leetcode mla-tamagui @app/remote-chat-agent-contracts @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tracing @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing @lib/lint-rules @feature/coding-agent mla-tamagui @tooling/ci-dashboard @lib/hook-runtime @lib/tracing @lib/gesture-geometry @feature/coding-agent @lib/code-editor-api feature-tamil-writing @lib/app-di @db/perf-store @tooling/browser-harness @lib/browser-client @feature/coding-agent @lib/skin feature-dashboards @lib/effects @lib/tracing @lib/waits feature-tamil-writing feature-storage @lib/lint-rules @lib/code-editor-api @lib/flow-test-harness @lib/webview-rpc @lib/tamagui-design-system feature-leetcode @lib/device-frame mimic-drivers feature-dashboards mimic-drivers @db/fuzzer-store @tooling/device-frame-ui @lib/skin feature-tamil-writing @app/leetcode-backend @lib/mock-keyboard @lib/waits @app/remote-chat-agent @lib/tamagui-skin @lib/app-config feature-storage feature-about @lib/mock-keyboard feature-profile @lib/device-frame @lib/code-editor-api @lib/webview-rpc @lib/keyboard feature-leetcode; then echo "node-1=true" >> "$GITHUB_OUTPUT"; else echo "node-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit mla-tamagui @lib/hook-runtime @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/navigation @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tamagui-skin @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui expo-hello-world-app-2-workspace feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing @lib/flow-test-harness @tooling/ci-dashboard @lib/effects @app/remote-chat-agent-contracts @app/remote-chat-agent-contracts @tooling/device-frame-ui @db/perf-store feature-leetcode @feature/shell @lib/browser-client mla-tamagui @app/remote-chat-agent-contracts @tooling/ci-dashboard @lib/lint-rules @feature/coding-agent @lib/app-config @tooling/device-frame-ui @db/fuzzer-store @db/perf-store @db/ci-store @lib/skin @tooling/browser-harness feature-dashboards feature-dashboards feature-leetcode feature-dashboards @tooling/browser-harness mimic-drivers feature-dashboards @lib/flow-test-harness @feature/shell @lib/mock-keyboard @lib/waits @lib/orca-skin @lib/app-config @lib/device-frame @lib/tamagui-design-system feature-dashboards @lib/webview-rpc @feature/coding-agent @app/leetcode-backend @lib/navigation feature-appearance @lib/keyboard feature-dashboards feature-notifications feature-storage @lib/navigation @lib/keyboard @lib/app-config @lib/navigation feature-leetcode; then echo "node-2=true" >> "$GITHUB_OUTPUT"; else echo "node-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit @feature/coding-agent @backend/reporting-service @app/leetcode-auth-cookie-capture @app/leetcode-backend mimic-drivers @lib/flow-test-harness @app/remote-chat-agent-contracts @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/hook-runtime @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-skin @lib/tracing @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui @tooling/device-frame-ui feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-kit feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing @lib/hook-runtime mla-tamagui @feature/coding-agent @lib/browser-client @lib/mock-keyboard @lib/tamagui-skin @lib/tracing @lib/gesture-geometry @lib/app-di @feature/coding-agent @lib/effects @lib/logging @db/ci-store @lib/logging @db/fuzzer-store feature-dashboards @feature/shell @lib/tamagui-skin @lib/app-di @lib/orca-skin @lib/waits feature-appearance expo-hello-world-app-2-workspace @lib/gesture-geometry @lib/orca-skin feature-about feature-profile feature-dashboards feature-notifications @db/ci-store @lib/skin @app/remote-chat-agent @feature/shell @lib/tamagui-skin @feature/coding-agent @lib/logging @lib/skin @feature/coding-agent @lib/app-config @lib/tamagui-design-system @lib/tamagui-design-system @lib/flow-test-harness @lib/skin feature-appearance feature-about feature-profile @lib/app-platform feature-notifications @lib/app-platform @lib/waits @lib/app-platform feature-leetcode @lib/gesture-geometry @lib/gesture-geometry @lib/lint-rules @lib/lint-rules @lib/logging @lib/logging @lib/orca-skin @lib/tracing @lib/tracing feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-leetcode feature-leetcode mla-tamagui; then echo "node-3=true" >> "$GITHUB_OUTPUT"; else echo "node-3=false" >> "$GITHUB_OUTPUT"; fi
@@ -88,6 +75,15 @@ jobs:
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-run-error-line e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-2=true" >> "$GITHUB_OUTPUT"; else echo "browser-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "eas-android=true" >> "$GITHUB_OUTPUT"; else echo "eas-android=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "android-1=true" >> "$GITHUB_OUTPUT"; else echo "android-1=false" >> "$GITHUB_OUTPUT"; fi
+      - id: pack-rust
+        name: "The rust runners for these projects"
+        env:
+          AFFECTED: "${{ steps.affected.outputs.affected }}"
+        run: |-
+          cat > "$RUNNER_TEMP/rust-tasks.json" <<'TASKS'
+          [{"id":"crate-agent-api-accounts:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-accounts:cargo-unit","cost_s":1.3,"deps":[]},{"id":"crate-agent-api-agent:cargo-clippy","cost_s":1.8,"deps":[]},{"id":"crate-agent-api-agent:cargo-unit","cost_s":2.6,"deps":[]},{"id":"crate-agent-api-attachments:cargo-clippy","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-attachments:cargo-unit","cost_s":2.5,"deps":[]},{"id":"crate-agent-api-browser:cargo-clippy","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-browser:cargo-unit","cost_s":0.3,"deps":[]},{"id":"crate-agent-api-catalog:cargo-clippy","cost_s":0.9,"deps":[]},{"id":"crate-agent-api-catalog:cargo-unit","cost_s":1.9,"deps":[]},{"id":"crate-agent-api-client:cargo-clippy","cost_s":3.1,"deps":[]},{"id":"crate-agent-api-client:cargo-flow","cost_s":10.6,"deps":[]},{"id":"crate-agent-api-client:cargo-unit","cost_s":5.9,"deps":[]},{"id":"crate-agent-api-git:cargo-clippy","cost_s":1.4,"deps":[]},{"id":"crate-agent-api-git:cargo-unit","cost_s":2.2,"deps":[]},{"id":"crate-agent-api-hosted:cargo-clippy","cost_s":1.2,"deps":[]},{"id":"crate-agent-api-hosted:cargo-unit","cost_s":2.1,"deps":[]},{"id":"crate-agent-api-preview:cargo-clippy","cost_s":0.5,"deps":[]},{"id":"crate-agent-api-preview:cargo-unit","cost_s":1.0,"deps":[]},{"id":"crate-agent-api-proto:cargo-clippy","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-proto:cargo-unit","cost_s":2.0,"deps":[]},{"id":"crate-agent-api-runs:cargo-clippy","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-runs:cargo-unit","cost_s":2.2,"deps":[]},{"id":"crate-agent-api-schedules:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-agent-api-schedules:cargo-unit","cost_s":1.7,"deps":[]},{"id":"crate-agent-api-service:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-agent-api-service:cargo-unit","cost_s":0.9,"deps":[]},{"id":"crate-agent-api-state:cargo-clippy","cost_s":0.2,"deps":[]},{"id":"crate-agent-api-state:cargo-unit","cost_s":0.3,"deps":[]},{"id":"crate-agent-api-terminal:cargo-clippy","cost_s":1.1,"deps":[]},{"id":"crate-agent-api-terminal:cargo-unit","cost_s":1.8,"deps":[]},{"id":"crate-agent-api-workspace:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-workspace:cargo-unit","cost_s":1.1,"deps":[]},{"id":"crate-agent-config-sync:cargo-clippy","cost_s":6.8,"deps":[]},{"id":"crate-agent-config-sync:cargo-flow","cost_s":11.4,"deps":[]},{"id":"crate-agent-config-sync:cargo-unit","cost_s":13.0,"deps":[]},{"id":"crate-blob-cache:cargo-clippy","cost_s":7.1,"deps":[]},{"id":"crate-blob-cache:cargo-flow","cost_s":8.0,"deps":[]},{"id":"crate-blob-cache:cargo-unit","cost_s":3.6,"deps":[]},{"id":"crate-cdp:cargo-clippy","cost_s":21.9,"deps":[]},{"id":"crate-cdp:cargo-flow","cost_s":8.7,"deps":[]},{"id":"crate-cdp:cargo-unit","cost_s":6.6,"deps":[]},{"id":"crate-ci-store:cargo-clippy","cost_s":16.2,"deps":[]},{"id":"crate-ci-store:cargo-unit","cost_s":30.4,"deps":[]},{"id":"crate-cli-http:cargo-clippy","cost_s":38.1,"deps":[]},{"id":"crate-cli-http:cargo-flow","cost_s":23.8,"deps":[]},{"id":"crate-cli-http:cargo-unit","cost_s":14.5,"deps":[]},{"id":"crate-conductor-serve:cargo-clippy","cost_s":19.2,"deps":[]},{"id":"crate-conductor-serve:cargo-flow","cost_s":19.8,"deps":[]},{"id":"crate-conductor-serve:cargo-unit","cost_s":13.5,"deps":[]},{"id":"crate-deploy:cargo-clippy","cost_s":22.2,"deps":[]},{"id":"crate-deploy:cargo-flow","cost_s":155.4,"deps":[]},{"id":"crate-deploy:cargo-unit","cost_s":35.0,"deps":[]},{"id":"crate-device-api:cargo-clippy","cost_s":3.5,"deps":[]},{"id":"crate-device-api:cargo-unit","cost_s":2.8,"deps":[]},{"id":"crate-electron-run:cargo-clippy","cost_s":2.4,"deps":[]},{"id":"crate-electron-run:cargo-flow","cost_s":2.9,"deps":[]},{"id":"crate-electron-run:cargo-unit","cost_s":2.9,"deps":[]},{"id":"crate-exec-browser:cargo-clippy","cost_s":1.0,"deps":[]},{"id":"crate-exec-browser:cargo-unit","cost_s":2.6,"deps":[]},{"id":"crate-exec-fs:cargo-clippy","cost_s":1.0,"deps":[]},{"id":"crate-exec-fs:cargo-unit","cost_s":2.0,"deps":[]},{"id":"crate-exec-git:cargo-clippy","cost_s":2.0,"deps":[]},{"id":"crate-exec-git:cargo-unit","cost_s":3.8,"deps":[]},{"id":"crate-exec-hosted:cargo-clippy","cost_s":3.3,"deps":[]},{"id":"crate-exec-hosted:cargo-flow","cost_s":3.4,"deps":[]},{"id":"crate-exec-hosted:cargo-unit","cost_s":4.0,"deps":[]},{"id":"crate-exec-preview:cargo-clippy","cost_s":1.4,"deps":[]},{"id":"crate-exec-preview:cargo-unit","cost_s":3.7,"deps":[]},{"id":"crate-exec-proc:cargo-clippy","cost_s":1.3,"deps":[]},{"id":"crate-exec-proc:cargo-unit","cost_s":2.4,"deps":[]},{"id":"crate-exec-proto:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-exec-proto:cargo-unit","cost_s":2.0,"deps":[]},{"id":"crate-exec-pty:cargo-clippy","cost_s":0.3,"deps":[]},{"id":"crate-exec-pty:cargo-unit","cost_s":0.4,"deps":[]},{"id":"crate-exec-testkit:cargo-clippy","cost_s":3.4,"deps":[]},{"id":"crate-exec-testkit:cargo-flow","cost_s":84.9,"deps":[]},{"id":"crate-exec-testkit:cargo-unit","cost_s":4.2,"deps":[]},{"id":"crate-fuzzer-store:cargo-clippy","cost_s":11.2,"deps":[]},{"id":"crate-fuzzer-store:cargo-unit","cost_s":27.4,"deps":[]},{"id":"crate-harness-android:cargo-clippy","cost_s":22.8,"deps":[]},{"id":"crate-harness-android:cargo-unit","cost_s":24.2,"deps":[]},{"id":"crate-harness-browser:cargo-clippy","cost_s":22.1,"deps":[]},{"id":"crate-harness-browser:cargo-unit","cost_s":22.6,"deps":[]},{"id":"crate-harness-core:cargo-clippy","cost_s":21.8,"deps":[]},{"id":"crate-harness-core:cargo-unit","cost_s":21.2,"deps":[]},{"id":"crate-harness-flow:cargo-clippy","cost_s":12.7,"deps":[]},{"id":"crate-harness-flow:cargo-flow","cost_s":21.8,"deps":[]},{"id":"crate-harness-flow:cargo-unit","cost_s":18.1,"deps":[]},{"id":"crate-knowledge:cargo-clippy","cost_s":6.6,"deps":[]},{"id":"crate-knowledge:cargo-flow","cost_s":5.4,"deps":[]},{"id":"crate-knowledge:cargo-unit","cost_s":7.0,"deps":[]},{"id":"crate-mimic-core:cargo-clippy","cost_s":11.5,"deps":[]},{"id":"crate-mimic-core:cargo-flow","cost_s":12.7,"deps":[]},{"id":"crate-mimic-core:cargo-unit","cost_s":17.1,"deps":[]},{"id":"crate-mimic-coverage-core:cargo-clippy","cost_s":4.1,"deps":[]},{"id":"crate-mimic-coverage-core:cargo-unit","cost_s":11.6,"deps":[]},{"id":"crate-mimic-plan-core:cargo-clippy","cost_s":4.4,"deps":[]},{"id":"crate-mimic-plan-core:cargo-unit","cost_s":3.1,"deps":[]},{"id":"crate-mimic-proxy-core:cargo-clippy","cost_s":5.7,"deps":[]},{"id":"crate-mimic-proxy-core:cargo-unit","cost_s":20.7,"deps":[]},{"id":"crate-mimic-script-core:cargo-clippy","cost_s":6.3,"deps":[]},{"id":"crate-mimic-script-core:cargo-flow","cost_s":10.7,"deps":[]},{"id":"crate-mimic-script-core:cargo-unit","cost_s":8.9,"deps":[]},{"id":"crate-mimic-script-host:cargo-clippy","cost_s":0.9,"deps":[]},{"id":"crate-mimic-script-host:cargo-flow","cost_s":2.1,"deps":[]},{"id":"crate-mimic-script-host:cargo-unit","cost_s":2.5,"deps":[]},{"id":"crate-mimic-script-net:cargo-clippy","cost_s":2.9,"deps":[]},{"id":"crate-mimic-script-net:cargo-flow","cost_s":7.2,"deps":[]},{"id":"crate-mimic-script-net:cargo-unit","cost_s":3.6,"deps":[]},{"id":"crate-mimic-script-orca:cargo-clippy","cost_s":4.0,"deps":[]},{"id":"crate-mimic-script-orca:cargo-flow","cost_s":13.5,"deps":[]},{"id":"crate-model-call:cargo-clippy","cost_s":8.9,"deps":[]},{"id":"crate-orca-core:cargo-clippy","cost_s":1.1,"deps":[]},{"id":"crate-orca-core:cargo-flow","cost_s":10.5,"deps":[]},{"id":"crate-orca-core:cargo-unit","cost_s":21.5,"deps":[]},{"id":"crate-orca-crypto:cargo-clippy","cost_s":7.5,"deps":[]},{"id":"crate-orca-crypto:cargo-flow","cost_s":15.6,"deps":[]},{"id":"crate-orca-crypto:cargo-unit","cost_s":8.6,"deps":[]},{"id":"crate-orca-map-accounts:cargo-clippy","cost_s":2.9,"deps":[]},{"id":"crate-orca-map-accounts:cargo-flow","cost_s":11.5,"deps":[]},{"id":"crate-orca-map-accounts:cargo-unit","cost_s":3.0,"deps":[]},{"id":"crate-orca-map-agent:cargo-clippy","cost_s":7.2,"deps":[]},{"id":"crate-orca-map-agent:cargo-flow","cost_s":13.3,"deps":[]},{"id":"crate-orca-map-agent:cargo-unit","cost_s":10.6,"deps":[]},{"id":"crate-orca-map-browser:cargo-clippy","cost_s":5.5,"deps":[]},{"id":"crate-orca-map-browser:cargo-flow","cost_s":9.8,"deps":[]},{"id":"crate-orca-map-browser:cargo-unit","cost_s":11.3,"deps":[]},{"id":"crate-orca-map-git:cargo-clippy","cost_s":9.0,"deps":[]},{"id":"crate-orca-map-git:cargo-flow","cost_s":6.8,"deps":[]},{"id":"crate-orca-map-git:cargo-unit","cost_s":6.3,"deps":[]},{"id":"crate-orca-map-hosted:cargo-clippy","cost_s":13.5,"deps":[]},{"id":"crate-orca-map-hosted:cargo-flow","cost_s":9.1,"deps":[]},{"id":"crate-orca-map-hosted:cargo-unit","cost_s":15.5,"deps":[]},{"id":"crate-orca-map-mobile:cargo-clippy","cost_s":4.0,"deps":[]},{"id":"crate-orca-map-mobile:cargo-flow","cost_s":79.0,"deps":[]},{"id":"crate-orca-map-mobile:cargo-unit","cost_s":8.3,"deps":[]},{"id":"crate-orca-map-schedules:cargo-clippy","cost_s":6.9,"deps":[]},{"id":"crate-orca-map-schedules:cargo-flow","cost_s":7.8,"deps":[]},{"id":"crate-orca-map-schedules:cargo-unit","cost_s":10.1,"deps":[]},{"id":"crate-orca-map-settings:cargo-clippy","cost_s":22.6,"deps":[]},{"id":"crate-orca-map-settings:cargo-unit","cost_s":15.8,"deps":[]},{"id":"crate-orca-map-state:cargo-clippy","cost_s":11.7,"deps":[]},{"id":"crate-orca-map-state:cargo-flow","cost_s":9.3,"deps":[]},{"id":"crate-orca-map-state:cargo-unit","cost_s":6.2,"deps":[]},{"id":"crate-orca-map-terminal:cargo-clippy","cost_s":14.7,"deps":[]},{"id":"crate-orca-map-terminal:cargo-flow","cost_s":8.7,"deps":[]},{"id":"crate-orca-map-terminal:cargo-unit","cost_s":8.2,"deps":[]},{"id":"crate-orca-map-workspace:cargo-clippy","cost_s":3.7,"deps":[]},{"id":"crate-orca-map-workspace:cargo-flow","cost_s":4.9,"deps":[]},{"id":"crate-orca-map-workspace:cargo-unit","cost_s":4.4,"deps":[]},{"id":"crate-orca-serve:cargo-clippy","cost_s":20.0,"deps":[]},{"id":"crate-orca-serve:cargo-flow","cost_s":41.4,"deps":[]},{"id":"crate-orca-serve:cargo-unit","cost_s":28.8,"deps":[]},{"id":"crate-perf-store:cargo-clippy","cost_s":14.3,"deps":[]},{"id":"crate-perf-store:cargo-unit","cost_s":21.3,"deps":[]},{"id":"crate-pipeline-architecture:cargo-clippy","cost_s":5.3,"deps":[]},{"id":"crate-pipeline-architecture:cargo-unit","cost_s":6.3,"deps":[]},{"id":"crate-pipeline-reporting:cargo-clippy","cost_s":5.6,"deps":[]},{"id":"crate-pipeline-reporting:cargo-unit","cost_s":7.8,"deps":[]},{"id":"crate-pipeline:cargo-clippy","cost_s":27.5,"deps":[]},{"id":"crate-pipeline:cargo-contract","cost_s":2.7,"deps":[]},{"id":"crate-pipeline:cargo-contract-nx_cache","cost_s":287.5,"deps":[]},{"id":"crate-pipeline:cargo-contract-nx_crates","cost_s":104.8,"deps":[]},{"id":"crate-pipeline:cargo-flow","cost_s":80.0,"deps":[]},{"id":"crate-pipeline:cargo-unit","cost_s":36.0,"deps":[]},{"id":"crate-rca-agent-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-agent-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-cli-driver:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-cli-driver:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-code:cargo-clippy","cost_s":2.0,"deps":[]},{"id":"crate-rca-code:cargo-flow","cost_s":6.3,"deps":[]},{"id":"crate-rca-code:cargo-unit","cost_s":4.3,"deps":[]},{"id":"crate-rca-core:cargo-clippy","cost_s":1.6,"deps":[]},{"id":"crate-rca-core:cargo-flow","cost_s":8.4,"deps":[]},{"id":"crate-rca-core:cargo-unit","cost_s":1.4,"deps":[]},{"id":"crate-rca-exec-channel:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-exec-channel:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-exec:cargo-clippy","cost_s":12.0,"deps":[]},{"id":"crate-rca-exec:cargo-flow","cost_s":59.3,"deps":[]},{"id":"crate-rca-exec:cargo-unit","cost_s":12.7,"deps":[]},{"id":"crate-rca-group-accounts:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-accounts:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-agent:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-agent:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-attachments:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-attachments:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-browser:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-browser:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-catalog:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-catalog:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-gateway:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-gateway:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-git:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-git:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-hosted:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-hosted:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-preview:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-preview:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-schedules:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-schedules:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-state:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-state:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-terminal:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-terminal:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-workspace:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-workspace:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-ladder:cargo-clippy","cost_s":2.4,"deps":[]},{"id":"crate-rca-ladder:cargo-flow","cost_s":12.7,"deps":[]},{"id":"crate-rca-ladder:cargo-unit","cost_s":4.4,"deps":[]},{"id":"crate-rca-service-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-service-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-service:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-service:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca:cargo-clippy","cost_s":13.2,"deps":[]},{"id":"crate-rca:cargo-flow","cost_s":81.3,"deps":[]},{"id":"crate-rca:cargo-unit","cost_s":18.5,"deps":[]},{"id":"crate-remote-chat-agent-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-host:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-host:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-opencode:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-render:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-render:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-speech:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-speech:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-secrets:cargo-clippy","cost_s":8.7,"deps":[]},{"id":"crate-secrets:cargo-flow","cost_s":13.1,"deps":[]},{"id":"crate-secrets:cargo-unit","cost_s":9.3,"deps":[]},{"id":"crate-serve-lifecycle:cargo-clippy","cost_s":23.0,"deps":[]},{"id":"crate-serve-lifecycle:cargo-unit","cost_s":9.4,"deps":[]},{"id":"crate-t3-contracts:cargo-clippy","cost_s":29.9,"deps":[]},{"id":"crate-t3-contracts:cargo-unit","cost_s":5.5,"deps":[]},{"id":"crate-t3-core:cargo-clippy","cost_s":3.3,"deps":[]},{"id":"crate-t3-core:cargo-unit","cost_s":5.6,"deps":[]},{"id":"crate-t3-http:cargo-clippy","cost_s":13.4,"deps":[]},{"id":"crate-t3-http:cargo-unit","cost_s":11.4,"deps":[]},{"id":"crate-t3-serve:cargo-clippy","cost_s":24.7,"deps":[]},{"id":"crate-t3-serve:cargo-flow","cost_s":63.9,"deps":[]},{"id":"crate-t3-store:cargo-clippy","cost_s":4.0,"deps":[]},{"id":"crate-telemetry:cargo-clippy","cost_s":4.4,"deps":[]},{"id":"crate-telemetry:cargo-flow","cost_s":25.8,"deps":[]},{"id":"crate-telemetry:cargo-unit","cost_s":20.4,"deps":[]},{"id":"crate-waits:cargo-clippy","cost_s":2.6,"deps":[]},{"id":"crate-wf-bench:cargo-clippy","cost_s":17.1,"deps":[]},{"id":"crate-wf-bench:cargo-flow","cost_s":29.1,"deps":[]},{"id":"crate-wf-bench:cargo-unit","cost_s":26.8,"deps":[]},{"id":"crate-wf-bucket:cargo-clippy","cost_s":21.6,"deps":[]},{"id":"crate-wf-bucket:cargo-flow","cost_s":34.2,"deps":[]},{"id":"crate-wf-bucket:cargo-unit","cost_s":23.2,"deps":[]},{"id":"crate-wf-harness:cargo-clippy","cost_s":17.7,"deps":[]},{"id":"crate-wf-harness:cargo-flow","cost_s":28.8,"deps":[]},{"id":"crate-wf-harness:cargo-unit","cost_s":23.0,"deps":[]},{"id":"crate-wf-kit:cargo-clippy","cost_s":2.6,"deps":[]},{"id":"crate-wf-kit:cargo-unit","cost_s":13.3,"deps":[]},{"id":"crate-wf-lazy:cargo-clippy","cost_s":3.6,"deps":[]},{"id":"crate-wf-lazy:cargo-flow","cost_s":3.6,"deps":[]},{"id":"crate-wf-lib:cargo-clippy","cost_s":6.2,"deps":[]},{"id":"crate-wf-lib:cargo-flow","cost_s":18.3,"deps":[]},{"id":"crate-wf-lib:cargo-unit","cost_s":13.5,"deps":[]},{"id":"crate-wf-login:cargo-clippy","cost_s":18.5,"deps":[]},{"id":"crate-wf-login:cargo-flow","cost_s":14.4,"deps":[]},{"id":"crate-wf-login:cargo-unit","cost_s":15.0,"deps":[]},{"id":"crate-wf-mimic:cargo-clippy","cost_s":22.1,"deps":[]},{"id":"crate-wf-mimic:cargo-flow","cost_s":66.5,"deps":[]},{"id":"crate-wf-mimic:cargo-unit","cost_s":57.5,"deps":[]},{"id":"crate-wf-tailnet:cargo-clippy","cost_s":10.6,"deps":[]},{"id":"crate-wf-tailnet:cargo-flow","cost_s":11.2,"deps":[]},{"id":"crate-wf-tailnet:cargo-unit","cost_s":11.2,"deps":[]},{"id":"crate-wf-testkit:cargo-clippy","cost_s":8.2,"deps":[]},{"id":"crate-wf-testkit:cargo-unit","cost_s":11.9,"deps":[]},{"id":"crate-wf:cargo-clippy","cost_s":25.0,"deps":[]},{"id":"crate-wf:cargo-flow","cost_s":69.0,"deps":[]},{"id":"crate-wf:cargo-unit","cost_s":45.3,"deps":[]}]
+          TASKS
+          echo "rust_matrix=$(node tooling/ci/pack-bins.mjs "$RUNNER_TEMP/rust-tasks.json" "$AFFECTED" 8 140)" >> "$GITHUB_OUTPUT"
   wf-build:
     name: wf-build
     needs:
@@ -136,13 +132,17 @@ jobs:
         with:
           name: clis-arm
           upload: true
-  rust-1:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-client, crate-agent-api-schedules, crate-cdp +27"
+  rust:
+    name: "${{ matrix.bin.label }}"
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust == 'true')"
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bin: "${{ fromJSON(needs.plan.outputs.rust_matrix) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -150,7 +150,7 @@ jobs:
           clean: false
       - uses: ./.github/actions/setup-job
         with:
-          job: rust-1
+          job: "rust-${{ matrix.bin.i }}"
           wf-source: artifact
           tailnet: "false"
       - uses: ./.github/actions/install-test-deps
@@ -166,7 +166,7 @@ jobs:
           driver: github-actions
           mode: restore
           stage: flow-tests
-          shard: "1"
+          shard: "${{ matrix.bin.i }}"
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
         continue-on-error: true
@@ -177,546 +177,44 @@ jobs:
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-clippy
+        if: "${{ matrix.bin.t['cargo-clippy'] != '' }}"
         env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-schedules,crate-exec-git,crate-exec-proto,crate-harness-android,crate-mimic-plan-core,crate-orca-core,crate-orca-crypto,crate-pipeline-reporting,crate-rca-core,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-wf"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
-      - name: cargo-flow
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-client,crate-deploy,crate-harness-flow,crate-mimic-core,crate-orca-map-accounts,crate-wf-bench"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
-      - name: cargo-unit
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-client,crate-cdp,crate-electron-run,crate-harness-flow,crate-mimic-plan-core,crate-mimic-script-net,crate-orca-crypto,crate-orca-map-workspace,crate-secrets,crate-telemetry,crate-wf-lib,crate-wf-login"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: save
-          stage: flow-tests
-          shard: "1"
-        if: "${{ !cancelled() }}"
-  rust-2:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-client +30"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-2 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: rust-2
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: restore
-          stage: flow-tests
-          shard: "2"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          driver: azure
-          sccache-driver: github-actions
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: cargo-clippy
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-client,crate-agent-api-proto,crate-agent-api-service,crate-blob-cache,crate-exec-proc,crate-harness-flow,crate-mimic-script-orca,crate-pipeline-architecture,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bench,crate-wf-kit,crate-wf-mimic"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
-      - name: cargo-flow
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-mimic-script-core,crate-mimic-script-orca,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-code,crate-rca-core,crate-wf,crate-wf-lazy,crate-wf-mimic"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
-      - name: cargo-unit
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-accounts,crate-agent-api-catalog,crate-device-api,crate-harness-android,crate-harness-core,crate-orca-serve,crate-pipeline,crate-rca,crate-remote-chat-agent-render,crate-serve-lifecycle"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: save
-          stage: flow-tests
-          shard: "2"
-        if: "${{ !cancelled() }}"
-  rust-3:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-browser, crate-agent-api-git, crate-agent-api-state +29"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-3 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: rust-3
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: restore
-          stage: flow-tests
-          shard: "3"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          driver: azure
-          sccache-driver: github-actions
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: cargo-clippy
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-browser,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-mimic-script-core,crate-orca-map-schedules,crate-orca-map-workspace,crate-rca-exec,crate-waits,crate-wf-bucket"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
-      - name: cargo-flow
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-exec-hosted,crate-mimic-script-host,crate-orca-map-browser,crate-pipeline,crate-rca-exec,crate-wf-bucket"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
-      - name: cargo-unit
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-browser,crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-agent-config-sync,crate-cli-http,crate-fuzzer-store,crate-mimic-script-core,crate-orca-map-mobile,crate-orca-map-settings,crate-rca-code,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-t3-core,crate-wf-harness,crate-wf-tailnet"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: save
-          stage: flow-tests
-          shard: "3"
-        if: "${{ !cancelled() }}"
-  rust-4:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-runs, crate-agent-api-schedules, crate-agent-api-workspace +29"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-4 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: rust-4
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: restore
-          stage: flow-tests
-          shard: "4"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          driver: azure
-          sccache-driver: github-actions
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: cargo-clippy
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-runs,crate-agent-api-workspace,crate-agent-config-sync,crate-exec-fs,crate-exec-testkit,crate-harness-browser,crate-mimic-proxy-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-secrets,crate-t3-http,crate-telemetry"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
-      - name: cargo-flow
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-blob-cache,crate-cli-http,crate-orca-core,crate-rca,crate-wf-lib,crate-wf-tailnet"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
-      - name: cargo-unit
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-schedules,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-exec-fs,crate-exec-preview,crate-exec-proc,crate-exec-testkit,crate-mimic-core,crate-orca-core,crate-orca-map-git,crate-wf-bench,crate-wf-mimic,crate-wf-testkit"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: save
-          stage: flow-tests
-          shard: "4"
-        if: "${{ !cancelled() }}"
-  rust-5:
-    name: "cargo-clippy, cargo-contract-nx_crates, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-hosted +30"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-5 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: rust-5
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: restore
-          stage: flow-tests
-          shard: "5"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          driver: azure
-          sccache-driver: github-actions
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: cargo-clippy
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-accounts,crate-agent-api-catalog,crate-agent-api-hosted,crate-cdp,crate-knowledge,crate-mimic-coverage-core,crate-mimic-script-net,crate-model-call,crate-rca,crate-rca-agent-core,crate-rca-code,crate-remote-chat-agent-render,crate-serve-lifecycle,crate-t3-contracts"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
-      - name: cargo-contract-nx_crates
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-pipeline"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-contract-nx_crates -p "$projects"
-      - name: cargo-flow
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-conductor-serve,crate-electron-run,crate-orca-crypto,crate-orca-map-git,crate-orca-serve,crate-telemetry,crate-wf-login"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
-      - name: cargo-unit
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-exec-git,crate-mimic-coverage-core,crate-mimic-proxy-core,crate-mimic-script-host,crate-orca-map-schedules,crate-orca-map-terminal,crate-rca-agent-core,crate-rca-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-t3-http"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: save
-          stage: flow-tests
-          shard: "5"
-        if: "${{ !cancelled() }}"
-  rust-6:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-git +30"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-6 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: rust-6
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: restore
-          stage: flow-tests
-          shard: "6"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          driver: azure
-          sccache-driver: github-actions
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: cargo-clippy
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-ci-store,crate-exec-hosted,crate-exec-pty,crate-mimic-script-host,crate-orca-map-agent,crate-orca-map-mobile,crate-orca-map-settings,crate-orca-map-state,crate-orca-map-terminal,crate-pipeline,crate-remote-chat-agent-speech,crate-wf-login,crate-wf-tailnet"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
-      - name: cargo-flow
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-cdp,crate-knowledge,crate-orca-map-mobile,crate-secrets,crate-t3-serve"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
-      - name: cargo-unit
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-agent,crate-agent-api-attachments,crate-agent-api-proto,crate-blob-cache,crate-ci-store,crate-orca-map-browser,crate-orca-map-state,crate-perf-store,crate-pipeline-reporting,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bucket"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: save
-          stage: flow-tests
-          shard: "6"
-        if: "${{ !cancelled() }}"
-  rust-7:
-    name: "cargo-clippy, cargo-contract, cargo-flow, cargo-unit · crate-agent-api-preview, crate-agent-api-service, crate-agent-api-workspace +31"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-7 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: rust-7
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: restore
-          stage: flow-tests
-          shard: "7"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          driver: azure
-          sccache-driver: github-actions
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: cargo-clippy
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-preview,crate-cli-http,crate-device-api,crate-electron-run,crate-exec-preview,crate-fuzzer-store,crate-harness-core,crate-orca-map-git,crate-orca-map-hosted,crate-orca-serve,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-t3-core,crate-t3-serve,crate-wf-harness,crate-wf-testkit"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
+          PROJECTS: "${{ matrix.bin.t['cargo-clippy'] }}"
+        run: "pnpm exec nx run-many -t cargo-clippy -p \"$PROJECTS\""
       - name: cargo-contract
+        if: "${{ matrix.bin.t['cargo-contract'] != '' }}"
         env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-pipeline"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-contract -p "$projects"
-      - name: cargo-flow
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-exec-testkit,crate-orca-map-state,crate-rca-ladder,crate-wf-harness"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
-      - name: cargo-unit
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-service,crate-agent-api-workspace,crate-exec-hosted,crate-exec-proto,crate-harness-browser,crate-knowledge,crate-pipeline-architecture,crate-rca-exec,crate-remote-chat-agent-speech,crate-t3-contracts,crate-wf"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: save
-          stage: flow-tests
-          shard: "7"
-        if: "${{ !cancelled() }}"
-  rust-8:
-    name: "cargo-clippy, cargo-contract-nx_cache, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-hosted +24"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust-8 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: rust-8
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          driver: github-actions
-          mode: restore
-          stage: flow-tests
-          shard: "8"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          driver: azure
-          sccache-driver: github-actions
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: cargo-clippy
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-agent,crate-agent-api-attachments,crate-mimic-core,crate-orca-map-accounts,crate-orca-map-browser,crate-perf-store,crate-t3-store,crate-wf-lazy,crate-wf-lib"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-clippy -p "$projects"
+          PROJECTS: "${{ matrix.bin.t['cargo-contract'] }}"
+        run: "pnpm exec nx run-many -t cargo-contract -p \"$PROJECTS\""
       - name: cargo-contract-nx_cache
+        if: "${{ matrix.bin.t['cargo-contract-nx_cache'] != '' }}"
         env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-pipeline"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-contract-nx_cache -p "$projects"
+          PROJECTS: "${{ matrix.bin.t['cargo-contract-nx_cache'] }}"
+        run: "pnpm exec nx run-many -t cargo-contract-nx_cache -p \"$PROJECTS\""
+      - name: cargo-contract-nx_crates
+        if: "${{ matrix.bin.t['cargo-contract-nx_crates'] != '' }}"
+        env:
+          PROJECTS: "${{ matrix.bin.t['cargo-contract-nx_crates'] }}"
+        run: "pnpm exec nx run-many -t cargo-contract-nx_crates -p \"$PROJECTS\""
       - name: cargo-flow
+        if: "${{ matrix.bin.t['cargo-flow'] != '' }}"
         env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-config-sync,crate-mimic-script-net,crate-orca-map-schedules,crate-orca-map-terminal,crate-orca-map-workspace"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-flow -p "$projects"
+          PROJECTS: "${{ matrix.bin.t['cargo-flow'] }}"
+        run: "pnpm exec nx run-many -t cargo-flow -p \"$PROJECTS\""
       - name: cargo-unit
+        if: "${{ matrix.bin.t['cargo-unit'] != '' }}"
         env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="crate-agent-api-hosted,crate-agent-api-preview,crate-agent-api-runs,crate-exec-pty,crate-orca-map-accounts,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-wf-kit"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || pnpm exec nx run-many -t cargo-unit -p "$projects"
+          PROJECTS: "${{ matrix.bin.t['cargo-unit'] }}"
+        run: "pnpm exec nx run-many -t cargo-unit -p \"$PROJECTS\""
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
+        if: "${{ !cancelled() }}"
         with:
           driver: github-actions
           mode: save
           stage: flow-tests
-          shard: "8"
-        if: "${{ !cancelled() }}"
+          shard: "${{ matrix.bin.i }}"
   node-1:
     name: "check:bundle:editor, check:imports, lint, lint:adapters +18 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +42"
     needs:
@@ -1559,14 +1057,7 @@ jobs:
       - plan
       - wf-build
       - wf-build-arm
-      - rust-1
-      - rust-2
-      - rust-3
-      - rust-4
-      - rust-5
-      - rust-6
-      - rust-7
-      - rust-8
+      - rust
       - node-1
       - node-2
       - node-3
