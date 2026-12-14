@@ -3438,6 +3438,8 @@ that require re-verification. The old graph retains its original evidence.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+Use routeReadyIds to wait for visible browser test IDs before saving a screen.
+Each key is an exact route path. Each value lists the IDs that must be visible.
 
 Give crawl --database to save the frontier, verified paths and run receipts
 in SQLite. If the fixture's graph file is absent, crawl restores it from the

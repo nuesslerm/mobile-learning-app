@@ -5762,3 +5762,7 @@ Importing 282 published browser bundles took 44.51 seconds on a copy of the reco
 ### December 14 · Compress the crawl index before staging
 
 On the exact checkpoint 08 SQLite file, gzip level 6 took 9.13 seconds and produced 111.33 MiB, down from 175.79 MiB at level 1. Decompression reproduced the staged SQLite SHA-256. Use level 6 for checkpoint 09 to reduce the Git evidence upload from three transfers to two.
+
+### December 14 · Wait for rendered Library collections
+
+A Chromium benchmark replayed the saved empty Library shell before observing the live collection. Without a readiness check, both topic inputs saved the same archived shell in 0.95 and 0.89 seconds. With the visible `AlgorithmsLibrary` marker required, they saved their distinct rendered collections in 2.19 and 2.17 seconds. Separate clean Chromium replays matched both rendered destinations. Test runs `run-969620dce3873657`, `run-1b4d2b70744e866c`, and `run-96e756b54d46fa02`.

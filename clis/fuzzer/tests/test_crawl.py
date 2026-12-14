@@ -46,6 +46,36 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_declared_route_control_when_the_route_shell_appears_then_only_the_rendered_screen_is_saved(self):
+        class Collection(Fixture):
+            def tap(self, strategy, selector):
+                super().tap(strategy, selector)
+                self.remaining_shell_reads = 3
+
+            def observe_for_path(self):
+                if self.current == "start":
+                    rows = [{"id": "collection", "role": "button"}]
+                    return {"route": "/library", "accessibility": rows, "dom": rows}
+                if self.remaining_shell_reads:
+                    self.remaining_shell_reads -= 1
+                    return {"route": "/collection", "accessibility": [], "dom": []}
+                rows = [{"id": "CollectionContent", "role": "main"}]
+                return {"route": "/collection", "accessibility": rows, "dom": rows}
+
+        fixture = {"id": "collection-readiness", "reset": "http://localhost/",
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": "collection"}],
+                   "routeReadyIds": {"/collection": ["CollectionContent"]}}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            result = crawl.run(Collection(), store, fixture, platform="browser", build="test", budget=1)
+            graph = json.loads(Path(result["graph"]).read_text())
+            action, = graph["screens"][graph["start"]]
+            destination, = graph["screens"][graph["start"]][action]
+            observation = graph["observations"][destination]
+            saved = json.loads((store.directory / "observations" / f"{observation}.json").read_text())
+            self.assertEqual(graph["identities"][destination]["route"], "/collection")
+            self.assertEqual([row["id"] for row in saved["elements"]["dom"]], ["CollectionContent"])
+
     def test_given_duplicate_list_labels_when_replayed_then_each_row_uses_its_current_id(self):
         class SavedLists(Fixture):
             def open(self, url):

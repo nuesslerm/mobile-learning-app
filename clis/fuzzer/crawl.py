@@ -80,6 +80,13 @@ def validate_fixture(fixture):
         raise ValueError("A crawl fixture requires an absolute reset URL")
     if "settleMs" in fixture and (type(fixture["settleMs"]) is not int or not 0 <= fixture["settleMs"] < 5000):
         raise ValueError("settleMs must be a nonnegative integer below 5000")
+    ready_ids = fixture.get("routeReadyIds", {})
+    if not isinstance(ready_ids, dict) or any(
+        not isinstance(route, str) or not route.startswith("/") or not isinstance(ids, list) or not ids
+        or not all(isinstance(item, str) and item.strip() for item in ids)
+        for route, ids in ready_ids.items()
+    ):
+        raise ValueError("routeReadyIds must map browser route paths to nonempty lists of exact test IDs")
     if "startLandmark" in fixture and not isinstance(fixture["startLandmark"], str):
         raise ValueError("startLandmark must be text")
     if "captureTransitions" in fixture and type(fixture["captureTransitions"]) is not bool:
@@ -384,10 +391,13 @@ class Crawl:
         self.discover_visible = fixture.get("discoverVisible", False)
         self.exclude_labels = tuple(fixture.get("excludeLabels", []))
         self.ignore_text = fixture.get("fingerprintIgnoreText", {})
+        self.route_ready_ids = {route: set(ids) for route, ids in fixture.get("routeReadyIds", {}).items()}
         if self.discover_visible and platform != "browser":
             raise ValueError("discoverVisible requires the browser harness")
         if self.ignore_text and platform != "browser":
             raise ValueError("fingerprintIgnoreText requires the browser harness")
+        if self.route_ready_ids and platform != "browser":
+            raise ValueError("routeReadyIds requires the browser harness")
         self.path = path
         self.previous = previous
         self.choose = choose
@@ -500,9 +510,20 @@ class Crawl:
         deadline = None
         last = None
         stable_since = None
+        missing_ready_ids = set()
         settle = self.fixture.get("settleMs", 0) / 1000
         while deadline is None or monotonic() < deadline:
             observation = self.trace.call("hierarchy", self.driver.observe_for_path)
+            if deadline is None:
+                deadline = monotonic() + 5
+            if self.route_ready_ids and isinstance(observation, dict):
+                route = observation.get("route")
+                required = self.route_ready_ids.get(route)
+                missing_ready_ids = required - {row.get("id") for row in observation.get("dom", ())
+                                                if row.get("visible", True)} if required else set()
+                if missing_ready_ids:
+                    last = None
+                    continue
             actions = controls(observation, self.declared.values(), self.prefixes, self.platform,
                                discover_visible=self.discover_visible, exclude_labels=self.exclude_labels,
                                browser_ids=self.browser_ids)
@@ -512,8 +533,6 @@ class Crawl:
                 recorded=self.graph["identities"], ignore_text=self.ignore_text,
             )
             now = monotonic()
-            if deadline is None:
-                deadline = now + 5
             if settle_mascot and mascot_pose_markers(observation) & MASCOT_TRANSITION_POSES:
                 last = None
                 continue
@@ -553,6 +572,8 @@ class Crawl:
             if last != state:
                 last = state
                 stable_since = now
+        if missing_ready_ids:
+            raise DriverError("crawl", f"Route {route!r} did not render {', '.join(sorted(missing_ready_ids))}")
         raise DriverError("crawl", "Screen hierarchy did not settle")
 
     def retry_scoped_taps(self, state, observation, actions):
