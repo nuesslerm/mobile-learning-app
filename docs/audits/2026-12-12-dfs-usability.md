@@ -255,6 +255,8 @@ Two exact Chromium resets per fixture recovered the Agent and Settings mascot br
 
 The Library resume from checkpoint 34 verified **24 ranked transitions** in muted Chromium and kept all **768** saved transitions for the fixture. The SQLite copy added **15 fingerprints** and **39 saved paths**. The screenshot supplement holds **17 distinct lossless WebP images** in **2,140,160 bytes**. Local readback confirmed a matching archive reference for every new fingerprint. Recording `run-376298dcdf394b75` is linked to the saved crawl.
 
+The Library resume evidence ref is published. Hosted verification uses the **234,485,425-byte** compressed index and reads a new fingerprint from the uploaded screenshot supplement.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
