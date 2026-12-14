@@ -117,7 +117,10 @@ class HarnessDriver:
     def element(self, strategy, selector):
         return self._run("get-element", f"--{strategy}", selector)
 
-    def assert_visible(self, strategy, selector):
+    def assert_visible(self, strategy, selector, *, timeout_ms=None):
+        if timeout_ms is not None:
+            return self._run("assert-visible", f"--{strategy}", selector, "--timeout", str(timeout_ms),
+                             timeout=timeout_ms / 1000 + 15)
         return self._run("assert-visible", f"--{strategy}", selector)
 
     def tap(self, strategy, selector, *, within=None, css=None):

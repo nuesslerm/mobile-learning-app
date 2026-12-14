@@ -607,12 +607,35 @@ class Crawl:
         return self.read(settle_mascot=self.is_browser_mascot_swipe(key))
 
     def reader_after_checkpoint_action(self, step):
+        if self.platform == "browser":
+            outcomes = self.graph["screens"].get(step["screen"], {}).get(step["target"], {})
+            wait = outcomes.get(step["nextScreen"], {}).get("settleVisible")
+            if wait is not None:
+                if not isinstance(wait, dict):
+                    raise checkpoints.CheckpointError("Invalid recorded visibility wait")
+                marker, timeout = wait.get("id"), wait.get("timeoutMs")
+                if not isinstance(marker, str) or not marker or type(timeout) is not int or not 0 < timeout <= 360000:
+                    raise checkpoints.CheckpointError("Invalid recorded visibility wait")
+                return partial(self.read_after_visibility_wait, step, marker, timeout)
         if self.is_browser_mascot_swipe(step["target"]):
             observation = self.saved_observation(step["nextScreen"])
             poses = mascot_pose_markers(observation["elements"]) if observation else set()
             if poses and not poses & MASCOT_TRANSITION_POSES:
                 return partial(self.read, settle_mascot=True)
         return self.read
+
+    def read_after_visibility_wait(self, step, marker, timeout):
+        target = step["nextScreen"]
+        result = self.read()
+        if result[0] == target:
+            return result
+        self.trace.call("checkpoint.wait_visible", partial(
+            self.driver.assert_visible, "id", literal_selector(marker), timeout_ms=timeout,
+        ))
+        result = self.read()
+        if result[0] != target:
+            raise checkpoints.CheckpointDrift(step, result[0])
+        return result
 
     def restore(self, route, required_action=None, *, exact=False, known_viewports=False, stop_requested=None):
         def replay_action(key):

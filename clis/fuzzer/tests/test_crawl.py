@@ -47,6 +47,50 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_a_recorded_visibility_wait_when_replaying_then_the_destination_must_still_match(self):
+        class IdleFixture(Fixture):
+            screens = {**Fixture.screens, "a": screen("Idle"), "peeking": screen("Peeking")}
+            delay = False
+            idle_result = "a"
+
+            def tap(self, strategy, selector):
+                super().tap(strategy, selector)
+                if self.delay and self.current == "a":
+                    self.current = "peeking"
+
+            def assert_visible(self, strategy, selector, *, timeout_ms):
+                self.waits.append((strategy, selector, timeout_ms))
+                self.current = self.idle_result
+
+        action = {"verb": "tap-on", "strategy": "id", "selector": "a"}
+        fixture = {"id": "idle-replay", "reset": "http://localhost/", "actions": [action]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = IdleFixture()
+            driver.waits = []
+            options = {"platform": "browser", "build": "test", "budget": 1}
+            result = crawl.run(driver, store, fixture, **options)
+            path = Path(result["graph"])
+            graph = json.loads(path.read_text())
+            outcomes = graph["screens"][graph["start"]][crawl.action_key(action)]
+            destination, = outcomes
+            outcomes[destination]["settleVisible"] = {"id": "mascot.idle", "timeoutMs": 310000}
+            path.write_text(json.dumps(graph))
+
+            crawl.run(driver, store, fixture, destination=destination, **options)
+            self.assertEqual(driver.waits, [])
+
+            driver.delay = True
+            with patch("fuzzer.checkpoints.time.monotonic", side_effect=count()), patch("fuzzer.checkpoints.time.sleep"):
+                replay = crawl.run(driver, store, fixture, destination=destination, **options)
+            self.assertEqual(replay["screen"], destination)
+            self.assertEqual(replay["replayedSteps"], 1)
+            self.assertEqual(driver.waits, [("id", r"^mascot\.idle$", 310000)])
+
+            driver.idle_result = "b"
+            with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                crawl.run(driver, store, fixture, destination=destination, **options)
+
     def test_given_a_detached_candidate_when_recovered_then_only_two_exact_replays_restore_its_edge(self):
         class RecoveryFixture(Fixture):
             drift = False
