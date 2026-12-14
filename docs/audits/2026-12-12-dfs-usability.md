@@ -219,6 +219,10 @@ The calibrated Dashboards Tests Search path reached the exact fingerprint in six
 
 The Coding Agent drawer replay briefly matched an archived Settings shell before reaching the rendered screen. The Showcase Library entry also has a shell-only observation. Both need the Settings view to render before the navigation outcomes can count as complete. Test run `run-219722e60d30de77`. Chromium replayed the Design System Goldens chat text-size control in **two exact steps** and Green ink on the Tamil canvas in **seven exact steps** from the compact local index. Test runs `run-3109e0b915110d30` and `run-c0b7375b7a413720`.
 
+Checkpoint 29 adds **251 rooted transitions across 6 fixture graphs**. The **1,203,599,360-byte** compact tar contains **12,305 distinct lossless screenshots**. Local SQLite readback resolves **14,182 snapshots**, both endpoints of **1,188,364 path steps**, and **13,424 transition screenshot references**. The **92-image supplement** is **8,970,240 bytes**. The original browser scope contains **96,141 raw reachable pending actions** and **17,946 detached pending actions**.
+
+Chromium used the Settings title and view markers to replay the rendered Settings page from Coding Agent in **2 exact steps** and from Showcase in **5**. The previous shell fingerprints remain in the historical evidence. The merge withheld confirmed incomplete route shells and steps that depended on them. Test runs `run-befccce164150884` and `run-56151aa6c2392088`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
