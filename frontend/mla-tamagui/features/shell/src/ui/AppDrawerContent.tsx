@@ -89,7 +89,9 @@ export function AppDrawerContent({ navigation }: { navigation: { closeDrawer(): 
 
   const goTo = useCallback((href: string, alreadyThere: boolean) => {
     navigation.closeDrawer();
-    if (!alreadyThere) router.replace(href as Href);
+    if (alreadyThere) return;
+    if (href === '/settings') router.push({ pathname: '/settings', params: { entry: 'sidebar' } });
+    else router.replace(href as Href);
   }, [navigation]);
   const codingAgentActive = pathname === '/coding-agent';
   const openCodingAgent = useCallback(() => goTo('/coding-agent', codingAgentActive), [codingAgentActive, goTo]);

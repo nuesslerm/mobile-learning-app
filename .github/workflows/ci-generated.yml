@@ -81,8 +81,8 @@ jobs:
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-2=true" >> "$GITHUB_OUTPUT"; else echo "integration-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-3=true" >> "$GITHUB_OUTPUT"; else echo "integration-3=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-4=true" >> "$GITHUB_OUTPUT"; else echo "integration-4=false" >> "$GITHUB_OUTPUT"; fi
-          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-run-error-line e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-1=true" >> "$GITHUB_OUTPUT"; else echo "browser-1=false" >> "$GITHUB_OUTPUT"; fi
-          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-run-error-line e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-2=true" >> "$GITHUB_OUTPUT"; else echo "browser-2=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-run-error-line e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-1=true" >> "$GITHUB_OUTPUT"; else echo "browser-1=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-run-error-line e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-2=true" >> "$GITHUB_OUTPUT"; else echo "browser-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "android-1=true" >> "$GITHUB_OUTPUT"; else echo "android-1=false" >> "$GITHUB_OUTPUT"; fi
   wf-build:
     name: wf-build
@@ -1236,7 +1236,7 @@ jobs:
       - name: integration-tests
         run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 4/4"
   browser-1:
-    name: "browser-e2e-tests 1/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    name: "browser-e2e-tests 1/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +17"
     needs:
       - plan
       - wf-build
@@ -1255,7 +1255,7 @@ jobs:
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
   browser-2:
-    name: "browser-e2e-tests 2/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    name: "browser-e2e-tests 2/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +17"
     needs:
       - plan
       - wf-build
