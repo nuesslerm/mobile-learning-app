@@ -1,4 +1,4 @@
-import { orcaSkin, OrcaRootProvider, OrcaThemeProvider } from '@lib/orca-skin';
+import { orcaSkin } from '@lib/orca-skin';
 import type { Skin } from '@lib/skin';
 
 import { layoutEntries } from './adapters/groups/layout';
@@ -39,5 +39,4 @@ export const shadcnSkin: Skin = {
   ...sourceControlEntries,
 };
 
-export const ShadcnThemeProvider = OrcaThemeProvider;
-export const ShadcnRootProvider = OrcaRootProvider;
+export { ShadcnRootProvider, ShadcnThemeProvider } from './adapters/theme/providers';
