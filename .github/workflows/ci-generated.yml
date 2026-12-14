@@ -264,244 +264,8 @@ jobs:
         run: "pnpm exec nx run-many -t cargo-flow -p crate-electron-run,crate-orca-map-mobile,crate-wf,crate-wf-lazy"
       - name: cargo-unit
         run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-browser,crate-agent-api-client,crate-agent-api-hosted,crate-agent-config-sync,crate-ci-store,crate-conductor-serve,crate-electron-run,crate-exec-proc,crate-fuzzer-store,crate-mimic-coverage-core,crate-orca-map-agent,crate-pipeline,crate-pipeline-architecture,crate-rca,crate-rca-agent-core,crate-rca-core,crate-rca-exec-channel,crate-rca-group-git,crate-rca-ladder,crate-rca-service-core,crate-serve-lifecycle,crate-wf-harness"
-  service-1:
-    name: "cargo-e2e, cargo-integration, replay-orca-map-accounts, replay-orca-map-agent +4 · crate-knowledge, crate-orca-serve, crate-t3-serve +1"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: service-1
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: cargo-e2e
-        run: "pnpm exec nx run-many -t cargo-e2e -p crate-wf"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-knowledge"
-      - name: replay-orca-map-accounts
-        run: "pnpm exec nx run-many -t replay-orca-map-accounts -p crate-orca-serve"
-      - name: replay-orca-map-agent
-        run: "pnpm exec nx run-many -t replay-orca-map-agent -p crate-orca-serve"
-      - name: replay-orca-map-mobile
-        run: "pnpm exec nx run-many -t replay-orca-map-mobile -p crate-orca-serve"
-      - name: replay-orca-map-settings
-        run: "pnpm exec nx run-many -t replay-orca-map-settings -p crate-orca-serve"
-      - name: replay-t3-core-pull_requests
-        run: "pnpm exec nx run-many -t replay-t3-core-pull_requests -p crate-t3-serve"
-      - name: replay-t3-core-vcs
-        run: "pnpm exec nx run-many -t replay-t3-core-vcs -p crate-t3-serve"
-  service-2:
-    name: "cargo-e2e, cargo-integration, replay-orca-map-browser, replay-orca-map-workspace · crate-harness-flow, crate-orca-serve, crate-t3-serve +3"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: service-2
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: cargo-e2e
-        run: "pnpm exec nx run-many -t cargo-e2e -p crate-harness-flow,crate-wf-bench,crate-wf-harness,crate-wf-login"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-orca-serve,crate-t3-serve"
-      - name: replay-orca-map-browser
-        run: "pnpm exec nx run-many -t replay-orca-map-browser -p crate-orca-serve"
-      - name: replay-orca-map-workspace
-        run: "pnpm exec nx run-many -t replay-orca-map-workspace -p crate-orca-serve"
-  service-3:
-    name: "cargo-e2e-compare_capabilities, cargo-e2e-smoke, replay-orca-map-git, replay-t3-core-terminal +1 · crate-orca-serve, crate-rca, crate-t3-serve"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: service-3
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: cargo-e2e-compare_capabilities
-        run: "pnpm exec nx run-many -t cargo-e2e-compare_capabilities -p crate-rca"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-rca"
-      - name: replay-orca-map-git
-        run: "pnpm exec nx run-many -t replay-orca-map-git -p crate-orca-serve"
-      - name: replay-t3-core-terminal
-        run: "pnpm exec nx run-many -t replay-t3-core-terminal -p crate-t3-serve"
-      - name: replay-t3-core-workspace
-        run: "pnpm exec nx run-many -t replay-t3-core-workspace -p crate-t3-serve"
-  service-4:
-    name: "cargo-e2e-compare_features, replay-orca-map-state · crate-orca-serve, crate-rca"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: service-4
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: cargo-e2e-compare_features
-        run: "pnpm exec nx run-many -t cargo-e2e-compare_features -p crate-rca"
-      - name: replay-orca-map-state
-        run: "pnpm exec nx run-many -t replay-orca-map-state -p crate-orca-serve"
-  service-5:
-    name: "cargo-e2e-compare, cargo-e2e-smoke, cargo-integration, replay-orca-core +1 · crate-agent-api-attachments, crate-harness-flow, crate-orca-serve +3"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: service-5
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: cargo-e2e-compare
-        run: "pnpm exec nx run-many -t cargo-e2e-compare -p crate-rca"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-harness-flow,crate-wf,crate-wf-login"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-attachments"
-      - name: replay-orca-core
-        run: "pnpm exec nx run-many -t replay-orca-core -p crate-orca-serve"
-      - name: replay-orca-map-terminal
-        run: "pnpm exec nx run-many -t replay-orca-map-terminal -p crate-orca-serve"
-  service-6:
-    name: "cargo-e2e-ask, cargo-e2e-smoke, cargo-integration, replay-t3-core-attachments +2 · crate-agent-api-proto, crate-conductor-serve, crate-rca +3"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: service-6
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: cargo-e2e-ask
-        run: "pnpm exec nx run-many -t cargo-e2e-ask -p crate-rca"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-harness"
-      - name: cargo-integration
-        run: "pnpm exec nx run-many -t cargo-integration -p crate-agent-api-proto,crate-conductor-serve,crate-t3-store"
-      - name: replay-t3-core-attachments
-        run: "pnpm exec nx run-many -t replay-t3-core-attachments -p crate-t3-serve"
-      - name: replay-t3-core-preview
-        run: "pnpm exec nx run-many -t replay-t3-core-preview -p crate-t3-serve"
-      - name: replay-t3-core-schedules
-        run: "pnpm exec nx run-many -t replay-t3-core-schedules -p crate-t3-serve"
-  service-7:
-    name: "cargo-e2e-smoke, replay-orca-map-hosted, replay-orca-map-schedules, replay-t3-core-core · crate-orca-serve, crate-t3-serve, crate-wf-bench"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: service-7
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: cargo-e2e-smoke
-        run: "pnpm exec nx run-many -t cargo-e2e-smoke -p crate-wf-bench"
-      - name: replay-orca-map-hosted
-        run: "pnpm exec nx run-many -t replay-orca-map-hosted -p crate-orca-serve"
-      - name: replay-orca-map-schedules
-        run: "pnpm exec nx run-many -t replay-orca-map-schedules -p crate-orca-serve"
-      - name: replay-t3-core-core
-        run: "pnpm exec nx run-many -t replay-t3-core-core -p crate-t3-serve"
   node-1:
-    name: "check:imports, lint, lint:adapters, lint:core +17 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent +39"
+    name: "check:bundle:editor, check:imports, lint, lint:adapters +18 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +42"
     needs:
       - plan
       - wf-build
@@ -517,38 +281,40 @@ jobs:
           job: node-1
           wf-source: artifact
           tailnet: "false"
+      - name: "check:bundle:editor"
+        run: "pnpm exec nx run-many -t check:bundle:editor -p feature-leetcode"
       - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-profile,feature-storage,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t check:imports -p feature-dashboards,feature-storage,feature-tamil-writing"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @app/remote-chat-agent,@db/fuzzer-store,@db/perf-store,@lib/app-platform,@lib/browser-client,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/tamagui-design-system,@lib/tracing,@tooling/ci-dashboard,feature-leetcode,feature-storage,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint -p @app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@lib/code-editor-api,@lib/flow-test-harness,@lib/gesture-geometry,@lib/hook-runtime,@lib/mock-keyboard,@lib/skin,@lib/tamagui-design-system,@lib/tracing,@lib/webview-rpc,@tooling/ci-dashboard,feature-about,feature-leetcode,feature-storage,feature-tamil-writing,mimic-drivers,mla-tamagui"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/browser-client,@lib/keyboard,@lib/tracing"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/keyboard,@lib/tracing"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/app-config,@lib/code-editor-api,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@lib/webview-rpc"
+        run: "pnpm exec nx run-many -t lint:core -p @app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/device-frame,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
       - name: "lint:data"
         run: "pnpm exec nx run-many -t lint:data -p @feature/coding-agent,feature-about,feature-storage"
       - name: "lint:di"
         run: "pnpm exec nx run-many -t lint:di -p feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p feature-leetcode,feature-profile"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-dashboards,feature-leetcode,feature-profile"
       - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/skin"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/code-editor-api"
       - name: "lint:routes"
         run: "pnpm exec nx run-many -t lint:routes -p @feature/coding-agent,feature-about,feature-storage"
       - name: "lint:state"
         run: "pnpm exec nx run-many -t lint:state -p @feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p feature-leetcode,feature-profile"
+        run: "pnpm exec nx run-many -t lint:ui -p @feature/coding-agent,feature-leetcode,feature-profile"
       - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p @app/leetcode-auth-cookie-capture,@app/leetcode-backend,@app/remote-chat-agent,@backend/reporting-service,mimic-drivers"
+        run: "pnpm exec nx run-many -t test:flow -p @app/remote-chat-agent,@lib/service-kit"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent,@db/fuzzer-store,@lib/app-di,@lib/app-platform,@lib/lint-rules,@lib/mock-keyboard,@lib/orca-skin,@lib/waits,@lib/webview-rpc,@tooling/browser-harness,feature-about,feature-dashboards,feature-storage,feature-tamil-writing,mimic-drivers,mla-tamagui"
+        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent,@lib/app-config,@lib/app-di,@lib/code-editor-api,@lib/device-frame,@lib/lint-rules,@lib/waits,@tooling/browser-harness,feature-leetcode,feature-profile,feature-tamil-writing,mimic-drivers,mla-tamagui"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/device-frame,@lib/flow-test-harness,@lib/keyboard,@lib/logging,@lib/mock-keyboard,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/keyboard,@lib/logging,@lib/mock-keyboard,@lib/tamagui-skin,@tooling/device-frame-ui"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/app-di,@lib/code-editor-api,@lib/rn-skin,@lib/skin,@lib/webview-rpc,@tooling/browser-harness"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/code-editor-api,@lib/device-frame,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/webview-rpc,@tooling/browser-harness"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-about,feature-dashboards,feature-leetcode,feature-storage"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-about,feature-storage"
       - name: "test:unit:di"
         run: "pnpm exec nx run-many -t test:unit:di -p feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "test:unit:domain"
@@ -556,11 +322,11 @@ jobs:
       - name: "test:unit:state"
         run: "pnpm exec nx run-many -t test:unit:state -p @feature/coding-agent,feature-about,feature-leetcode,feature-storage"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p @lib/tamagui-design-system,feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:ui -p @lib/tamagui-design-system,feature-appearance,feature-notifications,feature-tamil-writing"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@lib/app-config,@lib/code-editor-api,@lib/flow-test-harness,@lib/gesture-geometry,@lib/keyboard,@lib/skin,@lib/tracing,@lib/waits,@tooling/device-frame-ui,mla-tamagui"
+        run: "pnpm exec nx run-many -t typecheck -p @db/fuzzer-store,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/effects,@lib/keyboard,@lib/lint-rules,@lib/mock-keyboard,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/device-frame-ui"
   node-2:
-    name: "check:bundle, check:bundle:editor, lint, lint:adapters +18 · @app/remote-chat-agent-contracts, @feature/coding-agent, @feature/shell +36"
+    name: "check:bundle:pyodide, check:imports, lint, lint:adapters +19 · @app/leetcode-backend, @app/remote-chat-agent-contracts, @db/ci-store +37"
     needs:
       - plan
       - wf-build
@@ -576,52 +342,54 @@ jobs:
           job: node-2
           wf-source: artifact
           tailnet: "false"
-      - name: "check:bundle"
-        run: "pnpm exec nx run-many -t check:bundle -p @lib/mock-keyboard"
-      - name: "check:bundle:editor"
-        run: "pnpm exec nx run-many -t check:bundle:editor -p feature-leetcode"
+      - name: "check:bundle:pyodide"
+        run: "pnpm exec nx run-many -t check:bundle:pyodide -p feature-leetcode"
+      - name: "check:imports"
+        run: "pnpm exec nx run-many -t check:imports -p feature-leetcode"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @feature/coding-agent,@feature/shell,@lib/app-di,@lib/code-editor-api,@lib/effects,@lib/lint-rules,@lib/mock-keyboard,@lib/navigation,@lib/skin,@lib/waits,@tooling/browser-harness,feature-about,feature-appearance"
+        run: "pnpm exec nx run-many -t lint -p @app/remote-chat-agent-contracts,@db/ci-store,@db/fuzzer-store,@feature/coding-agent,@feature/shell,@lib/browser-client,@lib/device-frame,@lib/keyboard,@lib/lint-rules,@lib/navigation,@tooling/browser-harness,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,feature-appearance,feature-dashboards"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-config,@lib/app-platform,@lib/device-frame,@lib/mock-keyboard,@lib/orca-skin,@lib/tamagui-skin,@lib/waits,@tooling/browser-harness,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/app-config,@lib/logging,@lib/navigation,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
+      - name: "lint:affected"
+        run: "pnpm exec nx run-many -t lint:affected -p mla-tamagui"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @lib/keyboard,@lib/tamagui-skin"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/mock-keyboard,@lib/tamagui-design-system,@tooling/browser-harness,@tooling/device-frame-ui"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-profile"
+        run: "pnpm exec nx run-many -t lint:data -p feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
       - name: "lint:di"
-        run: "pnpm exec nx run-many -t lint:di -p feature-about,feature-storage"
+        run: "pnpm exec nx run-many -t lint:di -p feature-leetcode,feature-profile"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p @feature/coding-agent,feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:domain -p feature-about,feature-storage"
       - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/code-editor-api,@lib/webview-rpc"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/keyboard"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-dashboards,feature-leetcode,feature-profile"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p feature-about,feature-storage"
+        run: "pnpm exec nx run-many -t lint:state -p feature-leetcode,feature-profile"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:ui -p @lib/tamagui-design-system,feature-about,feature-dashboards,feature-storage"
       - name: "test:flow"
         run: "pnpm exec nx run-many -t test:flow -p mla-tamagui"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @feature/coding-agent,@lib/app-config,@lib/browser-client,@lib/device-frame,@lib/gesture-geometry,@lib/hook-runtime,@lib/navigation,@lib/rn-skin,@lib/tamagui-design-system,@lib/tracing,feature-kit,feature-notifications,feature-profile"
+        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent-contracts,@db/perf-store,@lib/effects,@lib/flow-test-harness,@lib/keyboard,@lib/mock-keyboard,@lib/navigation,@lib/skin,@lib/webview-rpc,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-notifications,feature-storage"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-config,@lib/browser-client,@lib/hook-runtime,@lib/navigation,@lib/tracing,@lib/waits"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-config,@lib/rn-skin,@lib/shadcn-skin,@lib/waits,@lib/webview-rpc"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @lib/app-config,@lib/device-frame,@lib/keyboard,@lib/mock-keyboard,@lib/orca-skin,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t test:unit:core -p @lib/hook-runtime,@lib/navigation,@lib/tamagui-skin"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:data -p feature-appearance,feature-dashboards,feature-leetcode,feature-notifications,feature-tamil-writing"
       - name: "test:unit:di"
-        run: "pnpm exec nx run-many -t test:unit:di -p feature-about,feature-leetcode,feature-storage"
+        run: "pnpm exec nx run-many -t test:unit:di -p feature-profile"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-about,feature-dashboards,feature-leetcode,feature-storage"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:state -p feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/coding-agent,@feature/shell,feature-about,feature-leetcode,feature-storage"
+        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/coding-agent,feature-dashboards,feature-profile"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @app/remote-chat-agent-contracts,@feature/coding-agent,@lib/app-di,@lib/app-platform,@lib/device-frame,@lib/lint-rules,@lib/logging,@lib/orca-skin,@lib/rn-skin,@lib/tamagui-skin,@tooling/browser-harness,@tooling/ci-dashboard,mimic-drivers"
+        run: "pnpm exec nx run-many -t typecheck -p @app/leetcode-backend,@app/remote-chat-agent-contracts,@db/perf-store,@feature/shell,@lib/app-config,@lib/flow-test-harness,@lib/navigation,@lib/orca-skin,@tooling/browser-harness,@tooling/ci-dashboard,mimic-drivers"
   node-3:
-    name: "check:bundle:javascript, check:bundle:pyodide, check:imports, lint +23 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent-contracts +43"
+    name: "check:bundle, check:bundle:javascript, check:imports, lint +21 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent +44"
     needs:
       - plan
       - wf-build
@@ -637,62 +405,268 @@ jobs:
           job: node-3
           wf-source: artifact
           tailnet: "false"
+      - name: "check:bundle"
+        run: "pnpm exec nx run-many -t check:bundle -p @lib/mock-keyboard"
       - name: "check:bundle:javascript"
         run: "pnpm exec nx run-many -t check:bundle:javascript -p feature-leetcode"
-      - name: "check:bundle:pyodide"
-        run: "pnpm exec nx run-many -t check:bundle:pyodide -p feature-leetcode"
       - name: "check:imports"
-        run: "pnpm exec nx run-many -t check:imports -p feature-about,feature-appearance,feature-dashboards,feature-leetcode,feature-notifications"
+        run: "pnpm exec nx run-many -t check:imports -p feature-about,feature-appearance,feature-notifications,feature-profile"
       - name: lint
-        run: "pnpm exec nx run-many -t lint -p @app/leetcode-backend,@app/remote-chat-agent-contracts,@db/ci-store,@lib/app-config,@lib/gesture-geometry,@lib/keyboard,@lib/logging,@lib/webview-rpc,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,feature-dashboards,feature-notifications,feature-profile,mimic-drivers,mla-tamagui"
+        run: "pnpm exec nx run-many -t lint -p @lib/app-config,@lib/app-di,@lib/app-platform,@lib/effects,@lib/logging,@lib/waits,feature-notifications,feature-profile"
       - name: "lint:adapters"
-        run: "pnpm exec nx run-many -t lint:adapters -p @lib/code-editor-api,@lib/flow-test-harness,@lib/hook-runtime,@lib/logging,@lib/navigation,@lib/rn-skin,@lib/webview-rpc"
-      - name: "lint:affected"
-        run: "pnpm exec nx run-many -t lint:affected -p mla-tamagui"
+        run: "pnpm exec nx run-many -t lint:adapters -p @lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/mock-keyboard,@lib/orca-skin,@lib/tamagui-skin,@lib/waits,@tooling/browser-harness,@tooling/device-frame-ui"
       - name: "lint:core"
-        run: "pnpm exec nx run-many -t lint:core -p @app/remote-chat-agent-contracts,@lib/app-di,@lib/device-frame,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/skin,@lib/tamagui-design-system,@lib/tracing,@tooling/browser-harness,@tooling/device-frame-ui"
+        run: "pnpm exec nx run-many -t lint:core -p @lib/code-editor-api,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/skin,@lib/tamagui-skin,@lib/tracing"
       - name: "lint:data"
-        run: "pnpm exec nx run-many -t lint:data -p feature-appearance,feature-dashboards,feature-leetcode,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:data -p feature-leetcode,feature-profile"
       - name: "lint:di"
-        run: "pnpm exec nx run-many -t lint:di -p @feature/coding-agent,feature-dashboards,feature-leetcode,feature-profile"
+        run: "pnpm exec nx run-many -t lint:di -p @feature/coding-agent,feature-about,feature-dashboards,feature-storage"
       - name: "lint:domain"
-        run: "pnpm exec nx run-many -t lint:domain -p feature-about,feature-storage"
+        run: "pnpm exec nx run-many -t lint:domain -p @feature/coding-agent,feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "lint:ports"
-        run: "pnpm exec nx run-many -t lint:ports -p @lib/keyboard"
+        run: "pnpm exec nx run-many -t lint:ports -p @lib/skin,@lib/webview-rpc"
       - name: "lint:routes"
-        run: "pnpm exec nx run-many -t lint:routes -p feature-appearance,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t lint:routes -p feature-dashboards,feature-leetcode,feature-profile"
       - name: "lint:state"
-        run: "pnpm exec nx run-many -t lint:state -p @feature/coding-agent,feature-dashboards,feature-leetcode,feature-profile"
+        run: "pnpm exec nx run-many -t lint:state -p @feature/coding-agent,feature-about,feature-dashboards,feature-storage"
       - name: "lint:ui"
-        run: "pnpm exec nx run-many -t lint:ui -p @feature/coding-agent,@feature/shell,@lib/tamagui-design-system,feature-about,feature-storage"
+        run: "pnpm exec nx run-many -t lint:ui -p @feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "test:flow"
-        run: "pnpm exec nx run-many -t test:flow -p @feature/coding-agent,@lib/service-kit"
-      - name: "test:integration"
-        run: "pnpm exec nx run-many -t test:integration -p @app/leetcode-auth-cookie-capture,@app/leetcode-backend,@backend/reporting-service"
+        run: "pnpm exec nx run-many -t test:flow -p @app/leetcode-auth-cookie-capture,@app/leetcode-backend,@backend/reporting-service,@feature/coding-agent,mimic-drivers"
       - name: "test:layer-coverage"
         run: "pnpm exec nx run-many -t test:layer-coverage -p mla-tamagui"
       - name: "test:unit"
-        run: "pnpm exec nx run-many -t test:unit -p @app/remote-chat-agent-contracts,@db/ci-store,@db/perf-store,@lib/code-editor-api,@lib/effects,@lib/flow-test-harness,@lib/keyboard,@lib/logging,@lib/skin,@lib/tamagui-skin,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-appearance,feature-leetcode"
+        run: "pnpm exec nx run-many -t test:unit -p @db/ci-store,@db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/browser-client,@lib/gesture-geometry,@lib/hook-runtime,@lib/logging,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-design-system,@lib/tamagui-skin,@lib/tracing,feature-about,feature-appearance,feature-dashboards,feature-kit"
       - name: "test:unit:adapters"
-        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-platform,@lib/code-editor-api,@lib/orca-skin,@lib/rn-skin,@lib/tamagui-skin,@lib/webview-rpc"
+        run: "pnpm exec nx run-many -t test:unit:adapters -p @lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/tracing"
       - name: "test:unit:core"
-        run: "pnpm exec nx run-many -t test:unit:core -p @app/remote-chat-agent-contracts,@lib/gesture-geometry,@lib/hook-runtime,@lib/lint-rules,@lib/logging,@lib/navigation,@lib/tamagui-skin,@lib/tracing"
+        run: "pnpm exec nx run-many -t test:unit:core -p @app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/orca-skin,@lib/tracing,@tooling/device-frame-ui"
       - name: "test:unit:data"
-        run: "pnpm exec nx run-many -t test:unit:data -p @feature/coding-agent,feature-appearance,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:data -p @feature/coding-agent,feature-profile"
       - name: "test:unit:di"
-        run: "pnpm exec nx run-many -t test:unit:di -p feature-dashboards,feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:di -p feature-about,feature-dashboards,feature-leetcode,feature-storage"
       - name: "test:unit:domain"
-        run: "pnpm exec nx run-many -t test:unit:domain -p feature-about,feature-leetcode,feature-storage"
+        run: "pnpm exec nx run-many -t test:unit:domain -p feature-appearance,feature-notifications,feature-tamil-writing"
       - name: "test:unit:judge"
         run: "pnpm exec nx run-many -t test:unit:judge -p feature-leetcode"
       - name: "test:unit:state"
-        run: "pnpm exec nx run-many -t test:unit:state -p @feature/shell,feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+        run: "pnpm exec nx run-many -t test:unit:state -p @feature/shell,feature-dashboards,feature-profile"
       - name: "test:unit:ui"
-        run: "pnpm exec nx run-many -t test:unit:ui -p feature-profile"
+        run: "pnpm exec nx run-many -t test:unit:ui -p @feature/shell,feature-about,feature-leetcode,feature-storage"
       - name: typecheck
-        run: "pnpm exec nx run-many -t typecheck -p @db/ci-store,@db/fuzzer-store,@feature/shell,@lib/browser-client,@lib/effects,@lib/mock-keyboard,@lib/navigation,@lib/tamagui-design-system,@lib/webview-rpc,expo-hello-world-app-2-workspace"
+        run: "pnpm exec nx run-many -t typecheck -p @app/remote-chat-agent,@db/ci-store,@feature/coding-agent,@lib/app-di,@lib/app-platform,@lib/gesture-geometry,@lib/logging,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tamagui-design-system,@lib/tamagui-skin,expo-hello-world-app-2-workspace,mla-tamagui"
+  cli-e2e-1:
+    name: "cli-e2e-tests 1/3 · cargo-e2e, cargo-e2e-ask, cargo-e2e-compare, cargo-e2e-compare_capabilities +2 · crate-harness-flow, crate-rca, crate-wf +3"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: cli-e2e-1
+          wf-source: artifact
+          tailnet: "true"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+          references: "true"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: cli-e2e-tests
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/3"
+  cli-e2e-2:
+    name: "cli-e2e-tests 2/3 · cargo-e2e, cargo-e2e-ask, cargo-e2e-compare, cargo-e2e-compare_capabilities +2 · crate-harness-flow, crate-rca, crate-wf +3"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: cli-e2e-2
+          wf-source: artifact
+          tailnet: "true"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+          references: "true"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: cli-e2e-tests
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/3"
+  cli-e2e-3:
+    name: "cli-e2e-tests 3/3 · cargo-e2e, cargo-e2e-ask, cargo-e2e-compare, cargo-e2e-compare_capabilities +2 · crate-harness-flow, crate-rca, crate-wf +3"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: cli-e2e-3
+          wf-source: artifact
+          tailnet: "true"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+          references: "true"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: cli-e2e-tests
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/3"
+  integration-1:
+    name: "integration-tests 1/4 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +18 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: integration-1
+          wf-source: artifact
+          tailnet: "true"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+          references: "true"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: integration-tests
+        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/4"
+  integration-2:
+    name: "integration-tests 2/4 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +18 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: integration-2
+          wf-source: artifact
+          tailnet: "true"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+          references: "true"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: integration-tests
+        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/4"
+  integration-3:
+    name: "integration-tests 3/4 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +18 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: integration-3
+          wf-source: artifact
+          tailnet: "true"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+          references: "true"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: integration-tests
+        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/4"
+  integration-4:
+    name: "integration-tests 4/4 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +18 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: integration-4
+          wf-source: artifact
+          tailnet: "true"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+          references: "true"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: integration-tests
+        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 4/4"
   browser-1:
-    name: "e2e-browser · e2e-skin-gallery"
+    name: "browser-e2e-tests 1/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
     needs:
       - plan
       - wf-build
@@ -712,10 +686,14 @@ jobs:
         with:
           playwright: "true"
           ffmpeg: "true"
-      - name: e2e-browser
-        run: "pnpm exec nx run-many -t e2e-browser -p e2e-skin-gallery"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: browser-e2e-tests
+        run: "wf test run --stage browser-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/2"
   browser-2:
-    name: "e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +15"
+    name: "browser-e2e-tests 2/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
     needs:
       - plan
       - wf-build
@@ -735,10 +713,14 @@ jobs:
         with:
           playwright: "true"
           ffmpeg: "true"
-      - name: e2e-browser
-        run: "pnpm exec nx run-many -t e2e-browser -p e2e-app-routes,e2e-block-view,e2e-console-run,e2e-debugger-probe,e2e-editor-cold-start,e2e-editor-completion,e2e-editor-cursor,e2e-editor-language,e2e-editor-settings,e2e-editor-typing,e2e-js-local-run,e2e-local-run,e2e-review-sheet-keyboard,e2e-run-error-line,e2e-stubbed-run-local,e2e-tamil-flash-cards,e2e-tamil-writing,e2e-voice-edit"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: browser-e2e-tests
+        run: "wf test run --stage browser-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/2"
   android-1:
-    name: "e2e-android · e2e-agent-dock-android, e2e-console-sheet-android, e2e-editor-highlight +4"
+    name: "android-e2e-tests 1/1 · e2e-android · e2e-agent-dock-android, e2e-console-sheet-android, e2e-editor-highlight +4"
     needs:
       - plan
       - wf-build
@@ -758,10 +740,14 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           java: "true"
-      - name: e2e-android
-        run: "pnpm exec nx run-many -t e2e-android -p e2e-agent-dock-android,e2e-console-sheet-android,e2e-editor-highlight,e2e-leetcode-native,e2e-rca-native,e2e-stop-probe,e2e-tamil-native"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: android-e2e-tests
+        run: "wf test run --stage android-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/1"
   macos-1:
-    name: "e2e-ios · e2e-leetcode-native"
+    name: "ios-e2e-tests 1/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
     needs:
       - plan
       - wf-build-arm
@@ -778,10 +764,14 @@ jobs:
           wf-source: artifact
           artifact: clis-arm
           tailnet: "false"
-      - name: e2e-ios
-        run: "pnpm exec nx run-many -t e2e-ios -p e2e-leetcode-native"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: ios-e2e-tests
+        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/5"
   macos-2:
-    name: "e2e-ios · e2e-tamil-native"
+    name: "ios-e2e-tests 2/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
     needs:
       - plan
       - wf-build-arm
@@ -798,10 +788,14 @@ jobs:
           wf-source: artifact
           artifact: clis-arm
           tailnet: "false"
-      - name: e2e-ios
-        run: "pnpm exec nx run-many -t e2e-ios -p e2e-tamil-native"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: ios-e2e-tests
+        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/5"
   macos-3:
-    name: "e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-rca-native"
+    name: "ios-e2e-tests 3/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
     needs:
       - plan
       - wf-build-arm
@@ -818,8 +812,60 @@ jobs:
           wf-source: artifact
           artifact: clis-arm
           tailnet: "false"
-      - name: e2e-ios
-        run: "pnpm exec nx run-many -t e2e-ios -p e2e-agent-mascot-ios,e2e-console-sheet-ios,e2e-rca-native"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: ios-e2e-tests
+        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/5"
+  macos-4:
+    name: "ios-e2e-tests 4/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
+    needs:
+      - plan
+      - wf-build-arm
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: xcode-27
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: macos-4
+          wf-source: artifact
+          artifact: clis-arm
+          tailnet: "false"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: ios-e2e-tests
+        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 4/5"
+  macos-5:
+    name: "ios-e2e-tests 5/5 · e2e-ios · e2e-agent-mascot-ios, e2e-console-sheet-ios, e2e-leetcode-native +2"
+    needs:
+      - plan
+      - wf-build-arm
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: xcode-27
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: macos-5
+          wf-source: artifact
+          artifact: clis-arm
+          tailnet: "false"
+      - name: "The test plan"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
+      - name: ios-e2e-tests
+        run: "wf test run --stage ios-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 5/5"
   ci-gate:
     name: ci-gate
     needs:
@@ -833,22 +879,24 @@ jobs:
       - rust-5
       - rust-6
       - rust-7
-      - service-1
-      - service-2
-      - service-3
-      - service-4
-      - service-5
-      - service-6
-      - service-7
       - node-1
       - node-2
       - node-3
+      - cli-e2e-1
+      - cli-e2e-2
+      - cli-e2e-3
+      - integration-1
+      - integration-2
+      - integration-3
+      - integration-4
       - browser-1
       - browser-2
       - android-1
       - macos-1
       - macos-2
       - macos-3
+      - macos-4
+      - macos-5
     if: "always()"
     runs-on: ubuntu-latest
     steps:

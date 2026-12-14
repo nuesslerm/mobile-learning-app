@@ -49,7 +49,21 @@
     },
     "tools": {}
   },
-  "service": {
+  "cli-e2e": {
+    "runs_on": "ubuntu-24.04",
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "true",
+      "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}",
+      "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+    },
+    "tools": {
+      "rust": "true",
+      "bun": "true",
+      "references": "true"
+    }
+  },
+  "integration": {
     "runs_on": "ubuntu-24.04",
     "setup": {
       "wf-source": "artifact",
