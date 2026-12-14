@@ -1,0 +1,6 @@
+{
+  "platform": "browser",
+  "fixture": "agent-settings-from-sidebar-light",
+  "build": "2a492ecd4088979e0be599f34027245bd154a6d3-sidebar-fixtures",
+  "fingerprint": "b412756f5ec69f9d9ebab72aa826926c87c6fbf60cd06a82df0f84c3f9cd8dbb"
+}
