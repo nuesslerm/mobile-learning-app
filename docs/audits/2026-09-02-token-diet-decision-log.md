@@ -5786,3 +5786,7 @@ The pinned export map scanned **51 routes and 126 interactions** in **3.21 secon
 ### December 14 · Rebuild a standalone archive in hosted CI
 
 The linked-archive compactor used checkpoint 17’s staged SQLite and screenshot supplement with 15 independently downloaded prior archives. It rebuilt **1,080,012,800 bytes** with **11,048 distinct images** in **11.28 seconds** from local files, matching the verified compact tar byte for byte. Hosted publication can use those same artifact references and check the expected compact SHA-256 before uploading. The compact tar no longer needs to travel through the evidence Git ref when the referenced archives are available.
+
+### December 14 · Print hosted screenshot readback receipts
+
+The original workflow hid a simulated link failure and stopped in **0.131 seconds**. The updated workflow exercised both the link and extraction failure paths in **0.145 seconds**. It printed each CLI receipt, preserved the receipt file, and exited nonzero in both cases. This local shell check used a stubbed CLI. The three real commands also linked, extracted, and decoded the fixture downloaded from the failed hosted job. Keep the receipt output visible so the hosted job identifies the failing command.

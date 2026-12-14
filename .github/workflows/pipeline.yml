@@ -1369,6 +1369,7 @@ jobs:
       - name: Read back fuzzer screenshot evidence
         id: fuzzer-readback
         if: ${{ !cancelled() && steps.fuzzer-evidence.outputs.artifact-id != '' }}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ steps.fuzzer-evidence.outputs.artifact-id }}
@@ -1377,9 +1378,9 @@ jobs:
           index="$RUNNER_TEMP/fuzzer-index"
           mkdir -p "$index"
           cp "$evidence/crawl.sqlite" "$index/crawl.sqlite"
-          wf fuzzer dataset link-artifact --database "$index/crawl.sqlite" --repo "$GITHUB_REPOSITORY" --artifact "$ARTIFACT_ID" > "$index/artifact.json"
+          wf fuzzer dataset link-artifact --database "$index/crawl.sqlite" --repo "$GITHUB_REPOSITORY" --artifact "$ARTIFACT_ID" | tee "$index/artifact.json"
           fingerprint="$(jq -er '.crawl.journey.screen' "$evidence/report.json")"
-          wf fuzzer dataset screenshot --database "$index/crawl.sqlite" --platform browser --fixture archive-review --build archive-proof --fingerprint "$fingerprint" --out "$RUNNER_TEMP/fuzzer-readback.webp" > "$index/screenshot.json"
+          wf fuzzer dataset screenshot --database "$index/crawl.sqlite" --platform browser --fixture archive-review --build archive-proof --fingerprint "$fingerprint" --out "$RUNNER_TEMP/fuzzer-readback.webp" | tee "$index/screenshot.json"
           ffmpeg -v error -i "$RUNNER_TEMP/fuzzer-readback.webp" -f null -
       - name: Upload the verified fuzzer evidence index
         if: ${{ !cancelled() && steps.fuzzer-readback.outcome == 'success' }}
