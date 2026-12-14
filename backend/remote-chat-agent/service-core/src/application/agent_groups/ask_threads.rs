@@ -1,13 +1,14 @@
 //! `ThreadTurns` on the agent group's own methods: a new thread at the ask executor's workspace, one `turn.start`, and the thread's log
 //! read for what the turn said and how it ended (as `ThreadsTrigger` does for a schedule).
+use crate::application::log;
 use crate::application::one_shot::Usage;
 use crate::application::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns};
-use agent_api_agent::{events::FinishReason, ThreadView, THREAD_CREATE, TURN_START};
+use agent_api_agent::{events::FinishReason, lifecycle::THREAD_DELETE, ThreadView, THREAD_CREATE, TURN_START};
 use agent_api_proto::{Method, Response};
 use async_trait::async_trait;
 use rca_agent_core::{Build, Call, Connection, Group};
 use rca_group_agent::port::ThreadEngine;
-use rca_group_agent::AgentThreadsGroup;
+use rca_group_agent::{AgentLifecycleGroup, AgentThreadsGroup};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,19 +17,22 @@ const PAGE: usize = 200;
 
 pub struct ThreadAsk {
     threads: Arc<AgentThreadsGroup>,
+    /// Ends the thread and its CLI session once the turn has been read.
+    lifecycle: Arc<AgentLifecycleGroup>,
     engine: Arc<dyn ThreadEngine>,
     workspace: String,
     deadline: Duration,
 }
 
 impl ThreadAsk {
-    pub fn new(threads: Arc<AgentThreadsGroup>, engine: Arc<dyn ThreadEngine>, workspace: String, deadline: Duration) -> Self {
-        Self { threads, engine, workspace, deadline }
+    pub fn new(threads: Arc<AgentThreadsGroup>, lifecycle: Arc<AgentLifecycleGroup>, engine: Arc<dyn ThreadEngine>, workspace: String, deadline: Duration) -> Self {
+        Self { threads, lifecycle, engine, workspace, deadline }
     }
 
     async fn call(&self, method: Method, params: Value) -> Result<Value, String> {
         let call = Call { id: json!("ask"), method, params: &params, build: Build { version: "", commit: "" }, listed: &[], connection: &Connection::answers_only() };
-        match self.threads.handle(call).await {
+        let group: &dyn Group = if method == THREAD_DELETE { self.lifecycle.as_ref() } else { self.threads.as_ref() };
+        match group.handle(call).await {
             Response::Result { result, .. } => Ok(result),
             Response::Error { error, .. } => Err(error.message),
         }
@@ -47,7 +51,12 @@ impl ThreadTurns for ThreadAsk {
         }
         let started = self.call(TURN_START, params).await.map_err(fail)?;
         let turn = started["turn"].as_str().ok_or_else(|| fail("turn.start answered no turn".into()))?.to_string();
-        match tokio::time::timeout(self.deadline, read_turn(self.engine.as_ref(), &thread, &turn)).await {
+        let read = tokio::time::timeout(self.deadline, read_turn(self.engine.as_ref(), &thread, &turn)).await;
+        // a thread nobody will return to is deleted, which also ends the CLI session it started
+        if let Err(why) = self.call(THREAD_DELETE, json!({ "thread": thread })).await {
+            log::warn!("ask.thread_delete_failed", thread = thread, err = why);
+        }
+        match read {
             Err(_) => Err(ThreadFailure { timeout: true, message: format!("the turn did not finish within {}ms", self.deadline.as_millis()) }),
             Ok(Err(message)) => Err(fail(message)),
             Ok(Ok((text, usage))) => Ok(ThreadReply { text, thread, usage }),

@@ -105,8 +105,8 @@ async fn main() -> ExitCode {
         at.bind(agent_api.executors.clone());
     }
     if let Some(workspace) = ask_thread_workspace {
-        let (group, engine) = agent_api.ask_threads.clone();
-        ask_threads.bind(Arc::new(rca_service_core::application::agent_groups::ThreadAsk::new(group, engine, workspace, Duration::from_secs(600))));
+        let (group, lifecycle, engine) = agent_api.ask_threads.clone();
+        ask_threads.bind(Arc::new(rca_service_core::application::agent_groups::ThreadAsk::new(group, lifecycle, engine, workspace, Duration::from_secs(600))));
     }
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();
