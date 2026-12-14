@@ -1,5 +1,5 @@
 import { useLifetime } from '@lib/effects';
-import { SkinThemeProvider } from '@lib/skin';
+import { SkinThemeProvider, useAppearancePreference } from '@lib/skin';
 import { useMemo, type ReactNode } from 'react';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { useOrcaScheme } from './appearance';
@@ -32,16 +32,22 @@ export function useOrcaSkinTheme() {
   );
 }
 
-function SetNativeScheme({ scheme }: { scheme: 'light' | 'dark' }) {
+function SetNativeScheme({ scheme }: { scheme: 'light' | 'dark' | 'auto' }) {
   useLifetime(() => { Appearance.setColorScheme(scheme); });
   return null;
 }
 
-export function OrcaNativeAppearance({ scheme }: { scheme: 'light' | 'dark' }) {
+/**
+ * The one writer of the native scheme under a non-Tamagui skin. It writes the person's choice (`auto` for System),
+ * never the resolved scheme: a resolved System follows the native scheme, so writing it back would chase itself.
+ */
+export function OrcaNativeAppearance() {
+  const { preference } = useAppearancePreference();
+  const scheme = preference === 'system' ? 'auto' : preference;
   return Platform.OS === 'ios' ? <SetNativeScheme key={scheme} scheme={scheme} /> : null;
 }
 
 export function OrcaThemeProvider({ children }: { children: ReactNode }) {
   const theme = useOrcaSkinTheme();
-  return <SkinThemeProvider value={theme}><OrcaNativeAppearance scheme={theme.scheme} />{children}</SkinThemeProvider>;
+  return <SkinThemeProvider value={theme}><OrcaNativeAppearance />{children}</SkinThemeProvider>;
 }

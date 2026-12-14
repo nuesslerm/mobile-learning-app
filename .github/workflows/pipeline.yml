@@ -1632,11 +1632,12 @@ jobs:
           EXPO_PUBLIC_DEVICE_LAB: "1"
           NX_DAEMON: "false"
         run: pnpm exec nx run mla-tamagui:export:eas --skip-nx-cache
-      # a report, never a gate: the iOS bundle once more without bytecode, where the compiler's call sites can be counted;
-      # the counts go to the run comment (the line this step logs) and to CI_METRIC as ci.compiler.output
-      - name: Report what the Tamagui compiler left in the iOS bundle
+      # the iOS bundle once more without bytecode, where the compiler's call sites can be counted; the counts go to the run
+      # comment and to CI_METRIC as ci.compiler.output, and a bundle the compiler barely touched fails the job. Measured on
+      # this build (lab, all skins): 168 hoisted styles, 31 theme-bound views, 146 stacks left to the runtime; with
+      # TAMAGUI_COMPILER=off: 0, 0, 314. The floors sit well inside that gap, so only a compiler that stopped working trips them.
+      - name: Check what the Tamagui compiler left in the iOS bundle
         if: ${{ success() }}
-        continue-on-error: true
         timeout-minutes: 10
         working-directory: frontend/mla-tamagui
         env:
@@ -1649,6 +1650,8 @@ jobs:
             echo "### Tamagui compiler"
             jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
           } >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.hoistedStyles >= 100 and .stableStyleViews >= 15 and (.runtimeXStack + .runtimeYStack) <= 230' <<<"$out" > /dev/null \
+            || { echo "::error::the Tamagui compiler left too much to the runtime (floors: 100 hoisted styles, 15 theme-bound views, at most 230 stacks)"; exit 1; }
       - uses: ./.github/actions/metro-cache
         if: ${{ inputs.ship && success() }}
         with:

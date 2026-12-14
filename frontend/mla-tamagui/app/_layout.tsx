@@ -62,11 +62,10 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
  * with no ScreenHeader at all), which is the right answer there anyway.
  */
 // Reanimated on web only runs predefined entering/exiting animations; sonner's custom worklets log a warning.
-const systemTheme = { getSnapshot: () => 'system' as const, subscribe: () => () => undefined };
-
 function observeAppChrome(tamagui: boolean) {
   if (Platform.OS !== 'ios') return;
-  if (!tamagui) return observeNativeChrome(systemTheme);
+  // Under every other skin the skin's own OrcaNativeAppearance owns the native scheme; a second writer would fight it.
+  if (!tamagui) return;
 
   const { usePresetThemeStore } = require('@lib/tamagui-design-system/theme') as typeof import('@lib/tamagui-design-system/theme');
   return observeNativeChrome({

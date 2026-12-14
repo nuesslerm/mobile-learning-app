@@ -3,6 +3,7 @@ import {
   ActiveSkinThemeProvider,
   ALL_SKINS,
   AppearancePreferenceContextProvider,
+  useAppearancePreference,
   SkinGallery,
   SkinProvider,
   SkinThemeBoundary,
@@ -49,9 +50,10 @@ function DsGoldenTestsRoute() {
   const selectSkin = (id: string) => (pinnedSkin ? setPinnedSkin(id) : void switchAppSkin(id as (typeof ALL_SKINS)[number]));
   // drawn on the client only: its sheets and viewers are portals, which a static render cannot draw
   const mounted = useHydrated();
+  const app = useAppearancePreference();
   const appearance = useMemo<AppearancePreferenceValue>(
-    () => ({ preference: scheme === 'light' || scheme === 'dark' ? scheme : 'system', select: () => undefined }),
-    [scheme]
+    () => ({ preference: scheme === 'light' || scheme === 'dark' ? scheme : app.preference, select: () => undefined }),
+    [scheme, app.preference]
   );
   if (!mounted) return null;
   return (

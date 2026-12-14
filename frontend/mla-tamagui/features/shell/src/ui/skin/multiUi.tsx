@@ -30,7 +30,7 @@ function ThemeSelection({ children }: { children: ReactNode }) {
   }, [skinId, tamaguiTheme, orcaTheme]);
   return (
     <SkinThemeProvider value={theme}>
-      {skinId !== 'tamagui' && <OrcaNativeAppearance scheme={theme.scheme} />}
+      {skinId !== 'tamagui' && <OrcaNativeAppearance />}
       {children}
     </SkinThemeProvider>
   );
