@@ -161,8 +161,15 @@ class HarnessDriver:
                 raise DriverError("swipe", "The gesture target is no longer visible")
             bounds = target["bounds"]
             start = f"{round(bounds['cx'])},{round(bounds['cy'])}"
-            x, y = action["to"]
-            self._run("swipe", start, f"{x}%,{y}%", "--duration", str(action.get("duration", 400)))
+            if "toId" in action:
+                destination = self.element("id", literal_selector(action["toId"]))
+                if not destination or not destination.get("bounds"):
+                    raise DriverError("swipe", "The gesture destination is no longer visible")
+                end = f"{round(destination['bounds']['cx'])},{round(destination['bounds']['cy'])}"
+            else:
+                x, y = action["to"]
+                end = f"{x}%,{y}%"
+            self._run("swipe", start, end, "--duration", str(action.get("duration", 400)))
         elif verb == "draw-strokes-on" and self.platform in ("browser", "android"):
             self._run(verb, f"--{action['strategy']}", literal_selector(action["selector"]),
                       "--source", action["source"], "--human=false")

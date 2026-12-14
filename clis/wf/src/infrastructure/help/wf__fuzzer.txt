@@ -83,8 +83,10 @@ accessibility role. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
 browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
-catalogs also accept swipe actions with an exact id or text selector, to as
-two viewport percentages (1–99), and optional duration in milliseconds.
+catalogs also accept swipe actions with an exact id or text selector and an
+optional duration in milliseconds. Use to for two viewport percentages
+(1–99), or toId for the exact test ID of a visible destination element.
+The browser resolves both element centers at execution time for toId.
 A browser tap or id swipe can use within with a containing test ID to
 target a repeated label or drag handle inside a specific panel or row.
 The swipe starts at the current center of the visible target, so the same

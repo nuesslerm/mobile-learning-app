@@ -1645,6 +1645,30 @@ class CrawlTest(unittest.TestCase):
             ("swipe", "355,434", "90%,62%", "--duration", "400"),
         ])
 
+    def test_given_a_scoped_drag_when_both_rows_move_then_replay_uses_their_live_bounds(self) -> None:
+        from unittest.mock import patch
+        from fuzzer.infrastructure.driver import HarnessDriver
+
+        action = {"verb": "swipe", "strategy": "id", "selector": "Handle", "within": "Row-2", "toId": "Row-1"}
+        crawl.validate_fixture({"id": "rows", "reset": "http://localhost/", "actions": [action]})
+        rows = [
+            {"id": "Row-1", "locator": "app :: main > div:nth-child(1)"},
+            {"id": "Row-2", "locator": "app :: main > div:nth-child(2)"},
+            {"id": "Handle", "locator": "app :: main > div:nth-child(2) > span", "gestureReachable": True},
+        ]
+        observation = {"dom": rows, "accessibility": []}
+        self.assertEqual(list(workflow.controls(observation, [action], (), "browser").values()), [action])
+        self.assertFalse(workflow.controls({"dom": rows[1:], "accessibility": []}, [action], (), "browser"))
+        with patch.object(HarnessDriver, "_run", side_effect=[
+            {"bounds": {"cx": 355.4, "cy": 434.2}}, {"bounds": {"cx": 220, "cy": 365.3}}, {},
+        ]) as run:
+            HarnessDriver("wf", "browser", "fixture").gesture(action, observation)
+        self.assertEqual([call.args for call in run.call_args_list], [
+            ("get-element", "--css", '[data-testid="Row-2"] [data-testid="Handle"]'),
+            ("get-element", "--id", "^Row-1$"),
+            ("swipe", "355,434", "220,365", "--duration", "400"),
+        ])
+
     def test_given_an_occluded_label_when_resuming_then_only_the_reachable_settings_control_is_tapped(self):
         action = {"verb": "tap-on", "strategy": "text", "selector": "Settings"}
         key = workflow.action_key(action)

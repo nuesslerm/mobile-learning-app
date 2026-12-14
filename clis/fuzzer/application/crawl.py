@@ -45,15 +45,20 @@ def validate_scroll(action):
 
 
 def validate_swipe(action):
-    required = {"verb", "strategy", "selector", "to"}
-    if (not isinstance(action, dict) or not required <= set(action) <= required | {"duration", "within"}
+    required = {"verb", "strategy", "selector"}
+    if (not isinstance(action, dict) or not required <= set(action) <= required | {"duration", "within", "to", "toId"}
             or action["verb"] != "swipe" or action["strategy"] not in ("id", "text")
             or not isinstance(action["selector"], str) or not action["selector"].strip()
-            or not isinstance(action["to"], list) or len(action["to"]) != 2
-            or any(type(point) is not int or not 1 <= point <= 99 for point in action["to"])
             or type(action.get("duration", 400)) is not int
             or not 100 <= action.get("duration", 400) <= 5000):
-        raise ValueError("A swipe requires an exact selector, viewport percentages from 1 to 99, and optional duration in ms")
+        raise ValueError("A swipe requires an exact selector and optional duration in ms")
+    if len({"to", "toId"} & action.keys()) != 1:
+        raise ValueError("A swipe requires one destination, given by to or toId")
+    if "to" in action and (not isinstance(action["to"], list) or len(action["to"]) != 2
+            or any(type(point) is not int or not 1 <= point <= 99 for point in action["to"])):
+        raise ValueError("A swipe to point requires viewport percentages from 1 to 99")
+    if "toId" in action and (not isinstance(action["toId"], str) or not action["toId"].strip()):
+        raise ValueError("A swipe toId must be a nonempty exact destination test ID")
     if "within" in action and (not isinstance(action["within"], str)
             or not re.fullmatch(r"[a-zA-Z0-9_-]+", action["within"])
             or action["strategy"] != "id" or not re.fullmatch(r"[a-zA-Z0-9_-]+", action["selector"])):
@@ -274,6 +279,8 @@ def controls(observation, actions, prefixes, platform, *, discover_visible=False
         if verb in ("tap-on", "input-text") and not matching(selectable, action):
             continue
         if verb == "swipe" and (platform != "browser" or len(matching(selectable, action)) != 1):
+            continue
+        if verb == "swipe" and "toId" in action and len(matching(selectable, {"strategy": "id", "selector": action["toId"]})) != 1:
             continue
         if verb == "draw-strokes-on":
             if platform not in ("browser", "android") or len(matching(selectable, action)) != 1:
