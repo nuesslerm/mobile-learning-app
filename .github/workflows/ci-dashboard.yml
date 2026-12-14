@@ -1,6 +1,7 @@
 name: CI Observatory
 
 on:
+  workflow_dispatch:
   workflow_call:
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN:

@@ -1,0 +1,18 @@
+name: CI Observatory dispatch
+
+on:
+  workflow_call:
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # The publish waits on the single Pages deployment slot (48 min on 14 Dec); as its own run it no longer holds this run's wall clock.
+      - name: Start the dashboard as its own run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci-dashboard.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

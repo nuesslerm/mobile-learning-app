@@ -477,7 +477,7 @@ fn one_dashboard(jobs: &mut Map<String, Value>, areas: &[String]) {
     jobs.retain(|id, j| !is_dashboard(j) || id.starts_with(&format!("{last}-")));
     let reports: Vec<String> = areas.iter().map(|a| format!("{a}-report")).filter(|r| jobs.contains_key(r)).collect();
     for (id, job) in jobs.iter_mut() {
-        if id.starts_with(&format!("{last}-")) && is_dashboard(job) && job["name"].as_str().is_some_and(|n| n.ends_with("/ build")) {
+        if id.starts_with(&format!("{last}-")) && is_dashboard(job) && job["name"].as_str().is_some_and(|n| n.ends_with("/ dispatch")) {
             let mut needs = needs_of(job);
             for r in &reports {
                 if !needs.contains(r) {
