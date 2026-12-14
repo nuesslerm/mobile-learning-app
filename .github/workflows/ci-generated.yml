@@ -668,58 +668,57 @@ jobs:
       - plan
       - wf-build
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: browser-1
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          playwright: "true"
-          ffmpeg: "true"
-      - name: "wf test prepare --web"
-        run: "wf test prepare --web"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: browser-e2e-tests
-        run: "wf test run --stage browser-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/2"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 1
+      shards: 2
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
   browser-2:
     name: "browser-e2e-tests 2/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
     needs:
       - plan
       - wf-build
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: browser-2
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          playwright: "true"
-          ffmpeg: "true"
-      - name: "wf test prepare --web"
-        run: "wf test prepare --web"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: browser-e2e-tests
-        run: "wf test run --stage browser-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/2"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 2
+      shards: 2
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  android-1:
+    name: "android-e2e-tests 1/1 · e2e-android · e2e-agent-dock-android, e2e-console-sheet-android, e2e-editor-highlight +4"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: android
+      shard: 1
+      shards: 1
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
   ci-gate:
     name: ci-gate
     needs:
@@ -745,6 +744,7 @@ jobs:
       - integration-4
       - browser-1
       - browser-2
+      - android-1
     if: "always()"
     runs-on: ubuntu-latest
     steps:

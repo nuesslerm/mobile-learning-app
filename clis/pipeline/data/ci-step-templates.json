@@ -20,28 +20,13 @@
   },
   "browser": {
     "runs_on": "ubuntu-24.04",
-    "setup": {
-      "wf-source": "artifact",
-      "tailnet": "false"
-    },
-    "tools": {
-      "playwright": "true",
-      "ffmpeg": "true"
-    },
-    "prepare": [
-      "wf test prepare --web"
-    ]
+    "reusable": "./.github/workflows/e2e-tests.yml",
+    "platform": "browser"
   },
   "android": {
     "runs_on": "ubuntu-24.04",
-    "setup": {
-      "wf-source": "artifact",
-      "tailnet": "false",
-      "keep-android": "true"
-    },
-    "tools": {
-      "java": "true"
-    }
+    "reusable": "./.github/workflows/e2e-tests.yml",
+    "platform": "android"
   },
   "macos": {
     "runs_on": "xcode-27",
