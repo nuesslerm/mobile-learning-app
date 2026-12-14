@@ -5790,3 +5790,7 @@ The linked-archive compactor used checkpoint 17’s staged SQLite and screenshot
 ### December 14 · Print hosted screenshot readback receipts
 
 The original workflow hid a simulated link failure and stopped in **0.131 seconds**. The updated workflow exercised both the link and extraction failure paths in **0.145 seconds**. It printed each CLI receipt, preserved the receipt file, and exited nonzero in both cases. This local shell check used a stubbed CLI. The three real commands also linked, extracted, and decoded the fixture downloaded from the failed hosted job. Keep the receipt output visible so the hosted job identifies the failing command.
+
+### December 14 · Use verified paths from the current screen in ranked traversal
+
+On the same archived Coding Agent fixture, the previous ranker verified 20 transitions in **76.09 seconds** with **52 browser inputs** and **eight fixture resets**. The new ranker verified 20 transitions in **60.81 seconds** with **40 inputs** and **five resets**. Both matched the exact fixture root and recorded zero restore misses. On a separate Settings fixture, the two runs each verified **24 transitions** with six resets and zero restore misses in **48.85** and **48.73 seconds**. Keep the rooted witness for fallback, exclude skipped outcomes from both searches, and verify every checkpoint along the chosen path. Test runs `run-cccbfa19fb37376a`, `run-3e9ddcd70dbc2f2b`, `run-4e3e4c89281f8a01`, and `run-b73719c410a230f6`.

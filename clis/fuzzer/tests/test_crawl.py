@@ -1401,6 +1401,28 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(driver.actions, ["a", "work-1", "work-2", "work-3", "b"])
         self.assertEqual(result["coverage"]["pending"], 1)
 
+    def test_given_a_live_shortcut_when_ranking_then_keep_the_rooted_witness_for_restore(self):
+        from fuzzer.coverage import ranked_frontier
+
+        screens = {
+            "root": {"left": {"near": {}}, "right": {"start": {}}, "enter": {"live": {}}},
+            "near": {"check": {}},
+            "start": {"next": {"middle": {}}},
+            "middle": {"next": {"deep": {}}},
+            "live": {"shortcut": {"deep": {}}},
+            "deep": {"check": {}},
+        }
+        shortcut = {"screen": "live", "target": "shortcut", "nextScreen": "deep"}
+        self.assertEqual(
+            ranked_frontier(screens, "root", {}, live_checkpoint="live"),
+            ("deep", "check", [{"screen": "root", "target": "enter", "nextScreen": "live"}, shortcut]),
+        )
+        self.assertEqual(
+            ranked_frontier(screens, "root", {}, live_checkpoint="live",
+                            skipped_outcomes={("live", "shortcut", "deep")}),
+            ("near", "check", [{"screen": "root", "target": "left", "nextScreen": "near"}]),
+        )
+
     def test_given_swipe_recipe_when_its_handle_is_unique_then_dfs_records_and_replays_it(self):
         class SheetFixture(Fixture):
             screens = {"start": screen("Sheet", "SheetHandle"), "closed": screen("Closed")}
