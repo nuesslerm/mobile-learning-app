@@ -476,6 +476,38 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(nodes[closing["to"]]["state"]["value"], {"kind": "literal", "value": False})
         self.assertEqual(nodes[closing["from"]]["state"]["status"], "overlay")
 
+    def test_given_an_overlay_clears_a_selection_when_mapped_then_close_keeps_its_state_write(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              const [picked, setPicked] = useState(initialPhoto);
+              return picked && <PhotoViewer testID="Photo" onClose={() => setPicked(undefined)} />;
+            }
+        """)
+        mapped = self.analyze()
+        action = next(row for row in mapped["interactions"] if row["action"] == "close")
+        edge = next(row for row in mapped["graph"]["edges"] if row["action"] == action["id"])
+        self.assertEqual(action["stateEffect"]["state"], "picked")
+        self.assertEqual(action["stateEffect"]["value"], {"kind": "expression", "expression": "undefined"})
+        self.assertIsNotNone(edge["to"])
+
+    def test_given_a_router_back_when_mapped_then_the_destination_depends_on_history(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home() {
+              return <>
+                <Header testID="Known" onBack={() => router.back()} />
+                <Header testID="Unknown" onBack={externalCallback} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = {row["selector"]["value"]: row for row in mapped["interactions"]}
+        edges = {row["action"]: row for row in mapped["graph"]["edges"]}
+        nodes = {row["id"]: row for row in mapped["graph"]["nodes"]}
+        known = edges[actions["Known"]["id"]]
+        self.assertEqual(known["resolution"], "conditional")
+        self.assertEqual(nodes[known["to"]]["state"]["kind"], "history")
+        self.assertIsNone(edges[actions["Unknown"]["id"]]["to"])
+
     def test_given_a_sheet_reads_hook_state_through_props_when_mapped_then_revealing_writes_link(self) -> None:
         self.write("app/index.tsx", """
             function useConsole() {

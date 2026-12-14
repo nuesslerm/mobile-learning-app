@@ -397,11 +397,11 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const callback = unwrap(ts, handler);
             const body = callback && ts.isArrowFunction(callback) ? unwrap(ts, callback.body) : undefined;
             const write = actions.length === 1 ? actions[0].stateEffect : undefined;
-            const literalVisibility = (event === 'onOpen' || event === 'onClose' || event === 'onDismiss') &&
+            const directStateWrite = (event === 'onOpen' || event === 'onClose' || event === 'onDismiss' || event === 'onBack') &&
               body && ts.isCallExpression(body) && !body.questionDotToken &&
-              write?.storage === 'local' && write.value.kind === 'literal' && typeof write.value.value === 'boolean';
+              write?.storage === 'local' && !actions[0]?.guards?.length;
             actions.push({ kind: existingFallback ?? 'unknown-effect',
-              ...(literalVisibility ? { stateEffect: write } : { handlerExpression: handler.getText() }),
+              ...(directStateWrite ? { stateEffect: write } : { handlerExpression: handler.getText() }),
             });
           }
           effects.push(...actions.map((action, index) => ({

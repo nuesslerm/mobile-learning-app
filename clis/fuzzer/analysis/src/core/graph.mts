@@ -11,6 +11,7 @@ type State =
   | { kind: 'overlay'; overlay: string; open: boolean }
   | { kind: 'render'; branch: string; status: RenderStatus }
   | { kind: 'query'; action: string; label: string }
+  | { kind: 'history'; action: 'back' | 'drawer-close'; label: string }
   | { kind: 'local' | 'zustand' | 'animated'; binding: string; label: string; value: StateValue };
 type Node = Scope & { id: string; state: State };
 type Edge = {
@@ -82,6 +83,10 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
         to = sidebar();
       } else if (action.action === 'drawer-close' && scope.route !== null) {
         to = node(scope, { kind: 'base' });
+      } else if (!action.target && (action.action === 'back' || action.action === 'drawer-close')) {
+        to = node(scope, { kind: 'history', action: action.action,
+          label: action.action === 'back' ? 'Previous screen, when available' : 'Screen behind the sidebar' });
+        resolution = 'conditional';
       } else if (action.target && ['sheet-open', 'sheet-close'].includes(action.action)) {
         to = node(scope, { kind: 'overlay', overlay: action.target, open: action.action.endsWith('-open') });
       }
