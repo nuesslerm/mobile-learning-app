@@ -5736,3 +5736,7 @@ One local CLI run compacted the 15.77 MiB and 38.56 MiB recovery tars against a 
 ## 2026-12-14 · Reuse the live screen during ranked traversal
 
 Two Chromium runs started from the same exact Tamil checkpoint with 166 saved transitions and a 16-action budget. Root-ranked traversal took 75.084 seconds, 50 inputs, and 17 sidebar reset cycles. Live-checkpoint ranking took 51.540 seconds, 33 inputs, and five sidebar reset cycles. Both retained all 166 saved transitions, verified 16 additional transitions, and recorded zero restore misses. The runs chose different branches. Keep the live preference for browser runs without transition recording and periodically rank from the root to keep other branches moving.
+
+### December 14 · Scope replay drift to the failed destination
+
+Replayed the invalidation step from five previously recorded browser drift receipts with two known outcomes each. The baseline preserved 0 of 5 other destinations and flagged 539 dependent paths. The change preserved 5 of 5 other destinations and flagged 260 dependent paths. Processing took about 0.05 seconds per batch in both cases. The benchmark used copied graphs and recorded observations without starting Chromium or a model. Keep the failed destination in drift history and let traversal retry the action while preserving the other replay routes. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)

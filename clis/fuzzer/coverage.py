@@ -27,10 +27,11 @@ def walks(screens, state, repeats, *, skipped_outcomes=()):
                     }]))
 
 
-def frontier(screens, state, repeats):
+def frontier(screens, state, repeats, *, revisit=None):
+    revisit = revisit or {}
     for current, route, actions in walks(screens, state, repeats):
         for name, outcomes in actions.items():
-            if not outcomes:
+            if not outcomes or name in revisit.get(current, {}):
                 return current, name, route
     return None
 
@@ -63,14 +64,16 @@ def depth_first(screens, state, repeats, *, prefer=(), skipped_outcomes=()):
                 stack.append(edges(target, [*route, step]))
 
 
-def depth_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=()):
+def depth_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=(), revisit=None):
+    revisit = revisit or {}
     return next(((current, name, route)
                  for current, name, outcomes, route in depth_first(screens, state, repeats, prefer=prefer,
                                                                   skipped_outcomes=skipped_outcomes)
-                 if not outcomes), None)
+                 if not outcomes or name in revisit.get(current, {})), None)
 
 
-def ranked_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=(), live_checkpoint=None):
+def ranked_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=(), live_checkpoint=None, revisit=None):
+    revisit = revisit or {}
     def cost(task):
         current, name, route = task
         priority = next((index for index, prefix in enumerate(prefer) if name.startswith(prefix)), len(prefer))
@@ -81,7 +84,7 @@ def ranked_frontier(screens, state, repeats, *, prefer=(), skipped_outcomes=(), 
 
     tasks = ((current, name, route)
              for current, route, actions in walks(screens, state, repeats, skipped_outcomes=skipped_outcomes)
-             for name, outcomes in actions.items() if not outcomes)
+             for name, outcomes in actions.items() if not outcomes or name in revisit.get(current, {}))
     return min(tasks, key=cost, default=None)
 
 

@@ -42,7 +42,7 @@ def changed_paths(previous, source, action):
     return affected
 
 
-def dependent_routes(previous, source, action):
+def dependent_routes(previous, source, action, expected_destination=None):
     routes = {}
     for destination, route, choices in coverage.walks(previous["screens"], previous["start"], {}):
         candidates = [(destination, route)]
@@ -50,7 +50,8 @@ def dependent_routes(previous, source, action):
                           for outcomes in choices.values() for target, evidence in outcomes.items())
         for target, steps in candidates:
             changed = [index for index, step in enumerate(steps)
-                       if (step["screen"], step["target"]) == (source, action)]
+                       if (step["screen"], step["target"]) == (source, action)
+                       and (expected_destination is None or step["nextScreen"] == expected_destination)]
             if changed:
                 routes[stable_key(steps)] = {"destination": target, "steps": changed}
     return list(routes.values())

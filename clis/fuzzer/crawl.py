@@ -728,21 +728,20 @@ class Crawl:
         outcomes = self.graph["screens"].get(state, {}).get(action, {})
         if target not in outcomes:
             return
-        prior = dict(outcomes)
-        paths = interaction_history.dependent_routes(self.graph, state, action)
+        paths = interaction_history.dependent_routes(self.graph, state, action, target)
         journeys = self.graph.get("journeys", {})
         affected = {key: receipt for key, receipt in journeys.items()
-                    if any((edge["screen"], edge["target"]) == (state, action) for edge in receipt["route"])}
+                    if step in receipt["route"]}
         for key in affected:
             del journeys[key]
         self.graph.setdefault("replayDrift", []).append({
-            "step": step, "observed": error.observed, "priorOutcomes": prior,
+            "step": step, "observed": error.observed, "priorOutcomes": {target: outcomes.pop(target)},
             "journeys": affected, "paths": paths,
         })
-        outcomes.clear()
         self.graph.setdefault("replayPending", {}).setdefault(state, {})[action] = str(error)
-        self.graph.get("shared", {}).get(state, {}).pop(action, None)
-        self.graph.get("inherited", {}).get(state, {}).pop(action, None)
+        if not outcomes:
+            self.graph.get("shared", {}).get(state, {}).pop(action, None)
+            self.graph.get("inherited", {}).get(state, {}).pop(action, None)
         _write(self.path, self.graph)
 
     def save_replay(self, destination, route, started, checks):
@@ -816,12 +815,13 @@ class Crawl:
                            if can_resume_viewports else set())
         skipped_outcomes = prior_deferrals.copy()
         viewport_misses = Counter()
+        revisit = self.graph.setdefault("replayPending", {})
         if exact_restore:
             scheduler = coverage.ranked_frontier if traversal == "ranked" else coverage.depth_frontier
             find_frontier = partial(scheduler, prefer=self.fixture.get("preferActionPrefixes", ()),
-                                    skipped_outcomes=skipped_outcomes)
+                                    skipped_outcomes=skipped_outcomes, revisit=revisit)
         else:
-            find_frontier = coverage.frontier
+            find_frontier = partial(coverage.frontier, revisit=revisit)
         live_route = [] if exact_restore else None
         restore_failures = {}
         drift_attempts = Counter()
@@ -839,7 +839,7 @@ class Crawl:
             blocked = {(state, key): 2 for state, actions in self.graph["blocked"].items() for key in actions}
             blocked.update({pair: 2 for pair in restore_failures})
             blocked.update({(state, key): 2 for state, actions in self.graph["deferred"].items()
-                            for key in actions if not self.graph["screens"][state][key]})
+                            for key in actions if not self.graph["screens"][state][key] or key in revisit.get(state, {})})
             task = None
             if observed_frontier:
                 task = find_frontier(self.graph["screens"], observed_frontier[-1]["nextScreen"], blocked)
@@ -965,7 +965,7 @@ class Crawl:
                     pending_timeouts.pop(key)
                     self.graph["recoveries"].append({"screen": state, "failed": key, "error": scroll_timeout,
                                                      "destination": target})
-                self.graph.get("replayPending", {}).get(state, {}).pop(key, None)
+                revisit.get(state, {}).pop(key, None)
                 changed = self.graph.get("staleInteractions", {}).get(state, {}).get(key)
                 if changed is not None:
                     changed["reverified"] = target
@@ -987,6 +987,8 @@ class Crawl:
             self.graph["viewportRestoreSweep"] = sorted(skipped_outcomes)
         attempted = sum(bool(outcomes) for actions in screens.values() for outcomes in actions.values())
         blocked = sum(map(len, self.graph["blocked"].values()))
+        pending = sum((not outcomes or key in revisit.get(state, {})) and key not in self.graph["blocked"].get(state, {})
+                      for state, actions in screens.items() for key, outcomes in actions.items())
         changes = None
         if self.previous:
             changes = (interaction_history.comparison(self.graph, self.previous) if self.compatible_build()
@@ -997,7 +999,7 @@ class Crawl:
         _write(self.path, self.graph)
         report = {"graph": str(self.path), "traversal": traversal, "comparison": changes, "findings": self.graph["findings"], "coverage": {
             "states": len(screens), "attempted": attempted, "blocked": blocked,
-            "pending": sum(map(len, screens.values())) - attempted - blocked,
+            "pending": pending,
         }}
         if checkpointed:
             report["checkpointed"] = True

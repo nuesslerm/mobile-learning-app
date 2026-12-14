@@ -384,7 +384,9 @@ class CrawlTest(unittest.TestCase):
                 rig.viewport = "departed"
                 with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
                     crawl.run(rig, store, fixture, budget=1, destination=old, **args)
-                self.assertEqual(json.loads(path.read_text())["screens"][start][swipe], {})
+                graph = json.loads(path.read_text())
+                self.assertEqual(set(graph["screens"][start][swipe]), {new})
+                self.assertIn(swipe, graph["replayPending"][start])
 
     def test_given_a_scroll_reaches_two_viewports_when_dfs_restores_then_both_paths_are_retained(self):
         class Viewports(Fixture):
@@ -954,6 +956,62 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(rig.actions, ["a"])
             self.assertTrue(resumed["journey"]["met"])
             self.assertNotEqual(resumed["journey"]["screen"], journey["screen"])
+
+    def test_given_two_verified_destinations_when_one_drifts_then_the_sibling_remains_replayable(self):
+        class DestinationFixture(Fixture):
+            def __init__(self, label):
+                super().__init__()
+                self.screens = {**self.screens, "a": screen(label)}
+
+            def element(self, strategy, selector):
+                return {} if any(row.get("text") == selector for row in self.screens[self.current]["elements"]) else None
+
+        fixture = {"id": "test", "reset": "http://localhost/", "actions": [
+            {"verb": "tap-on", "strategy": "id", "selector": "a"}
+        ]}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            sibling_store = PathStore(Path(root) / "sibling")
+            plan = Path(root) / "completion.json"
+            plan.write_text(json.dumps({"conditions": {"any": [
+                {"visible": {"text": label}} for label in ("First", "Sibling", "Updated")
+            ]}}))
+            args = {"platform": "browser", "build": "original", "budget": 1, "traversal": "ranked"}
+            first = crawl.run(DestinationFixture("First"), store, fixture, journey=("first", plan), **args)
+            sibling = crawl.run(DestinationFixture("Sibling"), sibling_store, fixture, journey=("sibling", plan), **args)
+            path = Path(first["graph"])
+            graph = json.loads(path.read_text())
+            alternate = json.loads(Path(sibling["graph"]).read_text())
+            root_state = graph["start"]
+            first_screen, sibling_screen = (result["journey"]["screen"] for result in (first, sibling))
+            action = first["journey"]["route"][0]["target"]
+            for field in ("observations", "identities", "screenEvidence", "journeys"):
+                graph[field].update(alternate[field])
+            graph["screens"][sibling_screen] = alternate["screens"][sibling_screen]
+            graph["screens"][root_state][action].update(alternate["screens"][root_state][action])
+            path.write_text(json.dumps(graph))
+
+            with patch.object(checkpoints, "restore_route", partial(checkpoints.restore_route, wait_seconds=0)):
+                with self.assertRaisesRegex(DriverError, "Checkpoint expected screen"):
+                    crawl.run(DestinationFixture("Updated"), store, fixture, destination=first_screen, **args)
+
+            graph = json.loads(path.read_text())
+            self.assertEqual(list(graph["screens"][root_state][action]), [sibling_screen])
+            self.assertEqual({result["name"] for result in graph["journeys"].values()}, {"sibling"})
+            drift, = graph["replayDrift"]
+            self.assertEqual(list(drift["priorOutcomes"]), [first_screen])
+            self.assertEqual({item["destination"] for item in drift["paths"]}, {first_screen})
+            saved = crawl.run(DestinationFixture("Sibling"), store, fixture, destination=sibling_screen, **args)
+            self.assertEqual(saved["replayedSteps"], 1)
+
+            updated = DestinationFixture("Updated")
+            crawl.run(updated, store, fixture, **args)
+            self.assertEqual(updated.actions, ["a"])
+            graph = json.loads(path.read_text())
+            destinations = graph["screens"][root_state][action]
+            self.assertIn(sibling_screen, destinations)
+            self.assertEqual(len(destinations), 2)
+            self.assertNotIn(action, graph["replayPending"][root_state])
 
     def test_given_repeated_restore_drift_when_crawling_then_it_leaves_the_step_pending_and_explores_a_sibling(self):
         fixture = {"id": "test", "reset": "http://localhost/", "discover": ["a", "b", "deep", "finish"]}
