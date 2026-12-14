@@ -1784,12 +1784,9 @@ impl Attached {
         // Out-of-process frames have their own target and are absent from this session’s frame tree.
         let targets = self.cdp.call("Target.getTargets", json!({ "filter": [{ "type": "iframe" }] }))?;
         if !targets["targetInfos"].as_array().into_iter().flatten().any(|target| target["targetId"] == frame) {
-            return Ok(false);
+            return Err(format!("the focused frame {frame} is neither in this session's frame tree nor among the iframe targets"));
         }
-        let child = self.cdp.call("Target.attachToTarget", json!({ "targetId": frame, "flatten": true }));
-        let Ok(child) = child else {
-            return Ok(false);
-        };
+        let child = self.cdp.call("Target.attachToTarget", json!({ "targetId": frame, "flatten": true })).map_err(|e| format!("attaching to the focused frame {frame} failed: {e}"))?;
         let Some(child_session) = child["sessionId"].as_str() else {
             return Err("Target.attachToTarget returned no sessionId".to_string());
         };
