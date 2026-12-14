@@ -2,7 +2,7 @@ import path from 'node:path';
 import type * as ts from 'typescript';
 import { buildGraph } from './graph.mts';
 import type { InteractionGraph } from './graph.mts';
-import { classifyRender, renderBindings } from './render-states.mts';
+import { classifyRender, overlayBindings, renderBindings } from './render-states.mts';
 import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
@@ -174,6 +174,24 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const guards = [...inherited.guards, ...own.guards];
         const branches = [...(inherited.branches ?? []), ...(own.branches ?? [])];
         const source = location(node, relative);
+        if (isSheet(tag) || tag.endsWith('Viewer')) {
+          const visibility = unwrap(ts, props.get('open') ?? props.get('visible'));
+          const controlled = visibility ? overlayBindings(ts, { expression: visibility as ts.Expression, when: true }, resolve) : [];
+          const overlayGuards = visibility ? [...guards, { expression: visibility.getText(), when: true }] : guards;
+          const visibilityBindings = controlled.length ? controlled
+            : (own.branches ?? []).flatMap(branch => overlayBindings(ts, branch, resolve));
+          const matches = visibilityBindings
+            .map(({ declaration, field, store, match }) => ({ binding: bindingId(ts, relative, declaration, field, store), ...match }));
+          if (matches.length) {
+            const id = stableId([entry.source, source.path, componentName, tag, control, 'overlay', overlayGuards]);
+            renders.set(id, {
+              id, route: entry.route, entryMode: entry.entryMode ?? null, status: 'overlay', label: tag, source,
+              selector: control, conditions: [...overlayGuards],
+              ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
+              matches,
+            });
+          }
+        }
         for (const branch of branches) {
           for (const state of classifyRender(ts, branch)) {
             const id = stableId([entry.source, source.path, componentName, state.status, guards]);

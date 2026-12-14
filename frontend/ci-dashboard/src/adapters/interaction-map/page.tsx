@@ -119,7 +119,7 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
     });
     return <aside className="map-inspector" aria-label="Rendered view details">
       <button className="map-back" type="button" onClick={() => choose({ route: current?.id })}><ArrowLeft size={15} />{current?.label}</button>
-      <h2>{branch.selector?.value ?? words(branch.status)}</h2>
+      <h2>{branch.selector?.value ?? branch.label ?? words(branch.status)}</h2>
       <p className="map-muted">{words(branch.status)} view</p>
       <Conditions conditions={branch.conditions} />
       {triggers.length > 0 && <section className="map-detail-section"><h3>Actions that can reveal this view</h3>
@@ -175,7 +175,7 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
         <h3>Rendered views <span>{current.branches.length}</span></h3>
         <ul className="map-effects">{current.branches.map(view => <li key={view.id}>
           <button type="button" onClick={() => choose({ route: current.id, branch: view.id })}>
-            <span className="map-effect-name">{view.selector?.value ?? words(view.status)}</span>
+            <span className="map-effect-name">{view.selector?.value ?? view.label ?? words(view.status)}</span>
             <span className="map-effect-outcome">{words(view.status)}</span><ArrowRight size={14} />
           </button>
         </li>)}</ul>
@@ -278,6 +278,7 @@ function Explorer({ map, replays, replayError, observed, observedError, resource
         </div>
       </div>
       <InteractionCanvas key={current?.id} groups={map.routes} visible={visible} current={current} actions={actions}
+        branchTriggers={map.branchTriggers}
         selection={selection} highlighted={highlighted} showConnections={connections} choose={moveHash} />
     </div>
     {observed && selection.observed !== undefined

@@ -250,8 +250,9 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     }
     if (ts.isCallExpression(node)) {
       const navigation = callAction(ts, node, sheets);
-      const local = navigation ? undefined : localWrite(ts, node.expression, declaration, node.arguments[0]);
-      const stateEffects = navigation ? [] : local ? [local] : zustandWrites(ts, node.expression, declaration, node.arguments);
+      const local = !navigation || navigation.kind === 'sheet-open' || navigation.kind === 'sheet-close'
+        ? localWrite(ts, node.expression, declaration, node.arguments[0]) : undefined;
+      const stateEffects = local ? [local] : navigation ? [] : zustandWrites(ts, node.expression, declaration, node.arguments);
       if (navigation) actions.push({
         ...navigation, argument: literalArgument(ts, navigation.argument, declaration, bindings) ?? navigation.argument,
         guards: context,

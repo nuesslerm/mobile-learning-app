@@ -5811,3 +5811,7 @@ One local run of each analyzer on the same checkout took **10.097 s** for Common
 ### December 14 · Publish Pages when the interaction map changes
 
 The observed-paths build passed, then its publish step skipped because a newer analyzer commit changed its input. Local workflow validation took **0.022 s**. A four-path check matched the workflow, analyzer, and dashboard paths and excluded an audit-only change. Trigger Pages directly for these three inputs and keep the existing check against publishing superseded data. [Skipped deploy](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49371014589)
+
+### December 14 · Reduce API calls in the Pages build
+
+The Pages build hit the Actions installation rate limit while locating the CLI artifact. The one-request lookup selected the matching dev commit in **0.576 s**. The public release download took **0.622 s** for the 9.2 MB observed-path archive and matched its pinned SHA-256. Workflow validation took **0.021 s**. Use one artifact lookup and fetch the four public release assets directly. [Rate-limited build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49376260616)

@@ -109,7 +109,7 @@ class InteractionMapTests(unittest.TestCase):
         """)
 
         first = self.analyze()["interactions"]
-        self.assertEqual({row["action"] for row in first}, {"sheet-open", "sheet-close", "push"})
+        self.assertEqual({row["action"] for row in first}, {"sheet-open", "sheet-close", "state-write", "push"})
         opening = next(row for row in first if row["action"] == "sheet-open")
         template = next(row for row in first if row["action"] == "push")
         self.assertEqual(opening["target"], "Picker")
@@ -178,6 +178,35 @@ class InteractionMapTests(unittest.TestCase):
             control = actions[edge["action"]]["selector"]["value"]
             destinations.setdefault(control, set()).add(nodes[edge["to"]]["route"] if edge["to"] else None)
         self.assertEqual(destinations, {"Catalog": {"/catalog"}, "Chat": {"/thread/[id]"}, "Unknown": {None}})
+
+    def test_given_a_conditional_viewer_when_mapped_then_only_revealing_writes_link_to_its_view(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home({ source }) {
+              const [viewing, setViewing] = useState(false);
+              const [hidden, setHidden] = useState(true);
+              const [visible, setVisible] = useState(false);
+              const [tab, setTab] = useState(false);
+              return <>
+                <Button testID="Open" onPress={() => setViewing(true)} />
+                <Button testID="Close" onPress={() => setViewing(false)} />
+                <Button testID="Reveal" onPress={() => setHidden(false)} />
+                <Button testID="EnableTab" onPress={() => setTab(true)} />
+                <Button testID="OpenOptions" onPress={() => setVisible(true)} />
+                {source && viewing ? <ChatImageViewer testID="AttachmentViewer" /> : null}
+                {!hidden && <Sheet testID="PreviewSheet" />}
+                {tab && <OptionSheet testID="Options" open={visible} />}
+              </>;
+            }
+        """)
+        result = self.analyze()
+        actions = {action["id"]: action for action in result["interactions"]}
+        branches = {row["selector"]["value"]: row for row in result["renderBranches"]}
+        for view, action in (("AttachmentViewer", "Open"), ("PreviewSheet", "Reveal"), ("Options", "OpenOptions")):
+            branch = branches[view]
+            self.assertEqual(branch["status"], "overlay")
+            triggers = [trigger for edge in result["graph"]["renderEdges"] if edge["branch"] == branch["id"]
+                        for trigger in edge["triggers"]]
+            self.assertEqual([actions[trigger]["selector"]["value"] for trigger in triggers], [action])
 
     def test_given_conditional_destinations_when_mapped_then_known_branches_keep_their_guards(self) -> None:
         route = self.write("app/index.tsx", """

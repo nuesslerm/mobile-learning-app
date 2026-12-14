@@ -22,6 +22,7 @@ type Props = {
   visible: RouteGroup[];
   current?: RouteGroup;
   actions: Action[];
+  branchTriggers: ReadonlyMap<string, string[]>;
   selection: Selection;
   highlighted: Set<string>;
   showConnections: boolean;
@@ -67,7 +68,7 @@ function overview(groups: RouteGroup[], visible: RouteGroup[]): Scene {
   return { tiles, lanes, wires: [...links.values()], width: Math.max(420, column * 242 + 24), height: Math.max(440, height) };
 }
 
-function focus(group: RouteGroup, actions: Action[]): Scene {
+function focus(group: RouteGroup, actions: Action[], branchTriggers: ReadonlyMap<string, string[]>): Scene {
   const lanes = [{ label: 'Screen', left: 26, top: 26 }, { label: 'Actions', left: 294, top: 26 },
     { label: 'Destination or state', left: 562, top: 26 }];
   const tiles: Tile[] = [{
@@ -93,14 +94,16 @@ function focus(group: RouteGroup, actions: Action[]): Scene {
   }
   tiles.push(...outcomes.values());
   const branchTop = 90 + actions.length * ROW;
-  if (group.branches.length) lanes.push({ label: 'Rendered views', left: 294, top: branchTop });
+  if (group.branches.length) lanes.push({ label: 'Rendered views', left: 562, top: branchTop });
+  const actionIds = new Set(actions.map(action => action.id));
   for (const [index, branch] of group.branches.entries()) {
     const top = branchTop + 29 + index * ROW;
     tiles.push({
-      id: branch.id, left: 294, top, label: branch.selector?.value ?? branch.status,
+      id: branch.id, left: 562, top, label: branch.selector?.value ?? branch.label ?? branch.status,
       meta: branch.status, kind: 'state', selection: { route: group.id, branch: branch.id },
     });
-    wires.push({ from: 'root', to: branch.id });
+    const triggers = (branchTriggers.get(branch.id) ?? []).filter(id => actionIds.has(id));
+    for (const from of triggers.length ? triggers : ['root']) wires.push({ from, to: branch.id });
   }
   return { tiles, lanes, wires, width: 800, height: Math.max(440, branchTop + 46 + group.branches.length * ROW) };
 }
@@ -108,12 +111,13 @@ function focus(group: RouteGroup, actions: Action[]): Scene {
 const clamp = (value: number) => Math.min(1.6, Math.max(0.45, value));
 const iconFor = { route: Layers, action: GitBranch, state: Layers, unresolved: GitBranch };
 
-export function InteractionCanvas({ groups, visible, current, actions, selection, highlighted, showConnections, choose }: Props) {
+export function InteractionCanvas({ groups, visible, current, actions, branchTriggers, selection, highlighted, showConnections, choose }: Props) {
   const viewport = useRef<HTMLDivElement | null>(null);
   const position = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [manualZoom, setManualZoom] = useState<number>();
   const [viewportWidth, setViewportWidth] = useState(0);
-  const scene = useMemo(() => current ? focus(current, actions) : overview(groups, visible), [groups, visible, current, actions]);
+  const scene = useMemo(() => current ? focus(current, actions, branchTriggers) : overview(groups, visible),
+    [groups, visible, current, actions, branchTriggers]);
   const tiles = useMemo(() => new Map(scene.tiles.map(tile => [tile.id, tile])), [scene.tiles]);
   const selected = selection.action ?? selection.branch;
 
@@ -165,7 +169,8 @@ export function InteractionCanvas({ groups, visible, current, actions, selection
               const y2 = to.top + TILE_HEIGHT / 2;
               const bend = Math.max(32, Math.abs(x2 - x1) / 2);
               return <path key={`${wire.from}-${wire.to}`} d={`M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`}
-                data-active={wire.from === selected || wire.to === selected} data-unresolved={wire.unresolved ?? false} />;
+                data-from={wire.from} data-to={wire.to} data-active={wire.from === selected || wire.to === selected}
+                data-unresolved={wire.unresolved ?? false} />;
             })}
           </svg>
           {scene.lanes.map(lane => <span className="map-lane" key={lane.label} style={{ left: lane.left, top: lane.top }}>{lane.label}</span>)}

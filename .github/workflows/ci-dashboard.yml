@@ -43,13 +43,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-hosted-all.yml/runs?branch=dev&event=push&per_page=40" \
-            --jq '[.workflow_runs[].id]')
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=clis&per_page=100" \
-            | jq -er --argjson runs "$runs" '
-                [ .artifacts[] | select(.expired == false)
-                  | .workflow_run.id as $id | select($runs | index($id)) ]
-                | max_by(.created_at) | .workflow_run.id // empty')
+            | jq -er --arg sha "$GITHUB_SHA" '
+                [ .artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev"
+                    and .workflow_run.head_repository_id == .workflow_run.repository_id) ]
+                | max_by([.workflow_run.head_sha == $sha, .created_at])
+                | .workflow_run.id // empty')
           echo "run-id=$run" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-job
         with:
@@ -125,13 +124,12 @@ jobs:
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
           cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
       - name: Include the DFS crawl dashboard
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p frontend/ci-dashboard/dist/dfs-crawl
           for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz dfs-replay-previews-c34-v1.tar.gz dfs-observed-paths-c34-v3.tar.gz; do
-            gh release download dfs-crawl-130-2026-12-13 --repo "$GITHUB_REPOSITORY" \
-              --pattern "$bundle" --dir "$RUNNER_TEMP"
+            curl --fail --silent --show-error --location --max-time 120 \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/dfs-crawl-130-2026-12-13/$bundle" \
+              --output "$RUNNER_TEMP/$bundle"
           done
           printf '%s  %s\n' \
             24ca58b8c24e4ee80fa5771c259f38e0cd38cd3c9262afbe8db738c8f29c094f "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" \

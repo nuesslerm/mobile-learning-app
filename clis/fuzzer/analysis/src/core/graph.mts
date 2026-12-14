@@ -97,7 +97,7 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
       if ((state.kind !== 'local' && state.kind !== 'zustand') || state.value.kind !== 'literal') return false;
       const { value } = state.value;
       return branch.matches?.some(match => match.binding === state.binding &&
-        (match.kind === 'equals' ? value === match.value : Boolean(value)));
+        (match.kind === 'equals' ? value === match.value : Boolean(value) === (match.kind === 'truthy')));
     });
     renderEdges.push({ from, to, branch: branch.id, triggers: [] });
     for (const item of matching) {

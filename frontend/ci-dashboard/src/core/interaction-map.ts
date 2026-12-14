@@ -26,6 +26,7 @@ export type ActionEdge = { action: string; from: string; to: string | null; reso
 export type RenderBranch = Scope & {
   id: string;
   status: string;
+  label?: string;
   source: Location;
   conditions: Condition[];
   selector?: Interaction['selector'];

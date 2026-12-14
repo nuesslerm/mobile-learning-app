@@ -3,8 +3,8 @@ import { literal, unwrap } from './source.mts';
 import type { Compiler, Condition, Declaration, GuardBranch, Selector, location } from './source.mts';
 import { zustandRead } from './state-effects.mts';
 
-export type RenderStatus = 'loading' | 'empty' | 'error' | 'success';
-export type RenderMatch = { kind: 'equals'; value: string } | { kind: 'truthy' };
+export type RenderStatus = 'loading' | 'empty' | 'error' | 'success' | 'overlay';
+export type RenderMatch = { kind: 'equals'; value: string } | { kind: 'truthy' | 'falsy' };
 export type BoundRenderMatch = RenderMatch & { binding: string };
 export type RenderBranch = {
   id: string;
@@ -12,6 +12,7 @@ export type RenderBranch = {
   entryMode: string | null;
   layout?: string;
   status: RenderStatus;
+  label?: string;
   source: ReturnType<typeof location>;
   selector: Selector | null;
   conditions: Condition[];
@@ -84,6 +85,25 @@ export function classifyRender(ts: Compiler, branch: GuardBranch): StatusGuard[]
   return status ? [{ status, binding: expression, match: { kind: 'truthy' } }] : [];
 }
 type StateBinding = { declaration: ts.BindingElement | ts.VariableDeclaration; field: string; store?: string };
+
+export function overlayBindings(ts: Compiler, branch: GuardBranch, declaration: Declaration):
+  (StateBinding & { match: RenderMatch })[] {
+  const { when } = branch;
+  const expression = unwrap(ts, branch.expression);
+  if (!expression) return [];
+  if (ts.isPrefixUnaryExpression(expression) && expression.operator === ts.SyntaxKind.ExclamationToken) {
+    return overlayBindings(ts, { expression: expression.operand, when: !when }, declaration);
+  }
+  if (ts.isBinaryExpression(expression) && (
+    (when && expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) ||
+    (!when && expression.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+  )) {
+    return [expression.left, expression.right].flatMap(operand =>
+      overlayBindings(ts, { expression: operand, when }, declaration));
+  }
+  const match: RenderMatch = { kind: when ? 'truthy' : 'falsy' };
+  return renderBindings(ts, expression, match, declaration).map(binding => ({ ...binding, match }));
+}
 
 export function renderBindings(ts: Compiler, expression: ts.Node, match: RenderMatch,
                                declaration: Declaration, seen = new Set<ts.Node>()): StateBinding[] {
