@@ -199,11 +199,20 @@ config.transformer.getTransformOptions = async () => ({
 // Tamagui's compiler runs for iOS and Android only. On the web the Metro plugin of 3.3.3 flattens an element to class
 // names and drops the CSS for them (it ignores `disableExtraction`), so a web bundle keeps the plain transformer.
 const plain = { transformer: config.transformer.babelTransformerPath, options: config.transformer.getTransformOptions };
+// The plugin keeps its lowering plans by file content, so a changed list or config would keep the old plans: the cache lives under a key of what the plans depend on.
+const COMPONENTS = ['tamagui', '@tamagui/stacks', '@lib/tamagui-design-system/primitives'];
+const compilerCacheKey = crypto.createHash('sha256')
+  .update(JSON.stringify(COMPONENTS))
+  .update(fs.readFileSync(path.join(__dirname, 'tamagui.config.ts')))
+  .update(fs.readFileSync(path.join(__dirname, 'metro.config.ts')))
+  .digest('hex')
+  .slice(0, 12);
 const compiled = withTamagui(config, {
+  compilerCacheRoot: path.join(__dirname, 'node_modules', '.cache', 'tamagui', compilerCacheKey),
   // The compiler flattens an element only when it knows where its component comes from. The design system takes its stacks from
   // `@tamagui/stacks` through its own `primitives` entry, so both are named: without them 146 stacks stayed on the runtime
   // path, with them 100 (214 hoisted styles instead of 168). Naming the whole design-system barrel breaks the compile (native modules).
-  components: ['tamagui', '@tamagui/stacks', '@lib/tamagui-design-system/primitives'],
+  components: COMPONENTS,
   config: './tamagui.config.ts',
   outputCSS: './tamagui-web.css',
   // TAMAGUI_COMPILER=off bundles without the compiler, to measure what it buys.
