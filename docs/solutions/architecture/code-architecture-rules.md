@@ -19,7 +19,7 @@ Ports and adapters, one shape per package type: dependencies point inward to a p
 
 ## TypeScript only
 
-Use TypeScript (`.ts`, `.tsx`, `.mts`, or `.cts`) for every new JS-family source file in the repo, including test fixtures, root tooling, and configuration. Generate tool-specific JavaScript outside version control when needed. `wf check --arch` rejects tracked plain JavaScript outside the exact-path and content migration baseline in `clis/pipeline/data/package-javascript-known.json`. Remove entries as their files are migrated.
+Use TypeScript (`.ts`, `.tsx`, `.mts`, or `.cts`) for every new JS-family source file in the repo, including test fixtures, root tooling, and configuration. Generate tool-specific JavaScript outside version control when needed. `wf check --arch` rejects tracked plain JavaScript outside the exact-path and content migration baseline in `clis/pipeline/data/package-javascript-known.json`. Remove entries as their files are migrated. Agent config sync copies Claude skill runtime assets locally when needed.
 
 - **Stubs of a real module satisfy its type.** A harness double for `expo-router`, reanimated or skia is written `satisfies` the real module's exported shape (or the harness's own port where the real shape is too large). A stub that drifts from the library fails typecheck instead of failing a test later.
 - **Shared test state is a typed port, not a global.** The harness's router and drawer state (`__flowRouter`, `__flowDrawerNavigation`) are reached through one typed module, never `globalThis`.

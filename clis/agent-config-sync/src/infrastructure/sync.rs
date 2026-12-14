@@ -71,7 +71,13 @@ fn symlink_on_path(root: &str, rel: &str) -> Res<Option<String>> {
     Ok(None)
 }
 
-fn find_drift(root: &str, plan: &Plan) -> Res<Vec<Drift>> {
+fn local_skill_runtime(path: &str) -> bool {
+    path.starts_with(".claude/skills/")
+        && matches!(Path::new(path).extension().and_then(|ext| ext.to_str()),
+            Some("js" | "jsx" | "cjs" | "mjs"))
+}
+
+fn find_drift(root: &str, plan: &Plan, restore_local_runtime: bool) -> Res<Vec<Drift>> {
     let mut drift = Vec::new();
     for legacy in LEGACY_PATHS {
         if lstat(Path::new(&abs(root, legacy)))?.is_some() {
@@ -88,9 +94,13 @@ fn find_drift(root: &str, plan: &Plan) -> Res<Vec<Drift>> {
                 path: o.path.clone(),
                 fix: Fix::UnlinkThenWrite(abs(root, &link), i),
             });
-        } else if read_text_or_null(Path::new(&abs(root, &o.path)))?.as_deref()
-            != Some(o.content.as_str())
-        {
+            continue;
+        }
+        let current = read_text_or_null(Path::new(&abs(root, &o.path)))?;
+        if current.is_none() && !restore_local_runtime && local_skill_runtime(&o.path) {
+            continue;
+        }
+        if current.as_deref() != Some(o.content.as_str()) {
             drift.push(Drift {
                 path: o.path.clone(),
                 fix: Fix::Write(i),
@@ -136,12 +146,12 @@ fn apply(plan: &Plan, root: &str, d: &Drift) -> Res<()> {
 /// Writes every generated file whose content differs; returns the paths it changed.
 pub fn sync(root: &str) -> Res<Vec<SyncResult>> {
     let p = plan(root)?;
-    let first = find_drift(root, &p)?;
+    let first = find_drift(root, &p, true)?;
     for d in &first {
         apply(&p, root, d)?;
     }
     // Stale files under a just-replaced symlink only become visible after the first pass.
-    let rest = find_drift(root, &p)?;
+    let rest = find_drift(root, &p, true)?;
     for d in &rest {
         apply(&p, root, d)?;
     }
@@ -158,7 +168,7 @@ pub fn sync(root: &str) -> Res<Vec<SyncResult>> {
 /// Every generated path, `ok: false` where disk differs from what `sync` would write.
 pub fn check_sync(root: &str) -> Res<Vec<SyncResult>> {
     let p = plan(root)?;
-    let drifted: Vec<String> = find_drift(root, &p)?.into_iter().map(|d| d.path).collect();
+    let drifted: Vec<String> = find_drift(root, &p, false)?.into_iter().map(|d| d.path).collect();
     let mut results: Vec<SyncResult> = p
         .outputs
         .iter()
@@ -175,4 +185,31 @@ pub fn check_sync(root: &str) -> Res<Vec<SyncResult>> {
         .collect();
     results.extend(extra.into_iter().map(|path| SyncResult { path, ok: false }));
     Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_check_accepts_a_clean_checkout_and_sync_restores_local_runtime_scripts() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().to_str().unwrap();
+        let path = ".claude/skills/example/scripts/runtime.js";
+        let plan = Plan {
+            outputs: vec![Output { path: path.into(), content: "const ready = true;\n".into(), executable: false }],
+            owned: vec![".claude/skills".into()],
+        };
+
+        // Given a clean checkout, then an ignored runtime copy can be absent.
+        assert!(find_drift(root, &plan, false).unwrap().is_empty());
+
+        // When sync runs, then it writes the copy and detects later edits.
+        let drift = find_drift(root, &plan, true).unwrap();
+        assert_eq!(drift.len(), 1);
+        apply(&plan, root, &drift[0]).unwrap();
+        assert_eq!(std::fs::read_to_string(temp.path().join(path)).unwrap(), plan.outputs[0].content);
+        std::fs::write(temp.path().join(path), "const ready = false;\n").unwrap();
+        assert_eq!(find_drift(root, &plan, false).unwrap().len(), 1);
+    }
 }
