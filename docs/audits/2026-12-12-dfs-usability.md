@@ -257,6 +257,8 @@ The Library resume from checkpoint 34 verified **24 ranked transitions** in mute
 
 The Library resume evidence ref is published. Hosted verification uses the **234,485,425-byte** compressed index and reads a new fingerprint from the uploaded screenshot supplement.
 
+The Tamil resume started from the hosted Library index. The fixture recreated its Tamil root through the sidebar, then muted Chromium verified **32 ranked transitions** while retaining all **1,139** prior transitions on that fixture. The index adds **eight fingerprints** and **83 saved paths**. The **2,334,720-byte** supplement contains **31 distinct lossless WebP images**. Local readback confirmed a matching image for every new fingerprint. A fresh replay matched both saved steps to the Vegetables lesson. Recordings `run-27e4bb4e8ae8f899` and `run-29df7625f685dd33`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
