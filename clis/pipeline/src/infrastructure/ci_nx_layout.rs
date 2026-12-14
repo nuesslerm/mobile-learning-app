@@ -359,7 +359,7 @@ fn layout(rest: &[String]) -> Option<i32> {
 
 /// The plan job decides, from Nx's affected set against the commit before the push, which layout jobs have a project to run; every other job is skipped. A dispatch, or a base the clone lacks, runs them all.
 fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
-    let mut script = String::from("set -eu\nall=true\naffected=\"\"\ncase \"${BASE:-}\" in \"\"|0000000000000000000000000000000000000000) ;; *) git cat-file -e \"$BASE^{commit}\" 2>/dev/null && all=false ;; esac\nif [ \"$all\" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base=\"$BASE\" --head=\"$GITHUB_SHA\" | tr -d '[]\"' | tr ',' '\\n'); echo \"affected: $(echo \"$affected\" | wc -l) projects since $BASE\"; fi\nhit() { [ \"$all\" = true ] && return 0; for p in \"$@\"; do grep -qxF \"$p\" <<<\"$affected\" && return 0; done; return 1; }\n");
+    let mut script = String::from("set -eu\nall=true\naffected=\"\"\ncase \"${BASE:-}\" in \"\"|0000000000000000000000000000000000000000) ;; *) git cat-file -e \"$BASE^{commit}\" 2>/dev/null && all=false ;; esac\ncase \"${MSG:-}\" in *'[ci:all]'*) all=true ;; esac\nif [ \"$all\" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base=\"$BASE\" --head=\"$GITHUB_SHA\" | tr -d '[]\"' | tr ',' '\\n'); echo \"affected: $(echo \"$affected\" | wc -l) projects since $BASE\"; fi\nhit() { [ \"$all\" = true ] && return 0; for p in \"$@\"; do grep -qxF \"$p\" <<<\"$affected\" && return 0; done; return 1; }\n");
     script.push_str("if [ \"$all\" = true ]; then echo \"affected=all\" >> \"$GITHUB_OUTPUT\"; else echo \"affected=$(echo \"$affected\" | paste -sd, -)\" >> \"$GITHUB_OUTPUT\"; fi\n");
     let mut outputs = serde_json::Map::new();
     outputs.insert("affected".into(), json!("${{ steps.affected.outputs.affected }}"));
@@ -373,7 +373,7 @@ fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
         {"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}},
         {"uses": "./.github/actions/mla-registry"},
         {"name": "pnpm install", "run": "pnpm install --frozen-lockfile --prefer-offline --ignore-scripts"},
-        {"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}"}, "run": script}
+        {"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"}, "run": script}
     ]})
 }
 

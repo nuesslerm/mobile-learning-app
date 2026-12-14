@@ -56,11 +56,13 @@ jobs:
         name: "The affected projects"
         env:
           BASE: "${{ github.event.before }}"
+          MSG: "${{ github.event.head_commit.message }}"
         run: |
           set -eu
           all=true
           affected=""
           case "${BASE:-}" in ""|0000000000000000000000000000000000000000) ;; *) git cat-file -e "$BASE^{commit}" 2>/dev/null && all=false ;; esac
+          case "${MSG:-}" in *'[ci:all]'*) all=true ;; esac
           if [ "$all" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base="$BASE" --head="$GITHUB_SHA" | tr -d '[]"' | tr ',' '\n'); echo "affected: $(echo "$affected" | wc -l) projects since $BASE"; fi
           hit() { [ "$all" = true ] && return 0; for p in "$@"; do grep -qxF "$p" <<<"$affected" && return 0; done; return 1; }
           if [ "$all" = true ]; then echo "affected=all" >> "$GITHUB_OUTPUT"; else echo "affected=$(echo "$affected" | paste -sd, -)" >> "$GITHUB_OUTPUT"; fi
