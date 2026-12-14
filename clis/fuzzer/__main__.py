@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 import subprocess
 import sys
+from uuid import uuid4
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
@@ -262,11 +263,19 @@ def main():
                 report.update(verification=checked, ok=checked["passed"])
                 if args.record_to:
                     from .dataset import run_request
+                    from .navigation_priority import evidence
 
                     dataset = Dataset(args.wf, args.record_to)
+                    try:
+                        history, _, _ = evidence(args.record_to)
+                    except sqlite3.Error as error:
+                        raise ValueError(f"Could not read the verification dataset: {error}") from error
+                    matching = history.get((checked["childSelector"], checked["route"], checked["child"]), [])
+                    report["contract"] = case
+                    report["priorTransitions"] = [row for row in matching if row["crawl"] == args.crawl_id]
                     run = {"kind": "replay", "verdict": "pass" if checked["passed"] else "fail",
                            "durationMs": checked["durationMs"], "report": json.dumps(report), "recordings": []}
-                    request = run_request(args.crawl_id, run)
+                    request = run_request(args.crawl_id, run, known_id=f"nav-{uuid4().hex}")
                     dataset.send([request])
                     report["storedRun"] = request["run"]["id"]
             else:
