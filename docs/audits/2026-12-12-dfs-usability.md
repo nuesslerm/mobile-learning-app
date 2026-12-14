@@ -189,6 +189,12 @@ The recovered light Library route used the recorded timestamps for seven list cr
 
 The Tamil Topics path replayed in **one exact step** from the merged local index. Test run `run-57047daf0fbc3ee0`.
 
+Checkpoint 25 preserves **129 additional rooted transitions across five fixture graphs**. Local readback found **11,871 distinct lossless screenshots** in the **1,161,492,480-byte** compact tar. It resolved **13,752 snapshots**, **12,988 transition screenshot references**, and both ends of **1,177,208 path steps**. SQLite links **1,865 recordings**. The supplement holds **107 distinct screenshots** in **10,895,360 bytes**. The original browser fixture scope has **91,311 reachable pending actions** and **18,306 detached pending actions**. The separate rendered Dashboards fixture has **336 reachable pending actions**.
+
+The four new fixture runs added **32 transitions each**, with zero restore misses. Two additional Chromium sessions closed the New List sheet from the restored seven-list checkpoint and reached the same collection fingerprint. Test runs `run-b8ba6e27e8815cc8`, `run-52e848f48bb4088d`, `run-45af6973d48ebc7a`, `run-826007d5e0133eb2`, `run-9810aed40aa48294`, and `run-5d61c95cc835b5e6`.
+
+Chromium replayed the rendered Dashboards menu in **one exact step** and revealed the Tamil Weather flashcard in **three exact steps** from the merged local index. Test runs `run-868e4263d907f5ad` and `run-fa3cb9b9cb3091c5`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
