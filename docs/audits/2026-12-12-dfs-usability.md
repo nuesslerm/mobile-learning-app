@@ -157,6 +157,14 @@ The pinned browser fixture briefly rendered the Agents and Infrastructure header
 
 The hosted preflight had rejected the current Azure RCA Compose graph because its service list still expected the removed `opencode` container. The local release check reproduced that exact failure before the correction. With the current service list it verified the Compose graph, checksum rejection, first boot, rollback, and update. [Validation fix](https://github.com/nuesslerm/mobile-learning-app/commit/ba24f35768616b96cd815f4bcb9dc049066a9f43).
 
+Checkpoint 21 preserves **343 additional rooted transitions across eight fixture graphs**. Local readback found **11,470 distinct lossless screenshots** in the **1,122,785,280-byte** compact tar. It resolved **13,402 snapshots**, **12,588 transition screenshot references**, and both ends of **1,162,389 path steps**. The original browser fixture scope has **86,516 reachable pending actions** and **20,445 detached pending actions**. The Tamil light run had two restore misses at the same handwriting checkpoint. Its prior outcomes remain in the merged index. Test run `run-c532a4ce7e43678f`.
+
+The publication supplement holds **121 distinct screenshots** in **11,622,400 bytes**. The SQLite copy links **1,806 recordings**. Clean Chromium runs read the new local index and replayed all **two steps** to Two Sum, **six** for Coding Agent session Back, and **five** to the Chess wood appearance preset. Test runs `run-40ab6948f9cc339f`, `run-d52951602c3622b4`, and `run-05a0de479da825fd`.
+
+The static action inventory prioritized controls with no previous rooted outcome for their build and route. Chromium independently reproduced the same destination twice for each of nine selected controls. The Library collection opened Two Sum at its problem route. The Coding Agent drawer opened Design System Goldens, Library, Showcase, and Tamil, and Chat Settings accepted the smaller text control. Test runs `run-739e690b85bc9f06` and `run-4976978c9d8dea47`.
+
+Ranked traversal now measures the shortest verified route from the live screen and retains a rooted witness for restoration. On the Coding Agent fixture, the two ranked runs each added 20 transitions with zero restore misses. Time fell from **76.09 to 60.81 seconds**, browser inputs from **52 to 40**, and resets from **eight to five**. The Settings runs each added 24 transitions with zero misses in **48.85** and **48.73 seconds**. All 116 local fuzzer tests passed. [Ranker revision](https://github.com/nuesslerm/mobile-learning-app/commit/a5848f7828b14588df2775a930419d60f7f3d9a1).
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
