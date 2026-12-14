@@ -233,7 +233,7 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
               setPanel('replay');
             }} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text variant="strong" numberOfLines={1}>{panel === 'replay' ? `${path.source.name} → ${path.destination.name}` : screen.name}</Text>
+            <Text variant="strong" numberOfLines={1}>{panel === 'replay' ? path.destination.name : screen.name}</Text>
           </View>
         </Row>
         <Separator />
@@ -259,14 +259,14 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
             <Pressable accessibilityRole="button" disabled={!screen.preview} style={{ flex: 1, minHeight: 128 }}
               accessibilityLabel={`Enlarge screenshot of ${screen.name}`} testID="Flows-EnlargeScreenshot"
               onPress={() => setPanel('screenshot')}>
-              <ReplayImage key={screen.fingerprint} screen={screen} testID="Flows-Screenshot" />
+              <ReplayImage key={screen.fingerprint} screen={screen} cropDeviceFrame testID="Flows-Screenshot" />
             </Pressable>
             <Separator />
             <Stack paddingX="md" paddingY="sm" gap="xs" surface="group">
               <Row align="center" distribute="between" gap="sm">
                 <Text variant="small" testID="Flows-StepCounter">{String(index).padStart(2, '0')} / {String(path.steps.length).padStart(2, '0')}</Text>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Stack align="end"><Text variant="muted" numberOfLines={1} testID="Flows-CaptureSide">{phase} · {screen.name}</Text></Stack>
+                  <Stack align="end"><Text variant="muted" testID="Flows-CaptureSide">{phase}</Text></Stack>
                 </View>
               </Row>
               <FlatList ref={strip} data={frames} horizontal showsHorizontalScrollIndicator={false} style={{ height: 66, flexGrow: 0 }}
@@ -277,8 +277,8 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
                   <Pressable accessibilityRole="button" accessibilityState={{ selected: position === index }} style={{ width: REPLAY_THUMB_WIDTH, paddingRight: 4 }}
                     accessibilityLabel={position ? `Step ${position}: ${path.actions[position - 1]}` : 'Starting screen'}
                     onPress={() => select(position)} testID={`Flows-Frame-${position}`}>
-                    <Stack surface={position === index ? 'accent' : 'raised'} radius="sm" padding={2} gap="none">
-                      <View style={{ height: 60, borderRadius: 4, overflow: 'hidden' }}>
+                    <Stack surface={position === index ? 'accent' : 'raised'} radius="sm" gap="none">
+                      <View style={{ height: 60, margin: 2, borderRadius: 4, overflow: 'hidden' }}>
                         {item.preview ? <Image source={{ uri: `${FLOW_REPORT_URL}previews/${item.preview}.webp` }}
                           style={{ width: '100%', height: '100%' }} resizeMode="cover" accessible={false} /> : null}
                         <View style={{ position: 'absolute', left: 3, bottom: 3 }} pointerEvents="none">
@@ -317,15 +317,36 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
   );
 }
 
-function ReplayImage({ screen, testID }: { screen: FlowScreen; testID: string }) {
+// Browser recordings at this size include the device frame and its caption.
+const BROWSER_PREVIEW = { width: 329, height: 720, left: 12, top: 64, contentWidth: 305, contentHeight: 604 };
+
+function ReplayImage({ screen, testID, cropDeviceFrame = false }: {
+  screen: FlowScreen; testID: string; cropDeviceFrame?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
+  const [framed, setFramed] = useState(false);
+  const [available, setAvailable] = useState({ width: 0, height: 0 });
+  const image = BROWSER_PREVIEW;
+  const scale = Math.min(available.width / image.contentWidth, available.height / image.contentHeight);
+  const crop = cropDeviceFrame && framed && scale > 0;
   return (
-    <Stack fill align="center" distribute="center" padding="xs">
-      {screen.preview && !failed
-        ? <Image source={{ uri: `${FLOW_REPORT_URL}previews/${screen.preview}.webp` }}
-          style={{ width: '100%', height: '100%' }} resizeMode="contain" onError={() => setFailed(true)} testID={testID} />
-        : <Text variant="muted">{failed ? 'Screenshot could not load' : 'No screenshot saved for this screen'}</Text>}
-    </Stack>
+    <View style={{ flex: 1, marginHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
+      onLayout={({ nativeEvent: { layout: { width, height } } }) => setAvailable({ width, height })}>
+      {screen.preview && !failed ? (
+        <View style={crop ? { width: image.contentWidth * scale, height: image.contentHeight * scale, overflow: 'hidden' } : { width: '100%', height: '100%' }}>
+          <Image source={{ uri: `${FLOW_REPORT_URL}previews/${screen.preview}.webp` }}
+            style={crop ? {
+              position: 'absolute', width: image.width * scale, height: image.height * scale,
+              left: -image.left * scale, top: -image.top * scale,
+            } : { width: '100%', height: '100%' }}
+            resizeMode={crop ? 'stretch' : 'contain'}
+            onLoad={({ nativeEvent: { source: { width, height } } }) => {
+              setFramed(screen.platform === 'browser' && width === image.width && height === image.height);
+            }}
+            onError={() => setFailed(true)} testID={testID} />
+        </View>
+      ) : <Text variant="muted">{failed ? 'Screenshot could not load' : 'No screenshot saved for this screen'}</Text>}
+    </View>
   );
 }
 
