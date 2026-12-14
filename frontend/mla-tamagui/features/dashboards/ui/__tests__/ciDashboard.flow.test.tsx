@@ -171,6 +171,21 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.getByTestId('DashboardsTabs-perf').getAttribute('aria-selected')).toBe('false');
     expect(screen.queryByTestId('PerfTab-Content')).toBeNull();
   });
+
+  it('given the CI route, when Flows is opened and revisited, then the live dashboard keeps its frame', async () => {
+    await open(real);
+    await userEvent.click(await screen.findByTestId('DashboardsTabs-flows'));
+
+    const graph = screen.getByTitle('App flow dashboard');
+    expect(graph.getAttribute('src')).toBe('https://nuesslerm.github.io/mobile-learning-app/dfs-crawl/');
+    expect(screen.getByTestId('DashboardsTabs-flows').getAttribute('aria-selected')).toBe('true');
+
+    await userEvent.click(screen.getByTestId('DashboardsTabs-ci'));
+    await waitFor(() => expect(screen.getByTestId('CiLeaderboard')).toBeTruthy());
+    await userEvent.click(screen.getByTestId('DashboardsTabs-flows'));
+
+    expect(screen.getByTitle('App flow dashboard')).toBe(graph);
+  });
 });
 
 describe('CI run detail (fixture gateway, no network)', () => {
