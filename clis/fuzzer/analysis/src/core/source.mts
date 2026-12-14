@@ -18,6 +18,7 @@ export type Effect = {
   guards?: Condition[];
   handlerExpression?: string;
   stateEffect?: StateEffect;
+  afterPromise?: true;
 };
 
 export function unwrap(ts: Compiler, node: ts.Node | undefined): ts.Node | undefined {
@@ -253,9 +254,11 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string,
                                inputChoices?: readonly string[],
-                               returnedHandler?: (access: ts.PropertyAccessExpression | ts.Identifier) => ts.Node | undefined): Effect[] {
+                               returnedHandler?: (access: ts.PropertyAccessExpression | ts.Identifier) => ts.Node | undefined,
+                               promise?: (node: ts.Expression) => boolean): Effect[] {
   const actions: Effect[] = [];
   const active = new Set<ts.Node>();
+  const continuationGuards = new Set<Condition>();
   function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings, input?: StateInput): void {
     if (ts.isFunctionLike(node) && node !== boundary) return;
     const navigation = ts.isCallExpression(node) ? callAction(ts, node, sheets, declaration) : null;
@@ -285,10 +288,19 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
         const callee = node.expression;
         const resolved = ts.isIdentifier(callee) ? callee
           : ts.isPropertyAccessExpression(callee) ? returnedHandler?.(callee) : undefined;
+        const callGuards = node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
+          ? [...context, { expression: callee.getText(), when: true }] : context;
         if (resolved && isSource(resolved)) {
-          const callGuards = node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
-            ? [...context, { expression: callee.getText(), when: true }] : context;
           inspect(resolved, callGuards, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));
+        } else if (ts.isPropertyAccessExpression(callee) &&
+                   ['then', 'catch', 'finally'].includes(callee.name.text) && promise?.(callee.expression)) {
+          const stages = callee.name.text === 'then' ? ['fulfilled', 'rejected']
+            : callee.name.text === 'catch' ? ['rejected'] : callee.name.text === 'finally' ? ['settled'] : [];
+          for (const [index, stage] of stages.entries()) {
+            const guard = { expression: `${callee.expression.getText()} ${stage}`, when: true };
+            continuationGuards.add(guard);
+            inspect(node.arguments[index], [...callGuards, guard], bindings);
+          }
         }
       }
     }
@@ -336,7 +348,8 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     }
   }
   inspect(handler, [], new Map(), [], inputChoices);
-  return actions;
+  return actions.map(action => action.guards?.some(guard => continuationGuards.has(guard))
+    ? { ...action, afterPromise: true } : action);
 }
 
 function pathnameArgument(ts: Compiler, arg: ts.Node): ts.Node | undefined {

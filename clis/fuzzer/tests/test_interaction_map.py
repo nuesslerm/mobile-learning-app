@@ -335,6 +335,35 @@ class InteractionMapTests(unittest.TestCase):
                         for trigger in edge["triggers"]]
             self.assertEqual([actions[trigger]["selector"]["value"] for trigger in triggers], [action])
 
+    def test_given_a_promise_continuation_when_mapped_then_route_and_failure_effects_are_guarded(self) -> None:
+        self.write("app/index.tsx", """
+            declare function save(): Promise<void>;
+            export default function Home() {
+              const [error, setError] = useState(false);
+              return <Button testID="Continue" onPress={() => {
+                void save().then(() => router.push('/next'), () => setError(true));
+              }} />;
+            }
+        """)
+        self.write("app/next.tsx", "export default function Next() { return null; }")
+        effects = {row["action"]: row for row in self.analyze()["interactions"]}
+        self.assertEqual(effects["push"]["target"], "/next")
+        self.assertEqual(effects["push"]["conditions"], [{"expression": "save() fulfilled", "when": True}])
+        self.assertEqual(effects["state-write"]["stateEffect"]["state"], "error")
+        self.assertEqual(effects["state-write"]["conditions"], [{"expression": "save() rejected", "when": True}])
+
+    def test_given_an_untyped_then_handler_when_mapped_then_the_destination_remains_unresolved(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home({ runtime }) {
+              return <Button testID="Continue" onPress={() => runtime.then(() => router.push('/next'))} />;
+            }
+        """)
+        self.write("app/next.tsx", "export default function Next() { return null; }")
+        self.assertEqual(
+            [row["action"] for row in self.analyze()["interactions"] if row["selector"]["value"] == "Continue"],
+            ["unknown-effect"],
+        )
+
     def test_given_a_sheet_reads_hook_state_through_props_when_mapped_then_revealing_writes_link(self) -> None:
         self.write("app/index.tsx", """
             function useConsole() {

@@ -43,6 +43,7 @@ type Context = {
   relative: (filename: string) => string;
   declaration: Declaration;
   returnedMember: (access: ts.PropertyAccessExpression | ts.Identifier, declaration: Declaration) => ts.Node | undefined;
+  promise: (node: ts.Expression) => boolean;
   isSource: SourceFilter;
 };
 type Entry = { route: string | null; source: string; entryMode?: string };
@@ -82,6 +83,12 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       const symbol = resolve(owner && ts.isShorthandPropertyAssignment(owner) && owner.name === node
         ? checker.getShorthandAssignmentValueSymbol(owner) : checker.getSymbolAtLocation(node));
       return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+    },
+    promise(node: ts.Expression) {
+      const type = checker.getTypeAtLocation(node);
+      if (!type.getProperty('then')) return false;
+      const awaited = checker.getAwaitedType(type);
+      return Boolean(awaited && awaited !== type);
     },
     returnedMember(access: ts.PropertyAccessExpression | ts.Identifier, declaration: Declaration) {
       function constant(node: ts.Node | undefined): ts.VariableDeclaration | undefined {
@@ -261,7 +268,7 @@ function forwardedProps(ts: Compiler, node: ts.JsxOpeningLikeElement, declaratio
 
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
                       renders: Map<string, RenderBranch>): Interaction[] {
-  const { relative, declaration, returnedMember, isSource } = context;
+  const { relative, declaration, returnedMember, promise, isSource } = context;
   const active = new Set<ts.Node>();
   const candidates: Interaction[] = [];
   const occurrences = new Map<string, number>();
@@ -367,10 +374,10 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const handler = props.get(event);
           if (!handler) continue;
           const choices = controlChoices(ts, tag, event, props, resolve);
-          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, choices, resolveMember);
+          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, choices, resolveMember, promise);
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
-          const promotesFallback = actions[0]?.kind === 'state-write' &&
+          const promotesFallback = (actions[0]?.kind === 'state-write' || actions[0]?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event, choices).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
             actions.push({ kind: existingFallback ?? 'unknown-effect', handlerExpression: handler.getText() });
@@ -386,7 +393,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           for (const builder of gestures(ts, gesture, resolve)) {
             const gestureKind = `gesture-${builder.kind.toLowerCase()}`;
             const callbacks = builder.callbacks.flatMap(({ event, handler }) =>
-              handlerActions(ts, handler, sheets, resolve, isSource, event, undefined, resolveMember).map(effect => ({
+              handlerActions(ts, handler, sheets, resolve, isSource, event, undefined, resolveMember, promise).map(effect => ({
                 ...effect, event: `${gestureKind}:${event}`, guards: [...builder.guards, ...(effect.guards ?? [])],
               })),
             );
@@ -434,7 +441,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             });
           }
         }
-        if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.kind.startsWith("gesture-"))) {
+        if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" &&
+                          !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);
           const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)
             ? forwardedProps(ts, node, declaration, rests) : { values: props, complete: true };
