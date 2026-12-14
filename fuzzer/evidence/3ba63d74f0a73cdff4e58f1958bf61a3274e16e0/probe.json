@@ -1,0 +1,6 @@
+{
+  "platform": "browser",
+  "fixture": "rows-seeded-settings-light",
+  "build": "2a492ecd4088979e0be599f34027245bd154a6d3-sidebar-fixtures",
+  "fingerprint": "a112d53458eff4155c6859d1713da6515ebf5584b95020b3a008ea261c526261"
+}
