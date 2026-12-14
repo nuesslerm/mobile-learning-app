@@ -277,8 +277,8 @@ async fn given_a_run_that_rewrote_created_and_removed_staged_files_when_it_answe
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn given_a_session_whose_kept_directory_has_expired_when_the_next_run_starts_then_opencode_is_told_to_drop_it() {
-    // Given a service whose kept sessions expire at once, and a first run that made a session
+async fn given_a_session_whose_kept_directory_has_expired_when_the_next_run_starts_then_the_directory_is_removed() {
+    // Given a service whose kept sessions expire at once, and a first run that made a kept directory
     let env = Env::new(&[]);
     let asks = env.dir("asks");
     env.set("RCA_ASK_ROOT", &asks.to_string_lossy());
@@ -287,17 +287,18 @@ async fn given_a_session_whose_kept_directory_has_expired_when_the_next_run_star
     svc.opencode.on_prompt(Arc::new(|p: &Prompt| vec![says(&p.session, "ok"), idle(&p.session)]));
     let first = svc.send(post("/runs").secret().json(json!({ "prompt": "p", "shape": "document", "models": ["pp/m1"], "files": [{ "path": "a.md", "content": "a" }] }))).await;
     let session = first.json()["session"].as_str().unwrap().to_string();
-    assert!(svc.opencode.find("DELETE", &format!("/session/{session}")).is_empty(), "a session is not dropped by the run that makes it");
+    let kept = || -> Vec<String> { std::fs::read_dir(&asks).unwrap().flatten().filter_map(|e| std::fs::read_to_string(e.path().join(".rca-session")).ok()).collect() };
+    assert_eq!(kept(), vec![session.clone()], "a directory is not dropped by the run that makes it");
 
     // When the next run starts
     let _ = svc.send(post("/runs").secret().json(json!({ "prompt": "p", "shape": "document", "models": ["pp/m1"], "files": [{ "path": "b.md", "content": "b" }] }))).await;
 
-    // Then opencode is asked to delete the expired session, so the server gives its memory back
-    assert_eq!(svc.opencode.find("DELETE", &format!("/session/{session}")).len(), 1);
+    // Then the expired directory is gone
+    assert!(!kept().contains(&session));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn given_sessions_of_two_callers_when_one_caller_purges_then_only_its_sessions_are_dropped_from_opencode_and_disk() {
+async fn given_sessions_of_two_callers_when_one_caller_purges_then_only_its_directories_are_dropped() {
     // Given two callers that each made a session
     let env = Env::new(&[]);
     let asks = env.dir("asks");
@@ -311,10 +312,9 @@ async fn given_sessions_of_two_callers_when_one_caller_purges_then_only_its_sess
     // When the first caller purges
     let answer = svc.send(delete("/runs/sessions?caller=e2e-one").secret()).await;
 
-    // Then its session is deleted from opencode and its directory is gone, and the other caller's is untouched
+    // Then its directory is gone, and the other caller's is untouched
     assert_eq!((answer.status, answer.json()["dropped"].clone()), (StatusCode::OK, json!(1)));
-    assert_eq!(svc.opencode.find("DELETE", &format!("/session/{mine}")).len(), 1);
-    assert!(svc.opencode.find("DELETE", &format!("/session/{theirs}")).is_empty());
+    assert_ne!(mine, theirs);
     let kept: Vec<String> = std::fs::read_dir(&asks).unwrap().flatten().filter_map(|e| std::fs::read_to_string(e.path().join(".rca-session")).ok()).collect();
     assert_eq!(kept, vec![theirs]);
 

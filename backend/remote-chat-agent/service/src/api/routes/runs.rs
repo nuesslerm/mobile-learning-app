@@ -105,7 +105,7 @@ pub async fn post(Call { app, req, body }: Call) -> Response {
     }
 }
 
-/// `DELETE /runs/sessions?caller=<name>`: drops every session that caller made (opencode's and the kept directories) and answers how many.
+/// `DELETE /runs/sessions?caller=<name>`: drops every kept session directory that caller made and answers how many.
 pub async fn purge(Call { app, req, .. }: Call) -> Response {
     if !authorised_strict(&app, &req) {
         return unauthorized();
@@ -113,8 +113,8 @@ pub async fn purge(Call { app, req, .. }: Call) -> Response {
     let Some(caller) = req.query_param("caller").filter(|c| !c.is_empty()) else {
         return respond(400, &json!({ "error": "caller is required", "code": "INVALID_REQUEST" }));
     };
-    let (client, fs, handle) = (app.opencode.clone(), app.ask_files.clone(), tokio::runtime::Handle::current());
-    match tokio::task::spawn_blocking(move || runs::purge(&handle, &client, fs.as_ref(), &caller)).await {
+    let (settings, fs) = (app.env.settings(), app.ask_files.clone());
+    match tokio::task::spawn_blocking(move || runs::purge(fs.as_ref(), &settings, &caller)).await {
         Ok(dropped) => respond(200, &json!({ "dropped": dropped })),
         Err(_) => respond(500, &json!({ "error": "Internal error", "code": "INTERNAL_ERROR" })),
     }

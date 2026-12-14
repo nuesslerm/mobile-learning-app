@@ -203,20 +203,6 @@ impl Drop for Staged {
     }
 }
 
-/// The opencode sessions whose kept directory is older than `ttl`. opencode keeps every session it served in memory until told to
-/// drop it (4.8 GB on a 12 GB host after a day of CI), so a session that expired with its directory is deleted from the server too.
-fn expired_sessions(fs: &dyn WorkspaceFiles, settings: &Settings) -> Vec<String> {
-    let ttl = session_ttl(settings);
-    fs.list(&settings.ask_root)
-        .into_iter()
-        .filter_map(|dir| {
-            let marker = dir.join(SESSION_MARKER);
-            let old = fs.age(&marker).is_some_and(|age| age > ttl);
-            old.then(|| read_text(fs, &marker)).flatten().map(|id| id.trim().to_string()).filter(|id| session_id(id))
-        })
-        .collect()
-}
-
 fn read_text(fs: &dyn WorkspaceFiles, path: &Path) -> Option<String> {
     fs.read(path).and_then(|bytes| String::from_utf8(bytes).ok())
 }
@@ -240,24 +226,16 @@ fn session_id(id: &str) -> bool {
     !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
 }
 
-/// Drops the sessions whose kept directory outlived the TTL from opencode, and says how many. A timer calls it as well as every run, so
-/// an idle service lets go of the memory too.
-pub fn reap(runtime: &Handle, client: &Client, fs: &dyn WorkspaceFiles) -> usize {
-    expired_sessions(fs, &client.env().settings()).into_iter().filter(|session| runtime.block_on(client.request("DELETE", &format!("/session/{session}"), None)).is_ok()).count()
-}
-
-/// Drops every session `caller` made, from opencode and from the ask directory, and says how many: a test that is done with its
-/// sessions says so instead of waiting for the expiry. An empty or unknown caller drops nothing.
-pub fn purge(runtime: &Handle, client: &Client, fs: &dyn WorkspaceFiles, caller: &str) -> usize {
+/// Drops every kept directory `caller` made, and says how many: a test that is done with its sessions says so instead of waiting for the
+/// expiry. An empty or unknown caller drops nothing.
+pub fn purge(fs: &dyn WorkspaceFiles, settings: &Settings, caller: &str) -> usize {
     if caller.is_empty() {
         return 0;
     }
     let mut dropped = 0;
-    for dir in fs.list(&client.env().settings().ask_root) {
+    for dir in fs.list(&settings.ask_root) {
         let theirs = read_text(fs, &dir.join(CALLER_MARKER)).is_some_and(|c| c.trim() == caller);
-        let session = read_text(fs, &dir.join(SESSION_MARKER)).map(|id| id.trim().to_string()).filter(|id| session_id(id));
-        if let (true, Some(session)) = (theirs, session) {
-            let _ = runtime.block_on(client.request("DELETE", &format!("/session/{session}"), None));
+        if theirs && read_text(fs, &dir.join(SESSION_MARKER)).is_some_and(|id| session_id(id.trim())) {
             fs.remove(&dir);
             dropped += 1;
         }
@@ -265,8 +243,8 @@ pub fn purge(runtime: &Handle, client: &Client, fs: &dyn WorkspaceFiles, caller:
     dropped
 }
 
-/// Removes the kept directories of sessions older than the TTL.
-fn sweep(fs: &dyn WorkspaceFiles, settings: &Settings) {
+/// Removes the kept directories of sessions older than the TTL. A timer calls it as well as every run, so an idle service lets go of the disk too.
+pub fn sweep(fs: &dyn WorkspaceFiles, settings: &Settings) {
     let ttl = session_ttl(settings);
     for dir in fs.list(&settings.ask_root) {
         if fs.age(&dir.join(SESSION_MARKER)).is_some_and(|age| age > ttl) {
@@ -420,7 +398,7 @@ fn ladders() -> &'static LadderFile {
 /// Runs the request to its end and answers with the result as `RunResult` is serialised.
 #[allow(clippy::too_many_arguments)]
 pub fn run(runtime: &Handle, client: &Client, commands: &dyn Commands, ledgers: &dyn Ledgers, fs: &Arc<dyn WorkspaceFiles>, hosts: &dyn RunHosts, request: &Request, ids: &dyn IdSource) -> Result<Value, Refused> {
-    reap(runtime, client, fs.as_ref());
+    sweep(fs.as_ref(), &client.env().settings());
     let settings = client.env().settings();
     let (cwd, mut staged) = match (&request.cwd, &request.session) {
         (Some(cwd), _) if request.files.is_empty() => (cwd.clone(), None),

@@ -113,8 +113,8 @@ async fn main() -> ExitCode {
         let mut hourly = tokio::time::interval(Duration::from_secs(60 * 60));
         loop {
             hourly.tick().await;
-            let (client, fs, handle) = (reaper.opencode.clone(), reaper.ask_files.clone(), tokio::runtime::Handle::current());
-            let _ = tokio::task::spawn_blocking(move || runs::reap(&handle, &client, fs.as_ref())).await;
+            let (settings, fs) = (reaper.env.settings(), reaper.ask_files.clone());
+            let _ = tokio::task::spawn_blocking(move || runs::sweep(fs.as_ref(), &settings)).await;
         }
     });
 
