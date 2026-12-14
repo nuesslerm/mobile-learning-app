@@ -5744,3 +5744,9 @@ Replayed the invalidation step from five previously recorded browser drift recei
 ### December 14 · Prefer a verified checkpoint scroll on resume
 
 An archived Golden Tests viewport had the same accessibility tree as the current viewport, but the current DOM exposed an additional Onboarding row. Moving the scroll endpoint from y=330 to y=325 restored the archived fingerprint during independent Workspaces and Chat captures. The stock scroll matched once in an initial smoke run and missed three of three clean resets in the paired browser benchmark. The scoped scroll restored all three, and Source Control reached the same destination fingerprint each time. Use verified checkpoint-scoped scrolls for frontier restoration when they connect the same exact source and destination. The recorded gesture still drives explicit replay. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Test live route ranking and compress the staged index
+
+A live-shortcut ranking trial and the current ranker each verified 24 new Library transitions and made 45 browser inputs with zero restore misses. The trial took 64.36 seconds and the current ranker took 65.18 seconds. The paired run showed no input reduction, so the existing ranking remains in use.
+
+Staging the 1,592.12 MiB SQLite index as gzip reduced it to 156.17 MiB. Full decompression reproduced the original SHA-256. Use the existing compressed staging format for the next checkpoint. The hosted job expands and verifies the index before registering the screenshot archive. [Crawl archive checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
