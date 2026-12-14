@@ -195,6 +195,10 @@ The four new fixture runs added **32 transitions each**, with zero restore misse
 
 Chromium replayed the rendered Dashboards menu in **one exact step** and revealed the Tamil Weather flashcard in **three exact steps** from the merged local index. Test runs `run-868e4263d907f5ad` and `run-fa3cb9b9cb3091c5`.
 
+Checkpoint 26 preserves **192 additional rooted transitions across six fixture graphs**. Each fixture added 32 transitions from its exact starting fingerprint with zero restore misses. Local readback found **12,000 distinct lossless screenshots** in the **1,174,374,400-byte** compact tar. It resolved **13,881 snapshots**, **13,117 transition screenshot references**, and both ends of **1,178,609 path steps**. SQLite links **1,875 recordings**. The supplement holds **129 distinct screenshots** in **12,892,160 bytes**. The original browser fixture scope has **92,487 reachable pending actions** and **18,306 detached pending actions**.
+
+Clean Chromium browsers replayed the Coding Agent drawer opening Showcase in **two exact steps** and opening Clone Graph from Showcase in **four exact steps** from the merged local index. Test runs `run-4c5f8c2dba5e60b5` and `run-90eb13f92e1bc4c0`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
