@@ -17,7 +17,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { rnPalettes, rnRadii, useRnScheme } from '../theme/palette';
+import { rnPalettes, useRnScheme } from '../theme/palette';
 import { Icon, space } from './layout';
 
 const LOOK = {

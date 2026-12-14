@@ -1,22 +1,10 @@
 import { KeyboardAvoidingSurface, type BottomSheetProps } from '@lib/skin';
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, type View } from 'react-native';
+import { useOnUnmount } from '@lib/effects';
+import { useReducedMotion } from '@lib/orca-skin/ui';
+import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, type View } from 'react-native';
 
 type Dismiss = (after?: () => void) => void;
-
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => alive && setReduced(value));
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
-    return () => {
-      alive = false;
-      subscription.remove();
-    };
-  }, []);
-  return reduced;
-}
 
 /** A panel that slides up over a dimmed screen; a tap outside, or the system back, slides it away. */
 export function BottomSheet({ visible = true, onDismiss, ...props }: BottomSheetProps) {
@@ -36,7 +24,7 @@ function SheetSurface({ children, onClose, onBack, label = 'Dismiss', style, onL
   const started = useRef(false);
   const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
   const offset = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }), [height, progress]);
-  useEffect(() => () => motion.current?.stop(), []);
+  useOnUnmount(() => motion.current?.stop());
 
   function measure(event: Parameters<NonNullable<BottomSheetProps['onLayout']>>[0]) {
     const next = event.nativeEvent.layout.height;

@@ -1,4 +1,5 @@
 import type { Skin } from '@lib/skin';
 
-// Entries: BarChart, LineChart, Sparkline, LaneChart, PieChart, StackedBarChart, TimeSeriesChart. Each one written here replaces Orca's in the `shadcn` skin.
-export const chartsEntries: Partial<Skin> = {};
+import { BarChart, LaneChart, LineChart, PieChart, Sparkline, StackedBarChart, TimeSeriesChart } from '../layout/charts';
+
+export const chartsEntries: Partial<Skin> = { BarChart, LineChart, Sparkline, LaneChart, PieChart, StackedBarChart, TimeSeriesChart };
