@@ -133,6 +133,10 @@ def _parse() -> argparse.Namespace:
     comparison = dataset.add_parser("compare", parents=[database, scope])
     comparison.add_argument("--journey", required=True)
     comparison.add_argument("--from-build", required=True)
+    replay_links = dataset.add_parser("replay-links", parents=[database], help="Export exact replay paths and their static map backlinks")
+    replay_links.add_argument("--map", type=Path, required=True)
+    replay_links.add_argument("--replay", action="append", default=[], help="Select a saved replay ID")
+    replay_links.add_argument("--out", type=Path, required=True)
     archive = dataset.add_parser("archive")
     archive.add_argument("--store", required=True, type=Path, action="append")
     archive.add_argument("--out", required=True, type=Path)
@@ -333,6 +337,16 @@ def main() -> int:
                 report.update(image_archive.create(args.store, args.out))
             elif args.dataset_op == "stage":
                 report.update(repository_artifact.stage(args.directory, args.revision))
+            elif args.dataset_op == "replay-links":
+                from .infrastructure.paths import _write
+                from .infrastructure.recorded_actions import replay_links
+
+                try:
+                    links = replay_links(args.database, read_document(args.map), args.replay)
+                except sqlite3.Error as error:
+                    raise ValueError(f"Could not read replay evidence from SQLite: {error}") from error
+                _write(args.out, links)
+                report.update(out=str(args.out.resolve()), paths=len(links["paths"]), actions=len(links["actions"]))
             else:
                 dataset = Dataset(args.wf, args.database)
                 if args.dataset_op == "import":

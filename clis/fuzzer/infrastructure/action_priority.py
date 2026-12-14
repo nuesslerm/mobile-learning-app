@@ -13,7 +13,7 @@ _TAP = {None, "href", "onAccessibilityTap", "onBack", "onPress", "onSelect", "on
 _INPUT = {"onChange", "onChangeText", "onSubmit"}
 
 
-def _control(action: dict[str, Any]) -> RuntimeControl | None:
+def map_control(action: dict[str, Any]) -> RuntimeControl | None:
     selector = action.get("selector") or {}
     strategy, value = selector.get("strategy"), selector.get("value")
     if strategy not in ("id", "text") or not isinstance(value, str) or not value:
@@ -71,7 +71,7 @@ def rank_map(mapping: dict[str, Any], database: Path, changed: set[str]) -> list
             impact = "gesture"
         else:
             impact = "control"
-        candidates.append(Candidate(action["id"], action["route"], _control(action),
+        candidates.append(Candidate(action["id"], action["route"], map_control(action),
                                     action["source"]["path"], edge["resolution"], impact))
     return prioritize(candidates, _observations(database), changed)
 
