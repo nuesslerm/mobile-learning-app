@@ -228,6 +228,12 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.getByTestId('Flows-BranchAction').textContent).toBe('Open token chart bar 0 segment 1');
     await userEvent.click(screen.getByTestId('Flows-BranchBack'));
     expect(screen.getByTestId('Flows-BranchScreen').textContent).toBe('Dashboards');
+
+    await userEvent.click(screen.getByTestId('Flows-StartTrial'));
+    expect(screen.queryByTestId('Flows-Layout')).toBeNull();
+    expect(await screen.findByTestId('Flows-EndTrial')).toBeTruthy();
+    await userEvent.click(screen.getByTestId('Flows-EndTrial'));
+    expect(await screen.findByTestId('Flows-Layout')).toBeTruthy();
   });
 });
 

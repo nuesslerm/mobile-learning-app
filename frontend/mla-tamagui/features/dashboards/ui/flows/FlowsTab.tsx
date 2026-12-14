@@ -16,15 +16,33 @@ export function FlowsTab({ active, fixedLayout }: { active: boolean; fixedLayout
   const catalog = useFlowCatalog();
   const [pickedId, setPickedId] = useState<number>();
   const [pickedLayout, setPickedLayout] = useState<FlowLayout>('storyboard');
-  const layout = fixedLayout ?? pickedLayout;
+  const [trial, setTrial] = useState<{ layout: FlowLayout; startedAt: number }>();
+  const layout = fixedLayout ?? trial?.layout ?? pickedLayout;
+  const mode = fixedLayout ? 'fixed' : trial ? 'assigned' : 'compare';
+  const startTrial = () => {
+    const assigned = FLOW_LAYOUTS[Math.floor(Math.random() * FLOW_LAYOUTS.length)]!.value;
+    setPickedId(undefined);
+    setTrial({ layout: assigned, startedAt: Date.now() });
+  };
   return (
     <View style={{ flex: 1, display: active ? 'flex' : 'none' }} testID="DashboardsFlows">
-      {active ? <LayoutExposure key={`exposure-${layout}`} layout={layout} fixed={fixedLayout !== undefined} /> : null}
+      {active ? <LayoutExposure key={`exposure-${mode}-${layout}`} layout={layout} mode={mode} /> : null}
       {fixedLayout ? null : <Stack paddingX="lg" paddingY="xs">
-        <Tabs variant="underline" tabs={FLOW_LAYOUTS} value={layout}
-          onValueChange={(value) => { const next = flowLayoutOf(value); if (next) setPickedLayout(next); }} testID="Flows-Layout" />
+        {trial ? (
+          <Row align="center" gap="md">
+            <Button label="End trial" emphasis="outline" onPress={() => {
+              Logger.info('dashboards.flows.trial_ended', { layout, elapsedMs: Date.now() - trial.startedAt });
+              setTrial(undefined);
+            }} testID="Flows-EndTrial" />
+            <Text variant="muted">Layout trial</Text>
+          </Row>
+        ) : <>
+          <Tabs variant="underline" tabs={FLOW_LAYOUTS} value={layout}
+            onValueChange={(value) => { const next = flowLayoutOf(value); if (next) setPickedLayout(next); }} testID="Flows-Layout" />
+          <Button label="Start randomized trial" emphasis="plain" onPress={startTrial} testID="Flows-StartTrial" />
+        </>}
       </Stack>}
-      <ScreenScroll key={layout} testID="DashboardsFlows-Scroll">
+      <ScreenScroll key={`${mode}-${layout}`} testID="DashboardsFlows-Scroll">
         <Stack paddingX="lg" paddingY="md" gap="md">
           <ReportState result={catalog.data} label="flow catalog" testID="FlowCatalog">
             {(data) => <FlowCatalogView catalog={data} layout={layout} pickedId={pickedId} onPick={setPickedId} />}
@@ -36,8 +54,8 @@ export function FlowsTab({ active, fixedLayout }: { active: boolean; fixedLayout
   );
 }
 
-function LayoutExposure({ layout, fixed }: { layout: FlowLayout; fixed: boolean }) {
-  useLifetime(() => { Logger.info('dashboards.flows.layout_opened', { layout, mode: fixed ? 'fixed' : 'compare' }); });
+function LayoutExposure({ layout, mode }: { layout: FlowLayout; mode: 'fixed' | 'assigned' | 'compare' }) {
+  useLifetime(() => { Logger.info('dashboards.flows.layout_opened', { layout, mode }); });
   return null;
 }
 
