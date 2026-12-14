@@ -172,19 +172,26 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.queryByTestId('PerfTab-Content')).toBeNull();
   });
 
-  it('given the CI route, when Flows is opened and revisited, then the live dashboard keeps its frame', async () => {
-    await open(real);
+  it('given a recorded flow, when the Flows step is opened, then its native snapshot and fingerprint are available', async () => {
+    const source = {
+      name: 'Dashboards', fingerprint: 'a'.repeat(64), preview: null, route: '/dashboards',
+      platform: 'browser', visible: 20, actions: 3, overlays: [], landmarks: [], fields: [], match: true, parts: null,
+    };
+    const destination = { ...source, name: 'Agents overview', fingerprint: 'b'.repeat(64), route: '/dashboards/agents' };
+    await app.render('/dashboards/ci', { overrides: { dashboards: {
+      ciGateway: createFixtureCiGateway(real),
+      flowGateway: {
+        getCatalog: async () => ({ status: 'ready', data: { fixtures: [{ id: 1, name: 'Test fixture', area: 'Dashboards', theme: 'dark' }] } }),
+        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1]], paths: [[false, 1, [0]]] } }),
+      },
+    } } });
     await userEvent.click(await screen.findByTestId('DashboardsTabs-flows'));
+    expect(await screen.findByTestId('Flows-Step-1')).toBeTruthy();
+    await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
+    expect(screen.getByTestId('Flows-FingerprintHash').textContent).toBe(destination.fingerprint);
 
-    const graph = screen.getByTitle('App flow dashboard');
-    expect(graph.getAttribute('src')).toBe('https://nuesslerm.github.io/mobile-learning-app/dfs-crawl/');
-    expect(screen.getByTestId('DashboardsTabs-flows').getAttribute('aria-selected')).toBe('true');
-
-    await userEvent.click(screen.getByTestId('DashboardsTabs-ci'));
-    await waitFor(() => expect(screen.getByTestId('CiLeaderboard')).toBeTruthy());
-    await userEvent.click(screen.getByTestId('DashboardsTabs-flows'));
-
-    expect(screen.getByTitle('App flow dashboard')).toBe(graph);
+    await userEvent.click(screen.getByTestId('Flows-Before'));
+    expect(screen.getByTestId('Flows-FingerprintHash').textContent).toBe(source.fingerprint);
   });
 });
 

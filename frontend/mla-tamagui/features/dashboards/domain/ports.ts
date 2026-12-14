@@ -6,6 +6,7 @@ import type {
   PlansResponse,
   RunReport,
 } from './reportingSchema';
+import type { FlowCatalog, FlowFixture } from './flowReport';
 import type { CiReportDocument } from '@db/ci-store';
 import type { PerfReportDocument } from '@db/perf-store';
 
@@ -42,8 +43,14 @@ export interface CiGateway {
   getCiReport(): Promise<ReportingResult<CiReportDocument>>;
 }
 
+export interface FlowGateway {
+  getCatalog(): Promise<ReportingResult<FlowCatalog>>;
+  getFixture(id: number): Promise<ReportingResult<FlowFixture>>;
+}
+
 export type DashboardsPorts = {
   reportingGateway: ReportingGateway;
   perfGateway: PerfGateway;
   ciGateway: CiGateway;
+  flowGateway: FlowGateway;
 };
