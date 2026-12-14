@@ -1,0 +1,23 @@
+---
+status: open
+area: leetcode-editor
+paths:
+  - "e2e/run-error-line.lua"
+  - "frontend/mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx"
+opened: 2026-12-14
+last_verified: 2026-12-14
+links: []
+---
+# The web editor can take a typed string with the caret moved mid-way
+
+## What is broken
+
+On run 49242947873 (a1c766b31), `run-error-line` failed at `assert_not_visible(EditorHelperRails)` in `lower_keyboard`. The failure screenshot shows the typed `IndexError` as `Inxt|dexError`: the caret jumped while the script typed, and the keyboard stayed up, so the tap that lowers it never took effect. The unit passed on every later head (7a37989e6, cdeb4918f), and the dark-default goldens it compares are not involved.
+
+## Why blocked
+
+Not blocked. One occurrence, no reproduction.
+
+## What unblocks it
+
+Reproduce under CPU load: type into the editor straight after hydration and log the caret position on each `leetcode.editor.*` event; the script should wait for a log line that says the editor is ready before typing.
