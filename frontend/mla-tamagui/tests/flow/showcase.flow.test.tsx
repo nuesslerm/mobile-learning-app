@@ -26,7 +26,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
   // The mascot renderer loads on its own clock; load it up front so a test waits for drawing, not for a module.
   beforeAll(() => preloadMascotRenderer());
   afterEach(() => {
-    resetSkinSelection(flowSkin === 'orca' ? 'orca' : 'tamagui');
+    resetSkinSelection(flowSkin);
   });
 
   it('given the showcase route, when it renders, then the first item shows the active skin only', async () => {
@@ -34,7 +34,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
 
     expect((await screen.findByTestId('ShowcaseItemTitle')).textContent).toBe('Text');
     expect(screen.getByTestId('ShowcaseText-SkinLabel').textContent).toBe(
-      DESIGN_LABELS[flowSkin === 'orca' ? 'orca' : 'tamagui']
+      DESIGN_LABELS[flowSkin]
     );
     expect(screen.queryByTestId('ShowcaseText-ExpoUi')).toBeNull();
   });
@@ -43,7 +43,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
     const session = await app.render('/showcase');
 
     expect(await screen.findByTestId('ShowcaseSkinSwitch')).toBeTruthy();
-    const other = flowSkin === 'orca' ? 'tamagui' : 'orca';
+    const other = flowSkin === 'orca' ? 'tamagui' : 'orca'; // any of the other three is a switch
     await session.tap(`ShowcaseSkinSwitch-${other}`);
 
     await waitFor(() => {
