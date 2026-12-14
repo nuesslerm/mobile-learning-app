@@ -253,6 +253,8 @@ Checkpoint 34 adds **80 rooted transitions across 5 fixture graphs**. The **1,26
 
 Two exact Chromium resets per fixture recovered the Agent and Settings mascot branches, reconnecting **29 screens and 290 pending actions**. The index records the idle visibility wait for both restored transitions. The two editor priority arms each verified **24 transitions**. Template priority covered **24 additional route-template/action combinations** in **118.46 seconds**, and concrete-path priority took **84.60 seconds**. Of the **101,620** actions already eligible in checkpoint 33, **38** gained a verified outcome. The original scope has **102,308** reachable pending actions after dispositions. Both representative replays matched in **3** and **15** steps. Test runs `run-be3d446a8f45cf75` and `run-684433ea644e3cdf`.
 
+The Library resume from checkpoint 34 verified **24 ranked transitions** in muted Chromium and kept all **768** saved transitions for the fixture. The SQLite copy added **15 fingerprints** and **39 saved paths**. The screenshot supplement holds **17 distinct lossless WebP images** in **2,140,160 bytes**. Local readback confirmed a matching archive reference for every new fingerprint. Recording `run-376298dcdf394b75` is linked to the saved crawl.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
