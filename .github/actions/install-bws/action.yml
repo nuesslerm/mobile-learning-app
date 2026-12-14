@@ -3,6 +3,16 @@ description: The Bitwarden Secrets Manager CLI at the version mise.toml pins, so
 runs:
   using: composite
   steps:
+    # every job of a run downloaded the zip through the release API; the installation's hourly budget ran out in a run of 25 jobs and the download answered "release not found" (14 Dec)
+    - id: pin
+      shell: bash
+      run: |
+        tag=$(grep -o 'bws-v[0-9][0-9.]*' mise.toml | head -1)
+        echo "key=bws-zip-$RUNNER_OS-$(uname -m)-$tag" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: /tmp/bws.zip
+        key: ${{ steps.pin.outputs.key }}
     - shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -22,7 +32,7 @@ runs:
         fi
         # Signed in: an anonymous download from a shared runner address was answered 403 five times in a row (run 48902501932), and GitHub once answered 618 (run 46504005920).
         asset="bws-${platform}-${version}.zip"
-        waits_retry "the bws download" --attempts 4 --first 3s --longest 20s -- timeout 300 gh release download "$tag" --repo bitwarden/sdk-sm --pattern "$asset" --output /tmp/bws.zip --clobber
+        [ -s /tmp/bws.zip ] || waits_retry "the bws download" --attempts 4 --first 3s --longest 20s -- timeout 300 gh release download "$tag" --repo bitwarden/sdk-sm --pattern "$asset" --output /tmp/bws.zip --clobber
         mkdir -p "$bin"
         unzip -o /tmp/bws.zip -d "$bin"
         chmod +x "$bin/bws"
