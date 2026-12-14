@@ -20,7 +20,7 @@ rca = { path = "../rca" }
 wf-bench = { path = "../wf-bench" }
 knowledge = { path = "../knowledge" }
 wf-bucket = { path = "../wf-bucket" }
-fuzzer-store = { version = "0.1.4", registry = "mla" }
+fuzzer-store = { version = "0.1.5", registry = "mla" }
 tokio = { version = "1", features = ["rt"] }
 wf-lib = { path = "../lib" }
 wf-harness = { path = "../wf-harness" }

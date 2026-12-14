@@ -947,6 +947,15 @@ class Crawl:
         skipped_outcomes = prior_deferrals.copy()
         viewport_misses = Counter()
         revisit = self.graph.setdefault("replayPending", {})
+        dispositions = (self.dataset.dispositions(self.path.stem)
+                        if self.dataset is not None and not self.journey else ())
+
+        def disposed_actions():
+            return {(entry["screen"], entry["action"]) for entry in dispositions
+                    if self.graph["observations"].get(entry["screen"]) == entry["observation"]
+                    and self.graph["screens"].get(entry["screen"], {}).get(entry["action"]) == {}
+                    and entry["action"] not in revisit.get(entry["screen"], {})}
+
         if exact_restore:
             scheduler = coverage.ranked_frontier if traversal == "ranked" else coverage.depth_frontier
             find_frontier = partial(scheduler, prefer=self.fixture.get("preferActionPrefixes", ()),
@@ -971,6 +980,7 @@ class Crawl:
             blocked.update({pair: 2 for pair in restore_failures})
             blocked.update({(state, key): 2 for state, actions in self.graph["deferred"].items()
                             for key in actions if not self.graph["screens"][state][key] or key in revisit.get(state, {})})
+            blocked.update(dict.fromkeys(disposed_actions(), 2))
             task = None
             if observed_frontier:
                 task = find_frontier(self.graph["screens"], observed_frontier[-1]["nextScreen"], blocked)
@@ -1118,7 +1128,9 @@ class Crawl:
             self.graph["viewportRestoreSweep"] = sorted(skipped_outcomes)
         attempted = sum(bool(outcomes) for actions in screens.values() for outcomes in actions.values())
         blocked = sum(map(len, self.graph["blocked"].values()))
+        disposed = disposed_actions()
         pending = sum((not outcomes or key in revisit.get(state, {})) and key not in self.graph["blocked"].get(state, {})
+                      and (state, key) not in disposed
                       for state, actions in screens.items() for key, outcomes in actions.items())
         changes = None
         if self.previous:
@@ -1132,6 +1144,8 @@ class Crawl:
             "states": len(screens), "attempted": attempted, "blocked": blocked,
             "pending": pending,
         }}
+        if disposed:
+            report["coverage"]["disposed"] = len(disposed)
         if checkpointed:
             report["checkpointed"] = True
         if scroll_retry:

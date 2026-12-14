@@ -223,6 +223,14 @@ Checkpoint 29 adds **251 rooted transitions across 6 fixture graphs**. The **1,2
 
 Chromium used the Settings title and view markers to replay the rendered Settings page from Coding Agent in **2 exact steps** and from Showcase in **5**. The previous shell fingerprints remain in the historical evidence. The merge withheld confirmed incomplete route shells and steps that depended on them. Test runs `run-befccce164150884` and `run-56151aa6c2392088`.
 
+### Query exact action dispositions
+
+Dispositions link a crawl, source fingerprint, interaction, and saved observation to verification evidence. A crawl with a dataset skips active dispositions when choosing pending interactions. A later saved observation makes the action eligible again. The original observation and its evidence remain queryable in SQLite.
+
+    wf fuzzer dataset dispositions --database crawl.sqlite --platform browser --fixture rows-seeded-settings-light --build 2a492ecd4088979e0be599f34027245bd154a6d3-sidebar-fixtures
+
+The Discuss tab attempted to open the LeetCode discussion site on two clean Chromium resets in each of three fixtures. The fixture recorded that handoff and preserved the app fingerprint. This supports an external navigation disposition for the mapped Discuss actions. Test runs run-cc3820c90db43644, run-2e5465f27b816b31, and run-533f099d5773b5a2.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).

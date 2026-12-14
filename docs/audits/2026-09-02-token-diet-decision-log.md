@@ -5794,3 +5794,8 @@ The original workflow hid a simulated link failure and stopped in **0.131 second
 ### December 14 · Use verified paths from the current screen in ranked traversal
 
 On the same archived Coding Agent fixture, the previous ranker verified 20 transitions in **76.09 seconds** with **52 browser inputs** and **eight fixture resets**. The new ranker verified 20 transitions in **60.81 seconds** with **40 inputs** and **five resets**. Both matched the exact fixture root and recorded zero restore misses. On a separate Settings fixture, the two runs each verified **24 transitions** with six resets and zero restore misses in **48.85** and **48.73 seconds**. Keep the rooted witness for fallback, exclude skipped outcomes from both searches, and verify every checkpoint along the chosen path. Test runs `run-cccbfa19fb37376a`, `run-3e9ddcd70dbc2f2b`, `run-4e3e4c89281f8a01`, and `run-b73719c410a230f6`.
+
+
+### December 14 · Index verified frontier dispositions
+
+Importing 1,170 exact Calendar and Discuss records into a copy of the checkpoint 29 SQLite index took 3.87 s including the migration. Reimporting the same manifest took 0.37 s with the same 1,170 rows. The query resolved the exact Discuss action and found 1,167 active pending records across the corpus. Use the indexed action and observation match when resuming the frontier. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)

@@ -37,6 +37,14 @@ class Dataset:
         result, = self.send([{"operation": "graph", "crawl": crawl}])
         return json.loads(result["graph"]) if result["graph"] is not None else None
 
+    def save_dispositions(self, dispositions):
+        result, = self.send([{"operation": "save-dispositions", "dispositions": dispositions}])
+        return result
+
+    def dispositions(self, crawl):
+        result, = self.send([{"operation": "dispositions", "crawl": crawl}])
+        return result["dispositions"]
+
     def detached(self, crawl, *, limit):
         if limit < 1:
             raise ValueError("Detached candidate limit must be positive")

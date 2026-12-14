@@ -47,6 +47,32 @@ class Fixture:
 
 
 class CrawlTest(unittest.TestCase):
+    def test_given_an_exact_action_disposition_when_exploring_then_other_actions_keep_their_budget(self):
+        class RecordedDispositions:
+            def dispositions(self, identity):
+                return [disposition]
+
+            def save(self, *args, **kwargs):
+                pass
+
+        fixture = {"id": "external-link", "reset": "http://localhost/",
+                   "actions": [{"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b")]}
+        options = {"platform": "browser", "build": "test", "budget": 1}
+        with tempfile.TemporaryDirectory() as root:
+            store = PathStore(Path(root))
+            driver = Fixture()
+            initial = crawl.run(driver, store, fixture, stop_requested=lambda: True, **options)
+            graph = json.loads(Path(initial["graph"]).read_text())
+            disposition = {"screen": graph["start"], "action": crawl.action_key(fixture["actions"][0]),
+                           "observation": graph["observations"][graph["start"]]}
+            result = crawl.run(driver, store, fixture, dataset=RecordedDispositions(), **options)
+            self.assertEqual(driver.actions, ["b"])
+            self.assertEqual(result["coverage"]["disposed"], 1)
+
+            disposition["observation"] = "previous-observation"
+            crawl.run(driver, store, fixture, dataset=RecordedDispositions(), **options)
+            self.assertEqual(driver.actions, ["b", "a"])
+
     def test_given_a_recorded_visibility_wait_when_replaying_then_the_destination_must_still_match(self):
         class IdleFixture(Fixture):
             screens = {**Fixture.screens, "a": screen("Idle"), "peeking": screen("Peeking")}

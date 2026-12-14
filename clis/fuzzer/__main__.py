@@ -104,6 +104,11 @@ def _parse():
     scope.add_argument("--platform", required=True, choices=["browser", "ios", "android"])
     scope.add_argument("--fixture", required=True)
     scope.add_argument("--build", required=True)
+    disposition_import = dataset.add_parser("import-dispositions", parents=[database],
+                                            help="Import exact action dispositions from a JSON array")
+    disposition_import.add_argument("--manifest", type=Path, required=True)
+    dataset.add_parser("dispositions", parents=[database, scope],
+                       help="List dispositions for pending actions in the current saved observation")
     journey_query = dataset.add_parser("journey", parents=[database, scope])
     journey_query.add_argument("--journey", required=True)
     detached = dataset.add_parser(
@@ -319,6 +324,8 @@ def main():
                     report.update(dataset.compact_archive(args.archive, args.out, include_linked=args.include_linked))
                 elif args.dataset_op == "link-artifact":
                     report.update(dataset.link_artifact(args.repo, args.artifact, args.run))
+                elif args.dataset_op == "import-dispositions":
+                    report.update(dataset.save_dispositions(json.loads(args.manifest.read_text())))
                 else:
                     fixture = {"id": args.fixture}
                     scope = crawl.graph_path(Path("."), fixture, args.platform, args.build).stem
@@ -326,6 +333,8 @@ def main():
                         report.update(dataset.screenshot(scope, args.fingerprint, args.out))
                     elif args.dataset_op == "detached":
                         report.update(dataset.detached(scope, limit=args.limit))
+                    elif args.dataset_op == "dispositions":
+                        report["dispositions"] = dataset.dispositions(scope)
                     elif args.dataset_op == "compare":
                         baseline = crawl.graph_path(Path("."), fixture, args.platform, args.from_build).stem
                         report.update(dataset.compare_journey((baseline, scope), args.journey))
