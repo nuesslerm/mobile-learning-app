@@ -1,4 +1,5 @@
 import type { Skin } from '@lib/skin';
 
-// Entries: CodeBlock, Markdown, DiffView. Each one written here replaces Orca's in the `rn` skin.
-export const contentEntries: Partial<Skin> = {};
+import { CodeBlock, DiffView, Markdown } from '../layout/content';
+
+export const contentEntries: Partial<Skin> = { CodeBlock, Markdown, DiffView };
