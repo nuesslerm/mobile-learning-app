@@ -1,4 +1,6 @@
 import type { Skin } from '@lib/skin';
 
-// Entries: MenuPanel, MenuScreenHeader, KeyboardToolbarRail, KeyboardToolbarButton, KeyboardToolbarTarget, KeyboardToolbarScroll. Each one written here replaces Orca's in the `rn` skin.
-export const menusEntries: Partial<Skin> = {};
+import { KeyboardToolbarButton, KeyboardToolbarRail, KeyboardToolbarScroll, KeyboardToolbarTarget } from '../layout/keyboardToolbar';
+import { MenuPanel, MenuScreenHeader } from '../layout/menu';
+
+export const menusEntries: Partial<Skin> = { MenuPanel, MenuScreenHeader, KeyboardToolbarRail, KeyboardToolbarButton, KeyboardToolbarTarget, KeyboardToolbarScroll };

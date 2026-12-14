@@ -5,7 +5,8 @@ import { rnSkin as skin } from '../index';
 export { RnThemeProvider as ThemeProvider, RnRootProvider as RootProvider } from '../index';
 export { skin };
 export const skinName = 'rn';
-export const { debugStores, useScreenHeaderOptions, useThemeMode, useReducedMotion, useNativeHeaderHeight } = orca;
+export { debugStores, useScreenHeaderOptions, useThemeMode } from './layout/shell';
+export const { useReducedMotion, useNativeHeaderHeight } = orca;
 
 export const PairedDesktops = skin.PairedDesktops;
 export const SourceControl = skin.SourceControl;

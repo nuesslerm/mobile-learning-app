@@ -5,7 +5,8 @@ import { shadcnSkin as skin } from '../index';
 export { ShadcnThemeProvider as ThemeProvider, ShadcnRootProvider as RootProvider } from '../index';
 export { skin };
 export const skinName = 'shadcn';
-export const { debugStores, useScreenHeaderOptions, useThemeMode, useReducedMotion, useNativeHeaderHeight } = orca;
+export { debugStores, useScreenHeaderOptions, useThemeMode } from './layout/shell';
+export const { useReducedMotion, useNativeHeaderHeight } = orca;
 
 export const PairedDesktops = skin.PairedDesktops;
 export const SourceControl = skin.SourceControl;

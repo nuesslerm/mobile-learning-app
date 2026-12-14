@@ -13,7 +13,7 @@ export function skinChoicesFor(available: readonly SkinId[]): Choice[] {
 
 export function appearanceHintCopy(multiSkinAvailable: boolean): string {
   if (multiSkinAvailable) {
-    return 'Switching the design restarts the app into that skin: App is this app’s own look, Orca mirrors the Orca app, React Native is plain React Native and Expo, shadcn follows shadcn/ui.';
+    return 'Preview a different design on the current page.';
   }
   return "The design is part of the build: App is this app's own look, Orca mirrors the Orca app. Another design is another build of the app.";
 }

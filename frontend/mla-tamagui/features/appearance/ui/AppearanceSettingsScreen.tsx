@@ -4,6 +4,7 @@ import {
   availableSkinsForBuild,
   defaultSkinForEnv,
   switchAppSkin,
+  useSkinSelection,
   type SkinId,
 } from '@lib/skin';
 import { Stack } from '@lib/skin/layout';
@@ -11,15 +12,17 @@ import {
   AppearanceSettings,
   ScreenHeader,
   SegmentedControl,
-  skinName,
   Text,
 } from '@lib/skin/ui';
+import { Platform } from 'react-native';
 
 import { appearanceHintCopy, DESIGN_NAMES, skinChoicesFor } from '../domain/appearanceSkin';
 
 export function AppearanceSettingsScreen() {
+  const skinName = useSkinSelection();
+  const stagingPreview = (Platform.OS === 'ios' || Platform.OS === 'android') && process.env.EXPO_PUBLIC_APP_ENV === 'staging';
   const availableSkins = availableSkinsForBuild({
-    dev: typeof __DEV__ !== 'undefined' && Boolean(__DEV__),
+    dev: (typeof __DEV__ !== 'undefined' && __DEV__) || stagingPreview,
     deviceLab: process.env.EXPO_PUBLIC_DEVICE_LAB === '1',
     buildSkin: defaultSkinForEnv(process.env.EXPO_PUBLIC_SKIN),
   });
@@ -49,7 +52,9 @@ export function AppearanceSettingsScreen() {
               value={skinName}
               onChange={(next) => {
                 Logger.info('settings.appearance.skinChanged', { from: skinName, to: next });
-                void switchAppSkin(next as SkinId, skinName);
+                void switchAppSkin(next as SkinId).catch((error) => {
+                  Logger.withError(error).warn('settings.appearance.skinSwitchFailed', { from: skinName, to: next });
+                });
               }}
               testID="AppearanceSettingsScreen-SkinControl"
             />
