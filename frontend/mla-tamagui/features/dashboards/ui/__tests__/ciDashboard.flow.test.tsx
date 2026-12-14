@@ -172,26 +172,46 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.queryByTestId('PerfTab-Content')).toBeNull();
   });
 
-  it('given a recorded flow, when the Flows step is opened, then its native snapshot and fingerprint are available', async () => {
+  it('given two paths to the same screen, when searched by action, then the chosen path opens its screenshot and before/after fingerprints', async () => {
     const source = {
       name: 'Dashboards', fingerprint: 'a'.repeat(64), preview: null, route: '/dashboards',
       platform: 'browser', visible: 20, actions: 3, overlays: [], landmarks: [], fields: [], match: true, parts: null,
     };
-    const destination = { ...source, name: 'Agents overview', fingerprint: 'b'.repeat(64), route: '/dashboards/agents' };
+    const destination = { ...source, name: 'Agents overview', fingerprint: 'b'.repeat(64), preview: 'c'.repeat(64), route: '/dashboards/agents' };
     await app.render('/dashboards/ci', { overrides: { dashboards: {
       ciGateway: createFixtureCiGateway(real),
       flowGateway: {
-        getCatalog: async () => ({ status: 'ready', data: { fixtures: [{ id: 1, name: 'Test fixture', area: 'Dashboards', theme: 'dark' }] } }),
-        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1]], paths: [[false, 1, [0]]] } }),
+        getCatalog: async () => ({ status: 'ready', data: { fixtures: [
+          { id: 1, name: 'test-fixture', area: 'Dashboards', theme: 'dark' },
+          { id: 2, name: 'ci-steps-in-preview', area: 'Dashboards', theme: 'light' },
+        ] } }),
+        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1], [0, 'Open token chart', 1]], paths: [[false, 1, [0]], [false, 1, [1]]] } }),
       },
     } } });
     await userEvent.click(await screen.findByTestId('DashboardsTabs-flows'));
-    expect(await screen.findByTestId('Flows-Step-1')).toBeTruthy();
-    await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
-    expect(screen.getByTestId('Flows-FingerprintHash').textContent).toBe(destination.fingerprint);
+    await userEvent.click(await screen.findByTestId('Flows-ChooseFixture'));
+    await userEvent.type(await screen.findByTestId('Flows-FixtureSearch'), 'ci steps');
+    expect(screen.queryByTestId('Flows-Fixture-1')).toBeNull();
+    await userEvent.click(screen.getByTestId('Flows-Fixture-2'));
+    expect(await screen.findByText('light recording')).toBeTruthy();
 
+    await userEvent.click(await screen.findByTestId('Flows-ChoosePath'));
+    const search = await screen.findByTestId('Flows-PathSearch');
+    await userEvent.type(search, 'token chart');
+    expect(screen.queryByTestId('Flows-Path-0')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /to agents overview.*open token chart/i }));
+    expect((await screen.findByTestId('Flows-CurrentAction')).textContent).toBe('Open token chart');
+
+    await userEvent.click(screen.getByTestId('Flows-EnlargeScreenshot'));
+    expect(await screen.findByTestId('Flows-LargeScreenshot')).toBeTruthy();
+    await userEvent.click(screen.getByTestId('Flows-ScreenshotSheet-Close'));
+
+    await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
+    expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(destination.fingerprint);
+    await userEvent.click(screen.getByTestId('Flows-FingerprintSheet-Close'));
     await userEvent.click(screen.getByTestId('Flows-Before'));
-    expect(screen.getByTestId('Flows-FingerprintHash').textContent).toBe(source.fingerprint);
+    await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
+    expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(source.fingerprint);
   });
 });
 
