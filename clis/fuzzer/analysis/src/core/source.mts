@@ -193,12 +193,10 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     if (!node || seen.has(node)) return;
     seen.add(node);
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
-      if (INPUT_EVENTS.has(event)) {
-        const local = localWrite(ts, node, declaration);
-        const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
-        for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
-        if (stateEffects.length) return;
-      }
+      const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration) : undefined;
+      const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
+      for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
+      if (stateEffects.length) return;
       const resolved = declaration(node);
       if (resolved && isSource(resolved)) inspect(resolved, guards);
     } else if (ts.isVariableDeclaration(node)) {

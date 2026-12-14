@@ -268,6 +268,30 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(tap["action"], "gesture-tap")
         self.assertEqual(tap["resolution"], "unresolved")
 
+    def test_given_a_selected_store_status_when_mapped_then_only_writes_to_that_store_link_the_view(self) -> None:
+        self.write("app/index.tsx", """
+            import { create } from 'zustand';
+            const usePrimary = create(set => ({ status: 'pending', finish: () => set({status: 'ready'}) }));
+            const useSecondary = create(set => ({ status: 'pending', finish: () => set({status: 'ready'}) }));
+            export default function Home() {
+              const status = usePrimary(state => state.status);
+              const finish = usePrimary(state => state.finish);
+              const finishSecondary = useSecondary(state => state.finish);
+              return <>
+                <Pressable testID="Finish" onPress={finish} />
+                <Pressable testID="FinishSecondary" onPress={finishSecondary} />
+                {status === 'ready' && <View testID="Ready" />}
+              </>;
+            }
+        """)
+        result = self.analyze()
+        branch = next(row for row in result["renderBranches"] if row["selector"]["value"] == "Ready")
+        self.assertEqual(branch["status"], "success")
+        triggers = [trigger for edge in result["graph"]["renderEdges"] if edge["branch"] == branch["id"]
+                    for trigger in edge["triggers"]]
+        actions = {action["id"]: action for action in result["interactions"]}
+        self.assertEqual([actions[trigger]["selector"]["value"] for trigger in triggers], ["Finish"])
+
     def test_given_conditional_views_when_mapped_then_writes_link_to_matching_render_branches(self) -> None:
         self.write("app/index.tsx", """
             export default function Home() {

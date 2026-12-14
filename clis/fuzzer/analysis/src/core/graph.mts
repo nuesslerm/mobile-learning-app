@@ -81,7 +81,7 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
   }
 
   const byOutcome = Map.groupBy(edges.filter(edge => edge.to !== null), edge => edge.to);
-  const stateNodes = Map.groupBy([...nodes.values()].filter(item => item.state.kind === 'local'),
+  const stateNodes = Map.groupBy([...nodes.values()].filter(item => item.state.kind === 'local' || item.state.kind === 'zustand'),
     item => JSON.stringify([item.route, item.entryMode, item.layout]));
   const renderEdges: RenderEdge[] = [];
   for (const branch of branches) {
@@ -94,7 +94,7 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
     const to = node(scope, { kind: 'render', branch: branch.id, status: branch.status });
     const scoped = stateNodes.get(JSON.stringify([scope.route, scope.entryMode, scope.layout])) ?? [];
     const matching = scoped.filter(({ state }) => {
-      if (state.kind !== 'local' || state.value.kind !== 'literal') return false;
+      if ((state.kind !== 'local' && state.kind !== 'zustand') || state.value.kind !== 'literal') return false;
       const { value } = state.value;
       return branch.matches?.some(match => match.binding === state.binding &&
         (match.kind === 'equals' ? value === match.value : Boolean(value)));

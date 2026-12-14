@@ -178,8 +178,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           for (const state of classifyRender(ts, branch)) {
             const id = stableId([entry.source, source.path, componentName, state.status, guards]);
             const { binding, match } = state;
-            const matches = binding && match ? renderBindings(ts, binding, match, resolve).map(declaration => ({
-              binding: bindingId(ts, relative, declaration, declaration.name.getText()), ...match,
+            const matches = binding && match ? renderBindings(ts, binding, match, resolve).map(({ declaration, field, store }) => ({
+              binding: bindingId(ts, relative, declaration, field, store), ...match,
             })) : [];
             const candidate: RenderBranch = {
               id, route: entry.route, entryMode: entry.entryMode ?? null, status: state.status, source,

@@ -119,6 +119,13 @@ function selectedStoreOperation(ts: Compiler, callee: ts.Node, declaration: Decl
   if (store && ts.isVariableDeclaration(store)) return { store, operation: selected.name.text };
 }
 
+export function zustandRead(ts: Compiler, node: ts.Node, declaration: Declaration):
+  { declaration: ts.VariableDeclaration; field: string; store: string } | undefined {
+  const selected = selectedStoreOperation(ts, node, declaration);
+  if (!selected || !storeFactory(ts, selected.store)) return undefined;
+  return { declaration: selected.store, field: selected.operation, store: selected.store.name.getText() };
+}
+
 export function zustandWrites(ts: Compiler, callee: ts.Node, declaration: Declaration,
                              arguments_: readonly ts.Node[] = []): StateEffect[] {
   const selected = selectedStoreOperation(ts, callee, declaration);

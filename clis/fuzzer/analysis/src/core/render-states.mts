@@ -1,6 +1,7 @@
 import type * as ts from 'typescript';
 import { literal, unwrap } from './source.mts';
 import type { Compiler, Condition, Declaration, GuardBranch, Selector, location } from './source.mts';
+import { zustandRead } from './state-effects.mts';
 
 export type RenderStatus = 'loading' | 'empty' | 'error' | 'success';
 export type RenderMatch = { kind: 'equals'; value: string } | { kind: 'truthy' };
@@ -82,10 +83,10 @@ export function classifyRender(ts: Compiler, branch: GuardBranch): StatusGuard[]
   const status = when && flag(ts, expression);
   return status ? [{ status, binding: expression, match: { kind: 'truthy' } }] : [];
 }
-
+type StateBinding = { declaration: ts.BindingElement | ts.VariableDeclaration; field: string; store?: string };
 
 export function renderBindings(ts: Compiler, expression: ts.Node, match: RenderMatch,
-                               declaration: Declaration, seen = new Set<ts.Node>()): ts.BindingElement[] {
+                               declaration: Declaration, seen = new Set<ts.Node>()): StateBinding[] {
   const node = unwrap(ts, expression);
   if (!node || seen.has(node)) return [];
   const visited = new Set([...seen, node]);
@@ -97,9 +98,13 @@ export function renderBindings(ts: Compiler, expression: ts.Node, match: RenderM
     ];
   }
   if (!ts.isIdentifier(node) && !ts.isPropertyAccessExpression(node)) return [];
+  const selected = zustandRead(ts, node, declaration);
+  if (selected) return [selected];
   const binding = declaration(node);
   if (!binding) return [];
-  if (ts.isBindingElement(binding) && ts.isArrayBindingPattern(binding.parent)) return [binding];
+  if (ts.isBindingElement(binding) && ts.isArrayBindingPattern(binding.parent)) {
+    return [{ declaration: binding, field: binding.name.getText() }];
+  }
   if (ts.isVariableDeclaration(binding) && binding.initializer) {
     return renderBindings(ts, binding.initializer, match, declaration, visited);
   }
