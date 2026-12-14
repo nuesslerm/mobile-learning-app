@@ -3,7 +3,6 @@
 
 use super::{respond, Call, Req};
 use crate::api::app::App;
-use rca_service_core::application::environment::Environment;
 use rca_service_core::domain::clis;
 use remote_chat_agent_core::domain::mcp::{parse_mcp_map, parse_toggle};
 use rca_service_core::application::opencode_client::FetchError;
@@ -20,7 +19,7 @@ fn clis_listed() -> Value {
     json!({ "data": data })
 }
 
-pub async fn agent_clis(State(app): State<Arc<App>>) -> Response {
+pub async fn agent_clis() -> Response {
     respond(200, &clis_listed())
 }
 

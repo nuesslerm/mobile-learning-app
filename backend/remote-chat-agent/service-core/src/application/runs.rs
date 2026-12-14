@@ -5,7 +5,7 @@
 
 use super::dispatch_runs;
 use super::opencode_client::Client;
-use crate::application::one_shot;
+use crate::application::thread_turns;
 use remote_chat_agent_core::application::ports::Commands;
 use remote_chat_agent_core::application::ports::IdSource;
 use super::settings::Settings;
@@ -352,7 +352,7 @@ pub trait AttemptHost: RunHost {
     fn session(&self, attempt: usize) -> Option<String>;
     /// The turn as `opencode run --format json` prints it.
     fn events(&self, attempt: usize) -> Option<Vec<Value>>;
-    fn usage(&self, attempt: usize) -> Option<one_shot::Usage>;
+    fn usage(&self, attempt: usize) -> Option<thread_turns::Usage>;
 }
 
 /// Opens the host of one run; `remote-chat-agent-host` implements it.

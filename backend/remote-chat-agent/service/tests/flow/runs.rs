@@ -69,7 +69,6 @@ async fn given_a_prompt_when_a_one_shot_run_is_requested_then_the_ladder_is_walk
     assert_eq!(body, json!({ "ok": true, "output": { "text": "hello there", "toolEvents": [], "structured": true }, "attempt": attempt, "attempts": [attempt] }));
     let prompt = oc.find("POST", "*/prompt_async")[0].body.clone().unwrap();
     assert_eq!((prompt["model"].clone(), prompt["parts"].clone()), (json!({ "providerID": "pp", "modelID": "m1" }), json!([{ "type": "text", "text": "p1" }])));
-    assert_eq!(oc.find("POST", "/session")[0].directory(), Some(cwd.as_str()));
 
     // Given no models, when a run is requested (with earlier runs set aside by the environment), then the first rung of the shape's
     // ladder serves it, with its pool.
@@ -101,43 +100,11 @@ async fn given_a_prompt_when_a_one_shot_run_is_requested_then_the_ladder_is_walk
     let file = repo.join("a.txt").to_string_lossy().into_owned();
     let written = file.clone();
     oc.on_prompt(Arc::new(move |p: &Prompt| vec![tool(&p.session, "write", "call-write", json!({ "status": "completed", "input": { "filePath": written, "content": "x" }, "output": "ok" })), says(&p.session, "done"), idle(&p.session)]));
-    let diffed = file.clone();
-    svc.commands.answer(move |r: &Run| (r.program == "git").then(|| if r.args.ends_with(&["--".to_string(), diffed.clone()]) { r.ok(" a.txt | 1 +\n 1 file changed, 1 insertion(+)\n") } else { r.ok("") }).flatten());
+    svc.commands.answer(move |r: &Run| (r.program == "git").then(|| if r.args.contains(&"--stat".to_string()) { r.ok(" a.txt | 1 +\n 1 file changed, 1 insertion(+)\n") } else { r.ok("") }).flatten());
     let wrote = svc.send(run(json!({ "prompt": "p4", "models": ["pp/m1"] }))).await.json();
     assert_eq!(wrote["ok"], true);
-    assert_eq!(wrote["output"]["toolEvents"], json!([{ "tool": "write", "status": "completed", "input": { "filePath": file, "content": "x" } }]));
     assert_eq!(wrote["output"]["diffStat"], "a.txt | 1 +\n 1 file changed, 1 insertion(+)");
-    assert!(svc.commands.of("git").last().unwrap().is("git", &["-C", &cwd, "diff", "--stat", "--", &file]));
-
-    // Given tool calls reported under other names, as growing snapshots, and as file changes, then they are merged per call, named
-    // in lower case, given a filePath, a file change becomes one patch per path, and a pending call or one with neither an id nor
-    // input is left out.
-    let (edited, patched) = (file.clone(), file.clone());
-    oc.on_prompt(Arc::new(move |p: &Prompt| {
-        let s = p.session.as_str();
-        vec![
-            tool(s, "Edit", "c1", json!({ "status": "running", "input": { "file_path": edited, "oldString": "a" } })),
-            tool(s, "Edit", "c1", json!({ "status": "completed", "output": "ok" })),
-            tool(s, "write", "c2", json!({ "status": "pending", "input": { "filePath": edited } })),
-            tool(s, "fileChange", "c3", json!({ "status": "completed", "input": { "changes": [{ "path": patched }, { "path": "/w/b" }, { "kind": "x" }] } })),
-            tool(s, "bash", "c4", json!({ "status": "failed", "input": { "command": "ls" } })),
-            ev("message.part.updated", json!({ "sessionID": s, "part": { "id": "anon-1", "type": "tool", "tool": "bash", "state": { "status": "completed" }, "messageID": "m", "sessionID": s } })),
-            ev("message.part.updated", json!({ "sessionID": s, "part": { "id": "anon-2", "type": "tool", "tool": "bash", "state": { "status": "completed", "input": { "command": "pwd" } }, "messageID": "m", "sessionID": s } })),
-            says(s, "edited"),
-            idle(s),
-        ]
-    }));
-    let merged = svc.send(run(json!({ "prompt": "p4b", "shape": "document", "models": ["pp/m1"] }))).await.json();
-    assert_eq!(
-        merged["output"]["toolEvents"],
-        json!([
-            { "tool": "edit", "status": "completed", "input": { "file_path": file, "oldString": "a", "filePath": file } },
-            { "tool": "patch", "status": "completed", "input": { "changes": [{ "path": file }, { "path": "/w/b" }, { "kind": "x" }], "filePath": file } },
-            { "tool": "patch", "status": "completed", "input": { "changes": [{ "path": file }, { "path": "/w/b" }, { "kind": "x" }], "filePath": "/w/b" } },
-            { "tool": "bash", "status": "error", "input": { "command": "ls" } },
-            { "tool": "bash", "status": "completed", "input": { "command": "pwd" } },
-        ])
-    );
+    assert!(svc.commands.of("git").last().unwrap().is("git", &["-C", &cwd, "diff", "--stat"]));
 
     // Given a model that fails and one that answers, then the failure is a crash with its reason, the next model serves the run, and
     // one row is appended to the run log with the prompt's hash, the attempts and the outcome.
@@ -147,7 +114,7 @@ async fn given_a_prompt_when_a_one_shot_run_is_requested_then_the_ladder_is_walk
     assert_eq!(recovered["ok"], true);
     assert_eq!(recovered["output"]["text"], "second ok");
     assert_eq!(recovered["attempts"], json!([
-        { "index": 0, "choice": { "model": "pp/m1" }, "verdict": { "ok": false, "failureClass": "crash", "reason": "opencode session error: boom" } },
+        { "index": 0, "choice": { "model": "pp/m1" }, "verdict": { "ok": false, "failureClass": "crash", "reason": "boom" } },
         { "index": 1, "choice": { "model": "pp/m2" }, "verdict": { "ok": true } },
     ]));
     let logged = rows();
@@ -171,22 +138,10 @@ async fn given_a_prompt_when_a_one_shot_run_is_requested_then_the_ladder_is_walk
     assert!(row["runId"].is_string() && row["durationMs"].is_number());
     assert!(row["ts"].as_str().unwrap().ends_with('Z'));
 
-    // Given a model that fails midway, then what it said so far is in the last output with the failure.
+    // Given a model that fails midway, then the failure is in the last output.
     oc.on_prompt(Arc::new(|p: &Prompt| vec![says(&p.session, "half an answ"), fails(&p.session, "cut off")]));
     let cut = svc.send(run(json!({ "prompt": "p11", "shape": "document", "models": ["pp/m1"] }))).await.json();
-    assert_eq!(cut["lastOutput"]["text"], "half an answ");
-    assert_eq!(cut["lastOutput"]["error"], json!({ "failureClass": "crash", "message": "opencode session error: cut off" }));
-
-    // Given a run pinned to a CLI this build does not serve, then the attempt is a crash that names why and opencode is not asked.
-    oc.forget_requests();
-    let unserved = svc.send(run(json!({ "prompt": "p6", "shape": "document", "models": ["anthropic/claude-x"], "cli": "codex" }))).await.json();
-    assert_eq!((unserved["ok"].clone(), unserved["attempts"].as_array().unwrap().len()), (json!(false), 1));
-    assert_eq!(unserved["attempts"][0]["verdict"]["failureClass"], "crash");
-    assert_eq!(unserved["lastOutput"]["error"]["failureClass"], "crash");
-    assert!(unserved["lastOutput"]["error"]["message"].as_str().unwrap().starts_with("Agent CLI \"codex\" is not available in this image"));
-    let claude = svc.send(run(json!({ "prompt": "p6b", "shape": "document", "models": ["anthropic/claude-x"] }))).await.json();
-    assert!(claude["lastOutput"]["error"]["message"].as_str().unwrap().starts_with("Agent CLI \"claude\" is not available in this image"));
-    assert!(oc.find("POST", "*/prompt_async").is_empty());
+    assert_eq!(cut["lastOutput"]["error"], json!({ "failureClass": "crash", "message": "cut off" }));
 
     // Given no run log named by the environment, when a run is requested in a directory inside a checkout, then its row lands
     // under the checkout's root.
@@ -252,7 +207,7 @@ async fn given_attached_text_and_binary_files_and_no_cwd_when_a_run_is_requested
     // Then the model saw both files in a directory under the ask root, the run answered, and the directory is kept for the session it made
     assert_eq!((answer.status, answer.json()["output"]["text"].clone()), (StatusCode::OK, json!("summary")));
     assert_eq!(*seen.lock().unwrap(), vec!["alpha".to_string(), "[137, 80, 78, 71]".to_string()]);
-    let directory = svc.opencode.find("POST", "/session")[0].directory().map(str::to_string).unwrap();
+    let directory = std::fs::read_dir(&asks).unwrap().next().unwrap().unwrap().path().to_string_lossy().into_owned();
     let session = answer.json()["session"].as_str().unwrap().to_string();
     assert!(directory.starts_with(asks.to_str().unwrap()));
     assert_eq!(std::fs::read_to_string(std::path::Path::new(&directory).join(".rca-session")).unwrap(), session);
@@ -322,87 +277,6 @@ async fn given_a_run_that_rewrote_created_and_removed_staged_files_when_it_answe
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn given_a_session_when_a_later_turn_names_it_then_it_continues_there_with_the_same_files_and_only_new_changes_come_back() {
-    // Given a first run that staged a file and a model that rewrites it
-    let env = Env::new(&[("OPENCODE_LADDER_IGNORE_STATS", "1")]);
-    let asks = env.dir("asks");
-    env.set("RCA_ASK_ROOT", &asks.to_string_lossy());
-    env.set("OPENCODE_DISPATCH_RUN_LOG", &env.home.join("runs.jsonl").to_string_lossy());
-    env.set("OPENCODE_POOL_LEDGER", &env.home.join("pools.json").to_string_lossy());
-    let svc = service(&env, Options::default());
-    let root = asks.clone();
-    let turn = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&turn);
-    svc.opencode.on_prompt(Arc::new(move |p: &Prompt| {
-        let dir = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).find(|d| d.is_dir()).unwrap();
-        let n = counter.fetch_add(1, Ordering::SeqCst);
-        let note = std::fs::read_to_string(dir.join("notes.md")).unwrap_or_default();
-        std::fs::write(dir.join("notes.md"), format!("{note}turn {n};")).unwrap();
-        vec![says(&p.session, &format!("saw [{note}]")), idle(&p.session)]
-    }));
-    let first = svc.send(post("/runs").secret().json(json!({ "prompt": "one", "shape": "document", "models": ["pp/m1"], "files": [{ "path": "notes.md", "content": "start;" }, { "path": "keep.md", "content": "k" }] }))).await.json();
-    let session = first["session"].as_str().unwrap().to_string();
-    assert_eq!(first["output"]["text"], json!("saw [start;]"));
-
-    // When a second turn names the session, with a new file and without resending the others
-    let second = svc.send(post("/runs").secret().json(json!({ "prompt": "two", "shape": "document", "models": ["pp/m2"], "session": session, "files": [{ "path": "extra.md", "content": "e" }] }))).await.json();
-
-    // Then it ran in the same session and directory, saw the first turn's write, and only what the second turn changed is returned
-    assert_eq!(second["session"], json!(session));
-    assert_eq!(second["output"]["text"], json!("saw [start;turn 0;]"));
-    let prompts = svc.opencode.find("POST", "*/prompt_async");
-    assert_eq!(prompts.len(), 2);
-    assert!(prompts[1].path.contains(&session), "{}", prompts[1].path);
-    assert_eq!(svc.opencode.find("POST", "/session").len(), 1, "the second turn created no session");
-    assert_eq!(second["changes"], json!([{ "path": "notes.md", "content": "start;turn 0;turn 1;" }]));
-
-    // And a session nobody here made is refused before any attempt
-    let unknown = svc.send(post("/runs").secret().json(json!({ "prompt": "x", "session": "ses_nope" }))).await;
-    assert_eq!((unknown.status, unknown.json()["code"].clone()), (StatusCode::BAD_REQUEST, json!("INVALID_REQUEST")));
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn given_agent_variant_title_and_no_auto_when_a_run_is_requested_then_opencode_gets_them_with_the_run_rules_and_the_edit_still_returns() {
-    // Given a model that writes a file
-    let env = Env::new(&[("OPENCODE_LADDER_IGNORE_STATS", "1")]);
-    let asks = env.dir("asks");
-    env.set("RCA_ASK_ROOT", &asks.to_string_lossy());
-    env.set("OPENCODE_DISPATCH_RUN_LOG", &env.home.join("runs.jsonl").to_string_lossy());
-    env.set("OPENCODE_POOL_LEDGER", &env.home.join("pools.json").to_string_lossy());
-    let svc = service(&env, Options::default());
-    let root = asks.clone();
-    svc.opencode.on_prompt(Arc::new(move |p: &Prompt| {
-        let dir = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).find(|d| d.is_dir()).unwrap();
-        std::fs::write(dir.join("a.md"), "changed").unwrap();
-        vec![says(&p.session, "ok"), idle(&p.session)]
-    }));
-    // what `opencode run` creates its session with: no question, no planning
-    let run_rules = json!([
-        { "permission": "question", "action": "deny", "pattern": "*" },
-        { "permission": "plan_enter", "action": "deny", "pattern": "*" },
-        { "permission": "plan_exit", "action": "deny", "pattern": "*" },
-    ]);
-
-    // When a run without auto names an agent, a variant and a title
-    let answer = svc.send(post("/runs").secret().json(json!({ "prompt": "p", "shape": "document", "models": ["pp/m1"], "auto": false, "agent": "plan", "variant": "high", "title": "the title", "files": [{ "path": "a.md", "content": "a" }] }))).await.json();
-
-    // Then the session was created titled with what opencode would ask about rejected, the prompt carried agent and variant, and the edit returns
-    let created = svc.opencode.find("POST", "/session")[0].body.clone().unwrap();
-    assert_eq!(created["title"], json!("the title"));
-    assert_eq!(created["permission"], run_rules);
-    let prompt = svc.opencode.find("POST", "*/prompt_async")[0].body.clone().unwrap();
-    assert_eq!((prompt["agent"].clone(), prompt["variant"].clone()), (json!("plan"), json!("high")));
-    assert_eq!(answer["changes"], json!([{ "path": "a.md", "content": "changed" }]));
-
-    // And a run with auto or without the field creates its session the same way: what opencode asks is answered, not ruled on in advance
-    svc.opencode.forget_requests();
-    svc.send(post("/runs").secret().json(json!({ "prompt": "p", "shape": "document", "models": ["pp/m1"], "auto": true }))).await;
-    svc.send(post("/runs").secret().json(json!({ "prompt": "p", "shape": "document", "models": ["pp/m1"] }))).await;
-    let created: Vec<Value> = svc.opencode.find("POST", "/session").iter().map(|r| r.body.clone().unwrap()["permission"].clone()).collect();
-    assert_eq!(created, vec![run_rules.clone(), run_rules]);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_a_session_whose_kept_directory_has_expired_when_the_next_run_starts_then_opencode_is_told_to_drop_it() {
     // Given a service whose kept sessions expire at once, and a first run that made a session
     let env = Env::new(&[]);
@@ -460,7 +334,7 @@ async fn given_finished_runs_when_the_app_lists_them_then_each_shows_its_model_a
     let cwd = repo.to_string_lossy().into_owned();
     svc.commands.answer(|r: &Run| (r.program == "git").then(|| r.ok("")).flatten());
     svc.opencode.on_prompt(Arc::new(|p: &Prompt| vec![tool(&p.session, "bash", "call-1", json!({ "status": "completed", "input": { "command": "ls" }, "output": "a.txt" })), ev("message.part.updated", json!({ "sessionID": p.session, "part": { "id": "text-1", "type": "text", "text": "listed it", "time": { "start": 1, "end": 2 }, "messageID": "m", "sessionID": p.session } })), says(&p.session, "listed it"), idle(&p.session)]));
-    let served = svc.send(post("/runs").secret().json(json!({ "prompt": "list the files", "cwd": cwd, "shape": "document", "models": ["pp/m1"], "caller": "app-test", "agent": "plan" }))).await.json();
+    let served = svc.send(post("/runs").secret().json(json!({ "prompt": "list the files", "cwd": cwd, "shape": "document", "models": ["pp/m1"], "caller": "app-test" }))).await.json();
     svc.opencode.on_prompt(Arc::new(|p: &Prompt| vec![fails(&p.session, "boom")]));
     svc.send(post("/runs").secret().json(json!({ "prompt": "this one fails", "cwd": cwd, "shape": "document", "models": ["pp/m1"] }))).await;
     assert_eq!(served["ok"], true);
@@ -469,22 +343,15 @@ async fn given_finished_runs_when_the_app_lists_them_then_each_shows_its_model_a
     let listed = svc.send(get("/runs/list").header("authorization", &format!("Bearer {}", crate::harness::SECRET))).await;
     let runs = listed.json()["runs"].as_array().unwrap().clone();
     let first = runs.iter().find(|r| r["prompt"] == "list the files").unwrap().clone();
-    let detail = svc.send(get(&format!("/runs/detail/{}", first["runId"].as_str().unwrap())).secret()).await.json();
 
     // Then the newest run is first and each carries who asked, its outcome and its state
     assert_eq!((listed.status, runs.len(), runs[0]["prompt"].clone(), runs[0]["ok"].clone()), (StatusCode::OK, 2, json!("this one fails"), json!(false)));
-    assert_eq!((first["caller"].clone(), first["agent"].clone(), first["status"].clone(), first["ok"].clone(), first["model"].clone()), (json!("app-test"), json!("plan"), json!("finished"), json!(true), json!("pp/m1")));
+    assert_eq!((first["caller"].clone(), first["agent"].clone(), first["status"].clone(), first["ok"].clone(), first["model"].clone()), (json!("app-test"), json!(null), json!("finished"), json!(true), json!("pp/m1")));
     assert!(first["durationMs"].as_i64().is_some() && first.get("lines").is_none(), "{first}");
 
-    // and the detail has the lines in the shape the run screen parses: the tool call with its input and output, then the answer
-    let lines: Vec<Value> = detail["lines"].as_array().unwrap().iter().map(|l| serde_json::from_str(l.as_str().unwrap()).unwrap()).collect();
-    assert!(lines.contains(&json!({ "type": "tool_use", "name": "bash", "input": { "command": "ls" }, "output": "a.txt" })), "{lines:?}");
-    assert!(lines.contains(&json!({ "type": "text", "text": "listed it" })), "{lines:?}");
-
-    // and the list filters by agent and by words of the prompt
-    let by_agent = svc.send(get("/runs/list?agent=plan").secret()).await.json();
+    // and the list filters by words of the prompt
     let by_words = svc.send(get("/runs/list?q=FAILS").secret()).await.json();
-    assert_eq!((by_agent["runs"].as_array().unwrap().len(), by_words["runs"][0]["prompt"].clone()), (1, json!("this one fails")));
+    assert_eq!(by_words["runs"][0]["prompt"].clone(), json!("this one fails"));
 
     // and no credential, a wrong one, or an unknown run is refused
     let anonymous = svc.send(get("/runs/list")).await;

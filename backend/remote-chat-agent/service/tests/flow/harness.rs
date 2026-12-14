@@ -261,9 +261,7 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
     let client = rca_service::compose::opencode_client(transport, env.source());
     let (orch, gateway) = rca_service::compose::orchestration(&config, &client, env.source().as_ref());
     let threads_slot = Arc::new(rca_service_core::application::thread_turns::ThreadSlot::default());
-    if let Some(turns) = options.ask_threads.clone() {
-        threads_slot.bind(turns);
-    }
+    threads_slot.bind(options.ask_threads.clone().unwrap_or_else(|| Arc::new(crate::doubles::FakeThreads(opencode.clone()))));
     let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts::with_threads(threads_slot)), env: env.source() };
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();

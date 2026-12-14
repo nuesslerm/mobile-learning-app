@@ -106,7 +106,7 @@ fn with_transcription(row: &mut Row, result: &Transcription, audio_bytes: usize)
 
 fn with_plan(row: &mut Row, planned: &Planned, invalid_count: usize, code_chars: usize, language: &str) {
     let meta = &planned.meta;
-    let usage = |pick: fn(&rca_service_core::application::one_shot::Usage) -> Option<f64>| meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
+    let usage = |pick: fn(&rca_service_core::application::thread_turns::Usage) -> Option<f64>| meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
     row.insert("planner_model".into(), json!(format!("{}@{}", meta.model, meta.variant)));
     row.insert("planner_ms".into(), json!(meta.ms));
     row.insert("session_reused".into(), json!(0));
@@ -138,7 +138,7 @@ fn validated(planned: &Planned, code: &str, transcript: &str) -> (Vec<Value>, us
 }
 
 fn plan_log(event: &str, planned: &Planned, invalid: usize, extra: Vec<(&str, Value)>) {
-    let usage = |pick: fn(&rca_service_core::application::one_shot::Usage) -> Option<f64>| planned.meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
+    let usage = |pick: fn(&rca_service_core::application::thread_turns::Usage) -> Option<f64>| planned.meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
     let mut meta = extra;
     meta.extend([
         ("alternativeCount", json!(planned.alternatives.len())),

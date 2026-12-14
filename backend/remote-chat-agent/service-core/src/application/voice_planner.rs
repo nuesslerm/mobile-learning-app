@@ -4,7 +4,7 @@
 
 use crate::domain::voice_dsl::{self as dsl, Alternative};
 use crate::application::ask::{Answer, Ask, AskFailure, Question};
-use crate::application::one_shot::Usage;
+use crate::application::thread_turns::Usage;
 use super::opencode_client::Client;
 use super::settings::Settings;
 use regex::Regex;

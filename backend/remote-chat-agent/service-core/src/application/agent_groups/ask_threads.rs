@@ -1,7 +1,7 @@
 //! `ThreadTurns` on the agent group's own methods: a new thread at the ask executor's workspace, one `turn.start`, and the thread's log
 //! read for what the turn said and how it ended (as `ThreadsTrigger` does for a schedule).
 use crate::application::log;
-use crate::application::one_shot::Usage;
+use crate::application::thread_turns::Usage;
 use crate::application::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns};
 use agent_api_agent::{events::FinishReason, lifecycle::THREAD_DELETE, ThreadView, THREAD_CREATE, TURN_START};
 use agent_api_proto::{Method, Response};

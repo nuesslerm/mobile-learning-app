@@ -2,3 +2,55 @@
 //! tests name them here.
 
 pub use remote_chat_agent_core::testing::{ev, fails, idle, says, CommandsPort, FakeCommands, FakeOpencode, FakeOutbound, OpencodePort, OutboundPort, Posted, Prompt, Run, Script};
+
+use async_trait::async_trait;
+use futures_util::StreamExt;
+use rca_service_core::application::thread_turns::{ThreadFailure, ThreadReply, ThreadTurns, Usage};
+use remote_chat_agent_core::application::ports::Opencode;
+use serde_json::{json, Value};
+use std::sync::Arc;
+use std::time::Duration;
+
+/// A thread turn answered by the scripted opencode: a session is made, the prompt sent, and the text said until the session is idle. What a
+/// test scripts with `on_prompt` is what the model "says"; the prompt it saw is in `find("POST", "*/prompt_async")`.
+pub struct FakeThreads(pub Arc<FakeOpencode>);
+
+#[async_trait]
+impl ThreadTurns for FakeThreads {
+    async fn turn(&self, _driver: &str, model: Option<&str>, prompt: &str) -> Result<ThreadReply, ThreadFailure> {
+        let port = OpencodePort(self.0.clone());
+        let failed = |message: String| ThreadFailure { timeout: false, message };
+        let mut events = port.open_stream("/event").await.map_err(failed)?;
+        let created = port.request("POST", "/session", None, Duration::from_secs(5)).await.map_err(failed)?;
+        let id = serde_json::from_slice::<Value>(&created.body).ok().and_then(|v| v["id"].as_str().map(str::to_string)).ok_or_else(|| failed("no session id".into()))?;
+        let mut body = json!({ "parts": [{ "type": "text", "text": prompt }] });
+        if let Some((provider, model_id)) = model.and_then(|m| m.split_once('/')) {
+            body["model"] = json!({ "providerID": provider, "modelID": model_id });
+        }
+        port.request("POST", &format!("/session/{id}/prompt_async"), Some(&body), Duration::from_secs(5)).await.map_err(failed)?;
+        let mut text = String::new();
+        let mut usage = None;
+        let read = async {
+            while let Some(data) = events.next().await {
+                let event: Value = serde_json::from_str(&data.map_err(failed)?).unwrap_or(Value::Null);
+                let props = &event["properties"];
+                if props["sessionID"] != json!(id) {
+                    continue;
+                }
+                match event["type"].as_str() {
+                    Some("message.part.updated") if props["part"]["type"] == "text" => text = props["part"]["text"].as_str().unwrap_or_default().to_string(),
+                    Some("message.updated") if props["info"]["tokens"].is_object() => {
+                        let t = &props["info"]["tokens"];
+                        usage = Some(Usage { input: t["input"].as_f64(), output: t["output"].as_f64(), reasoning: t["reasoning"].as_f64(), cache_read: t["cache"]["read"].as_f64(), cache_write: t["cache"]["write"].as_f64() });
+                    }
+                    Some("session.error") => return Err(failed(props["error"]["data"]["message"].as_str().unwrap_or("the session failed").to_string())),
+                    Some("session.idle") => return Ok(()),
+                    _ => {}
+                }
+            }
+            Err(failed("the event stream ended".into()))
+        };
+        tokio::time::timeout(Duration::from_secs(10), read).await.map_err(|_| ThreadFailure { timeout: true, message: "no answer".into() })??;
+        Ok(ThreadReply { text, thread: id, usage })
+    }
+}

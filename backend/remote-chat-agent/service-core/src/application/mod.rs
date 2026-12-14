@@ -8,7 +8,6 @@ pub mod dispatch_runs;
 pub mod edit_stats;
 pub mod environment;
 pub mod log;
-pub mod one_shot;
 pub mod opencode_client;
 pub mod ports;
 pub mod runs;

@@ -49,10 +49,11 @@ async fn given_a_handwritten_letter_when_it_is_marked_then_the_ink_is_drawn_besi
     let marked = svc.send(check(json!({}))).await;
     assert_eq!((marked.status, marked.json()), (StatusCode::OK, json!({ "ok": true, "score": 88, "summary": "The right panel reads as the left.", "fix": "close the loop" })));
     let sent = oc.find("POST", "*/prompt_async")[0].body.clone().unwrap();
-    assert!(sent["parts"][0]["text"].as_str().unwrap().starts_with(QUESTION), "{}", sent["parts"][0]);
-    assert_eq!((sent["parts"][1]["type"].clone(), sent["parts"][1]["mime"].clone(), sent["parts"][1]["filename"].clone()), (json!("file"), json!("image/png"), json!("a.png")), "{}", sent["parts"]);
-    let url = sent["parts"][1]["url"].as_str().unwrap();
-    let png = std::fs::read(url.strip_prefix("file://").expect("a staged file")).expect("the staged picture is kept for the turn");
+    let text = sent["parts"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with(QUESTION), "{text}");
+    let path = text.rsplit("Attached files:\n- ").next().unwrap().trim();
+    assert!(path.ends_with("a.png"), "the prompt names the staged picture: {text}");
+    let png = std::fs::read(path).expect("the staged picture is kept for the turn");
     let picture = image::load_from_memory(&png).unwrap().to_rgb8();
     assert_eq!(picture.dimensions(), (920, 448));
     let dark = |x0: u32, x1: u32| (0..448).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter(|&(x, y)| picture.get_pixel(x, y)[0] < 128).count();
@@ -63,7 +64,7 @@ async fn given_a_handwritten_letter_when_it_is_marked_then_the_ink_is_drawn_besi
     // without an id) and a word is asked about as a word; an svg that does not parse is a 502 and nothing is asked.
     oc.forget_requests();
     assert_eq!(svc.send(check(json!({ "svg": format!("\n  {ink}"), "characterId": null }))).await.status, StatusCode::OK);
-    assert_eq!(oc.find("POST", "*/prompt_async")[0].body.as_ref().unwrap()["parts"][1]["filename"], "letter.png");
+    assert!(oc.find("POST", "*/prompt_async")[0].body.as_ref().unwrap()["parts"][0]["text"].as_str().unwrap().trim_end().ends_with("letter.png"));
     svc.send(check(json!({ "characterId": "word-ilai", "glyph": "இலை", "transliteration": "ilai" }))).await;
     let asked = oc.find("POST", "*/prompt_async")[1].body.clone().unwrap()["parts"][0]["text"].as_str().unwrap().to_string();
     assert!(asked.contains("LEFT: the Tamil word as printed in a font.") && asked.contains("The word is \"இலை\" (ilai).") && asked.contains("LEFT panel's word to"));
