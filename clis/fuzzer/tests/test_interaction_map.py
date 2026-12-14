@@ -687,6 +687,7 @@ class InteractionMapTests(unittest.TestCase):
                 {phase === 'loading' && <Spinner testID="Loading" />}
                 {phase === 'empty' && <EmptyView testID="Empty" />}
                 {phase === 'error' && <ErrorView testID="Error" />}
+                {report.status === 'unreachable' && <ErrorView testID="ReportUnreachable" />}
                 {phase === 'success' && <Results testID="Success" />}
                 {phase !== 'loading' && <View testID="Idle" />}
                 {!rows.length && <View testID="NoRows" />}
@@ -699,7 +700,7 @@ class InteractionMapTests(unittest.TestCase):
         branches = {state["selector"]["value"]: state for state in result["renderBranches"]}
         self.assertEqual({name: row["status"] for name, row in branches.items()}, {
             "Loading": "loading", "Empty": "empty", "Error": "error", "ActionError": "error",
-            "Success": "success", "NoRows": "empty", "Idle": "selection",
+            "ReportUnreachable": "error", "Success": "success", "NoRows": "empty", "Idle": "selection",
         })
         linked = {edge["branch"]: edge["triggers"] for edge in result["graph"]["renderEdges"] if edge["triggers"]}
         self.assertEqual(linked, {

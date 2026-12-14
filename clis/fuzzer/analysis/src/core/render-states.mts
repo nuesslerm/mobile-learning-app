@@ -28,7 +28,7 @@ type StatusGuard = {
 const VALUES: ReadonlyMap<string, RenderStatus> = new Map([
   ['loading', 'loading'], ['fetching', 'loading'], ['pending', 'loading'],
   ['empty', 'empty'], ['no-results', 'empty'],
-  ['error', 'error'], ['failed', 'error'], ['failure', 'error'],
+  ['error', 'error'], ['failed', 'error'], ['failure', 'error'], ['unreachable', 'error'],
   ['success', 'success'], ['succeeded', 'success'], ['complete', 'success'], ['ready', 'success'],
 ]);
 

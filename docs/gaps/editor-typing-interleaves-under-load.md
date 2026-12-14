@@ -2,7 +2,7 @@
 status: open
 area: leetcode-editor
 paths:
-  - "e2e/run-error-line.lua"
+  - "e2e/editor-typing.lua"
   - "frontend/mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx"
 opened: 2026-12-14
 last_verified: 2026-12-14
@@ -20,4 +20,4 @@ Not blocked. Reproduced locally on 2026-12-14: 1 failure in 17 consecutive runs 
 
 ## What unblocks it
 
-Reproduce under CPU load: type into the editor straight after hydration and log the caret position on each `leetcode.editor.*` event; the script should wait for a log line that says the editor is ready before typing.
+Use the editor typing test to reproduce under CPU load. Type into the editor straight after hydration and log the caret position on each `leetcode.editor.*` event; the script should wait for a log line that says the editor is ready before typing.
