@@ -11,7 +11,6 @@ pub struct Settings {
     pub port: u16,
     pub opencode_text_model: String,
     pub opencode_vision_model: String,
-    pub opencode_tamil_marker_model: String,
     pub opencode_default_model: Option<String>,
     pub rca_opencode_models: Option<String>,
     pub opencode_response_timeout_ms: u64,
@@ -34,10 +33,8 @@ pub struct Settings {
     /// `RCA_BROWSER` (1 or true): the `browser` group answers; off by default, because Chromium needs memory the VM does not yet have to spare.
     pub browser: bool,
     pub tamil_check_scratch_dir: Option<PathBuf>,
-    pub voice_edit_agent: Option<String>,
     pub voice_edit_prompt_v1: bool,
     pub voice_edit_turn_timeout_ms: f64,
-    pub voice_edit_session_max_turns: f64,
     pub opencode_complex_model: String,
     pub pdftotext_path: String,
     pub tesseract_path: String,
@@ -81,7 +78,6 @@ impl Settings {
             port: get("PORT").and_then(|p| p.parse().ok()).unwrap_or(8787),
             opencode_text_model: text("OPENCODE_TEXT_MODEL", "kimi-code-plan-global/kimi-for-coding-highspeed"),
             opencode_vision_model: text("OPENCODE_VISION_MODEL", "minimax/MiniMax-M3"),
-            opencode_tamil_marker_model: text("OPENCODE_TAMIL_MARKER_MODEL", "opencode-go/gpt-6-luna"),
             opencode_default_model: set("OPENCODE_DEFAULT_MODEL"),
             rca_opencode_models: set("RCA_OPENCODE_MODELS"),
             opencode_response_timeout_ms: get("OPENCODE_RESPONSE_TIMEOUT_MS").and_then(|v| v.parse().ok()).unwrap_or(60_000),
@@ -99,10 +95,8 @@ impl Settings {
             opencode_idle_secs: get("RCA_OPENCODE_IDLE_SECS").and_then(|v| v.trim().parse().ok()).unwrap_or(600),
             browser: get("RCA_BROWSER").is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true")),
             tamil_check_scratch_dir: set("TAMIL_CHECK_SCRATCH_DIR").map(PathBuf::from),
-            voice_edit_agent: get("VOICE_EDIT_AGENT"),
             voice_edit_prompt_v1: get("VOICE_EDIT_PROMPT_VARIANT").as_deref() == Some("v1"),
             voice_edit_turn_timeout_ms: get("VOICE_EDIT_TURN_TIMEOUT_MS").and_then(|v| v.trim().parse().ok()).unwrap_or(45_000.0),
-            voice_edit_session_max_turns: get("VOICE_EDIT_SESSION_MAX_TURNS").and_then(|v| v.trim().parse().ok()).unwrap_or(20.0),
             opencode_complex_model: text("OPENCODE_COMPLEX_MODEL", "kimi-code-plan-global/kimi-for-coding"),
             pdftotext_path: text("PDFTOTEXT_PATH", "pdftotext"),
             tesseract_path: text("TESSERACT_PATH", "tesseract"),
@@ -163,7 +157,7 @@ mod tests {
         assert_eq!((s.port, s.opencode_default_model, s.dispatch_run_log), (8787, None, None));
         assert_eq!((s.opencode_response_timeout_ms, s.session_ttl_hours, s.ask_root), (60_000, 24, PathBuf::from("/workspace/rca-asks")));
         assert_eq!(s.worktree_base_dir.as_str(), "/tmp/worktrees");
-        assert_eq!((s.opencode_vision_model.as_str(), s.opencode_tamil_marker_model.as_str()), ("minimax/MiniMax-M3", "opencode-go/gpt-6-luna"));
+        assert_eq!(s.opencode_vision_model.as_str(), "minimax/MiniMax-M3");
     }
 
     #[test]
@@ -175,8 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn given_the_switches_when_read_then_an_empty_voice_agent_is_kept_as_set() {
-        assert_eq!((from(&[]).voice_edit_agent, from(&[("VOICE_EDIT_AGENT", "")]).voice_edit_agent), (None, Some(String::new())));
+    fn given_the_switches_when_read_then_each_applies() {
         assert!(from(&[("VOICE_EDIT_PROMPT_VARIANT", "v1")]).voice_edit_prompt_v1 && !from(&[]).voice_edit_prompt_v1);
         assert_eq!(from(&[("TAMIL_CHECK_SCRATCH_DIR", "")]).tamil_check_scratch_dir, None);
     }
@@ -185,7 +178,7 @@ mod tests {
     fn given_each_name_the_settings_read_when_only_it_is_set_then_the_settings_change_and_unset_they_are_the_defaults() {
         let defaults = from(&[]);
         let names = Settings::names();
-        assert!(names.len() > 50, "{names:?}");
+        assert!(names.len() > 40, "{names:?}");
         for name in &names {
             let value = match name.as_str() {
                 n if n.ends_with("_VARIANT") => "v1".to_string(),
