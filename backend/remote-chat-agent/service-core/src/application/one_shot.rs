@@ -131,14 +131,7 @@ async fn probe(client: &Client, cwd: &str) -> Result<(), Failure> {
     if reply.ok() {
         return Ok(());
     }
-    let detail = if reply.status == 401 || reply.status == 403 {
-        format!(
-            "opencode rejected the credential ({}) — this is an AUTH failure, not a missing mount. Check OPENCODE_SERVER_PASSWORD matches between the agent and the opencode service in docker-compose.prod.yml.",
-            reply.status
-        )
-    } else {
-        format!("opencode /find/file responded {}", reply.status)
-    };
+    let detail = format!("opencode /find/file responded {}", reply.status);
     diag("cwd.not.visible", &[("cwd", json!(cwd)), ("detail", json!(detail))]);
     Err(Failure::DirectoryNotVisible { cwd: cwd.into(), detail: Some(detail) })
 }

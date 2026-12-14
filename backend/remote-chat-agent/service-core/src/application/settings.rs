@@ -9,9 +9,6 @@ pub const MODEL_API_MODEL: &str = "kimi-for-coding";
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub port: u16,
-    pub opencode_server_url: String,
-    pub opencode_server_username: String,
-    pub opencode_server_password: Option<String>,
     pub opencode_text_model: String,
     pub opencode_vision_model: String,
     pub opencode_tamil_marker_model: String,
@@ -83,9 +80,6 @@ impl Settings {
         let number = |name: &str, default: u64| get(name).and_then(|v| v.trim().parse().ok()).unwrap_or(default);
         Settings {
             port: get("PORT").and_then(|p| p.parse().ok()).unwrap_or(8787),
-            opencode_server_url: text("OPENCODE_SERVER_URL", "http://localhost:4096"),
-            opencode_server_username: text("OPENCODE_SERVER_USERNAME", "opencode"),
-            opencode_server_password: set("OPENCODE_SERVER_PASSWORD"),
             opencode_text_model: text("OPENCODE_TEXT_MODEL", "kimi-code-plan-global/kimi-for-coding-highspeed"),
             opencode_vision_model: text("OPENCODE_VISION_MODEL", "minimax/MiniMax-M3"),
             opencode_tamil_marker_model: text("OPENCODE_TAMIL_MARKER_MODEL", "opencode-go/gpt-6-luna"),
@@ -168,8 +162,7 @@ mod tests {
     #[test]
     fn given_an_empty_environment_when_read_then_every_default_the_service_had_applies() {
         let s = from(&[]);
-        assert_eq!((s.port, s.opencode_server_url.as_str(), s.opencode_server_username.as_str()), (8787, "http://localhost:4096", "opencode"));
-        assert_eq!((s.opencode_server_password, s.opencode_default_model, s.dispatch_run_log), (None, None, None));
+        assert_eq!((s.port, s.opencode_default_model, s.dispatch_run_log), (8787, None, None));
         assert_eq!((s.opencode_response_timeout_ms, s.session_ttl_hours, s.ask_root), (60_000, 24, PathBuf::from("/workspace/rca-asks")));
         assert_eq!(s.worktree_base_dir.as_str(), "/tmp/worktrees");
         assert_eq!((s.opencode_vision_model.as_str(), s.opencode_tamil_marker_model.as_str()), ("minimax/MiniMax-M3", "opencode-go/gpt-6-luna"));
@@ -177,8 +170,8 @@ mod tests {
 
     #[test]
     fn given_set_values_when_read_then_they_win_and_an_empty_or_unparsable_one_falls_back_to_the_default() {
-        let s = from(&[("PORT", "9000"), ("OPENCODE_SERVER_URL", ""), ("OPENCODE_SERVER_PASSWORD", "pw"), ("OPENCODE_RESPONSE_TIMEOUT_MS", "soon"), ("RCA_SESSION_TTL_HOURS", "2"), ("RCA_ASK_ROOT", "/data/asks"), ("OPENCODE_DISPATCH_RUN_LOG", "/data/runs.jsonl")]);
-        assert_eq!((s.port, s.opencode_server_url.as_str(), s.opencode_server_password.as_deref()), (9000, "http://localhost:4096", Some("pw")));
+        let s = from(&[("PORT", "9000"), ("OPENCODE_RESPONSE_TIMEOUT_MS", "soon"), ("RCA_SESSION_TTL_HOURS", "2"), ("RCA_ASK_ROOT", "/data/asks"), ("OPENCODE_DISPATCH_RUN_LOG", "/data/runs.jsonl")]);
+        assert_eq!(s.port, 9000);
         assert_eq!((s.opencode_response_timeout_ms, s.session_ttl_hours), (60_000, 2));
         assert_eq!((s.ask_root, s.dispatch_run_log), (PathBuf::from("/data/asks"), Some(PathBuf::from("/data/runs.jsonl"))));
     }

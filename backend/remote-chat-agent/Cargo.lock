@@ -2304,14 +2304,10 @@ name = "remote-chat-agent-opencode"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "axum",
  "futures-util",
  "rca-service-core",
  "remote-chat-agent-core",
- "reqwest",
  "serde_json",
- "service-kit",
- "tokio",
 ]
 
 [[package]]

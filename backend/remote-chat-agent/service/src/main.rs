@@ -13,7 +13,6 @@ use rca_service_core::application::log;
 use rca_service::infrastructure::env::ProcessEnv;
 use rca_service::infrastructure::{ledger_file, outbound, secrets};
 use remote_chat_agent_host::{Documents, HostFiles, Hosts, System};
-use remote_chat_agent_opencode::Http;
 use rca_service_core::application::environment::Environment as _;
 use service_kit::{heartbeat, shutdown};
 use axum::serve::ListenerExt;
@@ -74,11 +73,8 @@ async fn main() -> ExitCode {
     let ask_workspace = std::env::var("RCA_ASK_EXECUTOR").ok().filter(|w| !w.is_empty());
     let ask_thread_workspace = ask_workspace.clone();
     let ask_executor = ask_workspace.clone().map(rca_service::infrastructure::exec_ports::AskExecutor::new);
-    let exec_opencode = ask_workspace.map(|w| Arc::new(rca_service::infrastructure::exec_opencode::ExecOpencode::new(Some(w))));
-    let transport: Arc<dyn remote_chat_agent_core::application::ports::Opencode> = match &exec_opencode {
-        Some(bridge) => bridge.clone(),
-        None => Arc::new(Http::from_settings(&settings)),
-    };
+    let exec_opencode = Arc::new(rca_service::infrastructure::exec_opencode::ExecOpencode::new(ask_workspace));
+    let transport: Arc<dyn remote_chat_agent_core::application::ports::Opencode> = exec_opencode.clone();
     let client = compose::opencode_client(transport, env.clone());
     let (orch, gateway) = compose::orchestration(&config, &client, env.as_ref());
     let (ask_commands, ask_files): (Arc<dyn remote_chat_agent_core::application::ports::Commands>, Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>) = match &ask_executor {
@@ -98,9 +94,7 @@ async fn main() -> ExitCode {
     let agent_api = agent_api(&config, Arc::new(rca_group_agent::host::AtWorkspace), state, bearers, Accounts::real(&settings, outbound), schedule_parts, attachment_parts, Arc::new(rca_service::infrastructure::catalog::SpeechOver::new(ports.speech.clone(), speech_engine)), GatewayParts::real(), {
         Arc::new(rca_service::infrastructure::ladder_runs::LadderRuns::new(ports.client.clone(), ask_commands, ports.ledgers.clone(), ask_files, ports.hosts.clone(), ports.orch.engine.ids()))
     });
-    if let Some(bridge) = &exec_opencode {
-        bridge.bind(agent_api.executors.clone());
-    }
+    exec_opencode.bind(agent_api.executors.clone());
     if let Some(at) = &ask_executor {
         at.bind(agent_api.executors.clone());
     }

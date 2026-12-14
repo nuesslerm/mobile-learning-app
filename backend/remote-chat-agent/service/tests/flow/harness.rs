@@ -212,12 +212,6 @@ pub fn service_over(env: &Env, options: Options, opencode: Arc<FakeOpencode>, co
     build(env, options, opencode, transport, commands, outbound)
 }
 
-/// The service whose opencode is a real HTTP server on a loopback port (`Loopback`), reached through the production transport.
-pub fn service_over_loopback(env: &Env, options: Options, url: &str) -> Service {
-    let transport = Arc::new(remote_chat_agent_opencode::Http::new(url, None));
-    build(env, options, FakeOpencode::new(), transport, FakeCommands::new(), FakeOutbound::new())
-}
-
 /// The service whose opencode is reached through `transport` (an executor's bridge), the other ports doubled.
 pub fn service_over_transport(env: &Env, options: Options, transport: Arc<dyn remote_chat_agent_core::application::ports::Opencode>) -> Service {
     build(env, options, FakeOpencode::new(), transport, FakeCommands::new(), FakeOutbound::new())

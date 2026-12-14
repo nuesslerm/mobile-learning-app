@@ -1,10 +1,6 @@
-//! The opencode adapters of the service: `Http` is the transport behind the `Opencode` port, `OpencodeBackend` the thread engine's `Backend`
-//! and the routes' `Gateway`. The `testing` feature holds `Loopback`, an opencode server on a loopback port.
+//! The opencode adapter of the service: `OpencodeBackend` is the thread engine's `Backend` and the routes' `Gateway`, over the `Opencode` port
+//! (the executor's bridge in the service).
 
 mod infrastructure;
 
-#[cfg(any(test, feature = "testing"))]
-pub mod testing;
-
 pub use infrastructure::backend::{EventMapper, OpencodeBackend};
-pub use infrastructure::http::Http;
