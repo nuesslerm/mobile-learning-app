@@ -358,6 +358,17 @@ function pathnameArgument(ts: Compiler, arg: ts.Node): ts.Node | undefined {
     : arg;
 }
 
+function routeReturns(ts: Compiler, body: ts.Block): ts.ReturnStatement[] {
+  const returns: ts.ReturnStatement[] = [];
+  function collect(child: ts.Node): void {
+    if (ts.isFunctionLike(child)) return;
+    if (ts.isReturnStatement(child)) returns.push(child);
+    ts.forEachChild(child, collect);
+  }
+  collect(body);
+  return returns;
+}
+
 function routeExpression(ts: Compiler, input: ts.Node | undefined, declaration: Declaration, isSource: SourceFilter,
                          seen = new Set<ts.Node>()): ts.Node | undefined {
   const node = unwrap(ts, input);
@@ -377,16 +388,32 @@ function routeExpression(ts: Compiler, input: ts.Node | undefined, declaration: 
   const body = value.body;
   if (!body) return node;
   if (!ts.isBlock(body)) return routeExpression(ts, body, declaration, isSource, next);
-  const returns: ts.ReturnStatement[] = [];
-  function collect(child: ts.Node): void {
-    if (ts.isFunctionLike(child)) return;
-    if (ts.isReturnStatement(child)) returns.push(child);
-    ts.forEachChild(child, collect);
-  }
-  collect(body);
+  const returns = routeReturns(ts, body);
   return returns.length === 1 && returns[0].expression
     ? routeExpression(ts, returns[0].expression, declaration, isSource, next)
     : node;
+}
+
+function guardedRouteReturns(ts: Compiler, call: ts.CallExpression, declaration: Declaration, isSource: SourceFilter):
+  { expression: ts.Expression; guards: Condition[] }[] {
+  const binding = declaration(call.expression);
+  if (!binding || !isSource(binding)) return [];
+  const builder = ts.isVariableDeclaration(binding) && ts.isVariableDeclarationList(binding.parent) &&
+      binding.parent.flags & ts.NodeFlags.Const ? unwrap(ts, binding.initializer) : binding;
+  if (!builder || (!ts.isArrowFunction(builder) && !ts.isFunctionExpression(builder) && !ts.isFunctionDeclaration(builder)) ||
+      builder.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)) return [];
+  const body = builder.body;
+  if (!body || !ts.isBlock(body) || !exits(ts, body)) return [];
+  const returns = routeReturns(ts, body);
+  const alternatives: { expression: ts.Expression; guards: Condition[] }[] = [];
+  for (const result of returns) {
+    if (!result.expression) return [];
+    for (let parent = result.parent; parent !== body; parent = parent.parent) {
+      if (!ts.isBlock(parent) && !ts.isIfStatement(parent)) return [];
+    }
+    alternatives.push({ expression: result.expression, guards: guardContext(ts, result, builder).guards });
+  }
+  return alternatives.length > 1 ? alternatives : [];
 }
 
 function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSource: SourceFilter,
@@ -458,6 +485,13 @@ export function targetAlternatives(ts: Compiler, effect: Effect, declaration: De
     const branch = routeExpression(ts, arg, declaration, isSource);
     if (branch && visited.has(branch)) {
       return [{ destination: { target: null, targetExpression: arg.getText() }, conditions }];
+    }
+    if (branch && ts.isCallExpression(branch)) {
+      const returns = guardedRouteReturns(ts, branch, declaration, isSource);
+      if (returns.length) {
+        const next = new Set([...visited, branch]);
+        return returns.flatMap(({ expression, guards }) => expand(expression, [...conditions, ...guards], next));
+      }
     }
     if (!branch || !ts.isConditionalExpression(branch)) {
       return [{ destination: targetOf(ts, { ...effect, argument: branch ?? arg }, declaration, isSource,

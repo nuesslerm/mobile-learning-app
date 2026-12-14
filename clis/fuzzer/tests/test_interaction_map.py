@@ -306,6 +306,29 @@ class InteractionMapTests(unittest.TestCase):
             destinations.setdefault(control, set()).add(nodes[edge["to"]]["route"] if edge["to"] else None)
         self.assertEqual(destinations, {"Catalog": {"/catalog"}, "Chat": {"/thread/[id]"}, "Unknown": {None}})
 
+    def test_given_a_route_builder_with_early_returns_when_mapped_then_each_return_keeps_its_guard(self) -> None:
+        self.write("routes.ts", """
+            export function run(id: string, place?: string) {
+              if (!place) return `/runs/${id}`;
+              return `/runs/${id}?job=${encodeURIComponent(place)}`;
+            }
+        """)
+        self.write("app/index.tsx", """
+            import { run } from '../routes';
+            export default function Home({ id, place }) {
+              return <Button testID="Run" onPress={() => router.push(run(id, place))} />;
+            }
+        """)
+        self.write("app/runs/[id].tsx", "export default function Detail() { return null; }")
+        result = self.analyze()
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        edges = result["graph"]["edges"]
+        self.assertEqual(len(edges), 2)
+        self.assertEqual([nodes[edge["to"]]["route"] for edge in edges], ["/runs/[id]"] * 2)
+        self.assertEqual([edge["conditions"] for edge in edges], [
+            [{"expression": "!place", "when": True}], [{"expression": "!place", "when": False}],
+        ])
+
     def test_given_a_conditional_viewer_when_mapped_then_only_revealing_writes_link_to_its_view(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ source }) {
