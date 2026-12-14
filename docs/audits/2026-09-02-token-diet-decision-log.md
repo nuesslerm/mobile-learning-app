@@ -5803,3 +5803,7 @@ Importing 1,170 exact Calendar and Discuss records into a copy of the checkpoint
 ### December 14 · Replay a shorter verified approach to a detached edge
 
 On the same pinned Chromium Dashboards fixture, two clean resets reached the same archived destination in 32.70 seconds with eight steps each. The recorded approach also matched on two resets and took 89.18 seconds with 32 steps each. Try the shorter verified route first, require two exact replays of that route, and fall back to the recorded route after a mismatch. The Agent shortcut probe preserved the archived edge as pending when both approaches reached a different destination. Test runs `run-484ce728d62d7e35`, `run-731cb9e695893348`, and `run-0c142f61a3c63b7e`. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Port the static analyzer and check package languages
+
+One local run of each analyzer on the same checkout took **10.097 s** for CommonJS and **10.421 s** for strict TypeScript. Both emitted 147,405 bytes and identical parsed maps. The new Ruff, ty, TypeScript, and Python architecture gate took **3.380 s**. Keep the existing extractor semantics during the port and run the language gate once per hosted core run for the CLI area. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)

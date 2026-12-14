@@ -1,0 +1,2546 @@
+{
+  "schema": "fuzzer-navigation-contracts/1",
+  "checks": [
+    {
+      "kind": "sidebar-entry",
+      "route": "/",
+      "entry": {
+        "candidate": "98a264645e4e43900950f503",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemHome"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 18,
+          "column": 3
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "the destination opens and its menu reopens the sidebar",
+      "id": "5468f571d45b1f5076a4a94b47be1bac06ea1b03f8c6455baea9ee5dbe2a64e4"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/",
+      "entry": {
+        "candidate": "98a264645e4e43900950f503",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemHome"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 18,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "ac914aeeb8f74dbc7f4d8027",
+        "selector": {
+          "strategy": "text",
+          "value": "Weekly Contest"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/leetcode/ui/library/LibraryHomeScreen.tsx",
+          "line": 59,
+          "column": 9
+        }
+      },
+      "target": "/leetcode/library/contest",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "a579ef9dd13bbb2de2720b1ce1bf740774da81f7ccdf47a9bb9c80fba1ed30d6"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/",
+      "entry": {
+        "candidate": "98a264645e4e43900950f503",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemHome"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 18,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "a508c2661769a4bc0ccdcd33",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/leetcode/ui/library/LibraryDock.tsx",
+          "line": 48,
+          "column": 19
+        }
+      },
+      "target": "/settings",
+      "runnable": false,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "cbda4c52ef7d73cb6d26868ec7066a766ced9c0c803b603403525d4e7cee73ac"
+    },
+    {
+      "kind": "sidebar-entry",
+      "route": "/showcase",
+      "entry": {
+        "candidate": "893beb2424ed5e4f2782faa6",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemShowcase"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 19,
+          "column": 3
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "the destination opens and its menu reopens the sidebar",
+      "id": "dd74f30959786b33de08881e034ba35017e974be9d091ae89749872469b2d62d"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/showcase",
+      "entry": {
+        "candidate": "893beb2424ed5e4f2782faa6",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemShowcase"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 19,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "ccb22454d75b92e2fcb23c52",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/showcase/ShowcaseRouteScreen.tsx",
+          "line": 63,
+          "column": 7
+        }
+      },
+      "target": "/",
+      "runnable": false,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "252bbd384a69ad75039c6f2954f3926c4761aad107ed75ec01a6d42aaa62fc30"
+    },
+    {
+      "kind": "sidebar-entry",
+      "route": "/ds-golden-tests",
+      "entry": {
+        "candidate": "4649e5491852708ffee2a95f",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDsGoldenTests"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 25,
+          "column": 3
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "the destination opens and its menu reopens the sidebar",
+      "id": "11971d36618b5144db4b9f65ceda52b030fa8f0102340222bf7c27f7516c6826"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/ds-golden-tests",
+      "entry": {
+        "candidate": "4649e5491852708ffee2a95f",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDsGoldenTests"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 25,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "c793a6343cd8466061f7c9b6",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/app/ds-golden-tests.tsx",
+          "line": 53,
+          "column": 11
+        }
+      },
+      "target": "/",
+      "runnable": false,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "1b9c621eb1f36f232a941d856edc99fade27c8527672a42cb70aa54dc9af9af4"
+    },
+    {
+      "kind": "sidebar-entry",
+      "route": "/coding-agent",
+      "entry": {
+        "candidate": "e38bab537a937aeb27ea29b1",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemCodingAgent"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 31,
+          "column": 3
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "the destination opens and its menu reopens the sidebar",
+      "id": "3b9c233c7f6a78aa3bd9cb47a5bb3564443e0f0ef7cca89d3a63c036390340a6"
+    },
+    {
+      "kind": "sidebar-entry",
+      "route": "/tamil",
+      "entry": {
+        "candidate": "b551cce376615f3aa925e011",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemTamil"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 37,
+          "column": 3
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "the destination opens and its menu reopens the sidebar",
+      "id": "f4d1b4cc3b514a208357cae19059fc5fee46358330642a5978d464b43670e32c"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/tamil",
+      "entry": {
+        "candidate": "b551cce376615f3aa925e011",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemTamil"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 37,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "95a027e802e7a894c999d3d7",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/tamil-writing/ui/library/TamilLibraryScreen.tsx",
+          "line": 38,
+          "column": 20
+        }
+      },
+      "target": "/tamil/all-topics",
+      "runnable": false,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "86e18409e8c1b3ab19b2ab078433482bbdbb7cbdf0be208c6de8086c2f4d72d3"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/tamil",
+      "entry": {
+        "candidate": "b551cce376615f3aa925e011",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemTamil"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 37,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "937718a0ba04b9c01a82849a",
+        "selector": {
+          "strategy": "id",
+          "value": "TamilAllTopics"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/tamil-writing/ui/library/TamilLibraryScreen.tsx",
+          "line": 50,
+          "column": 13
+        }
+      },
+      "target": "/tamil/all-topics",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "ed1b399debd83594713589b60af5c74a2189f87f5e8d418b7247cfd4fca9ed75"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/tamil",
+      "entry": {
+        "candidate": "b551cce376615f3aa925e011",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemTamil"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 37,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "bf1b16984de2199dd3c9bc28",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/tamil-writing/ui/library/TamilLibraryScreen.tsx",
+          "line": 54,
+          "column": 54
+        }
+      },
+      "target": "/tamil/all-topics",
+      "runnable": false,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "ee6ba81622759d12c6b4d07b186c58301ea7cbe426370da3ba7a22ed774e5663"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/tamil",
+      "entry": {
+        "candidate": "b551cce376615f3aa925e011",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemTamil"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 37,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "aa0fc69405d7d10cc5327133",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/tamil-writing/ui/library/TamilLibraryScreen.tsx",
+          "line": 62,
+          "column": 11
+        }
+      },
+      "target": "/tamil/all-topics",
+      "runnable": false,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "9247255af9f2e078d181be9066c4cccf9c1ed03a229a3ecca25aa7cecf6718c3"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/tamil",
+      "entry": {
+        "candidate": "b551cce376615f3aa925e011",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemTamil"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 37,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "ef28f98e2c716f2198080dc5",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/tamil-writing/ui/library/TamilLibraryScreen.tsx",
+          "line": 66,
+          "column": 61
+        }
+      },
+      "target": "/tamil/lessons/[groupId]",
+      "runnable": false,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "2d1468d57fc848c4ddb7f219a1f983bebd34d42c8b0047e5171c208c472e9aaf"
+    },
+    {
+      "kind": "sidebar-entry",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "the destination opens and its menu reopens the sidebar",
+      "id": "569279fde5e7fd70c73651752618ba96aff669f3ccc0dcf107ad410b55ed957b"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "0687317f8ecdfd490d8c90db",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Profile"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 31,
+          "column": 11
+        }
+      },
+      "target": "/settings/profile",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "a263d73e49c9be6cc0e3eb58ed4c88676dd921dd185fe614947e96591bf0c7eb"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "dac1eda1fb59859c7899b65b",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Appearance"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 48,
+          "column": 11
+        }
+      },
+      "target": "/settings/appearance",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "baa952294b146226c33478bb2f2993b8f9bf0abd23fbf9c67de4ec654756d93a"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "0699b9c0e033771ff3be89df",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Mascot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 55,
+          "column": 11
+        }
+      },
+      "target": "/settings/mascot",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "8f327f4500a45a5f05986a75d569ff133b960d4e013e0372941d08b96bf4bcc3"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "8faa941cfe4f89363d49fe68",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Notifications"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 62,
+          "column": 11
+        }
+      },
+      "target": "/settings/notifications",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "5d9eebecdbc8e7b482429c69e3df6a5d0a82c3552051062ba07c6c8f1a44701d"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "a2258c3d0c190c9d33a9e2f3",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Storage"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 78,
+          "column": 11
+        }
+      },
+      "target": "/settings/storage",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "8ede86b93ceb144c049b5d1bfad35edc7504429d3a82305aaf6f630445ff1ea5"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "f0af6a40f42bd569491d03d3",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-About"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 84,
+          "column": 11
+        }
+      },
+      "target": "/settings/about",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "18bf110060cf390efd3d46d4263901b8fc1e1484a63af08f85bd332702677621"
+    },
+    {
+      "kind": "sidebar-entry",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "the destination opens and its menu reopens the sidebar",
+      "id": "5fcdb24532f269d66157c486f8a4479c8510c623708453ff99a675a99c856eed"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "e31e3fce8525c5aee8695a60",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Infrastructure"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 88,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/infra",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "9f9fa34ec6925e97323f6ff1cbefaa576b4c65415f500f58503b1c4e516960c8"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "8c8af1447e0f362ecb18cac5",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Agents"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 89,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/agents",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "8a7293109eb92a7b6265f8768792e8447e0521b81d58b289083239b192a801a6"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "ec407b2ab7082b66ecb3c2ba",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Performance"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 90,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/perf",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "b96937c905bc8ff4da4481061e2d18073778c9b0c4a9e1e6c85dc97db01af769"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "a841f9df0f8daca489b74cca",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Flows"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 91,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/flows",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "dd56efb66c65b48c2a602c75908d5318cc8a9cfa7036f054cea296a133bdb897"
+    },
+    {
+      "kind": "drawer-push-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "c9acc85d0057d74c24336ca8",
+        "selector": {
+          "strategy": "id",
+          "value": "AppDrawerAccount"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 183,
+          "column": 7
+        }
+      },
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "expect": "Back closes the pushed screen and reveals the previously open sidebar",
+      "id": "de0b1f6016a5634a4a2f0cf8f75b6bb2f48f273957abb0d4695cb203c99e488e"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/[threadId]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "98cf5065f9cd431aed10e935b7921ae2e94187cd135d356186f5f5b5ad0fa691"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "832c182be62d91eb924cc4f5536249eea96d05d3db3380bf8e8b69bb3d5aeb44"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/runs/[runId]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "ebc60ac887098ff119e888bc10956c57b26cc07281f2af0e86fdeabcdfaff92a"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/source-control",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "d3ba2c290919fefc34c45e2a3796b667e780ea0b8388a78fa61686fafb9ccaee"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/agents",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "af6227ebe373a06da61f1f8a0ee98fba13146ee52f6b24502f5fca11c2e3773b"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/ci",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "cac113fd904e67a946b635804eb06040012f9ee15dcbc9baad4bc5bb9284f6c3"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/ci",
+      "entry": null,
+      "interaction": {
+        "candidate": "52ce7d24e7f76de570acfdbb",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-ChooseFixture"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 86,
+          "column": 9
+        }
+      },
+      "target": "Flows-AreaPicker",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "481dd1ce375885deb4b7ea54770c307e1a16cfaa44daced086faee7ad1db19e9"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/ci",
+      "entry": null,
+      "interaction": {
+        "candidate": "89360aeb80e6e15170fc263b",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 514,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "236480e756f189885ba4d4e66b8a58c5b2d1937ead0646dd1f12e5ea27c84bf2"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/ci",
+      "entry": null,
+      "interaction": {
+        "candidate": "7a297af63cb4a3d8231dc5b1",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "5bec203c1dec759785d8a3b9369535dddcfb07f85f174484503a7673df495ba8"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/ci",
+      "entry": null,
+      "interaction": {
+        "candidate": "0b69a66011bcf7b5ee076063",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "16589abcec3982003a3886567e87ae7a1c94f2de518b7624f22467346da048bb"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/ci",
+      "entry": null,
+      "interaction": {
+        "candidate": "e5b2e04a1a73d122c75a9660",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 426,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "1ead4ee27fac6c193dd35f3aa3f554717cad8d5b94c87c9b6b079e527de84281"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/ci",
+      "entry": null,
+      "interaction": {
+        "candidate": "bb489f38c5e269b3d84b60dc",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "d8617da88eac84e5509859f34453aaf83857ca98f49796ca9fb4f7c54e778a9b"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/ci/run/[id]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "c2749f9be1e478712ddd70fece0d53beb9f90f458b20d13cf7ea7127a0d5a587"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/ci/step/[id]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "b92dc64bb877014d2cc5261510f9520094618f4fe96d4f48971b71fe7dbae47c"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/flows",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "663b8706deff2b14829e951ea06c569e7d707df880b387a3d16d2ced9233617b"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/flows",
+      "entry": null,
+      "interaction": {
+        "candidate": "6cb1aeb357138bf3bc2c32e3",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-ChooseFixture"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 86,
+          "column": 9
+        }
+      },
+      "target": "Flows-AreaPicker",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "f5485976589bbcd8f34650bc7a746978ca1567df0674e8420e69f7a20ebe7569"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/flows",
+      "entry": null,
+      "interaction": {
+        "candidate": "583ff919105d241e9cf52814",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 514,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "4d70ae53754e7c05d00448fee245522d41fbf0b11ed883f274f632efe1082931"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/flows",
+      "entry": null,
+      "interaction": {
+        "candidate": "dbfc3eeaa81ab31648c1895b",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "174b943b5566540a5e7676d5639dd0fcec1705286d98747a12a743668f52e60f"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/flows",
+      "entry": null,
+      "interaction": {
+        "candidate": "0cd537e2adfcccd43278eea3",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "dd7edfdf9fdb9b9cf208006da810fd15b7901dc6f7eb74bc49209ef71fc105b1"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/flows",
+      "entry": null,
+      "interaction": {
+        "candidate": "5bb287abfd3a0e764164f78f",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 426,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "9e97d038dba0a9e75c5097c405bf7d2fa88113eec5dc5e4256a3cadb4345c3a9"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/flows",
+      "entry": null,
+      "interaction": {
+        "candidate": "2b1749181461262807361bc9",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "d01d6509b3b8e809f50970f258da7ed7a0064fbd2fefe34dd4164d1fd1ee7ee5"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "91a294e8c9d6b8452c0c11e890b66523624cad324ec6ebc65a62f6cc8fdd3636"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/infra",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "98ed9775315a8adf995dec6804ac66fceffd29dad57525fd847d848f2a2aec86"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/perf",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "410d07b9b2b961bf3c5a591e809a30224f7016b555696787f6a44063e812ec2c"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/perf",
+      "entry": null,
+      "interaction": {
+        "candidate": "1f76a3b2cbba68df3d248770",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-ChooseFixture"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 86,
+          "column": 9
+        }
+      },
+      "target": "Flows-AreaPicker",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "7ba184a1d429a65bdd494f409b94828fea7e93733b811f120def4361b025528f"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/perf",
+      "entry": null,
+      "interaction": {
+        "candidate": "e712e5e0378fbb2a9ea50e2e",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 514,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "250fed23d6edcc1448270984177c4f080bf4465c2dcc71e9879d2c206700c90c"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/perf",
+      "entry": null,
+      "interaction": {
+        "candidate": "46cddadb0b959680fdfff0c9",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "4f123beafb8709060e352297d0e0d9cef3b77f147518c38c92a05e3e5b880969"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/perf",
+      "entry": null,
+      "interaction": {
+        "candidate": "fcd958ceb515342733c3b4a8",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "d0ab2a43512ccab1c854e78777c25af347bdfcf97ca15676cbc547beb0fe4ba4"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/perf",
+      "entry": null,
+      "interaction": {
+        "candidate": "05aaa17cc598ef6129ca8962",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 426,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "f9238d8e787d5ecfbed938e75074b6662d0020b9147f5ff47cd22366ad980908"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/perf",
+      "entry": null,
+      "interaction": {
+        "candidate": "0d3b7676e69f5285b47e8edf",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "d9f5a421169799df10394ae729f615415312b2cb42519d7bc2efccb127534d50"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/tests",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "0898733ed3dc617ecc6ec37d9091d075e8c6fbbae3a73d88915a1fcf33349c5c"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/tests",
+      "entry": null,
+      "interaction": {
+        "candidate": "3dcc039508fe1a016a89a78a",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-ChooseFixture"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 86,
+          "column": 9
+        }
+      },
+      "target": "Flows-AreaPicker",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "ad9c6ebc57fb9947d53baa566b0860edd02e221dd1bbc48b7390070a79fa0745"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/tests",
+      "entry": null,
+      "interaction": {
+        "candidate": "6a26891520edd3afbb72036d",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 514,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "5a5fde7ea9c053b6ac6aef14c4e0f6d5f106be008503f6eb21470c5bd1637cfa"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/tests",
+      "entry": null,
+      "interaction": {
+        "candidate": "af8bb60fc7fee12f07a792da",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "7b89e19c57a0076d16838fee9391281a38f6f8bcce7eb74cdfc7e40dee367b05"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/tests",
+      "entry": null,
+      "interaction": {
+        "candidate": "43dd07930c42c6ce09c586b7",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "c14652f308df665c320e9a7bf3a3732afca2e19e965ef0cb07d393211cdc2351"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/tests",
+      "entry": null,
+      "interaction": {
+        "candidate": "c2cc906f3bd8bf23aa83b856",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-InspectFingerprint"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 426,
+          "column": 9
+        }
+      },
+      "target": "Flows-FingerprintSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "8e08d51405019156b049775d23f32783dde9ecc4a237af78cf9a501c07ec3390"
+    },
+    {
+      "kind": "sheet-dismiss",
+      "route": "/dashboards/tests",
+      "entry": null,
+      "interaction": {
+        "candidate": "135afd1d20cd6f4874e17561",
+        "selector": {
+          "strategy": "id",
+          "value": "Flows-EnlargeScreenshot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/flows/FlowsTab.tsx",
+          "line": 448,
+          "column": 9
+        }
+      },
+      "target": "Flows-ScreenshotSheet",
+      "runnable": true,
+      "expect": "the sheet can be dismissed and the source screen remains usable",
+      "id": "de8f2c9afc5f86de42526e9543942763e8a8ea53efe140b11641647bfa14debe"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/dashboards/tests/[id]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "a83ab0e2055daa27a3a405f2c484355abb13a968a02849b35ca7c192df705fbd"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "0859379ae3d716aa71d688dacb7fdaa214c24f6e82dd25a386ad216455e4ddef"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/showcase",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "3e4511528d65f3f037dfa0dc039e6649c72638d16d47e05a57eef1c63de81303"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil/all-topics",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "b6a4397a5f289f2c55eec1564299c059da5c15a0370481c2bbfc83bcc1deb4ff"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil/alphabet",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "661663e62c44cc751689fb32e5cca329665afe321561d418b077fab6947944a4"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil/handwriting",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "57a46e0d2ade2d28b262178addb9c22f6ae2b01ea7d5eb080af5efdcd49e8630"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "7be0dbf3f6599270554ead7767f182db1412aa3e4f14d023537fc75f62a03c22"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil/lessons/[groupId]/[taskId]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "f89869f5b71783356696825a02faa03aeee02a2cd3279dba555b94fa00b6cddd"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil/lessons/[groupId]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "5eb6571e95a4a03f10a41e3165fdf9cc82795daf7598c424570e7ae25da8c063"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil/review",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "33b72e1f1f28e4f3fed4b80f5629ab4daee0c8c6777d2b797064756623249d79"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/tamil/write/[subjectId]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "bdf3bf7e44c9cb597f44eb770b3f24da17ebc5006ed0c283f7b880fa5e1acb61"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/[threadId]/settings",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "43800ab7675e3a4c80f3b80d0c9c04a97ccf9411d5fa309b09227330ee9b4296"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/about",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "9732b99d717ffbb9c23bd26a6f72199ddb3fd572b76c942659e733588bce2063"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/appearance-settings",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "fc0577f4fbcb27953e70b5eb476722b01664b19c2c9300c5e6bc690d01bc64f5"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/native-chat-settings",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "41c2d9e1d8717fb6fbb694fc5007012aba70e34753c8093842d3fb4018172221"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/notifications",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "87f60950bdf6122c16db534488772781647b144ee5fb187c7b0c2e37c7fc6574"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/settings",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "21ed9b6bbe977638797a5e0231911bdfa0faaa3ada9b230085535eeb57488e63"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/coding-agent/troubleshoot",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "3045da969aac0f3ce45f2416d96cc3d7ae72e1c54cfdd39c4955de29eb2420b5"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/ds-golden-tests",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "abbb1f9fd8e7eae13bf083618a91cfbb049bc71f53e1dc9e3a4fa7b28fa7c477"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "57837448c2061dd78fb6910c3bff3e6c5494a55388047eb47373ef16668f2951"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]/description",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "8c412865ade17e7e8fcde6514ac351f4970c09bc5e545908a48cf747ed435e4e"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]/history",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "2006a8acb2a047a9640747584d184619bf8e1417d9d3145fbdc64da08fb91664"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]/problem",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "d26b71200314e2c6b5f21e55691c21f78288ba8294ae6849a6e5dd9f3bf130c4"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]/rename",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "7d2f9232970d57f970cd542702050ba89b721acc94b6cddef87b4aad82022a4d"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]/reset-code",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "2585a7d5a4bf45686cdac5e3ce0a0dd16f89fafcf369c6b5ee9c0df26d1323aa"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]/submission/[submissionId]",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "cac7547f24fb7417c3d93d51d7c2aead877e613d73cbc80fdca5d3cda8483d92"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/[id]/unsaved",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": false,
+      "parametersRequired": true,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "f77b534d1882cb501796d2bced96b03300571db55e67a591f42db5c43463fc38"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/library/collection",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "8463b7b53d94c2803d400e74aee4b1a2b611db1f69aa8f08e74d5efe9c004524"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/library/contest",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "78f32e0a3859dee6aa005ea3cab1ce582c28072a4eff5e938e86fa004012bc0b"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/login",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "ccde696e0171689b30ae23614d15c287352eb365804adbcac173f9fc10c7865c"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/settings",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "f6a0c83bdc97dddd7f0cd1b96b010f601455f0d69341fe9cccb47be37b7a74a0"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/leetcode/toolbar",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "9db134c45138876f46d23a30290fc42afc40a3d73029c3643ff5dc45d088fc83"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/settings/about",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "41d7d893f3afa82eb99ee37a2cd5f51bb0054cdcf130ea3dfcc32a903fe9ec1c"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/settings/appearance",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "7164f20fd46fb99168f1b4a3334a15549bd24b3c33f32b8834e7ccd0c94bdeef"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/settings",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "91ef67ed5c7bc587dc4fe0445243c5775fa6dd75d753e6f25658ee828908af44"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/settings/mascot",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "ea9323271d75bc3dec859482b49fd456c265f4e720179476568310781139b6a8"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/settings/notifications",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "3f1c1e9d5eb6847ed498e3f8a2b9dd41abad11f4038e94e4766cdc9aa1be920d"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/settings/profile",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "9da5fa2fa94292a66b6fc76ca2706af1112f4e8f663bfc1407809dff10bb26b7"
+    },
+    {
+      "kind": "deep-link",
+      "route": "/settings/storage",
+      "entry": null,
+      "interaction": null,
+      "target": null,
+      "runnable": true,
+      "parametersRequired": false,
+      "expect": "a direct entry resolves and supplies the expected header controls",
+      "id": "9ca2a90f97a94a9a6daa59f82817e4fc5b7d3879397ee1df8a19cdbc2c4e6774"
+    }
+  ],
+  "risks": [
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/showcase",
+      "entry": {
+        "candidate": "893beb2424ed5e4f2782faa6",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemShowcase"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 19,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "843bd310fc7637a962cb9eeb",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/showcase/ShowcaseRouteScreen.tsx",
+          "line": 63,
+          "column": 7
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/ds-golden-tests",
+      "entry": {
+        "candidate": "4649e5491852708ffee2a95f",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDsGoldenTests"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 25,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "f127d4b67e43788cb18d00ac",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/app/ds-golden-tests.tsx",
+          "line": 53,
+          "column": 11
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/coding-agent",
+      "entry": {
+        "candidate": "e38bab537a937aeb27ea29b1",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemCodingAgent"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 31,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "a1c22e383a07c170f528fa70",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/coding-agent/src/ui/T3MobileScreen.tsx",
+          "line": 48,
+          "column": 7
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/coding-agent",
+      "entry": {
+        "candidate": "e38bab537a937aeb27ea29b1",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemCodingAgent"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 31,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "1f8192694efa41295ace3137",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/coding-agent/src/ui/T3MobileScreen.tsx",
+          "line": 57,
+          "column": 12
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/coding-agent",
+      "entry": {
+        "candidate": "e38bab537a937aeb27ea29b1",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemCodingAgent"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 31,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "5b129882196e54ffc270309d",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/coding-agent/src/ui/T3MobileScreen.tsx",
+          "line": 60,
+          "column": 7
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/coding-agent",
+      "entry": {
+        "candidate": "e38bab537a937aeb27ea29b1",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemCodingAgent"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 31,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "e01b46be7ebb8aac506b6502",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/coding-agent/src/ui/T3MobileScreen.tsx",
+          "line": 83,
+          "column": 9
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/coding-agent",
+      "entry": {
+        "candidate": "e38bab537a937aeb27ea29b1",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemCodingAgent"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 31,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "af06f9a2c622baeea8abb744",
+        "selector": null,
+        "source": {
+          "path": "frontend/mla-tamagui/features/coding-agent/src/ui/T3MobileScreen.tsx",
+          "line": 129,
+          "column": 9
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/coding-agent",
+      "entry": {
+        "candidate": "e38bab537a937aeb27ea29b1",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemCodingAgent"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 31,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "20aaafdc4b8408d9d326f0c7",
+        "selector": {
+          "strategy": "id",
+          "value": "MobileT3Header"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/coding-agent/src/ui/T3MobileScreen.tsx",
+          "line": 150,
+          "column": 9
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "444b86d5bb2503c88b61e345",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsIndexScreenHeader"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 18,
+          "column": 7
+        }
+      },
+      "possibleTarget": null,
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "e91f3a3e8e9aec353ce80c8d",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsIndexScreenHeader"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 18,
+          "column": 7
+        }
+      },
+      "possibleTarget": "/",
+      "certainty": "runtime-dependent"
+    },
+    {
+      "kind": "sidebar-root-can-expose-back",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "b1dab15acc8f27bf62867555",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsIndexScreenHeader"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 76,
+          "column": 7
+        }
+      },
+      "possibleTarget": "/",
+      "certainty": "runtime-dependent"
+    }
+  ],
+  "ok": true,
+  "rankedChecks": [
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "e31e3fce8525c5aee8695a60",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Infrastructure"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 88,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/infra",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "9f9fa34ec6925e97323f6ff1cbefaa576b4c65415f500f58503b1c4e516960c8",
+      "priority": {
+        "score": 3.5644,
+        "weights": {
+          "sidebar-return": 4,
+          "regression": 8,
+          "task": 6
+        },
+        "estimatedMs": 5050,
+        "observedTransitionCount": 1
+      },
+      "priorTransitions": [
+        {
+          "crawl": "f2fdf4277513d3c7de1ba85dd4f28d754b3d0104c8a0f19baf2b46055a32b593",
+          "source": "b2cf363b7abe0810f55a9d973a0c681b592d5f58443232ca7ec0901348089e2a",
+          "action": "DashboardsRow-Infrastructure:d63a29eefc9ff4b3ae518258693f72d2e9b3c931dd79059e4e6669be71c66e18",
+          "destination": "98acc8bade5a699e9ce4631ce42307eaa1493b7a51f20ec2d0943e176e3e0818",
+          "durationMs": 1900,
+          "restoreSteps": 1
+        }
+      ],
+      "selection": "priority"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "ec407b2ab7082b66ecb3c2ba",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Performance"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 90,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/perf",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "b96937c905bc8ff4da4481061e2d18073778c9b0c4a9e1e6c85dc97db01af769",
+      "priority": {
+        "score": 3.5301,
+        "weights": {
+          "sidebar-return": 4,
+          "regression": 8,
+          "task": 6
+        },
+        "estimatedMs": 5099,
+        "observedTransitionCount": 1
+      },
+      "priorTransitions": [
+        {
+          "crawl": "f2fdf4277513d3c7de1ba85dd4f28d754b3d0104c8a0f19baf2b46055a32b593",
+          "source": "b2cf363b7abe0810f55a9d973a0c681b592d5f58443232ca7ec0901348089e2a",
+          "action": "DashboardsRow-Performance:7b50fba6f1debba7402d1de187cd60e05eaa7563088e1c75c0e240c018b4c4b9",
+          "destination": "592a7388c9981f6289389f4a9ca51cd4fcbf090bd81392a153abfcd7df8322e4",
+          "durationMs": 1949,
+          "restoreSteps": 1
+        }
+      ],
+      "selection": "priority"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "8c8af1447e0f362ecb18cac5",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Agents"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 89,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/agents",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "8a7293109eb92a7b6265f8768792e8447e0521b81d58b289083239b192a801a6",
+      "priority": {
+        "score": 3.528,
+        "weights": {
+          "sidebar-return": 4,
+          "regression": 8,
+          "task": 6
+        },
+        "estimatedMs": 5102,
+        "observedTransitionCount": 1
+      },
+      "priorTransitions": [
+        {
+          "crawl": "f2fdf4277513d3c7de1ba85dd4f28d754b3d0104c8a0f19baf2b46055a32b593",
+          "source": "b2cf363b7abe0810f55a9d973a0c681b592d5f58443232ca7ec0901348089e2a",
+          "action": "DashboardsRow-Agents:14b36414f1a8745e66ee59812f18853628ab6d33aa79490c073138adeb617849",
+          "destination": "00d8f93d2aa351b522de44469d0cd6e7402c1a597b290785928a300fa878aa7f",
+          "durationMs": 1952,
+          "restoreSteps": 1
+        }
+      ],
+      "selection": "priority"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/dashboards",
+      "entry": {
+        "candidate": "a5c560852860692e3a635763",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemDashboards"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 49,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "a841f9df0f8daca489b74cca",
+        "selector": {
+          "strategy": "id",
+          "value": "DashboardsRow-Flows"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/dashboards/ui/DashboardsIndexScreen.tsx",
+          "line": 91,
+          "column": 11
+        }
+      },
+      "target": "/dashboards/flows",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "dd56efb66c65b48c2a602c75908d5318cc8a9cfa7036f054cea296a133bdb897",
+      "priority": {
+        "score": 3.506,
+        "weights": {
+          "sidebar-return": 4,
+          "regression": 8,
+          "task": 6
+        },
+        "estimatedMs": 5134,
+        "observedTransitionCount": 1
+      },
+      "priorTransitions": [
+        {
+          "crawl": "f2fdf4277513d3c7de1ba85dd4f28d754b3d0104c8a0f19baf2b46055a32b593",
+          "source": "b2cf363b7abe0810f55a9d973a0c681b592d5f58443232ca7ec0901348089e2a",
+          "action": "DashboardsRow-Flows:6896fe8dbbb3f26fb8b34a63caf459a1318ba442fe90e82ab4d67c23b26aad6e",
+          "destination": "3726140e5a70ca2923ef3155e5b2c8ccaaf37644606e221edebb243a6f30abdc",
+          "durationMs": 1984,
+          "restoreSteps": 1
+        }
+      ],
+      "selection": "priority"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "8faa941cfe4f89363d49fe68",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Notifications"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 62,
+          "column": 11
+        }
+      },
+      "target": "/settings/notifications",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "5d9eebecdbc8e7b482429c69e3df6a5d0a82c3552051062ba07c6c8f1a44701d",
+      "priority": {
+        "score": 2.5641,
+        "weights": {
+          "sidebar-return": 4,
+          "affected-root": 3,
+          "unseen-route": 3
+        },
+        "estimatedMs": 3900,
+        "observedTransitionCount": 0
+      },
+      "priorTransitions": [],
+      "selection": "unseen-action"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "a2258c3d0c190c9d33a9e2f3",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Storage"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 78,
+          "column": 11
+        }
+      },
+      "target": "/settings/storage",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "8ede86b93ceb144c049b5d1bfad35edc7504429d3a82305aaf6f630445ff1ea5",
+      "priority": {
+        "score": 2.5641,
+        "weights": {
+          "sidebar-return": 4,
+          "affected-root": 3,
+          "unseen-route": 3
+        },
+        "estimatedMs": 3900,
+        "observedTransitionCount": 0
+      },
+      "priorTransitions": [],
+      "selection": "priority"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "0699b9c0e033771ff3be89df",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-Mascot"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 55,
+          "column": 11
+        }
+      },
+      "target": "/settings/mascot",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "8f327f4500a45a5f05986a75d569ff133b960d4e013e0372941d08b96bf4bcc3",
+      "priority": {
+        "score": 2.5641,
+        "weights": {
+          "sidebar-return": 4,
+          "affected-root": 3,
+          "unseen-route": 3
+        },
+        "estimatedMs": 3900,
+        "observedTransitionCount": 0
+      },
+      "priorTransitions": [],
+      "selection": "priority"
+    },
+    {
+      "kind": "sidebar-child-return",
+      "route": "/settings",
+      "entry": {
+        "candidate": "7d7d4a36dfa1a551213b8c52",
+        "selector": {
+          "strategy": "id",
+          "value": "DrawerItemSettings"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
+          "line": 43,
+          "column": 3
+        }
+      },
+      "interaction": {
+        "candidate": "f0af6a40f42bd569491d03d3",
+        "selector": {
+          "strategy": "id",
+          "value": "SettingsRow-About"
+        },
+        "source": {
+          "path": "frontend/mla-tamagui/features/shell/src/ui/settings/SettingsIndexScreen.tsx",
+          "line": 84,
+          "column": 11
+        }
+      },
+      "target": "/settings/about",
+      "runnable": true,
+      "expect": "Back returns to the sidebar destination and its menu reopens the sidebar",
+      "id": "18bf110060cf390efd3d46d4263901b8fc1e1484a63af08f85bd332702677621",
+      "priority": {
+        "score": 2.3594,
+        "weights": {
+          "sidebar-return": 4,
+          "regression": 8
+        },
+        "estimatedMs": 5086,
+        "observedTransitionCount": 1
+      },
+      "priorTransitions": [
+        {
+          "crawl": "f2fdf4277513d3c7de1ba85dd4f28d754b3d0104c8a0f19baf2b46055a32b593",
+          "source": "7176689e543a466b929ccf57868ebee6b68d42f9b4978ea08472b63476fea37c",
+          "action": "SettingsRow-About:b1944ea18a72bd1ea4e631e0009318577e77c1bd8e50705f34db5fb58ab00861",
+          "destination": "b994c365f97f953f97f38745da9a49bc9f318359c97dc177a404e3894a93b893",
+          "durationMs": 1936,
+          "restoreSteps": 1
+        }
+      ],
+      "selection": "priority"
+    }
+  ]
+}

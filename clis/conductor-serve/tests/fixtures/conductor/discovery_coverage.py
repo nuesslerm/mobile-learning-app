@@ -6,7 +6,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from fuzzer.coverage import merge_coverage, observe, route_to_frontier, summarize_route
+from fuzzer.domain.coverage import merge_coverage, observe, route_to_frontier, summarize_route
 
 
 QUOTED_NAME = r'("(?:\\.|[^"\\])*")'

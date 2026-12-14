@@ -10,9 +10,13 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from fuzzer import checkpoints, crawl, crawl_document, identity
-from fuzzer.driver import DriverError, HarnessDriver
-from fuzzer.paths import PathStore
+from fuzzer.application import checkpoints, crawl as workflow
+from fuzzer.infrastructure import crawl
+from fuzzer.infrastructure import crawl_document
+from fuzzer.domain import identity
+from fuzzer.infrastructure.projection import Projection
+from fuzzer.infrastructure.driver import DriverError, HarnessDriver
+from fuzzer.infrastructure.paths import PathStore
 
 
 def screen(name, *buttons):
@@ -63,7 +67,7 @@ class CrawlTest(unittest.TestCase):
             driver = Fixture()
             initial = crawl.run(driver, store, fixture, stop_requested=lambda: True, **options)
             graph = json.loads(Path(initial["graph"]).read_text())
-            disposition = {"screen": graph["start"], "action": crawl.action_key(fixture["actions"][0]),
+            disposition = {"screen": graph["start"], "action": workflow.action_key(fixture["actions"][0]),
                            "observation": graph["observations"][graph["start"]]}
             result = crawl.run(driver, store, fixture, dataset=RecordedDispositions(), **options)
             self.assertEqual(driver.actions, ["b"])
@@ -98,7 +102,7 @@ class CrawlTest(unittest.TestCase):
             result = crawl.run(driver, store, fixture, **options)
             path = Path(result["graph"])
             graph = json.loads(path.read_text())
-            outcomes = graph["screens"][graph["start"]][crawl.action_key(action)]
+            outcomes = graph["screens"][graph["start"]][workflow.action_key(action)]
             destination, = outcomes
             outcomes[destination]["settleVisible"] = {"id": "mascot.idle", "timeoutMs": 310000}
             path.write_text(json.dumps(graph))
@@ -107,7 +111,7 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(driver.waits, [])
 
             driver.delay = True
-            with patch("fuzzer.checkpoints.time.monotonic", side_effect=count()), patch("fuzzer.checkpoints.time.sleep"):
+            with patch("fuzzer.application.checkpoints.time.monotonic", side_effect=count()), patch("fuzzer.application.checkpoints.time.sleep"):
                 replay = crawl.run(driver, store, fixture, destination=destination, **options)
             self.assertEqual(replay["screen"], destination)
             self.assertEqual(replay["replayedSteps"], 1)
@@ -136,8 +140,8 @@ class CrawlTest(unittest.TestCase):
             path = Path(report["graph"])
             graph = json.loads(path.read_text())
             start = graph["start"]
-            action = crawl.action_key(fixture["actions"][0])
-            sibling_action = crawl.action_key(fixture["actions"][1])
+            action = workflow.action_key(fixture["actions"][0])
+            sibling_action = workflow.action_key(fixture["actions"][1])
             historical, = graph["screens"][start][action]
             current, = graph["screens"][start][sibling_action]
             evidence = graph["screens"][start][action].pop(historical)
@@ -149,8 +153,8 @@ class CrawlTest(unittest.TestCase):
             path.write_text(previous)
 
             driver.drift = True
-            with (patch("fuzzer.checkpoints.time.monotonic", side_effect=count()),
-                  patch("fuzzer.checkpoints.time.sleep"),
+            with (patch("fuzzer.application.checkpoints.time.monotonic", side_effect=count()),
+                  patch("fuzzer.application.checkpoints.time.sleep"),
                   self.assertRaisesRegex(DriverError, "Checkpoint expected screen")):
                 crawl.run(driver, store, fixture, recover_to=historical, **options)
             self.assertEqual(path.read_text(), previous)
@@ -181,7 +185,7 @@ class CrawlTest(unittest.TestCase):
                     self.current = "b"
 
         actions = [{"verb": "tap-on", "strategy": "id", "selector": key} for key in ("a", "b", "deep")]
-        a, b, deep = map(crawl.action_key, actions)
+        a, b, deep = map(workflow.action_key, actions)
         fixture = {"id": "alternate-approach", "reset": "http://localhost/", "actions": actions}
         options = {"platform": "browser", "build": "test", "budget": 4}
         with tempfile.TemporaryDirectory() as root:
@@ -211,8 +215,8 @@ class CrawlTest(unittest.TestCase):
                     path.write_text(saved)
                     driver.history_sensitive = history_sensitive
                     driver.actions.clear()
-                    with (patch("fuzzer.checkpoints.time.monotonic", side_effect=count()),
-                          patch("fuzzer.checkpoints.time.sleep")):
+                    with (patch("fuzzer.application.checkpoints.time.monotonic", side_effect=count()),
+                          patch("fuzzer.application.checkpoints.time.sleep")):
                         result = crawl.run(driver, store, fixture, recover_to=historical, **options)
                     self.assertEqual(driver.actions, expected)
                     self.assertEqual(result["exactResets"], 2)
@@ -314,7 +318,7 @@ class CrawlTest(unittest.TestCase):
         base = {"id": "symbol-recovery", "reset": "http://localhost/", "discover": ["other"]}
         action = {"verb": "swipe", "strategy": "id", "selector": "ReorderableListHandle",
                   "within": "SymbolBarRow-g3", "to": [90, 51]}
-        key = crawl.action_key(action)
+        key = workflow.action_key(action)
         with tempfile.TemporaryDirectory() as root:
             store = PathStore(Path(root))
             driver = SymbolBar()
@@ -341,7 +345,7 @@ class CrawlTest(unittest.TestCase):
 
         base = {"id": "scroll-recovery", "reset": "http://localhost/", "discover": ["b"]}
         action = {"verb": "scroll", "from": [210, 680], "to": [210, 298]}
-        key = crawl.action_key(action)
+        key = workflow.action_key(action)
         with tempfile.TemporaryDirectory() as root:
             store = PathStore(Path(root))
             driver = ScrollFixture()
@@ -384,8 +388,8 @@ class CrawlTest(unittest.TestCase):
             path = Path(first["graph"])
             graph = json.loads(path.read_text())
             start = graph["start"]
-            original_key = crawl.action_key(original)
-            calibrated_key = crawl.action_key(calibrated)
+            original_key = workflow.action_key(original)
+            calibrated_key = workflow.action_key(calibrated)
             viewport, = graph["screens"][start][original_key]
             original_route = graph["screens"][start][original_key][viewport]["route"]
             crawl.run(driver, store, {**fixture, "checkpointScrolls": {start: [calibrated]}}, **options)
@@ -746,7 +750,7 @@ class CrawlTest(unittest.TestCase):
                 # The first command times out after the screen has already moved.
                 driver = ScrollFixture()
                 store = PathStore(Path(root))
-                with patch("fuzzer.driver.subprocess.run", side_effect=[stopped, retry]) as transport:
+                with patch("fuzzer.infrastructure.driver.subprocess.run", side_effect=[stopped, retry]) as transport:
                     first = crawl.run(driver, store, fixture, platform="browser", build="original",
                                       budget=1, traversal="dfs")
                     self.assertTrue(first.get("checkpointed"))
@@ -1303,7 +1307,7 @@ class CrawlTest(unittest.TestCase):
         child = {"text": "Mobile checkout", "locator": parent["locator"] + " > span:nth-child(1)"}
         other = {"text": "Mobile checkout", "locator": ":root > div:nth-child(2)"}
         rows = [parent, child, other]
-        self.assertEqual(crawl.matching(rows, action), [child, other])
+        self.assertEqual(workflow.matching(rows, action), [child, other])
 
     def test_given_repeated_browser_ids_when_discovering_controls_then_each_unique_label_can_be_tapped(self):
         rows = [
@@ -1313,7 +1317,7 @@ class CrawlTest(unittest.TestCase):
         observation = {"dom": rows, "accessibility": [
             {"id": row["id"], "role": row["role"], "name": row["label"]} for row in rows
         ]}
-        actions = crawl.controls(observation, [], ("Toolbar",), "browser")
+        actions = workflow.controls(observation, [], ("Toolbar",), "browser")
         self.assertEqual(len(actions), 2)
 
         class ToolbarDriver:
@@ -1325,7 +1329,7 @@ class CrawlTest(unittest.TestCase):
 
         toolbar = ToolbarDriver()
         for action in actions.values():
-            crawl.perform(toolbar, action, observation)
+            workflow.perform(toolbar, action, observation)
 
         self.assertEqual(toolbar.removed, [("text", "^Remove Dedent$"), ("text", "^Remove Indent$")])
 
@@ -1337,19 +1341,19 @@ class CrawlTest(unittest.TestCase):
         opened = {"dom": [toggle, title]}
         options = {"browser_ids": [re.compile("EditorSettingsSymbolBar")]}
 
-        before_actions = crawl.controls(before, [declared], (), "browser", **options)
-        opened_actions = crawl.controls(opened, [declared], (), "browser", **options)
+        before_actions = workflow.controls(before, [declared], (), "browser", **options)
+        opened_actions = workflow.controls(opened, [declared], (), "browser", **options)
 
         self.assertEqual(before_actions, opened_actions)
-        self.assertEqual(crawl.deferred_actions(before, before_actions), [])
-        self.assertEqual(crawl.deferred_actions(opened, opened_actions), [crawl.action_key(declared)])
+        self.assertEqual(workflow.deferred_actions(before, before_actions), [])
+        self.assertEqual(workflow.deferred_actions(opened, opened_actions), [workflow.action_key(declared)])
 
     def test_given_a_saved_list_recreated_on_reset_when_crawled_then_its_label_and_checkpoint_are_reusable(self):
         def capture(timestamp, position=1, label="DFS saved-list journey"):
             control = f"AlgorithmsSavedList-list-{timestamp}-{position}"
             observation = {"dom": [{"id": control, "role": "button", "label": label}],
                            "accessibility": [{"id": control, "role": "button", "name": label}]}
-            actions = crawl.controls(observation, [], (), "browser", discover_visible=True)
+            actions = workflow.controls(observation, [], (), "browser", discover_visible=True)
             checkpoint, _ = identity.identify("browser", observation, actions, {}, {})
             return checkpoint, list(actions.values())
 
@@ -1365,7 +1369,7 @@ class CrawlTest(unittest.TestCase):
             "tap": {"verb": "tap-on", "selector": "editor", "strategy": "id"},
             "swipe": {"verb": "swipe", "selector": "editor", "strategy": "id", "to": [30, 45]},
         }
-        self.assertEqual(crawl.deferred_actions(observation, actions), ["tap"])
+        self.assertEqual(workflow.deferred_actions(observation, actions), ["tap"])
 
     def test_given_one_control_changes_when_crawled_then_only_its_action_reopens(self):
         class BuildOne(Fixture):
@@ -1472,7 +1476,7 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(resumed.actions, ["b", "hold", "next"])
 
     def test_given_a_cycle_when_selecting_the_depth_frontier_then_known_screens_are_not_revisited(self):
-        from fuzzer.coverage import depth_frontier
+        from fuzzer.domain.coverage import depth_frontier
 
         screens = {"root": {"a": {"child": {}}, "b": {}},
                    "child": {"back": {"root": {}}, "blocked": {}, "deep": {}}}
@@ -1481,7 +1485,7 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(route, [{"screen": "root", "target": "a", "nextScreen": "child"}])
 
     def test_given_ranked_frontier_when_preferred_action_is_near_then_ranker_preserves_cost_and_reachability(self):
-        from fuzzer.coverage import ranked_frontier
+        from fuzzer.domain.coverage import ranked_frontier
 
         screens = {
             "root": {"go": {"child": {}}, "fallback": {}},
@@ -1527,7 +1531,7 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(result["coverage"]["pending"], 1)
 
     def test_given_a_live_shortcut_when_ranking_then_keep_the_rooted_witness_for_restore(self):
-        from fuzzer.coverage import ranked_frontier
+        from fuzzer.domain.coverage import ranked_frontier
 
         screens = {
             "root": {"left": {"near": {}}, "right": {"start": {}}, "enter": {"live": {}}},
@@ -1567,11 +1571,11 @@ class CrawlTest(unittest.TestCase):
             replay = crawl.run(driver, store, fixture, platform="browser", build="a", budget=1, destination=destination)
         self.assertEqual(driver.actions, ["SheetHandle", "SheetHandle"])
         self.assertEqual(replay["replayedSteps"], 1)
-        self.assertFalse(crawl.controls(screen("Sheet", "SheetHandle", "SheetHandle"), [swipe], (), "browser"))
-        self.assertFalse(crawl.controls(screen("Closed"), [swipe], (), "browser"))
+        self.assertFalse(workflow.controls(screen("Sheet", "SheetHandle", "SheetHandle"), [swipe], (), "browser"))
+        self.assertFalse(workflow.controls(screen("Closed"), [swipe], (), "browser"))
 
     def test_given_a_moved_handle_when_replayed_then_swipe_starts_at_its_current_bounds(self):
-        from fuzzer.driver import HarnessDriver
+        from fuzzer.infrastructure.driver import HarnessDriver
 
         calls = []
         driver = HarnessDriver("wf", "browser", "fixture")
@@ -1592,11 +1596,11 @@ class CrawlTest(unittest.TestCase):
             {"id": "Handle", "locator": "app :: main > div:nth-child(2) > span", "gestureReachable": True},
         ]
         observation = {"dom": rows, "accessibility": []}
-        offered = crawl.controls(observation, [action], (), "browser")
+        offered = workflow.controls(observation, [action], (), "browser")
         self.assertEqual(list(offered.values()), [action])
-        self.assertEqual(crawl.deferred_actions(observation, offered), [])
-        self.assertFalse(crawl.controls({"dom": rows[:2], "accessibility": []}, [action], (), "browser"))
-        self.assertFalse(crawl.controls({"dom": [*rows, rows[-1]], "accessibility": []}, [action], (), "browser"))
+        self.assertEqual(workflow.deferred_actions(observation, offered), [])
+        self.assertFalse(workflow.controls({"dom": rows[:2], "accessibility": []}, [action], (), "browser"))
+        self.assertFalse(workflow.controls({"dom": [*rows, rows[-1]], "accessibility": []}, [action], (), "browser"))
 
         calls = []
         driver = HarnessDriver("wf", "browser", "fixture")
@@ -1609,7 +1613,7 @@ class CrawlTest(unittest.TestCase):
 
     def test_given_an_occluded_label_when_resuming_then_only_the_reachable_settings_control_is_tapped(self):
         action = {"verb": "tap-on", "strategy": "text", "selector": "Settings"}
-        key = crawl.action_key(action)
+        key = workflow.action_key(action)
         locator = ":root > body:nth-child(2) > button:nth-child(2)"
 
         class Menus(Fixture):
@@ -1656,14 +1660,14 @@ class CrawlTest(unittest.TestCase):
                 {"label": "Settings", "locator": ":root > body:nth-child(2) > button:nth-child(1)",
                  "frame": "app", "hitReachable": True},
             ], "accessibility": []}
-            self.assertEqual(crawl.deferred_actions(view, {key: action}), [key])
+            self.assertEqual(workflow.deferred_actions(view, {key: action}), [key])
             with self.assertRaisesRegex(DriverError, "missing or ambiguous"):
-                crawl.perform(driver, action, view)
+                workflow.perform(driver, action, view)
             self.assertEqual(len(driver.actions), 1)
 
             view["dom"][0]["html"] = '<div aria-label="Settings">'
             view["dom"][1]["hitReachable"] = False
-            self.assertEqual(crawl.deferred_actions(view, {key: action}), [key])
+            self.assertEqual(workflow.deferred_actions(view, {key: action}), [key])
 
     def test_given_matching_labels_in_two_panels_when_tap_is_scoped_then_only_the_header_is_used(self):
         action = {"verb": "tap-on", "strategy": "text", "selector": "Settings", "within": "FeedHeader"}
@@ -1674,34 +1678,34 @@ class CrawlTest(unittest.TestCase):
             {"text": "Settings", "locator": "app :: main > header > button > span"},
             {"label": "Settings", "locator": "app :: nav > button"},
         ], "accessibility": []}
-        self.assertEqual(list(crawl.controls(observation, [action], (), "browser").values()), [action])
-        self.assertFalse(crawl.controls(observation, [action], (), "ios"))
+        self.assertEqual(list(workflow.controls(observation, [action], (), "browser").values()), [action])
+        self.assertFalse(workflow.controls(observation, [action], (), "ios"))
 
         calls = []
         driver = HarnessDriver("wf", "browser", "fixture")
         driver._run = lambda *args: calls.append(args)
-        crawl.perform(driver, action, observation)
+        workflow.perform(driver, action, observation)
         self.assertEqual(calls, [("tap-on", "--text", "^Settings$", "--css", '[data-testid="FeedHeader"] *')])
 
     def test_given_an_accessible_row_outside_the_viewport_when_discovered_then_its_tap_waits_for_scroll(self):
         row = {"id": "TestsRow-13", "role": "button", "name": "Fixture test"}
         clipped = {"dom": [{"id": "TestsList"}], "accessibility": [row]}
         visible = {"dom": [*clipped["dom"], {"id": row["id"], "hitReachable": True}], "accessibility": [row]}
-        before = crawl.controls(clipped, [], ("TestsRow-",), "browser")
-        after = crawl.controls(visible, [], ("TestsRow-",), "browser")
+        before = workflow.controls(clipped, [], ("TestsRow-",), "browser")
+        after = workflow.controls(visible, [], ("TestsRow-",), "browser")
         key, = before
         self.assertEqual(after, before)
-        self.assertEqual(crawl.deferred_actions(clipped, before), [key])
-        self.assertEqual(crawl.deferred_actions(visible, after), [])
+        self.assertEqual(workflow.deferred_actions(clipped, before), [key])
+        self.assertEqual(workflow.deferred_actions(visible, after), [])
 
     def test_given_a_menu_covers_back_when_crawling_then_back_waits_for_the_menu_to_close(self):
         back = {"id": "CollectionBack", "label": "Back", "hitReachable": False}
         covered = {"dom": [back], "accessibility": []}
         exposed = {"dom": [{**back, "hitReachable": True}], "accessibility": []}
-        actions = crawl.controls(covered, [{"verb": "back"}], (), "browser")
+        actions = workflow.controls(covered, [{"verb": "back"}], (), "browser")
         key, = actions
-        self.assertEqual(crawl.deferred_actions(covered, actions), [key])
-        self.assertEqual(crawl.deferred_actions(exposed, actions), [])
+        self.assertEqual(workflow.deferred_actions(covered, actions), [key])
+        self.assertEqual(workflow.deferred_actions(exposed, actions), [])
 
     def test_given_occluded_controls_when_crawled_then_they_stay_pending_without_a_tap(self):
         class Covered(Fixture):
@@ -1774,7 +1778,7 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(replay["replayedSteps"], 2)
 
     def test_given_volatile_markup_when_fingerprinted_then_semantic_screen_and_state_determine_identity(self):
-        from fuzzer.identity import identify
+        from fuzzer.domain.identity import identify
 
         def fingerprint(text, state, *, role="heading", position=10):
             observation = {"elements": [
@@ -1870,7 +1874,6 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(dependent["route"][0]["target"], transition["action"])
 
     def test_given_fixture_receipts_when_state_is_read_then_only_current_allowlisted_fields_affect_identity(self):
-        from fuzzer.identity import Projection
 
         with tempfile.TemporaryDirectory() as root:
             file = Path(root) / "state.jsonl"
@@ -1887,7 +1890,7 @@ class CrawlTest(unittest.TestCase):
             self.assertEqual(projection.read(), {"mode": "empty"})
 
     def test_given_a_rejected_action_when_recovery_runs_then_original_failure_and_assisted_edge_are_saved(self):
-        from fuzzer.driver import DriverError
+        from fuzzer.infrastructure.driver import DriverError
 
         class Rejects(Fixture):
             def tap(self, strategy, selector):
@@ -1959,7 +1962,7 @@ class CrawlTest(unittest.TestCase):
                               {"role": "button", "name": "Below fold"},
                               {"role": "textbox", "name": "Search"}],
         }
-        actions = crawl.controls(observation, [], (), "browser", discover_visible=True, exclude_labels=("Delete",))
+        actions = workflow.controls(observation, [], (), "browser", discover_visible=True, exclude_labels=("Delete",))
         self.assertEqual({(action["strategy"], action["selector"]) for action in actions.values()},
                          {("id", "open-menu"), ("text", "Show projects")})
 
@@ -1976,7 +1979,7 @@ class CrawlTest(unittest.TestCase):
             result = crawl.run(Capture(), store, fixture, platform="browser", build="a", budget=10)
             graph = json.loads(Path(result["graph"]).read_text())
             root_evidence = graph["startEvidence"]
-            destinations = graph["screens"][graph["start"]][crawl.action_key(fixture["actions"][0])]
+            destinations = graph["screens"][graph["start"]][workflow.action_key(fixture["actions"][0])]
             evidence = [root_evidence, *destinations.values()]
             self.assertEqual(len({entry["screenshot"] for entry in evidence}), 2)
             for entry in evidence:
@@ -2007,7 +2010,7 @@ class CrawlTest(unittest.TestCase):
                 self.assertTrue((store.directory / graph["screenEvidence"][fingerprint]["screenshot"]).is_file())
 
     def test_given_platform_back_capabilities_when_crawling_then_each_uses_a_supported_action(self):
-        from fuzzer.driver import HarnessDriver
+        from fuzzer.infrastructure.driver import HarnessDriver
 
         calls = []
         action = {"verb": "back"}
@@ -2015,25 +2018,25 @@ class CrawlTest(unittest.TestCase):
             with self.subTest(platform=platform):
                 driver = HarnessDriver("wf", platform, "fixture")
                 driver._run = lambda *values: calls.append(values)
-                available = crawl.controls(screen("Second", "Back"), [action], (), platform)
+                available = workflow.controls(screen("Second", "Back"), [action], (), platform)
                 self.assertEqual(len(available), 1)
                 driver.gesture(action, {})
                 if platform == "android":
                     self.assertEqual(calls[-1], ("back",))
                 else:
                     self.assertEqual(calls[-1], ("tap-on", "--text", "^Back$"))
-                    self.assertEqual(crawl.controls(screen("Root"), [action], (), platform), {})
+                    self.assertEqual(workflow.controls(screen("Root"), [action], (), platform), {})
 
     def test_given_generated_control_ids_when_discovered_then_stable_labels_keep_paths_replayable(self):
-        from fuzzer.identity import identify
+        from fuzzer.domain.identity import identify
 
         def observe(identifier):
             return {"elements": [{"role": "button", "id": f"fixture-{identifier}", "text": "Open"}]}
 
         first = observe("9f2271e8-c5e4-4a81-bd40-8775fc11fe96")
         second = observe("080f014b-ca2c-4ac4-a769-b3c9f120d0c0")
-        a = crawl.controls(first, [], ("fixture-",), "browser")
-        b = crawl.controls(second, [], ("fixture-",), "browser")
+        a = workflow.controls(first, [], ("fixture-",), "browser")
+        b = workflow.controls(second, [], ("fixture-",), "browser")
         self.assertEqual(list(a.values()), [{"verb": "tap-on", "strategy": "text", "selector": "Open"}])
         self.assertEqual(a, b)
         self.assertEqual(identify("browser", first, a, {}, {})[0], identify("browser", second, b, {}, {})[0])

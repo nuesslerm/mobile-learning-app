@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from fuzzer.tracing import GoalTrace, with_run_id
+from fuzzer.infrastructure.tracing import GoalTrace, with_run_id
 
 
 class TraceTest(unittest.TestCase):
@@ -14,7 +14,7 @@ class TraceTest(unittest.TestCase):
             tracer = GoalTrace(None, "browser")
         with tracer.span("crawl"):
             tracer.call("tap", lambda: None)
-        with patch("fuzzer.tracing.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(b"{}")) as post:
+        with patch("fuzzer.infrastructure.tracing.request.urlopen", side_effect=lambda *a, **k: io.BytesIO(b"{}")) as post:
             receipt = tracer.flush({"fuzzer.crawl.attempted": (1, "1")})
         trace_call, metric_call = [call.args[0] for call in post.call_args_list]
         self.assertEqual([call.full_url for call in (trace_call, metric_call)],
@@ -36,7 +36,7 @@ class TraceTest(unittest.TestCase):
             tracer.call("accessibility", lambda: [])
             tracer.call("tap", lambda: "native-button")
             goal["api.outcome"] = "passed"
-        with patch("fuzzer.tracing.request.urlopen", return_value=io.BytesIO(b"{}")) as post:
+        with patch("fuzzer.infrastructure.tracing.request.urlopen", return_value=io.BytesIO(b"{}")) as post:
             tracer.flush()
         payload = json.loads(post.call_args.args[0].data)
         resource = payload["resourceSpans"][0]

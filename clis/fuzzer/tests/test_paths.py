@@ -2,10 +2,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fuzzer.driver import DriverError
-from fuzzer.path_flow import record
-from fuzzer.replay import ReplayError, run as replay
-from fuzzer.paths import PathStore, normalize
+from fuzzer.infrastructure.driver import DriverError
+from fuzzer.application.path_flow import record
+from fuzzer.application.replay import ReplayError, run as replay
+from fuzzer.infrastructure.paths import PathStore, normalize
 
 
 class Fixture:

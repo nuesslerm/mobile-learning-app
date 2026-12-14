@@ -9,25 +9,34 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
-from .planner import InvalidDecision, choose_tap
-from . import crawl, desktop_fixture, feature_test, image_archive, path_flow, prompt_queue, repository_artifact
-from . import replay as replay_flow
-from .dataset import Dataset
-from .paths import PathStore
-from .validators import Validation
+from .domain.interaction import DriverError, literal_selector, visible_labels
+from .infrastructure.driver import HarnessDriver
+from .infrastructure.planner import InvalidDecision, choose_tap
+from .infrastructure import crawl
+from .infrastructure import analysis
+from .infrastructure import desktop_fixture
+from .application import feature_test
+from .infrastructure import image_archive
+from .application import path_flow
+from .infrastructure import prompt_queue
+from .infrastructure import repository_artifact
+from .application import replay as replay_flow
+from .infrastructure.dataset import Dataset
+from .infrastructure.paths import PathStore, read_document
+from .infrastructure.command_trace import CommandTrace
+from .infrastructure.validators import Validation
 
 
 SCHEMA = "fuzzer-probe/1"
 
 
 class Parser(argparse.ArgumentParser):
-    def error(self, message):
+    def error(self, message: str) -> None:
         print(json.dumps({"schema": SCHEMA, "ok": False, "error": message}))
         self.exit(2)
 
 
-def _parse():
+def _parse() -> argparse.Namespace:
     parser = Parser(prog="wf fuzzer")
     parser.add_argument("--wf", required=True, help=argparse.SUPPRESS)
     common = Parser(add_help=False)
@@ -75,6 +84,7 @@ def _parse():
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
     mode.add_argument("--recover-to", help="Reattach an archived destination after two exact replays")
     crawl_parser.add_argument("--recover", action="store_true", help="Use the planner after a rejected fixture action")
+    verbs.add_parser("check-code", help="Check analyzer types, Python annotations and types, and fuzzer boundaries")
     interaction_map = verbs.add_parser("interaction-map", help="Extract a source-only interaction inventory")
     interaction_map.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     interaction_map.add_argument("--app", type=Path, default=Path("frontend/mla-tamagui"))
@@ -233,7 +243,7 @@ def _dispatch(driver, args, validate):
                            choose=_planner_choice if choices else None, approved=choices, validate=validate)
 
 
-def main():
+def main() -> int:
     args = _parse()
     report = {"schema": f"fuzzer-{args.verb}/1"}
     if hasattr(args, "platform"):
@@ -244,18 +254,12 @@ def main():
     try:
         if args.verb == "fixture":
             return desktop_fixture.serve(args.export, args.out, args.port)
-        if args.verb == "interaction-map":
-            analyzer = Path(__file__).with_name("interaction_map.cjs")
-            try:
-                result = subprocess.run(
-                    ["node", str(analyzer), str(args.root.resolve()), str(args.app)],
-                    capture_output=True, text=True, timeout=120, check=False,
-                )
-            except subprocess.TimeoutExpired as error:
-                raise ValueError("Interaction map analysis exceeded 120 seconds") from error
-            if result.returncode:
-                raise ValueError(result.stderr.strip() or "Interaction map analysis failed")
-            mapping = json.loads(result.stdout)
+        if args.verb == "check-code":
+            from .infrastructure.code_checks import check
+
+            report.update(check(Path(__file__).resolve().parents[2]))
+        elif args.verb == "interaction-map":
+            mapping = analysis.interaction_map(args.root, args.app)
             if args.out:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 args.out.write_text(json.dumps(mapping, indent=2) + "\n", encoding="utf-8")
@@ -265,9 +269,9 @@ def main():
                 report.update(mapping)
             report["ok"] = True
         elif args.verb == "navigation-contracts":
-            from . import navigation_contracts
+            from .application import navigation_contracts
 
-            planned = navigation_contracts.plan(json.loads(args.map.read_text(encoding="utf-8")))
+            planned = analysis.plan(json.loads(args.map.read_text(encoding="utf-8")))
             if args.verify:
                 case = next((item for item in planned["checks"] if item["id"] == args.verify), None)
                 if case is None:
@@ -278,8 +282,8 @@ def main():
                     checked = navigation_contracts.verify_sidebar_child(driver, case, args.reset, args.screenshots)
                 report.update(verification=checked, ok=checked["passed"])
                 if args.record_to:
-                    from .dataset import run_request
-                    from .navigation_priority import evidence
+                    from .infrastructure.dataset import run_request
+                    from .infrastructure.navigation_priority import evidence
 
                     dataset = Dataset(args.wf, args.record_to)
                     try:
@@ -297,7 +301,7 @@ def main():
             else:
                 report.update(planned, ok=True)
                 if args.rank_against:
-                    from .navigation_priority import rank
+                    from .infrastructure.navigation_priority import rank
 
                     try:
                         report["rankedChecks"] = rank(planned, args.rank_against, task_routes=args.task_route,
@@ -391,6 +395,7 @@ def main():
         elif args.verb == "test":
             report.update(feature_test.run_cases(
                 open_driver, PathStore(args.store), catalog=args.catalog,
+                validation_factory=Validation, trace_factory=CommandTrace, read_catalog=read_document,
                 goal=args.goal, platform=args.platform, url=args.open, choose=_planner_choice,
                 command_trace=args.command_trace, find_cmds=args.find_cmds,
             ))

@@ -7,7 +7,7 @@ import unittest
 
 
 REPO = Path(__file__).resolve().parents[3]
-ANALYZER = REPO / "clis/fuzzer/interaction_map.cjs"
+ANALYZER = REPO / "clis/fuzzer/analysis/src/cli.mts"
 TYPESCRIPT = REPO / "frontend/mla-tamagui/node_modules/typescript"
 
 
@@ -31,7 +31,7 @@ class InteractionMapTests(unittest.TestCase):
 
     def analyze(self):
         result = subprocess.run(
-            ["node", str(ANALYZER), str(self.workspace), "app"],
+            ["node", "--experimental-strip-types", str(ANALYZER), "map", str(self.workspace), "app"],
             capture_output=True, text=True, timeout=30, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)

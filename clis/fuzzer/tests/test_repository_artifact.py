@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fuzzer.repository_artifact import stage
+from fuzzer.infrastructure.repository_artifact import stage
 
 
 class RepositoryArtifactTest(unittest.TestCase):
@@ -32,9 +32,9 @@ class RepositoryArtifactTest(unittest.TestCase):
                 with (evidence / name).open("wb") as file:
                     file.truncate(size)
 
-            with (patch("fuzzer.repository_artifact.subprocess.run", side_effect=git),
-                  patch("fuzzer.repository_artifact.MAX_STAGE_BLOB_BYTES", screenshot_archive_bytes),
-                  patch("fuzzer.repository_artifact.MAX_STAGE_PUSH_BYTES", screenshot_archive_bytes + compressed_index_bytes, create=True)):
+            with (patch("fuzzer.infrastructure.repository_artifact.subprocess.run", side_effect=git),
+                  patch("fuzzer.infrastructure.repository_artifact.MAX_STAGE_BLOB_BYTES", screenshot_archive_bytes),
+                  patch("fuzzer.infrastructure.repository_artifact.MAX_STAGE_PUSH_BYTES", screenshot_archive_bytes + compressed_index_bytes, create=True)):
                 self.assertEqual(stage(evidence, revision)["ref"], f"refs/wf/fuzzer-evidence/{revision}")
 
     def test_given_a_busy_shared_state_when_staging_crawl_evidence_then_its_own_ref_is_immutable(self):
@@ -111,9 +111,9 @@ class RepositoryArtifactTest(unittest.TestCase):
                         return subprocess.CompletedProcess(command, 1, "", "Connection closed")
                 return run(command, **kwargs)
 
-            with (chdir(repo), patch("fuzzer.repository_artifact.MAX_STAGE_BLOB_BYTES", 16),
-                  patch("fuzzer.repository_artifact.MAX_STAGE_PUSH_BYTES", 20, create=True),
-                  patch("fuzzer.repository_artifact.subprocess.run", side_effect=interrupt)):
+            with (chdir(repo), patch("fuzzer.infrastructure.repository_artifact.MAX_STAGE_BLOB_BYTES", 16),
+                  patch("fuzzer.infrastructure.repository_artifact.MAX_STAGE_PUSH_BYTES", 20, create=True),
+                  patch("fuzzer.infrastructure.repository_artifact.subprocess.run", side_effect=interrupt)):
                 with self.assertRaisesRegex(ValueError, "Connection closed"):
                     stage(evidence, revision)
                 self.assertEqual(git("--git-dir", str(remote), "for-each-ref", final_ref), b"")

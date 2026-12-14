@@ -11,8 +11,9 @@ from threading import Event
 import unittest
 from unittest.mock import patch
 
-from fuzzer import crawl, image_archive
-from fuzzer.dataset import Dataset, path_metrics
+from fuzzer.infrastructure import crawl
+from fuzzer.infrastructure import image_archive
+from fuzzer.infrastructure.dataset import Dataset, path_metrics
 
 
 def write_screenshot_archive(path, screenshots):
@@ -246,7 +247,7 @@ class DatasetTest(unittest.TestCase):
                                    (locator, sha256(old.read_bytes()).hexdigest()))
 
             dataset = Dataset("wf", database)
-            with patch("fuzzer.repository_artifact.download", return_value=nullcontext(old)) as download:
+            with patch("fuzzer.infrastructure.repository_artifact.download", return_value=nullcontext(old)) as download:
                 receipt = dataset.compact_archive([new], output, include_linked=True)
             download.assert_called_once_with(locator)
             self.assertEqual(receipt["uniqueImages"], 2)
@@ -255,7 +256,7 @@ class DatasetTest(unittest.TestCase):
 
             saved = output.read_bytes()
             write_screenshot_archive(old, [(old_source, "1" * 64, blue)])
-            with patch("fuzzer.repository_artifact.download", return_value=nullcontext(old)):
+            with patch("fuzzer.infrastructure.repository_artifact.download", return_value=nullcontext(old)):
                 with self.assertRaisesRegex(ValueError, "no longer matches its SQLite reference"):
                     dataset.compact_archive([new], output, include_linked=True)
             self.assertEqual(output.read_bytes(), saved)

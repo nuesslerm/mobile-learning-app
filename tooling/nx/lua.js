@@ -33,7 +33,11 @@ const HARNESS = {
   ],
 };
 
-const BROWSER_SHELL = ['@tooling/device-frame-ui', '@tooling/browser-harness', '@lib/device-frame'];
+const BROWSER_SHELL = [
+  ['@tooling/device-frame-ui', 'clis/harness-browser/plugins/device-frame-ui'],
+  ['@tooling/browser-harness', 'tooling/browser-harness'],
+  ['@lib/device-frame', 'frontend/libraries/device-frame'],
+];
 
 function header(text) {
   if (!text.startsWith('--[[---\n')) return null;
@@ -124,7 +128,7 @@ function project(root, file, fields) {
     tags: ['e2e'],
     // not the services it calls: their own deployment verification tests cover them (owner, 18 Oct)
     // a browser test renders in the shell page (the frame, its keyboard and the harness page), so a change there affects it
-    implicitDependencies: list(fields.platform || 'android').includes('browser') ? [...dependsOn, ...BROWSER_SHELL] : dependsOn,
+    implicitDependencies: list(fields.platform || 'android').includes('browser') ? [...dependsOn, ...BROWSER_SHELL.filter(([, dir]) => existsSync(join(root, dir, 'package.json'))).map(([name]) => name)] : dependsOn,
     targets,
   };
 }

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from fuzzer.navigation_priority import rank
+from fuzzer.infrastructure.navigation_priority import rank
 
 
 def candidate(index):
@@ -20,7 +20,7 @@ class NavigationPriorityTests(unittest.TestCase):
                 "durationMs": 150, "restoreSteps": 1}
         history = {(f"child-{i}", "/root", f"/root/{i}"): [seen] for i in range(6)}
         routes = {f"/root/{i}" for i in range(7)}
-        with patch("fuzzer.navigation_priority.evidence", return_value=(history, {("entry", "child-4")}, routes)):
+        with patch("fuzzer.infrastructure.navigation_priority.evidence", return_value=(history, {("entry", "child-4")}, routes)):
             ordered = rank(plan, task_routes=["/root/4"], changed=["child-3.tsx"], limit=5)
         self.assertEqual(ordered[0]["id"], "4")
         self.assertEqual(ordered[0]["priorTransitions"], [seen])

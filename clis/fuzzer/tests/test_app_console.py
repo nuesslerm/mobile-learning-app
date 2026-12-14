@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from fuzzer.app_console import FixtureConsole
+from fuzzer.infrastructure.app_console import FixtureConsole
 
 
 class FakeBrowser:
@@ -20,13 +20,13 @@ class AppConsoleTest(unittest.TestCase):
                "EXPO_PUBLIC_BETTERSTACK_TOKEN": "fixture-token"}
         fixture = {"id": "library", "reset": "http://127.0.0.1:8000/reset"}
         browser.lines = ["info: app.boot {context: 'earlier-run'}"]
-        with patch.dict("os.environ", env, clear=True), patch("fuzzer.app_console._event_names",
+        with patch.dict("os.environ", env, clear=True), patch("fuzzer.infrastructure.app_console._event_names",
                                                            return_value={"app.boot", "route.change"}):
             console = FixtureConsole.open(browser, fixture, "fuzz-run")
         browser.lines = [*browser.lines, "debug: route.change {token: 'do-not-forward'}",
                          "info: account.custom.unknown {secret: 'do-not-forward'}",
                          "info: app.boot {context: 'new-run'}"]
-        with patch("fuzzer.app_console._post", return_value=True) as post:
+        with patch("fuzzer.infrastructure.app_console._post", return_value=True) as post:
             self.assertEqual(console.close(), {"appLogsSent": 2, "appLogsPending": 0})
         host, batch, token = post.call_args.args
         self.assertEqual((host, token), ("https://fixture.betterstackdata.com", "fixture-token"))
@@ -52,7 +52,7 @@ class AppConsoleTest(unittest.TestCase):
         console = FixtureConsole(browser, "library", "fuzz-run",
                                  "https://fixture.betterstackdata.com", "fixture-token", {"app.boot"})
         browser.next_position += 2
-        with patch("fuzzer.app_console._post", return_value=True) as post:
+        with patch("fuzzer.infrastructure.app_console._post", return_value=True) as post:
             self.assertEqual(console.close()["appLogsSent"], 2)
         self.assertEqual([row["message"] for row in post.call_args.args[1]], ["app.boot", "app.boot"])
 
@@ -62,11 +62,11 @@ class AppConsoleTest(unittest.TestCase):
 
     def test_given_an_ingest_failure_when_the_crawl_finishes_then_unsent_events_are_retried(self):
         browser = FakeBrowser()
-        with patch("fuzzer.app_console.monotonic", side_effect=[0, 31, 32]):
+        with patch("fuzzer.infrastructure.app_console.monotonic", side_effect=[0, 31, 32]):
             console = FixtureConsole(browser, "library", "fuzz-run",
                                      "https://fixture.betterstackdata.com", "fixture-token", {"app.boot"})
             browser.lines = ["info: app.boot {}"]
-            with patch("fuzzer.app_console._post", side_effect=[False, True]) as post:
+            with patch("fuzzer.infrastructure.app_console._post", side_effect=[False, True]) as post:
                 console.capture()
                 self.assertEqual(console.close(), {"appLogsSent": 1, "appLogsPending": 0})
         self.assertEqual(post.call_count, 2)

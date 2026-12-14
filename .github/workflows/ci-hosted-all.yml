@@ -482,6 +482,12 @@ jobs:
       - name: "Check package lint and cache configuration"
         if: "${{ ('backend' == 'mobile' || 'backend' == 'all') && matrix.shard == fromJSON(needs.backend_core-plan.outputs.core_run_shards)[0] }}"
         run: "wf check --task-config"
+      - name: "Check package languages and fuzzer architecture"
+        if: "${{ ('backend' == 'cli' || 'backend' == 'all') && matrix.shard == fromJSON(needs.backend_core-plan.outputs.core_run_shards)[0] }}"
+        run: |
+          pipx install uv==0.8.3
+          wf check --arch
+          wf fuzzer check-code
       - name: "The test plan"
         env:
           PLAN: "${{ needs.backend_core-plan.outputs.plan }}"
@@ -1429,6 +1435,12 @@ jobs:
       - name: "Check package lint and cache configuration"
         if: "${{ ('cli' == 'mobile' || 'cli' == 'all') && matrix.shard == fromJSON(needs.cli_core-plan.outputs.core_run_shards)[0] }}"
         run: "wf check --task-config"
+      - name: "Check package languages and fuzzer architecture"
+        if: "${{ ('cli' == 'cli' || 'cli' == 'all') && matrix.shard == fromJSON(needs.cli_core-plan.outputs.core_run_shards)[0] }}"
+        run: |
+          pipx install uv==0.8.3
+          wf check --arch
+          wf fuzzer check-code
       - name: "The test plan"
         env:
           PLAN: "${{ needs.cli_core-plan.outputs.plan }}"
@@ -4446,6 +4458,12 @@ jobs:
       - name: "Check package lint and cache configuration"
         if: "${{ ('mobile' == 'mobile' || 'mobile' == 'all') && matrix.shard == fromJSON(needs.mobile_core-plan.outputs.core_run_shards)[0] }}"
         run: "wf check --task-config"
+      - name: "Check package languages and fuzzer architecture"
+        if: "${{ ('mobile' == 'cli' || 'mobile' == 'all') && matrix.shard == fromJSON(needs.mobile_core-plan.outputs.core_run_shards)[0] }}"
+        run: |
+          pipx install uv==0.8.3
+          wf check --arch
+          wf fuzzer check-code
       - name: "The test plan"
         env:
           PLAN: "${{ needs.mobile_core-plan.outputs.plan }}"

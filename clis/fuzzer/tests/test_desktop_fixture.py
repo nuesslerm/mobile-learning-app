@@ -3,7 +3,7 @@ import socket
 from threading import Thread
 import unittest
 
-from fuzzer.desktop_fixture import DesktopHandler
+from fuzzer.infrastructure.desktop_fixture import DesktopHandler
 
 
 class FixtureSocket(socket.socket):

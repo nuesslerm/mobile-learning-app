@@ -6,8 +6,8 @@ from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 
-from fuzzer.driver import HarnessDriver
-from fuzzer.prompt_queue import _Jobs, _work, request, serve
+from fuzzer.infrastructure.driver import HarnessDriver
+from fuzzer.infrastructure.prompt_queue import _Jobs, _work, request, serve
 
 
 class PromptQueueTest(unittest.TestCase):

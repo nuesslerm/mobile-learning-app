@@ -626,6 +626,12 @@ jobs:
       - name: Check package lint and cache configuration
         if: ${{ (inputs.area == 'mobile' || inputs.area == 'all') && matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
         run: wf check --task-config
+      - name: Check package languages and fuzzer architecture
+        if: ${{ (inputs.area == 'cli' || inputs.area == 'all') && matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
+        run: |
+          pipx install uv==0.8.3
+          wf check --arch
+          wf fuzzer check-code
       - name: The test plan
         env:
           PLAN: ${{ needs.plan.outputs.plan }}

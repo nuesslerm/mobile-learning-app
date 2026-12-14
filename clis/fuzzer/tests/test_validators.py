@@ -3,8 +3,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fuzzer.paths import PathStore
-from fuzzer.validators import Validation
+from fuzzer.infrastructure.paths import PathStore
+from fuzzer.infrastructure.validators import Validation
 
 
 class Fixture:

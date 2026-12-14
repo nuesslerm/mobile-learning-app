@@ -1,8 +1,9 @@
 import unittest
 from unittest.mock import Mock, call
 
-from fuzzer.driver import HarnessDriver
-from fuzzer.navigation_contracts import plan, verify_sidebar_child
+from fuzzer.infrastructure.driver import HarnessDriver
+from fuzzer.application.navigation_contracts import verify_sidebar_child
+from fuzzer.infrastructure.analysis import plan
 
 
 def action(identity, kind, route, target=None, *, entry=None, event=None):
