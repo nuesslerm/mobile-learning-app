@@ -111,16 +111,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p frontend/ci-dashboard/dist/dfs-crawl
-          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v2.tar.gz; do
+          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz; do
             gh release download dfs-crawl-130-2026-12-13 --repo "$GITHUB_REPOSITORY" \
               --pattern "$bundle" --dir "$RUNNER_TEMP"
           done
           printf '%s  %s\n' \
             24ca58b8c24e4ee80fa5771c259f38e0cd38cd3c9262afbe8db738c8f29c094f "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" \
-            b54d70c5ad69b428eb77dadd2571b40635560263f87e70bf25ffeb4530167a3d "$RUNNER_TEMP/dfs-flow-pages-v2.tar.gz" \
+            430db7d74e8796a50aa0ab6af53c2b0eceeda444c521b100d291491ef292f311 "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" \
             | sha256sum --check
           tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
-          tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v2.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
+          tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
           jq -n --argjson run "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" \
             '{run: $run, commit: $commit}' > frontend/ci-dashboard/dist/dfs-crawl/deployment.json
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
