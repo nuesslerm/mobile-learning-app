@@ -1132,7 +1132,6 @@ function SkinSelector({ skins, bottomInset }: { skins: NonNullable<GalleryProps[
 
 function Gallery({ section, skins, topInset, bottomInset, onOpen, onBack }: GalleryProps) {
   const { colors } = useSkinTheme();
-  const skin = useSkin();
   const insets = { topInset, bottomInset };
   const known = GALLERY_SECTIONS.find((candidate) => candidate === section);
   let body: ReactNode;
