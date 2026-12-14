@@ -238,8 +238,9 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
         </Row>
         <Separator />
         {panel === 'fingerprint' ? (
-          <ScrollView testID="Flows-FingerprintSheet" style={{ flex: 1 }}>
-            <Stack paddingX="md" paddingY="md" paddingBottom={Math.max(bottom, 16)} gap="md">
+          <ScrollView testID="Flows-FingerprintSheet" style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(bottom, 16) }}>
+            <Stack gap="md">
               {transition ? <Stack gap="xs">
                 <Text variant="muted">Recorded action</Text>
                 <Text>{transition[1]}</Text>
@@ -301,12 +302,14 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
               }} testID="Flows-InspectFingerprint" />
             </Row>
             <Separator />
-            <Row align="center" distribute="between" gap="xs" paddingX="sm" paddingBottom={Math.max(bottom, 16)}>
-              <Button label="Previous" emphasis="plain" size="regular" disabled={index === 0} onPress={() => select(index - 1)} testID="Flows-PreviousStep" />
-              <Button label={before ? 'Show after' : 'Show before'} emphasis="outline" size="regular" disabled={!transition}
-                onPress={() => setBefore(!before)} testID={before ? 'Flows-After' : 'Flows-Before'} />
-              <Button label="Next" emphasis="plain" size="regular" disabled={index === frames.length - 1} onPress={() => select(index + 1)} testID="Flows-NextStep" />
-            </Row>
+            <View style={{ paddingBottom: Math.max(bottom, 24) }}>
+              <Row align="center" distribute="between" gap="xs" paddingX="sm">
+                <Button label="Previous" emphasis="plain" size="regular" disabled={index === 0} onPress={() => select(index - 1)} testID="Flows-PreviousStep" />
+                <Button label={before ? 'Show after' : 'Show before'} emphasis="outline" size="regular" disabled={!transition}
+                  onPress={() => setBefore(!before)} testID={before ? 'Flows-After' : 'Flows-Before'} />
+                <Button label="Next" emphasis="plain" size="regular" disabled={index === frames.length - 1} onPress={() => select(index + 1)} testID="Flows-NextStep" />
+              </Row>
+            </View>
           </>
         )}
       </Stack>
