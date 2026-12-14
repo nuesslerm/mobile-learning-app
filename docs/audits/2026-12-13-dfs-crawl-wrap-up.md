@@ -52,3 +52,11 @@ Compare this ordering with plain DFS under the same wall-clock budget. Count ver
 The latest independently verified hosted archive is the **635.17 MiB interim checkpoint**. It contains 7,196 lossless WebP files. Its SQLite index resolves a screenshot and a hierarchy at both ends of all 939,815 indexed steps, and the downloaded tar matched the published SHA-256. The shutdown census above includes newer locally stored paths. [Hosted screenshot tar](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49136984148/artifacts/16685394633) · [Hosted SQLite index](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49136984148/artifacts/16686122135)
 
 The saved frontier and the final exhaustive archive remain open on #130. This report is the handoff for reevaluating where the next run should spend its time.
+
+## Recovered browser checkpoint · December 14
+
+The hosted replay index was older than the shutdown census. The rebuilt pinned browser export and the archived inputs restored the original Settings and Dashboards root fingerprints and hierarchies. Replaying into Performance also reached the exact saved fingerprint after the server began returning the archived report and used the recorded clock. The Settings and Dashboards batches each added 24 verified transitions.
+
+The first ranked pass matched all 51 of its archived roots. It added a verified transition for 39 fixtures. Four fixtures still had a pending action after a deeper restore mismatch. Eight had no reachable pending action in the archived revision. Separate restores matched the two classic toolbar and two onboarding roots and added one transition per fixture. Both archived voice editor roots matched and had no reachable pending actions. Root revalidation leaves any detached actions pending.
+
+The supplemental checkpoint imports 52 monotonic graph updates into a copy of the hosted SQLite index. It adds 98 transition records and 118 distinct lossless WebP files in a **15.77 MiB** tar. The local readback matched the updated graph edges and resolved a hierarchy and a screenshot reference at both ends of all 955,052 saved steps. Old screenshot references still resolve against the hosted 635.17 MiB archive. The supplemental archive is a recovery point for the running crawl. The exhaustive census and final compact archive are still pending.
