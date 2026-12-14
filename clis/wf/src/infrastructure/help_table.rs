@@ -16,6 +16,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("perf report", false, include_str!("help/wf__perf__report.txt")),
     ("perf seal", false, include_str!("help/wf__perf__seal.txt")),
     ("buoy", true, include_str!("help/wf__buoy.txt")),
+    ("buoy start", false, include_str!("help/wf__buoy__start.txt")),
     ("buoy tools", false, include_str!("help/wf__buoy__tools.txt")),
     ("buoy call", false, include_str!("help/wf__buoy__call.txt")),
     ("buoy devices", false, include_str!("help/wf__buoy__devices.txt")),

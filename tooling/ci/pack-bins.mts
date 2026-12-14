@@ -1,16 +1,16 @@
-// Packs the affected tasks of one CI class into runners at run time; the plan job calls it before any job starts.
-// Mirrors units/pack/plan/name in clis/pipeline/src/infrastructure/ci_nx_layout.rs (the static layout) so a run with every
-// project affected gets the layout the generator would have written.
-// usage: node pack-bins.mjs <tasks.json> <affected: "all" | comma list> <cap> <setup seconds>
-// stdout: [{ i, label, t: { <target>: "<project>,<project>" or "" } }], heaviest runner first
+// Keep the runtime packing in sync with ci_nx_layout.rs.
 import { readFileSync } from 'node:fs';
 
+type SourceTask = { id: string; cost_s: number; deps: number[] };
+type Unit = { tasks: number[]; cost: number };
+type Bin = { units: number[]; work: number };
+
 const [file, affectedArg, capArg, setupArg] = process.argv.slice(2);
-const all = JSON.parse(readFileSync(file, 'utf8'));
+const all: SourceTask[] = JSON.parse(readFileSync(file, 'utf8'));
 const affected = affectedArg === 'all' ? null : new Set(affectedArg.split(',').filter(Boolean));
 const cap = Number(capArg);
 const setup = Number(setupArg);
-const split = (id) => {
+const split = (id: string): [string, string] => {
   const at = id.indexOf(':');
   return at < 0 ? [id, ''] : [id.slice(0, at), id.slice(at + 1)];
 };
@@ -18,11 +18,14 @@ const split = (id) => {
 const targets = [...new Set(all.map((t) => split(t.id)[1]))].sort();
 const keep = all.map((t, i) => i).filter((i) => affected === null || affected.has(split(all[i].id)[0]));
 const at = new Map(keep.map((old, now) => [old, now]));
-const tasks = keep.map((old) => ({ id: all[old].id, cost: all[old].cost_s, deps: all[old].deps.filter((d) => at.has(d)).map((d) => at.get(d)) }));
+const tasks = keep.map((old) => ({ id: all[old].id, cost: all[old].cost_s, deps: all[old].deps.flatMap((dependency) => {
+  const retained = at.get(dependency);
+  return retained === undefined ? [] : [retained];
+}) }));
 
 const units = () => {
   const parent = tasks.map((_, i) => i);
-  const root = (i) => {
+  const root = (i: number) => {
     let r = i;
     while (parent[r] !== r) r = parent[r];
     for (let n = i; parent[n] !== r; ) [n, parent[n]] = [parent[n], r];
@@ -34,17 +37,20 @@ const units = () => {
       if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
     }),
   );
-  const byRoot = new Map();
+  const byRoot = new Map<number, number[]>();
   tasks.forEach((_, i) => {
     const r = root(i);
     byRoot.set(r, [...(byRoot.get(r) ?? []), i]);
   });
-  return [...byRoot.keys()].sort((a, b) => a - b).map((r) => ({ tasks: byRoot.get(r), cost: byRoot.get(r).reduce((s, t) => s + tasks[t].cost, 0) }));
+  return [...byRoot.entries()].sort(([a], [b]) => a - b).map(([, members]) => ({
+    tasks: members,
+    cost: members.reduce((sum, member) => sum + tasks[member].cost, 0),
+  }));
 };
 
-const pack = (us, k) => {
+const pack = (us: Unit[], k: number) => {
   const order = us.map((_, i) => i).sort((a, b) => us[b].cost - us[a].cost || a - b);
-  const bins = Array.from({ length: Math.max(k, 1) }, () => ({ units: [], work: 0 }));
+  const bins: Bin[] = Array.from({ length: Math.max(k, 1) }, () => ({ units: [], work: 0 }));
   for (const u of order) {
     let lightest = 0;
     bins.forEach((b, i) => {
@@ -56,7 +62,7 @@ const pack = (us, k) => {
   return bins.filter((b) => b.units.length > 0).sort((a, b) => b.work - a.work);
 };
 
-const label = (members) => {
+const label = (members: number[]) => {
   const ts = [...new Set(members.map((m) => split(tasks[m].id)[1]))].sort();
   const ps = [...new Set(members.map((m) => split(tasks[m].id)[0]))].sort();
   const commands = ts.slice(0, 4);
@@ -67,7 +73,7 @@ const label = (members) => {
 };
 
 const us = units();
-let best = null;
+let best: { finish: number; bins: Bin[] } | null = null;
 for (let k = 1; k <= Math.min(cap, Math.max(us.length, 1)); k++) {
   const bins = pack(us, k);
   const finish = setup + (bins[0]?.work ?? 0);
@@ -75,7 +81,7 @@ for (let k = 1; k <= Math.min(cap, Math.max(us.length, 1)); k++) {
 }
 const out = (best?.bins ?? []).map((bin, i) => {
   const members = bin.units.flatMap((u) => us[u].tasks);
-  const t = Object.fromEntries(targets.map((target) => [target, []]));
+  const t: Record<string, string[]> = Object.fromEntries(targets.map((target) => [target, []]));
   for (const m of members) {
     const [project, target] = split(tasks[m].id);
     t[target].push(project);

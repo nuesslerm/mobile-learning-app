@@ -362,18 +362,25 @@ fn an_update_eas_never_serves_is_reported_as_not_served_and_still_stored() {
 #[test]
 fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_times_export_and_upload() {
     let eas = Eas::new();
-    with_stubs(&[("pnpm", PNPM_RUNS_THE_SCRIPT), ("npx", NPX_EXPORTS_AND_UPLOADS)], |ctx| {
+    with_stubs(&[("pnpm", PNPM_RUNS_THE_SCRIPT), ("npx", NPX_EXPORTS_AND_UPLOADS), ("wf", "#!/bin/sh\nexit 1\n")], |ctx| {
         // Given the app's real publish script, with expo and eas-cli doubled
         with_app_config(&ctx.cwd, "mla-tamagui");
         let scripts = ctx.cwd.join("frontend/mla-tamagui/scripts");
         std::fs::create_dir_all(&scripts).unwrap();
         std::fs::copy(repo_root().join("frontend/mla-tamagui/scripts/publish-eas-update.cts"), scripts.join("publish-eas-update.cts")).unwrap();
+        let (missing, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m"], Some("tok"), &[
+            ("BUOY_LICENSE_KEY", ""), ("EXPO_PUBLIC_APP_ENV", "staging"), ("EXPO_PUBLIC_BUOY", "on"),
+        ]);
+        assert_ne!(missing.exit_code, 0);
+        assert!(format!("{}{}", missing.stdout, missing.stderr).contains("BUOY_LICENSE_KEY is required"));
+        assert!(!ctx.bin_dir.join("npx.log").exists());
         // When CI publishes one group for every platform, with the device lab's env and a backend token
         let archive = ctx.cwd.join("sealed-maps");
         let archive_dir = archive.display().to_string();
         let key_hex = "2a".repeat(32);
         let env = [
             ("EXPO_PUBLIC_DEVICE_LAB", "1"),
+            ("BUOY_LICENSE_KEY", "fixture-buoy-key"),
             ("EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "http://leetcode-backend-prod:8789"),
             ("EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN", "flow-token-value"),
             ("WF_EAS_MAPS_DIR", &archive_dir),
@@ -393,7 +400,7 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
         let (export, upload) = (summary["timing"]["exportS"].as_f64().unwrap_or(-1.0), summary["timing"]["uploadS"].as_f64().unwrap_or(-1.0));
         assert!((0.3..10.0).contains(&export) && (0.2..10.0).contains(&upload), "{summary}");
         let names: Vec<&str> = summary["env"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-        for name in ["EXPO_PUBLIC_APP_ENV", "EXPO_PUBLIC_DEVICE_LAB", "EXPO_PUBLIC_INITIAL_ROUTE", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN"] {
+        for name in ["EXPO_PUBLIC_APP_ENV", "EXPO_PUBLIC_BUOY_KEY", "EXPO_PUBLIC_DEVICE_LAB", "EXPO_PUBLIC_INITIAL_ROUTE", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN"] {
             assert!(names.contains(&name), "{name}: {summary}");
         }
         assert_eq!(summary["hosts"], json!(["leetcode-backend-prod"]), "{summary}");
@@ -406,6 +413,7 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
         // And no value is published: the token is in neither the line nor the stored pointer
         let stored = eas.stored("latest-dev.json").expect("the dev pointer is written");
         assert!(!r.stdout.contains("flow-token-value") && !stored.to_string().contains("flow-token-value"), "{}", r.stdout);
+        assert!(!r.stdout.contains("fixture-buoy-key") && !stored.to_string().contains("fixture-buoy-key"), "{}", r.stdout);
     });
 }
 

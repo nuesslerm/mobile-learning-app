@@ -5831,3 +5831,11 @@ The production iOS bundle (`wf ci compiler-output`, single-skin tamagui) went fr
 ### December 14 · Resolve the reorder destination from its visible row
 
 The archived Symbol Bar drag reached a different order with a fixed viewport endpoint. Two fresh Chromium resets using the destination row's live center reached the exact archived fingerprint and row order. Both full five-step setups plus the anchored swipes and verification took 30 s. Use a named destination for repeatable row drags and preserve the original coordinate recipe and its mismatch as evidence. Recording `run-1e39b8aa59cacd69`.
+
+### December 14 · Require the Buoy license for native development
+
+A dev update reached Expo without the Buoy key. With the vault lookup stubbed to fail, the old publisher reached export. The new preflight stopped before Metro in 0.43 s. Four export-policy checks took 1.48 s and verified license injection for a dev preview and exclusion for explicit opt-out and production. Keep the preflight so an unauthenticated Buoy menu never ships in a Buoy-enabled preview.
+
+### December 14 · Run the CI matrix packer as TypeScript
+
+Node 22.22.0 produced byte-identical matrices for all projects, two affected projects, and an empty selection. One run per case took 31–33 ms for JavaScript and 58–63 ms for TypeScript. Keep the TypeScript source and use Node's built-in type stripping in CI.

@@ -400,7 +400,7 @@ fn plan_job(scopes: &[(String, Vec<String>)], dynamic: &[Dynamic]) -> Value {
     for d in dynamic {
         let key = d.class.replace('-', "_");
         let tasks: Vec<Value> = d.tasks.iter().map(|t| json!({"id": t.id, "cost_s": (t.cost_s * 10.0).round() / 10.0, "deps": t.deps})).collect();
-        let run = format!("cat > \"$RUNNER_TEMP/{key}-tasks.json\" <<'TASKS'\n{}\nTASKS\necho \"{key}_matrix=$(node tooling/ci/pack-bins.mjs \"$RUNNER_TEMP/{key}-tasks.json\" \"$AFFECTED\" {} {})\" >> \"$GITHUB_OUTPUT\"", serde_json::to_string(&tasks).unwrap_or_default(), d.cap, d.setup_s);
+        let run = format!("cat > \"$RUNNER_TEMP/{key}-tasks.json\" <<'TASKS'\n{}\nTASKS\necho \"{key}_matrix=$(node tooling/ci/pack-bins.mts \"$RUNNER_TEMP/{key}-tasks.json\" \"$AFFECTED\" {} {})\" >> \"$GITHUB_OUTPUT\"", serde_json::to_string(&tasks).unwrap_or_default(), d.cap, d.setup_s);
         steps.push(json!({"id": format!("pack-{key}"), "name": format!("The {} runners for these projects", d.class), "env": {"AFFECTED": "${{ steps.affected.outputs.affected }}"}, "run": run}));
         outputs.insert(format!("{key}_matrix"), json!(format!("${{{{ steps.pack-{key}.outputs.{key}_matrix }}}}")));
     }
@@ -697,7 +697,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("tasks.json");
         std::fs::write(&file, serde_json::to_string(&in_json).unwrap()).unwrap();
-        let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tooling/ci/pack-bins.mjs");
+        let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tooling/ci/pack-bins.mts");
         let ran = std::process::Command::new("node").arg(&script).arg(&file).args(["all", "3", "30"]).output();
         let Ok(ran) = ran else { return };
 

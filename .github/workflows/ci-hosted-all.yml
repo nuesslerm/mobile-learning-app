@@ -5682,6 +5682,7 @@ jobs:
         env:
           EXPO_PUBLIC_DEVICE_LAB: "1"
           EXPO_PUBLIC_BUOY: "on"
+          BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
           WF_EAS_POINTER_DIR: "${{ runner.temp }}/eas-pointer"
           WF_EAS_MAPS_DIR: "${{ runner.temp }}/eas-maps"
           EXPO_PUBLIC_BETTERSTACK_TOKEN: "${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}"

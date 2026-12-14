@@ -1554,6 +1554,8 @@ jobs:
         timeout-minutes: 20
         env:
           EXPO_PUBLIC_DEVICE_LAB: "1"
+          EXPO_PUBLIC_BUOY: "on"
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
           WF_EAS_POINTER_DIR: ${{ runner.temp }}/eas-pointer
           WF_EAS_MAPS_DIR: ${{ runner.temp }}/eas-maps
           EXPO_PUBLIC_BETTERSTACK_TOKEN: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
@@ -1597,8 +1599,13 @@ jobs:
             unset EXPO_PUBLIC_BETTERSTACK_TOKEN EXPO_PUBLIC_BETTERSTACK_HOST
             forwarder="off (the vault gave no${missing})"
           fi
+          BUOY_LICENSE_KEY=$(wf secret get BUOY_LICENSE_KEY --backend bitwarden 2>/dev/null) || { echo "::error::BUOY_LICENSE_KEY is required for dev previews and was unavailable in the deploy vault"; exit 1; }
+          [ -n "$BUOY_LICENSE_KEY" ] || { echo "::error::BUOY_LICENSE_KEY is empty in the deploy vault"; exit 1; }
+          echo "::add-mask::$BUOY_LICENSE_KEY"
+          export BUOY_LICENSE_KEY
           wf ship eas --platform all --branch dev --pointer --message "$(git log -1 --format=%s "$GITHUB_SHA")" | tee "$RUNNER_TEMP/eas.log"
           summary=$(tail -1 "$RUNNER_TEMP/eas.log")
+          jq -e '.env | index("EXPO_PUBLIC_BUOY_KEY") != null' <<<"$summary" > /dev/null
           echo "group=$(jq -er .group <<<"$summary")" >> "$GITHUB_OUTPUT"
           {
             echo "### EAS Update"
@@ -1607,6 +1614,7 @@ jobs:
             echo "Memory: largest process $(jq -r '.memory.peakRssMb // "-"' <<<"$summary") MB, VM MemAvailable low $(jq -r '.memory.vm.memAvailableMinMb // "-"' <<<"$summary") MB"
             echo "Sealed source maps: $(jq -r '.maps.stored // .maps.error' <<<"$summary"); latest-dev pointer: $(jq -r '.pointers.latest // .pointers.error // "-"' <<<"$summary")"
             echo "BetterStack forwarder: $forwarder"
+            echo "Buoy: license included"
           } >> "$GITHUB_STEP_SUMMARY"
       # the pointers wait for the tests in eas-promote, which writes them to the state ref
       - name: Hand the EAS pointers to eas-promote
@@ -1996,6 +2004,7 @@ jobs:
         env:
           EXPO_PUBLIC_DEVICE_LAB: '1'
           EXPO_PUBLIC_NATIVE_SUITE: '1'
+          EXPO_PUBLIC_BUOY: 'off'
           WF_NATIVE_UPDATE_BRANCH: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-ios-{0}', github.sha) || 'e2e-ios' }}
           EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: http://127.0.0.1:8789
           EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: e2e-loopback-bearer

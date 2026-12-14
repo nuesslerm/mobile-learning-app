@@ -6,14 +6,14 @@
 
 Buoy has two halves that each need to be up: the **app** joins Buoy Desktop (broker `127.0.0.1:42831`), and the **MCP** (`@buoy-gg/mcp`, pinned in `.agents/config/mcps.json`) talks to the Desktop. `list_devices` is empty until both are. Start with `buoy_doctor`: its "Apps" line is the app half, "Account admitted" the MCP half.
 
-## The app half: the license key
+## App startup and the license key
 
 The app activates itself from `EXPO_PUBLIC_BUOY_KEY` (`features/shell/src/ui/BuoyPreviewTools.tsx`). A build without it shows a **"BUOY · Sign in"** pill and never joins Buoy: that pill means the key was not baked in, not that anybody must sign in.
 
-- Store the key once on this Mac: `printf '%s' "<key>" | wf secret set BUOY_LICENSE_KEY` (macOS keychain; registry entry `BUOY_LICENSE_KEY`). Never put it in a file, a commit or a chat.
-- `wf ship eas` (`frontend/mla-tamagui/scripts/publish-eas-update.cts`) embeds it on **any** preview branch whose appEnv is development or staging, looking in `BUOY_LICENSE_KEY`, then the Bitwarden vault, then the keychain. A production publish never gets it. It used to embed it only on the branch named `dev`, so a feature-branch update had no key (4 Dec 2026).
-- Check the publish summary: `env` must list `EXPO_PUBLIC_BUOY_KEY`. It lists only variables with a value, so a missing name is the answer. The publisher also warns "no BUOY_LICENSE_KEY in the environment, the vault or the keychain".
-- CI's vault token cannot read the license: CI previews ship without it by design.
+- `pnpm --filter mla-tamagui start` runs `wf buoy start`. Native Metro requires `BUOY_LICENSE_KEY` from the process environment or the vault and receives the value as `EXPO_PUBLIC_BUOY_KEY`. Web and sessions with `EXPO_PUBLIC_BUOY=off` start without it.
+- `wf ship eas` requires the same credential before exporting a Buoy-enabled development or staging preview. Use `EXPO_PUBLIC_BUOY=off` for a test build that deliberately leaves Buoy out. Production exports always leave the key out.
+- Hosted dev updates require the license from the CI deploy vault and verify its name in the export receipt. Native E2E updates have Buoy disabled.
+- For a Buoy-enabled preview, the publish receipt lists `EXPO_PUBLIC_BUOY_KEY` under `env`. It reports names only.
 
 ## Reaching the Desktop
 
@@ -32,7 +32,7 @@ With Buoy Desktop running, `list_devices` stayed empty and `buoy_doctor` said "N
 - What was tried before and did nothing: keys under `BUOY_LICENSE_KEY` or `EXPO_PUBLIC_BUOY_KEY` in a repo-root `.env.local` (the MCP's project folder must be the app's, which `wf buoy` sets), reconnecting the MCP, `buoy login`.
 - Still unknown: what the Desktop offers beyond hosting the broker (its UI, phone pairing).
 
-The key for `.env.local` comes from the keychain: `printf 'EXPO_PUBLIC_BUOY_KEY=%s\n' "$(wf secret get BUOY_LICENSE_KEY)" > frontend/mla-tamagui/.env.local` (the secret guard allows a redirect into a gitignored `.env*` file and nothing else, `libraries/hook-runtime/src/guards/block-secret-exposure.mjs`).
+The MCP reads `EXPO_PUBLIC_BUOY_KEY` from its environment or the app's local env file. Metro and EAS startup resolve `BUOY_LICENSE_KEY` independently through the vault and pass it to their child process.
 
 ## Habits that cost time
 
