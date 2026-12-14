@@ -288,6 +288,7 @@ fn layout(rest: &[String]) -> Option<i32> {
     }
     let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);
     let mut specs: Vec<Value> = Vec::new();
+    let mut scopes: Vec<(String, Vec<String>)> = Vec::new();
     let lanes: Vec<Value> = parts
         .iter()
         .map(|(class_name, part)| {
@@ -300,7 +301,7 @@ fn layout(rest: &[String]) -> Option<i32> {
                 let jobs: Vec<Value> = (0..shards)
                     .map(|n| {
                         if !DELEGATED.contains(class_name) {
-                            specs.push(stage_spec(class_name, stage, n, shards, &job_name, &templates));
+                            specs.push(scoped(stage_spec(class_name, stage, n, shards, &job_name, &templates), part.iter().map(|t| split(&t.id).0.to_string()).collect(), &mut scopes));
                         }
                         json!({ "name": format!("{stage} {}/{shards} · {job_name}", n + 1), "tasks": part.len(), "work_s": (total / shards as f64 * 10.0).round() / 10.0 })
                     })
@@ -317,7 +318,7 @@ fn layout(rest: &[String]) -> Option<i32> {
                 .map(|(n, b)| {
                     let members: Vec<usize> = b.units.iter().flat_map(|u| plan.units[*u].tasks.clone()).collect();
                     let job_name = name(part, &members);
-                    specs.push(job_spec(class_name, n, &job_name, part, &members, &templates));
+                    specs.push(scoped(job_spec(class_name, n, &job_name, part, &members, &templates), members.iter().map(|m| split(&part[*m].id).0.to_string()).collect(), &mut scopes));
                     json!({ "name": job_name, "tasks": members.len(), "work_s": (b.work_s * 10.0).round() / 10.0 })
                 })
                 .collect();
@@ -326,13 +327,13 @@ fn layout(rest: &[String]) -> Option<i32> {
         })
         .collect();
     if let Some(out) = parsed.val("spec-out") {
-        let all: Vec<Value> = std::iter::once(plan_job()).chain(build_specs()).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes)).chain(build_specs()).chain(specs.clone()).collect();
         if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&all).unwrap_or_default()) {
             return fail(format!("could not write {out}: {e}"));
         }
     }
     if let Some(path) = parsed.val("emit") {
-        let all: Vec<Value> = std::iter::once(plan_job()).chain(build_specs()).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes)).chain(build_specs()).chain(specs.clone()).collect();
         let text = match super::ci_emit::workflow("ci-generated", &all, &json!({})) {
             Ok(w) => format!("{GENERATED_HEADER}{}", super::ci_emit::yaml(&w)),
             Err(e) => return fail(e),
@@ -356,8 +357,30 @@ fn layout(rest: &[String]) -> Option<i32> {
     Some(0)
 }
 
-fn plan_job() -> Value {
-    json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [{"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}}]})
+/// The plan job decides, from Nx's affected set against the commit before the push, which layout jobs have a project to run; every other job is skipped. A dispatch, or a base the clone lacks, runs them all.
+fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
+    let mut script = String::from("set -eu\nall=true\naffected=\"\"\ncase \"${BASE:-}\" in \"\"|0000000000000000000000000000000000000000) ;; *) git cat-file -e \"$BASE^{commit}\" 2>/dev/null && all=false ;; esac\nif [ \"$all\" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --base=\"$BASE\" --head=\"$GITHUB_SHA\"); fi\nhit() { [ \"$all\" = true ] && return 0; for p in \"$@\"; do grep -qxF \"$p\" <<<\"$affected\" && return 0; done; return 1; }\n");
+    let mut outputs = serde_json::Map::new();
+    for (id, projects) in scopes {
+        script.push_str(&format!("if hit {}; then echo \"{id}=true\" >> \"$GITHUB_OUTPUT\"; else echo \"{id}=false\" >> \"$GITHUB_OUTPUT\"; fi\n", projects.join(" ")));
+        outputs.insert(id.clone(), json!(format!("${{{{ steps.affected.outputs.{id} }}}}")));
+    }
+    json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": [
+        {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0}},
+        {"uses": "./.github/actions/setup-job", "with": {"job": "plan", "wf-source": "none", "tailnet": "false"}},
+        {"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}"}, "run": script}
+    ]})
+}
+
+/// A layout job runs only when the plan found one of its projects affected.
+fn scoped(mut spec: Value, projects: Vec<String>, scopes: &mut Vec<(String, Vec<String>)>) -> Value {
+    let id = spec["id"].as_str().unwrap_or_default().to_string();
+    let mut needs: Vec<Value> = spec["needs"].as_array().cloned().unwrap_or_default();
+    needs.push(json!("plan"));
+    spec["needs"] = Value::Array(needs);
+    spec["when"] = json!(format!("({GENERATED_WHEN}) && needs.plan.outputs.{id} == 'true'"));
+    scopes.push((id, projects));
+    spec
 }
 
 /// The jobs that build `wf` once per architecture; every layout job of a class downloads the artifact its setup names.
@@ -522,5 +545,16 @@ mod tests {
         assert_eq!(spec["runs_on"], json!("ubuntu-24.04"));
         let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
         assert_eq!(runs, vec!["pnpm exec nx run-many -t lint -p a,b", "pnpm exec nx run-many -t test:unit -p a"]);
+    }
+
+    #[test]
+    fn given_a_scoped_job_when_the_plan_is_built_then_the_job_waits_on_its_own_affected_output() {
+        let mut scopes = Vec::new();
+        let spec = scoped(json!({"id": "rust-1", "needs": ["wf-build"], "when": "x"}), vec!["crate-wf".into(), "crate-rca".into()], &mut scopes);
+        let plan = plan_job(&scopes);
+        assert_eq!(spec["needs"], json!(["wf-build", "plan"]));
+        assert_eq!(spec["when"], json!(format!("({GENERATED_WHEN}) && needs.plan.outputs.rust-1 == 'true'")));
+        assert_eq!(plan["outputs"]["rust-1"], json!("${{ steps.affected.outputs.rust-1 }}"));
+        assert!(plan["steps"][2]["run"].as_str().unwrap().contains("if hit crate-wf crate-rca; then echo \"rust-1=true\""));
     }
 }
