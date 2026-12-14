@@ -16,7 +16,7 @@ On run 49242947873 (a1c766b31), `run-error-line` failed at `assert_not_visible(E
 
 ## Why blocked
 
-Not blocked. Reproduced locally on 2026-12-14: 1 failure in 17 consecutive runs of `wf test run run-error-line --platform browser` (the failing run's artifacts were overwritten by the next run, so its cause is not confirmed to be the same).
+Not blocked. Reproduced locally on 2026-12-14: 1 failure in 17 consecutive runs of `wf test run run-error-line --platform browser` (the failing run's artifacts were overwritten by the next run, so its cause is not confirmed to be the same). A further 40 runs, 15 of them with every core busy, all passed (1 failure in 57 in total), so the race is not reproducible on demand; the next occurrence should be captured from the CI artifact (`test-runs-browser-e2e-*`, `wait-timeout-*.png`).
 
 ## What unblocks it
 
