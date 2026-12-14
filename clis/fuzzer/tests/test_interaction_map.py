@@ -146,6 +146,34 @@ class InteractionMapTests(unittest.TestCase):
         self.assertIsNone(edges[actions["Partial"]["id"]]["to"])
         self.assertIsNone(edges[actions["Missing"]["id"]]["to"])
 
+    def test_given_conditional_destinations_when_mapped_then_known_branches_keep_their_guards(self) -> None:
+        route = self.write("app/index.tsx", """
+            export default function Home({ ready, href, recent }) {
+              return <Pressable testID="Continue" onPress={() => router.push(href)} />;
+            }
+        """)
+        for path in ("app/recent.tsx", "app/catalog.tsx"):
+            self.write(path, 'export default function Detail() { return <View />; }')
+        original = self.analyze()["interactions"][0]["id"]
+        route.write_text("""
+            export default function Home({ ready, href, recent }) {
+              return <Pressable testID="Continue" onPress={() =>
+                router.push({ pathname: ready ? (recent ? '/recent' : '/catalog') : href })} />;
+            }
+        """, encoding="utf-8")
+        result = self.analyze()
+        actions = {action["target"]: action for action in result["interactions"]}
+        self.assertEqual(actions["/recent"]["id"], original)
+        self.assertEqual(actions["/recent"]["conditions"], [
+            {"expression": "ready", "when": True}, {"expression": "recent", "when": True},
+        ])
+        self.assertEqual(actions["/catalog"]["conditions"][-1], {"expression": "recent", "when": False})
+        self.assertEqual(actions[None]["conditions"], [{"expression": "ready", "when": False}])
+        self.assertEqual(actions[None]["targetExpression"], "href")
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        self.assertEqual(edges[actions["/catalog"]["id"]]["resolution"], "conditional")
+        self.assertIsNone(edges[actions[None]["id"]]["to"])
+
     def test_given_a_filter_and_unknown_handler_when_mapped_then_graph_separates_their_outcomes(self) -> None:
         self.write("app/index.tsx", """
             export default function Home() {

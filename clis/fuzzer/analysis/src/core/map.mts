@@ -7,7 +7,7 @@ import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, properties,
-  selector, sheetSetters, stableId, targetOf, unwrap,
+  selector, sheetSetters, stableId, targetAlternatives, unwrap,
 } from './source.mts';
 import type { Compiler, Condition, Declaration, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
 
@@ -229,7 +229,6 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const key = [entry.source, source.path, componentName, tag, control, effect.event, effect.kind];
           const occurrence = occurrences.get(JSON.stringify(key)) ?? 0;
           occurrences.set(JSON.stringify(key), occurrence + 1);
-          const destination = targetOf(ts, effect);
           const layout = effect.event === 'onBack' && declaration(node.tagName);
           const courseBack = layout && relative(layout.getSourceFile().fileName)
             .endsWith('/features/tamil-writing/ui/library/CourseLayout.tsx');
@@ -237,8 +236,6 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const renderedControl: Selector | null = courseBack
             ? (customHeader ? null : { strategy: 'text', value: 'Back' })
             : control;
-          const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
-            : guards.length || effect.guards?.length || repeated || renderedControl?.expression ? 'conditional' : 'resolved';
           const write = effect.stateEffect;
           const stateSource = write && location(write.declaration, relative);
           const stateEffect = write && stateSource && {
@@ -246,15 +243,23 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             binding: bindingId(ts, relative, write.declaration, write.state, write.storage === 'zustand' ? write.store : undefined),
             ...(write.storage === 'zustand' ? { store: write.store, operation: write.operation } : {}),
           };
-          candidates.push({
-            id: stableId([...key, occurrence]), route: entry.route, entryMode: entry.entryMode ?? null, component: componentName,
-            element: tag, action: effect.kind, event: effect.event, selector: renderedControl,
-            ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
-            ...destination, resolution: status, conditions: [...guards, ...(effect.guards ?? [])],
-            template: repeated || Boolean(renderedControl?.expression), source,
-            ...(effect.handlerExpression ? { handlerExpression: effect.handlerExpression } : {}),
-            ...(stateEffect ? { stateEffect } : {}),
-          });
+          for (const [index, alternative] of targetAlternatives(ts, effect).entries()) {
+            const { destination } = alternative;
+            const conditions = [...guards, ...(effect.guards ?? []), ...alternative.conditions];
+            const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
+              : conditions.length || repeated || renderedControl?.expression ? 'conditional' : 'resolved';
+            const identity = [...key, occurrence];
+            const id = stableId(index === 0 ? identity : [...identity, alternative.conditions.map(condition => condition.when)]);
+            candidates.push({
+              id, route: entry.route, entryMode: entry.entryMode ?? null, component: componentName,
+              element: tag, action: effect.kind, event: effect.event, selector: renderedControl,
+              ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
+              ...destination, resolution: status, conditions,
+              template: repeated || Boolean(renderedControl?.expression), source,
+              ...(effect.handlerExpression ? { handlerExpression: effect.handlerExpression } : {}),
+              ...(stateEffect ? { stateEffect } : {}),
+            });
+          }
         }
         if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.kind.startsWith("gesture-"))) {
           scan(componentOf(ts, declaration(node.tagName), declaration), props, { guards, branches, repeated });

@@ -213,15 +213,19 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
   return actions;
 }
 
-export function targetOf(ts: Compiler, action: Effect): {
+function pathnameArgument(ts: Compiler, arg: ts.Node): ts.Node | undefined {
+  return ts.isObjectLiteralExpression(arg)
+    ? arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'pathname')?.initializer
+    : arg;
+}
+
+function targetOf(ts: Compiler, action: Effect): {
   target: string | null; targetExpression?: string; targetSegments?: (string | null)[];
 } {
   if (action.target !== undefined) return { target: action.target };
   const arg = unwrap(ts, action.argument);
   if (!arg) return { target: null };
-  const pathname = ts.isObjectLiteralExpression(arg)
-    ? arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'pathname')?.initializer
-    : arg;
+  const pathname = pathnameArgument(ts, arg);
   const target = literal(ts, pathname);
   if (target !== null) return { target };
   const expression = unwrap(ts, pathname);
@@ -235,6 +239,28 @@ export function targetOf(ts: Compiler, action: Effect): {
     segments.every(segment => segment === marker || (segment && !segment.includes(marker)));
   return { target, targetExpression: arg.getText(),
     ...(canonical ? { targetSegments: segments.map(segment => segment === marker ? null : segment) } : {}) };
+}
+
+export function targetAlternatives(ts: Compiler, effect: Effect): {
+  destination: ReturnType<typeof targetOf>; conditions: Condition[];
+}[] {
+  const arg = unwrap(ts, effect.argument);
+  const pathname = arg && unwrap(ts, pathnameArgument(ts, arg));
+  if (effect.target !== undefined || !pathname || !ts.isConditionalExpression(pathname)) {
+    return [{ destination: targetOf(ts, effect), conditions: [] }];
+  }
+  function expand(arg: ts.Node, conditions: Condition[]): ReturnType<typeof targetAlternatives> {
+    const branch = unwrap(ts, arg);
+    if (!branch || !ts.isConditionalExpression(branch)) {
+      return [{ destination: targetOf(ts, { ...effect, argument: arg }), conditions }];
+    }
+    const expression = branch.condition.getText();
+    return [
+      ...expand(branch.whenTrue, [...conditions, { expression, when: true }]),
+      ...expand(branch.whenFalse, [...conditions, { expression, when: false }]),
+    ];
+  }
+  return expand(pathname, []);
 }
 
 type Gesture = {
