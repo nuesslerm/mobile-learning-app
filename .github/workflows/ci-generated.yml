@@ -70,7 +70,7 @@ jobs:
           name: clis-arm
           upload: true
   rust-1:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-hosted, crate-agent-api-schedules +34"
+    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-client, crate-agent-api-schedules, crate-cdp +27"
     needs:
       - plan
       - wf-build
@@ -91,13 +91,13 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-agent,crate-agent-api-hosted,crate-agent-api-schedules,crate-agent-api-workspace,crate-cdp,crate-electron-run,crate-exec-fs,crate-exec-git,crate-fuzzer-store,crate-harness-android,crate-model-call,crate-perf-store,crate-rca-group-catalog,crate-rca-group-terminal,crate-t3-core,crate-t3-serve,crate-wf-login"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-schedules,crate-exec-git,crate-exec-proto,crate-harness-android,crate-mimic-plan-core,crate-orca-core,crate-orca-crypto,crate-pipeline-reporting,crate-rca-core,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-wf"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-config-sync,crate-deploy,crate-exec-hosted,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-ladder"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-api-client,crate-deploy,crate-harness-flow,crate-mimic-core,crate-orca-map-accounts,crate-wf-bench"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-deploy,crate-exec-browser,crate-exec-git,crate-knowledge,crate-mimic-core,crate-mimic-proxy-core,crate-orca-map-git,crate-orca-map-mobile,crate-orca-map-state,crate-orca-serve,crate-rca-cli-driver,crate-rca-code,crate-rca-group-accounts,crate-rca-group-hosted,crate-rca-service,crate-remote-chat-agent-render"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-client,crate-cdp,crate-electron-run,crate-harness-flow,crate-mimic-plan-core,crate-mimic-script-net,crate-orca-crypto,crate-orca-map-workspace,crate-secrets,crate-telemetry,crate-wf-lib,crate-wf-login"
   rust-2:
-    name: "cargo-clippy, cargo-contract-nx_cache, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-agent, crate-agent-api-attachments +29"
+    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-client +30"
     needs:
       - plan
       - wf-build
@@ -118,15 +118,13 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-accounts,crate-agent-api-git,crate-agent-api-service,crate-exec-preview,crate-knowledge,crate-orca-core,crate-orca-map-browser,crate-orca-map-schedules,crate-orca-map-state,crate-orca-map-terminal,crate-orca-serve,crate-pipeline-reporting,crate-rca-exec,crate-rca-group-attachments,crate-rca-group-schedules,crate-remote-chat-agent-host,crate-t3-http,crate-telemetry"
-      - name: cargo-contract-nx_cache
-        run: "pnpm exec nx run-many -t cargo-contract-nx_cache -p crate-pipeline"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-client,crate-agent-api-proto,crate-agent-api-service,crate-blob-cache,crate-exec-proc,crate-harness-flow,crate-mimic-script-orca,crate-pipeline-architecture,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bench,crate-wf-kit,crate-wf-mimic"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-mimic-script-host,crate-orca-crypto,crate-orca-map-state,crate-orca-map-workspace,crate-rca-core,crate-wf-tailnet"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-mimic-script-core,crate-mimic-script-orca,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-code,crate-rca-core,crate-wf,crate-wf-lazy,crate-wf-mimic"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-agent,crate-agent-api-attachments,crate-exec-preview,crate-mimic-plan-core,crate-mimic-script-core,crate-mimic-script-net,crate-perf-store,crate-rca-group-gateway,crate-rca-group-workspace"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-accounts,crate-agent-api-catalog,crate-device-api,crate-harness-android,crate-harness-core,crate-orca-serve,crate-pipeline,crate-rca,crate-remote-chat-agent-render,crate-serve-lifecycle"
   rust-3:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-client, crate-agent-api-proto, crate-agent-api-runs +33"
+    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-browser, crate-agent-api-git, crate-agent-api-state +29"
     needs:
       - plan
       - wf-build
@@ -147,13 +145,13 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-runs,crate-agent-api-state,crate-ci-store,crate-cli-http,crate-conductor-serve,crate-harness-browser,crate-mimic-coverage-core,crate-mimic-script-net,crate-orca-map-accounts,crate-orca-map-mobile,crate-rca,crate-rca-group-gateway,crate-rca-group-workspace,crate-rca-ladder,crate-t3-contracts,crate-wf-bucket"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-browser,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-mimic-script-core,crate-orca-map-schedules,crate-orca-map-workspace,crate-rca-exec,crate-waits,crate-wf-bucket"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-api-client,crate-cli-http,crate-knowledge,crate-mimic-script-net,crate-orca-map-accounts,crate-orca-map-schedules,crate-orca-map-terminal,crate-pipeline,crate-wf-mimic"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-hosted,crate-mimic-script-host,crate-orca-map-browser,crate-pipeline,crate-rca-exec,crate-wf-bucket"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-proto,crate-agent-api-service,crate-agent-api-state,crate-agent-api-workspace,crate-blob-cache,crate-cdp,crate-exec-fs,crate-orca-map-schedules,crate-rca-exec,crate-rca-group-agent,crate-rca-group-preview,crate-remote-chat-agent-core,crate-remote-chat-agent-speech,crate-t3-core,crate-wf-bench,crate-wf-login"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-browser,crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-agent-config-sync,crate-cli-http,crate-fuzzer-store,crate-mimic-script-core,crate-orca-map-mobile,crate-orca-map-settings,crate-rca-code,crate-rca-group-accounts,crate-rca-group-catalog,crate-rca-group-preview,crate-rca-group-workspace,crate-rca-ladder,crate-remote-chat-agent-host,crate-t3-core,crate-wf-harness,crate-wf-tailnet"
   rust-4:
-    name: "cargo-clippy, cargo-contract, cargo-contract-nx_crates, cargo-flow +1 · crate-agent-api-catalog, crate-agent-api-client, crate-agent-api-preview +33"
+    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-runs, crate-agent-api-schedules, crate-agent-api-workspace +29"
     needs:
       - plan
       - wf-build
@@ -174,17 +172,13 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-catalog,crate-agent-api-client,crate-agent-api-preview,crate-agent-api-proto,crate-device-api,crate-exec-proc,crate-mimic-plan-core,crate-mimic-proxy-core,crate-orca-crypto,crate-pipeline,crate-rca-agent-core,crate-rca-exec-channel,crate-rca-group-git,crate-rca-service-core,crate-secrets,crate-t3-store,crate-wf-kit"
-      - name: cargo-contract
-        run: "pnpm exec nx run-many -t cargo-contract -p crate-pipeline"
-      - name: cargo-contract-nx_crates
-        run: "pnpm exec nx run-many -t cargo-contract-nx_crates -p crate-pipeline"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-runs,crate-agent-api-workspace,crate-agent-config-sync,crate-exec-fs,crate-exec-testkit,crate-harness-browser,crate-mimic-proxy-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-remote-chat-agent-opencode,crate-secrets,crate-t3-http,crate-telemetry"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-blob-cache,crate-harness-flow,crate-mimic-script-core,crate-mimic-script-orca,crate-orca-map-browser,crate-rca-code,crate-secrets,crate-wf-bucket"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-blob-cache,crate-cli-http,crate-orca-core,crate-rca,crate-wf-lib,crate-wf-tailnet"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-terminal,crate-exec-proto,crate-harness-android,crate-harness-browser,crate-harness-flow,crate-orca-map-hosted,crate-rca-group-attachments,crate-rca-group-schedules,crate-remote-chat-agent-host,crate-t3-http,crate-telemetry,crate-wf-mimic,crate-wf-testkit"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-schedules,crate-conductor-serve,crate-deploy,crate-exec-browser,crate-exec-fs,crate-exec-preview,crate-exec-proc,crate-exec-testkit,crate-mimic-core,crate-orca-core,crate-orca-map-git,crate-wf-bench,crate-wf-mimic,crate-wf-testkit"
   rust-5:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-schedules, crate-agent-config-sync +32"
+    name: "cargo-clippy, cargo-contract-nx_crates, cargo-flow, cargo-unit · crate-agent-api-accounts, crate-agent-api-catalog, crate-agent-api-hosted +30"
     needs:
       - plan
       - wf-build
@@ -205,13 +199,15 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-config-sync,crate-exec-browser,crate-exec-hosted,crate-exec-proto,crate-exec-testkit,crate-mimic-core,crate-orca-map-settings,crate-pipeline-architecture,crate-rca-code,crate-rca-group-agent,crate-rca-group-preview,crate-remote-chat-agent-core,crate-remote-chat-agent-speech,crate-waits,crate-wf-tailnet"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-accounts,crate-agent-api-catalog,crate-agent-api-hosted,crate-cdp,crate-knowledge,crate-mimic-coverage-core,crate-mimic-script-net,crate-model-call,crate-rca,crate-rca-agent-core,crate-rca-code,crate-remote-chat-agent-render,crate-serve-lifecycle,crate-t3-contracts"
+      - name: cargo-contract-nx_crates
+        run: "pnpm exec nx run-many -t cargo-contract-nx_crates -p crate-pipeline"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-conductor-serve,crate-mimic-core,crate-orca-core,crate-orca-map-git,crate-orca-serve,crate-rca,crate-t3-serve,crate-telemetry,crate-wf-bench"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-conductor-serve,crate-electron-run,crate-orca-crypto,crate-orca-map-git,crate-orca-serve,crate-telemetry,crate-wf-login"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-accounts,crate-agent-api-schedules,crate-cli-http,crate-exec-hosted,crate-exec-pty,crate-exec-testkit,crate-mimic-script-host,crate-orca-core,crate-orca-crypto,crate-orca-map-settings,crate-pipeline-reporting,crate-rca-group-catalog,crate-rca-group-terminal,crate-t3-contracts,crate-wf-bucket,crate-wf-lib"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-exec-git,crate-mimic-coverage-core,crate-mimic-proxy-core,crate-mimic-script-host,crate-orca-map-schedules,crate-orca-map-terminal,crate-rca-agent-core,crate-rca-core,crate-rca-group-agent,crate-rca-group-gateway,crate-rca-group-schedules,crate-rca-service-core,crate-t3-http"
   rust-6:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-attachments, crate-agent-api-catalog, crate-agent-api-git +34"
+    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-git +30"
     needs:
       - plan
       - wf-build
@@ -232,13 +228,13 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-attachments,crate-agent-api-terminal,crate-blob-cache,crate-exec-pty,crate-harness-flow,crate-mimic-script-core,crate-orca-map-workspace,crate-rca-cli-driver,crate-rca-group-accounts,crate-rca-group-hosted,crate-rca-service,crate-remote-chat-agent-render,crate-serve-lifecycle,crate-wf,crate-wf-bench,crate-wf-lazy,crate-wf-lib,crate-wf-mimic"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-git,crate-agent-api-state,crate-agent-api-terminal,crate-ci-store,crate-exec-hosted,crate-exec-pty,crate-mimic-script-host,crate-orca-map-agent,crate-orca-map-mobile,crate-orca-map-settings,crate-orca-map-state,crate-orca-map-terminal,crate-pipeline,crate-remote-chat-agent-speech,crate-wf-login,crate-wf-tailnet"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-cdp,crate-exec-testkit,crate-rca-exec,crate-wf-harness,crate-wf-lib,crate-wf-login"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-cdp,crate-knowledge,crate-orca-map-mobile,crate-secrets,crate-t3-serve"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-catalog,crate-agent-api-git,crate-agent-api-preview,crate-agent-api-runs,crate-device-api,crate-harness-core,crate-orca-map-accounts,crate-orca-map-browser,crate-orca-map-terminal,crate-orca-map-workspace,crate-rca-group-browser,crate-rca-group-state,crate-secrets,crate-wf,crate-wf-kit,crate-wf-tailnet"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-agent,crate-agent-api-attachments,crate-agent-api-proto,crate-blob-cache,crate-ci-store,crate-orca-map-browser,crate-orca-map-state,crate-perf-store,crate-pipeline-reporting,crate-rca-cli-driver,crate-rca-group-attachments,crate-rca-group-git,crate-rca-group-state,crate-rca-service,crate-wf-bucket"
   rust-7:
-    name: "cargo-clippy, cargo-flow, cargo-unit · crate-agent-api-browser, crate-agent-api-client, crate-agent-api-hosted +32"
+    name: "cargo-clippy, cargo-contract, cargo-flow, cargo-unit · crate-agent-api-preview, crate-agent-api-service, crate-agent-api-workspace +31"
     needs:
       - plan
       - wf-build
@@ -259,11 +255,42 @@ jobs:
           rust: "true"
           bun: "true"
       - name: cargo-clippy
-        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-browser,crate-deploy,crate-harness-core,crate-mimic-script-host,crate-mimic-script-orca,crate-orca-map-agent,crate-orca-map-git,crate-orca-map-hosted,crate-rca-core,crate-rca-group-browser,crate-rca-group-state,crate-remote-chat-agent-opencode,crate-wf-harness,crate-wf-testkit"
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-preview,crate-cli-http,crate-device-api,crate-electron-run,crate-exec-preview,crate-fuzzer-store,crate-harness-core,crate-orca-map-git,crate-orca-map-hosted,crate-orca-serve,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-t3-core,crate-t3-serve,crate-wf-harness,crate-wf-testkit"
+      - name: cargo-contract
+        run: "pnpm exec nx run-many -t cargo-contract -p crate-pipeline"
       - name: cargo-flow
-        run: "pnpm exec nx run-many -t cargo-flow -p crate-electron-run,crate-orca-map-mobile,crate-wf,crate-wf-lazy"
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-exec-testkit,crate-orca-map-state,crate-rca-ladder,crate-wf-harness"
       - name: cargo-unit
-        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-browser,crate-agent-api-client,crate-agent-api-hosted,crate-agent-config-sync,crate-ci-store,crate-conductor-serve,crate-electron-run,crate-exec-proc,crate-fuzzer-store,crate-mimic-coverage-core,crate-orca-map-agent,crate-pipeline,crate-pipeline-architecture,crate-rca,crate-rca-agent-core,crate-rca-core,crate-rca-exec-channel,crate-rca-group-git,crate-rca-ladder,crate-rca-service-core,crate-serve-lifecycle,crate-wf-harness"
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-service,crate-agent-api-workspace,crate-exec-hosted,crate-exec-proto,crate-harness-browser,crate-knowledge,crate-pipeline-architecture,crate-rca-exec,crate-remote-chat-agent-speech,crate-t3-contracts,crate-wf"
+  rust-8:
+    name: "cargo-clippy, cargo-contract-nx_cache, cargo-flow, cargo-unit · crate-agent-api-agent, crate-agent-api-attachments, crate-agent-api-hosted +24"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: rust-8
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          bun: "true"
+      - name: cargo-clippy
+        run: "pnpm exec nx run-many -t cargo-clippy -p crate-agent-api-agent,crate-agent-api-attachments,crate-mimic-core,crate-orca-map-accounts,crate-orca-map-browser,crate-perf-store,crate-t3-store,crate-wf-lazy,crate-wf-lib"
+      - name: cargo-contract-nx_cache
+        run: "pnpm exec nx run-many -t cargo-contract-nx_cache -p crate-pipeline"
+      - name: cargo-flow
+        run: "pnpm exec nx run-many -t cargo-flow -p crate-agent-config-sync,crate-mimic-script-net,crate-orca-map-schedules,crate-orca-map-terminal,crate-orca-map-workspace"
+      - name: cargo-unit
+        run: "pnpm exec nx run-many -t cargo-unit -p crate-agent-api-hosted,crate-agent-api-preview,crate-agent-api-runs,crate-exec-pty,crate-orca-map-accounts,crate-orca-map-agent,crate-orca-map-hosted,crate-rca-exec-channel,crate-rca-group-browser,crate-rca-group-hosted,crate-rca-group-terminal,crate-remote-chat-agent-core,crate-wf-kit"
   node-1:
     name: "check:bundle:editor, check:imports, lint, lint:adapters +18 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +42"
     needs:
@@ -456,7 +483,7 @@ jobs:
       - name: typecheck
         run: "pnpm exec nx run-many -t typecheck -p @app/remote-chat-agent,@db/ci-store,@feature/coding-agent,@lib/app-di,@lib/app-platform,@lib/gesture-geometry,@lib/logging,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tamagui-design-system,@lib/tamagui-skin,expo-hello-world-app-2-workspace,mla-tamagui"
   cli-e2e-1:
-    name: "cli-e2e-tests 1/3 · cargo-e2e, cargo-e2e-ask, cargo-e2e-compare, cargo-e2e-compare_capabilities +2 · crate-harness-flow, crate-rca, crate-wf +3"
+    name: "cli-e2e-tests 1/2 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
     needs:
       - plan
       - wf-build
@@ -484,9 +511,9 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
       - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/3"
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/2"
   cli-e2e-2:
-    name: "cli-e2e-tests 2/3 · cargo-e2e, cargo-e2e-ask, cargo-e2e-compare, cargo-e2e-compare_capabilities +2 · crate-harness-flow, crate-rca, crate-wf +3"
+    name: "cli-e2e-tests 2/2 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
     needs:
       - plan
       - wf-build
@@ -514,37 +541,7 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
       - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/3"
-  cli-e2e-3:
-    name: "cli-e2e-tests 3/3 · cargo-e2e, cargo-e2e-ask, cargo-e2e-compare, cargo-e2e-compare_capabilities +2 · crate-harness-flow, crate-rca, crate-wf +3"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: cli-e2e-3
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          bun: "true"
-          references: "true"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" > \"$RUNNER_TEMP/plan.json\""
-      - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/3"
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/2"
   integration-1:
     name: "integration-tests 1/4 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +18 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
     needs:
@@ -879,12 +876,12 @@ jobs:
       - rust-5
       - rust-6
       - rust-7
+      - rust-8
       - node-1
       - node-2
       - node-3
       - cli-e2e-1
       - cli-e2e-2
-      - cli-e2e-3
       - integration-1
       - integration-2
       - integration-3
