@@ -173,6 +173,14 @@ Nine archived Library list creation paths reached their original fingerprints on
 
 In the dark editor benchmark, both ranking policies verified **24 transitions** with zero restore misses from the same saved root. Prioritizing control groups that had no recorded outcome covered **24 first observations in 131.64 seconds**. The baseline covered **one first observation in 62.28 seconds**. Each group uses a build, route, and action definition. The experiment retains all fixture-specific paths. Test runs `run-09f64971a0d5d2dd` and `run-2c38ccc34646e79d`.
 
+Checkpoint 23 preserves **182 additional rooted transitions across five fixture graphs**. Local readback found **11,717 distinct lossless screenshots** in the **1,145,856,000-byte** compact tar. It resolved **13,649 snapshots**, **12,836 transition screenshot references**, and both ends of **1,171,082 path steps**. SQLite links **1,837 recordings**. The supplement holds **133 screenshots** in **11,735,040 bytes**. The original browser fixture scope has **89,763 reachable pending actions** and **18,805 detached pending actions**.
+
+Clean Chromium browsers replayed **two exact steps** to the Tamil Groceries flashcards and **three exact steps** to the Coding Agent Light appearance destination from the local checkpoint 23 index. Test runs `run-93cff78c50c1e4d3` and `run-4e305d47b63ad48a`.
+
+Prioritizing first observations found **95 new control groups** in the Library and Tamil samples. The next Coding Agent and Settings samples added **32 transitions each**, with zero restore misses. The Tamil working graph flagged one prior transition for re-verification. The merged index retains the historical edge. Test runs `run-0c98c946fd0f2826`, `run-af760d9eaae5639c`, `run-06a29009e11c4506`, and `run-9dfd778df4ebd8bc`.
+
+A browser replay reached the exact light classic Toolbar settings checkpoint, then typed a custom key label. The editor's Console, Submit, shortcut, and Done rails appeared above the mock keyboard while Toolbar settings was open. The Insert text field stayed obstructed across three attempts. The evidence includes a screenshot of the overlap. Test run `run-713cae1131cef42e`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
