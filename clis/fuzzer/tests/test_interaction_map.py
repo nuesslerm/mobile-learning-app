@@ -96,6 +96,27 @@ class InteractionMapTests(unittest.TestCase):
         self.assertIsNone(rows["/tamil/custom"]["selector"])
         self.assertEqual(rows["/tamil/custom"]["resolution"], "unresolved")
 
+    def test_given_pressables_without_test_ids_when_mapped_then_literal_labels_are_selectable(self) -> None:
+        self.write("app/index.tsx", """
+            function Guide({ label }) {
+              return <Pressable onPress={() => router.push('/guide')}><Text>{label} ↗</Text></Pressable>;
+            }
+            export default function Home() {
+              return <>
+                <Pressable onPress={() => router.push('/topics')}>
+                  <Icon name="book" /><PlacedText>Topics</PlacedText>
+                </Pressable>
+                <Pressable testID="Pick" onPress={() => router.push('/pick')}><Text>Pick</Text></Pressable>
+                <Pressable onPress={() => router.push('/item')}><Text>{item.label}</Text></Pressable>
+                <Guide label="Guide" />
+              </>;
+            }
+        """)
+        controls = {row["target"]: row["selector"] for row in self.analyze()["interactions"]}
+        self.assertEqual(controls, {"/topics": {"strategy": "text", "value": "Topics"},
+                                    "/pick": {"strategy": "id", "value": "Pick"}, "/item": None,
+                                    "/guide": {"strategy": "text", "value": "Guide ↗"}})
+
     def test_given_data_driven_targets_and_a_sheet_when_mapped_then_guards_and_unknowns_survive(self):
         route = self.write("app/index.tsx", """
             export default function Home() {

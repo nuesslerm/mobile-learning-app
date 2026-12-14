@@ -7,7 +7,7 @@ import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, properties,
-  selector, sheetSetters, stableId, targetAlternatives, unwrap,
+  renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap,
 } from './source.mts';
 import type { Compiler, Condition, Declaration, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
 
@@ -318,6 +318,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           return [name, (binding && bindings.get(binding)) ?? expression];
         }));
         const control = selector(ts, props) ?? (props.has("gesture") ? gestureControl(ts, node) : null);
+        const label = control ?? renderedLabel(ts, node, resolve);
         const own = guardContext(ts, node, owner);
         const guards = [...inherited.guards, ...own.guards];
         const branches = [...(inherited.branches ?? []), ...(own.branches ?? [])];
@@ -425,7 +426,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const customHeader = courseBack && props.has('header');
           const renderedControl: Selector | null = courseBack
             ? (customHeader ? null : { strategy: 'text', value: 'Back' })
-            : control;
+            : label;
           const write = effect.stateEffect;
           const stateSource = write && location(write.declaration, relative);
           const stateEffect = write && stateSource && {

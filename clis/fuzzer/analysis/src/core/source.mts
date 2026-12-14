@@ -60,6 +60,32 @@ export function selector(ts: Compiler, props: Props): Selector | null {
   return null;
 }
 
+export function renderedLabel(ts: Compiler, node: ts.JsxOpeningLikeElement, declaration: Declaration): Selector | null {
+  if (!ts.isJsxOpeningElement(node) || !/^(?:Pressable|TouchableOpacity|button|a)$/.test(node.tagName.getText())) {
+    return null;
+  }
+  function text(child: ts.JsxChild): string | null {
+    if (ts.isJsxText(child)) return child.text;
+    if (ts.isJsxExpression(child)) {
+      const expression = unwrap(ts, child.expression);
+      if (!expression) return '';
+      return literal(ts, ts.isIdentifier(expression) ? declaration(expression) : expression);
+    }
+    if (ts.isJsxSelfClosingElement(child) && child.tagName.getText() === 'Icon') return '';
+    if (!ts.isJsxElement(child) || !/^(?:Text|PlacedText|span)$/.test(child.openingElement.tagName.getText())) return null;
+    const props = properties(ts, child.openingElement);
+    if (props.has('aria-hidden') || props.has('accessibilityElementsHidden') ||
+        ACTION_PROPS.some(prop => props.has(prop))) return null;
+    return childrenText(child.children);
+  }
+  function childrenText(children: readonly ts.JsxChild[]): string | null {
+    const parts = children.map(text);
+    return parts.includes(null) ? null : parts.join('');
+  }
+  const value = childrenText(node.parent.children)?.replace(/\s+/g, ' ').trim();
+  return value ? { strategy: 'text', value } : null;
+}
+
 function exits(ts: Compiler, statement: ts.Statement | undefined): boolean {
   if (!statement) return false;
   if (ts.isReturnStatement(statement) || ts.isThrowStatement(statement)) return true;
