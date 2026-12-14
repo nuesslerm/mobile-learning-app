@@ -105,6 +105,8 @@ def _parse():
     scope.add_argument("--build", required=True)
     journey_query = dataset.add_parser("journey", parents=[database, scope])
     journey_query.add_argument("--journey", required=True)
+    detached = dataset.add_parser("detached", parents=[database, scope])
+    detached.add_argument("--limit", type=int, default=20, help="maximum number of ranked recovery candidates")
     comparison = dataset.add_parser("compare", parents=[database, scope])
     comparison.add_argument("--journey", required=True)
     comparison.add_argument("--from-build", required=True)
@@ -317,6 +319,8 @@ def main():
                     scope = crawl.graph_path(Path("."), fixture, args.platform, args.build).stem
                     if args.dataset_op == "screenshot":
                         report.update(dataset.screenshot(scope, args.fingerprint, args.out))
+                    elif args.dataset_op == "detached":
+                        report.update(dataset.detached(scope, limit=args.limit))
                     elif args.dataset_op == "compare":
                         baseline = crawl.graph_path(Path("."), fixture, args.platform, args.from_build).stem
                         report.update(dataset.compare_journey((baseline, scope), args.journey))

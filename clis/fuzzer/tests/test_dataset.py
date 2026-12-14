@@ -33,6 +33,41 @@ def write_screenshot_archive(path, screenshots):
 
 
 class DatasetTest(unittest.TestCase):
+    def test_given_a_detached_branch_when_ranked_then_the_first_missing_edge_counts_its_pending_actions(self):
+        root_path = [{"screen": "root", "target": "open", "nextScreen": "ready"}]
+        missing = {"screen": "ready", "target": "configure", "nextScreen": "historical"}
+        alternate = {**missing, "target": "other"}
+        descendant = {"screen": "historical", "target": "next", "nextScreen": "child"}
+        graph = {
+            "start": "root",
+            "screens": {
+                "root": {"open": {"ready": {"route": root_path}}},
+                "ready": {"configure": {"current": {}}},
+                "current": {},
+                "historical": {"tap": {}, "covered": {}, "next": {"child": {"route": [*root_path, missing, descendant]}}},
+                "child": {"tap": {}},
+                "unknown": {"tap": {}},
+            },
+            "actions": {"configure": {"verb": "tap-on", "selector": "Configure"},
+                        "other": {"verb": "tap-on", "selector": "Other"}},
+            "deferred": {"historical": ["covered"]},
+            "replayDrift": [{"priorOutcomes": {"historical": {"route": [*root_path, missing]}}},
+                            {"priorOutcomes": {"historical": {"route": [*root_path, alternate]}}}],
+        }
+        with TemporaryDirectory() as working:
+            dataset = Dataset("wf", Path(working) / "crawl.sqlite")
+            with patch.object(dataset, "graph", return_value=graph):
+                report = dataset.detached("crawl", limit=1)
+
+        self.assertEqual(report["detachedPendingActions"], 3)
+        self.assertEqual(report["attributedPendingActions"], 2)
+        self.assertEqual(report["candidateCount"], 2)
+        candidate, = report["candidates"]
+        self.assertEqual(candidate["pendingActions"], 2)
+        self.assertEqual(candidate["dependentScreens"], 2)
+        self.assertEqual(candidate["shortestWitness"], [*root_path, missing])
+        self.assertIn("current", graph["screens"]["ready"]["configure"])
+
     def test_given_published_crawl_and_replay_runs_when_importing_recordings_then_saved_graphs_are_not_replaced(self):
         graph = {"schema": crawl.SCHEMA, "fixture": "settings", "platform": "browser",
                  "build": "original", "start": "root"}

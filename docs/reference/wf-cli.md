@@ -3370,6 +3370,7 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
        wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset stage --directory DIRECTORY --revision SHA
        wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
@@ -3450,6 +3451,10 @@ link published recordings to a newer index while preserving its saved crawl
 graphs. Dataset journey
 returns the saved ordered steps and completion checks for an exact fixture,
 platform and build.
+
+Dataset detached ranks missing edges by the pending actions behind their
+archived paths. Each candidate includes a rooted witness for replay. A pending
+action can have several witnesses. The attributed total counts each action once.
 
 Dataset archive compresses each screenshot losslessly and writes a tar with
 its manifest. Dataset stage pushes screenshots.tar, crawl.sqlite or

@@ -6,6 +6,7 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
                                       [--record-to SQLITE --crawl-id ID] [--out FILE]
        wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset compact-archive --database PATH --out screenshots.tar --archive FILE [--archive FILE ...]
        wf fuzzer dataset stage --directory DIRECTORY --revision SHA
@@ -133,6 +134,10 @@ link published recordings to a newer index while preserving its saved crawl
 graphs. Dataset journey
 returns the saved ordered steps and completion checks for an exact fixture,
 platform and build.
+
+Dataset detached ranks missing edges by the pending actions behind their
+archived paths. Each candidate includes a rooted witness for replay. A pending
+action can have several witnesses. The attributed total counts each action once.
 
 Dataset archive compresses each screenshot losslessly and writes a tar with
 its manifest. Dataset stage pushes screenshots.tar, crawl.sqlite or

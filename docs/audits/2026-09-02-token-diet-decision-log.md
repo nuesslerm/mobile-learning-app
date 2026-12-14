@@ -5766,3 +5766,7 @@ On the exact checkpoint 08 SQLite file, gzip level 6 took 9.13 seconds and produ
 ### December 14 · Wait for rendered Library collections
 
 A Chromium benchmark replayed the saved empty Library shell before observing the live collection. Without a readiness check, both topic inputs saved the same archived shell in 0.95 and 0.89 seconds. With the visible `AlgorithmsLibrary` marker required, they saved their distinct rendered collections in 2.19 and 2.17 seconds. Separate clean Chromium replays matched both rendered destinations. Test runs `run-969620dce3873657`, `run-1b4d2b70744e866c`, and `run-96e756b54d46fa02`.
+
+### December 14 · Rank detached actions from their archived witness paths
+
+The new SQLite query reproduced the independently enumerated first missing edges in three fixture graphs. It took **341 ms** for the classic toolbar, **360 ms** for Library, and **423 ms** for Settings. The leading exact witnesses account for **1,154**, **712**, and **275** pending actions, respectively. The query keeps branches without a rooted witness in the unresolved total. Candidate counts can overlap, so the attributed total deduplicates pending actions.

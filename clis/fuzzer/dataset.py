@@ -37,6 +37,15 @@ class Dataset:
         result, = self.send([{"operation": "graph", "crawl": crawl}])
         return json.loads(result["graph"]) if result["graph"] is not None else None
 
+    def detached(self, crawl, *, limit):
+        if limit < 1:
+            raise ValueError("Detached candidate limit must be positive")
+        graph = self.graph(crawl)
+        if graph is None:
+            raise ValueError("No stored crawl matches this fixture, platform and build")
+        report = coverage.detached_candidates(graph)
+        return {**report, "candidates": report["candidates"][:limit]}
+
     def observation(self, digest):
         if not self.database.is_file():
             return None

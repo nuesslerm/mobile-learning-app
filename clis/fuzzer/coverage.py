@@ -1,7 +1,10 @@
 """Track verified UI transitions and find the next unexplored control."""
 
+from collections import defaultdict
 from hashlib import sha256
 import json
+
+from .checkpoints import capture_route
 
 
 def observe(screens, state, controls):
@@ -94,6 +97,63 @@ def route_to_frontier(screens, state, repeats):
         return None
     _, name, route = next_action
     return route[0]["target"] if route else name
+
+
+def detached_candidates(graph):
+    screens = graph["screens"]
+    root = graph.get("start")
+    reachable = {screen for screen, _, _ in walks(screens, root, {})}
+    pending = {}
+    for screen, actions in screens.items():
+        if screen in reachable:
+            continue
+        excluded = set().union(*(graph.get(field, {}).get(screen, ()) for field in
+                                 ("blocked", "deferred", "replayPending", "pendingScrollTimeouts")))
+        count = sum(not outcomes and name not in excluded for name, outcomes in actions.items())
+        if count:
+            pending[screen] = count
+
+    routes = defaultdict(list)
+    outcomes = (destinations for actions in screens.values() for destinations in actions.values())
+    historical = (entry.get("priorOutcomes", {}) for entry in graph.get("replayDrift", ()))
+    for collection in (outcomes, historical):
+        for destinations in collection:
+            for destination, evidence in destinations.items():
+                if destination in pending and (route := evidence.get("route")):
+                    routes[destination].append(route)
+
+    witnesses = {}
+    affected = defaultdict(set)
+    attributed = set()
+    for destination, paths in routes.items():
+        for route in paths:
+            if (capture_route(route, max_steps=len(route)) != route or route[0]["screen"] != root
+                    or route[-1]["nextScreen"] != destination):
+                continue
+            for index, step in enumerate(route):
+                screen, action, target = (step[field] for field in ("screen", "target", "nextScreen"))
+                if target in screens.get(screen, {}).get(action, {}):
+                    continue
+                edge = screen, action, target
+                if screen in reachable and action in graph["actions"]:
+                    affected[edge].add(destination)
+                    attributed.add(destination)
+                    if edge not in witnesses or index + 1 < len(witnesses[edge]):
+                        witnesses[edge] = route[:index + 1]
+                break
+
+    candidates = []
+    for (screen, action, target), witness in witnesses.items():
+        screens_affected = affected[(screen, action, target)]
+        candidates.append({"source": screen, "action": action, "destination": target,
+                           "definition": graph["actions"][action], "shortestWitness": witness,
+                           "pendingActions": sum(pending[state] for state in screens_affected),
+                           "dependentScreens": len(screens_affected)})
+    candidates.sort(key=lambda item: (-item["pendingActions"], len(item["shortestWitness"]),
+                                      item["source"], item["action"], item["destination"]))
+    return {"detachedPendingActions": sum(pending.values()),
+            "attributedPendingActions": sum(pending[state] for state in attributed),
+            "candidateCount": len(candidates), "candidates": candidates}
 
 
 def merge_coverage(screens, other):
