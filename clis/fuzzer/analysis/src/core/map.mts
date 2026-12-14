@@ -42,7 +42,7 @@ export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interacti
 type Context = {
   relative: (filename: string) => string;
   declaration: Declaration;
-  returnedHandler: (access: ts.PropertyAccessExpression, declaration: Declaration) => ts.Node | undefined;
+  returnedHandler: (access: ts.PropertyAccessExpression | ts.Identifier, declaration: Declaration) => ts.Node | undefined;
   isSource: SourceFilter;
 };
 type Entry = { route: string | null; source: string; entryMode?: string };
@@ -78,14 +78,34 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
   }
   return {
     declaration(node: ts.Node) {
-      const symbol = resolve(checker.getSymbolAtLocation(node));
+      const owner = node.parent;
+      const symbol = resolve(owner && ts.isShorthandPropertyAssignment(owner) && owner.name === node
+        ? checker.getShorthandAssignmentValueSymbol(owner) : checker.getSymbolAtLocation(node));
       return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
     },
-    returnedHandler(access: ts.PropertyAccessExpression, declaration: Declaration) {
-      const owner = declaration(access.expression);
-      if (!owner || !ts.isVariableDeclaration(owner) || !ts.isVariableDeclarationList(owner.parent) ||
-          !(owner.parent.flags & ts.NodeFlags.Const)) return;
-      const call = unwrap(ts, owner.initializer);
+    returnedHandler(access: ts.PropertyAccessExpression | ts.Identifier, declaration: Declaration) {
+      function constant(node: ts.Node | undefined): ts.VariableDeclaration | undefined {
+        return node && ts.isVariableDeclaration(node) && ts.isVariableDeclarationList(node.parent) &&
+          (node.parent.flags & ts.NodeFlags.Const) ? node : undefined;
+      }
+      let member: string;
+      let initializer: ts.Node | undefined;
+      if (ts.isPropertyAccessExpression(access)) {
+        member = access.name.text;
+        initializer = constant(declaration(access.expression))?.initializer;
+      } else {
+        const binding = declaration(access);
+        if (!binding || !ts.isBindingElement(binding) || binding.initializer || binding.dotDotDotToken ||
+            !ts.isObjectBindingPattern(binding.parent)) return;
+        const name = binding.propertyName ?? binding.name;
+        if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) return;
+        member = name.text;
+        initializer = unwrap(ts, constant(binding.parent.parent)?.initializer);
+        if (initializer && ts.isIdentifier(initializer)) {
+          initializer = constant(declaration(initializer))?.initializer;
+        }
+      }
+      const call = unwrap(ts, initializer);
       if (!call || !ts.isCallExpression(call)) return;
       const factory = declaration(call.expression);
       const implementation = factory && ts.isVariableDeclaration(factory) ? unwrap(ts, factory.initializer) : factory;
@@ -104,7 +124,8 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       if (!result || !ts.isObjectLiteralExpression(result)) return;
       for (const property of [...result.properties].reverse()) {
         if (ts.isSpreadAssignment(property) || (property.name && ts.isComputedPropertyName(property.name))) return;
-        if (!property.name || property.name.getText() !== access.name.text) continue;
+        if (!property.name || (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name)) ||
+            property.name.text !== member) continue;
         if (ts.isPropertyAssignment(property)) return property.initializer;
         if (ts.isMethodDeclaration(property)) return property;
         if (ts.isShorthandPropertyAssignment(property)) {
@@ -190,6 +211,50 @@ function controlChoices(ts: Compiler, tag: string, event: string, props: Props,
   return values.length && values.every(value => value !== null) ? [...new Set(values)] : undefined;
 }
 
+type SuppliedProps = { values: Props; complete: boolean };
+
+function forwardedProps(ts: Compiler, node: ts.JsxOpeningLikeElement, declaration: Declaration,
+                        rests: ReadonlyMap<ts.Node, SuppliedProps>): SuppliedProps {
+  function spread(expression: ts.Expression): SuppliedProps | undefined {
+    let value = unwrap(ts, expression);
+    if (value && ts.isIdentifier(value)) {
+      const binding = declaration(value);
+      if (!binding) return;
+      if (rests.has(binding)) return rests.get(binding);
+      if (!ts.isVariableDeclaration(binding) || !ts.isVariableDeclarationList(binding.parent) ||
+          !(binding.parent.flags & ts.NodeFlags.Const)) return;
+      value = unwrap(ts, binding.initializer);
+    }
+    if (!value || !ts.isObjectLiteralExpression(value)) return;
+    const fields = new Map<string, ts.Node>();
+    for (const property of value.properties) {
+      if (!property.name || (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name))) return;
+      if (ts.isPropertyAssignment(property)) fields.set(property.name.text, property.initializer);
+      else if (ts.isShorthandPropertyAssignment(property)) fields.set(property.name.text, property.name);
+      else return;
+    }
+    return { values: fields, complete: true };
+  }
+
+  const props = new Map<string, ts.Node | undefined>();
+  let complete = true;
+  for (const attribute of node.attributes.properties) {
+    if (ts.isJsxSpreadAttribute(attribute)) {
+      const fields = spread(attribute.expression);
+      if (!fields?.complete) {
+        complete = false;
+        props.clear();
+      }
+      if (fields) for (const [name, value] of fields.values) props.set(name, value);
+    } else {
+      const name = attribute.name.getText();
+      const value = attribute.initializer;
+      props.set(name, value && ts.isJsxExpression(value) ? value.expression : value);
+    }
+  }
+  return { values: props, complete };
+}
+
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
                       renders: Map<string, RenderBranch>): Interaction[] {
   const { relative, declaration, returnedHandler, isSource } = context;
@@ -197,17 +262,27 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
   const candidates: Interaction[] = [];
   const occurrences = new Map<string, number>();
 
-  function scan(owner: ts.SignatureDeclaration | null, supplied: Props = new Map(),
+  function scan(owner: ts.SignatureDeclaration | null, supplied: SuppliedProps = { values: new Map(), complete: false },
                 inherited: GuardContext = { guards: [], repeated: false },
                 parentBindings: ReadonlyMap<ts.Node, ts.Node> = new Map()): void {
     if (!owner || active.has(owner) || !isSource(owner)) return;
     active.add(owner);
     const ownBindings = new Map<ts.Node, ts.Node>();
+    const rests = new Map<ts.Node, SuppliedProps>();
     const parameter = owner.parameters[0]?.name;
     if (parameter && ts.isObjectBindingPattern(parameter)) {
+      const fields = new Set(parameter.elements.filter(binding => !binding.dotDotDotToken)
+        .map(binding => binding.propertyName?.getText() ?? binding.name.getText()));
       for (const binding of parameter.elements) {
+        if (binding.dotDotDotToken) {
+          rests.set(binding, {
+            values: new Map([...supplied.values].filter(([name]) => !fields.has(name))),
+            complete: supplied.complete,
+          });
+          continue;
+        }
         const name = binding.propertyName?.getText() ?? binding.name.getText();
-        const value = supplied.get(name);
+        const value = supplied.values.get(name);
         if (value) ownBindings.set(binding, value);
       }
     }
@@ -217,7 +292,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
       return resolved ? scope.get(resolved) ?? resolved : undefined;
     };
     const resolve = resolveIn(bindings);
-    const resolveHandler = (access: ts.PropertyAccessExpression) => returnedHandler(access, resolve);
+    const resolveHandler = (access: ts.PropertyAccessExpression | ts.Identifier) => returnedHandler(access, resolve);
     const parentName = owner.parent && 'name' in owner.parent ? (owner.parent as ts.NamedDeclaration).name : undefined;
     const componentName = owner.name?.getText() ?? parentName?.getText() ?? 'anonymous';
     const sheets = sheetSetters(ts, owner);
@@ -354,7 +429,10 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           }
         }
         if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.kind.startsWith("gesture-"))) {
-          scan(componentOf(ts, declaration(node.tagName), declaration), props, { guards, branches, repeated }, bindings);
+          const child = componentOf(ts, declaration(node.tagName), declaration);
+          const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)
+            ? forwardedProps(ts, node, declaration, rests) : { values: props, complete: true };
+          scan(child, forwarded, { guards, branches, repeated }, bindings);
         }
       }
       ts.forEachChild(node, visit);
@@ -363,7 +441,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
     active.delete(owner);
   }
   const guards = entry.entryMode === 'open-drawer' ? [{ expression: 'sidebar is open', when: true }] : [];
-  scan(component, new Map(), { guards, repeated: false });
+  scan(component, undefined, { guards, repeated: false });
   return candidates;
 }
 

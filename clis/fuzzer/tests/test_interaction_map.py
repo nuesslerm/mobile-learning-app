@@ -147,6 +147,55 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(effect["state"], "status")
         self.assertEqual(effect["value"], {"kind": "literal", "value": "confirmed"})
 
+    def test_given_forwarded_props_when_mapped_then_explicit_controls_override_spread_values(self) -> None:
+        self.write("app/index.tsx", """
+            type Actions = { open: (tab: string) => void; close: () => void };
+            function Controls({ open, close }: Actions) {
+              return <>
+                <Button testID="Open" onPress={() => open('testcase')} />
+                <Button testID="Close" onPress={() => close()} />
+              </>;
+            }
+            function Wrapper({ close, ...rest }: Actions) {
+              return <Controls {...rest} close={close} />;
+            }
+            export default function Home() {
+              const controller = useController();
+              const { reveal: open, hide } = controller;
+              const callbacks = { open, close: open };
+              return <Wrapper {...callbacks} close={hide} />;
+            }
+            function useController() {
+              const [tab, setTab] = useState('hidden');
+              const reveal = (next: string) => setTab(next);
+              const hide = () => setTab('hidden');
+              return { reveal, hide };
+            }
+        """)
+        effects = {
+            row["selector"]["value"]: row["stateEffect"]["value"]["value"]
+            for row in self.analyze()["interactions"] if row["action"] == "state-write"
+        }
+        self.assertEqual(effects, {"Open": "testcase", "Close": "hidden"})
+
+    def test_given_an_opaque_spread_when_mapped_then_it_can_shadow_an_earlier_callback(self) -> None:
+        self.write("app/index.tsx", """
+            type Props = { save: () => void };
+            declare function fromRuntime(): Props;
+            function Action({ save }: Props) {
+              return <Button testID="Save" onPress={() => save()} />;
+            }
+            export default function Home() {
+              const [saved, setSaved] = useState(false);
+              return <Action save={() => setSaved(true)} {...fromRuntime()} />;
+            }
+        """)
+        self.assertEqual(
+            [row["action"] for row in self.analyze()["interactions"]
+             if row["selector"] and row["selector"]["value"] == "Save"],
+            ["unknown-effect"],
+        )
+
     def test_given_a_typed_hook_returning_actions_when_mapped_then_the_ui_controls_keep_their_state_writes(self) -> None:
         self.write("practice.ts", """
             type Practice = { reveal: () => void; restart: () => void };

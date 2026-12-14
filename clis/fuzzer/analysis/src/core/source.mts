@@ -253,7 +253,7 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string,
                                inputChoices?: readonly string[],
-                               returnedHandler?: (access: ts.PropertyAccessExpression) => ts.Node | undefined): Effect[] {
+                               returnedHandler?: (access: ts.PropertyAccessExpression | ts.Identifier) => ts.Node | undefined): Effect[] {
   const actions: Effect[] = [];
   const active = new Set<ts.Node>();
   function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings, input?: StateInput): void {
@@ -273,7 +273,8 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     }
     if (ts.isCallExpression(node)) {
       const local = !navigation || navigation.kind === 'sheet-open' || navigation.kind === 'sheet-close'
-        ? localWrite(ts, node.expression, declaration, node.arguments[0], input) : undefined;
+        ? localWrite(ts, node.expression, declaration,
+          literalArgument(ts, node.arguments[0], declaration, bindings) ?? node.arguments[0], input) : undefined;
       const stateEffects = local ? [local] : navigation ? [] : zustandWrites(ts, node.expression, declaration, node.arguments);
       if (navigation) actions.push({
         ...navigation, argument: literalArgument(ts, navigation.argument, declaration, bindings) ?? navigation.argument,
@@ -313,7 +314,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
       if (stateEffects.length) return;
-      const resolved = (ts.isPropertyAccessExpression(node) ? returnedHandler?.(node) : undefined) ?? declaration(node);
+      const resolved = returnedHandler?.(node) ?? declaration(node);
       if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed, options);
     } else if (ts.isVariableDeclaration(node)) {
       inspect(node.initializer, guards, inherited, passed, options);
