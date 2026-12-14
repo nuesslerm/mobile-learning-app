@@ -301,7 +301,17 @@ fn layout(rest: &[String]) -> Option<i32> {
                 let jobs: Vec<Value> = (0..shards)
                     .map(|n| {
                         if !DELEGATED.contains(class_name) {
-                            specs.push(scoped(stage_spec(class_name, stage, n, shards, &job_name, &templates), part.iter().map(|t| split(&t.id).0.to_string()).collect(), &mut scopes));
+                            let projects: Vec<String> = part.iter().map(|t| split(&t.id).0.to_string()).collect();
+                            let mut spec = stage_spec(class_name, stage, n, shards, &job_name, &templates);
+                            if *class_name == "android" {
+                                if n == 0 {
+                                    specs.push(scoped(eas_android_job(), projects.clone(), &mut scopes));
+                                }
+                                spec["needs"] = json!(["wf-build", "eas-android"]);
+                                spec["with"]["eas_update"] = json!("${{ needs.eas-android.result }}");
+                                spec["with"]["update_branch"] = json!("e2e");
+                            }
+                            specs.push(scoped(spec, projects, &mut scopes));
                         }
                         json!({ "name": format!("{stage} {}/{shards} · {job_name}", n + 1), "tasks": part.len(), "work_s": (total / shards as f64 * 10.0).round() / 10.0 })
                     })
@@ -374,6 +384,21 @@ fn plan_job(scopes: &[(String, Vec<String>)]) -> Value {
         {"uses": "./.github/actions/mla-registry"},
         {"name": "pnpm install", "run": "pnpm install --frozen-lockfile --prefer-offline --ignore-scripts"},
         {"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"}, "run": script}
+    ]})
+}
+
+/// The EAS Update the Android e2e tests load (branch `e2e`, the backends at the emulator's 10.0.2.2), published once before the Android shards; they read its pointer from this run's artifact.
+fn eas_android_job() -> Value {
+    let publish = "set -o pipefail\nwf ship eas --platform android --branch e2e --pointer --message \"$(git log -1 --format=%s \"$GITHUB_SHA\")\" | tee \"$RUNNER_TEMP/eas-e2e.log\"\nsummary=$(tail -1 \"$RUNNER_TEMP/eas-e2e.log\")\necho \"group=$(jq -er .group <<<\"$summary\")\" >> \"$GITHUB_OUTPUT\"";
+    json!({"id": "eas-android", "name": "eas-update · android e2e", "runs_on": "ubuntu-24.04", "needs": ["wf-build"], "when": GENERATED_WHEN, "steps": [
+        {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
+        {"uses": "./.github/actions/setup-job", "with": {"job": "eas-android", "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
+        {"uses": "./.github/actions/metro-cache", "with": {"mode": "restore", "scope": "export"}},
+        {"id": "publish", "name": "Publish the EAS Update the Android e2e tests load", "env": {
+            "WF_NATIVE_UPDATE_BRANCH": "e2e", "EXPO_PUBLIC_DEVICE_LAB": "1", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL": "http://10.0.2.2:8789", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN": "e2e-loopback-bearer",
+            "EXPO_PUBLIC_AGENT_BASE_URL": "http://10.0.2.2:8787", "EXPO_PUBLIC_VM_OPS_API_BASE_URL": "http://127.0.0.1:1",
+            "WF_EAS_POINTER_DIR": "${{ runner.temp }}/eas-pointer", "WF_EAS_MAPS_DIR": "${{ runner.temp }}/eas-maps"}, "run": publish},
+        {"name": "Hand the EAS pointers to the e2e jobs", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "eas-pointer", "path": "${{ runner.temp }}/eas-pointer", "retention-days": 2, "if-no-files-found": "error"}}
     ]})
 }
 
@@ -565,5 +590,15 @@ mod tests {
         assert_eq!(spec["when"], json!(format!("({GENERATED_WHEN}) && needs.plan.outputs.rust-1 == 'true'")));
         assert_eq!(plan["outputs"]["rust-1"], json!("${{ steps.affected.outputs.rust-1 }}"));
         assert!(plan["steps"][5]["run"].as_str().unwrap().contains("if hit crate-wf crate-rca; then echo \"rust-1=true\""));
+    }
+
+    #[test]
+    fn given_the_android_class_when_its_eas_job_is_built_then_it_publishes_branch_e2e_and_hands_the_pointer_over() {
+        let job = eas_android_job();
+        let steps = job["steps"].as_array().unwrap();
+        let publish = steps.iter().find(|s| s["id"] == json!("publish")).unwrap();
+        assert_eq!(publish["env"]["WF_NATIVE_UPDATE_BRANCH"], json!("e2e"));
+        assert!(publish["run"].as_str().unwrap().contains("wf ship eas --platform android --branch e2e --pointer"));
+        assert!(steps.iter().any(|s| s["with"]["name"] == json!("eas-pointer")));
     }
 }

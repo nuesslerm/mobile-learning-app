@@ -38,6 +38,7 @@ jobs:
       integration-4: "${{ steps.affected.outputs.integration-4 }}"
       browser-1: "${{ steps.affected.outputs.browser-1 }}"
       browser-2: "${{ steps.affected.outputs.browser-2 }}"
+      eas-android: "${{ steps.affected.outputs.eas-android }}"
       android-1: "${{ steps.affected.outputs.android-1 }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -85,6 +86,7 @@ jobs:
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-4=true" >> "$GITHUB_OUTPUT"; else echo "integration-4=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-run-error-line e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-1=true" >> "$GITHUB_OUTPUT"; else echo "browser-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-run-error-line e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-2=true" >> "$GITHUB_OUTPUT"; else echo "browser-2=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "eas-android=true" >> "$GITHUB_OUTPUT"; else echo "eas-android=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "android-1=true" >> "$GITHUB_OUTPUT"; else echo "android-1=false" >> "$GITHUB_OUTPUT"; fi
   wf-build:
     name: wf-build
@@ -1275,9 +1277,55 @@ jobs:
       base: "${{ github.event.before }}"
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  eas-android:
+    name: "eas-update · android e2e"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.eas-android == 'true')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: eas-android
+          wf-source: artifact
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/metro-cache
+        with:
+          mode: restore
+          scope: export
+      - id: publish
+        name: "Publish the EAS Update the Android e2e tests load"
+        env:
+          WF_NATIVE_UPDATE_BRANCH: e2e
+          EXPO_PUBLIC_DEVICE_LAB: "1"
+          EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: "http://10.0.2.2:8789"
+          EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: e2e-loopback-bearer
+          EXPO_PUBLIC_AGENT_BASE_URL: "http://10.0.2.2:8787"
+          EXPO_PUBLIC_VM_OPS_API_BASE_URL: "http://127.0.0.1:1"
+          WF_EAS_POINTER_DIR: "${{ runner.temp }}/eas-pointer"
+          WF_EAS_MAPS_DIR: "${{ runner.temp }}/eas-maps"
+        run: |-
+          set -o pipefail
+          wf ship eas --platform android --branch e2e --pointer --message "$(git log -1 --format=%s "$GITHUB_SHA")" | tee "$RUNNER_TEMP/eas-e2e.log"
+          summary=$(tail -1 "$RUNNER_TEMP/eas-e2e.log")
+          echo "group=$(jq -er .group <<<"$summary")" >> "$GITHUB_OUTPUT"
+      - name: "Hand the EAS pointers to the e2e jobs"
+        uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+        with:
+          name: eas-pointer
+          path: "${{ runner.temp }}/eas-pointer"
+          retention-days: 2
+          if-no-files-found: error
   android-1:
     name: "android-e2e-tests 1/1 · e2e-android · e2e-agent-dock-android, e2e-console-sheet-android, e2e-editor-highlight +4"
     needs:
+      - eas-android
       - plan
       - wf-build
     if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.android-1 == 'true')"
@@ -1292,6 +1340,8 @@ jobs:
       shards: 1
       sha: "${{ github.sha }}"
       base: "${{ github.event.before }}"
+      eas_update: "${{ needs.eas-android.result }}"
+      update_branch: e2e
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
   ci-gate:
@@ -1319,6 +1369,7 @@ jobs:
       - integration-4
       - browser-1
       - browser-2
+      - eas-android
       - android-1
     if: "always()"
     runs-on: ubuntu-latest
