@@ -76,11 +76,13 @@ function focus(group: RouteGroup, actions: Action[], branchTriggers: ReadonlyMap
   }];
   const wires: Wire[] = [];
   const outcomes = new Map<string, Tile>();
+  const views = new Set(group.branches.map(branch => branch.id));
   for (const [index, action] of actions.entries()) {
     const top = 57 + index * ROW;
     tiles.push({ id: action.id, left: 294, top, label: actionName(action), meta: action.event ?? action.action,
       kind: 'action', selection: { route: group.id, action: action.id } });
-    wires.push({ from: 'root', to: action.id });
+    const origin = action.from.state.branch;
+    wires.push({ from: origin && views.has(origin) ? origin : 'root', to: action.id });
     const target = action.to?.id ?? 'unresolved';
     if (!outcomes.has(target)) {
       const route = action.to?.state.kind === 'base' ? groupKey(action.to) : undefined;
@@ -163,11 +165,12 @@ export function InteractionCanvas({ groups, visible, current, actions, branchTri
               const from = tiles.get(wire.from);
               const to = tiles.get(wire.to);
               if (!from || !to) return null;
-              const x1 = from.left + TILE_WIDTH;
-              const x2 = to.left;
+              const backwards = to.left < from.left;
+              const x1 = from.left + (backwards ? 0 : TILE_WIDTH);
+              const x2 = to.left + (backwards ? TILE_WIDTH : 0);
               const y1 = from.top + TILE_HEIGHT / 2;
               const y2 = to.top + TILE_HEIGHT / 2;
-              const bend = Math.max(32, Math.abs(x2 - x1) / 2);
+              const bend = Math.max(32, Math.abs(x2 - x1) / 2) * (backwards ? -1 : 1);
               return <path key={`${wire.from}-${wire.to}`} d={`M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`}
                 data-from={wire.from} data-to={wire.to} data-active={wire.from === selected || wire.to === selected}
                 data-unresolved={wire.unresolved ?? false} />;

@@ -687,7 +687,7 @@ class InteractionMapTests(unittest.TestCase):
                 {phase === 'loading' && <Spinner testID="Loading" />}
                 {phase === 'empty' && <EmptyView testID="Empty" />}
                 {phase === 'error' && <ErrorView testID="Error" />}
-                {report.status === 'unreachable' && <ErrorView testID="ReportUnreachable" />}
+                {report.status === 'unreachable' && <Button testID="ReportUnreachable" onPress={retryReport} />}
                 {phase === 'success' && <Results testID="Success" />}
                 {phase !== 'loading' && <View testID="Idle" />}
                 {!rows.length && <View testID="NoRows" />}
@@ -710,6 +710,12 @@ class InteractionMapTests(unittest.TestCase):
             branches["ActionError"]["id"]: [actions["Fail"]["id"]],
         })
         self.assertEqual(branches["Loading"]["conditions"], [{"expression": "phase === 'loading'", "when": True}])
+        origins = {edge["action"]: edge["from"] for edge in result["graph"]["edges"]}
+        nodes = {node["id"]: node["state"] for node in result["graph"]["nodes"]}
+        self.assertEqual(nodes[origins[actions["ReportUnreachable"]["id"]]], {
+            "kind": "render", "branch": branches["ReportUnreachable"]["id"], "status": "error",
+        })
+        self.assertEqual(nodes[origins[actions["Run"]["id"]]], {"kind": "base"})
 
     def test_given_early_returns_when_mapped_then_later_actions_require_the_fallthrough(self) -> None:
         self.write("app/index.tsx", """

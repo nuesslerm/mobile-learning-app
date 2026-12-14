@@ -46,7 +46,7 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
   const sidebar = () => node({ route: null, entryMode: 'sidebar' }, { kind: 'overlay', overlay: 'sidebar', open: true });
   const sourceKey = ({ route, entryMode, layout, source }: Scope & { source: RenderBranch['source'] }) =>
     JSON.stringify([route, entryMode, layout ?? null, source.path, source.line, source.column]);
-  const overlays = Map.groupBy(branches.filter(branch => branch.status === 'overlay'), sourceKey);
+  const viewsBySource = Map.groupBy(branches, sourceKey);
 
   for (const action of actions) {
     const scope = {
@@ -55,11 +55,12 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
       ...(action.layout ? { layout: action.layout } : {}),
     };
     const closing = action.event === 'onClose' || action.event === 'onDismiss';
-    const matchingOverlays = closing ? (overlays.get(sourceKey(action)) ?? []).filter(branch =>
-      branch.conditions.every(guard => action.conditions.some(condition =>
-        condition.expression === guard.expression && condition.when === guard.when))) : [];
+    const views = (viewsBySource.get(sourceKey(action)) ?? []).filter(branch =>
+      (branch.status !== 'overlay' || closing) && branch.conditions.every(guard =>
+        action.conditions.some(condition => condition.expression === guard.expression && condition.when === guard.when)));
+    const origin = views.length === 1 ? views[0] : undefined;
     const from = action.entryMode === 'sidebar' || action.entryMode === 'open-drawer' ? sidebar() :
-      matchingOverlays.length === 1 ? node(scope, { kind: 'render', branch: matchingOverlays[0].id, status: 'overlay' })
+      origin ? node(scope, { kind: 'render', branch: origin.id, status: origin.status })
         : node(scope, { kind: 'base' });
     let to: string | null = null;
     let resolution = action.resolution;
