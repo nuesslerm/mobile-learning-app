@@ -1,5 +1,5 @@
-import { ALL_SKINS, GALLERY_ENTRIES, GALLERY_SECTIONS } from '@lib/skin';
-import { screen, waitFor, flowSkin } from '@lib/flow-test-harness';
+import { ALL_SKINS, DESIGN_LABELS, GALLERY_ENTRIES, GALLERY_SECTIONS } from '@lib/skin';
+import { screen, userEvent, waitFor, flowSkin } from '@lib/flow-test-harness';
 import { describe, expect, it } from 'vitest';
 
 import { app } from './app';
@@ -13,15 +13,32 @@ describe(`DS golden tests under the ${flowSkin} skin`, () => {
 });
 
 describe('DS golden tests skin switch', () => {
-  it('Given a dev/lab build, when another skin is picked on the index, then the gallery still draws and offers every skin', async () => {
+  it('Given a dev/lab build, when another skin is picked in the bottom sheet, then the gallery still draws and keeps the selector', async () => {
     const session = await app.render('/ds-golden-tests');
     expect(await screen.findByTestId('GallerySkinSwitch')).toBeTruthy();
     const other = ALL_SKINS.find((id) => id !== flowSkin) ?? flowSkin;
 
-    await session.tap(`GallerySkinSwitch-${other}`);
+    await session.tap('GallerySkinSwitch');
+    await userEvent.click(await screen.findByText(DESIGN_LABELS[other]));
 
     await waitFor(() => expect(screen.getByTestId('SkinGallery-index')).toBeTruthy());
-    expect(screen.getByTestId(`GallerySkinSwitch-${flowSkin}`)).toBeTruthy();
+    expect(screen.getByTestId('GallerySkinSwitch')).toBeTruthy();
+  });
+});
+
+describe('DS golden tests skin switch keeps the screen', () => {
+  it('Given a draft typed in the chat section, when another skin is picked, then the section and the draft stay', async () => {
+    await app.render('/ds-golden-tests', { search: { section: 'chat' } });
+    const other = ALL_SKINS.find((id) => id !== flowSkin) ?? flowSkin;
+    const draft = () => screen.getByPlaceholderText('Message the agent') as HTMLTextAreaElement;
+    await userEvent.type(await screen.findByPlaceholderText('Message the agent'), '!!');
+
+    await userEvent.click(await screen.findByTestId('GallerySkinSwitch'));
+    await userEvent.click(await screen.findByText(DESIGN_LABELS[other]));
+
+    await waitFor(() => expect(screen.getByTestId('GallerySkinSwitch')).toBeTruthy());
+    expect(screen.getByTestId('SkinGallery-chat')).toBeTruthy();
+    expect(draft().value).toBe('Looks right. Ship it!!');
   });
 });
 

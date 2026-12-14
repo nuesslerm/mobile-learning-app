@@ -6,6 +6,8 @@ import {
   SkinGallery,
   SkinProvider,
   SkinThemeBoundary,
+  switchAppSkin,
+  useSkinSelection,
   type AppearancePreferenceValue,
 } from '@lib/skin';
 import { skinName } from '@lib/skin/ui';
@@ -40,8 +42,11 @@ function DsGoldenSkin({ name, children }: { name?: string; children: ReactNode }
 function DsGoldenTestsRoute() {
   const { section, scheme, skin } = useLocalSearchParams<{ section?: string; scheme?: string; skin?: string }>();
   const { top, bottom } = useSafeAreaInsets();
-  const [pickedSkin, setPickedSkin] = useState<string | undefined>(skin);
-  const activeSkin = ALL_SKINS.find((id) => id === pickedSkin) ?? skinName;
+  // `?skin=` pins one skin for a golden capture; without it the selector drives the app-wide skin, so Buoy and this sheet agree and no screen remounts.
+  const [pinnedSkin, setPinnedSkin] = useState<string | undefined>(skin);
+  const selection = useSkinSelection();
+  const activeSkin = pinnedSkin ? (ALL_SKINS.find((id) => id === pinnedSkin) ?? skinName) : selection;
+  const selectSkin = (id: string) => (pinnedSkin ? setPinnedSkin(id) : void switchAppSkin(id as (typeof ALL_SKINS)[number]));
   // drawn on the client only: its sheets and viewers are portals, which a static render cannot draw
   const mounted = useHydrated();
   const appearance = useMemo<AppearancePreferenceValue>(
@@ -50,7 +55,7 @@ function DsGoldenTestsRoute() {
   );
   if (!mounted) return null;
   return (
-    <DsGoldenSkin name={pickedSkin}>
+    <DsGoldenSkin name={pinnedSkin}>
       <AppearancePreferenceContextProvider value={appearance}>
         <SkinThemeBoundary>
           <Stack.Screen options={{ headerShown: false, title: 'DS golden tests' }} />
@@ -58,7 +63,7 @@ function DsGoldenTestsRoute() {
             section={section}
             topInset={top}
             bottomInset={bottom}
-            skins={MULTI_SKIN_LAB && LAB_SKINS ? { available: ALL_SKINS, active: activeSkin, onSelect: setPickedSkin } : undefined}
+            skins={MULTI_SKIN_LAB && LAB_SKINS ? { available: ALL_SKINS, active: activeSkin, onSelect: selectSkin } : undefined}
             onOpen={(next) => router.setParams({ section: next })}
             onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           />

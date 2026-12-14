@@ -1098,6 +1098,38 @@ export function SkinGallery(props: GalleryProps) {
   return <SkinGalleryQueries><Gallery {...props} /></SkinGalleryQueries>;
 }
 
+function SkinSelector({ skins, bottomInset }: { skins: NonNullable<GalleryProps['skins']>; bottomInset: number }) {
+  const skin = useSkin();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: bottomInset + 8 }}>
+        <skin.Button
+          label={`Skin: ${DESIGN_LABELS[skins.active]}`}
+          emphasis="secondary"
+          shape="pill"
+          testID="GallerySkinSwitch"
+          onPress={() => setOpen(true)}
+        />
+      </View>
+      {open ? (
+        <skin.OptionSheet
+          title="Skin"
+          dismissLabel="Dismiss Skin"
+          bottomInset={bottomInset}
+          options={skins.available.map((id) => ({ id, label: DESIGN_LABELS[id], selected: id === skins.active }))}
+          onSelect={(id) => {
+            const selected = skins.available.find((skinId) => skinId === id);
+            if (selected) skins.onSelect(selected);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function Gallery({ section, skins, topInset, bottomInset, onOpen, onBack }: GalleryProps) {
   const { colors } = useSkinTheme();
   const skin = useSkin();
@@ -1180,16 +1212,7 @@ function Gallery({ section, skins, topInset, bottomInset, onOpen, onBack }: Gall
   return (
     <View testID={`SkinGallery-${known ?? 'index'}`} style={{ flex: 1, paddingTop: ownsTopInset ? 0 : topInset, backgroundColor: colors.bgBase }}>
       {body}
-      {skins && skins.available.length > 1 ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: bottomInset + 8 }}>
-          <skin.SegmentedControl
-            options={skins.available.map((id) => ({ value: id, label: DESIGN_LABELS[id] }))}
-            value={skins.active}
-            onChange={(value) => skins.onSelect(value as SkinId)}
-            testID="GallerySkinSwitch"
-          />
-        </View>
-      ) : null}
+      {skins && skins.available.length > 1 ? <SkinSelector skins={skins} bottomInset={bottomInset} /> : null}
     </View>
   );
 }
