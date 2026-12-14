@@ -63,6 +63,32 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(candidates["AppDrawerAccount"]["target"], "/settings")
         self.assertEqual(candidates["SettingsHeader"]["route"], "/settings")
 
+    def test_given_the_tamil_course_layout_when_mapped_then_back_uses_its_rendered_control(self):
+        self.write("features/tamil-writing/ui/library/CourseLayout.tsx", """
+            export function CourseLayout({ testID, onBack, header }) {
+              return <View testID={testID}>{header ?? <CompactHeader onClose={onBack} />}</View>;
+            }
+        """)
+        self.write("app/tamil/lesson.tsx", """
+            import { CourseLayout } from '../../features/tamil-writing/ui/library/CourseLayout';
+            export default function Lesson() {
+              return <CourseLayout testID="LessonContainer" onBack={() => router.replace('/tamil')} />;
+            }
+        """)
+        self.write("app/tamil/custom.tsx", """
+            import { CourseLayout } from '../../features/tamil-writing/ui/library/CourseLayout';
+            export default function Custom() {
+              return <CourseLayout testID="CustomContainer" header={<OtherHeader />}
+                onBack={() => router.replace('/tamil')} />;
+            }
+        """)
+        rows = {row["route"]: row for row in self.analyze()["interactions"]}
+
+        self.assertEqual(rows["/tamil/lesson"]["selector"], {"strategy": "text", "value": "Back"})
+        self.assertEqual(rows["/tamil/lesson"]["target"], "/tamil")
+        self.assertIsNone(rows["/tamil/custom"]["selector"])
+        self.assertEqual(rows["/tamil/custom"]["resolution"], "unresolved")
+
     def test_given_data_driven_targets_and_a_sheet_when_mapped_then_guards_and_unknowns_survive(self):
         route = self.write("app/index.tsx", """
             export default function Home() {

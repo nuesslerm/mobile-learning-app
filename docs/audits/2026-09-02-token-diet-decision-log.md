@@ -5778,3 +5778,7 @@ From a copy of checkpoint 10, Chromium replayed the three-step Tamil handwriting
 ### December 14 · Rank detached witnesses by actions one replay can reopen
 
 The same 73 checkpoint 15 browser graphs yielded 229 witnesses under both rankings. With one candidate per fixture, the sum of immediately reachable pending actions rose from **3,950 to 4,350**. Nine fixtures improved, and 13 candidates had zero immediately reachable pending actions. The ranking calls took **0.099 seconds** before the change and **0.095 seconds** after it in one local pass excluding SQLite reads. Lead with the immediate count and keep the historical dependent-action count and exact witness for further recovery. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130).
+
+### December 14 · Resolve the Tamil course Back control in the static map
+
+The pinned export map scanned **51 routes and 126 interactions** in **3.21 seconds** before the change and **3.37 seconds** after it in one run per version. All candidate identifiers matched. Four default Tamil course headers now resolve to the rendered Back label. One custom header stays unresolved until its own control is identified. Chromium matched both resets for each default header using the rendered control. Three returned to Tamil and the task header returned to All Topics through its history. Test runs `run-a6a12735eb094740` and `run-4fe88b26567ba22f`.

@@ -141,13 +141,20 @@ function collectRoute(ts, context, entry, component) {
           const occurrence = occurrences.get(JSON.stringify(key)) ?? 0;
           occurrences.set(JSON.stringify(key), occurrence + 1);
           const destination = targetOf(ts, effect);
-          const status = effect.handlerExpression || destination.targetExpression ? 'unresolved'
-            : guards.length || effect.guards?.length || repeated || control?.expression ? 'conditional' : 'resolved';
+          const layout = effect.event === 'onBack' && declaration(node.tagName);
+          const courseBack = layout && relative(layout.getSourceFile().fileName)
+            .endsWith('/features/tamil-writing/ui/library/CourseLayout.tsx');
+          const customHeader = courseBack && props.has('header');
+          const renderedControl = courseBack
+            ? (customHeader ? null : { strategy: 'text', value: 'Back' })
+            : control;
+          const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
+            : guards.length || effect.guards?.length || repeated || renderedControl?.expression ? 'conditional' : 'resolved';
           candidates.push({
             id: stableId([...key, occurrence]), route: entry.route, entryMode: entry.entryMode ?? null, component: componentName,
-            element: tag, action: effect.kind, event: effect.event, selector: control,
+            element: tag, action: effect.kind, event: effect.event, selector: renderedControl,
             ...destination, resolution: status, conditions: [...guards, ...(effect.guards ?? [])],
-            template: repeated || Boolean(control?.expression), source,
+            template: repeated || Boolean(renderedControl?.expression), source,
             ...(effect.handlerExpression ? { handlerExpression: effect.handlerExpression } : {}),
           });
         }
