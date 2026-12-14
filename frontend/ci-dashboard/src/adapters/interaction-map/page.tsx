@@ -132,6 +132,13 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
     <button className="map-back" type="button" onClick={() => choose({ route: current?.id })}><ArrowLeft size={15} />{current?.label}</button>
     <h2>{actionName(action)}</h2>
     <p className="map-pill" data-resolution={action.edge.resolution}>{words(action.edge.resolution)}</p>
+    {observedPathCount > 0 && <section className="map-detail-section">
+      <button type="button" className="map-text-button" data-testid="Open-Observed-Paths"
+        onClick={() => choose({ route: current?.id, action: action.id, observed: '', observedAction: action.id })}>
+        Observed paths <span>{observedPathCount}</span>
+        <ArrowRight size={14} />
+      </button>
+    </section>}
     <dl className="map-fields">
       <div><dt>Control</dt><dd>{action.selector?.strategy ? <code>{action.selector.strategy} · {action.selector.value ?? action.selector.expression}</code> : 'No static selector'}</dd></div>
       <div><dt>Event</dt><dd><code>{action.event ?? action.action}</code></dd></div>
@@ -146,13 +153,6 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
-    {observedPathCount > 0 && <section className="map-detail-section">
-      <button type="button" className="map-text-button" data-testid="Open-Observed-Paths"
-        onClick={() => choose({ route: current?.id, action: action.id, observed: '', observedAction: action.id })}>
-        Observed paths <span>{observedPathCount}</span>
-        <ArrowRight size={14} />
-      </button>
-    </section>}
     <Conditions conditions={action.conditions} />
     {(action.handlerExpression || action.targetExpression || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
