@@ -129,7 +129,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
-      group: ci-observatory-pages
+      # Older ci-hosted-all runs still use ci-observatory-pages for the site build.
+      group: ci-observatory-pages-publish
       cancel-in-progress: false
     permissions:
       actions: read
