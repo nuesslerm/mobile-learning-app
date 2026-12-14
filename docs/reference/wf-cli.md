@@ -3930,6 +3930,30 @@ Commands:
 
 </details>
 
+### `wf buoy start`
+
+Start Expo in `frontend/mla-tamagui` with Buoy's license key in the environment. A native session requires `BUOY_LICENSE_KEY` (from the environment or the vault), which Metro receives as `EXPO_PUBLIC_BUOY_KEY`; `EXPO_PUBLIC_BUOY=off` starts a deliberately Buoy-free session, and web needs no key.
+
+Usage: `wf buoy start [expo options]`
+
+Examples:
+
+```sh
+wf buoy start --ios
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy start [expo options]
+
+Start Expo in frontend/mla-tamagui. A native session requires BUOY_LICENSE_KEY
+from the environment or the vault. Metro receives it as EXPO_PUBLIC_BUOY_KEY.
+Use EXPO_PUBLIC_BUOY=off for a deliberately Buoy-free session. Web needs no key.
+```
+
+</details>
+
 ### `wf buoy tools`
 
 List the tools the pinned Buoy MCP server offers, each with the first line of its description.
