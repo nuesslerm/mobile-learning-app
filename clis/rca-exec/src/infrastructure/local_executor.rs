@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use crate::domain::ToolExecutor;
 use base64::Engine;
-use exec_fs::{Browse, BrowseEntry, BrowseResult, ChunkResult, CreateFile, EntriesResult, Entry, EntryKind, FoundEntry, ListDir, MakeDir, PutBlob, PutTemp, ReadChunk, ReadFile, ReadResult, SearchEntries, SecretFilePut, SessionScan, SessionsFound, Skill, SkillDir, SkillScan, SkillScope, SkillsFound, Stat, StatResult, WriteFile};
+use exec_fs::{BytesTo, RemovePath, Browse, BrowseEntry, BrowseResult, ChunkResult, CreateFile, EntriesResult, Entry, EntryKind, FoundEntry, ListDir, MakeDir, PutBlob, PutTemp, ReadChunk, ReadFile, ReadResult, SearchEntries, SecretFilePut, SessionScan, SessionsFound, Skill, SkillDir, SkillScan, SkillScope, SkillsFound, Stat, StatResult, WriteFile};
 use exec_git::{GitCall, GitDiff, GitOp, Resolution, SetupEvent, SetupResult, SetupStep, WorktreeAdd, WorktreeAdded, WorktreeInfo, WorktreeRemove, WorktreeSetup};
 use exec_proc::{ClaudeAnswer, ClaudeRequest, CliDetect, CliFound, CliUpdated, CodexAnswer, CodexRequest, UpdateProgram, LoginCancel, LoginProgram, LoginSend, LoginState, LoginStatus, McpAnswer, McpRequest, ProcSample, RunCommand, RunResult, SessionEnded, SessionOpen, SessionSend};
 use exec_pty::{PtyAttach, PtyAttached, PtyClose, PtyClosed, PtyEvent, PtyInfo, PtyOpen, PtyOpened, PtyResize, PtyWrite};
@@ -642,6 +642,40 @@ impl ToolExecutor for LocalExecutor {
             _ => io_at(&args.path, e),
         })?;
         Ok(true)
+    }
+
+    fn remove_path(&self, args: &RemovePath) -> ExecResult<bool> {
+        let path = self.resolve(&args.path)?;
+        let meta = match fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(io_at(&args.path, e)),
+        };
+        // a link is removed itself, never followed into what it points at
+        let gone = if meta.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+        gone.map_err(|e| io_at(&args.path, e))?;
+        Ok(true)
+    }
+
+    fn append_file(&self, args: &BytesTo) -> ExecResult<u64> {
+        let bytes = decoded(&args.data)?;
+        let path = self.resolve(&args.path)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| io_at(&args.path, e))?;
+        }
+        let mut file = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(|e| io_at(&args.path, e))?;
+        std::io::Write::write_all(&mut file, &bytes).map_err(|e| io_at(&args.path, e))?;
+        Ok(bytes.len() as u64)
+    }
+
+    fn write_bytes(&self, args: &BytesTo) -> ExecResult<u64> {
+        let bytes = decoded(&args.data)?;
+        let path = self.resolve(&args.path)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| io_at(&args.path, e))?;
+        }
+        fs::write(&path, &bytes).map_err(|e| io_at(&args.path, e))?;
+        Ok(bytes.len() as u64)
     }
 
     fn secret_file_put(&self, args: &SecretFilePut) -> ExecResult<u64> {
@@ -1301,4 +1335,12 @@ fn unique() -> String {
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     format!("{nanos:x}-{:x}-{:x}", std::process::id(), COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+}
+
+fn decoded(data: &str) -> ExecResult<Vec<u8>> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| ExecError::invalid_args("`data` must be base64"))?;
+    if bytes.len() as u64 > exec_fs::BLOB_MAX {
+        return Err(ExecError::invalid_args(format!("`data` is longer than {} bytes", exec_fs::BLOB_MAX)));
+    }
+    Ok(bytes)
 }

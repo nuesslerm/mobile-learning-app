@@ -1,7 +1,7 @@
 //! The pure core of `rca-exec`: the executor port with the actions every model uses (`docs/plans/rca-client/protocol.md`), and the one function
 //! that maps a wire request `{tool, args}` onto it. The arguments and results are the contract crates' (`libraries/agent-api`). No I/O;
 //! paths are relative to the executor's root.
-use exec_fs::{Browse, BrowseResult, ChunkResult, CreateFile, EntriesResult, Entry, ListDir, ListResult, MakeDir, MakeDirResult, PutBlob, PutBlobResult, PutTemp, PutTempResult, ReadChunk, ReadFile, ReadResult, SearchEntries, SecretFilePut, SecretFilePutResult, ArtifactRead, ArtifactStat, ArtifactStatResult, ArtifactWrite, ArtifactWriteResult, SessionScan, SessionsFound, SkillScan, SkillsFound, Stat, StatResult, WriteFile, WriteResult};
+use exec_fs::{BytesTo, BytesToResult, RemovePath, RemovePathResult, Browse, BrowseResult, ChunkResult, CreateFile, EntriesResult, Entry, ListDir, ListResult, MakeDir, MakeDirResult, PutBlob, PutBlobResult, PutTemp, PutTempResult, ReadChunk, ReadFile, ReadResult, SearchEntries, SecretFilePut, SecretFilePutResult, ArtifactRead, ArtifactStat, ArtifactStatResult, ArtifactWrite, ArtifactWriteResult, SessionScan, SessionsFound, SkillScan, SkillsFound, Stat, StatResult, WriteFile, WriteResult};
 use exec_hosted::HostedOp;
 use exec_browser::BrowserOp;
 use exec_preview::PreviewOp;
@@ -40,6 +40,12 @@ pub trait ToolExecutor: Send + Sync {
     fn put_temp(&self, args: &PutTemp) -> ExecResult<(String, u64)>;
     /// Makes the directory, and its parents when asked; false when it was there already (only `parents` accepts that).
     fn make_dir(&self, args: &MakeDir) -> ExecResult<bool>;
+    /// Removes a file or a directory tree; false when nothing was there.
+    fn remove_path(&self, args: &RemovePath) -> ExecResult<bool>;
+    /// Adds the decoded bytes to the end of the file, making it and its parents first; returns the bytes written.
+    fn append_file(&self, args: &BytesTo) -> ExecResult<u64>;
+    /// Replaces the file with the decoded bytes, making its parents first; returns the bytes written.
+    fn write_bytes(&self, args: &BytesTo) -> ExecResult<u64>;
     /// Writes the secret to a new file of mode 0600; returns the bytes written. The value is in no result and no error.
     fn secret_file_put(&self, args: &SecretFilePut) -> ExecResult<u64>;
     /// A file a terminal printed, below the root, the worktree base or a directory allowed for artifacts: its canonical path, identity and fingerprint.
@@ -138,6 +144,18 @@ pub fn execute_binary(ex: &dyn ToolExecutor, id: &str, tool: &str, args: &Value,
         exec_fs::MAKE_DIR => {
             let dir = MakeDir::parse(args)?;
             Ok(to_value(&MakeDirResult { created: ex.make_dir(&dir)?, path: dir.path }))
+        }
+        exec_fs::REMOVE_PATH => {
+            let target = RemovePath::parse(args)?;
+            Ok(to_value(&RemovePathResult { removed: ex.remove_path(&target)?, path: target.path }))
+        }
+        exec_fs::APPEND_FILE => {
+            let bytes = BytesTo::parse(args)?;
+            Ok(to_value(&BytesToResult { bytes: ex.append_file(&bytes)?, path: bytes.path }))
+        }
+        exec_fs::WRITE_BYTES => {
+            let bytes = BytesTo::parse(args)?;
+            Ok(to_value(&BytesToResult { bytes: ex.write_bytes(&bytes)?, path: bytes.path }))
         }
         exec_fs::SECRET_FILE_PUT => {
             let secret = SecretFilePut::parse(args)?;
@@ -276,6 +294,18 @@ mod tests {
         fn make_dir(&self, _: &MakeDir) -> ExecResult<bool> {
             self.note(exec_fs::MAKE_DIR);
             Ok(true)
+        }
+        fn remove_path(&self, _: &RemovePath) -> ExecResult<bool> {
+            self.note(exec_fs::REMOVE_PATH);
+            Ok(true)
+        }
+        fn append_file(&self, _: &BytesTo) -> ExecResult<u64> {
+            self.note(exec_fs::APPEND_FILE);
+            Ok(0)
+        }
+        fn write_bytes(&self, _: &BytesTo) -> ExecResult<u64> {
+            self.note(exec_fs::WRITE_BYTES);
+            Ok(0)
         }
         fn cli_detect(&self, _: &CliDetect) -> ExecResult<Vec<CliFound>> {
             self.note(exec_proc::CLI_DETECT);
