@@ -100,9 +100,8 @@ Three changes — one makes it work, two make a recurrence loud.
 ```
 
 **2. Probe the directory before spending a turn on it.** A `probe`, called at
-the top of `run_capturing` in `backend/remote-chat-agent/service-core/src/application/one_shot.rs`
-(the one-shot turn the voice planner, the Tamil check, image descriptions and runs
-are built on), which returns `Failure::DirectoryNotVisible` naming the path and
+the top of the historical one-shot turn used by the voice planner, Tamil check,
+image descriptions, and runs, which returns `Failure::DirectoryNotVisible` naming the path and
 the reason.
 
 The endpoint choice matters. `GET /find/file` is used because it fails through

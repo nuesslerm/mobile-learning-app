@@ -1,7 +1,9 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
        wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
        wf fuzzer interaction-map [--root DIRECTORY] [--app DIRECTORY] [--out FILE]
-       wf fuzzer navigation-contracts --map FILE [--out FILE] [--verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]]
+       wf fuzzer navigation-contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
+       wf fuzzer navigation-contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
+                                      [--record-to SQLITE --crawl-id ID] [--out FILE]
        wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]

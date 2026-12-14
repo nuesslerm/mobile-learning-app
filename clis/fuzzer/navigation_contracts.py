@@ -1,6 +1,7 @@
 """Generate navigation checks from the static interaction map."""
 
 from collections import defaultdict
+from time import monotonic
 from urllib.parse import urlsplit
 
 from .checkpoints import stable_key
@@ -134,11 +135,18 @@ def tap(driver, selector):
 def verify_sidebar_child(driver, case, reset, screenshots=None):
     if case["kind"] != "sidebar-child-return" or not case["runnable"]:
         raise ValueError("Select an executable sidebar-child-return contract")
+    started = monotonic()
     driver.open(reset)
-    result = {"contract": case["id"], "route": case["route"], "child": case["target"]}
+    result = {
+        "contract": case["id"], "route": case["route"], "child": case["target"],
+        "entrySelector": case["entry"]["selector"]["value"],
+        "childSelector": case["interaction"]["selector"]["value"],
+        "candidateIds": [case["entry"]["candidate"], case["interaction"]["candidate"]],
+    }
 
     def finish(outcome):
-        return {**result, "outcome": outcome, "passed": outcome == "pass"}
+        return {**result, "outcome": outcome, "passed": outcome == "pass",
+                "durationMs": round((monotonic() - started) * 1000)}
 
     def capture(name):
         if screenshots:

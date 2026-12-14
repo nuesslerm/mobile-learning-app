@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import sqlite3
 from pathlib import Path
 import subprocess
 import sys
@@ -83,6 +84,14 @@ def _parse():
     contracts.add_argument("--reset", help="Browser fixture reset URL for verification")
     contracts.add_argument("--device", help="Use an existing browser device")
     contracts.add_argument("--screenshots", type=Path, help="Save verification screenshots in this directory")
+    contracts.add_argument("--rank-against", type=Path, metavar="SQLITE",
+                           help="Rank executable sidebar checks against a saved crawl")
+    contracts.add_argument("--task-route", action="append", default=[], help="Prioritize a task route")
+    contracts.add_argument("--changed", action="append", default=[], help="Prioritize this repository-relative file")
+    contracts.add_argument("--limit", type=int, help="Maximum number of ranked checks")
+    contracts.add_argument("--record-to", type=Path, metavar="SQLITE", help="Save the verification in a crawl database")
+    contracts.add_argument("--crawl-id", help="Crawl to associate with the verification")
+
     dataset = verbs.add_parser("dataset").add_subparsers(dest="dataset_op", required=True)
     database = Parser(add_help=False)
     database.add_argument("--database", required=True, type=Path)
@@ -140,6 +149,13 @@ def _parse():
     args = parser.parse_args()
     if args.verb == "navigation-contracts" and bool(args.verify) != bool(args.reset):
         parser.error("--verify and --reset must be supplied together")
+    if args.verb == "navigation-contracts":
+        if bool(args.record_to) != bool(args.crawl_id) or (args.record_to and not args.verify):
+            parser.error("--record-to and --crawl-id must be supplied together with --verify")
+        if (args.task_route or args.changed or args.limit is not None) and not args.rank_against:
+            parser.error("--task-route, --changed and --limit require --rank-against")
+        if args.rank_against and args.verify:
+            parser.error("Rank and verify in separate invocations")
     if args.verb == "crawl" and (args.validate or args.open):
         parser.error("crawl reads the fixture reset and action policy from --catalog")
     if args.verb == "test" and args.validate is not None:
@@ -244,14 +260,32 @@ def main():
                 with HarnessDriver.connect(args.wf, "browser", device=args.device) as driver:
                     checked = navigation_contracts.verify_sidebar_child(driver, case, args.reset, args.screenshots)
                 report.update(verification=checked, ok=checked["passed"])
+                if args.record_to:
+                    from .dataset import run_request
+
+                    dataset = Dataset(args.wf, args.record_to)
+                    run = {"kind": "replay", "verdict": "pass" if checked["passed"] else "fail",
+                           "durationMs": checked["durationMs"], "report": json.dumps(report), "recordings": []}
+                    request = run_request(args.crawl_id, run)
+                    dataset.send([request])
+                    report["storedRun"] = request["run"]["id"]
             else:
                 report.update(planned, ok=True)
+                if args.rank_against:
+                    from .navigation_priority import rank
+
+                    try:
+                        report["rankedChecks"] = rank(planned, args.rank_against, task_routes=args.task_route,
+                                                      changed=args.changed, limit=args.limit)
+                    except sqlite3.Error as error:
+                        raise ValueError(f"Could not read the ranking dataset: {error}") from error
             if args.out:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
                 if not args.verify:
                     report = {"schema": report["schema"], "ok": True, "out": str(args.out.resolve()),
-                              "checks": len(planned["checks"]), "risks": len(planned["risks"])}
+                              "checks": len(planned["checks"]), "risks": len(planned["risks"]),
+                              "rankedChecks": len(report.get("rankedChecks", []))}
         elif args.verb == "dataset":
             if args.dataset_op == "archive":
                 report.update(image_archive.create(args.store, args.out))
