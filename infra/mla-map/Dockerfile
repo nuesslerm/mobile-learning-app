@@ -52,7 +52,7 @@ RUN --mount=type=cache,id=cargo-registry-mla-map,target=/usr/local/cargo/registr
     cargo chef prepare --recipe-path /recipe.json
 # The test kit as the dependency layer sees it: its manifest and an empty library; an edit to its sources must not reach the layer below.
 RUN set -eu; for crate in /src/libraries/agent-api/*/; do \
-      name="$(basename "$crate")"; mkdir -p "/skel/$name/src"; cp "$crate/Cargo.toml" "/skel/$name/Cargo.toml"; : > "/skel/$name/src/lib.rs"; \
+      [ -f "$crate/Cargo.toml" ] || continue; name="$(basename "$crate")"; mkdir -p "/skel/$name/src"; cp "$crate/Cargo.toml" "/skel/$name/Cargo.toml"; : > "/skel/$name/src/lib.rs"; \
     done
 
 FROM chef AS builder
