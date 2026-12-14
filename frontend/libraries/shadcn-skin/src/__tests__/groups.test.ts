@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 
 const GROUPS = import.meta.glob('../adapters/groups/*.tsx', { eager: true }) as Record<string, Record<string, Record<string, unknown>>>;

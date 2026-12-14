@@ -4,6 +4,7 @@ import {
   screen,
   userEvent,
   waitFor, flowSkin } from '@lib/flow-test-harness';
+import { DESIGN_NAMES } from '../../features/appearance/domain/appearanceSkin';
 import {
   useNativeHeaderStore,
   usePresetThemeStore,
@@ -165,7 +166,7 @@ describe('the design named on the Appearance screen', () => {
   it('given a build made for a skin, when the Appearance screen opens, then it names that design and offers no switch', async () => {
     await app.render('/settings/appearance');
 
-    expect((await screen.findByTestId('AppearanceSettingsScreen-DesignName')).textContent).toBe(flowSkin === 'orca' ? 'Orca' : 'App');
+    expect((await screen.findByTestId('AppearanceSettingsScreen-DesignName')).textContent).toBe(DESIGN_NAMES[flowSkin]);
     expect(screen.queryByTestId('AppearanceSettingsScreen-DesignControl')).toBeNull();
   });
 });
