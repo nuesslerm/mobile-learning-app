@@ -2,19 +2,6 @@
   "schema": "mimic-known-gaps/2",
   "groups": [
     {
-      "class": "missing at steps.ws:s2c:*.[*].payload.values",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.values missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit extra drift"
-      ],
-      "ids": [
-        "t3-rpc-subscribeDeviceState",
-        "t3-rpc-subscribeResourceTelemetry"
-      ]
-    },
-    {
       "class": "missing at steps.http:ret:_.[*].payload.body.capabilities.cloudVoiceTranscription",
       "severity": "breaking",
       "diffs": [
@@ -50,6 +37,18 @@
       ]
     },
     {
+      "class": "missing at steps.ws:s2c:*.[*].payload.values",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload._tag changed drift",
+        "steps.ws:s2c:1.[0].payload.values missing breaking",
+        "steps.ws:s2c:1.[0].payload.exit extra drift"
+      ],
+      "ids": [
+        "t3-rpc-subscribeDeviceState"
+      ]
+    },
+    {
       "class": "missing at steps.ws:s2c:*.[*].payload.exit.value",
       "severity": "breaking",
       "diffs": [
@@ -59,18 +58,6 @@
       ],
       "ids": [
         "t3-rpc-device.configure"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.values.[*].compactCommand",
-      "severity": "drift",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.values.[0].compactCommand changed drift",
-        "steps.ws:s2c:1.[0].payload.values.[0].databaseBytes changed drift",
-        "steps.ws:s2c:1.[0].payload.values.[0].incrementalVacuumEnabled changed drift"
-      ],
-      "ids": [
-        "t3-rpc-server.getDatabaseStorage"
       ]
     },
     {

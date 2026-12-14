@@ -128,8 +128,6 @@
         "t3-rpc-device.list-invalid-no-payload",
         "t3-rpc-device.list-valid-min",
         "t3-rpc-server.acceptAcpRegistryUrlAuth-valid-min",
-        "t3-rpc-server.getHostResources-invalid-no-payload",
-        "t3-rpc-server.getHostResources-valid-min",
         "t3-rpc-server.searchAcpRegistry-valid-min",
         "t3-rpc-server.uninstallAcpRegistryManagedBinary-valid-min"
       ]
@@ -199,6 +197,24 @@
       ]
     },
     {
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.reason",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error._tag changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.reason missing breaking",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift"
+      ],
+      "ids": [
+        "t3-rpc-device.easAccount-boundary-full",
+        "t3-rpc-device.easAccount-invalid-no-payload",
+        "t3-rpc-device.easAccount-valid-min",
+        "t3-rpc-device.simlockIdentity-boundary-full",
+        "t3-rpc-device.simlockIdentity-invalid-no-payload",
+        "t3-rpc-device.simlockIdentity-valid-min"
+      ]
+    },
+    {
       "class": "missing at steps.http:ret:_.[*].payload.body._tag",
       "severity": "breaking",
       "diffs": [
@@ -216,24 +232,6 @@
         "t3-http-voice.prepareModel-invalid-no-payload",
         "t3-http-voice.removeModel-boundary-limit-modelId",
         "t3-http-voice.removeModel-valid-min"
-      ]
-    },
-    {
-      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.reason",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.reason missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift"
-      ],
-      "ids": [
-        "t3-rpc-device.easAccount-boundary-full",
-        "t3-rpc-device.easAccount-invalid-no-payload",
-        "t3-rpc-device.easAccount-valid-min",
-        "t3-rpc-device.simlockIdentity-boundary-full",
-        "t3-rpc-device.simlockIdentity-invalid-no-payload",
-        "t3-rpc-device.simlockIdentity-valid-min"
       ]
     },
     {
@@ -1021,18 +1019,6 @@
       ]
     },
     {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.error._tag",
-      "severity": "drift",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.value.error._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.value.error.value extra drift"
-      ],
-      "ids": [
-        "t3-rpc-server.getProcessResourceHistory-boundary-limit-windowMs",
-        "t3-rpc-server.getProcessResourceHistory-valid-min"
-      ]
-    },
-    {
       "class": "kind at steps.ws:s2c:*.[*].payload.exit.value.fetchedAt",
       "severity": "breaking",
       "diffs": [
@@ -1047,17 +1033,6 @@
       ]
     },
     {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.parentPath",
-      "severity": "drift",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.value.parentPath changed drift"
-      ],
-      "ids": [
-        "t3-rpc-filesystem.browse-boundary-full",
-        "t3-rpc-filesystem.browse-valid-min"
-      ]
-    },
-    {
       "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.prompt",
       "severity": "drift",
       "diffs": [
@@ -1066,6 +1041,17 @@
       "ids": [
         "t3-rpc-server.prepareTriage-boundary-full",
         "t3-rpc-server.prepareTriage-valid-min"
+      ]
+    },
+    {
+      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.parentPath",
+      "severity": "drift",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload.exit.value.parentPath changed drift"
+      ],
+      "ids": [
+        "t3-rpc-filesystem.browse-boundary-full",
+        "t3-rpc-filesystem.browse-valid-min"
       ]
     },
     {
@@ -1089,17 +1075,6 @@
       "ids": [
         "t3-rpc-preview.open-invalid-wrong-type-threadId",
         "t3-rpc-preview.open-valid-min"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.threads",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.value.threads changed breaking"
-      ],
-      "ids": [
-        "t3-rpc-orchestration.getArchivedShellSnapshot-invalid-no-payload",
-        "t3-rpc-orchestration.getArchivedShellSnapshot-valid-min"
       ]
     },
     {
@@ -1595,6 +1570,32 @@
       ],
       "ids": [
         "t3-rpc-pullRequests.routingIdentity-valid-min"
+      ]
+    },
+    {
+      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.availableMemoryBytes",
+      "severity": "drift",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload.exit.value.availableMemoryBytes changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.value.cpuUtilization changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.value.sampledAt changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.value.totalMemoryBytes changed drift"
+      ],
+      "ids": [
+        "t3-rpc-server.getHostResources-invalid-no-payload"
+      ]
+    },
+    {
+      "class": "kind at steps.ws:s2c:*.[*].payload.exit.value.cpuUtilization",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload.exit.value.availableMemoryBytes changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.value.cpuUtilization kind breaking",
+        "steps.ws:s2c:1.[0].payload.exit.value.sampledAt changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.value.totalMemoryBytes changed drift"
+      ],
+      "ids": [
+        "t3-rpc-server.getHostResources-valid-min"
       ]
     },
     {

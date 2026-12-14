@@ -2,174 +2,39 @@
   "schema": "mimic-known-gaps/2",
   "groups": [
     {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
+      "class": "kind at steps.ws:s2c:*.[*].payload.exit.value.attempts.[*].startedAt",
       "severity": "breaking",
       "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-provider.switch",
-        "t3-scn-command-queue.resume",
-        "t3-scn-command-thread.auto-settle",
-        "t3-scn-command-thread.guest-share.close",
-        "t3-scn-command-thread.interaction-mode.set",
-        "t3-scn-command-thread.metadata.update",
-        "t3-scn-command-thread.model-selection.set",
-        "t3-scn-command-thread.pull-request-link.sync",
-        "t3-scn-command-thread.pull-request.link",
-        "t3-scn-command-thread.pull-request.unlink",
-        "t3-scn-command-thread.pull-request.watch",
-        "t3-scn-command-thread.stop",
-        "t3-scn-command-thread.title.regeneration.complete",
-        "t3-scn-command-thread.unsnooze",
-        "t3-scn-rpc-device.close",
-        "t3-scn-rpc-guestShare.create",
-        "t3-scn-rpc-orchestration.dispatchCommand",
-        "t3-scn-rpc-orchestration.getNativeChildWork",
-        "t3-scn-rpc-orchestration.getTurnItem",
-        "t3-scn-rpc-orchestration.getWorkflowScript",
-        "t3-scn-rpc-orchestration.subscribeCommandOutput",
-        "t3-scn-rpc-orchestration.subscribePromptSuggestion",
-        "t3-scn-rpc-preview.close",
-        "t3-scn-rpc-preview.reportStatus",
-        "t3-scn-rpc-preview.resize",
-        "t3-scn-rpc-projects.createFromThread",
-        "t3-scn-rpc-pullRequests.replyToThread",
-        "t3-scn-rpc-pullRequests.setThreadResolution",
-        "t3-scn-rpc-pullRequests.threadComments",
-        "t3-scn-rpc-subscribeWorktreeSetup",
-        "t3-scn-rpc-worktreeSetup.cancel"
-      ]
-    },
-    {
-      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-provider-session.detach",
-        "t3-scn-command-queued-message.promote-to-steer",
-        "t3-scn-command-runtime-request.respond",
-        "t3-scn-command-thread.guest-message.dismiss",
-        "t3-scn-command-thread.mark-unread",
-        "t3-scn-command-thread.pin.reorder",
-        "t3-scn-command-thread.pull-request.sync",
-        "t3-scn-command-thread.snooze",
-        "t3-scn-command-thread.unarchive",
-        "t3-scn-command-thread.user-input.dismiss",
-        "t3-scn-command-thread.visit"
-      ]
-    },
-    {
-      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
         "steps.ws:s2c:2.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
         "steps.ws:s2c:2.[0].payload.exit.value.attempts.[0].status changed drift",
         "steps.ws:s2c:2.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages.[0].nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages.[0].runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages.[0].text changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].checkpointScopeId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].completedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].id changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].rootNodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].runId changed drift",
+        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].startedAt kind breaking",
         "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].status changed drift",
         "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
         "steps.ws:s2c:2.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
         "steps.ws:s2c:2.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
         "steps.ws:s2c:2.[0].payload.exit.value.providerThreads.[0].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
         "steps.ws:s2c:2.[0].payload.exit.value.runs.[0].startedAt kind breaking",
         "steps.ws:s2c:2.[0].payload.exit.value.runs.[0].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[0].nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[0].runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[0].text changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].completedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].failure missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].id changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].ordinal changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].title changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].type changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].input extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[0].item.nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[0].item.runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[0].item.text changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.completedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.failure missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.id changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.ordinal changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.title changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.type changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.input extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].sourceItemId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.attempts changed breaking",
+        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
+        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking",
         "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].completedAt kind breaking",
         "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
         "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].status changed drift",
         "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.messages.[0].nodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.messages.[0].runId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.messages.[0].text changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].checkpointScopeId kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].id changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].rootNodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].runId changed drift",
+        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].completedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].startedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].status changed drift",
         "steps.ws:s2c:t2.[0].payload.exit.value.providerSessions changed breaking",
         "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
         "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
         "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].status changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.runs changed breaking",
         "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].completedAt kind breaking",
         "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].startedAt kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].status changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems.[0].nodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems.[0].runId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems.[0].text changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems.[0].item.nodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems.[0].item.runId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems.[0].item.text changed drift"
+        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].status changed drift"
       ],
       "ids": [
+        "t3-scn-command-notification.delivery.accept",
         "t3-scn-command-prepared-run.fail",
         "t3-scn-command-prepared-run.progress",
         "t3-scn-command-prepared-run.release",
@@ -179,7 +44,29 @@
         "t3-scn-command-queued-run.reorder",
         "t3-scn-command-queued-run.start",
         "t3-scn-command-run.interrupt",
-        "t3-scn-command-subagent.stop"
+        "t3-scn-command-subagent.stop",
+        "t3-scn-rpc-assets.persistChatAttachments"
+      ]
+    },
+    {
+      "class": "changed at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.cause.cause",
+      "severity": "drift",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.cause.cause changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.detail changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message changed drift"
+      ],
+      "ids": [
+        "t3-scn-command-checkpoint.rollback",
+        "t3-scn-command-delegated_task.completion-delivery.acknowledge",
+        "t3-scn-command-delegated_task.completion-delivery.dispose",
+        "t3-scn-command-delegated_task.wake-policy",
+        "t3-scn-command-queued-message.promote-to-steer",
+        "t3-scn-command-runtime-request.respond",
+        "t3-scn-command-thread.pull-request.sync",
+        "t3-scn-command-thread.snooze",
+        "t3-scn-command-thread.unarchive",
+        "t3-scn-command-thread.user-input.dismiss"
       ]
     },
     {
@@ -203,24 +90,6 @@
       ]
     },
     {
-      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value extra drift"
-      ],
-      "ids": [
-        "t3-scn-command-thread.fork",
-        "t3-scn-command-thread.merge_back",
-        "t3-scn-mutation-project.delete",
-        "t3-scn-rpc-pullRequests.filesViewed",
-        "t3-scn-rpc-review.getDiffFileContents",
-        "t3-scn-rpc-vcs.createRef",
-        "t3-scn-rpc-vcs.switchRef"
-      ]
-    },
-    {
       "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.reason",
       "severity": "breaking",
       "diffs": [
@@ -239,70 +108,18 @@
       ]
     },
     {
-      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.reason",
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause",
       "severity": "breaking",
       "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.reason missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.threadId missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:1.[0].payload.exit._tag changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause missing breaking",
+        "steps.ws:s2c:1.[0].payload.exit.value extra drift"
       ],
       "ids": [
-        "t3-scn-rpc-mcpApps.callTool",
-        "t3-scn-rpc-mcpApps.readResource",
-        "t3-scn-rpc-mcpApps.toolInfo",
-        "t3-scn-rpc-mcpApps.updateModelContext"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.cause.cause",
-      "severity": "drift",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.cause.cause changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.detail changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message changed drift"
-      ],
-      "ids": [
-        "t3-scn-command-checkpoint.rollback",
-        "t3-scn-command-delegated_task.completion-delivery.acknowledge",
-        "t3-scn-command-delegated_task.completion-delivery.dispose",
-        "t3-scn-command-delegated_task.wake-policy"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-rpc-orchestration.stopWorkflow",
-        "t3-scn-rpc-peerLinks.answerRequest",
-        "t3-scn-rpc-preview.adjust",
-        "t3-scn-rpc-secrets.answerRequest"
+        "t3-scn-command-thread.pin.reorder",
+        "t3-scn-rpc-pullRequests.filesViewed",
+        "t3-scn-rpc-review.getDiffFileContents",
+        "t3-scn-rpc-vcs.createRef"
       ]
     },
     {
@@ -314,32 +131,54 @@
         "steps.ws:s2c:1.[0].payload.exit.cause extra drift"
       ],
       "ids": [
+        "t3-scn-command-thread.title.regeneration.complete",
         "t3-scn-rpc-agentSessions.import",
+        "t3-scn-rpc-orchestration.forceStopThread",
         "t3-scn-rpc-projects.searchContents"
       ]
     },
     {
-      "class": "missing at steps.ws:s2c:*.[*].payload.exit.value",
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.reason",
       "severity": "breaking",
       "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit._tag changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.value missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.cause extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error._tag changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.reason missing breaking",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.threadId missing breaking",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift"
       ],
       "ids": [
-        "t3-scn-rpc-orchestration.forceStopThread",
-        "t3-scn-rpc-orchestration.getFullThreadDiff"
+        "t3-scn-rpc-mcpApps.callTool",
+        "t3-scn-rpc-mcpApps.readResource",
+        "t3-scn-rpc-mcpApps.toolInfo",
+        "t3-scn-rpc-mcpApps.updateModelContext"
+      ]
+    },
+    {
+      "class": "extra at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.message",
+      "severity": "drift",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift"
+      ],
+      "ids": [
+        "t3-scn-rpc-orchestration.stopWorkflow",
+        "t3-scn-rpc-peerLinks.answerRequest",
+        "t3-scn-rpc-preview.adjust",
+        "t3-scn-rpc-secrets.answerRequest"
+      ]
+    },
+    {
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.cause",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.cause missing breaking",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.command changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.detail changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.operation changed drift"
+      ],
+      "ids": [
+        "t3-scn-rpc-vcs.pull",
+        "t3-scn-rpc-vcs.switchRef"
       ]
     },
     {
@@ -351,93 +190,6 @@
       "ids": [
         "t3-scn-rpc-projects.listEntries",
         "t3-scn-rpc-projects.searchEntries"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts.[0].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages.[0].nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages.[0].runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages.[0].text changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].checkpointScopeId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].completedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].id changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].rootNodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes.[0].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads.[0].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs.[0].startedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs.[0].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[0].nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[0].runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[0].text changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].completedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].failure missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].id changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].ordinal changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].title changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].type changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems.[1].input extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[0].item.nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[0].item.runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[0].item.text changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.completedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.failure missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.id changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.nodeId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.ordinal changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.runId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.status changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.title changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.type changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].item.input extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems.[1].sourceItemId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].completedAt kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].status changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.messages.[0].nodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.messages.[0].runId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.messages.[0].text changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].checkpointScopeId kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].id changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].rootNodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].runId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].status changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].completedAt kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].startedAt kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].status changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems.[0].nodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems.[0].runId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems.[0].text changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems.[0].item.nodeId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems.[0].item.runId changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems.[0].item.text changed drift"
-      ],
-      "ids": [
-        "t3-scn-command-notification.delivery.accept",
-        "t3-scn-rpc-assets.persistChatAttachments"
       ]
     },
     {
@@ -524,18 +276,7 @@
         "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.cause missing breaking",
         "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.threadId missing breaking",
         "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift"
       ],
       "ids": [
         "t3-scn-rpc-provider.uploadFeedback"
@@ -550,35 +291,22 @@
         "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.platform missing breaking",
         "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.reason missing breaking",
         "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift"
       ],
       "ids": [
         "t3-scn-rpc-device.open"
       ]
     },
     {
-      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.cause",
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.reason",
       "severity": "breaking",
       "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.cause missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.command changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.detail changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.operation changed drift"
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error._tag changed drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.reason missing breaking",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.message extra drift",
+        "steps.ws:s2c:1.[0].payload.exit.cause.[0].error.method extra drift"
       ],
-      "ids": [
-        "t3-scn-rpc-vcs.pull"
-      ]
+      "ids": []
     },
     {
       "class": "missing at steps.ws:s2c:*.[*].payload.exit.cause.[*].error.cause",
@@ -626,26 +354,6 @@
       ]
     },
     {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-rpc-orchestration.getThreadProjection"
-      ]
-    },
-    {
       "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.refs",
       "severity": "breaking",
       "diffs": [
@@ -658,45 +366,11 @@
       ]
     },
     {
-      "class": "kind at steps.ws:s2c:*.[*].payload.exit.value.match",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.value.match kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.navigation changed breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.totalMatches changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-rpc-orchestration.searchThread"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
+      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.revision",
+      "severity": "drift",
       "diffs": [
         "steps.ws:s2c:1.[0].payload.exit.value.revision changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.value.serverEpoch changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:1.[0].payload.exit.value.serverEpoch changed drift"
       ],
       "ids": [
         "t3-scn-rpc-preview.list"
@@ -713,77 +387,23 @@
       ]
     },
     {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
+      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.tabId",
+      "severity": "drift",
       "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.value.tabId changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:1.[0].payload.exit.value.tabId changed drift"
       ],
       "ids": [
         "t3-scn-rpc-preview.open"
       ]
     },
     {
-      "class": "kind at steps.ws:s2c:*.[*].payload.exit.value.threads.[*].activeProviderThreadId",
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.value.threads.[*].latestRunBackgroundWake",
       "severity": "breaking",
       "diffs": [
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].activeProviderThreadId kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].itemCount changed drift",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].lastVisitedAt kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].latestRunBackgroundWake missing breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].latestRunId kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].latestRunRequestedAt kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].latestUserAuthoredMessageAt kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].latestUserMessageAt kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].latestVisibleMessage kind breaking",
-        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].visibleItemCount changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:1.[0].payload.exit.value.threads.[0].latestRunBackgroundWake missing breaking"
       ],
       "ids": [
         "t3-scn-rpc-orchestration.getThreadFamily"
-      ]
-    },
-    {
-      "class": "kind at steps.ws:s2c:*.[*].payload.values.[*].match",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:1.[0].payload.values.[0].match kind breaking",
-        "steps.ws:s2c:1.[0].payload.values.[0].navigation changed breaking",
-        "steps.ws:s2c:1.[0].payload.values.[0].totalMatches changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-rpc-orchestration.searchThreadStream"
       ]
     },
     {
@@ -794,203 +414,6 @@
       ],
       "ids": [
         "t3-scn-rpc-subscribeVcsBranch"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeOrderKey missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.pinOrderKey missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.pinnedAt missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.settledAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.settledOverride kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.unsettledAt missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.settle"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeOrderKey missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.active.reorder"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.autoSettleDisabledAt missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.auto-settle.set"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.deletedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.titleRegeneration missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.delete"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.pinOrderKey missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.pinnedAt missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.unpin"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.pinnedAt missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.pin"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.runtimeMode changed drift",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.runtime-mode.set"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.settledOverride kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.unsettledAt missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.unsettle"
-      ]
-    },
-    {
-      "class": "changed at steps.ws:s2c:*.[*].payload.exit.value.attempts",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.thread.tags missing breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:2.[0].payload.exit.value.visibleTurnItems changed breaking"
-      ],
-      "ids": [
-        "t3-scn-command-thread.tag.set"
       ]
     },
     {
@@ -1063,118 +486,85 @@
       ]
     },
     {
-      "class": "changed at steps.ws:s2c:s1.[*].payload.exit.value.attempts",
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.value.thread.activeOrderKey",
       "severity": "breaking",
       "diffs": [
-        "steps.ws:s2c:s1.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.visibleTurnItems changed breaking",
-        "steps.ws:s2c:s10.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.providerSessions changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.visibleTurnItems changed breaking"
+        "steps.ws:s2c:2.[0].payload.exit.value.thread.activeOrderKey missing breaking"
       ],
       "ids": [
-        "t3-story-thread-lifecycle"
+        "t3-scn-command-thread.active.reorder"
       ]
     },
     {
-      "class": "changed at steps.ws:s2c:s1.[*].payload.exit.value.attempts",
+      "class": "missing at steps.ws:s2c:*.[*].payload.exit.value.thread.tags",
       "severity": "breaking",
       "diffs": [
-        "steps.ws:s2c:s1.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.deletedAt kind breaking",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.title changed drift",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.titleRegeneration extra drift",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.pinnedAt extra drift",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.pinOrderKey extra drift",
-        "steps.ws:s2c:s1.[0].payload.exit.value.thread.guestShare extra drift",
+        "steps.ws:s2c:2.[0].payload.exit.value.thread.tags missing breaking"
+      ],
+      "ids": [
+        "t3-scn-command-thread.tag.set"
+      ]
+    },
+    {
+      "class": "kind at steps.ws:s2c:s1.[*].payload.exit.value.attempts.[*].startedAt",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:s1.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.attempts.[0].status changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
+        "steps.ws:s2c:s1.[0].payload.exit.value.nodes.[0].startedAt kind breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.nodes.[0].status changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.value.providerSessions changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.value.providerThreads.[0].status changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.value.runs.[0].startedAt kind breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.runs.[0].status changed drift",
         "steps.ws:s2c:s1.[0].payload.exit.value.turnItems changed breaking",
         "steps.ws:s2c:s1.[0].payload.exit.value.visibleTurnItems changed breaking",
-        "steps.ws:s2c:s2.[0] missing breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.deletedAt kind breaking",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.title changed drift",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.titleRegeneration extra drift",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.pinnedAt extra drift",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.pinOrderKey extra drift",
-        "steps.ws:s2c:s3.[0].payload.exit.value.thread.guestShare extra drift",
+        "steps.ws:s2c:s3.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.attempts.[0].status changed drift",
+        "steps.ws:s2c:s3.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
+        "steps.ws:s2c:s3.[0].payload.exit.value.nodes.[0].startedAt kind breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.nodes.[0].status changed drift",
+        "steps.ws:s2c:s3.[0].payload.exit.value.providerSessions changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
+        "steps.ws:s2c:s3.[0].payload.exit.value.providerThreads.[0].status changed drift",
+        "steps.ws:s2c:s3.[0].payload.exit.value.runs.[0].startedAt kind breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.runs.[0].status changed drift",
         "steps.ws:s2c:s3.[0].payload.exit.value.turnItems changed breaking",
         "steps.ws:s2c:s3.[0].payload.exit.value.visibleTurnItems changed breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.thread.deletedAt kind breaking",
-        "steps.ws:s2c:s5.[0].payload.exit.value.thread.title changed drift",
-        "steps.ws:s2c:s5.[0].payload.exit.value.thread.titleRegeneration extra drift",
-        "steps.ws:s2c:s5.[0].payload.exit.value.thread.pinnedAt extra drift",
-        "steps.ws:s2c:s5.[0].payload.exit.value.thread.pinOrderKey extra drift",
-        "steps.ws:s2c:s5.[0].payload.exit.value.thread.guestShare extra drift",
+        "steps.ws:s2c:s5.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
+        "steps.ws:s2c:s5.[0].payload.exit.value.attempts.[0].status changed drift",
+        "steps.ws:s2c:s5.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
+        "steps.ws:s2c:s5.[0].payload.exit.value.nodes.[0].startedAt kind breaking",
+        "steps.ws:s2c:s5.[0].payload.exit.value.nodes.[0].status changed drift",
+        "steps.ws:s2c:s5.[0].payload.exit.value.providerSessions changed breaking",
+        "steps.ws:s2c:s5.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
+        "steps.ws:s2c:s5.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
+        "steps.ws:s2c:s5.[0].payload.exit.value.providerThreads.[0].status changed drift",
+        "steps.ws:s2c:s5.[0].payload.exit.value.runs.[0].startedAt kind breaking",
+        "steps.ws:s2c:s5.[0].payload.exit.value.runs.[0].status changed drift",
         "steps.ws:s2c:s5.[0].payload.exit.value.turnItems changed breaking",
         "steps.ws:s2c:s5.[0].payload.exit.value.visibleTurnItems changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.attempts changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.checkpointScopes changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.messages changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.nodes changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.runs changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.thread.deletedAt kind breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.thread.title changed drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.thread.titleRegeneration extra drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.thread.pinnedAt extra drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.thread.pinOrderKey extra drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.thread.guestShare extra drift",
-        "steps.ws:s2c:t2.[0].payload.exit.value.turnItems changed breaking",
-        "steps.ws:s2c:t2.[0].payload.exit.value.visibleTurnItems changed breaking",
-        "steps.driver:ret:_.[0] extra drift"
+        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].completedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].startedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].status changed drift",
+        "steps.ws:s2c:t2.[0].payload.exit.value.attempts.[0].nativeThreadId extra drift",
+        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].completedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].startedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.nodes.[0].status changed drift",
+        "steps.ws:s2c:t2.[0].payload.exit.value.providerSessions changed breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].nativeThreadRef kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].providerSessionId changed drift",
+        "steps.ws:s2c:t2.[0].payload.exit.value.providerThreads.[0].status changed drift",
+        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].completedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].startedAt kind breaking",
+        "steps.ws:s2c:t2.[0].payload.exit.value.runs.[0].status changed drift"
       ],
       "ids": [
         "t3-story-turn-and-history"
-      ]
-    },
-    {
-      "class": "missing at steps.ws:s2c:s2.[*].payload.exit.cause",
-      "severity": "breaking",
-      "diffs": [
-        "steps.ws:s2c:s2.[0].payload.exit._tag changed drift",
-        "steps.ws:s2c:s2.[0].payload.exit.cause missing breaking",
-        "steps.ws:s2c:s2.[0].payload.exit.value extra drift"
-      ],
-      "ids": [
-        "t3-story-project-lifecycle"
       ]
     }
   ]
