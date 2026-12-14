@@ -8,8 +8,9 @@ import sqlite3
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from fuzzer import image_archive
+from fuzzer import crawl, image_archive
 from fuzzer.dataset import Dataset, path_metrics
 
 
@@ -32,6 +33,48 @@ def write_screenshot_archive(path, screenshots):
 
 
 class DatasetTest(unittest.TestCase):
+    def test_given_published_crawl_and_replay_runs_when_importing_recordings_then_saved_graphs_are_not_replaced(self):
+        graph = {"schema": crawl.SCHEMA, "fixture": "settings", "platform": "browser",
+                 "build": "original", "start": "root"}
+        scope = {"fixture": graph["fixture"], "platform": graph["platform"], "build": graph["build"],
+                 "expectedRoot": graph["start"], "observedRoot": graph["start"]}
+        with TemporaryDirectory() as working:
+            directory = Path(working)
+            stores = []
+            for name in ("recorded", "replay", "unrelated"):
+                store = directory / name
+                stores.append(store)
+                path = crawl.graph_path(store, {"id": graph["fixture"]}, graph["platform"], graph["build"])
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps(graph))
+                (store / "video").mkdir()
+                (store / "video/run.mp4").write_bytes(b"recording")
+                (store / "bundle.json").write_text(json.dumps({
+                    "runId": f"run-{name}", "recordings": ["video/run.mp4"], "report": {"json": "report.json"},
+                }))
+                report = {**scope, "verdict": "pass", "durationS": 2}
+                if name == "replay":
+                    report["replay"] = {"screen": "settings", "replayedSteps": 1}
+                else:
+                    report["crawl"] = {"graph": str(path)}
+                if name == "unrelated":
+                    report["fixture"] = "dashboard"
+                (store / "report.json").write_text(json.dumps(report))
+
+            dataset = Dataset("wf", directory / "crawl.sqlite")
+            with patch.object(dataset, "send", return_value=[{}]) as send:
+                imported = dataset.import_stores(stores, runs_only=True)
+
+            self.assertEqual(imported, {"graphs": 3, "imported": 0, "runReceipts": 2})
+            saved = [call.args[0][0] for call in send.call_args_list]
+            self.assertEqual([item["operation"] for item in saved], ["run", "run"])
+            self.assertEqual([item["run"]["kind"] for item in saved], ["crawl", "replay"])
+            self.assertEqual([item["run"]["recordings"] for item in saved], [
+                [{"file": "video/run.mp4", "bundle": "run-recorded"}],
+                [{"file": "video/run.mp4", "bundle": "run-replay"}],
+            ])
+            self.assertEqual(json.loads(saved[1]["run"]["report"]), {"screen": "settings", "replayedSteps": 1})
+
     def test_given_superseded_screenshots_when_compacted_then_only_indexed_captures_are_kept(self):
         red = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")
         blue = b64decode("UklGRhwAAABXRUJQVlA4TBAAAAAvAAAAAAdQwOh//wMR0f8A")

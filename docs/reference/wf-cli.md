@@ -3368,7 +3368,7 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
        wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
-       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset stage --directory DIRECTORY --revision SHA
@@ -3443,7 +3443,9 @@ Give crawl --database to save the frontier, verified paths and run receipts
 in SQLite. If the fixture's graph file is absent, crawl restores it from the
 database. The existing graph directory still holds observations and screenshots.
 Use dataset import to add saved crawls and their recording receipts. A repeated
-import of the same graph reuses its existing database rows. Dataset journey
+import of the same graph reuses its existing database rows. Add --runs-only to
+link published recordings to a newer index while preserving its saved crawl
+graphs. Dataset journey
 returns the saved ordered steps and completion checks for an exact fixture,
 platform and build.
 

@@ -7,7 +7,7 @@ import sqlite3
 import subprocess
 
 from . import checkpoints, coverage, image_archive, repository_artifact
-from .crawl_document import document, encode
+from .crawl_document import crawl_identity, document, encode
 
 
 class Dataset:
@@ -113,7 +113,7 @@ class Dataset:
             raise ValueError(f"Could not read screenshot references from SQLite: {error}") from error
         return image_archive.compact(archives, captures, output)
 
-    def import_stores(self, stores):
+    def import_stores(self, stores, *, runs_only=False):
         graph_count = 0
         imported = 0
         runs = 0
@@ -124,13 +124,17 @@ class Dataset:
             graph_count += len(paths)
             for path in paths:
                 graph = read_json(path)
-                batch = [{"operation": "save", "document": document(graph, source),
-                          "import": checkpoints.stable_key(graph)}]
-                if (source / "report.json").is_file():
-                    batch.extend(legacy_runs(source, path.stem))
-                results = self.send(batch)
-                imported += int(results[0]["saved"])
-                runs += len(batch) - 1
+                receipts = recorded_runs(source, graph)
+                batch = []
+                if not runs_only:
+                    batch.append({"operation": "save", "document": document(graph, source),
+                                  "import": checkpoints.stable_key(graph)})
+                batch.extend(receipts)
+                if batch:
+                    results = self.send(batch)
+                    if not runs_only:
+                        imported += int(results[0]["saved"])
+                runs += len(receipts)
         return {"graphs": graph_count, "imported": imported, "runReceipts": runs}
 
 
@@ -174,24 +178,52 @@ def run_request(crawl, run, known_id=None):
             "run": {"id": known_id or checkpoints.stable_key([crawl, run]), **run}}
 
 
-def legacy_runs(source, crawl):
-    report = read_json(source / "report.json")
-    if Path(report.get("graph", "")).stem != crawl:
+def recorded_runs(source, graph):
+    report_file = source / "report.json"
+    if not report_file.is_file():
         return []
-    publication = source / "published.json"
-    bundle = read_json(publication).get("runId") if publication.is_file() else None
-    files = [{"file": Path(filename).name, "bundle": bundle} for filename in report.get("recordings", [])]
+    report = read_json(report_file)
+    identity = crawl_identity(graph)
+    crawl = identity["id"]
+    fields = ("fixture", "platform", "build")
+    if any(field in report and report[field] != identity[field] for field in fields):
+        return []
+    path = report.get("graph") or (report.get("crawl") or {}).get("graph")
+    if path:
+        if Path(path).stem != crawl:
+            return []
+    elif not graph.get("start") or report.get("expectedRoot") != graph["start"] or not all(
+        field in report for field in fields
+    ):
+        return []
+    bundle, files = recording_references(source, report)
     duration = report.get("durationS")
     run = {"kind": "crawl", "verdict": report.get("verdict", "unknown"),
            "durationMs": round(duration * 1000) if duration is not None else None,
            "report": encode(report), "recordings": files}
-    requests = [run_request(crawl, run, bundle)]
     failed_replay = report.get("replayError")
     if str(report.get("error", "")).startswith("replay:"):
         failed_replay = {"error": report["error"], "route": report.get("deepestFlow", [])}
+    requests = [run_request(crawl, run, bundle)] if path or not (report.get("replay") or failed_replay) else []
     if report.get("replay") or failed_replay:
         replay = {"kind": "replay", "verdict": "pass" if report.get("replay") else "fail",
                   "durationMs": None, "report": encode(report.get("replay") or failed_replay),
                   "recordings": files}
         requests.append(run_request(crawl, replay, f"{bundle}:replay" if bundle else None))
     return requests
+
+
+def recording_references(source, report):
+    legacy = source / "published.json"
+    manifest = source / "bundle.json"
+    if manifest.is_file():
+        published = read_json(manifest)
+        if (published.get("report") or {}).get("json") == "report.json" and published.get("runId"):
+            bundle = published["runId"]
+            root = source.resolve()
+            return bundle, [{"file": filename, "bundle": bundle}
+                            for filename in published.get("recordings", ())
+                            if not Path(filename).is_absolute() and ".." not in Path(filename).parts
+                            and (root / filename).is_file() and (root / filename).resolve().is_relative_to(root)]
+    bundle = read_json(legacy).get("runId") if legacy.is_file() else None
+    return bundle, [{"file": Path(filename).name, "bundle": bundle} for filename in report.get("recordings", [])]

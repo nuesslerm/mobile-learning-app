@@ -5754,3 +5754,7 @@ Staging the 1,592.12 MiB SQLite index as gzip reduced it to 156.17 MiB. Full dec
 ### December 14 · Scope a duplicate text label to the only reachable browser control
 
 In separate light and dark Coding Agent browser runs, the original and updated fuzzer both reached the saved root fingerprint. The original fuzzer recorded zero new transitions and retained the blocked Settings action in each theme. The updated fuzzer recorded one new transition per theme and reached the same Coding Agent Settings fingerprint. The input logs show a tap scoped by the exact Settings text and the live DOM locator. Reopen an archived ambiguous-text failure when the new observation identifies exactly one reachable matching control. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Link published fuzzer recordings to a newer crawl index
+
+Importing 282 published browser bundles took 44.51 seconds on a copy of the reconciled SQLite index. The starting index had 1,240 run receipts and recording links. The import added 283 of each, including successful and failed replay receipts, and left all 434 saved graph rows byte-identical. A second import added zero rows. Use `dataset import --runs-only` when attaching recordings to a newer checkpoint.

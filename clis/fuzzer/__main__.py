@@ -98,6 +98,7 @@ def _parse():
     database.add_argument("--database", required=True, type=Path)
     import_store = dataset.add_parser("import", parents=[database])
     import_store.add_argument("--store", required=True, type=Path, action="append")
+    import_store.add_argument("--runs-only", action="store_true", help="link run recordings without replacing saved graphs")
     scope = Parser(add_help=False)
     scope.add_argument("--platform", required=True, choices=["browser", "ios", "android"])
     scope.add_argument("--fixture", required=True)
@@ -306,7 +307,7 @@ def main():
             else:
                 dataset = Dataset(args.wf, args.database)
                 if args.dataset_op == "import":
-                    report.update(dataset.import_stores(args.store))
+                    report.update(dataset.import_stores(args.store, runs_only=args.runs_only))
                 elif args.dataset_op == "compact-archive":
                     report.update(dataset.compact_archive(args.archive, args.out))
                 elif args.dataset_op == "link-artifact":

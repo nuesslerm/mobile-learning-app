@@ -22,9 +22,14 @@ def path(kind, destination, route, name=None, completion=None):
     return {"id": checkpoints.stable_key(value), **value}
 
 
-def document(graph, store):
+def crawl_identity(graph):
     identity = {key: graph[key] for key in ("fixture", "platform", "build")}
     identity["id"] = checkpoints.stable_key([graph["schema"], graph["platform"], graph["build"], graph["fixture"]])
+    return identity
+
+
+def document(graph, store):
+    identity = crawl_identity(graph)
     snapshots = []
     observations = []
     interactions = []
