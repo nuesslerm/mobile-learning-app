@@ -33,7 +33,8 @@ export function useOrcaSkinTheme() {
 }
 
 function SetNativeScheme({ scheme }: { scheme: 'light' | 'dark' | 'auto' }) {
-  useLifetime(() => { Appearance.setColorScheme(scheme); });
+  // react-native-web's Appearance has no setColorScheme.
+  useLifetime(() => { Appearance.setColorScheme?.(scheme); });
   return null;
 }
 
