@@ -186,10 +186,10 @@ describe(`Design system showcase (${flowSkin})`, () => {
     await userEvent.click(await screen.findByTestId('ShowcaseSheetOpenScroll'));
 
     expect(await screen.findByTestId('ShowcaseSheetScrollRow-Row 1')).toBeTruthy();
-    expect(screen.getByTestId('ShowcaseNavigationBack')).toBeTruthy();
+    expect(screen.getByTestId('ShowcaseNavigationMenu')).toBeTruthy();
     await userEvent.click(screen.getByTestId('ShowcaseSheetScrollHeaderClose'));
     await waitFor(() => expect(screen.queryByTestId('ShowcaseSheetScrollHeader')).toBeNull());
-    expect(screen.getByTestId('ShowcaseNavigationBack')).toBeTruthy();
+    expect(screen.getByTestId('ShowcaseNavigationMenu')).toBeTruthy();
   });
 
   it('given the alert dialog item, when Open AlertDialog is tapped, then the dialog shows', async () => {

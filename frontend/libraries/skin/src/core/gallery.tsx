@@ -1077,10 +1077,10 @@ function Overlay({ section, topInset, bottomInset }: Insets & { section: Gallery
   }
 }
 
-function Index({ onOpen, topInset, onBack }: { onOpen: (section: GallerySection) => void; topInset: number; onBack?: () => void }) {
+function Index({ onOpen, topInset, onBack, onMenu }: Pick<GalleryProps, 'onOpen' | 'topInset' | 'onBack' | 'onMenu'>) {
   const skin = useSkin();
   return (
-    <skin.HomeSettingsScreen title="DS golden tests" topInset={topInset} onBack={onBack ?? noop}>
+    <skin.HomeSettingsScreen title="DS golden tests" topInset={topInset} onBack={onBack ?? noop} onMenu={onMenu}>
       <skin.HomeSettingsNote>Every entry of the skin contract, drawn by the selected skin.</skin.HomeSettingsNote>
       <skin.HomeSettingsGroup separatorInset={16}>
         {GALLERY_SECTIONS.map((section) => (
@@ -1092,7 +1092,7 @@ function Index({ onOpen, topInset, onBack }: { onOpen: (section: GallerySection)
 }
 
 /** One section of the gallery with fixed props, or the list of sections when none is named. */
-type GalleryProps = Insets & { skins?: { available: readonly SkinId[]; active: SkinId; onSelect: (id: SkinId) => void }; section?: string; onOpen: (section: GallerySection) => void; onBack?: () => void };
+type GalleryProps = Insets & { skins?: { available: readonly SkinId[]; active: SkinId; onSelect: (id: SkinId) => void }; section?: string; onOpen: (section: GallerySection) => void; onBack?: () => void; onMenu?: () => void };
 
 export function SkinGallery(props: GalleryProps) {
   return <SkinGalleryQueries><Gallery {...props} /></SkinGalleryQueries>;
@@ -1130,14 +1130,14 @@ function SkinSelector({ skins, bottomInset }: { skins: NonNullable<GalleryProps[
   );
 }
 
-function Gallery({ section, skins, topInset, bottomInset, onOpen, onBack }: GalleryProps) {
+function Gallery({ section, skins, topInset, bottomInset, onOpen, onBack, onMenu }: GalleryProps) {
   const { colors } = useSkinTheme();
   const insets = { topInset, bottomInset };
   const known = GALLERY_SECTIONS.find((candidate) => candidate === section);
   let body: ReactNode;
   switch (known) {
     case undefined:
-      body = <Index onOpen={onOpen} topInset={topInset} onBack={onBack} />;
+      body = <Index onOpen={onOpen} topInset={topInset} onBack={onBack} onMenu={onMenu} />;
       break;
     case 'settings':
       body = <Settings topInset={topInset} />;

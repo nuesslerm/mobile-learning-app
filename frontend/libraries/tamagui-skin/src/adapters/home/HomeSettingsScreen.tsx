@@ -9,7 +9,9 @@ export function HomeSettingsScreen(props: HomeSettingsScreenProps) {
   const scrollUnder = useScrollUnder(true);
   return (
     <View flex={1} bg="background" testID="skin-settings-screen">
-      <ScreenHeader glass transparent testID="skin-settings-header" title={props.title} onBack={props.onBack} backAccessibilityLabel="Back" />
+      <ScreenHeader glass transparent testID="skin-settings-header" title={props.title}
+        leading={props.onMenu ? 'drawer' : undefined} onBack={props.onMenu ?? props.onBack}
+        backAccessibilityLabel={props.onMenu ? 'Open menu' : 'Back'} />
       <ScrollView
         {...scrollUnder}
         showsVerticalScrollIndicator={false}

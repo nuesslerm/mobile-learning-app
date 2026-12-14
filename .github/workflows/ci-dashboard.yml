@@ -64,7 +64,7 @@ jobs:
       - name: Export the app interaction map
         run: |
           wf fuzzer interaction-map --out "$RUNNER_TEMP/interaction-map.json"
-          jq -e --arg commit "$GITHUB_SHA" --slurpfile sample clis/fuzzer/analysis/testing/baselines/action-priority.json '
+          jq -e --arg commit "$GITHUB_SHA" --slurpfile sample clis/fuzzer/analysis/testing/fixtures/baselines/action-priority.json '
             select(.schema == "fuzzer-interaction-map/1" and (.graph.nodes | length > 0) and (.graph.edges | length > 0))
             | .sourceRevision = $commit
             | select($sample[0].schema == "fuzzer-action-priority/1")
@@ -72,7 +72,7 @@ jobs:
             | (.interactions | map({key: .id, value: true}) | from_entries) as $ids
             | .priorities = [$sample[0].priorities[] | select($ids[.candidate])]
           ' "$RUNNER_TEMP/interaction-map.json" > frontend/ci-dashboard/dist/interaction-map/map.json
-          gzip -dc clis/fuzzer/analysis/testing/baselines/checkpoint-34-replays.json.gz \
+          gzip -dc clis/fuzzer/analysis/testing/fixtures/baselines/checkpoint-34-replays.json.gz \
             > frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
           jq -e '.schema == "fuzzer-replay-links/1" and (.paths | length > 0) and (.actions | length > 0)' \
             frontend/ci-dashboard/dist/interaction-map/replay-evidence.json

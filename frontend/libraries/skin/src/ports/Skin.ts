@@ -255,6 +255,7 @@ export interface HomeSettingsScreenProps {
   /** The safe area above the screen; the skin decides what sits in it. */
   topInset: number;
   onBack: () => void;
+  onMenu?: () => void;
   children: ReactNode;
 }
 

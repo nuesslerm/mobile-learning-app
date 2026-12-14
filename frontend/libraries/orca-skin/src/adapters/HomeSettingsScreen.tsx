@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { homePalettes, useOrcaScheme } from './appearance';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackIcon } from './homeIcons';
+import { homeIcons } from './homeIcons';
 import { useHomeTabStyles } from './homeTabStyles';
 
 /** A settings screen: the bar with its back button and title, then its rows. */
@@ -13,6 +13,7 @@ export function HomeSettingsScreen(props: HomeSettingsScreenProps) {
   const styles = useHomeTabStyles();
   const { bottom } = useSafeAreaInsets();
   const colors = homePalettes[useOrcaScheme()];
+  const LeadingIcon = homeIcons[props.onMenu ? 'menu' : 'back'];
   return (
     <View style={{ flex: 1, paddingTop: props.topInset, backgroundColor: colors.bgBase }}>
     <View style={[styles.settingsScreen, { backgroundColor: colors.bgBase }]}>
@@ -20,10 +21,10 @@ export function HomeSettingsScreen(props: HomeSettingsScreenProps) {
         <Pressable
           style={styles.settingsBack}
           accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={props.onBack}
+          accessibilityLabel={props.onMenu ? 'Open menu' : 'Back'}
+          onPress={props.onMenu ?? props.onBack}
         >
-          <BackIcon size={18} strokeWidth={2.1} color={colors.textPrimary} />
+          <LeadingIcon size={18} strokeWidth={2.1} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.settingsNavTitle} accessibilityRole="header" numberOfLines={1}>
           {props.title}

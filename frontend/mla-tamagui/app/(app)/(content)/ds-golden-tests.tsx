@@ -17,6 +17,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LAB_SKINS } from '@feature/shell/labSkins';
+import { useDrawerOpener } from '@feature/shell';
 import { useHydrated } from '@/lib/useHydrated';
 
 // Multi-skin lab builds (dev or device-lab web/native exports) carry all four skins; production single-skin builds alias labSkins to null.
@@ -42,6 +43,7 @@ function DsGoldenSkin({ name, children }: { name?: string; children: ReactNode }
  */
 function DsGoldenTestsRoute() {
   const { section, scheme, skin } = useLocalSearchParams<{ section?: string; scheme?: string; skin?: string }>();
+  const openMenu = useDrawerOpener();
   const { top, bottom } = useSafeAreaInsets();
   // `?skin=` pins one skin for a golden capture; without it the selector drives the app-wide skin, so Buoy and this sheet agree and no screen remounts.
   const [pinnedSkin, setPinnedSkin] = useState<string | undefined>(skin);
@@ -68,6 +70,7 @@ function DsGoldenTestsRoute() {
             skins={MULTI_SKIN_LAB && LAB_SKINS ? { available: ALL_SKINS, active: activeSkin, onSelect: selectSkin } : undefined}
             onOpen={(next) => router.setParams({ section: next })}
             onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            onMenu={openMenu}
           />
         </SkinThemeBoundary>
       </AppearancePreferenceContextProvider>
