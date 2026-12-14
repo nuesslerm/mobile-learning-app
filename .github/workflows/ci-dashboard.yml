@@ -14,10 +14,6 @@ on:
       TS_HOSTED_OAUTH_CLIENT_SECRET:
         required: false
 
-concurrency:
-  group: ci-observatory-pages
-  cancel-in-progress: false
-
 jobs:
   build:
     if: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID != '' && vars.CI_DASHBOARD_ENTRA_TENANT_ID != '' }}
@@ -118,6 +114,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    concurrency:
+      group: ci-observatory-pages
+      cancel-in-progress: false
     permissions:
       actions: read
       contents: read
