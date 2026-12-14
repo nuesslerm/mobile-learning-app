@@ -267,12 +267,12 @@ jobs:
           ARCHIVE_SHA: ${{ steps.staged.outputs.archive_sha }}
         run: |
           wf="$RUNNER_TEMP/crawl-wf/wf"
+          source="$RUNNER_TEMP/crawl-evidence"
           chmod +x "$wf"
-          cd "$RUNNER_TEMP/crawl-evidence"
-          "$wf" fuzzer dataset compact-archive --database crawl.sqlite --archive screenshots.tar \
-            --include-linked --out compact.tar
-          printf '%s  compact.tar\n' "$ARCHIVE_SHA" | sha256sum --strict --check
-          mv compact.tar screenshots.tar
+          "$wf" fuzzer dataset compact-archive --database "$source/crawl.sqlite" \
+            --archive "$source/screenshots.tar" --include-linked --out "$source/compact.tar"
+          printf '%s  %s\n' "$ARCHIVE_SHA" "$source/compact.tar" | sha256sum --strict --check
+          mv "$source/compact.tar" "$source/screenshots.tar"
       - name: Upload crawl evidence
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
