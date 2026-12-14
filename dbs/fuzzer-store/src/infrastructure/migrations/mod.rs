@@ -1,4 +1,4 @@
-use sea_orm::{ConnectionTrait, DbErr};
+use sea_orm::{ConnectionTrait, DbErr, TransactionTrait};
 use sea_orm_migration::prelude::{
     Alias, DynIden, IntoIden, MigrationName, MigrationTrait, MigratorTrait, SchemaManager, Table,
 };
@@ -12,8 +12,42 @@ impl MigratorTrait for Migrator {
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(Crawl), Box::new(Screenshots)]
+        vec![
+            Box::new(Crawl),
+            Box::new(Screenshots),
+            Box::new(ScreenshotVersions),
+        ]
     }
+}
+
+struct ScreenshotVersions;
+
+impl MigrationName for ScreenshotVersions {
+    fn name(&self) -> &str {
+        "m0003_screenshot_versions"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for ScreenshotVersions {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        rebuild_screenshot_members(manager, "archive, source, source_sha256").await
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        rebuild_screenshot_members(manager, "archive, source").await
+    }
+}
+
+async fn rebuild_screenshot_members(
+    manager: &SchemaManager<'_>,
+    primary_key: &str,
+) -> Result<(), DbErr> {
+    let db = manager.get_connection().begin().await?;
+    let migration =
+        include_str!("0003_screenshot_versions.sql").replace("{primary_key}", primary_key);
+    db.execute_unprepared(&migration).await?;
+    db.commit().await
 }
 
 struct Crawl;

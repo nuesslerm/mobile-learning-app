@@ -15,6 +15,7 @@ import tempfile
 from .crawl_document import encode
 
 SCHEMA = "fuzzer-screenshot-archive/1"
+VERSIONED_SCHEMA = "fuzzer-screenshot-archive/2"
 MANIFEST = "manifest.json"
 PNG = b"\x89PNG\r\n\x1a\n"
 SOURCE = re.compile(r"crawl-screenshots/[0-9a-f]{64}/[0-9a-f]{64}\.png\Z")
@@ -43,6 +44,11 @@ def _write_member(tar, name, data):
     info = tarfile.TarInfo(name)
     info.size = len(data)
     tar.addfile(info, io.BytesIO(data))
+
+
+def _write_manifest(tar, entries):
+    schema = SCHEMA if len({entry["source"] for entry in entries}) == len(entries) else VERSIONED_SCHEMA
+    _write_member(tar, MANIFEST, encode({"schema": schema, "images": entries}).encode())
 
 
 def _compress(source, destination):
@@ -95,7 +101,7 @@ def create(stores, output):
                     written.add(member)
                 entries.append({"source": name, "member": member, "width": width, "height": height,
                                 "sha256": digest, "sourceSha256": _digest(image)})
-            _write_member(tar, MANIFEST, encode({"schema": SCHEMA, "images": entries}).encode())
+            _write_manifest(tar, entries)
         receipt = verify(archive)
         archive.replace(output)
     return {**receipt, "archive": str(output), "sourceBytes": sum(source.stat().st_size for source in inputs.values())}
@@ -129,19 +135,22 @@ def compact(archives, captures, output):
         with tarfile.open(archive, "w") as tar:
             for source, expected in sorted(captures.items()):
                 candidates = available.get(source, {})
-                if expected is None:
+                if not expected:
                     if len(candidates) != 1:
                         raise ValueError(f"SQLite has no hash for screenshot {source} and the archive match is not unique")
-                    expected = next(iter(candidates))
-                if expected not in candidates:
-                    raise ValueError(f"No archived screenshot matches the SQLite hash for {source}")
-                source_tar, entry = candidates[expected]
-                member = entry["member"]
-                if member not in written:
-                    _write_member(tar, member, source_tar.extractfile(member).read())
-                    written.add(member)
-                entries.append(entry)
-            _write_member(tar, MANIFEST, encode({"schema": SCHEMA, "images": entries}).encode())
+                    expected = candidates
+                elif isinstance(expected, str):
+                    expected = (expected,)
+                for source_digest in sorted(expected):
+                    if source_digest not in candidates:
+                        raise ValueError(f"No archived screenshot matches the SQLite hash for {source}: {source_digest}")
+                    source_tar, entry = candidates[source_digest]
+                    member = entry["member"]
+                    if member not in written:
+                        _write_member(tar, member, source_tar.extractfile(member).read())
+                        written.add(member)
+                    entries.append(entry)
+            _write_manifest(tar, entries)
         receipt = verify(archive)
         archive.replace(output)
     return {"archive": str(output), "sha256": receipt["sha256"], "archiveBytes": receipt["archiveBytes"],
@@ -153,7 +162,8 @@ def _verify(archive):
         if not all(item.isfile() for item in tar):
             raise ValueError("Screenshot archive contains a non-file member")
         manifest = json.load(tar.extractfile(MANIFEST))
-        if manifest.get("schema") != SCHEMA or not isinstance(manifest.get("images"), list) or not manifest["images"]:
+        schema = manifest.get("schema")
+        if schema not in (SCHEMA, VERSIONED_SCHEMA) or not isinstance(manifest.get("images"), list) or not manifest["images"]:
             raise ValueError("Unsupported screenshot archive manifest")
         sources = set()
         members = {MANIFEST}
@@ -161,11 +171,12 @@ def _verify(archive):
         for entry in manifest["images"]:
             path = entry["source"]
             member = entry["member"]
+            source_key = (path, entry["sourceSha256"]) if schema == VERSIONED_SCHEMA else path
             if (not SOURCE.fullmatch(path) or not HASH.fullmatch(entry["sha256"])
-                    or not HASH.fullmatch(entry["sourceSha256"]) or path in sources
+                    or not HASH.fullmatch(entry["sourceSha256"]) or source_key in sources
                     or member != f"images/{entry['sha256']}.webp"):
                 raise ValueError(f"Invalid screenshot manifest entry {path}")
-            sources.add(path)
+            sources.add(source_key)
             members.add(member)
             if member not in verified:
                 image = tar.extractfile(member).read()
@@ -180,7 +191,7 @@ def _verify(archive):
         archive_digest = sha256()
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             archive_digest.update(chunk)
-    return {"schema": SCHEMA, "sha256": archive_digest.hexdigest(), "images": manifest["images"],
+    return {"schema": schema, "sha256": archive_digest.hexdigest(), "images": manifest["images"],
             "archiveBytes": archive.stat().st_size}
 
 

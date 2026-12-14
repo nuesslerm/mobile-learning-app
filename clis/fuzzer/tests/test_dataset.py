@@ -60,6 +60,33 @@ class DatasetTest(unittest.TestCase):
             self.assertEqual({row["source"]: row["sourceSha256"] for row in manifest},
                              {primary: "2" * 64, extra: "2" * 64, variant: "1" * 64})
 
+    def test_given_two_indexed_versions_of_one_source_when_compacted_then_both_hashes_are_preserved(self):
+        red = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")
+        blue = b64decode("UklGRhwAAABXRUJQVlA4TBAAAAAvAAAAAAdQwOh//wMR0f8A")
+        source = f"crawl-screenshots/{'a' * 64}/{'b' * 64}.png"
+        with TemporaryDirectory() as working:
+            directory = Path(working)
+            old, new, output = (directory / name for name in ("old.tar", "new.tar", "output.tar"))
+            write_screenshot_archive(old, [(source, "1" * 64, red)])
+            write_screenshot_archive(new, [(source, "2" * 64, blue)])
+            database = directory / "crawl.sqlite"
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute("CREATE TABLE snapshots(screenshot, screenshot_sha256)")
+                connection.execute("CREATE TABLE transitions(before_screenshot, after_screenshot)")
+                connection.executemany("INSERT INTO snapshots VALUES (?, ?)",
+                                       [(source, "1" * 64), (source, "2" * 64)])
+
+            receipt = Dataset("wf", database).compact_archive([old, new], output)
+
+            self.assertEqual(receipt["uniqueImages"], 2)
+            manifest = image_archive.verify(output)
+            self.assertEqual({(row["source"], row["sourceSha256"], row["sha256"]) for row in manifest["images"]},
+                             {(source, "1" * 64, sha256(red).hexdigest()),
+                              (source, "2" * 64, sha256(blue).hexdigest())})
+            repacked = directory / "repacked.tar"
+            Dataset("wf", database).compact_archive([output], repacked)
+            self.assertEqual(output.read_bytes(), repacked.read_bytes())
+
     def test_given_a_missing_indexed_version_when_compacted_then_existing_archive_is_preserved(self):
         red = b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA")
         source = f"crawl-screenshots/{'a' * 64}/{'b' * 64}.png"

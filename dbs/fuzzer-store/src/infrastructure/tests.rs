@@ -69,6 +69,9 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
     };
     document.snapshots[2].screenshot = Some("crawl-screenshots/workspace/done.png".into());
     document.snapshots[2].screenshot_sha256 = Some("source-image".into());
+    document.snapshots[1].screenshot = document.snapshots[2].screenshot.clone();
+    document.snapshots[1].screenshot_sha256 = Some("earlier-image".into());
+    document.snapshots[0].screenshot = document.snapshots[2].screenshot.clone();
     assert!(store.save(&document, Some("source")).await.unwrap());
     let original_graph = document.graph.clone();
     document.graph = "{\"stale\":true}".into();
@@ -105,12 +108,18 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
         sha256: "image".into(),
         source_sha256: "source-image".into(),
     };
+    let earlier_image = ScreenshotMember {
+        member: "images/earlier.webp".into(),
+        sha256: "earlier-webp".into(),
+        source_sha256: "earlier-image".into(),
+        ..image.clone()
+    };
     let mut archive = ScreenshotArchive {
         id: "github:example/repo:42".into(),
         sha256: "archive".into(),
         bytes: 42_000,
         run: None,
-        images: vec![image.clone()],
+        images: vec![image.clone(), earlier_image.clone()],
     };
     store.archive(&archive).await.unwrap();
     store.archive(&archive).await.unwrap();
@@ -122,6 +131,15 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
             image,
         })
     );
+    assert_eq!(
+        store.image("crawl", "menu").await.unwrap(),
+        Some(ScreenshotReference {
+            artifact: archive.id.clone(),
+            archive_sha256: archive.sha256.clone(),
+            image: earlier_image,
+        })
+    );
+    assert_eq!(store.image("crawl", "start").await.unwrap(), None);
     archive.sha256 = "wrong archive".into();
     assert!(store.archive(&archive).await.is_err());
 }
