@@ -23,6 +23,7 @@ type Props = {
   current?: RouteGroup;
   actions: Action[];
   selection: Selection;
+  highlighted: Set<string>;
   showConnections: boolean;
   choose: (selection: Selection) => void;
 };
@@ -107,7 +108,7 @@ function focus(group: RouteGroup, actions: Action[]): Scene {
 const clamp = (value: number) => Math.min(1.6, Math.max(0.45, value));
 const iconFor = { route: Layers, action: GitBranch, state: Layers, unresolved: GitBranch };
 
-export function InteractionCanvas({ groups, visible, current, actions, selection, showConnections, choose }: Props) {
+export function InteractionCanvas({ groups, visible, current, actions, selection, highlighted, showConnections, choose }: Props) {
   const viewport = useRef<HTMLDivElement | null>(null);
   const position = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [manualZoom, setManualZoom] = useState<number>();
@@ -171,6 +172,7 @@ export function InteractionCanvas({ groups, visible, current, actions, selection
           {scene.tiles.map(tile => {
             const Glyph = iconFor[tile.kind];
             return <button type="button" className="map-tile" key={tile.id} data-kind={tile.kind} data-active={tile.id === selected}
+              data-path={highlighted.has(tile.id)}
               aria-pressed={tile.id === selected} onClick={() => choose(tile.selection)}
               style={{ left: tile.left, top: tile.top, width: TILE_WIDTH, height: TILE_HEIGHT }}>
               <Glyph size={15} aria-hidden="true" />

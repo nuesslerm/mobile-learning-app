@@ -70,6 +70,10 @@ jobs:
             | (.interactions | map({key: .id, value: true}) | from_entries) as $ids
             | .priorities = [$sample[0].priorities[] | select($ids[.candidate])]
           ' "$RUNNER_TEMP/interaction-map.json" > frontend/ci-dashboard/dist/interaction-map/map.json
+          gzip -dc clis/fuzzer/analysis/testing/baselines/checkpoint-34-replays.json.gz \
+            > frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
+          jq -e '.schema == "fuzzer-replay-links/1" and (.paths | length > 0) and (.actions | length > 0)' \
+            frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
       - name: Export the latest ledger
         run: |
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json"
@@ -122,16 +126,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p frontend/ci-dashboard/dist/dfs-crawl
-          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz; do
+          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz dfs-replay-previews-c34-v1.tar.gz; do
             gh release download dfs-crawl-130-2026-12-13 --repo "$GITHUB_REPOSITORY" \
               --pattern "$bundle" --dir "$RUNNER_TEMP"
           done
           printf '%s  %s\n' \
             24ca58b8c24e4ee80fa5771c259f38e0cd38cd3c9262afbe8db738c8f29c094f "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" \
             430db7d74e8796a50aa0ab6af53c2b0eceeda444c521b100d291491ef292f311 "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" \
+            57665f0cf26571dbfcceb970c73e78c3a94074ef7034210059f6eae93c9e4052 "$RUNNER_TEMP/dfs-replay-previews-c34-v1.tar.gz" \
             | sha256sum --check
           tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
           tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
+          replay=frontend/ci-dashboard/dist/interaction-map
+          mkdir -p "$replay/replay-previews"
+          tar -xzf "$RUNNER_TEMP/dfs-replay-previews-c34-v1.tar.gz" -C "$replay/replay-previews"
+          jq --slurpfile images "$replay/replay-previews/manifest.json" '.previews = $images[0]' \
+            "$replay/replay-evidence.json" > "$RUNNER_TEMP/replay-evidence.json"
+          mv "$RUNNER_TEMP/replay-evidence.json" "$replay/"
           jq -n --argjson run "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" \
             '{run: $run, commit: $commit}' > frontend/ci-dashboard/dist/dfs-crawl/deployment.json
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4

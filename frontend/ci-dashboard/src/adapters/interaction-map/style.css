@@ -194,6 +194,14 @@ a { color: inherit; }
 .map-options input { accent-color: var(--mint); }
 .map-options select { max-width: 100%; }
 .map-canvas-empty { margin: 20px; color: var(--secondary); font-size: 14px; }
+.map-tile[data-path="true"] { border-color: var(--mint); }
+.map-replay-picker { display: grid; gap: 7px; color: var(--secondary); }
+.map-replay-picker select { min-width: 0; max-width: 100%; }
+.map-effects button[aria-current="step"] { border-color: var(--mint); }
+.map-fingerprint { display: block; overflow-wrap: anywhere; }
+.map-replay-screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.map-replay-screens p { overflow-wrap: anywhere; }
+.map-replay-preview { display: block; width: 100%; height: auto; margin: 0 0 8px; border-radius: 6px; }
 
 @media (max-width: 610px) {
   .map-options { gap: 7px; }
