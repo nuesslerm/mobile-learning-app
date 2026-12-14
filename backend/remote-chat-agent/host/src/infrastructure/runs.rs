@@ -10,22 +10,34 @@ use rca_service_core::application::log;
 use rca_service_core::application::one_shot::{self, Captured, Failure, ToolCall, Turn};
 use rca_service_core::application::opencode_client::Client;
 use rca_service_core::application::runs::{AttemptHost, HostSetup, RunHosts};
+use rca_service_core::application::thread_turns::{ThreadSlot, ThreadTurns};
 use rca_service_core::domain::{clis, models};
 use remote_chat_agent_core::application::ports::{Commands, WorkspaceFiles};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::runtime::Handle;
 
 const DIFF_STAT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The `RunHosts` of the service: every run gets a `Host` over the setup's ports.
-pub struct Hosts;
+#[derive(Default)]
+pub struct Hosts {
+    /// Where an attempt that asks for nothing opencode-specific runs as a thread turn, once the slot is bound.
+    threads: Arc<ThreadSlot>,
+}
+
+impl Hosts {
+    pub fn with_threads(threads: Arc<ThreadSlot>) -> Self {
+        Self { threads }
+    }
+}
 
 impl RunHosts for Hosts {
     fn open<'a>(&self, setup: HostSetup<'a>) -> Box<dyn AttemptHost + 'a> {
-        Box::new(Host::new(setup))
+        Box::new(Host::new(setup, self.threads.get().cloned()))
     }
 }
 
@@ -160,6 +172,7 @@ struct Host<'a> {
     usages: HashMap<usize, one_shot::Usage>,
     /// The turn of each attempt as `opencode run --format json` prints it.
     events: HashMap<usize, Vec<Value>>,
+    threads: Option<Arc<dyn ThreadTurns>>,
 }
 
 /// `opencode run -f`: each staged file as a file part of the message, by its `file://` url and its media type.
@@ -228,7 +241,23 @@ impl RunHost for Host<'_> {
         let cli = cli_for_model(model, self.pinned_cli.as_deref(), self.agent_cli.as_deref());
         let mut captured = Captured::default();
         let mut error = None;
-        if !clis::is_available(cli) {
+        if let Some(threads) = self.threads.clone().filter(|_| self.session.is_none() && self.agent.is_none() && self.variant.is_none() && self.command.is_none() && self.title.is_none()) {
+            let driver = if cli == "claude" { "claudeAgent" } else { cli };
+            let prompt = if self.attach.is_empty() { self.prompt.clone() } else { format!("{}\n\nAttached files:\n{}", self.prompt, self.attach.iter().map(|p| format!("- {}", Path::new(&self.cwd).join(p).display())).collect::<Vec<_>>().join("\n")) };
+            match self.runtime.block_on(threads.turn(driver, Some(model), &prompt)) {
+                Ok(reply) => {
+                    captured.text = reply.text;
+                    self.sessions.insert(index, reply.thread);
+                    if let Some(usage) = reply.usage {
+                        self.usages.insert(index, usage);
+                    }
+                }
+                Err(failure) => {
+                    log::warn!("runOnce.threadTurnFailed", cli = cli, attempt = index, message = failure.message);
+                    error = Some((if failure.timeout { "timeout" } else { "crash" }.to_string(), failure.message));
+                }
+            }
+        } else if !clis::is_available(cli) {
             let available = clis::available();
             let mut rebuild: Vec<&str> = available.clone();
             if !rebuild.contains(&cli) {
@@ -283,7 +312,7 @@ fn metrics_of(usage: &one_shot::Usage, session: Option<String>) -> AttemptMetric
 }
 
 impl<'a> Host<'a> {
-    fn new(setup: HostSetup<'a>) -> Self {
+    fn new(setup: HostSetup<'a>, threads: Option<Arc<dyn ThreadTurns>>) -> Self {
         Host {
             runtime: setup.runtime,
             client: setup.client,
@@ -307,6 +336,7 @@ impl<'a> Host<'a> {
             sessions: HashMap::new(),
             usages: HashMap::new(),
             events: HashMap::new(),
+            threads,
         }
     }
 }

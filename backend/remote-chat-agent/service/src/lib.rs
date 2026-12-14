@@ -111,6 +111,7 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
     let hub = Arc::new(StateHub::from_base(state, config.state_seq_base));
     let attachments = Attachments::new(attachment_parts.store, attachment_parts.clock, attachment_parts.ids, executors.clone());
     let agent_threads = Arc::new(AgentThreadsGroup::with_runner(runner.clone()).with_staging(Arc::new(StagesAttachments::new(attachments.clone()))));
+    let ask_threads = (agent_threads.clone(), runner.engine().clone());
     let schedules = Schedules::new(schedule_parts.store, schedule_parts.clock, schedule_parts.ids, Arc::new(ThreadsTrigger::new(agent_threads.clone(), runner.engine().clone())), config.state_seq_base);
     if let Err(failure) = schedules.recover() {
         rca_service_core::application::log::error!("schedules.recover_failed", code = failure.code, message = failure.message);
@@ -170,5 +171,5 @@ pub fn agent_api(config: &Config, launcher: Arc<dyn CliLauncher>, state: Arc<dyn
         Arc::new(NotificationsGroup::new(notifications)),
         Arc::new(PanesGroup::new(panes)),
     ];
-    AgentApi { sockets: Arc::new(ExecutorSockets::new(executors.clone())), agent_socket: Arc::new(AgentSockets), executors, bearers, mcp, threads, tools: runner, model_gateway, groups: rca_agent_core::AgentApi::new(groups).expect("the groups registered here do not clash"), schedules }
+    AgentApi { ask_threads, sockets: Arc::new(ExecutorSockets::new(executors.clone())), agent_socket: Arc::new(AgentSockets), executors, bearers, mcp, threads, tools: runner, model_gateway, groups: rca_agent_core::AgentApi::new(groups).expect("the groups registered here do not clash"), schedules }
 }

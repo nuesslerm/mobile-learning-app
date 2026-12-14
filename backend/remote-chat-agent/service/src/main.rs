@@ -70,7 +70,9 @@ async fn main() -> ExitCode {
     let outbound = Arc::new(outbound::Reqwest::default());
     let commands = Arc::new(System);
     let env = Arc::new(ProcessEnv);
+    let ask_threads = Arc::new(rca_service_core::application::thread_turns::ThreadSlot::default());
     let ask_workspace = std::env::var("RCA_ASK_EXECUTOR").ok().filter(|w| !w.is_empty());
+    let ask_thread_workspace = ask_workspace.clone();
     let ask_executor = ask_workspace.clone().map(rca_service::infrastructure::exec_ports::AskExecutor::new);
     let exec_opencode = ask_workspace.map(|w| Arc::new(rca_service::infrastructure::exec_opencode::ExecOpencode::new(Some(w))));
     let transport: Arc<dyn remote_chat_agent_core::application::ports::Opencode> = match &exec_opencode {
@@ -83,7 +85,7 @@ async fn main() -> ExitCode {
         Some(at) => (Arc::new(rca_service::infrastructure::exec_ports::ExecCommands::new(at.clone())), Arc::new(rca_service::infrastructure::exec_ports::ExecFiles::new(at.clone(), tokio::runtime::Handle::current()))),
         None => (commands.clone(), Arc::new(HostFiles)),
     };
-    let ports = Ports { ask_commands: ask_commands.clone(), ask_files: ask_files.clone(), client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ords::OrdsLedgers::from_settings(&settings)), files: Arc::new(HostFiles), hosts: Arc::new(Hosts), env };
+    let ports = Ports { ask_commands: ask_commands.clone(), ask_files: ask_files.clone(), client, orch, gateway, commands: commands.clone(), outbound: outbound.clone(), documents: Arc::new(Documents::new(commands.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound.clone(), commands.clone(), env.clone())), ledgers: Arc::new(ords::OrdsLedgers::from_settings(&settings)), files: Arc::new(HostFiles), hosts: Arc::new(Hosts::with_threads(ask_threads.clone())), env };
     let speech_engine = match remote_chat_agent_speech::resolve_engine(&settings.stt) {
         remote_chat_agent_speech::Engine::Sidecar(_) => "sidecar",
         remote_chat_agent_speech::Engine::Groq { .. } => "groq",
@@ -101,6 +103,10 @@ async fn main() -> ExitCode {
     }
     if let Some(at) = &ask_executor {
         at.bind(agent_api.executors.clone());
+    }
+    if let Some(workspace) = ask_thread_workspace {
+        let (group, engine) = agent_api.ask_threads.clone();
+        ask_threads.bind(Arc::new(rca_service_core::application::agent_groups::ThreadAsk::new(group, engine, workspace, Duration::from_secs(600))));
     }
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();

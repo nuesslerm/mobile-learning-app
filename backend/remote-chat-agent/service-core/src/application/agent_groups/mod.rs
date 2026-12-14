@@ -13,7 +13,8 @@ pub mod panes;
 pub mod runs;
 mod engine_lifecycle;
 pub mod engine_threads;
-pub mod attachment_staging;
+pub mod ask_threads;
+mod attachment_staging;
 pub mod schedule_trigger;
 pub mod service;
 
@@ -23,6 +24,7 @@ pub use activity::{ActivityClock, ActivityGroup};
 pub use notifications::{Notifications, NotificationsGroup};
 pub use runs::{RunsGroup, RunsPort};
 pub use panes::{MemoryPanes, PaneRecord, PaneStore, Panes, PanesGroup};
+pub use ask_threads::ThreadAsk;
 pub use attachment_staging::StagesAttachments;
 pub use rca_group_attachments::{Attachments, AttachmentsGroup, BlobStore, Clock as AttachmentClock, Ids as AttachmentIds, Put as BlobPut};
 pub use rca_group_catalog::{CatalogGroup, Catalog, Clock as CatalogClock, Speech as CatalogSpeech};
