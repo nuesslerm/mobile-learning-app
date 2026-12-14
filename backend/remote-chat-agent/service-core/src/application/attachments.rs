@@ -3,14 +3,16 @@
 //! a PDF or Word document, and any text or source file, reach the model as text.
 
 use remote_chat_agent_core::application::ports::DocumentText;
+use super::ask::{Ask, Question};
 use super::opencode_client::Client;
+use super::runs::AttachedFile;
 use crate::domain::util::encode_uri_component;
 use base64::Engine as _;
-use crate::application::one_shot::{self, Turn};
 use super::log;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub struct Attachment {
     /// Base64 of the bytes.
@@ -37,15 +39,6 @@ const CAPABILITY_TTL_MS: u64 = 10 * 60 * 1000;
 const CAPABILITY_ERROR_TTL_MS: u64 = 60 * 1000;
 const VISION_PROMPT: &str = "Describe the visual elements, layout, UI components, diagrams, charts, screenshots, and any non-text content in this image. Do not transcribe text — OCR handles that separately. Focus only on what you see visually.";
 
-/// The vision model (`OPENCODE_VISION_MODEL`, `minimax/MiniMax-M3` by default) as `(providerID, modelID)`.
-fn vision_model(client: &Client) -> (String, String) {
-    let raw = client.env().settings().opencode_vision_model;
-    match raw.find('/').filter(|&i| i >= 1) {
-        Some(i) => (raw[..i].to_string(), raw[i + 1..].to_string()),
-        None => ("minimax".into(), "MiniMax-M3".into()),
-    }
-}
-
 /// The first 8000 UTF-16 units, and a note that the rest was cut.
 fn truncate(text: &str) -> String {
     let mut units = 0;
@@ -68,6 +61,7 @@ fn is_text_file(mime: &str, filename: &str) -> bool {
 
 pub struct Processor {
     client: Client,
+    ask: Ask,
     /// OCR and the PDF reader.
     documents: Arc<dyn DocumentText>,
     /// `providerID/modelID` to whether it takes pictures, and until when that is believed.
@@ -75,8 +69,8 @@ pub struct Processor {
 }
 
 impl Processor {
-    pub fn new(client: Client, documents: Arc<dyn DocumentText>) -> Self {
-        Self { client, documents, capabilities: Mutex::new(HashMap::new()) }
+    pub fn new(client: Client, ask: Ask, documents: Arc<dyn DocumentText>) -> Self {
+        Self { client, ask, documents, capabilities: Mutex::new(HashMap::new()) }
     }
 
     fn cached(&self, key: &str) -> Option<bool> {
@@ -124,7 +118,7 @@ impl Processor {
                 return Processed::Native(json!({ "type": "file", "mime": mime, "filename": filename, "url": format!("data:{mime};base64,{data}") }));
             }
             // Not a model that sees: OCR and the vision model run side by side.
-            let (ocr, vision) = tokio::join!(self.documents.ocr_text(&bytes), describe_image(&self.client, data, mime, filename));
+            let (ocr, vision) = tokio::join!(self.documents.ocr_text(&bytes), describe_image(&self.ask, &bytes, mime, filename));
             let words = ocr.trim();
             return Processed::Text(format!("[Image: {filename}]\nVisual: {vision}\nText: {}", if words.is_empty() { "(none)" } else { words }));
         }
@@ -149,18 +143,22 @@ impl Processor {
     }
 }
 
-/// Asks the vision model to say what the picture looks like; a placeholder when it cannot.
-async fn describe_image(client: &Client, base64: &str, mime: &str, filename: &str) -> String {
-    let turn = Turn {
-        cwd: client.env().opencode_cwd(),
-        model: Some(vision_model(client)),
-        file_part: Some(json!({ "type": "file", "mime": mime, "filename": filename, "url": format!("data:{mime};base64,{base64}") })),
-        ..Turn::default()
+/// Asks a model that sees to say what the picture looks like; a placeholder when none can.
+async fn describe_image(ask: &Ask, bytes: &[u8], mime: &str, filename: &str) -> String {
+    let path = format!("image.{}", mime.rsplit('/').next().unwrap_or("png"));
+    let question = Question {
+        prompt: format!("{VISION_PROMPT}\n\nThe image is the attached file {path} (originally {filename})."),
+        files: vec![AttachedFile { path: path.clone(), content: bytes.to_vec() }],
+        attach: vec![path],
+        shape: "judge:vision".into(),
+        models: Vec::new(),
+        caller: "image-description".into(),
+        deadline: Duration::from_secs(120),
     };
-    match one_shot::run(client, VISION_PROMPT, &turn, None).await {
-        Ok(reply) => Some(reply.text.trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| "(no description returned)".into()),
+    match ask.ask(question).await {
+        Ok(answer) => answer.text,
         Err(failure) => {
-            log::warn!("minimaxVision.failed", err = failure.message());
+            log::warn!("imageDescription.failed", err = failure.message());
             "(image could not be described)".into()
         }
     }

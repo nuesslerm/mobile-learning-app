@@ -7,9 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 const CODE: &str = "class Solution:\n    def isPalindrome(self, s: str) -> bool:\n        left = 0\n        right = len(s) - 1\n        while left < right:\n            pass";
-const MODEL: &str = "kimi-code-plan-global/kimi-for-coding-highspeed";
 const ORDS: &str = "https://ords.example/edit_events";
-const TOOLS: [&str; 17] = ["bash", "edit", "multiedit", "write", "read", "grep", "glob", "list", "patch", "todowrite", "todoread", "webfetch", "websearch", "task", "question", "skill", "lsp_diagnostics"];
 
 fn alternative(over: Value) -> Value {
     let mut alt = json!({ "id": "alt-1", "label": "Return on mismatch", "summary": "Replaces pass with an early return.", "confidence": 0.9, "commands": [{ "type": "replaceLines", "startLine": 6, "endLine": 6, "newText": "            return False" }] });
@@ -51,6 +49,7 @@ fn reason(answer: &Value, index: usize) -> Value {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_a_spoken_instruction_and_code_when_a_voice_edit_is_planned_then_the_planner_turn_answers_validated_alternatives_and_every_turn_leaves_a_latency_row() {
     let env = Env::new(&[("EDIT_STATS_ORDS_BASE_URL", "PLACEHOLDER_FILL_ME"), ("HEALTH_REPORTS_ORDS_PASSWORD", "secret-pw")]);
+    env.ask_ready();
     let cwd = env.dir("planner").to_string_lossy().into_owned();
     env.set("OPENCODE_CWD", &cwd);
     let stat = json!({ "editId": "e1", "source": "voice", "problemId": "p1", "platform": "ios", "transcribeWallMs": 120, "planWallMs": 800, "postConfirmWaitMs": 5, "speculativeHit": true, "localFastPath": false, "outcome": "auto", "pickedIndex": null, "alternatives": 2, "transcriptChars": 40, "codeCharsBefore": 900, "codeCharsAfter": 910, "error": null, "extra": "dropped" });
@@ -118,36 +117,20 @@ async fn given_a_spoken_instruction_and_code_when_a_voice_edit_is_planned_then_t
     // numbered code with every tool off in its own agent, and the turn's row carries the planner, the tokens and the counts.
     oc.on_prompt(answers(reply(json!([alternative(json!({}))]))));
     let planned = svc.send(plan(json!({ "transcript": "replace pass with return false", "editId": "turn-77", "source": "text" }))).await;
-    assert_eq!(planned.status, StatusCode::OK);
+    assert_eq!(planned.status, StatusCode::OK, "{}", planned.text());
     let mut valid = alternative(json!({}));
     valid["valid"] = json!(true);
     assert_eq!(planned.json(), json!({ "transcript": "return false", "alternatives": [valid] }));
-    let probe = &oc.find("GET", "/find/file")[0];
-    assert_eq!((probe.directory(), probe.query.get("query").map(String::as_str)), (Some(cwd.as_str()), Some("__remote_chat_agent_probe__")));
-    assert_eq!((oc.find("POST", "/session")[0].directory(), oc.find("GET", "/event")[0].directory()), (Some(cwd.as_str()), Some(cwd.as_str())));
     let prompt = &oc.find("POST", "*/prompt_async")[0];
-    assert_eq!(prompt.directory(), Some(cwd.as_str()));
     let sent = prompt.body.clone().unwrap();
-    assert_eq!((sent["model"].clone(), sent["agent"].clone()), (json!({ "providerID": "kimi-code-plan-global", "modelID": "kimi-for-coding-highspeed" }), json!("voice-planner")));
-    assert_eq!(sent["parts"], json!([{ "type": "text", "text": "Language: python\nCode:\n1| class Solution:\n2|     def isPalindrome(self, s: str) -> bool:\n3|         left = 0\n4|         right = len(s) - 1\n5|         while left < right:\n6|             pass\nInstruction: \"replace pass with return false\"\nJSON:" }]));
-    assert!(sent["system"].as_str().unwrap().starts_with("You turn one spoken code-editing instruction into the smallest edit"));
-    let mut tools: Vec<&str> = sent["tools"].as_object().unwrap().keys().map(String::as_str).collect();
-    tools.sort_unstable();
-    let mut expected_tools = TOOLS.to_vec();
-    expected_tools.sort_unstable();
-    assert_eq!(tools, expected_tools);
-    assert!(sent["tools"].as_object().unwrap().values().all(|v| v == false));
+    assert!(sent.get("agent").is_none() && sent.get("tools").is_none(), "{sent}");
+    let text = sent["parts"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("You turn one spoken code-editing instruction into the smallest edit"), "{text}");
+    assert!(text.ends_with("Language: python\nCode:\n1| class Solution:\n2|     def isPalindrome(self, s: str) -> bool:\n3|         left = 0\n4|         right = len(s) - 1\n5|         while left < right:\n6|             pass\nInstruction: \"replace pass with return false\"\nJSON:"), "{text}");
     let first = row(&svc, "turn-77").await;
-    matches_row(&first, json!({ "side": "server", "route": "plan", "source": "text", "ok": 1, "status": 200, "planner_model": format!("{MODEL}@v2+voice-planner"), "session_reused": 0,
+    matches_row(&first, json!({ "side": "server", "route": "plan", "source": "text", "ok": 1, "status": 200, "session_reused": 0,
         "prompt_tokens": 100, "cache_read": 60, "cache_write": 10, "alternatives": 1, "invalid_count": 0, "retried": 0, "code_chars": CODE.len(), "language": "python", "transcript_chars": 30 }));
     assert!(first["ms"].is_number() && first["planner_ms"].is_number());
-
-    // When the next plan is asked, then the held session is prompted again and none is created.
-    oc.forget_requests();
-    svc.send(plan(json!({ "transcript": "x", "editId": "turn-78" }))).await;
-    assert!(oc.find("POST", "/session").is_empty());
-    assert_eq!(oc.find("POST", "*/prompt_async")[0].path, "/session/oc-ses-1/prompt_async");
-    assert_eq!(row(&svc, "turn-78").await["session_reused"], 1);
 
     // When the answer comes fenced, in prose, with raw line breaks in its strings or with the new lines under another field's
     // name, then it is still read; with no language the code is typescript; python block headers get a pass body.
@@ -168,7 +151,7 @@ async fn given_a_spoken_instruction_and_code_when_a_voice_edit_is_planned_then_t
     assert_eq!(renamed["alternatives"][0]["commands"], json!([{ "type": "insertAfterLine", "line": 3, "text": "        n = 0" }, { "type": "replaceLines", "startLine": 6, "endLine": 6, "newText": "            return n" }]));
     oc.forget_requests();
     ask(json_text.clone(), json!({ "transcript": "x", "language": null })).await;
-    assert!(oc.find("POST", "*/prompt_async")[0].body.as_ref().unwrap()["parts"][0]["text"].as_str().unwrap().starts_with("Language: typescript\n"));
+    assert!(oc.find("POST", "*/prompt_async")[0].body.as_ref().unwrap()["parts"][0]["text"].as_str().unwrap().contains("Language: typescript\n"));
     let header = reply(json!([alternative(json!({ "commands": [{ "type": "insertAfterLine", "line": 4, "text": "        if left < right:" }] }))]));
     let python = ask(header.clone(), json!({ "transcript": "x", "language": "python" })).await.json();
     let typescript = ask(header, json!({ "transcript": "x", "language": "typescript" })).await.json();
@@ -207,7 +190,7 @@ async fn given_a_spoken_instruction_and_code_when_a_voice_edit_is_planned_then_t
     assert_eq!((none.status, none.json()), (StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": "voice_plan_failed", "message": "LLM returned no alternatives" })));
     matches_row(&row(&svc, "bad-1").await, json!({ "route": "plan", "ok": 0, "status": 500, "error_code": "no_alternatives", "error_text": "LLM returned no alternatives" }));
 
-    // When the answer is not JSON, then one more turn is spent on the same session and its answer used; twice is a 500 with the
+    // When the answer is not JSON, then one more ask is spent and its answer used; twice is a 500 with the
     // parse failure and the raw text.
     oc.forget_requests();
     let turn = Arc::new(AtomicUsize::new(0));
@@ -215,86 +198,37 @@ async fn given_a_spoken_instruction_and_code_when_a_voice_edit_is_planned_then_t
     oc.on_prompt(Arc::new(move |p: &Prompt| (answers(if counted.fetch_add(1, Ordering::SeqCst) == 0 { "I cannot do that".into() } else { good.clone() }))(p)));
     let retried = svc.send(plan(json!({ "transcript": "x", "editId": "retry-1" }))).await;
     assert_eq!(retried.status, StatusCode::OK);
-    let paths: Vec<String> = oc.find("POST", "*/prompt_async").into_iter().map(|r| r.path).collect();
-    assert_eq!((paths.len(), paths[0] == paths[1]), (2, true));
+    assert_eq!(oc.find("POST", "*/prompt_async").len(), 2);
     assert_eq!(row(&svc, "retry-1").await["retried"], 1);
     let garbled = ask("still no json".into(), json!({ "transcript": "x" })).await;
     assert_eq!(garbled.status, StatusCode::INTERNAL_SERVER_ERROR);
     let message = garbled.json()["message"].as_str().unwrap().to_string();
     assert!(message.starts_with("Failed to parse LLM response as JSON: ") && message.contains("Raw:\nstill no json"), "{message}");
 
-    // When the held session dies under a turn, then a fresh one is started and answers; when every session fails, or a turn ends
-    // having said nothing, the plan is a 500 saying so.
-    oc.forget_requests();
-    let held = oc.find("POST", "/session").len();
-    let good = json_text.clone();
-    oc.on_prompt(Arc::new(move |p: &Prompt| if p.session == "oc-ses-1" { vec![fails(&p.session, "context overflow")] } else { (answers(good.clone()))(p) }));
-    let replaced = svc.send(plan(json!({ "transcript": "x", "editId": "replaced-1" }))).await;
-    assert_eq!((replaced.status, oc.find("POST", "/session").len()), (StatusCode::OK, held + 1));
-    assert_eq!(row(&svc, "replaced-1").await["session_reused"], 0);
+    // When every model on the ladder fails, or a turn ends having said nothing, the plan is a 500 saying so.
     oc.on_prompt(Arc::new(|p: &Prompt| vec![fails(&p.session, "rate limited")]));
     let failed = svc.send(plan(json!({ "transcript": "x" }))).await;
-    assert_eq!((failed.status, failed.json()), (StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": "voice_plan_failed", "message": "LLM stream failed: opencode session error: rate limited" })));
-    oc.on_prompt(Arc::new(|p: &Prompt| vec![ev("message.updated", json!({ "sessionID": p.session, "info": { "id": "m", "role": "assistant", "sessionID": p.session } })), idle(&p.session)]));
-    let empty = svc.send(plan(json!({ "transcript": "x" }))).await.json();
-    assert!(empty["message"].as_str().unwrap().starts_with("LLM stream failed: opencode finished the turn without emitting any content"));
+    assert_eq!((failed.status, failed.json()["error"].clone()), (StatusCode::INTERNAL_SERVER_ERROR, json!("voice_plan_failed")));
+    assert!(failed.json()["message"].as_str().unwrap().starts_with("LLM stream failed: "), "{}", failed.json());
 
-    // When a turn ends having said nothing once, then one more turn on a fresh session answers and the plan is a 200
-    oc.forget_requests();
-    let turn = Arc::new(AtomicUsize::new(0));
-    let (counted, good) = (Arc::clone(&turn), json_text.clone());
-    oc.on_prompt(Arc::new(move |p: &Prompt| {
-        if counted.fetch_add(1, Ordering::SeqCst) == 0 {
-            vec![ev("message.updated", json!({ "sessionID": p.session, "info": { "id": "m", "role": "assistant", "sessionID": p.session } })), idle(&p.session)]
-        } else {
-            (answers(good.clone()))(p)
-        }
-    }));
-    let transient = svc.send(plan(json!({ "transcript": "x", "editId": "transient-1" }))).await;
-    assert_eq!((transient.status, oc.find("POST", "*/prompt_async").len()), (StatusCode::OK, 2));
-    assert_eq!(row(&svc, "transient-1").await["session_reused"], 0);
-
-    // When opencode cannot see the directory, then 500 names it and nothing is prompted.
-    oc.forget_requests();
-    oc.respond("GET", "/find/file", 500, json!({ "error": "NotFound" }));
-    let blind = svc.send(plan(json!({ "transcript": "x" }))).await;
-    assert_eq!(blind.status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert!(blind.json()["message"].as_str().unwrap().starts_with(&format!("LLM stream failed: the agent backend cannot see the working directory {cwd} ")));
-    assert!(oc.find("POST", "*/prompt_async").is_empty());
-    oc.respond("GET", "/find/file", 200, json!([]));
-
-    // When the model never answers within the turn budget, then 504 says so and opencode is told to stop that session.
+    // When the model never answers within the turn budget, then 504 says so.
     env.set("VOICE_EDIT_TURN_TIMEOUT_MS", "400");
     oc.on_prompt(Arc::new(|_: &Prompt| Vec::new()));
     let slow = svc.send(plan(json!({ "transcript": "x", "editId": "slow-1" }))).await;
     assert_eq!((slow.status, slow.json()), (StatusCode::GATEWAY_TIMEOUT, json!({ "error": "voice_plan_failed", "message": "Planner did not answer within 400ms" })));
-    let stuck = oc.find("POST", "*/prompt_async").last().unwrap().path.replace("/prompt_async", "/abort");
-    eventually("the stuck session was aborted", || !oc.find("POST", &stuck).is_empty()).await;
     matches_row(&row(&svc, "slow-1").await, json!({ "ok": 0, "status": 504, "error_code": "timeout" }));
     env.unset("VOICE_EDIT_TURN_TIMEOUT_MS");
 
-    // Given the first prompt variant and no planner agent, when a plan is asked, then the code is fenced, the system prompt is the
-    // older one and no agent is named.
+    // Given the first prompt variant, when a plan is asked, then the code is fenced and the system prompt is the older one.
     env.set("VOICE_EDIT_PROMPT_VARIANT", "v1");
-    env.set("VOICE_EDIT_AGENT", "");
     oc.forget_requests();
     ask(json_text, json!({ "transcript": "do it", "currentCode": "a", "editId": "v1-1" })).await;
     let sent = oc.find("POST", "*/prompt_async")[0].body.clone().unwrap();
-    assert_eq!(sent["parts"][0]["text"], "Language: python\n\nCurrent code:\n```\na\n```\n\nTranscript: \"do it\"\n\nOutput ONLY the JSON object.");
-    assert!(sent["system"].as_str().unwrap().starts_with("You are a surgical code editor.") && sent.get("agent").is_none());
-    assert_eq!(row(&svc, "v1-1").await["planner_model"], format!("{MODEL}@v1"));
+    let text = sent["parts"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("You are a surgical code editor.") && text.ends_with("Language: python\n\nCurrent code:\n```\na\n```\n\nTranscript: \"do it\"\n\nOutput ONLY the JSON object."), "{text}");
+    assert!(row(&svc, "v1-1").await["planner_model"].as_str().unwrap().ends_with("@v1"));
     env.unset("VOICE_EDIT_PROMPT_VARIANT");
-    env.unset("VOICE_EDIT_AGENT");
 
-    // Given a session limit of two turns, when three plans are asked of a fresh service, then the third starts a new session.
-    env.set("VOICE_EDIT_SESSION_MAX_TURNS", "2");
-    let turns = service(&env, Options::default());
-    turns.opencode.on_prompt(answers(reply(json!([alternative(json!({}))]))));
-    for _ in 0..3 {
-        turns.send(post("/api/voice-plan").json(json!({ "transcript": "return false", "currentCode": CODE }))).await;
-    }
-    let paths: Vec<String> = turns.opencode.find("POST", "*/prompt_async").into_iter().map(|r| r.path).collect();
-    assert_eq!(paths, ["/session/oc-ses-1/prompt_async", "/session/oc-ses-1/prompt_async", "/session/oc-ses-2/prompt_async"]);
 }
 
 /// ffmpeg that writes its WAV, and whisper.cpp that prints a timing line and the words.
@@ -315,6 +249,7 @@ fn whisper_cpp(env: &Env, quiet: bool) -> impl Fn(&Run) -> Option<Result<remote_
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then_the_configured_engine_hears_it_and_every_call_leaves_a_latency_row() {
     let env = Env::new(&[("STT_URL", " http://stt.local/transcribe "), ("STT_ENGINE", "groq"), ("EDIT_STATS_ORDS_BASE_URL", ORDS), ("HEALTH_REPORTS_ORDS_PASSWORD", "secret-pw"), ("OPENCODE_CWD", "/tmp")]);
+    env.ask_ready();
     let svc = service(&env, Options::default());
     let heard = |status: u16, body: Value| svc.outbound.answer(move |p: &Posted| if p.url.contains("ords") { Ok((201, json!({}))) } else { Ok((status, body.clone())) });
     heard(200, json!({ "transcript": "delete the print statement", "ms": 3, "model": "fake-whisper", "threads": 2 }));
@@ -388,7 +323,7 @@ async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then
     assert_eq!((combined.status, combined.json()), (StatusCode::OK, json!({ "transcript": "delete the print statement", "alternatives": [valid] })));
     assert!(svc.opencode.find("POST", "*/prompt_async")[0].body.as_ref().unwrap()["parts"][0]["text"].as_str().unwrap().contains("Instruction: \"delete the print statement\""));
     matches_row(&row(&svc, "combined-1").await, json!({ "route": "edit", "source": "voice", "ok": 1, "status": 200, "whisper_model": "fake-whisper", "audio_bytes": 1234,
-        "planner_model": format!("{MODEL}@v2+voice-planner"), "prompt_tokens": 100, "alternatives": 1, "language": "python" }));
+        "prompt_tokens": 100, "alternatives": 1, "language": "python" }));
     svc.opencode.on_prompt(answers(reply(json!([]))));
     let unplanned = svc.send(edit(&[("currentCode", CODE)], true)).await;
     assert_eq!((unplanned.status, unplanned.json()), (StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": "voice_edit_failed", "message": "LLM returned no alternatives" })));
@@ -418,6 +353,7 @@ async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then
     }
     env.set("WHISPER_MODEL_NAME", "tiny.en");
     env.set("WHISPER_THREADS", "3");
+    svc.commands.forget();
     svc.commands.answer(whisper_cpp(&env, false));
     let local = svc.send(post("/api/voice-transcribe").form(clip(&[("editId", "w-1"), ("filename", "../../escaped.wav")], &[0u8; 500]))).await;
     assert_eq!((local.status, local.json()), (StatusCode::OK, json!({ "transcript": "delete the print statement" })));

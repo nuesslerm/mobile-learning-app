@@ -275,6 +275,7 @@ fn sweep(fs: &dyn WorkspaceFiles, settings: &Settings) {
     }
 }
 
+#[derive(Default)]
 pub struct Request {
     pub prompt: String,
     /// Absent: the run gets a staging directory holding `files`.

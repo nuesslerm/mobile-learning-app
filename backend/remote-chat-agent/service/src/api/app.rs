@@ -7,6 +7,7 @@ use rca_service_core::application::edit_stats::{self, EditStats};
 use rca_service_core::application::environment::Environment;
 use rca_service_core::application::ports::{Gateway, Ports};
 use remote_chat_agent_core::application::ports::{Commands, DocumentText, Ledgers, Outbound, SpeechToText};
+use rca_service_core::application::ask::Ask;
 use rca_service_core::application::voice_planner::Planner;
 use rca_service_core::application::opencode_client::Client;
 use crate::ports::{AgentSocketPort, ExecutorSocketPort, McpAddress};
@@ -124,6 +125,8 @@ pub struct App {
     pub gateway: Arc<dyn Gateway>,
     /// The voice-edit planner and the opencode sessions it holds between turns.
     pub planner: Planner,
+    /// One question to a model through the ladder.
+    pub ask: Ask,
     /// `/exec/v2`: the executor channel open for each workspace.
     pub executors: Arc<Registry>,
     /// The sockets executors connect on, each the channel of its workspace in `executors`.
@@ -152,10 +155,11 @@ impl App {
     pub fn new(config: Config, ports: Ports, agent_api: AgentApi) -> Self {
         let client = ports.client;
         let orch = ports.orch;
-        let planner = Planner::new(client.clone());
+        let ask = Ask::new(client.clone(), Arc::clone(&ports.ask_commands), Arc::clone(&ports.ledgers), Arc::clone(&ports.ask_files), Arc::clone(&ports.hosts), orch.engine.ids());
+        let planner = Planner::new(client.clone(), ask.clone());
         let ws = Arc::new(ws::Context { orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
         let edit_stats = EditStats::new(&ports.env.settings(), Arc::clone(&ports.outbound), config.edit_stats_flush, rca_service_core::application::edit_stats::host_name(ports.files.as_ref()), client.clone());
-        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, ask_files: ports.ask_files, ask_commands: ports.ask_commands, hosts: ports.hosts, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
+        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, ask_files: ports.ask_files, ask_commands: ports.ask_commands, hosts: ports.hosts, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
     }
 
     /// Loads the threads on disk and interrupts the turns a crash left running.

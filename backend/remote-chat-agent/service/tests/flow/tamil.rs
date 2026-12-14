@@ -1,7 +1,6 @@
 use crate::doubles::{fails, idle, says, Prompt, Script};
 use crate::harness::{fixture, post, service, Env, Options};
 use axum::http::StatusCode;
-use base64::Engine as _;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -15,8 +14,7 @@ fn answering(reply: &str) -> Script {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn given_a_handwritten_letter_when_it_is_marked_then_the_ink_is_drawn_beside_the_printed_letter_for_the_model_and_its_verdict_comes_back_tidied() {
     let env = Env::new(&[]);
-    let scratch = env.dir("scratch");
-    env.set("TAMIL_CHECK_SCRATCH_DIR", &scratch.to_string_lossy());
+    env.ask_ready();
     let svc = service(&env, Options::default());
     let oc = &svc.opencode;
     let ink = String::from_utf8(fixture("ink.svg")).unwrap();
@@ -46,19 +44,15 @@ async fn given_a_handwritten_letter_when_it_is_marked_then_the_ink_is_drawn_besi
     assert!(oc.requests().is_empty());
 
     // When a letter is marked, then the model was shown one picture two panels wide (the printed letter, a grey rule, the ink) with
-    // the letter and its sound, in an empty directory of its own under the scratch directory, and its verdict comes back.
+    // the letter and its sound, and its verdict comes back.
     oc.on_prompt(answering(&json!({ "ok": true, "score": 88, "summary": "The right panel reads as the left.", "fix": "close the loop" }).to_string()));
     let marked = svc.send(check(json!({}))).await;
     assert_eq!((marked.status, marked.json()), (StatusCode::OK, json!({ "ok": true, "score": 88, "summary": "The right panel reads as the left.", "fix": "close the loop" })));
-    let directory = oc.find("GET", "/find/file")[0].directory().unwrap().to_string();
-    assert!(directory.starts_with(&format!("{}/tamil-check-", scratch.display())), "{directory}");
-    assert_eq!(oc.find("POST", "/session")[0].directory(), Some(directory.as_str()));
     let sent = oc.find("POST", "*/prompt_async")[0].body.clone().unwrap();
-    assert_eq!(sent["model"], json!({ "providerID": "opencode-go", "modelID": "gpt-6-luna" }));
-    assert_eq!(sent["parts"][0], json!({ "type": "text", "text": QUESTION }));
-    assert_eq!((sent["parts"][1]["type"].clone(), sent["parts"][1]["mime"].clone(), sent["parts"][1]["filename"].clone()), (json!("file"), json!("image/png"), json!("a.png")));
+    assert!(sent["parts"][0]["text"].as_str().unwrap().starts_with(QUESTION), "{}", sent["parts"][0]);
+    assert_eq!((sent["parts"][1]["type"].clone(), sent["parts"][1]["mime"].clone(), sent["parts"][1]["filename"].clone()), (json!("file"), json!("image/png"), json!("a.png")), "{}", sent["parts"]);
     let url = sent["parts"][1]["url"].as_str().unwrap();
-    let png = base64::engine::general_purpose::STANDARD.decode(url.strip_prefix("data:image/png;base64,").expect("a PNG data URL")).unwrap();
+    let png = std::fs::read(url.strip_prefix("file://").expect("a staged file")).expect("the staged picture is kept for the turn");
     let picture = image::load_from_memory(&png).unwrap().to_rgb8();
     assert_eq!(picture.dimensions(), (920, 448));
     let dark = |x0: u32, x1: u32| (0..448).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter(|&(x, y)| picture.get_pixel(x, y)[0] < 128).count();

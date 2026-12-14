@@ -55,6 +55,14 @@ impl Env {
         env
     }
 
+    /// Where an ask (a one-shot ladder run) keeps its staging directories, run log and pool ledger: under this flow's home.
+    pub fn ask_ready(&self) {
+        self.set("RCA_ASK_ROOT", &self.home.join("asks").to_string_lossy());
+        self.set("OPENCODE_DISPATCH_RUN_LOG", &self.home.join("runs.jsonl").to_string_lossy());
+        self.set("OPENCODE_POOL_LEDGER", &self.home.join("pools.json").to_string_lossy());
+        self.set("OPENCODE_LADDER_IGNORE_STATS", "1");
+    }
+
     /// A map environment for a flow that only reads the tables of the groups the service registers.
     pub fn detached() -> Self {
         Self::new(&[])
