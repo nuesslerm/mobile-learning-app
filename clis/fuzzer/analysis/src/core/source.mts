@@ -18,6 +18,7 @@ export type Effect = {
   guards?: Condition[];
   handlerExpression?: string;
   stateEffect?: StateEffect;
+  queryRefetch?: string;
   afterPromise?: true;
 };
 
@@ -279,11 +280,12 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
 
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string, {
-                                 inputChoices, returnedHandler, promise, followSetterAliases = true,
+                                 inputChoices, returnedHandler, promise, isQueryRefetch, followSetterAliases = true,
                                }: {
                                  inputChoices?: readonly string[];
                                  returnedHandler?: (access: ts.PropertyAccessExpression | ts.Identifier) => ts.Node | undefined;
                                  promise?: (node: ts.Expression) => boolean;
+                                 isQueryRefetch?: (node: ts.Node) => boolean;
                                  followSetterAliases?: boolean;
                                } = {}): Effect[] {
   const actions: Effect[] = [];
@@ -320,7 +322,9 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
           : ts.isPropertyAccessExpression(callee) ? returnedHandler?.(callee) : undefined;
         const callGuards = node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
           ? [...context, { expression: callee.getText(), when: true }] : context;
-        if (resolved && isSource(resolved)) {
+        if (isQueryRefetch?.(callee)) {
+          actions.push({ kind: 'query-refetch', queryRefetch: callee.getText(), guards: callGuards });
+        } else if (resolved && isSource(resolved)) {
           inspect(resolved, callGuards, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));
         } else if (ts.isPropertyAccessExpression(callee) &&
                    ['then', 'catch', 'finally'].includes(callee.name.text) && promise?.(callee.expression)) {
@@ -351,6 +355,10 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
   function inspectNode(node: ts.Node, guards: Condition[], inherited: LiteralBindings,
                        passed: readonly (ts.StringLiteralLike | undefined)[], options?: readonly string[]): void {
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+      if (isQueryRefetch?.(node)) {
+        actions.push({ kind: 'query-refetch', queryRefetch: node.getText(), guards });
+        return;
+      }
       const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration, undefined,
         options ? { values: options } : undefined, followSetterAliases) : undefined;
       const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);

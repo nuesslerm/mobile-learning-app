@@ -167,9 +167,9 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
     <Conditions conditions={action.conditions} />
-    {(action.handlerExpression || action.targetExpression || action.stateEffect?.value.expression) &&
+    {(action.handlerExpression || action.targetExpression || action.queryRefetch || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
-        <pre>{action.handlerExpression ?? action.targetExpression ?? action.stateEffect?.value.expression}</pre>
+        <pre>{action.handlerExpression ?? action.targetExpression ?? action.queryRefetch ?? action.stateEffect?.value.expression}</pre>
       </section>}
     <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={action.source} />
       {action.stateEffect && action.stateEffect.source.path !== action.source.path &&

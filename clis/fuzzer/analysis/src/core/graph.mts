@@ -10,6 +10,7 @@ type State =
   | { kind: 'external'; host: string; label: string }
   | { kind: 'overlay'; overlay: string; open: boolean }
   | { kind: 'render'; branch: string; status: RenderStatus }
+  | { kind: 'query'; action: string; label: string }
   | { kind: 'local' | 'zustand' | 'animated'; binding: string; label: string; value: StateValue };
 type Node = Scope & { id: string; state: State };
 type Edge = {
@@ -73,6 +74,8 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
       if (action.stateEffect) {
         const { storage, binding, state, value } = action.stateEffect;
         to = node(scope, { kind: storage, binding, label: state, value });
+      } else if (action.queryRefetch) {
+        to = node(scope, { kind: 'query', action: action.id, label: 'Query refresh requested' });
       } else if (action.target && NAVIGATION.has(action.action) && paths.has(path)) {
         to = node({ route: path, entryMode: null }, { kind: 'base' });
       } else if (action.action === 'drawer-open') {

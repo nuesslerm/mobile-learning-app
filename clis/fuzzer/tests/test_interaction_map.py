@@ -117,6 +117,34 @@ class InteractionMapTests(unittest.TestCase):
                                     "/pick": {"strategy": "id", "value": "Pick"}, "/item": None,
                                     "/guide": {"strategy": "text", "value": "Guide ↗"}})
 
+    def test_given_a_query_retry_control_when_mapped_then_its_refetch_effect_is_explicit(self) -> None:
+        self.write("node_modules/@tanstack/react-query/index.d.ts", """
+            export interface QueryResult { refetch: () => Promise<void>; }
+            export declare function useQuery(): QueryResult;
+        """)
+        self.write("app/index.tsx", """
+            import { useQuery } from '@tanstack/react-query';
+            export default function Report() {
+              const query = useQuery();
+              const { refetch: reload } = query;
+              return <>
+                {report.status === 'unreachable' &&
+                  <Button testID="Retry" onPress={() => { void reload(); }} />}
+                <Button testID="Direct" onPress={query.refetch} />
+                <Button testID="Unrelated" onPress={() => unrelated.refetch()} />
+              </>;
+            }
+        """)
+        data = self.analyze()
+        actions = {row["selector"]["value"]: row for row in data["interactions"]}
+        self.assertEqual(actions["Retry"]["queryRefetch"], "reload")
+        self.assertEqual(actions["Direct"]["queryRefetch"], "query.refetch")
+        self.assertEqual(actions["Unrelated"]["action"], "unknown-effect")
+        edge = next(row for row in data["graph"]["edges"] if row["action"] == actions["Retry"]["id"])
+        self.assertIsNotNone(edge["to"])
+        target = next(row for row in data["graph"]["nodes"] if row["id"] == edge["to"])
+        self.assertEqual(target["state"]["kind"], "query")
+
     def test_given_data_driven_targets_and_a_sheet_when_mapped_then_guards_and_unknowns_survive(self):
         route = self.write("app/index.tsx", """
             export default function Home() {

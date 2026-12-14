@@ -14,6 +14,7 @@ export type Interaction = Scope & {
   target: string | null;
   targetExpression?: string;
   handlerExpression?: string;
+  queryRefetch?: string;
   conditions: Condition[];
   resolution: Resolution;
   stateEffect?: { storage: string; state: string; source: Location;
