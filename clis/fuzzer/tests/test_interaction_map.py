@@ -208,6 +208,40 @@ class InteractionMapTests(unittest.TestCase):
                         for trigger in edge["triggers"]]
             self.assertEqual([actions[trigger]["selector"]["value"] for trigger in triggers], [action])
 
+    def test_given_state_selected_panes_when_mapped_then_tab_writes_reveal_the_matching_pane(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home({ theme, preferLesson }) {
+              const [tab, setTab] = useState('problem');
+              const items = [{ value: 'lesson' }, { value: 'problem' }] as const;
+              return <>
+                <Button testID="PickLesson" onPress={() => setTab('lesson')} />
+                <Button testID="PickProblem" onPress={() => setTab('problem')} />
+                <Button testID="PickPreferred" onPress={() => setTab(preferLesson ? 'lesson' : 'problem')} />
+                <Button testID="PickAlgebra" onPress={() => setTab(false ? 'lesson' : 'algebra')} />
+                <Tabs testID="DirectTabs" tabs={items} onValueChange={setTab} />
+                <Tabs testID="ValidatedTabs" tabs={items} onValueChange={value => setTab(allowed(value) ? value : 'problem')} />
+                {tab === 'lesson' ? <Lesson testID="LessonPane" /> : <Problem testID="ProblemPane">
+                  {theme === 'dark' && <Backdrop testID="ProblemDecoration" />}
+                </Problem>}
+                {theme === 'dark' && <Backdrop testID="ThemeDecoration" />}
+              </>;
+            }
+        """)
+        result = self.analyze()
+        actions = {action["id"]: action for action in result["interactions"]}
+        panes = {row["selector"]["value"]: row for row in result["renderBranches"]}
+        self.assertNotIn("ThemeDecoration", panes)
+        self.assertNotIn("ProblemDecoration", panes)
+        tabs = {"DirectTabs", "ValidatedTabs"}
+        for pane, expected, when in (("LessonPane", {"PickLesson", "PickPreferred"} | tabs, True),
+                                     ("ProblemPane", {"PickProblem", "PickPreferred", "PickAlgebra"} | tabs, False)):
+            branch = panes[pane]
+            self.assertEqual(branch["status"], "selection")
+            self.assertEqual(branch["conditions"], [{"expression": "tab === 'lesson'", "when": when}])
+            triggers = [trigger for edge in result["graph"]["renderEdges"] if edge["branch"] == branch["id"]
+                        for trigger in edge["triggers"]]
+            self.assertEqual({actions[trigger]["selector"]["value"] for trigger in triggers}, expected)
+
     def test_given_conditional_destinations_when_mapped_then_known_branches_keep_their_guards(self) -> None:
         route = self.write("app/index.tsx", """
             export default function Home({ ready, href, recent }) {
@@ -380,12 +414,13 @@ class InteractionMapTests(unittest.TestCase):
         branches = {state["selector"]["value"]: state for state in result["renderBranches"]}
         self.assertEqual({name: row["status"] for name, row in branches.items()}, {
             "Loading": "loading", "Empty": "empty", "Error": "error", "ActionError": "error",
-            "Success": "success", "NoRows": "empty",
+            "Success": "success", "NoRows": "empty", "Idle": "selection",
         })
         linked = {edge["branch"]: edge["triggers"] for edge in result["graph"]["renderEdges"] if edge["triggers"]}
         self.assertEqual(linked, {
             branches["Loading"]["id"]: [actions["Run"]["id"]],
             branches["Success"]["id"]: [actions["Finish"]["id"]],
+            branches["Idle"]["id"]: [actions["Finish"]["id"]],
             branches["ActionError"]["id"]: [actions["Fail"]["id"]],
         })
         self.assertEqual(branches["Loading"]["conditions"], [{"expression": "phase === 'loading'", "when": True}])

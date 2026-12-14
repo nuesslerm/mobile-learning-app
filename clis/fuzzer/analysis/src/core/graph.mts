@@ -94,10 +94,18 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
     const to = node(scope, { kind: 'render', branch: branch.id, status: branch.status });
     const scoped = stateNodes.get(JSON.stringify([scope.route, scope.entryMode, scope.layout])) ?? [];
     const matching = scoped.filter(({ state }) => {
-      if ((state.kind !== 'local' && state.kind !== 'zustand') || state.value.kind !== 'literal') return false;
-      const { value } = state.value;
-      return branch.matches?.some(match => match.binding === state.binding &&
-        (match.kind === 'equals' ? value === match.value : Boolean(value) === (match.kind === 'truthy')));
+      if (state.kind !== 'local' && state.kind !== 'zustand') return false;
+      const values = state.value.kind === 'literal' ? [state.value.value]
+        : state.value.choices ?? [];
+      return values.some(value => branch.matches?.some(match => {
+        if (match.binding !== state.binding) return false;
+        switch (match.kind) {
+          case 'equals': return value === match.value;
+          case 'not-equals': return value !== match.value;
+          case 'truthy': return Boolean(value);
+          case 'falsy': return !value;
+        }
+      }));
     });
     renderEdges.push({ from, to, branch: branch.id, triggers: [] });
     for (const item of matching) {

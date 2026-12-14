@@ -1,10 +1,12 @@
 import type * as ts from 'typescript';
 import type { Compiler, Declaration } from './source.mts';
 
+type StateLiteral = string | number | boolean | null;
+export type StateInput = { values: readonly string[]; source?: ts.ParameterDeclaration };
 export type StateValue =
-  | { kind: 'literal'; value: string | number | boolean | null }
-  | { kind: 'input' }
-  | { kind: 'expression' | 'update'; expression: string };
+  | { kind: 'literal'; value: StateLiteral }
+  | { kind: 'input'; choices?: readonly StateLiteral[] }
+  | { kind: 'expression' | 'update'; expression: string; choices?: readonly StateLiteral[] };
 
 export type StateEffect = {
   state: string;
@@ -12,23 +14,43 @@ export type StateEffect = {
   value: StateValue;
 } & ({ storage: 'local' | 'animated' } | { storage: 'zustand'; store: string; operation: string });
 
-function argumentValue(ts: Compiler, argument: ts.Node | undefined): StateValue {
-  if (!argument) return { kind: 'input' };
-  if (ts.isStringLiteralLike(argument)) return { kind: 'literal', value: argument.text };
-  if (ts.isNumericLiteral(argument)) return { kind: 'literal', value: Number(argument.text) };
+function stateLiteral(ts: Compiler, argument: ts.Node): StateLiteral | undefined {
+  if (ts.isStringLiteralLike(argument)) return argument.text;
+  if (ts.isNumericLiteral(argument)) return Number(argument.text);
   switch (argument.kind) {
-    case ts.SyntaxKind.TrueKeyword: return { kind: 'literal', value: true };
-    case ts.SyntaxKind.FalseKeyword: return { kind: 'literal', value: false };
-    case ts.SyntaxKind.NullKeyword: return { kind: 'literal', value: null };
+    case ts.SyntaxKind.TrueKeyword: return true;
+    case ts.SyntaxKind.FalseKeyword: return false;
+    case ts.SyntaxKind.NullKeyword: return null;
   }
+}
+
+function literalChoices(ts: Compiler, expression: ts.Node,
+                        input?: (node: ts.Node) => readonly StateLiteral[] | undefined): readonly StateLiteral[] | undefined {
+  const node = unparenthesized(ts, expression);
+  const single = stateLiteral(ts, node);
+  if (single !== undefined) return [single];
+  if (!ts.isConditionalExpression(node)) return input?.(node);
+  const condition = stateLiteral(ts, unparenthesized(ts, node.condition));
+  if (condition !== undefined) return literalChoices(ts, condition ? node.whenTrue : node.whenFalse, input);
+  const whenTrue = literalChoices(ts, node.whenTrue, input);
+  const whenFalse = literalChoices(ts, node.whenFalse, input);
+  return whenTrue && whenFalse ? [...new Set([...whenTrue, ...whenFalse])] : undefined;
+}
+
+function argumentValue(ts: Compiler, argument: ts.Node | undefined, declaration?: Declaration, input?: StateInput): StateValue {
+  if (!argument) return { kind: 'input', ...(input && !input.source ? { choices: input.values } : {}) };
+  const value = stateLiteral(ts, unparenthesized(ts, argument));
+  if (value !== undefined) return { kind: 'literal', value };
+  const choices = literalChoices(ts, argument, node => input?.source && declaration?.(node) === input.source ? input.values : undefined);
   return {
     kind: ts.isArrowFunction(argument) || ts.isFunctionExpression(argument) ? 'update' : 'expression',
     expression: argument.getText(),
+    ...(choices ? { choices } : {}),
   };
 }
 
 export function localWrite(ts: Compiler, callee: ts.Node, declaration: Declaration,
-                           argument?: ts.Node): StateEffect | undefined {
+                           argument?: ts.Node, input?: StateInput): StateEffect | undefined {
   const setter = declaration(callee);
   if (!setter || !ts.isBindingElement(setter) || !ts.isArrayBindingPattern(setter.parent)) return;
   const [state, writer] = setter.parent.elements;
@@ -37,7 +59,8 @@ export function localWrite(ts: Compiler, callee: ts.Node, declaration: Declarati
   if (!ts.isVariableDeclaration(owner) || !owner.initializer || !ts.isCallExpression(owner.initializer) ||
       !/(?:^|\.)useState$/.test(owner.initializer.expression.getText())) return;
 
-  return { storage: 'local', state: state.name.text, declaration: state, value: argumentValue(ts, argument) };
+  return { storage: 'local', state: state.name.text, declaration: state,
+    value: argumentValue(ts, argument, declaration, input) };
 }
 
 export function animatedWrite(ts: Compiler, assignment: ts.BinaryExpression, declaration: Declaration):

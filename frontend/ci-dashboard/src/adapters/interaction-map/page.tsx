@@ -147,7 +147,9 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
         : outcome(action)}</dd></div>
       {action.stateEffect && <>
         <div><dt>State write</dt><dd><code>{action.stateEffect.state}</code> · {action.stateEffect.storage}</dd></div>
-        {action.stateEffect.value.kind === 'input' && <div><dt>Value</dt><dd>Control input</dd></div>}
+        {action.stateEffect.value.choices?.length ? <div><dt>Possible values</dt>
+          <dd><code>{action.stateEffect.value.choices.map(value => JSON.stringify(value)).join(', ')}</code></dd>
+        </div> : action.stateEffect.value.kind === 'input' && <div><dt>Value</dt><dd>Control input</dd></div>}
         {action.stateEffect.value.kind === 'literal' && <div><dt>Value</dt><dd><code>{JSON.stringify(action.stateEffect.value.value)}</code></dd></div>}
       </>}
     </dl>

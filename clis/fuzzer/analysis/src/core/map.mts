@@ -135,6 +135,26 @@ function gestureControl(ts: Compiler, node: ts.JsxOpeningLikeElement): Selector 
   return targets.length === 1 ? targets[0] : null;
 }
 
+function controlChoices(ts: Compiler, tag: string, event: string, props: Props,
+                        declaration: Declaration): string[] | undefined {
+  const control = tag === 'Tabs' && event === 'onValueChange' ? ['tabs', 'value'] :
+    tag === 'CompactTabs' && event === 'onChange' ? ['items', 'id'] :
+    tag === 'SegmentedControl' && event === 'onChange' ? ['options', 'value'] : undefined;
+  if (!control) return undefined;
+  const [property, field] = control;
+  let list = unwrap(ts, props.get(property));
+  if (list && ts.isIdentifier(list)) {
+    const binding = declaration(list);
+    if (binding && ts.isVariableDeclaration(binding) && ts.isVariableDeclarationList(binding.parent) &&
+        binding.parent.flags & ts.NodeFlags.Const) list = unwrap(ts, binding.initializer);
+  }
+  if (!list || !ts.isArrayLiteralExpression(list)) return undefined;
+  const values = list.elements.map(option => ts.isObjectLiteralExpression(option)
+    ? literal(ts, option.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === field)?.initializer)
+    : null);
+  return values.length && values.every(value => value !== null) ? [...new Set(values)] : undefined;
+}
+
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
                       renders: Map<string, RenderBranch>): Interaction[] {
   const { relative, declaration, isSource } = context;
@@ -194,14 +214,20 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         }
         for (const branch of branches) {
           for (const state of classifyRender(ts, branch)) {
-            const id = stableId([entry.source, source.path, componentName, state.status, guards]);
+            const ownBranch = own.branches?.indexOf(branch) ?? -1;
             const { binding, match } = state;
             const matches = binding && match ? renderBindings(ts, binding, match, resolve).map(({ declaration, field, store }) => ({
               binding: bindingId(ts, relative, declaration, field, store), ...match,
             })) : [];
+            if (state.status === 'selection' && (!matches.length || ownBranch < 0)) continue;
+            const conditions = state.status === 'selection'
+              ? [...inherited.guards, ...own.guards.slice(0, ownBranch + 1)] : guards;
+            const id = stableId([entry.source, source.path, componentName, state.status, conditions]);
             const candidate: RenderBranch = {
               id, route: entry.route, entryMode: entry.entryMode ?? null, status: state.status, source,
-              selector: control, conditions: [...guards],
+              selector: control, conditions: [...conditions],
+              ...(state.status === 'selection' && binding && (match?.kind === 'equals' || match?.kind === 'not-equals')
+                ? { label: `${binding.getText()} ${match.kind === 'equals' ? '=' : '≠'} ${match.value}` } : {}),
               ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
               ...(matches.length ? { matches } : {}),
             };
@@ -219,7 +245,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         for (const event of ACTION_PROPS) {
           const handler = props.get(event);
           if (!handler) continue;
-          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event);
+          const actions = handlerActions(ts, handler, sheets, resolve, isSource, event, controlChoices(ts, tag, event, props, resolve));
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {

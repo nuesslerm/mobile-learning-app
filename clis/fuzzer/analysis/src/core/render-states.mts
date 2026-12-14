@@ -3,8 +3,8 @@ import { literal, unwrap } from './source.mts';
 import type { Compiler, Condition, Declaration, GuardBranch, Selector, location } from './source.mts';
 import { zustandRead } from './state-effects.mts';
 
-export type RenderStatus = 'loading' | 'empty' | 'error' | 'success' | 'overlay';
-export type RenderMatch = { kind: 'equals'; value: string } | { kind: 'truthy' | 'falsy' };
+export type RenderStatus = 'loading' | 'empty' | 'error' | 'success' | 'overlay' | 'selection';
+export type RenderMatch = { kind: 'equals' | 'not-equals'; value: string } | { kind: 'truthy' | 'falsy' };
 export type BoundRenderMatch = RenderMatch & { binding: string };
 export type RenderBranch = {
   id: string;
@@ -65,18 +65,29 @@ export function classifyRender(ts: Compiler, branch: GuardBranch): StatusGuard[]
         ...classifyRender(ts, { expression: right, when }),
       ];
     }
+    if (operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+        operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      return [left, right].flatMap(operand => classifyRender(ts, { expression: operand, when }))
+        .filter(match => match.status === 'selection');
+    }
     const equal = operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
       operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken;
     const unequal = operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
       operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken;
-    if (!((equal && when) || (unequal && !when))) return [];
+    if (!equal && !unequal) return [];
+    const matchesValue = equal === when;
+    const strict = operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken;
     for (const [binding, value] of [[left, right], [right, left]]) {
-      if (lengthOperand(ts, binding) && ts.isNumericLiteral(value) && Number(value.text) === 0) {
+      if (matchesValue && lengthOperand(ts, binding) && ts.isNumericLiteral(value) && Number(value.text) === 0) {
         return [{ status: 'empty' }];
       }
       const text = literal(ts, value);
       const status = text && statusOperand(ts, binding) && VALUES.get(text);
-      if (status && text) return [{ status, binding, match: { kind: 'equals', value: text } }];
+      if (matchesValue && status && text) return [{ status, binding, match: { kind: 'equals', value: text } }];
+      if (strict && text !== null && (ts.isIdentifier(binding) || ts.isPropertyAccessExpression(binding))) {
+        return [{ status: 'selection', binding, match: { kind: matchesValue ? 'equals' : 'not-equals', value: text } }];
+      }
     }
     return [];
   }
@@ -123,7 +134,11 @@ export function renderBindings(ts: Compiler, expression: ts.Node, match: RenderM
   const binding = declaration(node);
   if (!binding) return [];
   if (ts.isBindingElement(binding) && ts.isArrayBindingPattern(binding.parent)) {
-    return [{ declaration: binding, field: binding.name.getText() }];
+    const owner = binding.parent.parent;
+    if (binding.parent.elements[0] === binding && ts.isVariableDeclaration(owner) && owner.initializer &&
+        ts.isCallExpression(owner.initializer) && /(?:^|\.)useState$/.test(owner.initializer.expression.getText())) {
+      return [{ declaration: binding, field: binding.name.getText() }];
+    }
   }
   if (ts.isVariableDeclaration(binding) && binding.initializer) {
     return renderBindings(ts, binding.initializer, match, declaration, visited);

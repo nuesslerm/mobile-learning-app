@@ -16,7 +16,8 @@ export type Interaction = Scope & {
   handlerExpression?: string;
   conditions: Condition[];
   resolution: Resolution;
-  stateEffect?: { storage: string; state: string; source: Location; value: { kind: string; value?: unknown; expression?: string } };
+  stateEffect?: { storage: string; state: string; source: Location;
+    value: { kind: string; value?: unknown; expression?: string; choices?: (string | number | boolean | null)[] } };
 };
 export type GraphNode = Scope & {
   id: string;

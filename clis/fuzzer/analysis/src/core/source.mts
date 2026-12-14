@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type * as ts from 'typescript';
 import { animatedWrite, localWrite, zustandWrites } from './state-effects.mts';
-import type { StateEffect } from './state-effects.mts';
+import type { StateEffect, StateInput } from './state-effects.mts';
 
 export type Compiler = typeof ts;
 export type Declaration = (node: ts.Node) => ts.Node | undefined;
@@ -231,10 +231,11 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
 }
 
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
-                               declaration: Declaration, isSource: SourceFilter, event: string): Effect[] {
+                               declaration: Declaration, isSource: SourceFilter, event: string,
+                               inputChoices?: readonly string[]): Effect[] {
   const actions: Effect[] = [];
   const active = new Set<ts.Node>();
-  function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings): void {
+  function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings, input?: StateInput): void {
     if (ts.isFunctionLike(node) && node !== boundary) return;
     const context = [...guards];
     if (ts.isBinaryExpression(node) || ts.isCallExpression(node)) {
@@ -251,7 +252,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     if (ts.isCallExpression(node)) {
       const navigation = callAction(ts, node, sheets);
       const local = !navigation || navigation.kind === 'sheet-open' || navigation.kind === 'sheet-close'
-        ? localWrite(ts, node.expression, declaration, node.arguments[0]) : undefined;
+        ? localWrite(ts, node.expression, declaration, node.arguments[0], input) : undefined;
       const stateEffects = local ? [local] : navigation ? [] : zustandWrites(ts, node.expression, declaration, node.arguments);
       if (navigation) actions.push({
         ...navigation, argument: literalArgument(ts, navigation.argument, declaration, bindings) ?? navigation.argument,
@@ -262,32 +263,33 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
         inspect(node.expression, context, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));
       }
     }
-    ts.forEachChild(node, child => visit(child, boundary, guards, bindings));
+    ts.forEachChild(node, child => visit(child, boundary, guards, bindings, input));
   }
   function inspect(expression: ts.Node | undefined, guards: Condition[], inherited: LiteralBindings,
-                   passed: readonly (ts.StringLiteralLike | undefined)[] = []): void {
+                   passed: readonly (ts.StringLiteralLike | undefined)[] = [], options?: readonly string[]): void {
     const node = unwrap(ts, expression);
     if (!node || active.has(node)) return;
     active.add(node);
     try {
-      inspectNode(node, guards, inherited, passed);
+      inspectNode(node, guards, inherited, passed, options);
     } finally {
       active.delete(node);
     }
   }
   function inspectNode(node: ts.Node, guards: Condition[], inherited: LiteralBindings,
-                       passed: readonly (ts.StringLiteralLike | undefined)[]): void {
+                       passed: readonly (ts.StringLiteralLike | undefined)[], options?: readonly string[]): void {
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
-      const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration) : undefined;
+      const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration, undefined,
+        options ? { values: options } : undefined) : undefined;
       const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
       if (stateEffects.length) return;
       const resolved = declaration(node);
-      if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed);
+      if (resolved && isSource(resolved)) inspect(resolved, guards, inherited, passed, options);
     } else if (ts.isVariableDeclaration(node)) {
-      inspect(node.initializer, guards, inherited, passed);
+      inspect(node.initializer, guards, inherited, passed, options);
     } else if (ts.isCallExpression(node) && /(?:^|\.)useCallback$/.test(node.expression.getText())) {
-      inspect(node.arguments[0], guards, inherited, passed);
+      inspect(node.arguments[0], guards, inherited, passed, options);
     } else {
       const bindings = new Map(inherited);
       if (passed.some(Boolean) && ts.isFunctionLike(node)) {
@@ -297,10 +299,13 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
           if (value && !written.has(parameter) && ts.isIdentifier(parameter.name)) bindings.set(parameter, value);
         });
       }
-      visit(node, node, guards, bindings);
+      const parameter = ts.isFunctionLike(node) ? node.parameters[0] : undefined;
+      const input = options && parameter && ts.isIdentifier(parameter.name) && !writtenBindings(ts, node, declaration).has(parameter)
+        ? { values: options, source: parameter } : undefined;
+      visit(node, node, guards, bindings, input);
     }
   }
-  inspect(handler, [], new Map());
+  inspect(handler, [], new Map(), [], inputChoices);
   return actions;
 }
 
