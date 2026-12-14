@@ -5449,6 +5449,7 @@ dependencies = [
  "cli-http",
  "form_urlencoded",
  "getrandom 0.4.3",
+ "nix 0.31.3",
  "regex",
  "secrets",
  "serde_json",
