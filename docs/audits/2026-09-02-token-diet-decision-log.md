@@ -5758,3 +5758,7 @@ In separate light and dark Coding Agent browser runs, the original and updated f
 ### December 14 · Link published fuzzer recordings to a newer crawl index
 
 Importing 282 published browser bundles took 44.51 seconds on a copy of the reconciled SQLite index. The starting index had 1,240 run receipts and recording links. The import added 283 of each, including successful and failed replay receipts, and left all 434 saved graph rows byte-identical. A second import added zero rows. Use `dataset import --runs-only` when attaching recordings to a newer checkpoint.
+
+### December 14 · Compress the crawl index before staging
+
+On the exact checkpoint 08 SQLite file, gzip level 6 took 9.13 seconds and produced 111.33 MiB, down from 175.79 MiB at level 1. Decompression reproduced the staged SQLite SHA-256. Use level 6 for checkpoint 09 to reduce the Git evidence upload from three transfers to two.
