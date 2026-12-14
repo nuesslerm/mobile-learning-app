@@ -165,6 +165,14 @@ The static action inventory prioritized controls with no previous rooted outcome
 
 Ranked traversal now measures the shortest verified route from the live screen and retains a rooted witness for restoration. On the Coding Agent fixture, the two ranked runs each added 20 transitions with zero restore misses. Time fell from **76.09 to 60.81 seconds**, browser inputs from **52 to 40**, and resets from **eight to five**. The Settings runs each added 24 transitions with zero misses in **48.85** and **48.73 seconds**. All 116 local fuzzer tests passed. [Ranker revision](https://github.com/nuesslerm/mobile-learning-app/commit/a5848f7828b14588df2775a930419d60f7f3d9a1).
 
+Checkpoint 22 preserves **296 additional rooted transitions across six fixture graphs**. Local readback found **11,584 distinct lossless screenshots** in the **1,134,131,200-byte** compact tar. It resolved **13,516 snapshots**, **12,703 transition screenshot references**, and both ends of **1,169,476 path steps**. The original browser fixture scope has **88,893 reachable pending actions** and **18,805 detached pending actions**.
+
+The publication supplement holds **114 distinct screenshots** in **11,356,160 bytes**. The SQLite copy links **1,828 recordings**. Clean Chromium browsers replayed all **15 steps** of the recovered list journey in each theme from the compact local index. Test runs `run-0fa4f53bc0adebe7` and `run-1369cf5ca595fcbd`.
+
+Nine archived Library list creation paths reached their original fingerprints on two clean Chromium resets each. The fixture supplied each recorded timestamp during its creation tap and matched the original fingerprint calculation against the exact generated ID. The recovered edges connected **149 saved screens** and made **1,640 previously detached actions** reachable across the light and dark graphs. A follow-up verified all **11 eligible actions on each of the first two recovered screens**, including search, selecting Favorite, and closing the list sheet. The replay catalogs and scoped clock fixture are included in the checkpoint evidence. Test runs `run-6d00c24b354713be`, `run-d63de74b8e9a8ccc`, `run-bd94a94da1dd6141`, and `run-a43e7d6b0fc34d28`.
+
+In the dark editor benchmark, both ranking policies verified **24 transitions** with zero restore misses from the same saved root. Prioritizing control groups that had no recorded outcome covered **24 first observations in 131.64 seconds**. The baseline covered **one first observation in 62.28 seconds**. Each group uses a build, route, and action definition. The experiment retains all fixture-specific paths. Test runs `run-09f64971a0d5d2dd` and `run-2c38ccc34646e79d`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
