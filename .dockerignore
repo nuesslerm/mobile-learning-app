@@ -9,6 +9,7 @@
 # Cargo build output: a local build leaves gigabytes here, and every image builds its own.
 /clis/target
 /backend/target
+/libraries/agent-api/target
 .git
 # The contract crates' recorded exchanges, the loaders of them and the examples the integration tests run are test inputs: no image builds them, so an edit to one must neither
 # rebuild an image nor change its content hash (`wf` drops what this file excludes from the hash)
