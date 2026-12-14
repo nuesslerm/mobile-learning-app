@@ -614,9 +614,9 @@ dependencies = [
 
 [[package]]
 name = "exec-fs"
-version = "0.1.1"
+version = "0.1.3"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "3615fcd3951c616f013dd39e95516ecf710df255f39587706446796c2a416fde"
+checksum = "181a61afeeca535487ec21bc4f18060a015c0c883d20af2484c5f76e3b6ee414"
 dependencies = [
  "exec-proto",
  "serde",
