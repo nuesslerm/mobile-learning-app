@@ -239,11 +239,14 @@ function ReplayViewer({ fixture, fixtureId, path, onClose }: {
         <Separator />
         {panel === 'fingerprint' ? (
           <ScrollView testID="Flows-FingerprintSheet" style={{ flex: 1 }}>
-            <Stack padding="md" gap="md">
+            <Stack paddingX="md" paddingY="md" paddingBottom={Math.max(bottom, 16)} gap="md">
               {transition ? <Stack gap="xs">
                 <Text variant="muted">Recorded action</Text>
                 <Text>{transition[1]}</Text>
-                <Text variant="muted">{flowFingerprintChanges(fixture.screens[transition[0]]!, frame).join(', ') || 'No component changes recorded'}</Text>
+                <Stack gap="xs">
+                  <Text variant="muted">Changed inputs</Text>
+                  <Text>{flowFingerprintChanges(fixture.screens[transition[0]]!, frame).join(', ') || 'No component changes recorded'}</Text>
+                </Stack>
               </Stack> : null}
               <Fingerprint screen={screen} />
             </Stack>
