@@ -62,7 +62,7 @@ Say which type ran (runbook, browser/Android e2e, deployment verification, integ
 
 The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate.
 
-No ORDS: traces live in BetterStack and local SQLite. No agent CLI or `opencode` runs beside `rca-service`: `docs/solutions/architecture/rca-chain-and-no-ords.md`.
+No agent CLI or `opencode` runs beside `rca-service`: `docs/solutions/architecture/rca-chain.md`.
 
 ## Secrets
 
