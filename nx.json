@@ -88,7 +88,7 @@
     ]
   },
   "plugins": [
-    "./tooling/nx/lua.js",
+    "./tooling/nx/lua.ts",
     "./tooling/nx/rust.js"
   ],
   "targetDefaults": {

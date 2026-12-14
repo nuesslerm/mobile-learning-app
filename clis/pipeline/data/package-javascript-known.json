@@ -186,6 +186,5 @@
   "scripts/prepare.mjs": "dc6c023e237ac8bfa6a81e503f36c0ecdfdf418a",
   "tooling/nx/cargo-lock-slice.js": "cdb0e87c308545cca63a4826dcf8eab48d72db5f",
   "tooling/nx/chromium-build.js": "d61a0d9c5b861f05d515c17c162bdccdfcfd4298",
-  "tooling/nx/lua.js": "2453a80a203faaa8e9840eecc86960640030e500",
   "tooling/nx/rust.js": "457a2dc634c96e68d95e8ac6b6287ee73e63e0fe"
 }

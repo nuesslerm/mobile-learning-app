@@ -11,7 +11,8 @@
   },
   "include": [
     "*.ts",
-    "*.mjs"
+    "*.mjs",
+    "tooling/nx/lua.ts"
   ],
   "exclude": [
     "node_modules",

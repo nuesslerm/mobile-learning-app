@@ -1,13 +1,17 @@
 // Every e2e test (`e2e/<name>.lua` with a header) as an Nx project with one cached target per platform, keyed by the test's
 // own files and the feature code it drives (owner, 18 Oct): a test runs again only when one of those changed.
-const { readFileSync, existsSync } = require('node:fs');
-const { join, basename } = require('node:path');
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import type { CreateNodesV2, CreateNodesResult } from 'nx/src/project-graph/plugins';
+
+type ProjectConfiguration = NonNullable<CreateNodesResult['projects']>[string];
+type TargetConfiguration = NonNullable<ProjectConfiguration['targets']>[string];
 
 const APP = 'frontend/mla-tamagui';
 
 // the device harness that drives a test (A5, 20 Oct): the runner, Lua binder, command table, dispatcher, selectors and golden
 // compare both platforms share, and each platform's driver
-const HARNESS = {
+const HARNESS: Record<string, string[]> = {
   shared: [
     'clis/harness-core/src/infrastructure/run.rs',
     'clis/harness-core/src/infrastructure/platform.rs',
@@ -37,13 +41,13 @@ const BROWSER_SHELL = [
   ['@tooling/device-frame-ui', 'clis/harness-browser/plugins/device-frame-ui'],
   ['@tooling/browser-harness', 'tooling/browser-harness'],
   ['@lib/device-frame', 'frontend/libraries/device-frame'],
-];
+] as const;
 
-function header(text) {
+function header(text: string): Record<string, string> | null {
   if (!text.startsWith('--[[---\n')) return null;
   const end = text.indexOf('\n---]]');
   if (end < 0) return null;
-  const fields = {};
+  const fields: Record<string, string> = {};
   for (const line of text.slice(8, end).split('\n')) {
     const at = line.indexOf(':');
     if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
@@ -51,33 +55,33 @@ function header(text) {
   return fields;
 }
 
-const list = (value) =>
+const list = (value: string | undefined) =>
   (value ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 
 // `features: leetcode` names a feature under the app: an in-app one (its own project, see its project.json) or a package
-function featureProject(root, name) {
+function featureProject(root: string, name: string): string {
   const dir = join(root, APP, 'features', name);
   if (existsSync(join(dir, 'package.json')))
-    return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name;
+    return (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string }).name;
   if (existsSync(join(dir, 'project.json'))) return `feature-${name}`;
   throw new Error(
     `e2e feature "${name}" has no project.json or package.json in ${APP}/features/${name}`
   );
 }
 
-function project(root, file, fields) {
+function project(root: string, file: string, fields: Record<string, string>): ProjectConfiguration & { root: string } {
   const test = basename(file, '.lua');
   // `features: *` is the whole app: the app project, which every feature and library hangs off
   const dependsOn =
     fields.features === '*'
       ? ['mla-tamagui']
       : list(fields.features).map((f) => featureProject(root, f));
-  const targets = {};
+  const targets: Record<string, TargetConfiguration> = {};
   for (const platform of list(fields.platform || 'android')) {
-    const inputs = [
+    const inputs: NonNullable<TargetConfiguration["inputs"]> = [
       // the test case: its script and the data it reads
       { fileset: `{workspaceRoot}/${file}` },
       { fileset: `{workspaceRoot}/docs/runbooks/goldens/${platform}/**/*` },
@@ -134,7 +138,7 @@ function project(root, file, fields) {
 }
 
 // the manifests and feature project files it reads are matched too, so Nx re-runs it when one of them changes
-exports.createNodes = [
+export const createNodesV2: CreateNodesV2 = [
   '{e2e/*.lua,frontend/mla-tamagui/features/*/{project,package}.json}',
   (files, _options, context) =>
     files
