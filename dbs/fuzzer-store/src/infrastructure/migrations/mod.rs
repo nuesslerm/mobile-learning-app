@@ -16,7 +16,37 @@ impl MigratorTrait for Migrator {
             Box::new(Crawl),
             Box::new(Screenshots),
             Box::new(ScreenshotVersions),
+            Box::new(Dispositions),
         ]
+    }
+}
+
+struct Dispositions;
+
+impl MigrationName for Dispositions {
+    fn name(&self) -> &str {
+        "m0004_dispositions"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for Dispositions {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared(include_str!("0004_dispositions.sql"))
+            .await?;
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .drop_table(
+                Table::drop()
+                    .table(Alias::new("frontier_dispositions"))
+                    .to_owned(),
+            )
+            .await
     }
 }
 
