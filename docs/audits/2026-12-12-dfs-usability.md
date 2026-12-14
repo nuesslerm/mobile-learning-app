@@ -181,6 +181,14 @@ Prioritizing first observations found **95 new control groups** in the Library a
 
 A browser replay reached the exact light classic Toolbar settings checkpoint, then typed a custom key label. The editor's Console, Submit, shortcut, and Done rails appeared above the mock keyboard while Toolbar settings was open. The Insert text field stayed obstructed across three attempts. The evidence includes a screenshot of the overlap. Test run `run-713cae1131cef42e`.
 
+Checkpoint 24 preserves **123 additional rooted transitions across five fixture graphs**. Local readback found **11,764 distinct lossless screenshots** in the **1,150,607,360-byte** compact tar. It resolved **13,696 snapshots**, **12,884 transition screenshot references**, and both ends of **1,175,945 path steps**. SQLite links **1,848 recordings**. The supplement holds **47 screenshots** in **4,751,360 bytes**. The original browser fixture scope has **90,838 reachable pending actions** and **18,306 detached pending actions**.
+
+The four new fixture runs added **121 transitions**, including **110 first observations**. The CI Dashboards fixture recorded 11 deeper restore misses. Each comparison kept the route and accessibility tree and diverged in the visible DOM viewport. The remaining three runs had zero restore misses. Test runs `run-b596d6d7f9aecd0a`, `run-b2c29a2deba5062c`, `run-81dc4872c98a2841`, and `run-2133acd1862d9172`.
+
+The recovered light Library route used the recorded timestamps for seven list creations. Its first 33 steps matched the saved fingerprints. The final input matched the historic destination on two resets after the mascot reached its normal idle pose. The immediately observed peeking checkpoint is also preserved. This recovery makes **494 historical pending actions** reachable. Test runs `run-0054d925281627ce` and `run-c5a042e4e713bfe3`.
+
+The Tamil Topics path replayed in **one exact step** from the merged local index. Test run `run-57047daf0fbc3ee0`.
+
 ## Earlier issue 130 checkpoint evidence
 
 These checkpoint notes record the earlier frontier counts and evidence links. The issue shows the latest counts and acceptance criteria. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130).
