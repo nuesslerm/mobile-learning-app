@@ -14,14 +14,14 @@ use serde_json::{json, Map, Value};
 use std::sync::Arc;
 use std::time::Duration;
 
-fn clis_listed(env: &dyn Environment) -> Value {
-    let selected = clis::selected(env.settings().agent_cli.as_deref());
+fn clis_listed() -> Value {
+    let selected = clis::selected(None);
     let data: Vec<Value> = clis::ALL.iter().map(|(id, description)| json!({ "id": id, "description": description, "available": clis::is_available(id), "selected": *id == selected })).collect();
     json!({ "data": data })
 }
 
 pub async fn agent_clis(State(app): State<Arc<App>>) -> Response {
-    respond(200, &clis_listed(app.env.as_ref()))
+    respond(200, &clis_listed())
 }
 
 

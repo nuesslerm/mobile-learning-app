@@ -207,7 +207,6 @@ async fn given_a_socket_when_envelopes_requests_and_commands_arrive_then_each_is
     assert_eq!(svc.opencode.find("GET", "/api/model")[0].directory(), Some("/tmp"));
     assert_eq!(ws.request("mo2", "models.list", json!({ "cli": "zzz" })).await["error"], error("invalid_params", "cli: unknown variant `zzz`, expected one of `opencode`, `claude`, `codex`"));
     assert_eq!(ws.request("mo3", "models.list", json!({ "cli": "codex", "directory": "/tmp" })).await["error"]["code"], "models_list_failed");
-    env.set("AGENT_CLI", "opencode");
     let probe = ws.request("p1", "server.probe", json!({})).await["result"].clone();
     assert_eq!((probe["availableClis"].clone(), probe["selectedCli"].clone(), probe["version"].clone()), (json!(["opencode"]), json!("opencode"), json!("1.0.0")));
     assert_eq!(

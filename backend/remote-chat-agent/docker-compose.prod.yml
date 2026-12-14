@@ -76,9 +76,6 @@ services:
       # How long the directory of a finished ask session is kept for a later turn (a day by default; 6.9 GB of them sat on the workspace
       # volume on 30 Oct). Three hours covers a working session's follow-up turns.
       RCA_SESSION_TTL_HOURS: "3"
-      # Selects the agent-CLI gateway. The Rust service serves opencode alone;
-      # naming claude or codex makes the container refuse to start, by name.
-      AGENT_CLI: ${AGENT_CLI:-opencode}
       # The workspace of the executor that answers asks and runs the agent CLIs (opencode among them); empty = no executor.
       RCA_ASK_EXECUTOR: ${RCA_ASK_EXECUTOR:-}
       # routes/chat.ts's resolveCompatibleModel fallback for any request with
@@ -118,7 +115,6 @@ services:
       GATEWAY_KIMI_API_KEY: ${GATEWAY_KIMI_API_KEY:-}
       GATEWAY_OPENROUTER_API_KEY: ${GATEWAY_OPENROUTER_API_KEY:-}
       # Claude Code OAuth token — OPTIONAL in the vault (KTD7), only required
-      # once AGENT_CLI=claude; the startup gate (src/startupGate.ts) fails
       # fast and by name if it's missing under that mode.
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
       # Codex's real credential (~/.codex/auth.json), written by a human's

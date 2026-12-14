@@ -49,7 +49,6 @@ pub struct Settings {
     pub state_dir: Option<String>,
     pub exec_root: String,
     pub stt: SttSettings,
-    pub agent_cli: Option<String>,
     pub ladder_ignore_stats: bool,
     pub claude_session_id: Option<String>,
     /// `RCA_PROVIDERS_ROOT`: where the provider CLIs keep their logins.
@@ -114,7 +113,6 @@ impl Settings {
             hard_timeout_ms: set("OPENCODE_HARD_TIMEOUT_MS").and_then(|v| v.parse().ok()).unwrap_or(600_000),
             state_dir: set("RCA_STATE_DIR"),
             exec_root: text("RCA_EXEC_ROOT", "/workspace"),
-            agent_cli: get("AGENT_CLI"),
             ladder_ignore_stats: get("OPENCODE_LADDER_IGNORE_STATS").as_deref() == Some("1"),
             claude_session_id: ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"].iter().find_map(|k| set(k)),
             providers_root: text("RCA_PROVIDERS_ROOT", PROVIDERS_ROOT),

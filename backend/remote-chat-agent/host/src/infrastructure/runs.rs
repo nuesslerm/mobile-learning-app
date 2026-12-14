@@ -48,8 +48,8 @@ fn split_model(model: &str) -> Option<(String, String)> {
 
 /// Which CLI a model runs on: the one the request pinned, else the default when it takes the model, else claude for an anthropic model
 /// and opencode for any other.
-fn cli_for_model(model: &str, pinned: Option<&str>, agent_cli: Option<&str>) -> &'static str {
-    let default = clis::selected(agent_cli);
+fn cli_for_model(model: &str, pinned: Option<&str>) -> &'static str {
+    let default = clis::selected(None);
     let pick = |id: &str| clis::ALL.iter().map(|(known, _)| *known).find(|known| *known == id).unwrap_or("opencode");
     if let Some(pinned) = pinned {
         return pick(pinned);
@@ -154,7 +154,6 @@ struct Host<'a> {
     cwd: String,
     pinned_cli: Option<String>,
     /// `AGENT_CLI`: the CLI a model of no known provider runs on.
-    agent_cli: Option<String>,
     ledger: Box<dyn CooldownStore>,
     run_log_path: PathBuf,
     /// The diff of each attempt that ran.
@@ -238,7 +237,7 @@ impl RunHost for Host<'_> {
 
     fn attempt(&mut self, index: usize, model: &str) -> AttemptOutput {
         self.last_attempt = Some(index);
-        let cli = cli_for_model(model, self.pinned_cli.as_deref(), self.agent_cli.as_deref());
+        let cli = cli_for_model(model, self.pinned_cli.as_deref());
         let mut captured = Captured::default();
         let mut error = None;
         if let Some(threads) = self.threads.clone().filter(|_| self.session.is_none() && self.agent.is_none() && self.variant.is_none() && self.command.is_none() && self.title.is_none()) {
@@ -321,7 +320,6 @@ impl<'a> Host<'a> {
             prompt: setup.prompt,
             cwd: setup.cwd,
             pinned_cli: setup.pinned_cli,
-            agent_cli: setup.agent_cli,
             ledger: setup.ledger,
             run_log_path: setup.run_log_path,
             diffs: HashMap::new(),

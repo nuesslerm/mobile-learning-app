@@ -84,7 +84,7 @@ async fn probe(ctx: &Context) -> Result<Value, WsError> {
         let display = clis::ALL.iter().find(|(id, _)| id == cli).map_or("", |(_, d)| *d);
         providers.push(json!({ "cli": cli, "displayName": display, "available": true, "models": models }));
     }
-    let selected = ctx.opencode.env().settings().agent_cli.map(|v| v.trim().to_string()).filter(|v| Cli::ALL.contains(&v.as_str()));
+    let selected = clis::selected(None);
     Ok(json!({ "availableClis": available, "selectedCli": selected, "version": ctx.version, "providers": providers }))
 }
 

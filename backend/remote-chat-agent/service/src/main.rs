@@ -8,7 +8,6 @@ use rca_service::api::routes;
 use rca_service::compose;
 use rca_service_core::application::ports::Ports;
 use rca_service_core::application::runs;
-use rca_service_core::application::startup;
 use rca_service_core::application::log;
 use rca_service::infrastructure::env::ProcessEnv;
 use rca_service::infrastructure::{ledger_file, outbound, secrets};
@@ -40,10 +39,6 @@ async fn main() -> ExitCode {
     } else {
         service_kit::telemetry::init!("remote-chat-agent", extra_secrets)
     };
-    if let Err(message) = startup::check(ProcessEnv.settings().agent_cli.as_deref()) {
-        eprintln!("remote-chat-agent: {message}");
-        return ExitCode::FAILURE;
-    }
     let config = Config::from_env(&ProcessEnv);
     let port = config.port;
     let bind = ProcessEnv.var("RCA_BIND").unwrap_or_else(|| "0.0.0.0".into());

@@ -78,8 +78,6 @@ mod documents;
 mod runs;
 #[path = "flow/source_control.rs"]
 mod source_control;
-#[path = "flow/front_door.rs"]
-mod front_door;
 #[path = "flow/inventory.rs"]
 mod inventory;
 #[path = "flow/settings.rs"]

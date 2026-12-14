@@ -333,7 +333,6 @@ pub struct HostSetup<'a> {
     pub cwd: String,
     pub pinned_cli: Option<String>,
     /// `AGENT_CLI`: the CLI a model of no known provider runs on.
-    pub agent_cli: Option<String>,
     pub ledger: Box<dyn CooldownStore>,
     pub run_log_path: PathBuf,
     pub session: Option<String>,
@@ -472,7 +471,7 @@ pub fn run(runtime: &Handle, client: &Client, commands: &dyn Commands, ledgers: 
     let caller = request.caller.clone().unwrap_or_else(|| "dispatch".into());
     let began = dispatch_runs::Started { run_id: &input.run_id, prompt: &request.prompt, agent: request.agent.as_deref(), caller: &caller, claude_session_id: input.claude_session_id.as_deref(), started_ms: input.run_started_at };
     dispatch_runs::started(fs.as_ref(), &dispatch_file, &began);
-    let setup = HostSetup { runtime, client, commands, fs: fs.as_ref(), prompt: request.prompt.clone(), cwd: cwd.clone(), pinned_cli: request.cli.clone(), agent_cli: settings.agent_cli.clone(), ledger: ledger_store, run_log_path: run_log_path.clone(), session: request.session.clone(), agent: request.agent.clone(), variant: request.variant.clone(), title: request.title.clone(), auto: request.auto, attach: request.attach.clone(), command: request.command.clone() };
+    let setup = HostSetup { runtime, client, commands, fs: fs.as_ref(), prompt: request.prompt.clone(), cwd: cwd.clone(), pinned_cli: request.cli.clone(), ledger: ledger_store, run_log_path: run_log_path.clone(), session: request.session.clone(), agent: request.agent.clone(), variant: request.variant.clone(), title: request.title.clone(), auto: request.auto, attach: request.attach.clone(), command: request.command.clone() };
     let mut host = hosts.open(setup);
     let outcome = run_once(&mut *host, &input, ladders);
     let mut result = result_json(&outcome, &*host);
