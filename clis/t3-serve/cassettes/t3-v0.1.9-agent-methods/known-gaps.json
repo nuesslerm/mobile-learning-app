@@ -1,4 +1,131 @@
 {
   "schema": "mimic-known-gaps/2",
-  "groups": []
+  "groups": [
+    {
+      "class": "missing at steps.ws:s2c:s1.[*].payload.exit.cause",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:s1.[0].payload.exit._tag changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.cause missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value extra drift"
+      ],
+      "ids": [
+        "t3-method-thread.fork"
+      ]
+    },
+    {
+      "class": "missing at steps.ws:s2c:s1.[*].payload.exit.cause",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:s1.[0].payload.exit._tag changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.cause missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value extra drift",
+        "steps.ws:s2c:s2.[0].payload.exit._tag changed drift",
+        "steps.ws:s2c:s2.[0].payload.exit.cause missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value extra drift",
+        "steps.ws:s2c:s3.[0].payload.exit.value.attempts changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.checkpointScopes changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.contextHandoffs changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.messages changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.nodes changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.providerSessions changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.providerThreads changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.runs changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.turnItems changed breaking",
+        "steps.ws:s2c:s3.[0].payload.exit.value.visibleTurnItems changed breaking"
+      ],
+      "ids": [
+        "t3-method-thread.merge_back"
+      ]
+    },
+    {
+      "class": "missing at steps.ws:s2c:s1.[*].payload.exit.value.archivedAt",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:s1.[0].payload.exit.value.archivedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.autoPull missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.createdAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.defaultModelSelection missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.defaultThreadEnvMode missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.deletedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.faviconPath missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.id missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.pinnedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.projectIcon missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.repositoryIdentity missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.scripts missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.title missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.updatedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.workspaceRoot missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.sequence extra drift"
+      ],
+      "ids": [
+        "t3-method-project.create"
+      ]
+    },
+    {
+      "class": "missing at steps.ws:s2c:s1.[*].payload.exit.value.archivedAt",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:s1.[0].payload.exit.value.archivedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.autoPull missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.createdAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.defaultModelSelection missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.defaultThreadEnvMode missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.deletedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.faviconPath missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.id missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.pinnedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.projectIcon missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.repositoryIdentity missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.scripts missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.title missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.updatedAt missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.workspaceRoot missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.sequence extra drift",
+        "steps.ws:s2c:s2.[0].payload.exit.value.archivedAt missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.autoPull missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.createdAt missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.defaultModelSelection missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.defaultThreadEnvMode missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.deletedAt missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.faviconPath missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.id missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.pinnedAt missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.projectIcon missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.repositoryIdentity missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.scripts missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.title missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.updatedAt missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.workspaceRoot missing breaking",
+        "steps.ws:s2c:s2.[0].payload.exit.value.sequence extra drift"
+      ],
+      "ids": [
+        "t3-method-project.delete"
+      ]
+    },
+    {
+      "class": "changed at steps.ws:s2c:s1.[*].payload.exit.value.attempts",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:s1.[0].payload.exit.value.attempts changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.checkpointScopes changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.contextHandoffs changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.messages changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.nodes changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.providerSessions changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.providerThreads changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.runs changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.thread.activeProviderThreadId kind breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.thread.lastVisitedAt kind breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.turnItems changed breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value.visibleTurnItems changed breaking"
+      ],
+      "ids": [
+        "t3-method-thread.create"
+      ]
+    }
+  ]
 }

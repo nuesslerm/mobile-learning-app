@@ -1,4 +1,35 @@
 {
   "schema": "mimic-known-gaps/2",
-  "groups": []
+  "groups": [
+    {
+      "class": "missing at steps.ws:s2c:s1.[*].payload.exit.cause",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:r1.[0].payload.exit.value.thread.guestShare extra drift",
+        "steps.ws:s2c:r1.[0].payload.exit.value.thread.titleRegeneration extra drift",
+        "steps.ws:s2c:s1.[0].payload.exit._tag changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.cause missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value extra drift",
+        "steps.ws:s2c:s2.[0].payload.exit.value.thread.guestShare extra drift",
+        "steps.ws:s2c:s2.[0].payload.exit.value.thread.titleRegeneration extra drift"
+      ],
+      "ids": [
+        "t3-cue-subagent.stop"
+      ]
+    },
+    {
+      "class": "missing at steps.ws:s2c:s1.[*].payload.exit.cause",
+      "severity": "breaking",
+      "diffs": [
+        "steps.ws:s2c:s1.[0].payload.exit._tag changed drift",
+        "steps.ws:s2c:s1.[0].payload.exit.cause missing breaking",
+        "steps.ws:s2c:s1.[0].payload.exit.value extra drift",
+        "steps.ws:s2c:s2.[0].payload.exit.value.thread.guestShare extra drift",
+        "steps.ws:s2c:s2.[0].payload.exit.value.thread.titleRegeneration extra drift"
+      ],
+      "ids": [
+        "t3-cue-provider-session.detach"
+      ]
+    }
+  ]
 }
