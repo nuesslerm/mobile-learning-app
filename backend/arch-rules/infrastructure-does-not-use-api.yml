@@ -29,6 +29,7 @@ files:
   - "**/clis/orca-serve/map-terminal/src/infrastructure/**/*.rs"
   - "**/clis/orca-serve/map-workspace/src/infrastructure/**/*.rs"
   - "**/clis/orca-serve/src/infrastructure/**/*.rs"
+  - "**/clis/perf-stream/src/infrastructure/**/*.rs"
   - "**/clis/pipeline-architecture/src/infrastructure/**/*.rs"
   - "**/clis/pipeline/src/infrastructure/**/*.rs"
   - "**/clis/rca-code/src/infrastructure/**/*.rs"

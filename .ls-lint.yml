@@ -493,6 +493,12 @@ ls:
   libraries/logging/rust/src/bin:
     .dir: kebab-case
     .rs: kebab-case
+  libraries/model-call/rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/model-call/rust/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/rca-core/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)

@@ -219,3 +219,4 @@ repomix-output.md
 .context/
 .agents/tmp/
 clis/target/
+.screenshots/

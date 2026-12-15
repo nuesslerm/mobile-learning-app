@@ -57,6 +57,8 @@ files:
   - "**/clis/orca-serve/map-workspace/src/domain/**/*.rs"
   - "**/clis/orca-serve/map-workspace/src/infrastructure/**/*.rs"
   - "**/clis/orca-serve/src/infrastructure/**/*.rs"
+  - "**/clis/perf-stream/src/domain/**/*.rs"
+  - "**/clis/perf-stream/src/infrastructure/**/*.rs"
   - "**/clis/pipeline-architecture/src/domain/**/*.rs"
   - "**/clis/pipeline-architecture/src/infrastructure/**/*.rs"
   - "**/clis/pipeline-reporting/src/domain/**/*.rs"
