@@ -13,4 +13,8 @@ describe('appInfo', () => {
   it('given an undefined build value when it is formatted then the fallback is shown', () => {
     expect(formatAppInfoValue(undefined)).toBe(NOT_AVAILABLE);
   });
+
+  it('given a whitespace-only build value when it is formatted then the fallback is shown', () => {
+    expect(formatAppInfoValue('\t ')).toBe(NOT_AVAILABLE);
+  });
 });
