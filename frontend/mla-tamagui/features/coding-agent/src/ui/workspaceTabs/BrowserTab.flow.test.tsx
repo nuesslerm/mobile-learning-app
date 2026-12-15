@@ -1,4 +1,5 @@
 import { act, createFlowApp, fireEvent, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { BrowserConnection, WorkspaceLayout, WorkspaceTab, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
@@ -34,9 +35,11 @@ const api = {
 } as Partial<WorkspaceTabsPort> as WorkspaceTabsPort;
 
 function Host() {
+  const [fullscreen, setFullscreen] = useState(false);
   return (
     <CodingAgentContainer>
-      <BrowserTab api={api} pair={{ endpoint: 'http://x', token: 't' }} layout={layout} tab={tab} color="#000" fullscreen={false} toggleFullscreen={() => {}} />
+      <BrowserTab api={api} pair={{ endpoint: 'http://x', token: 't' }} layout={layout} tab={tab} color="#000"
+        fullscreen={fullscreen} toggleFullscreen={() => setFullscreen(value => !value)} />
     </CodingAgentContainer>
   );
 }
@@ -75,6 +78,16 @@ describe('The Browser tab picks an element for the message', () => {
     await userEvent.click(screen.getByLabelText('Forward in browser'));
     await userEvent.click(screen.getByLabelText('Reload'));
     expect(navigationRequests).toEqual([-1, 1, 'reload']);
+  });
+
+  it('Given the Browser tab is open, when fullscreen is entered and exited, then the navigation tools hide and return', async () => {
+    await render();
+    tapViewport();
+    await userEvent.click(await screen.findByLabelText('Enter fullscreen'));
+    expect(await screen.findByLabelText('Exit fullscreen')).toBeTruthy();
+    expect(screen.queryByLabelText('Reload')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Exit fullscreen'));
+    expect(await screen.findByLabelText('Reload')).toBeTruthy();
   });
 
   it('Given Pick is on, when the page is tapped, then the point is inspected instead of clicked and the answer becomes a chip', async () => {

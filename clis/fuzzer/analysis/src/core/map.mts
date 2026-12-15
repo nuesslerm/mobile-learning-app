@@ -419,7 +419,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const own = guardContext(ts, node, owner);
         const reachable = parentReachable && !own.branches?.some(cannotRender);
         const tag = node.tagName.getText();
-        const props = new Map([...properties(ts, node)].map(([name, expression]) => {
+        const declaredProps = properties(ts, node);
+        const props = new Map([...declaredProps].map(([name, expression]) => {
           const binding = expression && ts.isIdentifier(expression) ? declaration(expression) : undefined;
           return [name, (binding && bindings.get(binding)) ?? expression];
         }));
@@ -484,12 +485,19 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             { inputChoices: choices, returnedHandler: resolveMember, promise, isQueryRefetch, runtimeEffect });
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
+          const firstWrite = actions[0]?.stateEffect;
+          const declaredHandler = declaredProps.get(event);
+          const directBinding = declaredHandler && ts.isIdentifier(declaredHandler) ? declaration(declaredHandler) : undefined;
+          const forwardedWrite = directBinding && ownBindings.has(directBinding) && !actions[0]?.guards?.length
+            ? firstWrite : undefined;
           const promotesFallback = actions[0]?.afterOptionalHandler ||
             (actions[0]?.kind === 'state-write' || actions[0]?.queryRefetch || actions[0]?.editorHistory ||
              actions[0]?.clipboardEffect || actions[0]?.editorInsert || actions[0]?.keyboardDismiss ||
              actions[0]?.browserRequest || actions[0]?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event,
-              { inputChoices: choices, followSetterAliases: false }).length;
+              { inputChoices: choices, followSetterAliases: false }).some(action =>
+                !forwardedWrite || action.stateEffect?.declaration === forwardedWrite.declaration &&
+                action.stateEffect.state === forwardedWrite.state);
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
             const callback = unwrap(ts, handler);
             const body = callback && ts.isArrowFunction(callback) ? unwrap(ts, callback.body) : undefined;

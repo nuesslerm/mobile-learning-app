@@ -721,6 +721,29 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(action["stateEffect"]["value"], {"kind": "expression", "expression": "undefined"})
         self.assertIsNotNone(edge["to"])
 
+    def test_given_an_explicit_forwarded_action_when_mapped_then_the_first_write_keeps_the_control_id(self) -> None:
+        fixture = """
+            function Toggle(props: { toggle: () => void }) {
+              return <Pressable testID="Fullscreen" onPress={props.toggle} />;
+            }
+            function Workspace({ change }: { change: () => void }) {
+              const [controls, setControls] = useState(false);
+              return <Toggle toggle={() => { change(); setControls(true); }} />;
+            }
+            export default function Home() {
+              const [fullscreen, setFullscreen] = useState(false);
+              return <Workspace change={() => setFullscreen(true)} />;
+            }
+        """
+        self.write("app/index.tsx", fixture)
+        original = next(row for row in self.analyze()["interactions"] if row["element"] == "Pressable")
+        self.assertEqual(original["resolution"], "unresolved")
+        self.write("app/index.tsx", fixture.replace("Toggle(props:", "Toggle({ toggle }:").replace("props.toggle", "toggle"))
+        mapped = {row["stateEffect"]["state"]: row for row in self.analyze()["interactions"]
+                  if row["element"] == "Pressable" and "stateEffect" in row}
+        self.assertEqual(set(mapped), {"fullscreen", "controls"})
+        self.assertEqual(mapped["fullscreen"]["id"], original["id"])
+
     def test_given_browser_connection_controls_when_mapped_then_requests_keep_arguments_and_connection_guard(self) -> None:
         self.write("features/coding-agent/src/domain/workspaceTabs/tabs.ts", """
             export interface BrowserConnection {
