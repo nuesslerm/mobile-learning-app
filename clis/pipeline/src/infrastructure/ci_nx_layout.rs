@@ -125,17 +125,64 @@ fn split(id: &str) -> (&str, &str) {
     id.split_once(':').unwrap_or((id, ""))
 }
 
-/// The toolchain a task needs. Each class pays its own setup and keeps its own caches, so tasks of different classes never share a job.
-fn class(id: &str) -> &'static str {
-    let target = split(id).1;
-    match target {
-        "e2e-ios" => "macos",
-        "e2e-android" => "android",
-        "e2e-browser" => "browser",
-        t if t.starts_with("cargo-e2e") => "cli-e2e",
-        t if t.starts_with("cargo-integration") || t == "test:integration" || t.starts_with("replay-") => "integration",
-        t if t.starts_with("cargo-") => "rust",
-        _ => "node",
+/// Where each task is placed, read from the Nx target metadata `jobKind` (what a job sets up once: tasks of different kinds never share a job) and
+/// `shardGroup` (the group whose measured seconds its shards deal by), set where the target is defined.
+pub struct Tags {
+    class: BTreeMap<String, &'static str>,
+    stage: BTreeMap<String, String>,
+}
+
+impl Tags {
+    fn class(&self, id: &str) -> &'static str {
+        self.class.get(id).copied().unwrap_or("node")
+    }
+
+    /// The stage a class runs through (`wf test run --stage`), when all its tasks are in one: the lanes the optimiser shards by measured seconds.
+    fn lane_stage(&self, class_name: &str) -> Option<&str> {
+        let mut stages = self.class.iter().filter(|(_, c)| **c == class_name).filter_map(|(id, _)| self.stage.get(id)).collect::<BTreeSet<_>>().into_iter();
+        let first = stages.next()?;
+        stages.next().is_none().then_some(first.as_str())
+    }
+}
+
+/// The tags of every task of the graph, read from the Nx project graph; a task without both tags is an error, there is no default placement.
+fn read_tags(ids: &[String]) -> Result<Tags, String> {
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let file = dir.path().join("projects.json");
+    let mut child = std::process::Command::new("node_modules/.bin/nx")
+        .args(["graph", &format!("--file={}", file.display())])
+        .env("NX_DAEMON", "false")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("could not start nx graph: {e}"))?;
+    match waits::wait_until("Nx writes the project graph", NX_GRAPH_DEADLINE, || child.try_wait().transpose()) {
+        Ok(Ok(status)) if status.success() => {}
+        Ok(result) => return Err(format!("nx graph failed: {result:?}")),
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error.to_string());
+        }
+    }
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let mut tags = Tags { class: BTreeMap::new(), stage: BTreeMap::new() };
+    let mut untagged = Vec::new();
+    for id in ids {
+        let (project, target) = split(id);
+        let meta = &doc["graph"]["nodes"][project]["data"]["targets"][target]["metadata"];
+        match (meta["jobKind"].as_str().and_then(|c| CLASSES.iter().find(|k| **k == c)), meta["shardGroup"].as_str()) {
+            (Some(class_name), Some(stage)) => {
+                tags.class.insert(id.clone(), class_name);
+                tags.stage.insert(id.clone(), stage.to_string());
+            }
+            _ => untagged.push(id.as_str()),
+        }
+    }
+    if untagged.is_empty() {
+        Ok(tags)
+    } else {
+        Err(format!("{} task(s) have no jobKind and shardGroup target metadata (set where the target is defined), e.g. {}", untagged.len(), untagged.iter().take(5).copied().collect::<Vec<_>>().join(", ")))
     }
 }
 
@@ -149,8 +196,8 @@ fn runner(class_name: &str) -> &'static str {
 }
 
 /// The tasks of one class with their edges renumbered; an edge that leaves the class is dropped (it is a job-level `needs`).
-fn in_class(tasks: &[Task], class_name: &str) -> Vec<Task> {
-    let keep: Vec<usize> = (0..tasks.len()).filter(|i| class(&tasks[*i].id) == class_name).collect();
+fn in_class(tasks: &[Task], class_name: &str, tags: &Tags) -> Vec<Task> {
+    let keep: Vec<usize> = (0..tasks.len()).filter(|i| tags.class(&tasks[*i].id) == class_name).collect();
     let at = |old: usize| keep.iter().position(|k| *k == old);
     keep.iter().map(|k| Task { id: tasks[*k].id.clone(), cost_s: tasks[*k].cost_s, deps: tasks[*k].deps.iter().filter_map(|d| at(*d)).collect() }).collect()
 }
@@ -306,6 +353,10 @@ fn layout(rest: &[String]) -> Option<i32> {
         Ok(g) => g,
         Err(e) => return fail(e),
     };
+    let tags = match read_tags(&ids) {
+        Ok(t) => t,
+        Err(e) => return fail(e),
+    };
     let index: BTreeMap<&str, usize> = ids.iter().enumerate().map(|(i, id)| (id.as_str(), i)).collect();
     let tasks: Vec<Task> = ids
         .iter()
@@ -315,7 +366,7 @@ fn layout(rest: &[String]) -> Option<i32> {
             Task { id: id.clone(), cost_s: if parsed.flag("cold") { cold } else { cold * share }, deps: deps[i].iter().filter_map(|d| index.get(d.as_str()).copied()).collect() }
         })
         .collect();
-    let parts: Vec<(&str, Vec<Task>)> = CLASSES.iter().map(|c| (*c, in_class(&tasks, c))).filter(|(_, t)| !t.is_empty()).collect();
+    let parts: Vec<(&str, Vec<Task>)> = CLASSES.iter().map(|c| (*c, in_class(&tasks, c, &tags))).filter(|(_, t)| !t.is_empty()).collect();
     let mut caps: BTreeMap<&str, usize> = BTreeMap::new();
     for runner_name in ["linux", "macos"] {
         let members: Vec<&(&str, Vec<Task>)> = parts.iter().filter(|(c, _)| runner(c) == runner_name).collect();
@@ -331,7 +382,7 @@ fn layout(rest: &[String]) -> Option<i32> {
     };
     for (class_name, _) in &parts {
         // one emulator at a time: the Android stage stays one shard
-        let Some(stage) = stage_of(class_name).filter(|s| loads.contains_key(*s) && *class_name != "android") else { continue };
+        let Some(stage) = tags.lane_stage(class_name).filter(|s| loads.contains_key(*s) && *class_name != "android") else { continue };
         let (total, largest) = loads[stage];
         caps.insert(class_name, shards_for(total, largest));
     }
@@ -343,7 +394,7 @@ fn layout(rest: &[String]) -> Option<i32> {
         .iter()
         .map(|(class_name, part)| {
             let lane_cap = caps[class_name];
-            if let Some(stage) = stage_of(class_name) {
+            if let Some(stage) = tags.lane_stage(class_name) {
                 let shards = lane_cap.min(part.len()).max(1);
                 let all: Vec<usize> = (0..part.len()).collect();
                 let job_name = name(part, &all);
@@ -512,18 +563,6 @@ pub fn build_specs(layout: &[Value]) -> Vec<Value> {
         builds.push(build("wf-build-arm", "ubuntu-24.04-arm", "clis-arm"));
     }
     builds
-}
-
-/// The harness stage a class runs through (`wf test run --stage`); the optimiser places its shards, not single tasks.
-fn stage_of(class_name: &str) -> Option<&'static str> {
-    match class_name {
-        "cli-e2e" => Some("cli-e2e-tests"),
-        "integration" => Some("integration-tests"),
-        "browser" => Some("browser-e2e-tests"),
-        "android" => Some("android-e2e-tests"),
-        "macos" => Some("ios-e2e-tests"),
-        _ => None,
-    }
 }
 
 /// One shard of a harness stage: the plan of this push, then `wf test run --stage <stage> --shard i/k`.

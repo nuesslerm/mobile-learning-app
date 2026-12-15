@@ -16,6 +16,7 @@ interface RustTask {
   inputs: Input[];
   outputs: string[];
   options: { cwd: string; command: string };
+  metadata?: { jobKind: string; shardGroup: string };
 }
 
 type Groups = Record<string, string[]>;
@@ -334,6 +335,17 @@ const rustTask = (inputs: Input[], command: string, records?: string): RustTask 
     options: { cwd: '{workspaceRoot}', command: dir ? `D="$PWD/${dir}" && rm -rf "$D" && WF_TEST_OUTPUT_DIR="$D" ${command}` : command },
   };
 };
+
+// Where a cargo task is placed in CI: `jobKind` is the kind of job that runs it, `shardGroup` the group whose measured seconds its shards deal by
+const ciTags = (target: string): { jobKind: string; shardGroup: string } | null => {
+  if (target === 'cargo-clippy' || target === 'cargo-unit') return { jobKind: 'rust', shardGroup: 'typecheck-lint-unit-tests' };
+  if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return { jobKind: 'rust', shardGroup: 'flow-tests' };
+  if (target.startsWith('cargo-e2e')) return { jobKind: 'cli-e2e', shardGroup: 'cli-e2e-tests' };
+  if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return { jobKind: 'integration', shardGroup: 'integration-tests' };
+  return null;
+};
+const withCiTags = (targets: Record<string, RustTask>): Record<string, RustTask> =>
+  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, ciTags(name) ? { ...task, metadata: ciTags(name)! } : task]));
 
 // package.json files are matched too, though only read: Nx re-runs a plugin when a file it matched changed, and a script's
 // `cargo -p <crate>` is a dependency
@@ -667,7 +679,7 @@ export const createNodes: CreateNodes = [
         tags: ['rust'],
         namedInputs: NATIVE,
         implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
-        targets: { ...clippy, ...targets, ...unit } as ProjectConfiguration['targets'],
+        targets: withCiTags({ ...clippy, ...targets, ...unit }) as ProjectConfiguration['targets'],
       };
     }
     // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too

@@ -94,6 +94,10 @@
   "targetDefaults": {
     "lint": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      },
       "inputs": [
         "default",
         "archRules"
@@ -101,6 +105,10 @@
     },
     "typecheck": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      },
       "inputs": [
         "default",
         "^contract"
@@ -161,6 +169,10 @@
     },
     "test:unit": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      },
       "inputs": [
         "default",
         "^contract"
@@ -168,6 +180,10 @@
     },
     "test:flow": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "flow-tests"
+      },
       "inputs": [
         "default",
         "^contract",
@@ -176,6 +192,10 @@
     },
     "test:flow:orca": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "flow-tests"
+      },
       "inputs": [
         "default",
         "^contract",
@@ -184,6 +204,10 @@
     },
     "test:flow:rn": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "flow-tests"
+      },
       "inputs": [
         "default",
         "^contract",
@@ -192,6 +216,10 @@
     },
     "test:flow:shadcn": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "flow-tests"
+      },
       "inputs": [
         "default",
         "^contract",
@@ -200,6 +228,10 @@
     },
     "test:integration": {
       "cache": true,
+      "metadata": {
+        "jobKind": "integration",
+        "shardGroup": "integration-tests"
+      },
       "inputs": [
         "default",
         "^production",
@@ -208,6 +240,10 @@
     },
     "check:editor-bundle": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
@@ -239,6 +275,10 @@
     },
     "check:pyodide": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
@@ -262,6 +302,10 @@
     },
     "check:js-runner": {
       "cache": true,
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
@@ -288,6 +332,30 @@
           ]
         }
       ]
+    },
+    "lint:*": {
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      }
+    },
+    "test:unit:*": {
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      }
+    },
+    "test:layer-coverage": {
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      }
+    },
+    "check:*": {
+      "metadata": {
+        "jobKind": "node",
+        "shardGroup": "typecheck-lint-unit-tests"
+      }
     }
   },
   "pluginsConfig": {
