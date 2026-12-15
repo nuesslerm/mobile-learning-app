@@ -15,6 +15,8 @@ type State =
   | { kind: 'clipboard'; action: 'read' | 'write'; label: string }
   | { kind: 'editor-insert'; label: string }
   | { kind: 'keyboard-dismiss'; surface: 'native' | 'editor'; label: string }
+  | { kind: 'share-request'; label: string }
+  | { kind: 'route-params'; label: string }
   | { kind: 'browser-request' | 'terminal-request'; action: string; label: string }
   | { kind: 'sheet-dismiss'; label: string }
   | { kind: 'abort-request'; label: string }
@@ -98,6 +100,10 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
         const { surface } = action.keyboardDismiss;
         to = node(scope, { kind: 'keyboard-dismiss', surface,
           label: surface === 'editor' ? 'Editor blur requested' : 'Native keyboard dismissal requested' });
+      } else if (action.shareRequest) {
+        to = node(scope, { kind: 'share-request', label: 'Native share sheet requested' });
+      } else if (action.routeParams) {
+        to = node(scope, { kind: 'route-params', label: 'Route parameters updated' });
       } else if (action.browserRequest) {
         const { operation } = action.browserRequest;
         to = node(scope, { kind: 'browser-request', action: operation, label: `Browser ${operation} requested` });

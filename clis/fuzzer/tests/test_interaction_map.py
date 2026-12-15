@@ -940,6 +940,46 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(menu["conditions"], [{"expression": "navigation.getParent()", "when": True}])
         self.assertEqual(nodes[edges[menu["id"]]["to"]]["state"], {"kind": "overlay", "overlay": "sidebar", "open": True})
 
+    def test_given_share_set_params_and_satisfies_map_when_analyzed_then_all_resolve(self) -> None:
+        self.write("node_modules/react-native/index.d.ts", """
+            export const Share: { share: (content: { url?: string; message?: string }) => Promise<unknown> };
+        """)
+        self.write("app/settings.tsx", "export default function Settings() { return null; }")
+        self.write("app/index.tsx", """
+            import { Share } from 'react-native';
+            const ITEMS = [
+              { href: '/', testID: 'RowHome' },
+              { href: '/settings', testID: 'RowSettings' },
+            ] as const satisfies readonly { href: string; testID: string }[];
+            function Row({ testID, onSelect }: { testID: string; onSelect: () => void }) {
+              return <Pressable testID={testID} onPress={onSelect} />;
+            }
+            export default function Home() {
+              const goTo = (href: string) => {
+                if (href === '/settings') router.push('/settings');
+                else router.replace(href);
+              };
+              return <>
+                <Button testID="Share" onPress={() => { void Share.share({ url: 'https://example.com' }); }} />
+                <Gallery testID="Params" onOpen={(next: string) => router.setParams({ section: next })} />
+                {ITEMS.map((item) => <Row key={item.href} testID={item.testID} onSelect={() => goTo(item.href)} />)}
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = mapped["interactions"]
+        edges = {row["action"]: row for row in mapped["graph"]["edges"]}
+        nodes = {row["id"]: row for row in mapped["graph"]["nodes"]}
+        share = next(row for row in actions if (row["selector"] or {}).get("value") == "Share")
+        self.assertEqual(share["action"], "share-request")
+        self.assertEqual(nodes[edges[share["id"]]["to"]]["state"]["kind"], "share-request")
+        params = next(row for row in actions if (row["selector"] or {}).get("value") == "Params")
+        self.assertEqual(params["action"], "route-params")
+        self.assertEqual(nodes[edges[params["id"]]["to"]]["state"]["kind"], "route-params")
+        replaces = {nodes[edges[row["id"]]["to"]]["route"] for row in actions
+                    if row["action"] == "replace" and row["event"] == "onSelect"}
+        self.assertEqual(replaces, {"/", "/settings"})
+
     def test_given_bottom_sheet_buttons_when_mapped_then_the_correct_callbacks_follow_dismissal(self) -> None:
         self.write("app/index.tsx", """
             import { BottomSheet } from '@lib/skin/ui';

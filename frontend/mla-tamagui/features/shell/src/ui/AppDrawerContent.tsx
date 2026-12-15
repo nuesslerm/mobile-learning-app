@@ -116,17 +116,15 @@ export function AppDrawerContent({ navigation }: { navigation: { closeDrawer(): 
             </Text>
           </Stack>
           <Stack gap="xs">
-            {DESTINATIONS.map(({ href, icon, label, testID }) => (
+            {DESTINATIONS.map((destination) => (
               <DrawerRow
-                key={href}
-                href={href}
-                icon={icon}
-                label={label}
-                testID={testID}
+                key={destination.href}
+                icon={destination.icon}
+                label={destination.label}
+                testID={destination.testID}
                 open={open}
-                selected={pathname === href || (href !== '/' && pathname.startsWith(`${href}/`))}
-                alreadyThere={pathname === href}
-                onSelect={goTo}
+                selected={pathname === destination.href || (destination.href !== '/' && pathname.startsWith(`${destination.href}/`))}
+                onSelect={() => goTo(destination.href, pathname === destination.href)}
               />
             ))}
           </Stack>
@@ -143,7 +141,7 @@ export function AppDrawerContent({ navigation }: { navigation: { closeDrawer(): 
   );
 }
 
-const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, selected, alreadyThere, onSelect }: { href: string; icon: IconName; label: string; testID: string; open: boolean; selected: boolean; alreadyThere: boolean; onSelect: (href: string, alreadyThere: boolean) => void }) {
+const DrawerRow = memo(function DrawerRow({ icon, label, testID, open, selected, onSelect }: { icon: IconName; label: string; testID: string; open: boolean; selected: boolean; onSelect: () => void }) {
   const { colors } = useSkinTheme();
   const selection = Platform.OS === 'web' ? { 'aria-current': selected ? ('page' as const) : undefined } : { 'aria-selected': selected };
   return (
@@ -152,7 +150,7 @@ const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, sel
       role="button"
       tabIndex={open ? 0 : -1}
       testID={testID}
-      onPress={() => onSelect(href, alreadyThere)}
+      onPress={onSelect}
       style={(state) => {
         const hovered = 'hovered' in state && state.hovered === true;
         return [styles.row, { backgroundColor: state.pressed ? colors.fillStrong : selected || hovered ? colors.bgRaised : 'transparent' }];

@@ -17,6 +17,8 @@ export type EditorInsert = { expression: string; input?: string };
 export type KeyboardDismiss = { surface: 'native' | 'editor'; expression: string };
 export type ConnectionRequest = { operation: string; expression: string; requiresConnection: boolean };
 export type SheetDismiss = { expression: string; callback: 'onClose' | 'after' };
+export type ShareRequest = { expression: string };
+export type RouteParams = { expression: string };
 export type Effect = {
   kind: string;
   argument?: ts.Node;
@@ -29,6 +31,8 @@ export type Effect = {
   clipboardEffect?: ClipboardEffect;
   editorInsert?: EditorInsert;
   keyboardDismiss?: KeyboardDismiss;
+  shareRequest?: ShareRequest;
+  routeParams?: RouteParams;
   browserRequest?: ConnectionRequest;
   terminalRequest?: ConnectionRequest;
   sheetDismiss?: SheetDismiss;
@@ -221,6 +225,9 @@ function callAction(ts: Compiler, call: ts.CallExpression, sheets: ReadonlyMap<s
           };
         }
       }
+      if (name === 'setParams') {
+        return { kind: 'route-params', routeParams: { expression: call.getText() } };
+      }
       const kind = name && NAVIGATION_METHODS.get(name);
       if (kind) return { kind, argument: arg };
     }
@@ -315,13 +322,25 @@ function routeGateMethod(ts: Compiler, expression: ts.Node, declaration: Declara
       declaredRouteHelper(ts, owner.initializer.expression, declaration, 'useRouteNavigation')) return property.text;
 }
 
-type LiteralBindings = ReadonlyMap<ts.Node, ts.StringLiteralLike>;
+type ForwardedBinding = ts.StringLiteralLike | ts.PropertyAccessExpression;
+type LiteralBindings = ReadonlyMap<ts.Node, ForwardedBinding>;
 
 function literalArgument(ts: Compiler, expression: ts.Node | undefined, declaration: Declaration,
                          bindings: LiteralBindings): ts.StringLiteralLike | undefined {
   const node = unwrap(ts, expression);
   if (!node) return undefined;
   if (ts.isStringLiteralLike(node)) return node;
+  const binding = ts.isIdentifier(node) ? declaration(node) : undefined;
+  const resolved = binding && bindings.get(binding);
+  return resolved && ts.isStringLiteralLike(resolved) ? resolved : undefined;
+}
+
+function forwardedArgument(ts: Compiler, expression: ts.Node | undefined, declaration: Declaration,
+                           bindings: LiteralBindings, isSource: SourceFilter): ForwardedBinding | undefined {
+  const node = unwrap(ts, expression);
+  if (!node) return undefined;
+  if (ts.isStringLiteralLike(node)) return node;
+  if (ts.isPropertyAccessExpression(node) && readonlyMapRows(ts, node, declaration, isSource).length) return node;
   const binding = ts.isIdentifier(node) ? declaration(node) : undefined;
   return binding && bindings.get(binding);
 }
@@ -436,7 +455,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
         const navGuards = ts.isPropertyAccessExpression(node.expression) && node.expression.questionDotToken
           ? [...context, { expression: node.expression.expression.getText(), when: true }] : context;
         actions.push({
-          ...navigation, argument: literalArgument(ts, navigation.argument, declaration, bindings) ?? navigation.argument,
+          ...navigation, argument: forwardedArgument(ts, navigation.argument, declaration, bindings, isSource) ?? navigation.argument,
           guards: navGuards,
         });
       }
@@ -458,7 +477,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
         } else if (isQueryRefetch?.(callee)) {
           actions.push({ kind: 'query-refetch', queryRefetch: callee.getText(), guards: callGuards });
         } else if (resolved && isSource(resolved)) {
-          inspect(resolved, callGuards, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));
+          inspect(resolved, callGuards, bindings, node.arguments.map(arg => forwardedArgument(ts, arg, declaration, bindings, isSource)));
         } else if (ts.isPropertyAccessExpression(callee) &&
                    ['then', 'catch', 'finally'].includes(callee.name.text) && promise?.(callee.expression)) {
           const stages = callee.name.text === 'then' ? ['fulfilled', 'rejected']
@@ -475,7 +494,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     ts.forEachChild(node, child => visit(child, boundary, nestedGuards, bindings, input));
   }
   function inspect(expression: ts.Node | undefined, guards: Condition[], inherited: LiteralBindings,
-                   passed: readonly (ts.StringLiteralLike | undefined)[] = [], options?: readonly string[]): void {
+                   passed: readonly (ForwardedBinding | undefined)[] = [], options?: readonly string[]): void {
     const node = unwrap(ts, expression);
     if (!node || active.has(node)) return;
     active.add(node);
@@ -486,7 +505,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     }
   }
   function inspectNode(node: ts.Node, guards: Condition[], inherited: LiteralBindings,
-                       passed: readonly (ts.StringLiteralLike | undefined)[], options?: readonly string[]): void {
+                       passed: readonly (ForwardedBinding | undefined)[], options?: readonly string[]): void {
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
       if (isQueryRefetch?.(node)) {
         actions.push({ kind: 'query-refetch', queryRefetch: node.getText(), guards });
@@ -708,7 +727,10 @@ function readonlyMapRows(ts: Compiler, expression: ts.Node, declaration: Declara
   const table = declaration(call.expression.expression);
   if (!table || !isSource(table) || !ts.isVariableDeclaration(table) || !ts.isVariableDeclarationList(table.parent) ||
       !(table.parent.flags & ts.NodeFlags.Const)) return [];
-  const assertion = table.initializer;
+  let assertion = table.initializer;
+  while (assertion && (ts.isSatisfiesExpression(assertion) || ts.isParenthesizedExpression(assertion))) {
+    assertion = assertion.expression;
+  }
   if (!assertion || !ts.isAsExpression(assertion) || assertion.type.getText() !== 'const' ||
       !ts.isArrayLiteralExpression(assertion.expression)) return [];
 

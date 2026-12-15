@@ -9,7 +9,7 @@ import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, isSkinControl, literal, location, mappedSelector, properties,
   renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, webHost, withoutValue, withTestIdTemplate,
 } from './source.mts';
-import type { ClipboardEffect, Compiler, Condition, ConnectionRequest, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, Selector, SheetDismiss, SourceFilter } from './source.mts';
+import type { ClipboardEffect, Compiler, Condition, ConnectionRequest, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, RouteParams, Selector, ShareRequest, SheetDismiss, SourceFilter } from './source.mts';
 
 export const SCHEMA = 'fuzzer-interaction-map/1';
 const ROUTE_FILE = /\.[jt]sx?$/;
@@ -41,6 +41,8 @@ export type Interaction = {
   clipboardEffect?: ClipboardEffect;
   editorInsert?: EditorInsert;
   keyboardDismiss?: KeyboardDismiss;
+  shareRequest?: ShareRequest;
+  routeParams?: RouteParams;
   browserRequest?: ConnectionRequest;
   terminalRequest?: ConnectionRequest;
   sheetDismiss?: SheetDismiss;
@@ -150,16 +152,19 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       if (!ts.isPropertyAccessExpression(callee)) return;
       const operation = callee.name.text;
       const expression = callee.getText();
-      if (operation === 'dismiss') {
+      const isReactNative = (name: 'Keyboard' | 'Share') => {
         const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
-        if (imported && ts.isImportSpecifier(imported) && (imported.propertyName ?? imported.name).text === 'Keyboard') {
-          const module = imported.parent.parent.parent.moduleSpecifier;
-          if (ts.isStringLiteral(module) && module.text === 'react-native') {
-            return { kind: 'keyboard-dismiss', keyboardDismiss: { surface: 'native', expression } };
-          }
-        }
+        if (!imported || !ts.isImportSpecifier(imported) || (imported.propertyName ?? imported.name).text !== name) return false;
+        const module = imported.parent.parent.parent.moduleSpecifier;
+        return ts.isStringLiteral(module) && module.text === 'react-native';
+      };
+      if (operation === 'dismiss' && isReactNative('Keyboard')) {
+        return { kind: 'keyboard-dismiss', keyboardDismiss: { surface: 'native', expression } };
       }
       if (!ts.isCallExpression(node)) return;
+      if (operation === 'share' && isReactNative('Share')) {
+        return { kind: 'share-request', shareRequest: { expression } };
+      }
       const call = node;
       if (operation === 'abort') {
         const standard = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
@@ -562,6 +567,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             ? firstWrite : undefined;
           const promotesFallback = (firstWrite?.storage === 'zustand' && firstWrite.storeArguments) ||
             primary?.sheetDismiss || primary?.afterRouteGate || primary?.fromParentDrawer ||
+            primary?.shareRequest || primary?.routeParams ||
             (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
             primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
@@ -653,8 +659,9 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const conditions = [...guards, ...(effect.guards ?? []), ...alternative.conditions];
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
               : conditions.length || repeated || renderedControl?.expression || effect.editorHistory ||
-                effect.clipboardEffect || effect.editorInsert || effect.keyboardDismiss || effect.browserRequest ||
-                effect.terminalRequest || effect.sheetDismiss || effect.abortRequest ? 'conditional' : 'resolved';
+                effect.clipboardEffect || effect.editorInsert || effect.keyboardDismiss || effect.shareRequest ||
+                effect.routeParams || effect.browserRequest || effect.terminalRequest || effect.sheetDismiss ||
+                effect.abortRequest ? 'conditional' : 'resolved';
             const identity = [...key, occurrence];
             const id = stableId(index === 0 ? identity : [...identity, alternative.mappedRow ? alternative.conditions
               : alternative.conditions.map(condition => condition.when)]);
@@ -671,6 +678,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               ...(effect.clipboardEffect ? { clipboardEffect: effect.clipboardEffect } : {}),
               ...(effect.editorInsert ? { editorInsert: effect.editorInsert } : {}),
               ...(effect.keyboardDismiss ? { keyboardDismiss: effect.keyboardDismiss } : {}),
+              ...(effect.shareRequest ? { shareRequest: effect.shareRequest } : {}),
+              ...(effect.routeParams ? { routeParams: effect.routeParams } : {}),
               ...(effect.browserRequest ? { browserRequest: effect.browserRequest } : {}),
               ...(effect.terminalRequest ? { terminalRequest: effect.terminalRequest } : {}),
               ...(effect.sheetDismiss ? { sheetDismiss: effect.sheetDismiss } : {}),
