@@ -49,13 +49,14 @@
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
-        "{projectRoot}/src/ui/composites/**/*",
+        "{projectRoot}/src/molecules/**/*",
+        "{projectRoot}/src/organisms/**/*",
         "{projectRoot}/src/core/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
-        "command": "vitest run --root ../../.. frontend/libraries/tamagui-design-system/src/ui/composites/__tests__",
+        "command": "vitest run --root ../../.. frontend/libraries/tamagui-design-system/src/molecules/__tests__ frontend/libraries/tamagui-design-system/src/organisms",
         "cwd": "frontend/libraries/tamagui-design-system"
       }
     }
