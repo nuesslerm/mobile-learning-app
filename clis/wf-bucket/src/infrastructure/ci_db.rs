@@ -1037,12 +1037,21 @@ pub struct Working {
 impl Working {
     pub fn fetch() -> Result<Working, String> {
         use super::state;
+        if let Ok(secret) = std::env::var("WF_CI_PG_SOURCE") {
+            let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
+            return super::ci_pg::pull(&secret, days);
+        }
         let key = key()?;
         let bytes = state::read_bytes(STATE_PATH)?;
         let original_blob = bytes.as_deref().map(state::blob_id).transpose()?;
         let mut work = Working::from_sealed(key, bytes)?;
         work.original_blob = Some(original_blob);
         Ok(work)
+    }
+
+    /// An empty working copy that belongs to no state ref: what a reader fills from the Postgres copy.
+    pub fn detached() -> Result<Working, String> {
+        Working::from_sealed([0; 32], None)
     }
 
     pub fn from_sealed(key: [u8; 32], sealed: Option<Vec<u8>>) -> Result<Working, String> {

@@ -393,7 +393,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                 (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db --help")),
                 _ => return Some(fail("pg-load wants --to <SECRET>", "wf ci db pg-load --to SUPABASE_DB_URL")),
             };
-            match days.and_then(|days| working(&sealed_file).and_then(|work| crate::infrastructure::ci_pg_load::load(&work, &to, days, &only))) {
+            match days.and_then(|days| working(&sealed_file).and_then(|work| wf_bucket::ci_pg::load(&work, &to, days, &only))) {
                 Ok(done) => {
                     println!("{done}");
                     0

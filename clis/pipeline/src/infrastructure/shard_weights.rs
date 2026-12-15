@@ -112,7 +112,7 @@ pub fn measure(db: &std::path::Path) -> Result<Measured, String> {
 
 /// `measure` over the Postgres copy of the CI database (`wf ci db pg-load` keeps it current), whose URI is the secret `secret`.
 pub fn measure_pg(secret: &str) -> Result<Measured, String> {
-    use crate::infrastructure::ci_pg_load::rows;
+    use wf_bucket::ci_pg::rows;
     let ran_tasks = rows(secret, "SELECT run_id AS \"RUN_ID\", job AS \"JOB\", task AS \"TASK\", ms AS \"MS\" FROM nx_tasks WHERE outcome = 'ran'")?;
     let units = rows(secret, "SELECT run_id AS \"RUN_ID\", stage AS \"STAGE\", unit AS \"UNIT\", ms AS \"MS\" FROM shard_units WHERE outcome = 'ran'")?;
     let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();

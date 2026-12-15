@@ -1,9 +1,10 @@
+//! The Postgres copy of the CI database (Neon, Supabase). `load` writes it, `pull` reads it into a working copy.
 //! `wf ci db pg-load --to <SECRET> [--days N]`: copy the table schemas and the newest days of rows of the CI database into a Postgres (Neon, Supabase)
 //! under readable table names. The connection URI is the secret `<SECRET>` (the environment first, else the vault). Re-running adds only rows not held.
 use serde_json::Value;
 use std::io::Write;
 use std::process::{Command, Stdio};
-use wf_bucket::ci_db::{self, Working};
+use super::ci_db::{self, Working};
 
 /// (SQLite table, Postgres table, which rows are "recent"). `Runs` are the tables keyed by a run of the last days; the others carry their own time.
 enum Recent {
@@ -12,7 +13,6 @@ enum Recent {
     SecondsAt(&'static str),
     MillisAt(&'static str),
     IsoAt(&'static str),
-    All,
 }
 
 const TABLES: &[(&str, &str, Recent)] = &[
@@ -28,7 +28,6 @@ const TABLES: &[(&str, &str, Recent)] = &[
     ("CI_CACHE_EVENT", "cache_events", Recent::Runs("run_id")),
     ("CI_CONCURRENCY", "concurrency_samples", Recent::Runs("run_id")),
     ("CI_METRIC", "run_metrics", Recent::SecondsAt("ts")),
-    ("SHARD_WEIGHT", "shard_weights", Recent::All),
     ("APP_REACT_METRICS", "app_react_metrics", Recent::Runs("run_id")),
     ("APP_SCREEN_COMMITS", "app_screen_commits", Recent::Runs("run_id")),
     ("APP_FRAME_METRICS", "app_frame_metrics", Recent::IsoAt("recorded_at")),
@@ -76,7 +75,6 @@ fn recent_filter(recent: &Recent, cutoff_s: i64) -> String {
             let day = chrono_free_iso(cutoff_s);
             format!("WHERE {col} >= '{day}'")
         }
-        Recent::All => String::new(),
     }
 }
 
@@ -127,7 +125,7 @@ fn script(path: &std::path::Path, days: i64, only: &[String]) -> Result<(String,
     Ok((sql, counts))
 }
 
-fn uri(secret: &str) -> Result<String, String> {
+pub fn uri(secret: &str) -> Result<String, String> {
     if let Ok(v) = std::env::var(secret) {
         if !v.is_empty() {
             return Ok(v);
@@ -142,7 +140,7 @@ fn uri(secret: &str) -> Result<String, String> {
 }
 
 /// The rows one SELECT returns from the Postgres whose URI is the secret `secret`, as JSON objects (alias a column in double quotes to keep its case).
-pub(crate) fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
+pub fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
     let wrapped = format!("SELECT COALESCE(json_agg(t), '[]'::json) FROM ({select}) t");
     let out = Command::new("psql")
         .args(["--no-psqlrc", "--quiet", "-At", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-c", &wrapped])
@@ -157,7 +155,7 @@ pub(crate) fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
     }
 }
 
-pub(crate) fn load(work: &Working, secret: &str, days: i64, only: &[String]) -> Result<Value, String> {
+pub fn load(work: &Working, secret: &str, days: i64, only: &[String]) -> Result<Value, String> {
     let (sql, counts) = script(&work.path, days, only)?;
     let mut psql = Command::new("psql")
         .args(["--no-psqlrc", "--quiet", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-f", "-"])
@@ -172,6 +170,41 @@ pub(crate) fn load(work: &Working, secret: &str, days: i64, only: &[String]) -> 
         return Err(format!("psql failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
     Ok(serde_json::json!({ "ok": true, "target": secret, "days": days, "rows_sent": counts.iter().map(|(t, n)| (t.clone(), serde_json::json!(n))).collect::<serde_json::Map<_, _>>() }))
+}
+
+/// The rows of the Postgres table `to` that fall in the newest `days` days, as the same `Recent` rule `load` cuts the SQLite by, written for the Postgres names.
+fn pg_filter(recent: &Recent, cutoff_s: i64) -> String {
+    match recent {
+        Recent::Runs(col) => format!("WHERE {col} IN (SELECT DISTINCT run_id FROM jobs WHERE ts >= {cutoff_s})"),
+        Recent::PerfChild => format!("WHERE perf_run_id IN (SELECT id FROM perf_runs WHERE recorded_at >= {cutoff_s})"),
+        Recent::SecondsAt(col) => format!("WHERE {col} >= {cutoff_s}"),
+        Recent::MillisAt(col) => format!("WHERE {col} >= {}", cutoff_s * 1000),
+        Recent::IsoAt(col) => format!("WHERE {col} >= '{}'", chrono_free_iso(cutoff_s)),
+    }
+}
+
+/// A working copy holding the newest `days` days of the Postgres copy under the tables and names the readers know, so every reader of the CI database works on it unchanged.
+pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
+    let work = Working::detached()?;
+    ci_db::query_file(&work.path, "SELECT 1")?;
+    let newest = rows(secret, "SELECT MAX(ts) AS m FROM jobs")?.first().and_then(|r| r["m"].as_i64()).ok_or("the Postgres copy holds no job")?;
+    let cutoff = newest - days * 86_400;
+    let conn = work.connect()?;
+    for (from, to, recent) in TABLES {
+        let columns = rows(secret, &format!("SELECT column_name AS col, data_type AS typ FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{to}' ORDER BY ordinal_position"))?;
+        let defs: Vec<String> = columns.iter().map(|c| format!("{} {}", quote_ident(c["col"].as_str().unwrap_or_default()), match c["typ"].as_str() { Some("bigint") => "INTEGER", Some("double precision") => "REAL", _ => "TEXT" })).collect();
+        conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {from} ({})", defs.join(", ")))?;
+        let rows = rows(secret, &format!("SELECT * FROM {} {}", quote_ident(to), pg_filter(recent, cutoff)))?;
+        let Some(first) = rows.first() else { continue };
+        let names: Vec<String> = first.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        let head = format!("INSERT OR IGNORE INTO {from} ({}) VALUES ", names.iter().map(|n| quote_ident(n)).collect::<Vec<_>>().join(", "));
+        for chunk in rows.chunks(400) {
+            let values: Vec<String> = chunk.iter().map(|row| format!("({})", names.iter().map(|n| literal(&row[n])).collect::<Vec<_>>().join(", "))).collect();
+            conn.execute_batch(&format!("{head}{};", values.join(", ")))?;
+        }
+    }
+    drop(conn);
+    Ok(work)
 }
 
 #[cfg(test)]
