@@ -177,7 +177,7 @@ macro_rules! feature_test {
         )*
     };
 }
-feature_test!(t3_core_attachments, t3_core_core_command, t3_core_core_http, t3_core_core_orchestration, t3_core_core_server, t3_core_preview, t3_core_pull_requests, t3_core_schedules, t3_core_terminal, t3_core_vcs, t3_core_workspace);
+feature_test!(t3_core_attachments, t3_core_core_http, t3_core_core_orchestration, t3_core_core_server, t3_core_preview, t3_core_pull_requests, t3_core_schedules, t3_core_terminal, t3_core_vcs, t3_core_workspace);
 
 #[test]
 fn every_feature_t3_core_declares_has_a_test_above_and_so_a_task_of_its_own() {

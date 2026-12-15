@@ -56,14 +56,11 @@ rows = ["rpc:filesystem.", "rpc:worktreeSetup.", "rpc:subscribeWorktreeSetup", "
 files = ["src/application/usecases/workspace.rs", "src/application/usecases/projects.rs"]
 
 # `core` was one catch-all feature that took 12.5 minutes, longer than any other unit of the integration lane; its rows are cut by prefix into four, each about a quarter
-[package.metadata.integration.replay.core_command]
-rows = ["command:"]
-
 [package.metadata.integration.replay.core_server]
-rows = ["rpc:server.", "rpc:provider.", "rpc:device.", "rpc:subscribeAuthAccess", "rpc:subscribeDeviceState", "rpc:subscribeDiscoveredLocalServers", "rpc:subscribeResourceTelemetry", "rpc:subscribeServerConfig", "rpc:subscribeServerLifecycle"]
+rows = ["http:auth.", "rpc:server.acceptAcpRegistryUrlAuth", "rpc:server.checkOtlpEndpoint", "rpc:server.deleteAcpRegistrySession", "rpc:server.disableAcpRegistryProvider", "rpc:server.discoverSourceControl", "rpc:server.getConfig", "rpc:server.getDatabaseStorage", "rpc:server.getHostResources", "rpc:server.getNpmRelease", "rpc:server.getProcessResourceHistory", "rpc:server.getProcessDiagnostics", "rpc:server.getResourceTelemetryHistory", "rpc:server.getStorageCleanupReport", "rpc:server.getTraceDiagnostics", "rpc:server.getUsageSummary", "rpc:server.importAcpRegistrySession", "rpc:server.listAcpRegistryProviders", "rpc:server.listAcpRegistrySessions", "rpc:server.listTextGeneratorModels", "rpc:server.logoutAcpRegistry", "rpc:server.prepareAcpRegistryAgent", "rpc:server.prepareTriage", "rpc:server.probe", "rpc:server.reclaimDatabaseSpace", "rpc:server.refreshProviders", "rpc:server.refreshUsageRates", "rpc:server.removeKeybinding", "rpc:server.reportClientActivity", "rpc:server.retryResourceTelemetry", "rpc:server.runStorageCleanup", "rpc:server.searchAcpRegistry", "rpc:server.setAcpRegistryProvider", "rpc:server.signalProcess", "rpc:server.uninstallAcpRegistryManagedBinary", "rpc:server.updateProvider", "rpc:server.updateSettings", "rpc:server.upsertKeybinding", "rpc:provider.", "rpc:device.", "rpc:subscribeAuthAccess", "rpc:subscribeDeviceState", "rpc:subscribeDiscoveredLocalServers", "rpc:subscribeResourceTelemetry", "rpc:subscribeServerConfig", "rpc:subscribeServerLifecycle"]
 
 [package.metadata.integration.replay.core_orchestration]
-rows = ["rpc:orchestration.", "rpc:agentSessions.", "http:orchestration."]
+rows = ["command:", "rpc:orchestration.", "rpc:agentSessions.", "http:orchestration."]
 
 [package.metadata.integration.replay.core_http]
-rows = ["rpc:peerLinks.", "rpc:mcpApps.", "rpc:secrets.", "rpc:cloud.", "rpc:guestShare.", "rpc:shell.", "http:auth.", "http:connect.", "http:mcpOAuth.", "http:metadata.", "http:voice."]
+rows = ["rpc:peerLinks.", "rpc:mcpApps.", "rpc:secrets.", "rpc:cloud.", "rpc:guestShare.", "rpc:shell.", "http:connect.", "http:mcpOAuth.", "http:metadata.", "http:voice."]

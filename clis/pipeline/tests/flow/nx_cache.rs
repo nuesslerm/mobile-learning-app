@@ -744,7 +744,7 @@ fn nx_reruns_the_t3_serve_chain_exactly_when_a_file_the_chain_builds_or_reads_ch
     // Given this repository's files with the hashes Nx computes for the chain's tasks (the rest and one replay per feature)
     let w = Workspace::copy();
     let hash = || {
-        let targets = "cargo-integration,replay-t3-core-attachments,replay-t3-core-core,replay-t3-core-preview,replay-t3-core-pull_requests,replay-t3-core-schedules,replay-t3-core-terminal,replay-t3-core-vcs,replay-t3-core-workspace";
+        let targets = "cargo-integration,replay-t3-core-attachments,replay-t3-core-core_http,replay-t3-core-core_orchestration,replay-t3-core-core_server,replay-t3-core-preview,replay-t3-core-pull_requests,replay-t3-core-schedules,replay-t3-core-terminal,replay-t3-core-vcs,replay-t3-core-workspace";
         let r = w.wf(&["test", "drift", "--projects", "crate-t3-serve", "--targets", targets], &[]);
         assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
         last_line(&r)["hashes"].clone()
@@ -825,7 +825,7 @@ fn nx_reruns_only_the_replays_of_the_t3_features_whose_files_changed() {
     // Given the hashes of t3-core's replay tasks
     let w = Workspace::copy();
     let hash = || {
-        let targets = "replay-t3-core-core,replay-t3-core-terminal,replay-t3-core-vcs,replay-t3-core-pull_requests";
+        let targets = "replay-t3-core-core_http,replay-t3-core-core_orchestration,replay-t3-core-core_server,replay-t3-core-terminal,replay-t3-core-vcs,replay-t3-core-pull_requests";
         let r = w.wf(&["test", "drift", "--projects", "crate-t3-serve", "--targets", targets], &[]);
         assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
         last_line(&r)["hashes"].clone()
@@ -838,11 +838,11 @@ fn nx_reruns_only_the_replays_of_the_t3_features_whose_files_changed() {
         tasks.sort();
         tasks
     };
-    // When the terminal usecase changes, Then the terminal replay and the feature without files (core) rerun, and no other
-    assert_eq!(moved("clis/t3-serve/core/src/application/usecases/terminal.rs"), ["replay-t3-core-core", "replay-t3-core-terminal"]);
+    // When the terminal usecase changes, Then the terminal replay and the features without files (core_*) rerun, and no other
+    assert_eq!(moved("clis/t3-serve/core/src/application/usecases/terminal.rs"), ["replay-t3-core-core_http", "replay-t3-core-core_orchestration", "replay-t3-core-core_server", "replay-t3-core-terminal"]);
     // And a file two features name moves both, and a file no feature names moves every one
-    assert_eq!(moved("clis/t3-serve/core/src/application/usecases/pr_checkout.rs"), ["replay-t3-core-core", "replay-t3-core-pull_requests", "replay-t3-core-vcs"]);
-    assert_eq!(moved("clis/t3-serve/core/src/application/rpc/mod.rs").len(), 4);
+    assert_eq!(moved("clis/t3-serve/core/src/application/usecases/pr_checkout.rs"), ["replay-t3-core-core_http", "replay-t3-core-core_orchestration", "replay-t3-core-core_server", "replay-t3-core-pull_requests", "replay-t3-core-vcs"]);
+    assert_eq!(moved("clis/t3-serve/core/src/application/rpc/mod.rs").len(), 6);
 }
 
 #[test]
