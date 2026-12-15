@@ -94,12 +94,20 @@ pub fn preferring_units(spans: BTreeMap<String, BTreeMap<String, u64>>, tasks: B
 }
 
 /// The weights file with the measured units replaced and the rest kept, units longest first.
+/// What `measure` read: the seconds per stage and unit, and how many runs, unit rows and task rows they come from.
+pub struct Measured {
+    pub seconds: BTreeMap<String, BTreeMap<String, u64>>,
+    pub runs: usize,
+    pub unit_rows: usize,
+    pub task_rows: usize,
+}
+
 /// The weights the CI database measures: per stage and unit, the median seconds over its runs (a unit's span, else its Nx tasks that ran), with the runs, unit rows and task rows read.
-pub fn measure(db: &std::path::Path) -> Result<(BTreeMap<String, BTreeMap<String, u64>>, usize, usize, usize), String> {
+pub fn measure(db: &std::path::Path) -> Result<Measured, String> {
     let ran_tasks = ci_db::tasks_in(db, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>())?;
     let units = ci_db::ran_unit_rows_at(db)?;
     let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    Ok((preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, units.len(), ran_tasks.len()))
+    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
 }
 
 /// The weights a run deals from, measured from the CI database: per stage the median seconds of each unit over its runs, and the stage's median as the default for a unit not measured yet. A stage
@@ -119,7 +127,7 @@ fn weights_of(measured: &BTreeMap<String, BTreeMap<String, u64>>) -> Result<Valu
 
 /// `--pin <path>`: write the weights the CI database measures to `path`, which the run's jobs read from beside their `wf` binary; an error when the database cannot give them.
 fn pin_to(work: &Working, path: &str) -> Option<i32> {
-    let weights = match measure(&work.path).and_then(|(measured, ..)| weights_of(&measured)) {
+    let weights = match measure(&work.path).and_then(|m| weights_of(&m.seconds)) {
         Ok(w) => w,
         Err(e) => return fail(e, "the CI database on refs/wf/state needs the measured runs `wf ci db merge` keeps"),
     };
@@ -240,7 +248,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     if report_mode {
         return report_run(&work, run_id, send);
     }
-    let (measured, runs, unit_rows, task_rows) = match measure(&work.path) {
+    let Measured { seconds: measured, runs, unit_rows, task_rows } = match measure(&work.path) {
         Ok(m) => m,
         Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
