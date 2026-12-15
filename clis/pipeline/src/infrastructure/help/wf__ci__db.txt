@@ -16,10 +16,10 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            HEALTH_REPORTS
   query <sql>              run one statement on an unsealed copy and print its
                            rows as JSON
-  pg-load --to <SECRET> [--days N]
+  pg-load --to <SECRET> [--days N] [--tables a,b]
                            copy the table schemas and the newest N days (default 1) of rows into
                            the Postgres whose URI is the secret <SECRET> (NEON_DATABASE_URL,
-                           SUPABASE_DB_URL), under readable table names; rows held are kept once
+                           SUPABASE_DB_URL), under readable table names (only the named tables with --tables); rows held are kept once
   dashboard                emit the curated versioned dashboard snapshot
   report [--out <file>] [--baseline <file>]
                            emit the report document the app dashboards read (the newest 70 runs with their

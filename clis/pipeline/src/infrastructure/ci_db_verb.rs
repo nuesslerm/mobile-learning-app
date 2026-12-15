@@ -384,12 +384,16 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         }
         "pg-load" => {
+            let only: Vec<String> = match take(&mut rest, "--tables") {
+                Ok(t) => t.map(|t| t.split(',').map(str::to_string).collect()).unwrap_or_default(),
+                Err(e) => return Some(fail(e, "wf ci db --help")),
+            };
             let (to, days) = match (take(&mut rest, "--to"), take(&mut rest, "--days")) {
                 (Ok(Some(to)), Ok(days)) => (to, days.map_or(Ok(1), |d| d.parse::<i64>().map_err(|e| e.to_string()))),
                 (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db --help")),
                 _ => return Some(fail("pg-load wants --to <SECRET>", "wf ci db pg-load --to SUPABASE_DB_URL")),
             };
-            match days.and_then(|days| working(&sealed_file).and_then(|work| crate::infrastructure::ci_pg_load::load(&work, &to, days))) {
+            match days.and_then(|days| working(&sealed_file).and_then(|work| crate::infrastructure::ci_pg_load::load(&work, &to, days, &only))) {
                 Ok(done) => {
                     println!("{done}");
                     0

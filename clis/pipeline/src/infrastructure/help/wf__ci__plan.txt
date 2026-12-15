@@ -8,6 +8,7 @@ its jobs read to $GITHUB_OUTPUT.
 
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
   shard-weights [--write] [--sealed-file <path>] [--out <path>]
+  shard-weights --pin <path> --from <SECRET>   the same, measured from the Postgres copy of the CI database whose URI is the secret <SECRET> (build-wf uses SUPABASE_DB_URL)
   shard-weights --pin <path>   write the database's SHARD_WEIGHT rows laid over the committed file to <path>; build-wf puts it beside wf so a run's shards deal from one snapshot. `wf ci db merge` stores the weights (tasks that ran only) once at the end of a run.
                          the flow, typecheck, integration, cli-e2e, browser and Android units' costs as the CI database measured them (the shard runner's own
                          spans, `CI_UNIT`; a unit with none falls back to its Nx tasks, `CI_TASK`; the median over runs, in seconds), merged into

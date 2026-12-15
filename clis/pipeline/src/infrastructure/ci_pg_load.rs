@@ -96,12 +96,12 @@ fn chrono_free_iso(secs: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
-fn script(path: &std::path::Path, days: i64) -> Result<(String, Vec<(String, usize)>), String> {
+fn script(path: &std::path::Path, days: i64, only: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
     let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
     let cutoff = newest - days * 86_400;
     let mut sql = String::from("BEGIN;\n");
     let mut counts = Vec::new();
-    for (from, to, recent) in TABLES {
+    for (from, to, recent) in TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to)) {
         let columns = ci_db::query_file(path, &format!("SELECT name, type, pk FROM pragma_table_info('{from}') ORDER BY cid"))?;
         if columns.is_empty() {
             return Err(format!("the CI database has no table {from}"));
@@ -141,8 +141,24 @@ fn uri(secret: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-pub(crate) fn load(work: &Working, secret: &str, days: i64) -> Result<Value, String> {
-    let (sql, counts) = script(&work.path, days)?;
+/// The rows one SELECT returns from the Postgres whose URI is the secret `secret`, as JSON objects (alias a column in double quotes to keep its case).
+pub(crate) fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
+    let wrapped = format!("SELECT COALESCE(json_agg(t), '[]'::json) FROM ({select}) t");
+    let out = Command::new("psql")
+        .args(["--no-psqlrc", "--quiet", "-At", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-c", &wrapped])
+        .output()
+        .map_err(|e| format!("psql did not start: {e}; install the postgres client"))?;
+    if !out.status.success() {
+        return Err(format!("psql failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    match serde_json::from_slice::<Value>(&out.stdout).map_err(|e| format!("psql answered something that is not JSON: {e}"))? {
+        Value::Array(rows) => Ok(rows),
+        other => Err(format!("psql answered {other}, not rows")),
+    }
+}
+
+pub(crate) fn load(work: &Working, secret: &str, days: i64, only: &[String]) -> Result<Value, String> {
+    let (sql, counts) = script(&work.path, days, only)?;
     let mut psql = Command::new("psql")
         .args(["--no-psqlrc", "--quiet", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-f", "-"])
         .stdin(Stdio::piped())

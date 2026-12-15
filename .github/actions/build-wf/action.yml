@@ -42,7 +42,7 @@ runs:
       shell: bash
       env:
         BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ inputs.bws-token }}
-      run: wf ci plan shard-weights --pin "$RUNNER_TEMP/clis-bin/shard-weights.json"
+      run: wf ci plan shard-weights --pin "$RUNNER_TEMP/clis-bin/shard-weights.json" --from SUPABASE_DB_URL
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: ${{ inputs.upload == 'true' }}
       with:
