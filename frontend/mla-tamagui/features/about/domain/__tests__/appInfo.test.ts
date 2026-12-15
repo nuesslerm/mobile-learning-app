@@ -9,4 +9,8 @@ describe('appInfo', () => {
     expect(formatAppInfoValue('1.0.0')).toBe('1.0.0');
     expect(LICENCES_URL).toBe(`${REPOSITORY_URL}/blob/main/LICENSE`);
   });
+
+  it('given an undefined build value when it is formatted then the fallback is shown', () => {
+    expect(formatAppInfoValue(undefined)).toBe(NOT_AVAILABLE);
+  });
 });
