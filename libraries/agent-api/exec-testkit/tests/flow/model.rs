@@ -90,7 +90,7 @@ fn opencode_run_against_the_scripted_model_prints_its_answer_and_sends_the_reque
     let dir = tempfile::tempdir().unwrap();
     // When opencode run asks for PONG
     let mut command = std::process::Command::new("opencode");
-    command.args(["run", "-m", "opencode-go/deepseek-v4.1-flash", "Reply with exactly the word PONG and nothing else."]).current_dir(dir.path()).env("HOME", dir.path()).envs(scripted_env(&model.base_url()));
+    command.args(["run", "-m", "opencode-go/deepseek-v4.1-flash", "Reply with exactly the word PONG and nothing else."]).current_dir(dir.path()).env("PWD", dir.path()).env("HOME", dir.path()).envs(scripted_env(&model.base_url()));
     let out = output_within(command, std::time::Duration::from_secs(120));
     // Then it prints PONG
     assert!(String::from_utf8_lossy(&out.stdout).contains("PONG"), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
