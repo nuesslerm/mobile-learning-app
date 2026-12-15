@@ -19,15 +19,15 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       affected: "${{ steps.affected.outputs.affected }}"
-      rust: "${{ steps.affected.outputs.rust }}"
-      node-1: "${{ steps.affected.outputs.node-1 }}"
-      node-2: "${{ steps.affected.outputs.node-2 }}"
-      node-3: "${{ steps.affected.outputs.node-3 }}"
-      node-4: "${{ steps.affected.outputs.node-4 }}"
+      rust-checks: "${{ steps.affected.outputs.rust-checks }}"
+      rust-flow: "${{ steps.affected.outputs.rust-flow }}"
+      node-checks-1: "${{ steps.affected.outputs.node-checks-1 }}"
+      node-checks-2: "${{ steps.affected.outputs.node-checks-2 }}"
+      node-flow-1: "${{ steps.affected.outputs.node-flow-1 }}"
+      node-flow-2: "${{ steps.affected.outputs.node-flow-2 }}"
       cli-e2e-1: "${{ steps.affected.outputs.cli-e2e-1 }}"
       cli-e2e-2: "${{ steps.affected.outputs.cli-e2e-2 }}"
       cli-e2e-3: "${{ steps.affected.outputs.cli-e2e-3 }}"
-      cli-e2e-4: "${{ steps.affected.outputs.cli-e2e-4 }}"
       integration-1: "${{ steps.affected.outputs.integration-1 }}"
       integration-2: "${{ steps.affected.outputs.integration-2 }}"
       integration-3: "${{ steps.affected.outputs.integration-3 }}"
@@ -40,7 +40,8 @@ jobs:
       browser-4: "${{ steps.affected.outputs.browser-4 }}"
       eas-android: "${{ steps.affected.outputs.eas-android }}"
       android-1: "${{ steps.affected.outputs.android-1 }}"
-      rust_matrix: "${{ steps.pack-rust.outputs.rust_matrix }}"
+      rust_checks_matrix: "${{ steps.pack-rust_checks.outputs.rust_checks_matrix }}"
+      rust_flow_matrix: "${{ steps.pack-rust_flow.outputs.rust_flow_matrix }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -68,15 +69,15 @@ jobs:
           if [ "$all" = false ]; then affected=$(node_modules/.bin/nx show projects --affected --json --base="$BASE" --head="$GITHUB_SHA" | tr -d '[]"' | tr ',' '\n'); echo "affected: $(echo "$affected" | wc -l) projects since $BASE"; fi
           hit() { [ "$all" = true ] && return 0; for p in "$@"; do grep -qxF "$p" <<<"$affected" && return 0; done; return 1; }
           if [ "$all" = true ]; then echo "affected=all" >> "$GITHUB_OUTPUT"; else echo "affected=$(echo "$affected" | paste -sd, -)" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-agent-api-accounts crate-agent-api-accounts crate-agent-api-agent crate-agent-api-agent crate-agent-api-attachments crate-agent-api-attachments crate-agent-api-browser crate-agent-api-browser crate-agent-api-catalog crate-agent-api-catalog crate-agent-api-client crate-agent-api-client crate-agent-api-client crate-agent-api-git crate-agent-api-git crate-agent-api-hosted crate-agent-api-hosted crate-agent-api-preview crate-agent-api-preview crate-agent-api-proto crate-agent-api-proto crate-agent-api-runs crate-agent-api-runs crate-agent-api-schedules crate-agent-api-schedules crate-agent-api-service crate-agent-api-service crate-agent-api-state crate-agent-api-state crate-agent-api-terminal crate-agent-api-terminal crate-agent-api-workspace crate-agent-api-workspace crate-agent-config-sync crate-agent-config-sync crate-agent-config-sync crate-blob-cache crate-blob-cache crate-blob-cache crate-cdp crate-cdp crate-cdp crate-ci-store crate-ci-store crate-cli-http crate-cli-http crate-cli-http crate-conductor-serve crate-conductor-serve crate-conductor-serve crate-deploy crate-deploy crate-deploy crate-device-api crate-device-api crate-electron-run crate-electron-run crate-electron-run crate-exec-browser crate-exec-browser crate-exec-fs crate-exec-fs crate-exec-git crate-exec-git crate-exec-hosted crate-exec-hosted crate-exec-hosted crate-exec-preview crate-exec-preview crate-exec-proc crate-exec-proc crate-exec-proto crate-exec-proto crate-exec-pty crate-exec-pty crate-exec-testkit crate-exec-testkit crate-exec-testkit crate-fuzzer-store crate-fuzzer-store crate-harness-android crate-harness-android crate-harness-browser crate-harness-browser crate-harness-core crate-harness-core crate-harness-flow crate-harness-flow crate-harness-flow crate-knowledge crate-knowledge crate-knowledge crate-mimic-core crate-mimic-core crate-mimic-core crate-mimic-coverage-core crate-mimic-coverage-core crate-mimic-plan-core crate-mimic-plan-core crate-mimic-proxy-core crate-mimic-proxy-core crate-mimic-script-core crate-mimic-script-core crate-mimic-script-core crate-mimic-script-host crate-mimic-script-host crate-mimic-script-host crate-mimic-script-net crate-mimic-script-net crate-mimic-script-net crate-mimic-script-orca crate-mimic-script-orca crate-model-call crate-orca-core crate-orca-core crate-orca-core crate-orca-crypto crate-orca-crypto crate-orca-crypto crate-orca-map-accounts crate-orca-map-accounts crate-orca-map-accounts crate-orca-map-agent crate-orca-map-agent crate-orca-map-agent crate-orca-map-browser crate-orca-map-browser crate-orca-map-browser crate-orca-map-git crate-orca-map-git crate-orca-map-git crate-orca-map-hosted crate-orca-map-hosted crate-orca-map-hosted crate-orca-map-mobile crate-orca-map-mobile crate-orca-map-mobile crate-orca-map-schedules crate-orca-map-schedules crate-orca-map-schedules crate-orca-map-settings crate-orca-map-settings crate-orca-map-state crate-orca-map-state crate-orca-map-state crate-orca-map-terminal crate-orca-map-terminal crate-orca-map-terminal crate-orca-map-workspace crate-orca-map-workspace crate-orca-map-workspace crate-orca-serve crate-orca-serve crate-orca-serve crate-perf-store crate-perf-store crate-pipeline-architecture crate-pipeline-architecture crate-pipeline-reporting crate-pipeline-reporting crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-rca-agent-core crate-rca-agent-core crate-rca-cli-driver crate-rca-cli-driver crate-rca-code crate-rca-code crate-rca-code crate-rca-core crate-rca-core crate-rca-core crate-rca-exec-channel crate-rca-exec-channel crate-rca-exec crate-rca-exec crate-rca-exec crate-rca-group-accounts crate-rca-group-accounts crate-rca-group-agent crate-rca-group-agent crate-rca-group-attachments crate-rca-group-attachments crate-rca-group-browser crate-rca-group-browser crate-rca-group-catalog crate-rca-group-catalog crate-rca-group-gateway crate-rca-group-gateway crate-rca-group-git crate-rca-group-git crate-rca-group-hosted crate-rca-group-hosted crate-rca-group-preview crate-rca-group-preview crate-rca-group-schedules crate-rca-group-schedules crate-rca-group-state crate-rca-group-state crate-rca-group-terminal crate-rca-group-terminal crate-rca-group-workspace crate-rca-group-workspace crate-rca-ladder crate-rca-ladder crate-rca-ladder crate-rca-service-core crate-rca-service-core crate-rca-service crate-rca-service crate-rca crate-rca crate-rca crate-remote-chat-agent-core crate-remote-chat-agent-core crate-remote-chat-agent-host crate-remote-chat-agent-host crate-remote-chat-agent-opencode crate-remote-chat-agent-render crate-remote-chat-agent-render crate-remote-chat-agent-speech crate-remote-chat-agent-speech crate-secrets crate-secrets crate-secrets crate-serve-lifecycle crate-serve-lifecycle crate-t3-contracts crate-t3-contracts crate-t3-core crate-t3-core crate-t3-http crate-t3-http crate-t3-serve crate-t3-serve crate-t3-store crate-telemetry crate-telemetry crate-telemetry crate-waits crate-wf-bench crate-wf-bench crate-wf-bench crate-wf-bucket crate-wf-bucket crate-wf-bucket crate-wf-harness crate-wf-harness crate-wf-harness crate-wf-kit crate-wf-kit crate-wf-lazy crate-wf-lazy crate-wf-lib crate-wf-lib crate-wf-lib crate-wf-login crate-wf-login crate-wf-login crate-wf-mimic crate-wf-mimic crate-wf-mimic crate-wf-tailnet crate-wf-tailnet crate-wf-tailnet crate-wf-testkit crate-wf-testkit crate-wf crate-wf crate-wf; then echo "rust=true" >> "$GITHUB_OUTPUT"; else echo "rust=false" >> "$GITHUB_OUTPUT"; fi
-          if hit mla-tamagui @app/remote-chat-agent @app/leetcode-backend @lib/service-kit mla-tamagui @feature/coding-agent @feature/shell @lib/app-di @lib/browser-client @lib/code-editor-api @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/rn-skin @lib/tamagui-design-system @lib/tracing @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui feature-about feature-about feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing @lib/hook-runtime @lib/effects mla-tamagui @lib/mock-keyboard @lib/hook-runtime @lib/gesture-geometry @lib/shadcn-skin @feature/shell @feature/coding-agent @tooling/ci-dashboard @db/ci-store @app/remote-chat-agent-contracts feature-dashboards @db/ci-store @lib/skin @lib/app-di @lib/rn-skin @lib/gesture-geometry @lib/skin feature-storage @db/fuzzer-store @lib/orca-skin mimic-drivers feature-leetcode @lib/logging feature-dashboards feature-leetcode @lib/waits @lib/skin @lib/app-config @lib/orca-skin feature-tamil-writing @lib/orca-skin feature-appearance feature-appearance feature-storage @feature/coding-agent feature-about feature-dashboards @lib/code-editor-api @lib/navigation @lib/keyboard; then echo "node-1=true" >> "$GITHUB_OUTPUT"; else echo "node-1=false" >> "$GITHUB_OUTPUT"; fi
-          if hit mla-tamagui @app/remote-chat-agent mla-tamagui @app/remote-chat-agent-contracts @feature/coding-agent @lib/app-config @lib/app-platform @lib/code-editor-api @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/shadcn-skin @lib/tamagui-skin @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui feature-about feature-about feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing @tooling/ci-dashboard @lib/browser-client @lib/app-di @tooling/device-frame-ui @tooling/ci-dashboard @lib/code-editor-api @lib/lint-rules @lib/rn-skin @feature/coding-agent @db/perf-store mla-tamagui feature-dashboards @lib/app-config @lib/waits mimic-drivers @lib/tamagui-skin feature-leetcode feature-appearance @lib/device-frame feature-about feature-profile feature-about @lib/device-frame @lib/flow-test-harness @db/ci-store feature-dashboards @lib/tamagui-design-system @app/leetcode-backend @app/leetcode-backend @lib/waits @lib/tamagui-design-system @lib/navigation @app/remote-chat-agent @lib/flow-test-harness feature-about @feature/coding-agent @lib/navigation feature-storage @lib/webview-rpc @lib/app-config feature-dashboards; then echo "node-2=true" >> "$GITHUB_OUTPUT"; else echo "node-2=false" >> "$GITHUB_OUTPUT"; fi
-          if hit mla-tamagui @feature/coding-agent mimic-drivers @lib/flow-test-harness @feature/coding-agent @feature/shell @lib/app-di @lib/browser-client @lib/code-editor-api @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/rn-skin @lib/tamagui-design-system @lib/tracing @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui feature-about feature-about feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing @lib/flow-test-harness mla-tamagui @app/remote-chat-agent-contracts @db/perf-store @lib/tracing @lib/gesture-geometry feature-leetcode @lib/logging @lib/browser-client @lib/logging @feature/coding-agent @lib/browser-client @db/perf-store @lib/tracing @lib/effects @feature/shell feature-leetcode @tooling/browser-harness @tooling/browser-harness feature-dashboards @lib/webview-rpc @lib/flow-test-harness feature-notifications mimic-drivers @lib/mock-keyboard @lib/skin feature-dashboards @app/remote-chat-agent feature-about feature-tamil-writing @lib/app-config @lib/app-config @lib/device-frame @lib/skin @lib/app-platform feature-notifications feature-profile feature-dashboards @lib/skin @lib/app-platform @lib/waits; then echo "node-3=true" >> "$GITHUB_OUTPUT"; else echo "node-3=false" >> "$GITHUB_OUTPUT"; fi
-          if hit mla-tamagui @backend/reporting-service @app/leetcode-auth-cookie-capture feature-leetcode @app/remote-chat-agent-contracts @feature/coding-agent @lib/app-config @lib/app-platform @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/shadcn-skin @lib/tamagui-skin @lib/webview-rpc @lib/webview-rpc @tooling/device-frame-ui expo-hello-world-app-2-workspace feature-about feature-about feature-appearance feature-appearance feature-kit feature-leetcode feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing @lib/lint-rules @feature/coding-agent @app/remote-chat-agent-contracts @lib/tracing @lib/app-di @db/fuzzer-store @lib/effects @feature/coding-agent feature-tamil-writing @tooling/browser-harness @db/fuzzer-store @lib/shadcn-skin @lib/lint-rules @lib/waits @lib/tamagui-skin @tooling/device-frame-ui feature-tamil-writing @lib/mock-keyboard @lib/tamagui-design-system @feature/coding-agent @lib/code-editor-api expo-hello-world-app-2-workspace @feature/shell feature-dashboards feature-dashboards @lib/webview-rpc @tooling/device-frame-ui @lib/tamagui-skin @feature/coding-agent @lib/tamagui-design-system @feature/shell feature-dashboards @lib/keyboard @lib/mock-keyboard feature-about feature-notifications feature-profile @lib/keyboard @lib/app-platform @lib/tamagui-skin feature-leetcode feature-leetcode feature-leetcode @lib/gesture-geometry @lib/gesture-geometry @lib/lint-rules @lib/lint-rules @lib/logging @lib/logging @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tracing @lib/tracing feature-dashboards feature-dashboards feature-leetcode feature-leetcode feature-tamil-writing; then echo "node-4=true" >> "$GITHUB_OUTPUT"; else echo "node-4=false" >> "$GITHUB_OUTPUT"; fi
+          if hit crate-agent-api-accounts crate-agent-api-accounts crate-agent-api-agent crate-agent-api-agent crate-agent-api-attachments crate-agent-api-attachments crate-agent-api-browser crate-agent-api-browser crate-agent-api-catalog crate-agent-api-catalog crate-agent-api-client crate-agent-api-client crate-agent-api-git crate-agent-api-git crate-agent-api-hosted crate-agent-api-hosted crate-agent-api-preview crate-agent-api-preview crate-agent-api-proto crate-agent-api-proto crate-agent-api-runs crate-agent-api-runs crate-agent-api-schedules crate-agent-api-schedules crate-agent-api-service crate-agent-api-service crate-agent-api-state crate-agent-api-state crate-agent-api-terminal crate-agent-api-terminal crate-agent-api-workspace crate-agent-api-workspace crate-agent-config-sync crate-agent-config-sync crate-blob-cache crate-blob-cache crate-cdp crate-cdp crate-ci-store crate-ci-store crate-cli-http crate-cli-http crate-conductor-serve crate-conductor-serve crate-deploy crate-deploy crate-device-api crate-device-api crate-electron-run crate-electron-run crate-exec-browser crate-exec-browser crate-exec-fs crate-exec-fs crate-exec-git crate-exec-git crate-exec-hosted crate-exec-hosted crate-exec-preview crate-exec-preview crate-exec-proc crate-exec-proc crate-exec-proto crate-exec-proto crate-exec-pty crate-exec-pty crate-exec-testkit crate-exec-testkit crate-fuzzer-store crate-fuzzer-store crate-harness-android crate-harness-android crate-harness-browser crate-harness-browser crate-harness-core crate-harness-core crate-harness-flow crate-harness-flow crate-knowledge crate-knowledge crate-mimic-core crate-mimic-core crate-mimic-coverage-core crate-mimic-coverage-core crate-mimic-plan-core crate-mimic-plan-core crate-mimic-proxy-core crate-mimic-proxy-core crate-mimic-script-core crate-mimic-script-core crate-mimic-script-host crate-mimic-script-host crate-mimic-script-net crate-mimic-script-net crate-mimic-script-orca crate-model-call crate-orca-core crate-orca-core crate-orca-crypto crate-orca-crypto crate-orca-map-accounts crate-orca-map-accounts crate-orca-map-agent crate-orca-map-agent crate-orca-map-browser crate-orca-map-browser crate-orca-map-git crate-orca-map-git crate-orca-map-hosted crate-orca-map-hosted crate-orca-map-mobile crate-orca-map-mobile crate-orca-map-schedules crate-orca-map-schedules crate-orca-map-settings crate-orca-map-settings crate-orca-map-state crate-orca-map-state crate-orca-map-terminal crate-orca-map-terminal crate-orca-map-workspace crate-orca-map-workspace crate-orca-serve crate-orca-serve crate-perf-store crate-perf-store crate-pipeline-architecture crate-pipeline-architecture crate-pipeline-reporting crate-pipeline-reporting crate-pipeline crate-pipeline crate-rca-agent-core crate-rca-agent-core crate-rca-cli-driver crate-rca-cli-driver crate-rca-code crate-rca-code crate-rca-core crate-rca-core crate-rca-exec-channel crate-rca-exec-channel crate-rca-exec crate-rca-exec crate-rca-group-accounts crate-rca-group-accounts crate-rca-group-agent crate-rca-group-agent crate-rca-group-attachments crate-rca-group-attachments crate-rca-group-browser crate-rca-group-browser crate-rca-group-catalog crate-rca-group-catalog crate-rca-group-gateway crate-rca-group-gateway crate-rca-group-git crate-rca-group-git crate-rca-group-hosted crate-rca-group-hosted crate-rca-group-preview crate-rca-group-preview crate-rca-group-schedules crate-rca-group-schedules crate-rca-group-state crate-rca-group-state crate-rca-group-terminal crate-rca-group-terminal crate-rca-group-workspace crate-rca-group-workspace crate-rca-ladder crate-rca-ladder crate-rca-service-core crate-rca-service-core crate-rca-service crate-rca-service crate-rca crate-rca crate-remote-chat-agent-core crate-remote-chat-agent-core crate-remote-chat-agent-host crate-remote-chat-agent-host crate-remote-chat-agent-opencode crate-remote-chat-agent-render crate-remote-chat-agent-render crate-remote-chat-agent-speech crate-remote-chat-agent-speech crate-secrets crate-secrets crate-serve-lifecycle crate-serve-lifecycle crate-t3-contracts crate-t3-contracts crate-t3-core crate-t3-core crate-t3-http crate-t3-http crate-t3-serve crate-t3-store crate-telemetry crate-telemetry crate-waits crate-wf-bench crate-wf-bench crate-wf-bucket crate-wf-bucket crate-wf-harness crate-wf-harness crate-wf-kit crate-wf-kit crate-wf-lazy crate-wf-lib crate-wf-lib crate-wf-login crate-wf-login crate-wf-mimic crate-wf-mimic crate-wf-tailnet crate-wf-tailnet crate-wf-testkit crate-wf-testkit crate-wf crate-wf; then echo "rust-checks=true" >> "$GITHUB_OUTPUT"; else echo "rust-checks=false" >> "$GITHUB_OUTPUT"; fi
+          if hit crate-agent-api-client crate-agent-config-sync crate-blob-cache crate-cdp crate-cli-http crate-conductor-serve crate-deploy crate-electron-run crate-exec-hosted crate-exec-testkit crate-harness-flow crate-knowledge crate-mimic-core crate-mimic-script-core crate-mimic-script-host crate-mimic-script-net crate-mimic-script-orca crate-orca-core crate-orca-crypto crate-orca-map-accounts crate-orca-map-agent crate-orca-map-browser crate-orca-map-git crate-orca-map-hosted crate-orca-map-mobile crate-orca-map-schedules crate-orca-map-state crate-orca-map-terminal crate-orca-map-workspace crate-orca-serve crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-rca-code crate-rca-core crate-rca-exec crate-rca-ladder crate-rca crate-secrets crate-t3-serve crate-telemetry crate-wf-bench crate-wf-bucket crate-wf-harness crate-wf-lazy crate-wf-lib crate-wf-login crate-wf-mimic crate-wf-tailnet crate-wf; then echo "rust-flow=true" >> "$GITHUB_OUTPUT"; else echo "rust-flow=false" >> "$GITHUB_OUTPUT"; fi
+          if hit @app/remote-chat-agent @app/remote-chat-agent-contracts @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/hook-runtime @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/logging @lib/mock-keyboard @lib/mock-keyboard @lib/navigation @lib/navigation @lib/orca-skin @lib/rn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tamagui-skin @lib/tracing @lib/webview-rpc @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui @tooling/device-frame-ui expo-hello-world-app-2-workspace feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-kit feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing @lib/hook-runtime @lib/flow-test-harness @tooling/ci-dashboard @app/remote-chat-agent-contracts @lib/app-di @lib/tracing @lib/app-di @lib/tracing @lib/mock-keyboard @lib/gesture-geometry @lib/hook-runtime @lib/lint-rules @lib/code-editor-api @lib/logging @lib/browser-client @lib/rn-skin @feature/shell @db/fuzzer-store @lib/logging @db/ci-store @tooling/browser-harness mla-tamagui @tooling/ci-dashboard @lib/shadcn-skin @lib/app-di @lib/waits @lib/tracing @lib/app-config @db/ci-store mimic-drivers @lib/gesture-geometry @lib/rn-skin @lib/tamagui-skin @lib/mock-keyboard @db/fuzzer-store @tooling/browser-harness @lib/skin feature-storage @feature/shell @lib/flow-test-harness @lib/orca-skin @lib/device-frame feature-profile feature-about feature-notifications @feature/shell @lib/webview-rpc mimic-drivers @lib/mock-keyboard feature-dashboards feature-leetcode @lib/webview-rpc @lib/waits @app/remote-chat-agent @lib/tamagui-skin @lib/orca-skin @app/leetcode-backend feature-about @app/leetcode-backend @lib/skin @lib/tamagui-design-system feature-dashboards feature-tamil-writing @lib/orca-skin @app/remote-chat-agent @lib/keyboard @lib/skin feature-appearance @lib/app-platform @feature/coding-agent feature-notifications feature-about feature-profile @feature/coding-agent feature-dashboards feature-storage @lib/app-platform @lib/webview-rpc @lib/app-config @lib/app-platform @lib/keyboard @lib/waits; then echo "node-checks-1=true" >> "$GITHUB_OUTPUT"; else echo "node-checks-1=false" >> "$GITHUB_OUTPUT"; fi
+          if hit feature-leetcode mla-tamagui @lib/flow-test-harness mla-tamagui @app/remote-chat-agent-contracts @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/hook-runtime @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/keyboard @lib/logging @lib/mock-keyboard @lib/mock-keyboard @lib/navigation @lib/navigation @lib/orca-skin @lib/rn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tamagui-skin @lib/tracing @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/browser-harness @tooling/device-frame-ui @tooling/device-frame-ui feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing @lib/lint-rules @lib/effects @lib/browser-client @app/remote-chat-agent-contracts mla-tamagui @feature/coding-agent @db/perf-store mla-tamagui @db/fuzzer-store @lib/gesture-geometry @tooling/device-frame-ui @lib/effects @lib/shadcn-skin feature-leetcode @tooling/ci-dashboard @feature/coding-agent @feature/coding-agent @feature/coding-agent @app/remote-chat-agent-contracts @db/perf-store feature-tamil-writing @lib/browser-client @feature/coding-agent @lib/lint-rules @db/perf-store @lib/effects @lib/waits feature-dashboards feature-dashboards @lib/skin @lib/tamagui-skin @tooling/device-frame-ui feature-leetcode feature-tamil-writing feature-leetcode @lib/device-frame feature-appearance @lib/tamagui-design-system @tooling/browser-harness feature-about feature-leetcode expo-hello-world-app-2-workspace mimic-drivers feature-dashboards @feature/coding-agent @lib/code-editor-api feature-dashboards @lib/logging @db/ci-store @lib/flow-test-harness feature-dashboards @lib/skin feature-dashboards @lib/waits @tooling/device-frame-ui @lib/tamagui-design-system @lib/app-config @feature/coding-agent feature-dashboards @lib/app-config feature-tamil-writing @lib/flow-test-harness @lib/app-config @lib/navigation @feature/shell @lib/device-frame @lib/mock-keyboard feature-appearance feature-about feature-storage @lib/navigation feature-notifications feature-about @lib/keyboard feature-profile feature-dashboards @lib/skin @lib/code-editor-api @lib/navigation @lib/tamagui-skin feature-dashboards feature-leetcode feature-leetcode feature-leetcode @lib/gesture-geometry @lib/gesture-geometry @lib/lint-rules @lib/lint-rules @lib/logging @lib/logging @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tracing @lib/tracing feature-dashboards feature-dashboards feature-leetcode feature-leetcode feature-tamil-writing; then echo "node-checks-2=true" >> "$GITHUB_OUTPUT"; else echo "node-checks-2=false" >> "$GITHUB_OUTPUT"; fi
+          if hit mla-tamagui mla-tamagui @app/remote-chat-agent @app/leetcode-auth-cookie-capture @app/leetcode-backend @lib/service-kit; then echo "node-flow-1=true" >> "$GITHUB_OUTPUT"; else echo "node-flow-1=false" >> "$GITHUB_OUTPUT"; fi
+          if hit mla-tamagui mla-tamagui @backend/reporting-service @feature/coding-agent mimic-drivers; then echo "node-flow-2=true" >> "$GITHUB_OUTPUT"; else echo "node-flow-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e-1=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e-2=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e-3=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e-3=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e-4=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e-4=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-1=true" >> "$GITHUB_OUTPUT"; else echo "integration-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-2=true" >> "$GITHUB_OUTPUT"; else echo "integration-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-3=true" >> "$GITHUB_OUTPUT"; else echo "integration-3=false" >> "$GITHUB_OUTPUT"; fi
@@ -89,15 +90,24 @@ jobs:
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-4=true" >> "$GITHUB_OUTPUT"; else echo "browser-4=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "eas-android=true" >> "$GITHUB_OUTPUT"; else echo "eas-android=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "android-1=true" >> "$GITHUB_OUTPUT"; else echo "android-1=false" >> "$GITHUB_OUTPUT"; fi
-      - id: pack-rust
-        name: "The rust runners for these projects"
+      - id: pack-rust_checks
+        name: "The rust-checks runners for these projects"
         env:
           AFFECTED: "${{ steps.affected.outputs.affected }}"
         run: |-
-          cat > "$RUNNER_TEMP/rust-tasks.json" <<'TASKS'
-          [{"id":"crate-agent-api-accounts:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-accounts:cargo-unit","cost_s":1.2,"deps":[]},{"id":"crate-agent-api-agent:cargo-clippy","cost_s":2.0,"deps":[]},{"id":"crate-agent-api-agent:cargo-unit","cost_s":2.7,"deps":[]},{"id":"crate-agent-api-attachments:cargo-clippy","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-attachments:cargo-unit","cost_s":2.1,"deps":[]},{"id":"crate-agent-api-browser:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-browser:cargo-unit","cost_s":0.5,"deps":[]},{"id":"crate-agent-api-catalog:cargo-clippy","cost_s":1.1,"deps":[]},{"id":"crate-agent-api-catalog:cargo-unit","cost_s":1.5,"deps":[]},{"id":"crate-agent-api-client:cargo-clippy","cost_s":3.1,"deps":[]},{"id":"crate-agent-api-client:cargo-flow","cost_s":10.4,"deps":[]},{"id":"crate-agent-api-client:cargo-unit","cost_s":5.4,"deps":[]},{"id":"crate-agent-api-git:cargo-clippy","cost_s":1.4,"deps":[]},{"id":"crate-agent-api-git:cargo-unit","cost_s":2.8,"deps":[]},{"id":"crate-agent-api-hosted:cargo-clippy","cost_s":1.2,"deps":[]},{"id":"crate-agent-api-hosted:cargo-unit","cost_s":2.1,"deps":[]},{"id":"crate-agent-api-preview:cargo-clippy","cost_s":0.4,"deps":[]},{"id":"crate-agent-api-preview:cargo-unit","cost_s":0.9,"deps":[]},{"id":"crate-agent-api-proto:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-agent-api-proto:cargo-unit","cost_s":2.2,"deps":[]},{"id":"crate-agent-api-runs:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-runs:cargo-unit","cost_s":1.8,"deps":[]},{"id":"crate-agent-api-schedules:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-schedules:cargo-unit","cost_s":1.7,"deps":[]},{"id":"crate-agent-api-service:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-agent-api-service:cargo-unit","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-state:cargo-clippy","cost_s":0.1,"deps":[]},{"id":"crate-agent-api-state:cargo-unit","cost_s":0.3,"deps":[]},{"id":"crate-agent-api-terminal:cargo-clippy","cost_s":0.9,"deps":[]},{"id":"crate-agent-api-terminal:cargo-unit","cost_s":1.6,"deps":[]},{"id":"crate-agent-api-workspace:cargo-clippy","cost_s":0.5,"deps":[]},{"id":"crate-agent-api-workspace:cargo-unit","cost_s":1.0,"deps":[]},{"id":"crate-agent-config-sync:cargo-clippy","cost_s":5.9,"deps":[]},{"id":"crate-agent-config-sync:cargo-flow","cost_s":9.6,"deps":[]},{"id":"crate-agent-config-sync:cargo-unit","cost_s":12.4,"deps":[]},{"id":"crate-blob-cache:cargo-clippy","cost_s":7.1,"deps":[]},{"id":"crate-blob-cache:cargo-flow","cost_s":9.5,"deps":[]},{"id":"crate-blob-cache:cargo-unit","cost_s":3.7,"deps":[]},{"id":"crate-cdp:cargo-clippy","cost_s":21.1,"deps":[]},{"id":"crate-cdp:cargo-flow","cost_s":10.1,"deps":[]},{"id":"crate-cdp:cargo-unit","cost_s":7.7,"deps":[]},{"id":"crate-ci-store:cargo-clippy","cost_s":17.1,"deps":[]},{"id":"crate-ci-store:cargo-unit","cost_s":30.2,"deps":[]},{"id":"crate-cli-http:cargo-clippy","cost_s":15.2,"deps":[]},{"id":"crate-cli-http:cargo-flow","cost_s":13.6,"deps":[]},{"id":"crate-cli-http:cargo-unit","cost_s":11.6,"deps":[]},{"id":"crate-conductor-serve:cargo-clippy","cost_s":19.7,"deps":[]},{"id":"crate-conductor-serve:cargo-flow","cost_s":20.5,"deps":[]},{"id":"crate-conductor-serve:cargo-unit","cost_s":18.5,"deps":[]},{"id":"crate-deploy:cargo-clippy","cost_s":23.0,"deps":[]},{"id":"crate-deploy:cargo-flow","cost_s":163.9,"deps":[]},{"id":"crate-deploy:cargo-unit","cost_s":36.0,"deps":[]},{"id":"crate-device-api:cargo-clippy","cost_s":3.2,"deps":[]},{"id":"crate-device-api:cargo-unit","cost_s":2.7,"deps":[]},{"id":"crate-electron-run:cargo-clippy","cost_s":2.3,"deps":[]},{"id":"crate-electron-run:cargo-flow","cost_s":3.3,"deps":[]},{"id":"crate-electron-run:cargo-unit","cost_s":2.6,"deps":[]},{"id":"crate-exec-browser:cargo-clippy","cost_s":0.9,"deps":[]},{"id":"crate-exec-browser:cargo-unit","cost_s":3.0,"deps":[]},{"id":"crate-exec-fs:cargo-clippy","cost_s":1.0,"deps":[]},{"id":"crate-exec-fs:cargo-unit","cost_s":1.6,"deps":[]},{"id":"crate-exec-git:cargo-clippy","cost_s":1.6,"deps":[]},{"id":"crate-exec-git:cargo-unit","cost_s":3.1,"deps":[]},{"id":"crate-exec-hosted:cargo-clippy","cost_s":3.2,"deps":[]},{"id":"crate-exec-hosted:cargo-flow","cost_s":3.4,"deps":[]},{"id":"crate-exec-hosted:cargo-unit","cost_s":4.2,"deps":[]},{"id":"crate-exec-preview:cargo-clippy","cost_s":1.3,"deps":[]},{"id":"crate-exec-preview:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-exec-proc:cargo-clippy","cost_s":1.3,"deps":[]},{"id":"crate-exec-proc:cargo-unit","cost_s":3.4,"deps":[]},{"id":"crate-exec-proto:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-exec-proto:cargo-unit","cost_s":2.6,"deps":[]},{"id":"crate-exec-pty:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-exec-pty:cargo-unit","cost_s":0.6,"deps":[]},{"id":"crate-exec-testkit:cargo-clippy","cost_s":3.1,"deps":[]},{"id":"crate-exec-testkit:cargo-flow","cost_s":87.5,"deps":[]},{"id":"crate-exec-testkit:cargo-unit","cost_s":4.3,"deps":[]},{"id":"crate-fuzzer-store:cargo-clippy","cost_s":10.2,"deps":[]},{"id":"crate-fuzzer-store:cargo-unit","cost_s":24.4,"deps":[]},{"id":"crate-harness-android:cargo-clippy","cost_s":23.0,"deps":[]},{"id":"crate-harness-android:cargo-unit","cost_s":24.8,"deps":[]},{"id":"crate-harness-browser:cargo-clippy","cost_s":21.2,"deps":[]},{"id":"crate-harness-browser:cargo-unit","cost_s":22.0,"deps":[]},{"id":"crate-harness-core:cargo-clippy","cost_s":21.3,"deps":[]},{"id":"crate-harness-core:cargo-unit","cost_s":22.8,"deps":[]},{"id":"crate-harness-flow:cargo-clippy","cost_s":13.0,"deps":[]},{"id":"crate-harness-flow:cargo-flow","cost_s":21.3,"deps":[]},{"id":"crate-harness-flow:cargo-unit","cost_s":18.9,"deps":[]},{"id":"crate-knowledge:cargo-clippy","cost_s":7.3,"deps":[]},{"id":"crate-knowledge:cargo-flow","cost_s":6.5,"deps":[]},{"id":"crate-knowledge:cargo-unit","cost_s":6.9,"deps":[]},{"id":"crate-mimic-core:cargo-clippy","cost_s":8.6,"deps":[]},{"id":"crate-mimic-core:cargo-flow","cost_s":15.4,"deps":[]},{"id":"crate-mimic-core:cargo-unit","cost_s":14.5,"deps":[]},{"id":"crate-mimic-coverage-core:cargo-clippy","cost_s":4.2,"deps":[]},{"id":"crate-mimic-coverage-core:cargo-unit","cost_s":7.1,"deps":[]},{"id":"crate-mimic-plan-core:cargo-clippy","cost_s":3.8,"deps":[]},{"id":"crate-mimic-plan-core:cargo-unit","cost_s":64.0,"deps":[]},{"id":"crate-mimic-proxy-core:cargo-clippy","cost_s":5.8,"deps":[]},{"id":"crate-mimic-proxy-core:cargo-unit","cost_s":40.2,"deps":[]},{"id":"crate-mimic-script-core:cargo-clippy","cost_s":5.8,"deps":[]},{"id":"crate-mimic-script-core:cargo-flow","cost_s":17.1,"deps":[]},{"id":"crate-mimic-script-core:cargo-unit","cost_s":9.1,"deps":[]},{"id":"crate-mimic-script-host:cargo-clippy","cost_s":1.3,"deps":[]},{"id":"crate-mimic-script-host:cargo-flow","cost_s":2.7,"deps":[]},{"id":"crate-mimic-script-host:cargo-unit","cost_s":2.8,"deps":[]},{"id":"crate-mimic-script-net:cargo-clippy","cost_s":3.5,"deps":[]},{"id":"crate-mimic-script-net:cargo-flow","cost_s":8.2,"deps":[]},{"id":"crate-mimic-script-net:cargo-unit","cost_s":6.1,"deps":[]},{"id":"crate-mimic-script-orca:cargo-clippy","cost_s":3.0,"deps":[]},{"id":"crate-mimic-script-orca:cargo-flow","cost_s":10.5,"deps":[]},{"id":"crate-model-call:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-orca-core:cargo-clippy","cost_s":10.9,"deps":[]},{"id":"crate-orca-core:cargo-flow","cost_s":9.4,"deps":[]},{"id":"crate-orca-core:cargo-unit","cost_s":13.3,"deps":[]},{"id":"crate-orca-crypto:cargo-clippy","cost_s":7.6,"deps":[]},{"id":"crate-orca-crypto:cargo-flow","cost_s":17.8,"deps":[]},{"id":"crate-orca-crypto:cargo-unit","cost_s":20.2,"deps":[]},{"id":"crate-orca-map-accounts:cargo-clippy","cost_s":2.7,"deps":[]},{"id":"crate-orca-map-accounts:cargo-flow","cost_s":12.2,"deps":[]},{"id":"crate-orca-map-accounts:cargo-unit","cost_s":3.6,"deps":[]},{"id":"crate-orca-map-agent:cargo-clippy","cost_s":9.1,"deps":[]},{"id":"crate-orca-map-agent:cargo-flow","cost_s":13.0,"deps":[]},{"id":"crate-orca-map-agent:cargo-unit","cost_s":11.0,"deps":[]},{"id":"crate-orca-map-browser:cargo-clippy","cost_s":5.5,"deps":[]},{"id":"crate-orca-map-browser:cargo-flow","cost_s":9.0,"deps":[]},{"id":"crate-orca-map-browser:cargo-unit","cost_s":11.1,"deps":[]},{"id":"crate-orca-map-git:cargo-clippy","cost_s":7.7,"deps":[]},{"id":"crate-orca-map-git:cargo-flow","cost_s":7.2,"deps":[]},{"id":"crate-orca-map-git:cargo-unit","cost_s":6.7,"deps":[]},{"id":"crate-orca-map-hosted:cargo-clippy","cost_s":13.2,"deps":[]},{"id":"crate-orca-map-hosted:cargo-flow","cost_s":10.0,"deps":[]},{"id":"crate-orca-map-hosted:cargo-unit","cost_s":14.5,"deps":[]},{"id":"crate-orca-map-mobile:cargo-clippy","cost_s":5.7,"deps":[]},{"id":"crate-orca-map-mobile:cargo-flow","cost_s":80.5,"deps":[]},{"id":"crate-orca-map-mobile:cargo-unit","cost_s":22.8,"deps":[]},{"id":"crate-orca-map-schedules:cargo-clippy","cost_s":6.7,"deps":[]},{"id":"crate-orca-map-schedules:cargo-flow","cost_s":8.5,"deps":[]},{"id":"crate-orca-map-schedules:cargo-unit","cost_s":9.6,"deps":[]},{"id":"crate-orca-map-settings:cargo-clippy","cost_s":18.5,"deps":[]},{"id":"crate-orca-map-settings:cargo-unit","cost_s":13.7,"deps":[]},{"id":"crate-orca-map-state:cargo-clippy","cost_s":9.9,"deps":[]},{"id":"crate-orca-map-state:cargo-flow","cost_s":11.1,"deps":[]},{"id":"crate-orca-map-state:cargo-unit","cost_s":7.3,"deps":[]},{"id":"crate-orca-map-terminal:cargo-clippy","cost_s":13.7,"deps":[]},{"id":"crate-orca-map-terminal:cargo-flow","cost_s":9.1,"deps":[]},{"id":"crate-orca-map-terminal:cargo-unit","cost_s":8.9,"deps":[]},{"id":"crate-orca-map-workspace:cargo-clippy","cost_s":4.9,"deps":[]},{"id":"crate-orca-map-workspace:cargo-flow","cost_s":5.0,"deps":[]},{"id":"crate-orca-map-workspace:cargo-unit","cost_s":5.3,"deps":[]},{"id":"crate-orca-serve:cargo-clippy","cost_s":19.6,"deps":[]},{"id":"crate-orca-serve:cargo-flow","cost_s":44.0,"deps":[]},{"id":"crate-orca-serve:cargo-unit","cost_s":30.0,"deps":[]},{"id":"crate-perf-store:cargo-clippy","cost_s":13.6,"deps":[]},{"id":"crate-perf-store:cargo-unit","cost_s":21.5,"deps":[]},{"id":"crate-pipeline-architecture:cargo-clippy","cost_s":5.2,"deps":[]},{"id":"crate-pipeline-architecture:cargo-unit","cost_s":7.2,"deps":[]},{"id":"crate-pipeline-reporting:cargo-clippy","cost_s":3.1,"deps":[]},{"id":"crate-pipeline-reporting:cargo-unit","cost_s":4.3,"deps":[]},{"id":"crate-pipeline:cargo-clippy","cost_s":26.6,"deps":[]},{"id":"crate-pipeline:cargo-contract","cost_s":3.0,"deps":[]},{"id":"crate-pipeline:cargo-contract-nx_cache","cost_s":280.7,"deps":[]},{"id":"crate-pipeline:cargo-contract-nx_crates","cost_s":102.2,"deps":[]},{"id":"crate-pipeline:cargo-flow","cost_s":79.4,"deps":[]},{"id":"crate-pipeline:cargo-unit","cost_s":35.1,"deps":[]},{"id":"crate-rca-agent-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-agent-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-cli-driver:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-cli-driver:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-code:cargo-clippy","cost_s":1.8,"deps":[]},{"id":"crate-rca-code:cargo-flow","cost_s":9.4,"deps":[]},{"id":"crate-rca-code:cargo-unit","cost_s":3.1,"deps":[]},{"id":"crate-rca-core:cargo-clippy","cost_s":2.1,"deps":[]},{"id":"crate-rca-core:cargo-flow","cost_s":7.0,"deps":[]},{"id":"crate-rca-core:cargo-unit","cost_s":4.6,"deps":[]},{"id":"crate-rca-exec-channel:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-exec-channel:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-exec:cargo-clippy","cost_s":11.8,"deps":[]},{"id":"crate-rca-exec:cargo-flow","cost_s":62.5,"deps":[]},{"id":"crate-rca-exec:cargo-unit","cost_s":12.4,"deps":[]},{"id":"crate-rca-group-accounts:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-accounts:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-agent:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-agent:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-attachments:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-attachments:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-browser:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-browser:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-catalog:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-catalog:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-gateway:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-gateway:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-git:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-git:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-hosted:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-hosted:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-preview:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-preview:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-schedules:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-schedules:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-state:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-state:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-terminal:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-terminal:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-workspace:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-workspace:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-ladder:cargo-clippy","cost_s":1.7,"deps":[]},{"id":"crate-rca-ladder:cargo-flow","cost_s":7.2,"deps":[]},{"id":"crate-rca-ladder:cargo-unit","cost_s":4.4,"deps":[]},{"id":"crate-rca-service-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-service-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-service:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-service:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca:cargo-clippy","cost_s":15.1,"deps":[]},{"id":"crate-rca:cargo-flow","cost_s":86.3,"deps":[]},{"id":"crate-rca:cargo-unit","cost_s":19.4,"deps":[]},{"id":"crate-remote-chat-agent-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-host:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-host:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-opencode:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-render:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-render:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-speech:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-speech:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-secrets:cargo-clippy","cost_s":8.1,"deps":[]},{"id":"crate-secrets:cargo-flow","cost_s":13.9,"deps":[]},{"id":"crate-secrets:cargo-unit","cost_s":8.3,"deps":[]},{"id":"crate-serve-lifecycle:cargo-clippy","cost_s":21.9,"deps":[]},{"id":"crate-serve-lifecycle:cargo-unit","cost_s":9.1,"deps":[]},{"id":"crate-t3-contracts:cargo-clippy","cost_s":11.7,"deps":[]},{"id":"crate-t3-contracts:cargo-unit","cost_s":23.5,"deps":[]},{"id":"crate-t3-core:cargo-clippy","cost_s":3.6,"deps":[]},{"id":"crate-t3-core:cargo-unit","cost_s":6.9,"deps":[]},{"id":"crate-t3-http:cargo-clippy","cost_s":13.2,"deps":[]},{"id":"crate-t3-http:cargo-unit","cost_s":11.3,"deps":[]},{"id":"crate-t3-serve:cargo-clippy","cost_s":24.4,"deps":[]},{"id":"crate-t3-serve:cargo-flow","cost_s":64.0,"deps":[]},{"id":"crate-t3-store:cargo-clippy","cost_s":4.7,"deps":[]},{"id":"crate-telemetry:cargo-clippy","cost_s":5.1,"deps":[]},{"id":"crate-telemetry:cargo-flow","cost_s":22.5,"deps":[]},{"id":"crate-telemetry:cargo-unit","cost_s":13.6,"deps":[]},{"id":"crate-waits:cargo-clippy","cost_s":2.7,"deps":[]},{"id":"crate-wf-bench:cargo-clippy","cost_s":17.9,"deps":[]},{"id":"crate-wf-bench:cargo-flow","cost_s":30.2,"deps":[]},{"id":"crate-wf-bench:cargo-unit","cost_s":26.9,"deps":[]},{"id":"crate-wf-bucket:cargo-clippy","cost_s":21.8,"deps":[]},{"id":"crate-wf-bucket:cargo-flow","cost_s":34.6,"deps":[]},{"id":"crate-wf-bucket:cargo-unit","cost_s":23.1,"deps":[]},{"id":"crate-wf-harness:cargo-clippy","cost_s":17.8,"deps":[]},{"id":"crate-wf-harness:cargo-flow","cost_s":28.7,"deps":[]},{"id":"crate-wf-harness:cargo-unit","cost_s":23.8,"deps":[]},{"id":"crate-wf-kit:cargo-clippy","cost_s":2.9,"deps":[]},{"id":"crate-wf-kit:cargo-unit","cost_s":16.2,"deps":[]},{"id":"crate-wf-lazy:cargo-clippy","cost_s":3.0,"deps":[]},{"id":"crate-wf-lazy:cargo-flow","cost_s":2.9,"deps":[]},{"id":"crate-wf-lib:cargo-clippy","cost_s":6.9,"deps":[]},{"id":"crate-wf-lib:cargo-flow","cost_s":17.1,"deps":[]},{"id":"crate-wf-lib:cargo-unit","cost_s":12.6,"deps":[]},{"id":"crate-wf-login:cargo-clippy","cost_s":16.7,"deps":[]},{"id":"crate-wf-login:cargo-flow","cost_s":13.9,"deps":[]},{"id":"crate-wf-login:cargo-unit","cost_s":13.8,"deps":[]},{"id":"crate-wf-mimic:cargo-clippy","cost_s":22.9,"deps":[]},{"id":"crate-wf-mimic:cargo-flow","cost_s":65.8,"deps":[]},{"id":"crate-wf-mimic:cargo-unit","cost_s":56.3,"deps":[]},{"id":"crate-wf-tailnet:cargo-clippy","cost_s":10.9,"deps":[]},{"id":"crate-wf-tailnet:cargo-flow","cost_s":11.2,"deps":[]},{"id":"crate-wf-tailnet:cargo-unit","cost_s":9.8,"deps":[]},{"id":"crate-wf-testkit:cargo-clippy","cost_s":7.4,"deps":[]},{"id":"crate-wf-testkit:cargo-unit","cost_s":10.8,"deps":[]},{"id":"crate-wf:cargo-clippy","cost_s":25.9,"deps":[]},{"id":"crate-wf:cargo-flow","cost_s":72.2,"deps":[]},{"id":"crate-wf:cargo-unit","cost_s":48.2,"deps":[]}]
+          cat > "$RUNNER_TEMP/rust_checks-tasks.json" <<'TASKS'
+          [{"id":"crate-agent-api-accounts:cargo-clippy","cost_s":0.3,"deps":[]},{"id":"crate-agent-api-accounts:cargo-unit","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-agent:cargo-clippy","cost_s":1.8,"deps":[]},{"id":"crate-agent-api-agent:cargo-unit","cost_s":2.2,"deps":[]},{"id":"crate-agent-api-attachments:cargo-clippy","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-attachments:cargo-unit","cost_s":2.0,"deps":[]},{"id":"crate-agent-api-browser:cargo-clippy","cost_s":0.4,"deps":[]},{"id":"crate-agent-api-browser:cargo-unit","cost_s":0.5,"deps":[]},{"id":"crate-agent-api-catalog:cargo-clippy","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-catalog:cargo-unit","cost_s":1.0,"deps":[]},{"id":"crate-agent-api-client:cargo-clippy","cost_s":3.1,"deps":[]},{"id":"crate-agent-api-client:cargo-unit","cost_s":5.1,"deps":[]},{"id":"crate-agent-api-git:cargo-clippy","cost_s":1.5,"deps":[]},{"id":"crate-agent-api-git:cargo-unit","cost_s":3.0,"deps":[]},{"id":"crate-agent-api-hosted:cargo-clippy","cost_s":1.2,"deps":[]},{"id":"crate-agent-api-hosted:cargo-unit","cost_s":2.0,"deps":[]},{"id":"crate-agent-api-preview:cargo-clippy","cost_s":0.3,"deps":[]},{"id":"crate-agent-api-preview:cargo-unit","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-proto:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-agent-api-proto:cargo-unit","cost_s":2.2,"deps":[]},{"id":"crate-agent-api-runs:cargo-clippy","cost_s":0.6,"deps":[]},{"id":"crate-agent-api-runs:cargo-unit","cost_s":1.8,"deps":[]},{"id":"crate-agent-api-schedules:cargo-clippy","cost_s":0.5,"deps":[]},{"id":"crate-agent-api-schedules:cargo-unit","cost_s":1.7,"deps":[]},{"id":"crate-agent-api-service:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-agent-api-service:cargo-unit","cost_s":0.8,"deps":[]},{"id":"crate-agent-api-state:cargo-clippy","cost_s":0.1,"deps":[]},{"id":"crate-agent-api-state:cargo-unit","cost_s":0.3,"deps":[]},{"id":"crate-agent-api-terminal:cargo-clippy","cost_s":0.9,"deps":[]},{"id":"crate-agent-api-terminal:cargo-unit","cost_s":1.8,"deps":[]},{"id":"crate-agent-api-workspace:cargo-clippy","cost_s":0.5,"deps":[]},{"id":"crate-agent-api-workspace:cargo-unit","cost_s":1.1,"deps":[]},{"id":"crate-agent-config-sync:cargo-clippy","cost_s":6.6,"deps":[]},{"id":"crate-agent-config-sync:cargo-unit","cost_s":13.9,"deps":[]},{"id":"crate-blob-cache:cargo-clippy","cost_s":9.8,"deps":[]},{"id":"crate-blob-cache:cargo-unit","cost_s":5.1,"deps":[]},{"id":"crate-cdp:cargo-clippy","cost_s":23.9,"deps":[]},{"id":"crate-cdp:cargo-unit","cost_s":8.8,"deps":[]},{"id":"crate-ci-store:cargo-clippy","cost_s":16.2,"deps":[]},{"id":"crate-ci-store:cargo-unit","cost_s":31.1,"deps":[]},{"id":"crate-cli-http:cargo-clippy","cost_s":15.2,"deps":[]},{"id":"crate-cli-http:cargo-unit","cost_s":11.6,"deps":[]},{"id":"crate-conductor-serve:cargo-clippy","cost_s":23.1,"deps":[]},{"id":"crate-conductor-serve:cargo-unit","cost_s":22.1,"deps":[]},{"id":"crate-deploy:cargo-clippy","cost_s":23.5,"deps":[]},{"id":"crate-deploy:cargo-unit","cost_s":36.5,"deps":[]},{"id":"crate-device-api:cargo-clippy","cost_s":3.2,"deps":[]},{"id":"crate-device-api:cargo-unit","cost_s":2.7,"deps":[]},{"id":"crate-electron-run:cargo-clippy","cost_s":3.1,"deps":[]},{"id":"crate-electron-run:cargo-unit","cost_s":3.7,"deps":[]},{"id":"crate-exec-browser:cargo-clippy","cost_s":0.5,"deps":[]},{"id":"crate-exec-browser:cargo-unit","cost_s":2.3,"deps":[]},{"id":"crate-exec-fs:cargo-clippy","cost_s":0.7,"deps":[]},{"id":"crate-exec-fs:cargo-unit","cost_s":1.1,"deps":[]},{"id":"crate-exec-git:cargo-clippy","cost_s":1.0,"deps":[]},{"id":"crate-exec-git:cargo-unit","cost_s":2.3,"deps":[]},{"id":"crate-exec-hosted:cargo-clippy","cost_s":3.3,"deps":[]},{"id":"crate-exec-hosted:cargo-unit","cost_s":4.8,"deps":[]},{"id":"crate-exec-preview:cargo-clippy","cost_s":1.2,"deps":[]},{"id":"crate-exec-preview:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-exec-proc:cargo-clippy","cost_s":1.1,"deps":[]},{"id":"crate-exec-proc:cargo-unit","cost_s":3.4,"deps":[]},{"id":"crate-exec-proto:cargo-clippy","cost_s":0.4,"deps":[]},{"id":"crate-exec-proto:cargo-unit","cost_s":2.2,"deps":[]},{"id":"crate-exec-pty:cargo-clippy","cost_s":0.5,"deps":[]},{"id":"crate-exec-pty:cargo-unit","cost_s":0.5,"deps":[]},{"id":"crate-exec-testkit:cargo-clippy","cost_s":3.0,"deps":[]},{"id":"crate-exec-testkit:cargo-unit","cost_s":4.5,"deps":[]},{"id":"crate-fuzzer-store:cargo-clippy","cost_s":9.2,"deps":[]},{"id":"crate-fuzzer-store:cargo-unit","cost_s":21.1,"deps":[]},{"id":"crate-harness-android:cargo-clippy","cost_s":23.2,"deps":[]},{"id":"crate-harness-android:cargo-unit","cost_s":25.2,"deps":[]},{"id":"crate-harness-browser:cargo-clippy","cost_s":21.2,"deps":[]},{"id":"crate-harness-browser:cargo-unit","cost_s":23.2,"deps":[]},{"id":"crate-harness-core:cargo-clippy","cost_s":21.2,"deps":[]},{"id":"crate-harness-core:cargo-unit","cost_s":25.3,"deps":[]},{"id":"crate-harness-flow:cargo-clippy","cost_s":13.6,"deps":[]},{"id":"crate-harness-flow:cargo-unit","cost_s":21.3,"deps":[]},{"id":"crate-knowledge:cargo-clippy","cost_s":9.0,"deps":[]},{"id":"crate-knowledge:cargo-unit","cost_s":8.7,"deps":[]},{"id":"crate-mimic-core:cargo-clippy","cost_s":8.6,"deps":[]},{"id":"crate-mimic-core:cargo-unit","cost_s":14.5,"deps":[]},{"id":"crate-mimic-coverage-core:cargo-clippy","cost_s":4.2,"deps":[]},{"id":"crate-mimic-coverage-core:cargo-unit","cost_s":7.1,"deps":[]},{"id":"crate-mimic-plan-core:cargo-clippy","cost_s":3.8,"deps":[]},{"id":"crate-mimic-plan-core:cargo-unit","cost_s":64.0,"deps":[]},{"id":"crate-mimic-proxy-core:cargo-clippy","cost_s":5.8,"deps":[]},{"id":"crate-mimic-proxy-core:cargo-unit","cost_s":40.2,"deps":[]},{"id":"crate-mimic-script-core:cargo-clippy","cost_s":5.8,"deps":[]},{"id":"crate-mimic-script-core:cargo-unit","cost_s":9.1,"deps":[]},{"id":"crate-mimic-script-host:cargo-clippy","cost_s":1.9,"deps":[]},{"id":"crate-mimic-script-host:cargo-unit","cost_s":4.1,"deps":[]},{"id":"crate-mimic-script-net:cargo-clippy","cost_s":3.5,"deps":[]},{"id":"crate-mimic-script-net:cargo-unit","cost_s":6.1,"deps":[]},{"id":"crate-mimic-script-orca:cargo-clippy","cost_s":3.0,"deps":[]},{"id":"crate-model-call:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-orca-core:cargo-clippy","cost_s":10.9,"deps":[]},{"id":"crate-orca-core:cargo-unit","cost_s":13.3,"deps":[]},{"id":"crate-orca-crypto:cargo-clippy","cost_s":7.6,"deps":[]},{"id":"crate-orca-crypto:cargo-unit","cost_s":20.2,"deps":[]},{"id":"crate-orca-map-accounts:cargo-clippy","cost_s":2.8,"deps":[]},{"id":"crate-orca-map-accounts:cargo-unit","cost_s":3.7,"deps":[]},{"id":"crate-orca-map-agent:cargo-clippy","cost_s":9.7,"deps":[]},{"id":"crate-orca-map-agent:cargo-unit","cost_s":11.7,"deps":[]},{"id":"crate-orca-map-browser:cargo-clippy","cost_s":6.0,"deps":[]},{"id":"crate-orca-map-browser:cargo-unit","cost_s":12.2,"deps":[]},{"id":"crate-orca-map-git:cargo-clippy","cost_s":8.6,"deps":[]},{"id":"crate-orca-map-git:cargo-unit","cost_s":7.2,"deps":[]},{"id":"crate-orca-map-hosted:cargo-clippy","cost_s":14.7,"deps":[]},{"id":"crate-orca-map-hosted:cargo-unit","cost_s":16.2,"deps":[]},{"id":"crate-orca-map-mobile:cargo-clippy","cost_s":5.7,"deps":[]},{"id":"crate-orca-map-mobile:cargo-unit","cost_s":22.8,"deps":[]},{"id":"crate-orca-map-schedules:cargo-clippy","cost_s":7.1,"deps":[]},{"id":"crate-orca-map-schedules:cargo-unit","cost_s":10.1,"deps":[]},{"id":"crate-orca-map-settings:cargo-clippy","cost_s":20.6,"deps":[]},{"id":"crate-orca-map-settings:cargo-unit","cost_s":15.1,"deps":[]},{"id":"crate-orca-map-state:cargo-clippy","cost_s":11.0,"deps":[]},{"id":"crate-orca-map-state:cargo-unit","cost_s":8.1,"deps":[]},{"id":"crate-orca-map-terminal:cargo-clippy","cost_s":14.6,"deps":[]},{"id":"crate-orca-map-terminal:cargo-unit","cost_s":9.4,"deps":[]},{"id":"crate-orca-map-workspace:cargo-clippy","cost_s":5.4,"deps":[]},{"id":"crate-orca-map-workspace:cargo-unit","cost_s":5.8,"deps":[]},{"id":"crate-orca-serve:cargo-clippy","cost_s":23.6,"deps":[]},{"id":"crate-orca-serve:cargo-unit","cost_s":35.3,"deps":[]},{"id":"crate-perf-store:cargo-clippy","cost_s":11.9,"deps":[]},{"id":"crate-perf-store:cargo-unit","cost_s":22.7,"deps":[]},{"id":"crate-pipeline-architecture:cargo-clippy","cost_s":5.6,"deps":[]},{"id":"crate-pipeline-architecture:cargo-unit","cost_s":7.4,"deps":[]},{"id":"crate-pipeline-reporting:cargo-clippy","cost_s":3.1,"deps":[]},{"id":"crate-pipeline-reporting:cargo-unit","cost_s":4.3,"deps":[]},{"id":"crate-pipeline:cargo-clippy","cost_s":25.8,"deps":[]},{"id":"crate-pipeline:cargo-unit","cost_s":34.3,"deps":[]},{"id":"crate-rca-agent-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-agent-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-cli-driver:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-cli-driver:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-code:cargo-clippy","cost_s":1.8,"deps":[]},{"id":"crate-rca-code:cargo-unit","cost_s":3.1,"deps":[]},{"id":"crate-rca-core:cargo-clippy","cost_s":2.1,"deps":[]},{"id":"crate-rca-core:cargo-unit","cost_s":4.6,"deps":[]},{"id":"crate-rca-exec-channel:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-exec-channel:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-exec:cargo-clippy","cost_s":14.1,"deps":[]},{"id":"crate-rca-exec:cargo-unit","cost_s":15.0,"deps":[]},{"id":"crate-rca-group-accounts:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-accounts:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-agent:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-agent:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-attachments:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-attachments:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-browser:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-browser:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-catalog:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-catalog:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-gateway:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-gateway:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-git:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-git:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-hosted:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-hosted:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-preview:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-preview:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-schedules:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-schedules:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-state:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-state:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-terminal:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-terminal:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-workspace:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-group-workspace:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-ladder:cargo-clippy","cost_s":1.7,"deps":[]},{"id":"crate-rca-ladder:cargo-unit","cost_s":4.4,"deps":[]},{"id":"crate-rca-service-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-service-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca-service:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-rca-service:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-rca:cargo-clippy","cost_s":16.3,"deps":[]},{"id":"crate-rca:cargo-unit","cost_s":20.7,"deps":[]},{"id":"crate-remote-chat-agent-core:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-core:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-host:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-host:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-opencode:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-render:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-render:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-speech:cargo-clippy","cost_s":5.0,"deps":[]},{"id":"crate-remote-chat-agent-speech:cargo-unit","cost_s":5.0,"deps":[]},{"id":"crate-secrets:cargo-clippy","cost_s":8.9,"deps":[]},{"id":"crate-secrets:cargo-unit","cost_s":8.8,"deps":[]},{"id":"crate-serve-lifecycle:cargo-clippy","cost_s":27.5,"deps":[]},{"id":"crate-serve-lifecycle:cargo-unit","cost_s":11.9,"deps":[]},{"id":"crate-t3-contracts:cargo-clippy","cost_s":11.7,"deps":[]},{"id":"crate-t3-contracts:cargo-unit","cost_s":23.5,"deps":[]},{"id":"crate-t3-core:cargo-clippy","cost_s":3.6,"deps":[]},{"id":"crate-t3-core:cargo-unit","cost_s":6.9,"deps":[]},{"id":"crate-t3-http:cargo-clippy","cost_s":15.5,"deps":[]},{"id":"crate-t3-http:cargo-unit","cost_s":13.2,"deps":[]},{"id":"crate-t3-serve:cargo-clippy","cost_s":28.4,"deps":[]},{"id":"crate-t3-store:cargo-clippy","cost_s":4.7,"deps":[]},{"id":"crate-telemetry:cargo-clippy","cost_s":5.1,"deps":[]},{"id":"crate-telemetry:cargo-unit","cost_s":13.6,"deps":[]},{"id":"crate-waits:cargo-clippy","cost_s":2.9,"deps":[]},{"id":"crate-wf-bench:cargo-clippy","cost_s":17.8,"deps":[]},{"id":"crate-wf-bench:cargo-unit","cost_s":27.8,"deps":[]},{"id":"crate-wf-bucket:cargo-clippy","cost_s":22.1,"deps":[]},{"id":"crate-wf-bucket:cargo-unit","cost_s":25.7,"deps":[]},{"id":"crate-wf-harness:cargo-clippy","cost_s":18.1,"deps":[]},{"id":"crate-wf-harness:cargo-unit","cost_s":23.8,"deps":[]},{"id":"crate-wf-kit:cargo-clippy","cost_s":4.0,"deps":[]},{"id":"crate-wf-kit:cargo-unit","cost_s":22.4,"deps":[]},{"id":"crate-wf-lazy:cargo-clippy","cost_s":3.4,"deps":[]},{"id":"crate-wf-lib:cargo-clippy","cost_s":7.5,"deps":[]},{"id":"crate-wf-lib:cargo-unit","cost_s":13.8,"deps":[]},{"id":"crate-wf-login:cargo-clippy","cost_s":18.9,"deps":[]},{"id":"crate-wf-login:cargo-unit","cost_s":15.9,"deps":[]},{"id":"crate-wf-mimic:cargo-clippy","cost_s":23.6,"deps":[]},{"id":"crate-wf-mimic:cargo-unit","cost_s":59.4,"deps":[]},{"id":"crate-wf-tailnet:cargo-clippy","cost_s":12.2,"deps":[]},{"id":"crate-wf-tailnet:cargo-unit","cost_s":11.4,"deps":[]},{"id":"crate-wf-testkit:cargo-clippy","cost_s":7.4,"deps":[]},{"id":"crate-wf-testkit:cargo-unit","cost_s":10.8,"deps":[]},{"id":"crate-wf:cargo-clippy","cost_s":25.8,"deps":[]},{"id":"crate-wf:cargo-unit","cost_s":49.2,"deps":[]}]
           TASKS
-          echo "rust_matrix=$(node tooling/ci/pack-bins.mts "$RUNNER_TEMP/rust-tasks.json" "$AFFECTED" 7 140)" >> "$GITHUB_OUTPUT"
+          echo "rust_checks_matrix=$(node tooling/ci/pack-bins.mts "$RUNNER_TEMP/rust_checks-tasks.json" "$AFFECTED" 4 140)" >> "$GITHUB_OUTPUT"
+      - id: pack-rust_flow
+        name: "The rust-flow runners for these projects"
+        env:
+          AFFECTED: "${{ steps.affected.outputs.affected }}"
+        run: |-
+          cat > "$RUNNER_TEMP/rust_flow-tasks.json" <<'TASKS'
+          [{"id":"crate-agent-api-client:cargo-flow","cost_s":9.8,"deps":[]},{"id":"crate-agent-config-sync:cargo-flow","cost_s":10.6,"deps":[]},{"id":"crate-blob-cache:cargo-flow","cost_s":12.8,"deps":[]},{"id":"crate-cdp:cargo-flow","cost_s":11.5,"deps":[]},{"id":"crate-cli-http:cargo-flow","cost_s":13.6,"deps":[]},{"id":"crate-conductor-serve:cargo-flow","cost_s":23.2,"deps":[]},{"id":"crate-deploy:cargo-flow","cost_s":165.5,"deps":[]},{"id":"crate-electron-run:cargo-flow","cost_s":4.7,"deps":[]},{"id":"crate-exec-hosted:cargo-flow","cost_s":3.6,"deps":[]},{"id":"crate-exec-testkit:cargo-flow","cost_s":99.0,"deps":[]},{"id":"crate-harness-flow:cargo-flow","cost_s":22.0,"deps":[]},{"id":"crate-knowledge:cargo-flow","cost_s":7.3,"deps":[]},{"id":"crate-mimic-core:cargo-flow","cost_s":15.4,"deps":[]},{"id":"crate-mimic-script-core:cargo-flow","cost_s":17.1,"deps":[]},{"id":"crate-mimic-script-host:cargo-flow","cost_s":3.7,"deps":[]},{"id":"crate-mimic-script-net:cargo-flow","cost_s":8.2,"deps":[]},{"id":"crate-mimic-script-orca:cargo-flow","cost_s":10.5,"deps":[]},{"id":"crate-orca-core:cargo-flow","cost_s":9.4,"deps":[]},{"id":"crate-orca-crypto:cargo-flow","cost_s":17.8,"deps":[]},{"id":"crate-orca-map-accounts:cargo-flow","cost_s":12.8,"deps":[]},{"id":"crate-orca-map-agent:cargo-flow","cost_s":13.7,"deps":[]},{"id":"crate-orca-map-browser:cargo-flow","cost_s":9.9,"deps":[]},{"id":"crate-orca-map-git:cargo-flow","cost_s":7.9,"deps":[]},{"id":"crate-orca-map-hosted:cargo-flow","cost_s":11.1,"deps":[]},{"id":"crate-orca-map-mobile:cargo-flow","cost_s":85.2,"deps":[]},{"id":"crate-orca-map-schedules:cargo-flow","cost_s":8.9,"deps":[]},{"id":"crate-orca-map-state:cargo-flow","cost_s":12.2,"deps":[]},{"id":"crate-orca-map-terminal:cargo-flow","cost_s":9.5,"deps":[]},{"id":"crate-orca-map-workspace:cargo-flow","cost_s":5.4,"deps":[]},{"id":"crate-orca-serve:cargo-flow","cost_s":51.9,"deps":[]},{"id":"crate-pipeline:cargo-contract","cost_s":2.9,"deps":[]},{"id":"crate-pipeline:cargo-contract-nx_cache","cost_s":279.6,"deps":[]},{"id":"crate-pipeline:cargo-contract-nx_crates","cost_s":101.6,"deps":[]},{"id":"crate-pipeline:cargo-flow","cost_s":78.8,"deps":[]},{"id":"crate-rca-code:cargo-flow","cost_s":9.4,"deps":[]},{"id":"crate-rca-core:cargo-flow","cost_s":7.0,"deps":[]},{"id":"crate-rca-exec:cargo-flow","cost_s":72.0,"deps":[]},{"id":"crate-rca-ladder:cargo-flow","cost_s":7.2,"deps":[]},{"id":"crate-rca:cargo-flow","cost_s":95.1,"deps":[]},{"id":"crate-secrets:cargo-flow","cost_s":13.9,"deps":[]},{"id":"crate-t3-serve:cargo-flow","cost_s":71.3,"deps":[]},{"id":"crate-telemetry:cargo-flow","cost_s":22.5,"deps":[]},{"id":"crate-wf-bench:cargo-flow","cost_s":29.8,"deps":[]},{"id":"crate-wf-bucket:cargo-flow","cost_s":36.6,"deps":[]},{"id":"crate-wf-harness:cargo-flow","cost_s":29.9,"deps":[]},{"id":"crate-wf-lazy:cargo-flow","cost_s":2.2,"deps":[]},{"id":"crate-wf-lib:cargo-flow","cost_s":19.1,"deps":[]},{"id":"crate-wf-login:cargo-flow","cost_s":16.1,"deps":[]},{"id":"crate-wf-mimic:cargo-flow","cost_s":67.0,"deps":[]},{"id":"crate-wf-tailnet:cargo-flow","cost_s":12.6,"deps":[]},{"id":"crate-wf:cargo-flow","cost_s":73.1,"deps":[]}]
+          TASKS
+          echo "rust_flow_matrix=$(node tooling/ci/pack-bins.mts "$RUNNER_TEMP/rust_flow-tasks.json" "$AFFECTED" 4 140)" >> "$GITHUB_OUTPUT"
   wf-build:
     name: wf-build
     needs:
@@ -124,17 +134,17 @@ jobs:
           upload: true
           pin-weights: true
           bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
-  rust:
+  rust-checks:
     name: "${{ matrix.bin.label }}"
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.rust == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.rust-checks == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        bin: "${{ fromJSON(needs.plan.outputs.rust_matrix) }}"
+        bin: "${{ fromJSON(needs.plan.outputs.rust_checks_matrix) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -142,7 +152,7 @@ jobs:
           clean: false
       - uses: ./.github/actions/setup-job
         with:
-          job: "rust-${{ matrix.bin.i }}"
+          job: "rust-checks-${{ matrix.bin.i }}"
           wf-source: artifact
           tailnet: "false"
       - uses: ./.github/actions/install-test-deps
@@ -172,7 +182,65 @@ jobs:
         if: "${{ matrix.bin.t['cargo-clippy'] != '' }}"
         env:
           PROJECTS: "${{ matrix.bin.t['cargo-clippy'] }}"
-        run: "wf ci run-targets --stage flow-tests --target cargo-clippy --projects \"$PROJECTS\""
+        run: "wf ci run-targets --stage typecheck-lint-unit-tests --target cargo-clippy --projects \"$PROJECTS\""
+      - name: cargo-unit
+        if: "${{ matrix.bin.t['cargo-unit'] != '' }}"
+        env:
+          PROJECTS: "${{ matrix.bin.t['cargo-unit'] }}"
+        run: "wf ci run-targets --stage typecheck-lint-unit-tests --target cargo-unit --projects \"$PROJECTS\""
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        if: "${{ !cancelled() }}"
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "${{ matrix.bin.i }}"
+  rust-flow:
+    name: "${{ matrix.bin.label }}"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.rust-flow == 'true')"
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bin: "${{ fromJSON(needs.plan.outputs.rust_flow_matrix) }}"
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: "rust-flow-${{ matrix.bin.i }}"
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          playwright: "true"
+          opencode: "true"
+          bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "${{ matrix.bin.i }}"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: cargo-contract
         if: "${{ matrix.bin.t['cargo-contract'] != '' }}"
         env:
@@ -193,11 +261,6 @@ jobs:
         env:
           PROJECTS: "${{ matrix.bin.t['cargo-flow'] }}"
         run: "wf ci run-targets --stage flow-tests --target cargo-flow --projects \"$PROJECTS\""
-      - name: cargo-unit
-        if: "${{ matrix.bin.t['cargo-unit'] != '' }}"
-        env:
-          PROJECTS: "${{ matrix.bin.t['cargo-unit'] }}"
-        run: "wf ci run-targets --stage flow-tests --target cargo-unit --projects \"$PROJECTS\""
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
@@ -207,12 +270,12 @@ jobs:
           mode: save
           stage: flow-tests
           shard: "${{ matrix.bin.i }}"
-  node-1:
-    name: "check:bundle, check:imports, lint, lint:adapters +20 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +38"
+  node-checks-1:
+    name: "check:bundle, check:imports, lint, lint:adapters +18 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +42"
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-checks-1 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -221,7 +284,7 @@ jobs:
           clean: false
       - uses: ./.github/actions/setup-job
         with:
-          job: node-1
+          job: node-checks-1
           wf-source: artifact
           tailnet: "false"
       - uses: ./.github/actions/install-test-deps
@@ -239,203 +302,21 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-storage"
+          projects="feature-notifications,feature-profile,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:imports --projects "$projects"
       - name: lint
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@db/ci-store,@lib/hook-runtime,@lib/skin,feature-appearance,feature-leetcode,feature-storage,mimic-drivers"
+          projects="@app/leetcode-backend,@app/remote-chat-agent,@db/ci-store,@db/fuzzer-store,@feature/shell,@lib/app-di,@lib/app-platform,@lib/browser-client,@lib/device-frame,@lib/flow-test-harness,@lib/gesture-geometry,@lib/hook-runtime,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/skin,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/browser-harness,expo-hello-world-app-2-workspace,feature-appearance,feature-notifications,feature-profile,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects "$projects"
       - name: "lint:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/app-config,@lib/browser-client,@lib/logging,@lib/orca-skin,@lib/tracing"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:adapters --projects "$projects"
-      - name: "lint:core"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/app-di,@lib/device-frame,@lib/hook-runtime,@lib/keyboard,@lib/rn-skin,@lib/tamagui-design-system,@tooling/browser-harness"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:core --projects "$projects"
-      - name: "lint:data"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,feature-dashboards,feature-storage"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:data --projects "$projects"
-      - name: "lint:di"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-about,feature-appearance,feature-tamil-writing"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:di --projects "$projects"
-      - name: "lint:domain"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-leetcode,feature-notifications"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:domain --projects "$projects"
-      - name: "lint:ports"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/code-editor-api,@lib/webview-rpc"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ports --projects "$projects"
-      - name: "lint:routes"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-profile"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:routes --projects "$projects"
-      - name: "lint:state"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/shell,feature-storage"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:state --projects "$projects"
-      - name: "lint:ui"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-appearance,feature-leetcode"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ui --projects "$projects"
-      - name: "test:flow"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/leetcode-backend,@app/remote-chat-agent,@lib/service-kit"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow --projects "$projects"
-      - name: "test:flow:rn"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="mla-tamagui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow:rn --projects "$projects"
-      - name: "test:layer-coverage"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="mla-tamagui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:layer-coverage --projects "$projects"
-      - name: "test:unit"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@db/ci-store,@lib/effects,@lib/gesture-geometry,@lib/hook-runtime,@lib/orca-skin,@lib/shadcn-skin,@lib/skin,feature-appearance,feature-dashboards,mla-tamagui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects "$projects"
-      - name: "test:unit:adapters"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/mock-keyboard,@lib/navigation,@lib/waits,@tooling/device-frame-ui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:adapters --projects "$projects"
-      - name: "test:unit:core"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/skin"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:core --projects "$projects"
-      - name: "test:unit:data"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-about,feature-dashboards,feature-notifications,feature-tamil-writing"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:data --projects "$projects"
-      - name: "test:unit:di"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-about,feature-profile"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:di --projects "$projects"
-      - name: "test:unit:domain"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-leetcode,feature-storage"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:domain --projects "$projects"
-      - name: "test:unit:state"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,feature-appearance"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:state --projects "$projects"
-      - name: "test:unit:ui"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,feature-notifications,feature-tamil-writing"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:ui --projects "$projects"
-      - name: typecheck
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/remote-chat-agent-contracts,@db/fuzzer-store,@feature/shell,@lib/app-di,@lib/code-editor-api,@lib/gesture-geometry,@lib/keyboard,@lib/logging,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@tooling/ci-dashboard"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target typecheck --projects "$projects"
-  node-2:
-    name: "check:imports, lint, lint:adapters, lint:affected +17 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +35"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-2 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: node-2
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          playwright: "true"
-          references: "true"
-      - name: "check:imports"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-about,feature-appearance,feature-dashboards,feature-leetcode,feature-profile"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:imports --projects "$projects"
-      - name: lint
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@lib/device-frame,@lib/lint-rules,@lib/navigation,@tooling/ci-dashboard,feature-about,mla-tamagui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects "$projects"
-      - name: "lint:adapters"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/keyboard,@tooling/browser-harness"
+          projects="@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/logging,@lib/mock-keyboard,@lib/navigation,@lib/orca-skin,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:adapters --projects "$projects"
       - name: "lint:affected"
@@ -449,302 +330,127 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/code-editor-api,@lib/mock-keyboard,@lib/navigation,@lib/webview-rpc,@tooling/device-frame-ui"
+          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/device-frame,@lib/hook-runtime,@lib/keyboard,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-design-system,@lib/tamagui-skin,@tooling/browser-harness"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:core --projects "$projects"
       - name: "lint:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-appearance,feature-tamil-writing"
+          projects="@feature/coding-agent,feature-dashboards,feature-notifications,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:data --projects "$projects"
       - name: "lint:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-leetcode,feature-notifications"
+          projects="feature-about,feature-appearance,feature-profile,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:di --projects "$projects"
       - name: "lint:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-about,feature-dashboards,feature-profile"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:domain --projects "$projects"
-      - name: "lint:routes"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-storage"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:routes --projects "$projects"
-      - name: "lint:state"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-appearance,feature-tamil-writing"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:state --projects "$projects"
-      - name: "lint:ui"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/tamagui-design-system,feature-about,feature-notifications"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ui --projects "$projects"
-      - name: "test:flow"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="mla-tamagui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow --projects "$projects"
-      - name: "test:unit"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/remote-chat-agent,@lib/app-di,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/navigation,@lib/rn-skin,@lib/tamagui-design-system,@lib/waits,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-storage"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects "$projects"
-      - name: "test:unit:adapters"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/app-config,@lib/app-platform"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:adapters --projects "$projects"
-      - name: "test:unit:core"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/keyboard,@lib/orca-skin,@lib/shadcn-skin,@lib/tamagui-skin"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:core --projects "$projects"
-      - name: "test:unit:data"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,feature-profile"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:data --projects "$projects"
-      - name: "test:unit:di"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-dashboards,feature-leetcode,feature-storage"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:di --projects "$projects"
-      - name: "test:unit:domain"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,feature-appearance"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:domain --projects "$projects"
-      - name: "test:unit:state"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-notifications,feature-tamil-writing"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:state --projects "$projects"
-      - name: "test:unit:ui"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-profile"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:ui --projects "$projects"
-      - name: typecheck
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/leetcode-backend,@db/ci-store,@lib/app-config,@lib/flow-test-harness,@lib/tamagui-skin,@lib/waits,@lib/webview-rpc,mimic-drivers"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target typecheck --projects "$projects"
-  node-3:
-    name: "check:imports, lint, lint:adapters, lint:core +18 · @app/remote-chat-agent, @app/remote-chat-agent-contracts, @db/perf-store +34"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-3 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: node-3
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          playwright: "true"
-          references: "true"
-      - name: "check:imports"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-notifications"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:imports --projects "$projects"
-      - name: lint
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,@lib/app-config,@lib/app-platform,@lib/browser-client,@lib/flow-test-harness,@lib/gesture-geometry,@lib/logging,@lib/mock-keyboard,@lib/tracing,@lib/webview-rpc,@tooling/browser-harness,feature-dashboards,feature-notifications,feature-tamil-writing"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects "$projects"
-      - name: "lint:adapters"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/waits"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:adapters --projects "$projects"
-      - name: "lint:core"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@lib/skin"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:core --projects "$projects"
-      - name: "lint:data"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-profile"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:data --projects "$projects"
-      - name: "lint:di"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,feature-storage"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:di --projects "$projects"
-      - name: "lint:domain"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-appearance,feature-tamil-writing"
+          projects="@feature/coding-agent,feature-about,feature-leetcode,feature-notifications,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:domain --projects "$projects"
       - name: "lint:ports"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/keyboard,@lib/skin"
+          projects="@lib/code-editor-api,@lib/webview-rpc"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ports --projects "$projects"
       - name: "lint:routes"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-leetcode,feature-notifications"
+          projects="@feature/coding-agent,feature-appearance,feature-dashboards,feature-profile,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:routes --projects "$projects"
       - name: "lint:state"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-profile"
+          projects="@feature/shell,feature-about,feature-leetcode,feature-notifications,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:state --projects "$projects"
       - name: "lint:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-dashboards,feature-storage"
+          projects="feature-appearance,feature-leetcode,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ui --projects "$projects"
-      - name: "test:flow"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@feature/coding-agent,mimic-drivers"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow --projects "$projects"
-      - name: "test:flow:shadcn"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="mla-tamagui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow:shadcn --projects "$projects"
       - name: "test:unit"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@db/perf-store,@lib/app-config,@lib/flow-test-harness,@lib/logging,feature-profile,mimic-drivers"
+          projects="@app/remote-chat-agent,@app/remote-chat-agent-contracts,@db/ci-store,@lib/app-di,@lib/app-platform,@lib/code-editor-api,@lib/flow-test-harness,@lib/hook-runtime,@lib/logging,@lib/mock-keyboard,@lib/orca-skin,@lib/rn-skin,@lib/skin,@lib/tamagui-skin,@lib/tracing,@lib/webview-rpc,@tooling/browser-harness,@tooling/ci-dashboard,feature-about,feature-kit,feature-storage,mimic-drivers"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects "$projects"
       - name: "test:unit:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/logging,@lib/tracing,@lib/webview-rpc"
+          projects="@lib/app-config,@lib/keyboard,@lib/mock-keyboard,@lib/navigation,@lib/waits,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:adapters --projects "$projects"
       - name: "test:unit:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/app-di,@lib/mock-keyboard,@lib/navigation,@lib/rn-skin,@tooling/browser-harness,@tooling/device-frame-ui"
+          projects="@lib/code-editor-api,@lib/device-frame,@lib/hook-runtime,@lib/webview-rpc"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:core --projects "$projects"
       - name: "test:unit:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance,feature-leetcode"
+          projects="feature-notifications,feature-storage,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:data --projects "$projects"
       - name: "test:unit:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-notifications,feature-tamil-writing"
+          projects="feature-about,feature-appearance,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:di --projects "$projects"
       - name: "test:unit:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-profile"
+          projects="feature-about,feature-leetcode,feature-notifications,feature-storage,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:domain --projects "$projects"
       - name: "test:unit:state"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/shell,feature-about,feature-leetcode,feature-storage"
+          projects="feature-appearance,feature-dashboards,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:state --projects "$projects"
       - name: "test:unit:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/shell,@lib/tamagui-design-system,feature-appearance,feature-dashboards,feature-leetcode"
+          projects="@feature/coding-agent,@feature/shell,feature-about,feature-notifications,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:ui --projects "$projects"
       - name: typecheck
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent,@db/perf-store,@lib/app-platform,@lib/browser-client,@lib/device-frame,@lib/effects,@lib/skin,@lib/tracing,@tooling/browser-harness,mla-tamagui"
+          projects="@app/leetcode-backend,@app/remote-chat-agent,@db/fuzzer-store,@feature/shell,@lib/app-config,@lib/app-di,@lib/app-platform,@lib/gesture-geometry,@lib/keyboard,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tamagui-design-system,@lib/tamagui-skin,@lib/tracing,@lib/webview-rpc,@tooling/ci-dashboard,mimic-drivers"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target typecheck --projects "$projects"
-  node-4:
-    name: "check:bundle:editor, check:bundle:javascript, check:bundle:pyodide, check:imports +21 · @app/leetcode-auth-cookie-capture, @app/remote-chat-agent-contracts, @backend/reporting-service +37"
+  node-checks-2:
+    name: "check:bundle:editor, check:bundle:javascript, check:bundle:pyodide, check:imports +21 · @app/remote-chat-agent-contracts, @db/ci-store, @db/fuzzer-store +41"
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-4 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-checks-2 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -753,7 +459,7 @@ jobs:
           clean: false
       - uses: ./.github/actions/setup-job
         with:
-          job: node-4
+          job: node-checks-2
           wf-source: artifact
           tailnet: "false"
       - uses: ./.github/actions/install-test-deps
@@ -785,126 +491,126 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-tamil-writing"
+          projects="feature-about,feature-appearance,feature-dashboards,feature-leetcode,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:imports --projects "$projects"
       - name: lint
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@db/fuzzer-store,@feature/shell,@lib/app-di,@lib/code-editor-api,@lib/effects,@lib/keyboard,@lib/tamagui-design-system,@lib/waits,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,feature-profile"
+          projects="@app/remote-chat-agent-contracts,@db/perf-store,@feature/coding-agent,@lib/app-config,@lib/code-editor-api,@lib/effects,@lib/navigation,@lib/tamagui-design-system,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-about,feature-dashboards,feature-leetcode,feature-storage,mimic-drivers,mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects "$projects"
       - name: "lint:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/app-platform,@lib/code-editor-api,@lib/mock-keyboard,@lib/navigation,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-skin,@lib/webview-rpc,@tooling/device-frame-ui"
+          projects="@lib/app-config,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/keyboard,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-skin,@tooling/browser-harness"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:adapters --projects "$projects"
       - name: "lint:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/orca-skin,@lib/shadcn-skin,@lib/tamagui-skin,@lib/tracing"
+          projects="@lib/code-editor-api,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/navigation,@lib/skin,@lib/tracing,@lib/webview-rpc,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:core --projects "$projects"
       - name: "lint:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-leetcode,feature-notifications"
+          projects="feature-about,feature-appearance,feature-leetcode,feature-profile,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:data --projects "$projects"
       - name: "lint:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-dashboards,feature-profile"
+          projects="@feature/coding-agent,feature-dashboards,feature-leetcode,feature-notifications,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:di --projects "$projects"
       - name: "lint:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-storage"
+          projects="feature-appearance,feature-dashboards,feature-profile,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:domain --projects "$projects"
+      - name: "lint:ports"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/keyboard,@lib/skin"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ports --projects "$projects"
       - name: "lint:routes"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-appearance,feature-dashboards,feature-tamil-writing"
+          projects="feature-about,feature-leetcode,feature-notifications,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:routes --projects "$projects"
       - name: "lint:state"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-about,feature-dashboards,feature-leetcode,feature-notifications"
+          projects="@feature/coding-agent,feature-appearance,feature-dashboards,feature-profile,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:state --projects "$projects"
       - name: "lint:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,@feature/shell,feature-profile,feature-tamil-writing"
+          projects="@feature/coding-agent,@feature/shell,@lib/tamagui-design-system,feature-about,feature-dashboards,feature-notifications,feature-storage,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ui --projects "$projects"
-      - name: "test:flow"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/leetcode-auth-cookie-capture,@backend/reporting-service"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow --projects "$projects"
-      - name: "test:flow:orca"
+      - name: "test:layer-coverage"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
           projects="mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow:orca --projects "$projects"
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:layer-coverage --projects "$projects"
       - name: "test:unit"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/keyboard,@lib/lint-rules,@lib/mock-keyboard,@lib/tamagui-skin,@lib/tracing,@lib/webview-rpc,@tooling/browser-harness,feature-about,feature-kit,feature-leetcode,feature-notifications,feature-tamil-writing"
+          projects="@db/fuzzer-store,@db/perf-store,@feature/coding-agent,@lib/app-config,@lib/browser-client,@lib/device-frame,@lib/effects,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/navigation,@lib/shadcn-skin,@lib/tamagui-design-system,@lib/waits,@tooling/device-frame-ui,feature-appearance,feature-dashboards,feature-leetcode,feature-notifications,feature-profile,feature-tamil-writing,mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects "$projects"
       - name: "test:unit:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/keyboard,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-skin"
+          projects="@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/logging,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-skin,@lib/tracing,@lib/webview-rpc"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:adapters --projects "$projects"
       - name: "test:unit:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/code-editor-api,@lib/device-frame,@lib/gesture-geometry,@lib/hook-runtime,@lib/lint-rules,@lib/logging,@lib/tracing,@lib/webview-rpc"
+          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tamagui-skin,@lib/tracing,@tooling/browser-harness,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:core --projects "$projects"
       - name: "test:unit:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-storage"
+          projects="@feature/coding-agent,feature-about,feature-appearance,feature-dashboards,feature-leetcode,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:data --projects "$projects"
       - name: "test:unit:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance"
+          projects="feature-dashboards,feature-leetcode,feature-notifications,feature-storage,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:di --projects "$projects"
       - name: "test:unit:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-dashboards,feature-notifications,feature-tamil-writing"
+          projects="@feature/coding-agent,feature-appearance,feature-dashboards,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:domain --projects "$projects"
       - name: "test:unit:judge"
@@ -918,25 +624,102 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-dashboards,feature-profile"
+          projects="@feature/coding-agent,@feature/shell,feature-about,feature-leetcode,feature-notifications,feature-storage,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:state --projects "$projects"
       - name: "test:unit:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-storage"
+          projects="@lib/tamagui-design-system,feature-appearance,feature-dashboards,feature-leetcode,feature-profile,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:ui --projects "$projects"
       - name: typecheck
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,@lib/lint-rules,@lib/mock-keyboard,@lib/shadcn-skin,@lib/tamagui-design-system,@tooling/device-frame-ui,expo-hello-world-app-2-workspace"
+          projects="@app/remote-chat-agent-contracts,@db/ci-store,@db/perf-store,@feature/coding-agent,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/effects,@lib/flow-test-harness,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/navigation,@lib/waits,@tooling/browser-harness,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target typecheck --projects "$projects"
+  node-flow-1:
+    name: "test:flow, test:flow:rn · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent +2"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-flow-1 == 'true')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: node-flow-1
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
+          references: "true"
+      - name: "test:flow"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@app/leetcode-auth-cookie-capture,@app/leetcode-backend,@app/remote-chat-agent,@lib/service-kit,mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage flow-tests --target test:flow --projects "$projects"
+      - name: "test:flow:rn"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage flow-tests --target test:flow:rn --projects "$projects"
+  node-flow-2:
+    name: "test:flow, test:flow:orca, test:flow:shadcn · @backend/reporting-service, @feature/coding-agent, mimic-drivers +1"
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-flow-2 == 'true')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: node-flow-2
+          wf-source: artifact
+          tailnet: "false"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
+          references: "true"
+      - name: "test:flow"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@backend/reporting-service,@feature/coding-agent,mimic-drivers"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage flow-tests --target test:flow --projects "$projects"
+      - name: "test:flow:orca"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage flow-tests --target test:flow:orca --projects "$projects"
+      - name: "test:flow:shadcn"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage flow-tests --target test:flow:shadcn --projects "$projects"
   cli-e2e-1:
-    name: "cli-e2e-tests 1/4 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
+    name: "cli-e2e-tests 1/3 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
     needs:
       - plan
       - wf-build
@@ -964,9 +747,9 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/4"
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/3"
   cli-e2e-2:
-    name: "cli-e2e-tests 2/4 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
+    name: "cli-e2e-tests 2/3 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
     needs:
       - plan
       - wf-build
@@ -994,9 +777,9 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/4"
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/3"
   cli-e2e-3:
-    name: "cli-e2e-tests 3/4 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
+    name: "cli-e2e-tests 3/3 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
     needs:
       - plan
       - wf-build
@@ -1024,37 +807,7 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
       - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/4"
-  cli-e2e-4:
-    name: "cli-e2e-tests 4/4 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.cli-e2e-4 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: cli-e2e-4
-          wf-source: artifact
-          tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          playwright: "true"
-          ffmpeg: "true"
-          opencode: "true"
-          rust: "true"
-          browser-harness: "true"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 4/4"
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/3"
   integration-1:
     name: "integration-tests 1/5 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +18 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
     needs:
@@ -1380,15 +1133,15 @@ jobs:
     needs:
       - plan
       - wf-build
-      - rust
-      - node-1
-      - node-2
-      - node-3
-      - node-4
+      - rust-checks
+      - rust-flow
+      - node-checks-1
+      - node-checks-2
+      - node-flow-1
+      - node-flow-2
       - cli-e2e-1
       - cli-e2e-2
       - cli-e2e-3
-      - cli-e2e-4
       - integration-1
       - integration-2
       - integration-3
@@ -1481,15 +1234,15 @@ jobs:
     needs:
       - plan
       - wf-build
-      - rust
-      - node-1
-      - node-2
-      - node-3
-      - node-4
+      - rust-checks
+      - rust-flow
+      - node-checks-1
+      - node-checks-2
+      - node-flow-1
+      - node-flow-2
       - cli-e2e-1
       - cli-e2e-2
       - cli-e2e-3
-      - cli-e2e-4
       - integration-1
       - integration-2
       - integration-3

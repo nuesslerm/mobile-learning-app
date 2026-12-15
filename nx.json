@@ -95,8 +95,7 @@
     "lint": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       },
       "inputs": [
         "default",
@@ -106,8 +105,7 @@
     "typecheck": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       },
       "inputs": [
         "default",
@@ -170,8 +168,7 @@
     "test:unit": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       },
       "inputs": [
         "default",
@@ -181,8 +178,7 @@
     "test:flow": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "flow-tests"
+        "lane": "node-flow"
       },
       "inputs": [
         "default",
@@ -193,8 +189,7 @@
     "test:flow:orca": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "flow-tests"
+        "lane": "node-flow"
       },
       "inputs": [
         "default",
@@ -205,8 +200,7 @@
     "test:flow:rn": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "flow-tests"
+        "lane": "node-flow"
       },
       "inputs": [
         "default",
@@ -217,8 +211,7 @@
     "test:flow:shadcn": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "flow-tests"
+        "lane": "node-flow"
       },
       "inputs": [
         "default",
@@ -229,8 +222,7 @@
     "test:integration": {
       "cache": true,
       "metadata": {
-        "jobKind": "integration",
-        "shardGroup": "integration-tests"
+        "lane": "integration"
       },
       "inputs": [
         "default",
@@ -241,8 +233,7 @@
     "check:editor-bundle": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       },
       "inputs": [
         {
@@ -276,8 +267,7 @@
     "check:pyodide": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       },
       "inputs": [
         {
@@ -303,8 +293,7 @@
     "check:js-runner": {
       "cache": true,
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       },
       "inputs": [
         {
@@ -335,26 +324,22 @@
     },
     "lint:*": {
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       }
     },
     "test:unit:*": {
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       }
     },
     "test:layer-coverage": {
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       }
     },
     "check:*": {
       "metadata": {
-        "jobKind": "node",
-        "shardGroup": "typecheck-lint-unit-tests"
+        "lane": "node-checks"
       }
     }
   },

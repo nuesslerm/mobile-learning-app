@@ -16,7 +16,7 @@ interface RustTask {
   inputs: Input[];
   outputs: string[];
   options: { cwd: string; command: string };
-  metadata?: { jobKind: string; shardGroup: string };
+  metadata?: { lane: string };
 }
 
 type Groups = Record<string, string[]>;
@@ -336,16 +336,16 @@ const rustTask = (inputs: Input[], command: string, records?: string): RustTask 
   };
 };
 
-// Where a cargo task is placed in CI: `jobKind` is the kind of job that runs it, `shardGroup` the group whose measured seconds its shards deal by
-const ciTags = (target: string): { jobKind: string; shardGroup: string } | null => {
-  if (target === 'cargo-clippy' || target === 'cargo-unit') return { jobKind: 'rust', shardGroup: 'typecheck-lint-unit-tests' };
-  if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return { jobKind: 'rust', shardGroup: 'flow-tests' };
-  if (target.startsWith('cargo-e2e')) return { jobKind: 'cli-e2e', shardGroup: 'cli-e2e-tests' };
-  if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return { jobKind: 'integration', shardGroup: 'integration-tests' };
+// The CI lane a cargo task runs in: its tasks share jobs, and a staged lane deals them across shards by measured seconds
+const ciLane = (target: string): string | null => {
+  if (target === 'cargo-clippy' || target === 'cargo-unit') return 'rust-checks';
+  if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return 'rust-flow';
+  if (target.startsWith('cargo-e2e')) return 'cli-e2e';
+  if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return 'integration';
   return null;
 };
 const withCiTags = (targets: Record<string, RustTask>): Record<string, RustTask> =>
-  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, ciTags(name) ? { ...task, metadata: ciTags(name)! } : task]));
+  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, ciLane(name) ? { ...task, metadata: { lane: ciLane(name)! } } : task]));
 
 // package.json files are matched too, though only read: Nx re-runs a plugin when a file it matched changed, and a script's
 // `cargo -p <crate>` is a dependency

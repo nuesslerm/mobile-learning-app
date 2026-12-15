@@ -84,12 +84,8 @@ function dealtUnits(fields: Record<string, string>): string[][] {
 const unitName = (test: string, pairs: string[]) =>
   `${test}--${pairs.map((a) => a.replace(/[=/ ]/g, '-')).join('-')}`;
 
-// Where an e2e target is placed in CI: the kind of job that runs it, and the group whose measured seconds its shards deal by
-const CI_TAGS: Record<string, { jobKind: string; shardGroup: string }> = {
-  browser: { jobKind: 'browser', shardGroup: 'browser-e2e-tests' },
-  android: { jobKind: 'android', shardGroup: 'android-e2e-tests' },
-  ios: { jobKind: 'macos', shardGroup: 'ios-e2e-tests' },
-};
+// The CI lane an e2e target runs in: its tests share jobs and are dealt across shards by measured seconds
+const CI_LANES: Record<string, string> = { browser: 'browser', android: 'android', ios: 'macos' };
 
 function project(root: string, file: string, fields: Record<string, string>, name?: string): ProjectConfiguration & { root: string } {
   const test = name ?? basename(file, '.lua');
@@ -129,7 +125,7 @@ function project(root: string, file: string, fields: Record<string, string>, nam
     targets[`e2e-${platform}`] = {
       executor: 'nx:run-commands',
       cache: true,
-      metadata: CI_TAGS[platform],
+      metadata: { lane: CI_LANES[platform] },
       inputs,
       outputs: [`{workspaceRoot}/${out}`],
       options: {
