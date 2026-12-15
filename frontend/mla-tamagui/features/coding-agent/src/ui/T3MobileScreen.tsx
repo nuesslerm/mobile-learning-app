@@ -19,7 +19,7 @@ import { T3PairingScreen } from './T3PairingScreen';
 import { useT3Mobile } from '../state/useT3Mobile';
 import { useThreadCheckout } from '../state/sessionQueries';
 import { useRouteFocus } from '../state/useRouteFocus';
-import { pageContext, usePageContext } from '../state/pageContextStore';
+import { pageContext, usePageContextStore } from '../state/pageContextStore';
 import { summarizePageElement } from '../domain/workspaceTabs/pageContext';
 
 export function T3MobileScreen({ threadId }: { threadId?: string }) {
@@ -36,7 +36,7 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
   const { workspaceTabs } = useCodingAgentPorts();
   const hostOpen = host === '1' && !threadId;
   const state = useT3Mobile(api, hostOpen, threadId, checkoutId);
-  const pageElement = usePageContext();
+  const pageElement = usePageContextStore((state) => state.element);
   const focused = useRouteFocus();
   const resolvedCheckout = useThreadCheckout(api, state.pair, threadId, checkoutId, focused && state.connected);
   const checkoutMissing = resolvedCheckout.error instanceof WorktreeMissing && !resolvedCheckout.isFetching;

@@ -849,6 +849,20 @@ describe('Orca chat with the T3 transport', () => {
     await waitFor(() => expect(screen.queryByTestId('ComposerPageContext')).toBeNull());
   });
 
+  it('Given a draft with page context, when its chip is tapped, then the context clears and the text stays', async () => {
+    const session = await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: backend() } } });
+    const field = await screen.findByPlaceholderText('Ask anything, @ to mention files, / for commands') as HTMLTextAreaElement;
+    act(() => pageContext.set({ route: '/library', tag: 'button', label: 'Buy' }));
+    await screen.findByTestId('ComposerPageContext');
+    await userEvent.type(field, 'Keep this draft');
+
+    await session.tap('ComposerPageContext');
+
+    await waitFor(() => expect(screen.queryByTestId('ComposerPageContext')).toBeNull());
+    expect(pageContext.get()).toBeNull();
+    expect(field.value).toBe('Keep this draft');
+  });
+
   it('Given a structured chat, when picking or submitting /resume, then the notice preserves the draft and sends no turn', async () => {
     const port = backend();
     const open = port.open;

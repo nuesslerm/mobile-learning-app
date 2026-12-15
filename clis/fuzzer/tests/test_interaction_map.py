@@ -272,6 +272,29 @@ class InteractionMapTests(unittest.TestCase):
         self.assertTrue(all(edges[a["id"]]["to"] for a in actions["Done"]))
         self.assertIsNone(edges[actions["Other"][0]["id"]]["to"])
 
+    def test_given_a_readonly_state_facade_when_mapped_then_clear_writes_the_store_field(self) -> None:
+        self.write("app/index.tsx", """
+            import { create } from 'zustand';
+            const usePage = create<{ element: string | null; clear: () => void }>(
+              set => ({ element: null, clear: () => set({ element: null }) })
+            );
+            const page = { clear: () => usePage.getState().clear() } as const;
+            const mutable = { clear: () => usePage.getState().clear() };
+            export default function Screen() {
+              const picked = usePage(state => state.element);
+              return <>{picked && <Pressable testID="Context" onPress={page.clear} />}
+                <Pressable testID="Mutable" onPress={mutable.clear} /></>;
+            }
+        """)
+
+        result = self.analyze()
+        actions = {a["selector"]["value"]: a for a in result["interactions"]}
+        self.assertEqual(actions["Context"]["stateEffect"]["store"], "usePage")
+        self.assertEqual(actions["Context"]["stateEffect"]["state"], "element")
+        self.assertEqual(actions["Context"]["stateEffect"]["value"], {"kind": "literal", "value": None})
+        self.assertIn({"expression": "picked", "when": True}, actions["Context"]["conditions"])
+        self.assertEqual(actions["Mutable"]["resolution"], "unresolved")
+
     def test_given_a_runtime_tab_list_when_mapped_then_its_destination_is_unresolved(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ tabs }) {

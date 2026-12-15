@@ -84,6 +84,20 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
   function resolve(symbol: ts.Symbol | undefined) {
     return symbol && (symbol.flags & ts.SymbolFlags.Alias) ? checker.getAliasedSymbol(symbol) : symbol;
   }
+  function objectMember(object: ts.ObjectLiteralExpression, member: string): ts.Node | undefined {
+    for (const property of [...object.properties].reverse()) {
+      if (ts.isSpreadAssignment(property) || (property.name && ts.isComputedPropertyName(property.name))) return;
+      if (!property.name || (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name)) ||
+          property.name.text !== member) continue;
+      if (ts.isPropertyAssignment(property)) return property.initializer;
+      if (ts.isMethodDeclaration(property)) return property;
+      if (ts.isShorthandPropertyAssignment(property)) {
+        const symbol = resolve(checker.getShorthandAssignmentValueSymbol(property));
+        return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+      }
+      return;
+    }
+  }
   return {
     declaration(node: ts.Node) {
       const owner = node.parent;
@@ -167,7 +181,10 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       while (initializer && ts.isIdentifier(initializer) && !seen.has(initializer)) {
         seen.add(initializer);
         const binding = declaration(initializer);
-        initializer = unwrap(ts, binding && ts.isIdentifier(binding) ? binding : constant(binding)?.initializer);
+        const value = binding && ts.isIdentifier(binding) ? binding : constant(binding)?.initializer;
+        if (value && ts.isAsExpression(value) && value.type.getText() === 'const' &&
+            ts.isObjectLiteralExpression(value.expression)) return objectMember(value.expression, member);
+        initializer = unwrap(ts, value);
       }
       const call = unwrap(ts, initializer);
       if (!call || !ts.isCallExpression(call)) return;
@@ -185,19 +202,7 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       }
       if (ts.isBlock(body)) collect(body);
       const result = unwrap(ts, ts.isBlock(body) ? (returns.length === 1 ? returns[0].expression : undefined) : body);
-      if (!result || !ts.isObjectLiteralExpression(result)) return;
-      for (const property of [...result.properties].reverse()) {
-        if (ts.isSpreadAssignment(property) || (property.name && ts.isComputedPropertyName(property.name))) return;
-        if (!property.name || (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name)) ||
-            property.name.text !== member) continue;
-        if (ts.isPropertyAssignment(property)) return property.initializer;
-        if (ts.isMethodDeclaration(property)) return property;
-        if (ts.isShorthandPropertyAssignment(property)) {
-          const symbol = resolve(checker.getShorthandAssignmentValueSymbol(property));
-          return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
-        }
-        return;
-      }
+      if (result && ts.isObjectLiteralExpression(result)) return objectMember(result, member);
     },
     exported(source: ts.SourceFile | undefined, name: string) {
       const module = source && checker.getSymbolAtLocation(source);
