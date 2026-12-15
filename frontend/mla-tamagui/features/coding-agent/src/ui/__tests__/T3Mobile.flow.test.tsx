@@ -350,6 +350,32 @@ describe('Orca chat with the T3 transport', () => {
     expect(exchanges).toEqual([['https://fixture.invalid', 'fixture-code']]);
   });
 
+  it('Given a pending pairing exchange, when the reader goes back, then the exchange is aborted and the unpaired home returns', async () => {
+    const port = backend();
+    port.restore = async () => null;
+    let activeSignal: AbortSignal | undefined;
+    port.pair = async (_endpoint, _code, signal) => {
+      activeSignal = signal;
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    };
+    const camera = { get: async () => ({ granted: false, canAskAgain: true }), request: async () => ({ granted: true, canAskAgain: true }) };
+    await app.render('/coding-agent', {
+      overrides: { 'coding-agent': { t3Mobile: port, pairingCamera: camera } },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Pair desktop' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Paste code instead' }));
+    await userEvent.type(screen.getByTestId('MobilePairCode'), 'https://fixture.invalid/pair#token=fixture-code');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(activeSignal?.aborted).toBe(false));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+
+    expect(activeSignal?.aborted).toBe(true);
+    expect(await screen.findByRole('button', { name: 'Pair desktop' })).toBeTruthy();
+  });
+
   it('Given a reply with a tool between passages, when the reader copies the progress update, then only that passage reaches the clipboard', async () => {
     const port = backend();
     const open = port.open;

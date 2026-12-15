@@ -44,6 +44,7 @@ export type Interaction = {
   browserRequest?: ConnectionRequest;
   terminalRequest?: ConnectionRequest;
   sheetDismiss?: SheetDismiss;
+  abortRequest?: string;
   stateEffect?: { storage: "local" | "zustand" | "animated" | "ref"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
 export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
@@ -149,6 +150,15 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       if (!ts.isPropertyAccessExpression(callee)) return;
       const operation = callee.name.text;
       const expression = callee.getText();
+      if (operation === 'abort') {
+        const standard = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
+          const method = signature.getDeclaration();
+          return ts.isMethodSignature(method) && ts.isInterfaceDeclaration(method.parent) &&
+            method.parent.name.text === 'AbortController' &&
+            /\/node_modules\/typescript\/lib\/lib\.(?:dom|webworker)\.d\.ts$/.test(method.getSourceFile().fileName);
+        });
+        if (standard) return { kind: 'abort-request', abortRequest: call.getText() };
+      }
       if (operation === 'reconnect') {
         const method = checker.getSymbolAtLocation(callee.name)?.valueDeclaration;
         if (method && ts.isMethodDeclaration(method) && ts.isObjectLiteralExpression(method.parent) &&
@@ -539,7 +549,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const choices = controlChoices(ts, tag, event, props, resolve);
           const actions = handlerActions(ts, handler, sheets, resolve, isSource, event,
             { inputChoices: choices, returnedHandler: resolveMember, promise, isQueryRefetch, runtimeEffect, isUseRef });
-          const effectsWithoutRefs = actions.filter(action => action.kind !== 'ref-write');
+          const effectsWithoutRefs = actions.filter(action => action.kind !== 'ref-write' && !action.abortRequest);
           const primary = effectsWithoutRefs[0] ?? actions[0];
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
@@ -548,7 +558,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const directBinding = declaredHandler && ts.isIdentifier(declaredHandler) ? declaration(declaredHandler) : undefined;
           const forwardedWrite = directBinding && ownBindings.has(directBinding) && !primary?.guards?.length
             ? firstWrite : undefined;
-          const promotesFallback = primary?.sheetDismiss || primary?.fromSelectionInput || primary?.afterOptionalHandler ||
+          const promotesFallback = primary?.sheetDismiss || (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
+            primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
              primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||
              primary?.browserRequest || primary?.terminalRequest || primary?.afterPromise) &&
@@ -563,13 +574,18 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const directStateWrite = (event === 'onOpen' || event === 'onClose' || event === 'onDismiss' || event === 'onBack') &&
               body && ts.isCallExpression(body) && !body.questionDotToken &&
               write?.storage === 'local' && !effectsWithoutRefs[0]?.guards?.length;
-            const visibilityWrites = overlay && (event === 'onClose' || event === 'onDismiss')
-              ? actions.filter(action => action.stateEffect?.declaration === overlay.binding) : [];
+            const controlled = event === 'onBack'
+              ? branches.flatMap(branch => overlayBindings(ts, branch, resolveRender))
+                .filter(binding => !binding.store && binding.match.kind === 'truthy').map(binding => binding.declaration)
+              : overlay && (event === 'onClose' || event === 'onDismiss') ? [overlay.binding] : [];
+            const visibilityWrites = actions.filter(action => action.stateEffect && controlled.includes(action.stateEffect.declaration));
             const [close] = visibilityWrites;
             const closed = visibilityWrites.length === 1 && !close.guards?.length &&
-              close.stateEffect?.value.kind === 'literal' && close.stateEffect.value.value === false;
+              (close.stateEffect?.value.kind === 'literal' && close.stateEffect.value.value === false ||
+                event === 'onBack' && close.stateEffect?.clears);
             actions.push({ kind: existingFallback ?? 'unknown-effect',
-              ...(closed ? { stateEffect: close.stateEffect, guards: overlay?.guards.filter(guard => !guards.includes(guard)) }
+              ...(closed ? { stateEffect: close.stateEffect,
+                  guards: event === 'onBack' ? undefined : overlay?.guards.filter(guard => !guards.includes(guard)) }
                 : directStateWrite ? { stateEffect: write } : { handlerExpression: handler.getText() }),
             });
           }
@@ -629,7 +645,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
               : conditions.length || repeated || renderedControl?.expression || effect.editorHistory ||
                 effect.clipboardEffect || effect.editorInsert || effect.keyboardDismiss || effect.browserRequest ||
-                effect.terminalRequest || effect.sheetDismiss ? 'conditional' : 'resolved';
+                effect.terminalRequest || effect.sheetDismiss || effect.abortRequest ? 'conditional' : 'resolved';
             const identity = [...key, occurrence];
             const id = stableId(index === 0 ? identity : [...identity, alternative.mappedRow ? alternative.conditions
               : alternative.conditions.map(condition => condition.when)]);
@@ -649,6 +665,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               ...(effect.browserRequest ? { browserRequest: effect.browserRequest } : {}),
               ...(effect.terminalRequest ? { terminalRequest: effect.terminalRequest } : {}),
               ...(effect.sheetDismiss ? { sheetDismiss: effect.sheetDismiss } : {}),
+              ...(effect.abortRequest ? { abortRequest: effect.abortRequest } : {}),
               ...(stateEffect ? { stateEffect } : {}),
             });
           }
@@ -656,7 +673,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const forwardsBack = !label && effects.every(effect => effect.event === "onBack");
         if (forwardsBack || !effects.some(effect => effect.kind !== "state-write" && effect.kind !== "ref-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
                           !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert && !effect.keyboardDismiss &&
-                          !effect.browserRequest && !effect.terminalRequest && !effect.sheetDismiss &&
+                          !effect.browserRequest && !effect.terminalRequest && !effect.sheetDismiss && !effect.abortRequest &&
                           !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);
           const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)

@@ -22,6 +22,7 @@ export type Interaction = Scope & {
   browserRequest?: { operation: string; expression: string; requiresConnection: boolean };
   terminalRequest?: { operation: 'reconnect' | 'write' | 'resize'; expression: string; requiresConnection: boolean };
   sheetDismiss?: { expression: string; callback: 'onClose' | 'after' };
+  abortRequest?: string;
   conditions: Condition[];
   resolution: Resolution;
   stateEffect?: { storage: string; state: string; source: Location;

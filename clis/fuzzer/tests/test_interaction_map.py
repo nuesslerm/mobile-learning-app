@@ -825,6 +825,38 @@ class InteractionMapTests(unittest.TestCase):
             self.assertEqual(nodes[edges[row["id"]]["from"]]["state"]["status"], "overlay")
         self.assertIsNone(edges[closes["Guarded"]["id"]]["to"])
 
+    def test_given_back_leaves_a_guarded_view_when_mapped_then_cancellation_and_the_return_are_distinct(self) -> None:
+        self.write("app/index.tsx", """
+            import { useState } from 'react';
+            declare const unrelated: { abort(): void };
+            declare const active: { current: AbortController | null };
+            export default function Home() {
+              const [selection, setSelection] = useState<string | undefined>();
+              const [error, setError] = useState('');
+              return <>
+                {selection && <Header testID="Back" onBack={() => {
+                  active.current?.abort();
+                  active.current = null;
+                  setError('');
+                  setSelection(undefined);
+                }} />}
+                <Button testID="Unrelated" onPress={() => unrelated.abort()} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = mapped["interactions"]
+        rows = [row for row in actions if (row["selector"] or {}).get("value") == "Back"]
+        back = next(row for row in rows if row["action"] == "back")
+        self.assertEqual(back["stateEffect"]["state"], "selection")
+        cancel = next(row for row in rows if row["action"] == "abort-request")
+        self.assertEqual(cancel["abortRequest"], "active.current?.abort()")
+        self.assertIn({"expression": "active.current", "when": True}, cancel["conditions"])
+        self.assertIn({"expression": "selection", "when": True}, back["conditions"])
+        self.assertNotIn({"expression": "active.current", "when": True}, back["conditions"])
+        unknown = next(row for row in actions if (row["selector"] or {}).get("value") == "Unrelated")
+        self.assertEqual(unknown["resolution"], "unresolved")
+
     def test_given_bottom_sheet_buttons_when_mapped_then_the_correct_callbacks_follow_dismissal(self) -> None:
         self.write("app/index.tsx", """
             import { BottomSheet } from '@lib/skin/ui';

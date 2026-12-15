@@ -12,6 +12,7 @@ export type StateEffect = {
   state: string;
   declaration: ts.Node;
   value: StateValue;
+  clears?: true;
 } & ({ storage: 'local' | 'animated' | 'ref' } | { storage: 'zustand'; store: string; operation: string });
 
 function stateLiteral(ts: Compiler, argument: ts.Node): StateLiteral | undefined {
@@ -64,8 +65,10 @@ export function localWrite(ts: Compiler, callee: ts.Node, declaration: Declarati
   if (!ts.isVariableDeclaration(owner) || !owner.initializer || !ts.isCallExpression(owner.initializer) ||
       !/(?:^|\.)useState$/.test(owner.initializer.expression.getText())) return;
 
+  const value = argument && unparenthesized(ts, argument);
+  const clears = value && ts.isIdentifier(value) && value.text === 'undefined' && !declaration(value);
   return { storage: 'local', state: state.name.text, declaration: state,
-    value: argumentValue(ts, argument, declaration, input) };
+    value: argumentValue(ts, argument, declaration, input), ...(clears ? { clears: true } : {}) };
 }
 
 export function animatedWrite(ts: Compiler, assignment: ts.BinaryExpression, declaration: Declaration):

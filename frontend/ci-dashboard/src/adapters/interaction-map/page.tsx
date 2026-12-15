@@ -197,18 +197,21 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
           : 'On dismissal, the sheet runs the supplied callback. Some skins also run onClose.'}
           {' An animated skin can skip the callback if a dismissal is already in progress or the animation is interrupted.'}</dd>
       </div>}
+      {action.abortRequest && <div><dt>Possible outcomes</dt>
+        <dd>An active controller signals cancellation. A signal that has already aborted stays aborted. Any operation using the signal decides how to respond.</dd>
+      </div>}
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
     <Conditions conditions={action.conditions} />
     {(action.handlerExpression || action.targetExpression || action.queryRefetch || action.editorHistory ||
       action.clipboardEffect || action.editorInsert || action.keyboardDismiss || action.browserRequest ||
-      action.terminalRequest || action.sheetDismiss || action.stateEffect?.value.expression) &&
+      action.terminalRequest || action.sheetDismiss || action.abortRequest || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
         <pre>{action.handlerExpression ?? action.targetExpression ?? action.queryRefetch ?? action.editorHistory?.expression ??
           action.clipboardEffect?.expression ?? action.editorInsert?.expression ?? action.keyboardDismiss?.expression ??
           action.browserRequest?.expression ?? action.terminalRequest?.expression ?? action.sheetDismiss?.expression ??
-          action.stateEffect?.value.expression}</pre>
+          action.abortRequest ?? action.stateEffect?.value.expression}</pre>
       </section>}
     <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={action.source} />
       {action.stateEffect && action.stateEffect.source.path !== action.source.path &&
