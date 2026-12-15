@@ -4175,6 +4175,16 @@ wf test prepare-ios --device "$UDID"
 
 The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `android-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
 
+### `wf perf stream`
+
+Receive one sample per second from the app's perf recorder and serve them live; prints one JSON line with the address, then runs until stopped.
+
+```text
+wf perf stream [--port 8099] [--log <samples.jsonl>] [--site <dashboard dist dir>] [--host-process <name>] [--functions-from <metro host:port>]
+```
+
+Routes: `POST /samples`, `GET /poll?from=N`, `GET /summary.json`, `GET /export.json`, `POST /clear`. `--log` appends every sample to a JSONL file, `--site` serves the built dashboard, `--host-process` fills a zero CPU or memory reading from the host's reading of matching processes, `--functions-from` samples the JS thread over Hermes' debugger protocol through Metro's inspector for per-function self time.
+
 ### `wf perf history`
 
 Successful Tamil Review benchmarks write one run (`PERF_RUN`) with its metrics, samples and memory series (`PERF_FRAMES`) through `perf-store` to `clis/app-bench/history.sqlite` locally and to the job ledger in CI. The span receiver of `wf --performance` writes the same file. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
