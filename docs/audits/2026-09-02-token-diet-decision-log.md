@@ -5869,3 +5869,7 @@ An empty commit carrying a verified evidence ref skipped the evidence job becaus
 - Clean-cache `wf ci compiler-output`: hoisted 484 → 614, theme-bound 73 → 207, stacks 100 → 105 (n=1). `selectable` Text stays on the runtime skin Text (2 sites).
 - Sim (n=3, `wf perf frames`, cpuMs median, before → after): coding-agent 2911 → 3128 ms, settings 4856 → 4933 ms; frames unchanged. No scroll-CPU gain, as with compiler on/off earlier.
 - Decision: keep (more output compiled, no regression beyond noise). The scroll journeys cannot show a compile gain; next measure mount and route-change cost, then convert ListItem/Button/Badge/Separator/Card as static styled shells with a thin pressable wrapper.
+
+### December 15 · Refresh the observed paths archive from the hosted Tamil index
+
+One checksum and extraction run per archive took 0.260 s for 54,392 paths in 9,581,307 bytes and 0.321 s for 54,490 paths in 9,638,326 bytes. Every previously published path ID remains. Desktop Chromium opened the recorded Library and Tamil actions and followed the Tamil Reveal action back to Observed paths. Use the refreshed checksum-pinned archive for Pages. Recording `run-1907ae7c8837c052`.
