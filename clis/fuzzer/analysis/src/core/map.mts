@@ -45,7 +45,7 @@ export type Interaction = {
   terminalRequest?: ConnectionRequest;
   sheetDismiss?: SheetDismiss;
   abortRequest?: string;
-  stateEffect?: { storage: "local" | "zustand" | "animated" | "ref"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
+  stateEffect?: { storage: "local" | "zustand" | "animated" | "ref"; binding: string; state: string; value: StateValue; store?: string; operation?: string; storeArguments?: readonly string[]; source: ReturnType<typeof location> };
 };
 export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
 type Context = {
@@ -558,7 +558,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const directBinding = declaredHandler && ts.isIdentifier(declaredHandler) ? declaration(declaredHandler) : undefined;
           const forwardedWrite = directBinding && ownBindings.has(directBinding) && !primary?.guards?.length
             ? firstWrite : undefined;
-          const promotesFallback = primary?.sheetDismiss || (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
+          const promotesFallback = (firstWrite?.storage === 'zustand' && firstWrite.storeArguments) ||
+            primary?.sheetDismiss || (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
             primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
              primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||
@@ -589,9 +590,13 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
                 : directStateWrite ? { stateEffect: write } : { handlerExpression: handler.getText() }),
             });
           }
+          const writesLocalState = actions.some(action => action.stateEffect?.storage === 'local');
+          // Keep the existing local write IDs when a handler also updates a store.
           effects.push(...actions.map(action => ({
             ...action, event,
-            ...(action === primary && promotesFallback ? { identityKind: existingFallback ?? 'unknown-effect' } : {}),
+            ...(action === primary && promotesFallback ? { identityKind: existingFallback ?? 'unknown-effect' }
+              : writesLocalState && action.stateEffect?.storage === 'zustand' &&
+                (action.stateEffect.computedUpdate || action.stateEffect.storeArguments) ? { identityKind: 'zustand-write' } : {}),
           })));
         }
 
@@ -631,7 +636,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const stateEffect = write && stateSource && {
             storage: write.storage, state: write.state, value: write.value, source: stateSource,
             binding: bindingId(ts, relative, write.declaration, write.state, write.storage === 'zustand' ? write.store : undefined),
-            ...(write.storage === 'zustand' ? { store: write.store, operation: write.operation } : {}),
+            ...(write.storage === 'zustand' ? { store: write.store, operation: write.operation,
+              ...(write.storeArguments ? { storeArguments: write.storeArguments } : {}) } : {}),
           };
           const argument = effect.argument && unwrap(ts, effect.argument);
           const binding = argument && ts.isIdentifier(argument) ? declaration(argument) : undefined;

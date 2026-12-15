@@ -158,6 +158,9 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
       {action.to?.state.kind === 'external' && action.target && <div><dt>URL</dt><dd><code>{action.target}</code></dd></div>}
       {action.stateEffect && <>
         <div><dt>State write</dt><dd><code>{action.stateEffect.state}</code> · {action.stateEffect.storage}</dd></div>
+        {action.stateEffect.storeArguments && <div><dt>Store call</dt>
+          <dd><code>{action.stateEffect.store}.{action.stateEffect.operation}({action.stateEffect.storeArguments.join(', ')})</code></dd>
+        </div>}
         {action.stateEffect.value.choices?.length ? <div><dt>Possible values</dt>
           <dd><code>{action.stateEffect.value.choices.map(value => JSON.stringify(value)).join(', ')}</code></dd>
         </div> : action.stateEffect.value.kind === 'input' && <div><dt>Value</dt><dd>Control input</dd></div>}

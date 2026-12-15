@@ -13,7 +13,9 @@ export type StateEffect = {
   declaration: ts.Node;
   value: StateValue;
   clears?: true;
-} & ({ storage: 'local' | 'animated' | 'ref' } | { storage: 'zustand'; store: string; operation: string });
+} & ({ storage: 'local' | 'animated' | 'ref' } | {
+  storage: 'zustand'; store: string; operation: string; storeArguments?: readonly string[]; computedUpdate?: true;
+});
 
 function stateLiteral(ts: Compiler, argument: ts.Node): StateLiteral | undefined {
   if (ts.isStringLiteralLike(argument)) return argument.text;
@@ -145,7 +147,7 @@ function storeFactory(ts: Compiler, store: ts.VariableDeclaration): ts.CallExpre
 }
 
 function selectedStoreOperation(ts: Compiler, callee: ts.Node, declaration: Declaration):
-  { store: ts.VariableDeclaration; operation: string } | undefined {
+  { store: ts.VariableDeclaration; operation: string; fromWholeStore?: true } | undefined {
   if (ts.isPropertyAccessExpression(callee) && ts.isCallExpression(callee.expression)) {
     const access = callee.expression.expression;
     if (ts.isPropertyAccessExpression(access) && access.name.text === 'getState') {
@@ -154,6 +156,17 @@ function selectedStoreOperation(ts: Compiler, callee: ts.Node, declaration: Decl
     }
   }
   const alias = declaration(callee);
+  if (alias && ts.isBindingElement(alias) && !alias.dotDotDotToken &&
+      !alias.initializer && ts.isObjectBindingPattern(alias.parent)) {
+    const owner = alias.parent.parent;
+    const key = alias.propertyName ?? alias.name;
+    if (ts.isVariableDeclaration(owner) && ts.isVariableDeclarationList(owner.parent) &&
+        (owner.parent.flags & ts.NodeFlags.Const) && owner.initializer && ts.isCallExpression(owner.initializer) &&
+        owner.initializer.arguments.length === 0 && (ts.isIdentifier(key) || ts.isStringLiteralLike(key))) {
+      const store = declaration(owner.initializer.expression);
+      if (store && ts.isVariableDeclaration(store)) return { store, operation: key.text, fromWholeStore: true };
+    }
+  }
   if (!alias || !ts.isVariableDeclaration(alias) || !alias.initializer || !ts.isCallExpression(alias.initializer)) return;
   const selection = alias.initializer.arguments[0];
   if (!selection || !ts.isArrowFunction(selection)) return;
@@ -174,7 +187,7 @@ export function zustandWrites(ts: Compiler, callee: ts.Node, declaration: Declar
                              arguments_: readonly ts.Node[] = []): StateEffect[] {
   const selected = selectedStoreOperation(ts, callee, declaration);
   if (!selected) return [];
-  const { store, operation } = selected;
+  const { store, operation, fromWholeStore } = selected;
   const factory = storeFactory(ts, store);
   if (!factory?.arguments[0]) return [];
   return callbacks(ts, factory.arguments[0]).flatMap(initializer => {
@@ -199,8 +212,12 @@ export function zustandWrites(ts: Compiler, callee: ts.Node, declaration: Declar
                   const value = ts.isPropertyAssignment(field) ? field.initializer : field.name;
                   const parameter = ts.isIdentifier(value)
                     ? action.parameters.findIndex(candidate => candidate.name.getText() === value.text) : -1;
+                  const computedUpdate = ts.isCallExpression(value) &&
+                    value.arguments.some(argument => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
                   writes.push({
                     storage: 'zustand', store: store.name.getText(), operation, declaration: store,
+                    ...(fromWholeStore ? { storeArguments: arguments_.map(argument => argument.getText()) } : {}),
+                    ...(computedUpdate ? { computedUpdate: true } : {}),
                     state: field.name.text, value: argumentValue(ts, parameter < 0 ? value : arguments_[parameter]),
                   });
                 }

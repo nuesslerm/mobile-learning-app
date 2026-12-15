@@ -25,7 +25,7 @@ export type Interaction = Scope & {
   abortRequest?: string;
   conditions: Condition[];
   resolution: Resolution;
-  stateEffect?: { storage: string; state: string; source: Location;
+  stateEffect?: { storage: string; state: string; source: Location; store?: string; operation?: string; storeArguments?: readonly string[];
     value: { kind: string; value?: unknown; expression?: string; choices?: (string | number | boolean | null)[] } };
 };
 export type GraphNode = Scope & {

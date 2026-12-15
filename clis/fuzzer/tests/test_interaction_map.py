@@ -1310,6 +1310,35 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(actions["Refresh"]["handlerExpression"], "refreshRemoteData")
         self.assertEqual(nodes[refresh["from"]]["route"], "/")
 
+    def test_given_operations_destructured_from_a_zustand_store_when_mapped_then_their_writes_follow_the_controls(self) -> None:
+        self.write("app/index.tsx", """
+            import { create } from 'zustand';
+            const usePlan = create((set) => ({
+              plans: {},
+              move: (id: string, direction: number) => {
+                set((state) => ({ plans: moveStep(state.plans, id, direction) }));
+              },
+            }));
+            declare function useUnrelated(): { move(id: string): void };
+            export default function Home({ id }: { id: string }) {
+              const { move: moveSelected } = usePlan();
+              const { move: moveUnknown } = useUnrelated();
+              return <>
+                <Button testID="MoveUp" onPress={() => moveSelected(id, -1)} />
+                <Button testID="MoveDown" onPress={() => moveSelected(id, 1)} />
+                <Button testID="Other" onPress={() => moveUnknown(id)} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = {row["selector"]["value"]: row for row in mapped["interactions"]}
+        for control, direction in (("MoveUp", "-1"), ("MoveDown", "1")):
+            effect = actions[control]["stateEffect"]
+            self.assertEqual((effect["store"], effect["operation"], effect["state"]), ("usePlan", "move", "plans"))
+            self.assertEqual(effect["value"]["expression"], "moveStep(state.plans, id, direction)")
+            self.assertEqual(effect["storeArguments"], ["id", direction])
+        self.assertEqual(actions["Other"]["resolution"], "unresolved")
+
     def test_given_a_zustand_preference_when_mapped_then_edge_names_the_written_store_field(self) -> None:
         self.write("preferences.ts", """
             import { create } from 'zustand';
