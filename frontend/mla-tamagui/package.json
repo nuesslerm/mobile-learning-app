@@ -37,7 +37,7 @@
     "test:runbook": "node e2e/run-all.mts",
     "test:unit": "vitest run --passWithNoTests --exclude 'features/leetcode/**' --exclude 'features/tamil-writing/**' --exclude lib/device-lab/__tests__/platformForks.test.ts --exclude lib/device-lab/__tests__/nativeUiResiduals.test.ts --exclude tests/unit/layerScopedCoverage.test.ts",
     "test:layer-coverage": "vitest run tests/unit/layerScopedCoverage.test.ts",
-    "test:flow": "vitest run --config vitest.flow.config.ts --configLoader runner && pnpm run test:flow:orca && pnpm run test:flow:rn && pnpm run test:flow:shadcn",
+    "test:flow": "vitest run --config vitest.flow.config.ts --configLoader runner",
     "test:flow:orca": "FLOW_SKIN=orca vitest related ../libraries/orca-skin/src/index.ts ../libraries/orca-skin/src/adapters/ui.tsx ../libraries/orca-skin/src/adapters/layout/boxes.tsx ../libraries/orca-skin/src/adapters/layout/layout.tsx --run --config vitest.flow.config.ts --configLoader runner",
     "test:flow:shadcn": "FLOW_SKIN=shadcn vitest related ../libraries/shadcn-skin/src/index.ts ../libraries/shadcn-skin/src/adapters/ui.tsx ../libraries/shadcn-skin/src/adapters/layout/boxes.tsx ../libraries/shadcn-skin/src/adapters/layout/layout.tsx --run --config vitest.flow.config.ts --configLoader runner",
     "test:flow:rn": "FLOW_SKIN=rn vitest related ../libraries/rn-skin/src/index.ts ../libraries/rn-skin/src/adapters/ui.tsx ../libraries/rn-skin/src/adapters/layout/boxes.tsx ../libraries/rn-skin/src/adapters/layout/layout.tsx --run --config vitest.flow.config.ts --configLoader runner",

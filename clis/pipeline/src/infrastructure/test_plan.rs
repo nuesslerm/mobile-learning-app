@@ -13,9 +13,18 @@ use std::time::Instant;
 /// The CI stages that run tests, in pipeline order.
 pub const STAGES: [&str; 8] = ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "deployment-verification-tests", "browser-e2e-tests", "android-e2e-tests", "ios-e2e-tests"];
 
+/// The package scripts of a stage, so a generated job can run each as its own Nx task.
+pub(crate) fn script_targets() -> impl Iterator<Item = &'static str> {
+    SCRIPTS.iter().map(|(_, _, script)| *script)
+}
+
 /// Package scripts by stage and kind, in the order a stage runs them.
-const SCRIPTS: [(&str, &str, &str); 10] = [
+const SCRIPTS: [(&str, &str, &str); 13] = [
     ("flow-tests", "flow", "test:flow"),
+    // one Nx task a skin, so a job packs them apart: the default skin is `test:flow`
+    ("flow-tests", "flow-orca", "test:flow:orca"),
+    ("flow-tests", "flow-rn", "test:flow:rn"),
+    ("flow-tests", "flow-shadcn", "test:flow:shadcn"),
     // no package defines this script: the stage runs the crates' `cargo-contract`, the Nx cache's contract suite
     ("flow-tests", "contract", "test:contract"),
     ("typecheck-lint-unit-tests", "typecheck", "typecheck"),
