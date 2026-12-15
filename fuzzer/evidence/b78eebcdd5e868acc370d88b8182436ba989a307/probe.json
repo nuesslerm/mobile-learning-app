@@ -1,0 +1,6 @@
+{
+  "platform": "browser",
+  "fixture": "library-account-from-sidebar-light",
+  "build": "2a492ecd4088979e0be599f34027245bd154a6d3-sidebar-fixtures",
+  "fingerprint": "62348bbd1a9b5d41140a7457a14586ef81d09842236ac76258ea3be8aeae0994"
+}
