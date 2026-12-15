@@ -5859,3 +5859,7 @@ One local checksum and extraction run per archive took 1.415 s for 53,251 paths 
 ### December 15 · Preserve the atomic design rules in a JSON lint configuration
 
 Dependency Cruiser checked the same 329 modules and 666 dependencies with zero violations before and after the config change. One local run took 1.22 s with CommonJS and 1.12 s with JSON. Use the JSON config so the existing command can keep enforcing the same rules without an edited JavaScript source file.
+
+### December 15 · Run hosted CI for evidence-only pushes
+
+An empty commit carrying a verified evidence ref skipped the evidence job because the hosted trigger counted zero changed files. Six local cases per caller changed only the exact `[fuzzer-evidence]` marker from skip to run. Backend and CLI callers took 143 and 128 ms before the fix and 115 and 124 ms after it. The generated caller passed the same six cases in 137 ms. Ordinary empty commits still skip. Use the existing evidence marker for publication without an unrelated code edit.
