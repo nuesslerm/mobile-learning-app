@@ -173,7 +173,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      # Runs finish out of order. An unrelated dev push can arrive while a Pages build is running.
+      # Runs finish out of order. Publish a successful dev ancestor while newer builds run.
       - name: Check that the site build can still publish
         id: newest
         env:
@@ -184,12 +184,8 @@ jobs:
           [ -n "$head" ] || { echo "::error::could not read the head of $GITHUB_REF_NAME"; exit 1; }
           if [ "$head" != "$GITHUB_SHA" ]; then
             comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head")
-            if ! jq -e --arg pattern '^(\.github/(actions/(setup-job|hosted-setup)/|workflows/ci-dashboard\.yml$)|clis/fuzzer/|frontend/(ci-dashboard|mla-tamagui|libraries)/|pnpm-|package\.json$|tsconfig)' '
-              .status == "ahead" and (.files | type == "array" and length < 300)
-              and all(.files[]; ([.filename, .previous_filename // ""] |
-                all(. == "frontend/mla-tamagui/metro.config.ts" or (test($pattern) | not))))
-              ' <<< "$comparison" > /dev/null; then
-              echo "Newer dev commit changed the Pages inputs. Its run will publish."
+            if ! jq -e '.status == "ahead"' <<< "$comparison" > /dev/null; then
+              echo "This dashboard build is no longer an ancestor of the branch head."
               echo "go=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -204,6 +200,15 @@ jobs:
                 echo "This dashboard run has already been published or superseded."
                 echo "go=false" >> "$GITHUB_OUTPUT"
                 exit 0
+              fi
+              published_commit=$(jq -er '.commit | strings | select(test("^[0-9a-f]{40}$"))' "$marker")
+              if [ "$published_commit" != "$GITHUB_SHA" ]; then
+                status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$published_commit...$GITHUB_SHA" --jq .status)
+                if [ "$status" = "behind" ]; then
+                  echo "Pages already serves a newer source revision."
+                  echo "go=false" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
               fi
               ;;
             404) ;;

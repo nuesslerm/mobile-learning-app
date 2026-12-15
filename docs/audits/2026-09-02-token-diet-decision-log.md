@@ -5873,3 +5873,7 @@ An empty commit carrying a verified evidence ref skipped the evidence job becaus
 ### December 15 · Refresh the observed paths archive from the hosted Tamil index
 
 One checksum and extraction run per archive took 0.260 s for 54,392 paths in 9,581,307 bytes and 0.321 s for 54,490 paths in 9,638,326 bytes. Every previously published path ID remains. Desktop Chromium opened the recorded Library and Tamil actions and followed the Tamil Reveal action back to Observed paths. Use the refreshed checksum-pinned archive for Pages. Recording `run-1907ae7c8837c052`.
+
+### December 15 · Publish the newest successful Pages build
+
+The prior guard skipped the successful React ref map when a test-only app commit reached dev. Seven local cases against the deployment shell took 0.603 s. The guard now permits an older successful build that is still on dev, skips builds behind the published run or source revision, and fails closed if Pages cannot be read. The separate publish job still serializes deployments.
