@@ -213,3 +213,4 @@ repomix-output.md
 /e2e-tests.jsonl
 .superpowers/
 /.performance/
+.neon

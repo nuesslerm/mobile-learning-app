@@ -140,6 +140,12 @@
   "BUOY_LICENSE_KEY": {
     "envVar": "BUOY_LICENSE_KEY"
   },
+  "BUOY_LICENSE_KEY_NUESSLERM": {
+    "envVar": "BUOY_LICENSE_KEY_NUESSLERM"
+  },
+  "BUOY_LICENSE_KEY_NUESSLERM_MISC": {
+    "envVar": "BUOY_LICENSE_KEY_NUESSLERM_MISC"
+  },
   "EXPO_TOKEN": {
     "envVar": "EXPO_TOKEN"
   },

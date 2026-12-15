@@ -1,5 +1,5 @@
 import { FloatingDevTools } from '@buoy-gg/core';
-import { useProAccess } from '@buoy-gg/license';
+import { LicenseManager, useProAccess } from '@buoy-gg/license';
 import {
   AccountSetupButton,
   BuoyNeedsPlanCard,
@@ -8,11 +8,12 @@ import {
   NightFootnote,
   useSignInState,
 } from '@buoy-gg/shared-ui';
+import { ReportingBoundary } from '@lib/app-platform';
 import { Logger } from '@lib/logging';
 import { useOpenSheetStore } from '@lib/navigation';
 import { ALL_SKINS, DESIGN_LABELS, switchAppSkin, useSkinSelection, type SkinId } from '@lib/skin';
 import { debugStores } from '@lib/skin/ui';
-import { useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -117,11 +118,42 @@ function BuoyAccountControl() {
   );
 }
 
+export class BuoyLicenceError extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'transport' | 'verdict' | null,
+  ) {
+    super(message);
+    this.name = 'BuoyLicenceError';
+  }
+}
+
+function licenceFailure(): string | null {
+  const { error, errorKind } = LicenseManager.getState();
+  return error ? `${errorKind ?? 'unknown'}: ${error}` : null;
+}
+
+const subscribeLicence = (onChange: () => void) => LicenseManager.subscribe(onChange);
+
+/**
+ * Buoy keeps a failed licence check in its own state and retries, and throws nothing: without this the app shows a
+ * "Sign in" pill and nothing is logged. Rendering the failure as a throw hands it to the boundary around this watcher.
+ */
+function LicenceWatch({ failure }: { failure: string | null }) {
+  if (failure) throw new BuoyLicenceError(failure, LicenseManager.getState().errorKind);
+  return null;
+}
+
 export function BuoyPreviewTools() {
   const { isLicensed } = useProAccess();
   const accountOnly = !__DEV__ && !isLicensed;
+  const failure = useSyncExternalStore(subscribeLicence, licenceFailure, licenceFailure);
   return (
     <>
+      {/* A failed licence is reported and the watcher is dropped; a different failure recovers it and is reported again. */}
+      <ReportingBoundary name="buoy.licence" resetKey={failure}>
+        <LicenceWatch failure={failure} />
+      </ReportingBoundary>
       <FloatingDevTools
         apps={apps}
         licenseKey={process.env.EXPO_PUBLIC_BUOY_KEY || undefined}

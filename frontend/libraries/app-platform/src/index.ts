@@ -1,4 +1,7 @@
 export { buoyEnabled } from './adapters/buoyEnabled';
 export { appLogFields, captureRunId } from './adapters/runId';
 export { installCrashHandler } from './adapters/crashHandler';
+export { ReportingBoundary, reportRenderCrash, useRaise } from './adapters/reportingBoundary';
 export { configureScreenTrace, profiledRoute, subscribeRenderCommits, type RenderCommit } from './adapters/profiledRoute';
+export { FailureNotice } from './adapters/failureNotice';
+export { ContextBoundary } from './adapters/contextBoundary';

@@ -14,7 +14,7 @@ import { getBootSkin, subscribeSkinSelection } from '@lib/skin';
 import { RootProvider } from '@lib/skin/ui';
 import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef, type Href } from 'expo-router';
+import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
 import { useRef, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
@@ -23,7 +23,7 @@ import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
-import { buoyEnabled } from '@lib/app-platform';
+import { buoyEnabled, ContextBoundary, FailureNotice, ReportingBoundary, reportRenderCrash } from '@lib/app-platform';
 import { AgentDock } from '@feature/coding-agent/AgentDock';
 import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
@@ -111,6 +111,12 @@ function HeaderClearToaster() {
   );
 }
 
+/** Expo Router renders this in place of a route that threw; it is reported there and the route can be retried. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useLifetime(() => reportRenderCrash('route', error));
+  return <FailureNotice onRetry={() => void retry()} />;
+}
+
 export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
 
@@ -162,18 +168,19 @@ export default function RootLayout() {
   });
 
   return (
+    <ReportingBoundary name="root" fallback={(recover) => <FailureNotice onRetry={recover} />}>
     <SafeAreaProvider>
       <NavigationTouchBoundary>
-        <RootProvider>
+        <ContextBoundary name="root-provider"><RootProvider>
             {/* Headers are ON here. The leetcode routes set their own titles
                 and header buttons via Stack.Screen -- the editor's Info button
                 is the only way into the problem description. Only the drawer
                 group hides its header, because its screens carry their own. */}
-            <SkinRoot>
+            <ContextBoundary name="skin-root"><SkinRoot>
             <DeviceRunnerRoot>
-            <PreparedEditorPages getSource={editorPageSource}>
+            <ContextBoundary name="editor-pages"><PreparedEditorPages getSource={editorPageSource}>
             <ThemeProvider value={navigationTheme}>
-            <AgentDock Container={CodingAgentContainer} Overlay={MascotOverlay}>
+            <ContextBoundary name="agent-dock"><AgentDock Container={CodingAgentContainer} Overlay={MascotOverlay}>
             <Stack screenOptions={{ orientation: 'portrait' }}>
               {/* `title` even though the header is hidden: a child route's
                   back button labels itself from its PARENT's title, so without
@@ -202,11 +209,11 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
-            </AgentDock>
+            </AgentDock></ContextBoundary>
             </ThemeProvider>
-            </PreparedEditorPages>
+            </PreparedEditorPages></ContextBoundary>
             </DeviceRunnerRoot>
-            </SkinRoot>
+            </SkinRoot></ContextBoundary>
             {/* Defaults, deliberately -- including `fullWindowOverlay`, which
                 sonner sets true and which renders the toasts into a separate
                 iOS UIWindow above every presented view controller. That is the
@@ -216,10 +223,17 @@ export default function RootLayout() {
             {/* sonner-native ships `enableStacking: false`
                   (src/constants.ts), so its own default is a plain vertical
                   list -- not the stacked pile sonner is known for. Opt in. */}
-            <HeaderClearToaster />
-            {PreviewTools && <BuoyDevTools />}
-        </RootProvider>
+            <ContextBoundary name="toaster" optional>
+              <HeaderClearToaster />
+            </ContextBoundary>
+            {PreviewTools && (
+              <ContextBoundary name="buoy" optional>
+                <BuoyDevTools />
+              </ContextBoundary>
+            )}
+        </RootProvider></ContextBoundary>
       </NavigationTouchBoundary>
     </SafeAreaProvider>
+    </ReportingBoundary>
   );
 }

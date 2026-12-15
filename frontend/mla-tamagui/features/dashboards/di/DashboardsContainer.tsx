@@ -1,6 +1,7 @@
 import { tracedPort } from '@lib/tracing';
 import { appConfig } from '@lib/app-config';
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
+import { ContextBoundary } from '@lib/app-platform';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 
@@ -27,8 +28,10 @@ export function DashboardsContainer({ children }: { children: ReactNode }) {
   const overrides = useDependencyOverrides(DASHBOARDS_OVERRIDES);
   const { ports, client } = useMemo(() => ({ ports: createDefaultPorts(overrides), client: createDashboardsQueryClient() }), [overrides]);
   return (
-    <QueryClientProvider client={client}>
-      <DashboardsPortsProvider value={ports}>{children}</DashboardsPortsProvider>
-    </QueryClientProvider>
+    <ContextBoundary name="dashboards">
+      <QueryClientProvider client={client}>
+        <DashboardsPortsProvider value={ports}>{children}</DashboardsPortsProvider>
+      </QueryClientProvider>
+    </ContextBoundary>
   );
 }
