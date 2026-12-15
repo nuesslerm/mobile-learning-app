@@ -276,6 +276,27 @@ fn snapshot() -> Result<BTreeMap<String, (f64, f64)>, String> {
     Ok(doc["tasks"].as_object().into_iter().flatten().filter_map(|(task, v)| Some((task.clone(), (v[0].as_f64()?, v[1].as_f64()?)))).collect())
 }
 
+/// A unit longer than this many times the ideal shard of its lane cannot be balanced: the lane's wall time is that unit, however many shards it gets.
+const OVERSIZE_RATIO: f64 = 1.5;
+/// The most shards a lane is worth: the ideal shard is the lane's work over this many (or its unit count, when fewer).
+const IDEAL_SHARDS: f64 = 8.0;
+
+/// The units of each staged lane that are over `OVERSIZE_RATIO` times the lane's ideal shard, longest first: the ones to split.
+fn oversized_units(parts: &[(&str, Vec<Task>)], weights: &BTreeMap<String, BTreeMap<String, f64>>) -> Vec<Value> {
+    let mut out = Vec::new();
+    for (lane, part) in parts {
+        let Some(stage) = staged_stage(lane).filter(|_| !matches!(*lane, "android" | "macos")) else { continue };
+        let live: BTreeSet<String> = part.iter().filter_map(|t| unit_of_task(lane, stage, &t.id)).collect();
+        let seconds: Vec<(String, f64)> = live.into_iter().filter_map(|u| weights.get(stage)?.get(&u).map(|s| (u, *s))).collect();
+        let ideal = seconds.iter().map(|(_, s)| s).sum::<f64>() / IDEAL_SHARDS.min(seconds.len().max(1) as f64);
+        for (unit, s) in seconds.iter().filter(|(_, s)| *s > OVERSIZE_RATIO * ideal) {
+            out.push(json!({"lane": lane, "unit": unit, "seconds": s.round(), "ideal_shard_s": ideal.round(), "limit_s": (OVERSIZE_RATIO * ideal).round()}));
+        }
+    }
+    out.sort_by(|a, b| b["seconds"].as_f64().unwrap_or(0.0).total_cmp(&a["seconds"].as_f64().unwrap_or(0.0)));
+    out
+}
+
 /// The shards a stage needs for the shortest wall time: its measured work over its biggest unit, because a shard cannot finish before the unit it holds and a runner's setup runs beside the others.
 pub fn shards_for(total_s: f64, largest_s: f64) -> usize {
     ((total_s / largest_s.max(1.0)).ceil() as usize).max(1)
@@ -401,6 +422,7 @@ fn layout(rest: &[String]) -> Option<i32> {
         }
         caps.insert(class_name, shards_for(seconds.iter().sum(), seconds.iter().copied().fold(0.0, f64::max)));
     }
+    let oversized = oversized_units(&parts, &weights);
     let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);
     let mut specs: Vec<Value> = Vec::new();
     let mut scopes: Vec<(String, Vec<String>)> = Vec::new();
@@ -492,7 +514,7 @@ fn layout(rest: &[String]) -> Option<i32> {
     }
     println!(
         "{}",
-        json!({ "ok": true, "tasks": tasks.len(), "known_costs": tasks.iter().filter(|t| table.contains_key(&t.id)).count(), "cost_model": if parsed.flag("cold") { "cold" } else { "expected" }, "setup_s": setup_s, "lanes": lanes })
+        json!({ "ok": true, "oversized": oversized, "tasks": tasks.len(), "known_costs": tasks.iter().filter(|t| table.contains_key(&t.id)).count(), "cost_model": if parsed.flag("cold") { "cold" } else { "expected" }, "setup_s": setup_s, "lanes": lanes })
     );
     Some(0)
 }
@@ -858,5 +880,22 @@ mod tests {
         assert_eq!(spec["matrix"], json!("${{ fromJSON(needs.plan.outputs.rust_checks_matrix) }}"));
         let guards: Vec<_> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["if"].as_str()).collect();
         assert_eq!(guards, vec!["${{ matrix.bin.t['cargo-clippy'] != '' }}", "${{ matrix.bin.t['cargo-unit'] != '' }}"]);
+    }
+
+    #[test]
+    fn given_a_unit_far_above_its_lanes_ideal_shard_when_checked_then_it_is_listed_as_oversized() {
+        // Given an integration lane of one 700 s unit among eight of 50 s
+        let mut tasks: Vec<Task> = (0..8).map(|i| Task { id: format!("crate-a{i}:replay-x"), cost_s: 50.0, deps: vec![] }).collect();
+        tasks.push(Task { id: "crate-big:replay-y".into(), cost_s: 700.0, deps: vec![] });
+        let mut unit_weights = BTreeMap::new();
+        for t in &tasks {
+            unit_weights.insert(format!("{}/replay-{}", split(&t.id).0, split(&t.id).1.trim_start_matches("replay-")), t.cost_s);
+        }
+        let weights = BTreeMap::from([("integration-tests".to_string(), unit_weights)]);
+        // When the lane is checked
+        let found = oversized_units(&[("integration", tasks)], &weights);
+        // Then only the big unit is over the limit
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0]["unit"], "crate-big/replay-y");
     }
 }
