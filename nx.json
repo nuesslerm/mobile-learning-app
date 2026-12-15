@@ -14,7 +14,7 @@
     ],
     "browser": [
       {
-        "runtime": "node tooling/nx/chromium-build.js"
+        "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"
       }
     ],
     "nativeToolchain": [
@@ -88,8 +88,8 @@
     ]
   },
   "plugins": [
-    "./tooling/nx/lua.js",
-    "./tooling/nx/rust.js"
+    "./tooling/nx/lua.ts",
+    "./tooling/nx/rust.ts"
   ],
   "targetDefaults": {
     "lint": {
@@ -151,6 +151,7 @@
         { "env": "EXPO_EXPORT_PLATFORM_FLAGS" },
         { "env": "EXPO_PUBLIC_INITIAL_ROUTE" },
         { "env": "EXPO_PUBLIC_APP_ENV" },
+        { "env": "EXPO_PUBLIC_BUOY" },
         { "env": "EXPO_PUBLIC_BUOY_KEY" },
         { "env": "TAMAGUI_COMPILER" }
       ],

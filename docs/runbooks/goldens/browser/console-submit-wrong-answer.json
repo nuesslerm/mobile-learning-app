@@ -4,7 +4,7 @@
   "last_action": "tap_on{id='ConsoleBarSubmit'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:8897/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgcmV0dXJuIFRydWUK",
+    "url": "http://127.0.0.1:53804/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgcmV0dXJuIFRydWUK",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
@@ -55,6 +55,10 @@
       "ConsoleFooterRun",
       "ConsoleFooterSubmit",
       "ConsoleSheetHandle",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "PyodideHostWebView"
     ],
     "text": "Unsaved\nPython3\nclass Solution:\n    def isValid(self, s: str) -> bool:\n        return True\n\nConsole\nSubmit\nTestcase\nRun Result\nWrong Answer\n8 / 15 testcases passed\ns\n\"(]\"\nOutput\ntrue\nExpected\nfalse\nReset\nSubmit"
@@ -64,8 +68,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 25630,
-    "capture_ms": 223
+    "since_start_ms": 29930,
+    "capture_ms": 424
   },
   "tolerance": {
     "threshold": 0.1,

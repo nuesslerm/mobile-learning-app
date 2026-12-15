@@ -6,7 +6,7 @@ import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type Comp
 import { Platform, View } from 'react-native';
 import { browserAddress } from '../../domain/workspaceTabs/browserAddress';
 import { BrowserViewport } from './BrowserViewport';
-import { pageContext, usePageContext } from '../../state/pageContextStore';
+import { pageContext, usePageContextStore } from '../../state/pageContextStore';
 import { summarizePageElement } from '../../domain/workspaceTabs/pageContext';
 import { createBrowserConnectionStore } from '../../state/workspaceTabs/browserConnectionStore';
 import { TabControl, useTabColors } from './TabControls';
@@ -63,7 +63,7 @@ export function BrowserTab({
   const c = useTabColors();
   const [mobile, setMobile] = useState(false);
   const [picking, setPicking] = useState(false);
-  const picked = usePageContext();
+  const picked = usePageContextStore((state) => state.element);
   const [viewport, setViewport] = useState(initialViewport);
   const keyboard = useRef<WorkspaceTabInputHandle>(null);
   const size = useRef(browserSize(initialViewport, false));
@@ -253,7 +253,7 @@ export function BrowserTab({
           <Text accessibilityRole="alert" style={{ color }}>
             {error}
           </Text>
-          <Button label="Reconnect browser" onPress={stream.reconnect} />
+          <Button label="Reconnect browser" onPress={() => stream.reconnect()} />
         </>
       )}
     </View>

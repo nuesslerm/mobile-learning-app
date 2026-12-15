@@ -1,4 +1,5 @@
 pub mod breakdown;
+pub mod compiler_report;
 pub mod jobs;
 pub mod metrics;
 pub mod records;

@@ -11,7 +11,7 @@ links: []
 
 ## What is broken
 
-A tap on Run Local while the phone frame's mock keyboard is up lands on the key under the button and types a character into the code. `e2e/run-error-line.lua` asserts the keyboard is down before it runs; `e2e/local-run.lua` `lower_keyboard` waits only 3 s for the rail and does not check, so on a slow runner a letter could be typed before a run.
+A tap on Run Local while the phone frame's mock keyboard is up lands on the key under the button and types a character into the code. The browser helper in `e2e/local-run.lua` can skip dismissal when the helper rail misses its initial wait. The keyboard can still be visible when the next tap runs.
 
 ## Why blocked
 
@@ -19,4 +19,4 @@ Not blocked. It has not failed on a hosted run.
 
 ## What unblocks it
 
-Make `lower_keyboard` wait on `not device:get_device_state('keyboard').visible` (the failure bound only) and share it with `run-error-line.lua`.
+Make `lower_keyboard` wait on `not device:get_device_state('keyboard').visible` before tapping Run Local.

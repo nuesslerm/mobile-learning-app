@@ -80,7 +80,7 @@ jobs:
         run: wf check --waits
 
       - name: Check the manifests' crate edges equal the Nx project graph
-        # Issue 131 (F1): the Rust checks and tooling/nx/rust.js read the same Cargo manifests; runs `nx graph`, so it is no commit-time check.
+        # Issue 131 (F1): the Rust checks and tooling/nx/rust.ts read the same Cargo manifests; runs `nx graph`, so it is no commit-time check.
         run: wf check --graph-parity
 
       - name: Check hooks run the checkout's wf-lazy, not the wf on PATH

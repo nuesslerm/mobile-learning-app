@@ -5,6 +5,7 @@ export { TamaguiRootProvider as RootProvider } from './theme/TamaguiRootProvider
 export { skin };
 export { debugStores, useScreenHeaderOptions, useThemeMode } from './chrome/shell';
 export { useReducedMotion, useNativeStackHeaderHeight as useNativeHeaderHeight } from '@lib/tamagui-design-system';
+export { useScrollUnder } from '@lib/tamagui-design-system';
 export const skinName = 'tamagui';
 
 // Every entry but the two boxes (see layout/boxes.tsx), under the name a screen imports it by.

@@ -1,23 +1,32 @@
 {
   "platform": "browser",
-  "step": 48,
-  "last_action": "open_link{link='http://127.0.0.1:55453/mla-tamagui/gallery?section=icons&scheme=dark'}",
+  "step": 56,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=icons&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:55453/mla-tamagui/gallery?section=icons&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=icons&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
-      "SkinGallery-icons"
+      "SkinGallery-icons",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Tones"
+    "text": "Tones\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 125315,
-    "capture_ms": 107
+    "since_start_ms": 634517,
+    "capture_ms": 358
   },
   "tolerance": {
     "threshold": 0.1,

@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 64,
-  "last_action": "open_link{link='http://127.0.0.1:62398/mla-tamagui/gallery?section=chrome&scheme=dark'}",
+  "step": 65,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=chrome&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:62398/mla-tamagui/gallery?section=chrome&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=chrome&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-chrome",
@@ -19,17 +19,26 @@
       "gallery-search-pillCancel",
       "gallery-dense-row",
       "gallery-floating-surface",
-      "gallery-floating-bar"
+      "gallery-floating-bar",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Algorithms\n75 problems\nSaved lists\nAll\nDue\nSaved\nTwo Sum\nArrays, hashing\nA surface that floats over content."
+    "text": "Algorithms\n75 problems\nSaved lists\nAll\nDue\nSaved\nTwo Sum\nArrays, hashing\nA surface that floats over content.\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 165305,
-    "capture_ms": 109
+    "since_start_ms": 734084,
+    "capture_ms": 373
   },
   "tolerance": {
     "threshold": 0.1,

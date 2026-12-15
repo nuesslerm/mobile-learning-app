@@ -7,4 +7,5 @@ export const buoyEnabled = isBuoyEnabled({
   deviceLab: process.env.EXPO_PUBLIC_DEVICE_LAB,
   dev: __DEV__,
   appEnv: process.env.EXPO_PUBLIC_APP_ENV,
+  optOut: process.env.EXPO_PUBLIC_BUOY,
 });

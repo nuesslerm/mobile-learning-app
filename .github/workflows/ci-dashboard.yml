@@ -3,7 +3,10 @@ name: CI Observatory
 on:
   push:
     branches: [dev]
-    paths: [.github/workflows/ci-dashboard.yml]
+    paths:
+      - .github/workflows/ci-dashboard.yml
+      - clis/fuzzer/analysis/**
+      - frontend/ci-dashboard/**
   workflow_dispatch:
   workflow_call:
     secrets:
@@ -40,13 +43,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-hosted-all.yml/runs?branch=dev&event=push&per_page=40" \
-            --jq '[.workflow_runs[].id]')
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=clis&per_page=100" \
-            | jq -er --argjson runs "$runs" '
-                [ .artifacts[] | select(.expired == false)
-                  | .workflow_run.id as $id | select($runs | index($id)) ]
-                | max_by(.created_at) | .workflow_run.id // empty')
+            | jq -er --arg sha "$GITHUB_SHA" '
+                [ .artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev"
+                    and .workflow_run.head_repository_id == .workflow_run.repository_id) ]
+                | max_by([.workflow_run.head_sha == $sha, .created_at])
+                | .workflow_run.id // empty')
           echo "run-id=$run" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-job
         with:
@@ -57,8 +59,23 @@ jobs:
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
       - name: Build the dashboard
         run: |
-          pnpm --filter @tooling/ci-dashboard... install --frozen-lockfile --ignore-scripts
+          pnpm --filter @tooling/ci-dashboard... --filter mla-tamagui... install --frozen-lockfile --ignore-scripts
           pnpm --filter @tooling/ci-dashboard build
+      - name: Export the app interaction map
+        run: |
+          wf fuzzer interaction-map --out "$RUNNER_TEMP/interaction-map.json"
+          jq -e --arg commit "$GITHUB_SHA" --slurpfile sample clis/fuzzer/analysis/testing/fixtures/baselines/action-priority.json '
+            select(.schema == "fuzzer-interaction-map/1" and (.graph.nodes | length > 0) and (.graph.edges | length > 0))
+            | .sourceRevision = $commit
+            | select($sample[0].schema == "fuzzer-action-priority/1")
+            | .rankingEvidence = ($sample[0] | del(.priorities, .schema))
+            | (.interactions | map({key: .id, value: true}) | from_entries) as $ids
+            | .priorities = [$sample[0].priorities[] | select($ids[.candidate])]
+          ' "$RUNNER_TEMP/interaction-map.json" > frontend/ci-dashboard/dist/interaction-map/map.json
+          gzip -dc clis/fuzzer/analysis/testing/fixtures/baselines/checkpoint-34-replays.json.gz \
+            > frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
+          jq -e '.schema == "fuzzer-replay-links/1" and (.paths | length > 0) and (.actions | length > 0)' \
+            frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
       - name: Export the latest ledger
         run: |
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json"
@@ -107,20 +124,30 @@ jobs:
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
           cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
       - name: Include the DFS crawl dashboard
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p frontend/ci-dashboard/dist/dfs-crawl
-          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz; do
-            gh release download dfs-crawl-130-2026-12-13 --repo "$GITHUB_REPOSITORY" \
-              --pattern "$bundle" --dir "$RUNNER_TEMP"
+          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz dfs-replay-previews-c34-v1.tar.gz dfs-observed-paths-tamil-v3.tar.gz; do
+            curl --fail --silent --show-error --location --max-time 120 \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/dfs-crawl-130-2026-12-13/$bundle" \
+              --output "$RUNNER_TEMP/$bundle"
           done
           printf '%s  %s\n' \
             24ca58b8c24e4ee80fa5771c259f38e0cd38cd3c9262afbe8db738c8f29c094f "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" \
             430db7d74e8796a50aa0ab6af53c2b0eceeda444c521b100d291491ef292f311 "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" \
+            57665f0cf26571dbfcceb970c73e78c3a94074ef7034210059f6eae93c9e4052 "$RUNNER_TEMP/dfs-replay-previews-c34-v1.tar.gz" \
+            ff560d7286156558ede0d0a930f4651363c64c4e4de19fb26b17d6cac7a52fb6 "$RUNNER_TEMP/dfs-observed-paths-tamil-v3.tar.gz" \
             | sha256sum --check
           tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
           tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
+          replay=frontend/ci-dashboard/dist/interaction-map
+          mkdir -p "$replay/replay-previews"
+          tar -xzf "$RUNNER_TEMP/dfs-replay-previews-c34-v1.tar.gz" -C "$replay/replay-previews"
+          jq --slurpfile images "$replay/replay-previews/manifest.json" '.previews = $images[0]' \
+            "$replay/replay-evidence.json" > "$RUNNER_TEMP/replay-evidence.json"
+          mv "$RUNNER_TEMP/replay-evidence.json" "$replay/"
+          mkdir -p "$replay/observed-paths"
+          tar -xzf "$RUNNER_TEMP/dfs-observed-paths-tamil-v3.tar.gz" -C "$replay/observed-paths"
+          jq -e '.schema == "fuzzer-observed-paths/1" and .counts.paths > 0' "$replay/observed-paths/index.json"
           jq -n --argjson run "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" \
             '{run: $run, commit: $commit}' > frontend/ci-dashboard/dist/dfs-crawl/deployment.json
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
@@ -146,25 +173,32 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      # Runs finish out of order. An unrelated dev push can arrive while a Pages build is running.
+      # Runs finish out of order. Publish a successful dev ancestor while newer builds run.
       - name: Check that the site build can still publish
         id: newest
         env:
           GH_TOKEN: ${{ github.token }}
           DASHBOARD_URL: ${{ vars.CI_DASHBOARD_URL }}
         run: |
-          head=$(git ls-remote "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "refs/heads/$GITHUB_REF_NAME" | cut -f1)
-          [ -n "$head" ] || { echo "::error::could not read the head of $GITHUB_REF_NAME"; exit 1; }
-          if [ "$head" != "$GITHUB_SHA" ]; then
-            comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head")
-            if ! jq -e --arg pattern '^(\.github/(actions/(setup-job|hosted-setup)/|workflows/ci-dashboard\.yml$)|frontend/ci-dashboard/|pnpm-|package\.json$|tsconfig)' '
-              .status == "ahead" and (.files | type == "array" and length < 300)
-              and all(.files[]; ([.filename, .previous_filename // ""] | all(test($pattern) | not)))
-              ' <<< "$comparison" > /dev/null; then
-              echo "Newer dev commit changed the Pages inputs. Its run will publish."
-              echo "go=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
+          history=$(mktemp -d "$RUNNER_TEMP/dfs-pages-history.XXXXXX")
+          git init --bare --quiet "$history"
+          remote="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY"
+          git -C "$history" fetch --quiet --no-tags --filter=tree:0 "$remote" "refs/heads/$GITHUB_REF_NAME"
+          head=$(git -C "$history" rev-parse FETCH_HEAD)
+          branch_status=0
+          if git -C "$history" cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null; then
+            git -C "$history" merge-base --is-ancestor "$GITHUB_SHA" "$head" || branch_status=$?
+          else
+            branch_status=1
+          fi
+          if [ "$branch_status" -gt 1 ]; then
+            echo "::error::Could not compare this build with the branch head"
+            exit 1
+          fi
+          if [ "$branch_status" -eq 1 ]; then
+            echo "This dashboard build is no longer an ancestor of the branch head."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           marker="$RUNNER_TEMP/dfs-pages-deployment.json"
           code=$(curl -sS --max-time 25 -o "$marker" -w '%{http_code}' \
@@ -176,6 +210,20 @@ jobs:
                 echo "This dashboard run has already been published or superseded."
                 echo "go=false" >> "$GITHUB_OUTPUT"
                 exit 0
+              fi
+              published_commit=$(jq -er '.commit | strings | select(test("^[0-9a-f]{40}$"))' "$marker")
+              if [ "$published_commit" != "$GITHUB_SHA" ]; then
+                if ! git -C "$history" cat-file -e "$published_commit^{commit}" 2>/dev/null; then
+                  git -C "$history" fetch --quiet --no-tags --filter=tree:0 "$remote" "$published_commit"
+                fi
+                if git -C "$history" merge-base --is-ancestor "$GITHUB_SHA" "$published_commit"; then
+                  echo "Pages already serves a newer source revision."
+                  echo "go=false" >> "$GITHUB_OUTPUT"
+                  exit 0
+                elif [ "$?" -ne 1 ]; then
+                  echo "::error::Could not compare the published revision and this build"
+                  exit 1
+                fi
               fi
               ;;
             404) ;;

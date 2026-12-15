@@ -14,7 +14,7 @@ import {
   SheetPager as DesignSheetPager,
 } from '@lib/tamagui-design-system';
 import { ScrollView } from 'react-native';
-import { Sheet as DesignSheet, SheetHeader as DesignSheetHeader } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet as DesignSheet, SheetHeader as DesignSheetHeader } from '@lib/tamagui-design-system/organisms/sheet';
 
 export function Sheet(props: SheetProps) {
   return (

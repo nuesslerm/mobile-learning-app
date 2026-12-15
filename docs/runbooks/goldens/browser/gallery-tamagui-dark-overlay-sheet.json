@@ -1,26 +1,35 @@
 {
   "platform": "browser",
   "step": 61,
-  "last_action": "open_link{link='http://127.0.0.1:62398/mla-tamagui/gallery?section=overlay-sheet&scheme=dark'}",
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=overlay-sheet&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:62398/mla-tamagui/gallery?section=overlay-sheet&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=overlay-sheet&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-overlay-sheet",
       "gallery-sheet",
       "gallery-sheet-scroll",
-      "gallery-sheetHandle"
+      "gallery-sheetHandle",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "A sheet\nIts body scrolls inside it, and a dot stands for each page.\nThe second page"
+    "text": "A sheet\nIts body scrolls inside it, and a dot stands for each page.\nThe second page\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 157728,
-    "capture_ms": 104
+    "since_start_ms": 688889,
+    "capture_ms": 361
   },
   "tolerance": {
     "threshold": 0.1,

@@ -8,6 +8,7 @@ Options:
   -h, --help                  display help for command
 
 Commands:
+  start [expo options]        Start local Expo with the required Buoy license.
   tools [options]             List the tools the Buoy server offers.
   call [options] <tool> [arguments]
                               Call one tool with its arguments as one JSON

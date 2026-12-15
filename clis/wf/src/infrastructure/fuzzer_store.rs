@@ -50,6 +50,14 @@ async fn execute(store: &dyn FuzzerStore, request: Value) -> Result<Value, Strin
     };
     match field("operation")? {
         "graph" => Ok(json!({ "graph": store.graph(field("crawl")?).await? })),
+        "save-dispositions" => {
+            let dispositions: Vec<fuzzer_store::domain::CrawlDisposition> =
+                serde_json::from_value(request["dispositions"].clone())
+                    .map_err(|error| error.to_string())?;
+            store.save_dispositions(&dispositions).await?;
+            Ok(json!({ "imported": dispositions.len() }))
+        }
+        "dispositions" => Ok(json!({ "dispositions": store.dispositions(field("crawl")?).await? })),
         "save" => {
             let document = serde_json::from_value(request["document"].clone())
                 .map_err(|error| error.to_string())?;

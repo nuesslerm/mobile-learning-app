@@ -1,19 +1,16 @@
-import { SkinThemeProvider } from '@lib/skin';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useLifetime } from '@lib/effects';
+import { SkinThemeProvider, useAppearancePreference } from '@lib/skin';
+import { useMemo, type ReactNode } from 'react';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { useOrcaScheme } from './appearance';
 import { useChatPalette } from './chatPalette';
 import { tabPalettes } from './tabPalette';
 
-export function OrcaThemeProvider({ children }: { children: ReactNode }) {
+export function useOrcaSkinTheme() {
   const scheme = useOrcaScheme();
   const colors = useChatPalette();
-  // Native chrome (status bar, alerts) must follow the pick, not the device.
-  useEffect(() => {
-    if (Platform.OS === 'ios') Appearance.setColorScheme(scheme);
-  }, [scheme]);
   const tabs = tabPalettes[useColorScheme() === 'dark' ? 'dark' : 'light'];
-  const theme = useMemo(
+  return useMemo(
     () => ({
       scheme,
       appearanceName: 'Orca',
@@ -33,5 +30,25 @@ export function OrcaThemeProvider({ children }: { children: ReactNode }) {
     }),
     [scheme, colors, tabs]
   );
-  return <SkinThemeProvider value={theme}>{children}</SkinThemeProvider>;
+}
+
+function SetNativeScheme({ scheme }: { scheme: 'light' | 'dark' | 'auto' }) {
+  // react-native-web's Appearance has no setColorScheme.
+  useLifetime(() => { Appearance.setColorScheme?.(scheme); });
+  return null;
+}
+
+/**
+ * The one writer of the native scheme under a non-Tamagui skin. It writes the person's choice (`auto` for System),
+ * never the resolved scheme: a resolved System follows the native scheme, so writing it back would chase itself.
+ */
+export function OrcaNativeAppearance() {
+  const { preference } = useAppearancePreference();
+  const scheme = preference === 'system' ? 'auto' : preference;
+  return Platform.OS === 'ios' ? <SetNativeScheme key={scheme} scheme={scheme} /> : null;
+}
+
+export function OrcaThemeProvider({ children }: { children: ReactNode }) {
+  const theme = useOrcaSkinTheme();
+  return <SkinThemeProvider value={theme}><OrcaNativeAppearance />{children}</SkinThemeProvider>;
 }

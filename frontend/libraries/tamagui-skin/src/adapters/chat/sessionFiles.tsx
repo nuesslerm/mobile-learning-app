@@ -12,7 +12,7 @@ import {
 import { Button, Icon, IconButton, InsetGroup, ListItem, Spinner, Text } from '@lib/tamagui-design-system';
 import { ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, FolderOpen, Type } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet } from '@lib/tamagui-design-system/organisms/sheet';
 import type { ReactNode } from 'react';
 
 import { SELECTABLE } from '../selectable';

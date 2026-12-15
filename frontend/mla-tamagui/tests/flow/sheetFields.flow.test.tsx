@@ -1,7 +1,7 @@
 import { act, renderScreen, waitFor } from '@lib/flow-test-harness';
 import { Input, TextField } from '@lib/tamagui-design-system';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
-import { Textarea } from '@lib/tamagui-design-system/ui/Textarea';
+import { Sheet } from '@lib/tamagui-design-system/organisms/sheet';
+import { Textarea } from '@lib/tamagui-design-system/atoms/Textarea';
 import { TextInput } from 'react-native';
 import { afterEach, describe, expect, it } from 'vitest';
 

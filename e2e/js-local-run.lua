@@ -134,7 +134,17 @@ local ok, failure = pcall(function()
   end)
 
   run_flow("a printed line shows in the card", function()
+    -- the previous run's Accepted is still on screen when this run starts: wait for this run's own end (a logged event), not for the shared verdict
+    local function run_ends()
+      local n = 0
+      for _, l in ipairs(device:get_logs{level='info'}) do
+        if l:find('editor_v2.console.run_end', 1, true) then n = n + 1 end
+      end
+      return n
+    end
+    local before = run_ends()
     run_seed("two-sum", SEEDS.printing, ACCEPTED, nil, 'ConsoleBarRun')
+    device:extended_wait_until{condition=function() return run_ends() > before end, timeout=30000, interval=250, label='the printing run ended'}
     device:scroll_until_visible{element={id='ConsoleResultStdout'}, direction='DOWN', from={id='ConsoleSheet'}, timeout=10000}
     local printed = device:get_element({id='ConsoleResultStdout'})
     assert_true(printed and (printed.text or ""):find("hello from js", 1, true), "the printed line is not in the Stdout card: " .. tostring(printed and printed.text))

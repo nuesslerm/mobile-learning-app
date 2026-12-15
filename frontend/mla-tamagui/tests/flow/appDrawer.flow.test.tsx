@@ -35,7 +35,7 @@ describe('App drawer', () => {
     expect(screen.getByRole('button', { name: 'Tamil', current: 'page' })).toBeTruthy();
   });
 
-  it('given the open drawer, when a destination is tapped, then the drawer closes and the app replaces the screen with that route', async () => {
+  it('given the open drawer, when Settings is tapped, then it opens as a modal with the sidebar entry', async () => {
     const session = await app.render('/tamil/alphabet');
     await waitFor(() => {
       expect(screen.getByTestId('TamilCourseMenuButton')).toBeTruthy();
@@ -48,7 +48,7 @@ describe('App drawer', () => {
     await session.tap('DrawerItemSettings');
 
     await waitFor(() => {
-      expect(routerHarness().lastReplace()).toBe('/settings');
+      expect(routerHarness().calls()).toContainEqual(['push', { pathname: '/settings', params: { entry: 'sidebar' } }]);
       expect(closeDrawer()).toBeNull();
     });
   });

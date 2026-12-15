@@ -11,9 +11,10 @@ from threading import Thread
 from time import monotonic_ns, time
 from urllib.parse import urlsplit
 
-from fuzzer import coverage, crawl
-from fuzzer.driver import HarnessDriver
-from fuzzer.paths import PathStore
+from fuzzer.domain import coverage
+from fuzzer.infrastructure import crawl
+from fuzzer.infrastructure.driver import HarnessDriver
+from fuzzer.infrastructure.paths import PathStore
 from fuzzer.tests.fixtures.onboarding import Onboarding
 
 SEEDS = {"library": "", "tamil": "tamil", "settings": "settings",

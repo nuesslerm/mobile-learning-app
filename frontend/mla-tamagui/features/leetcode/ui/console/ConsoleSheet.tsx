@@ -1,4 +1,5 @@
-import { Button, SegmentedControl, Sheet, SheetScroll, Text } from '@lib/skin/ui';
+import { Text } from '@lib/skin/layout';
+import { Button, SegmentedControl, Sheet, SheetScroll } from '@lib/skin/ui';
 import React from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

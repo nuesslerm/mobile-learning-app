@@ -1,4 +1,4 @@
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet } from '@lib/tamagui-design-system/organisms/sheet';
 import type { ReactNode } from 'react';
 import { Modal, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

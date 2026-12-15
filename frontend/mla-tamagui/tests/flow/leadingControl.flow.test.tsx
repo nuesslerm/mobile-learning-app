@@ -46,6 +46,7 @@ describe('the top-left control of a screen header', () => {
 
   it('given a screen with a screen below it, when it renders, then the back arrow shows and there is no drawer button', () => {
     let backs = 0;
+    flowRouterState().pathname = '/dashboards/ci/run/48278737191';
     renderHeader({ drawer: true, depth: 1, onBack: () => (backs += 1) });
     expect(screen.queryByLabelText('Open menu')).toBeNull();
     fireEvent.click(screen.getByLabelText('Go back'));
@@ -55,6 +56,7 @@ describe('the top-left control of a screen header', () => {
   it('given a pushed page that opened a fresh nested stack, when it renders, then the back arrow shows and there is no drawer button', () => {
     let backs = 0;
     flowRouterState().outerStackDepth = 1;
+    flowRouterState().pathname = '/dashboards/ci/run/48278737191';
     renderHeader({ drawer: true, depth: 0, onBack: () => (backs += 1) });
     expect(screen.queryByLabelText('Open menu')).toBeNull();
     fireEvent.click(screen.getByLabelText('Go back'));

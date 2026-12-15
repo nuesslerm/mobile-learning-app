@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, IconButton, ListItem, PlacedText, Sheet, SheetHeader, SheetScroll, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, IconButton, ListItem, PlacedText, Sheet, SheetHeader, SheetScroll } from '@lib/skin/ui';
 import { View } from 'react-native';
 import { Logger } from '@lib/logging';
 import type { EditAlternative } from '../domain/voice/commands';

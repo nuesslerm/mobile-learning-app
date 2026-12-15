@@ -350,6 +350,32 @@ describe('Orca chat with the T3 transport', () => {
     expect(exchanges).toEqual([['https://fixture.invalid', 'fixture-code']]);
   });
 
+  it('Given a pending pairing exchange, when the reader goes back, then the exchange is aborted and the unpaired home returns', async () => {
+    const port = backend();
+    port.restore = async () => null;
+    let activeSignal: AbortSignal | undefined;
+    port.pair = async (_endpoint, _code, signal) => {
+      activeSignal = signal;
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    };
+    const camera = { get: async () => ({ granted: false, canAskAgain: true }), request: async () => ({ granted: true, canAskAgain: true }) };
+    await app.render('/coding-agent', {
+      overrides: { 'coding-agent': { t3Mobile: port, pairingCamera: camera } },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Pair desktop' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Paste code instead' }));
+    await userEvent.type(screen.getByTestId('MobilePairCode'), 'https://fixture.invalid/pair#token=fixture-code');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(activeSignal?.aborted).toBe(false));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+
+    expect(activeSignal?.aborted).toBe(true);
+    expect(await screen.findByRole('button', { name: 'Pair desktop' })).toBeTruthy();
+  });
+
   it('Given a reply with a tool between passages, when the reader copies the progress update, then only that passage reaches the clipboard', async () => {
     const port = backend();
     const open = port.open;
@@ -847,6 +873,20 @@ describe('Orca chat with the T3 transport', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send message' }));
     await waitFor(() => expect(sent).toEqual(['[Page context: button “Buy” on /library]\nMake it blue']));
     await waitFor(() => expect(screen.queryByTestId('ComposerPageContext')).toBeNull());
+  });
+
+  it('Given a draft with page context, when its chip is tapped, then the context clears and the text stays', async () => {
+    const session = await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: backend() } } });
+    const field = await screen.findByPlaceholderText('Ask anything, @ to mention files, / for commands') as HTMLTextAreaElement;
+    act(() => pageContext.set({ route: '/library', tag: 'button', label: 'Buy' }));
+    await screen.findByTestId('ComposerPageContext');
+    await userEvent.type(field, 'Keep this draft');
+
+    await session.tap('ComposerPageContext');
+
+    await waitFor(() => expect(screen.queryByTestId('ComposerPageContext')).toBeNull());
+    expect(pageContext.get()).toBeNull();
+    expect(field.value).toBe('Keep this draft');
   });
 
   it('Given a structured chat, when picking or submitting /resume, then the notice preserves the draft and sends no turn', async () => {

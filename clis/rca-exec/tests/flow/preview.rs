@@ -126,7 +126,8 @@ fn given_starts_that_cannot_succeed_when_requested_then_each_is_refused_with_why
     // Given a server that exits before it listens, one that never listens, and a port another process holds
     let early = start(&ex, "--exit-now 7", free_port(), json!({})).unwrap_err();
     let never = start(&ex, "--no-listen", free_port(), json!({"ready_timeout_ms": 300})).unwrap_err();
-    let held = std::net::TcpListener::bind(("127.0.0.1", free_port())).unwrap();
+    // free_port's port can be taken by a foreign process before this bind: take another until one is held
+    let held = (0..20).find_map(|_| std::net::TcpListener::bind(("127.0.0.1", free_port())).ok()).expect("a port to hold");
     let taken = start(&ex, "", held.local_addr().unwrap().port(), json!({})).unwrap_err();
     let outside = start(&ex, "", free_port(), json!({"cwd": "../elsewhere"})).unwrap_err();
     let missing = start(&ex, "", free_port(), json!({"cwd": "nothing"})).unwrap_err();

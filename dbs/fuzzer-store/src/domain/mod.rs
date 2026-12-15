@@ -116,6 +116,17 @@ pub struct CrawlObservation {
     pub hierarchy: String,
 }
 
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrawlDisposition {
+    pub crawl: String,
+    pub screen: String,
+    pub action: String,
+    pub observation: String,
+    pub reason: String,
+    pub evidence: serde_json::Value,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]

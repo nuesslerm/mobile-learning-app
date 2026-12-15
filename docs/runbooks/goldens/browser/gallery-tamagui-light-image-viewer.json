@@ -1,24 +1,33 @@
 {
   "platform": "browser",
-  "step": 24,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=image-viewer&scheme=light'}",
+  "step": 22,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=image-viewer&scheme=light&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=image-viewer&scheme=light",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=image-viewer&scheme=light&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-image-viewer",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "skin-image-close"
     ],
-    "text": ""
+    "text": "App\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 61529,
-    "capture_ms": 104
+    "since_start_ms": 253831,
+    "capture_ms": 339
   },
   "tolerance": {
     "threshold": 0.1,

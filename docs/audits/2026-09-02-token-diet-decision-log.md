@@ -5720,3 +5720,176 @@ The dark Library proof selected each of two identically named saved rows by its 
 ## 2026-12-14 · Keep Impeccable on demand
 
 One local engine probe returned 0.1.42 in 38 ms. The skill description is 591 bytes. Keep the locked skill in the repository with manual invocation for UI review.
+
+## 2026-12-14 · Use shorter verified restores for the saved fuzzer frontier
+
+One Chromium probe per strategy started from the same exact archived Settings root and added one different, previously pending transition. DFS took 79.008 seconds and 59 inputs (42 taps and 17 swipes). Ranked traversal took 10.496 seconds and five taps. Both matched the stored root hierarchy and kept all 605 archived transitions. Keep ranked traversal as an explicit option for resumed sweeps. This pilot measures the next pending action, so the two strategies exercised different branches.
+
+## 2026-12-14 · Check the mounted child header during navigation replay
+
+On the same pinned Chromium export, Weekly Contest initially reported `child-back-missing` after 3.342 seconds while the screen was blank. The settled-header check recognized the accessible “Back to Library” button and reopened the Library drawer in 6.516 seconds. The Tamil All Topics round trip still passed, taking 5.968 seconds before and 6.092 seconds after. Keep the bounded observation for child routes.
+
+## 2026-12-14 · Compact screenshot archives using the saved SQLite references
+
+One local CLI run compacted the 15.77 MiB and 38.56 MiB recovery tars against a sample SQLite index of 341 exact screenshot references from the newer checkpoint. It verified the inputs and wrote a 38.56 MiB tar in 0.47 seconds. The output SHA-256 matched the newer input exactly. Keep the offline path so final publication drops superseded captures and reuses the already compressed WebP bytes.
+
+## 2026-12-14 · Reuse the live screen during ranked traversal
+
+Two Chromium runs started from the same exact Tamil checkpoint with 166 saved transitions and a 16-action budget. Root-ranked traversal took 75.084 seconds, 50 inputs, and 17 sidebar reset cycles. Live-checkpoint ranking took 51.540 seconds, 33 inputs, and five sidebar reset cycles. Both retained all 166 saved transitions, verified 16 additional transitions, and recorded zero restore misses. The runs chose different branches. Keep the live preference for browser runs without transition recording and periodically rank from the root to keep other branches moving.
+
+### December 14 · Scope replay drift to the failed destination
+
+Replayed the invalidation step from five previously recorded browser drift receipts with two known outcomes each. The baseline preserved 0 of 5 other destinations and flagged 539 dependent paths. The change preserved 5 of 5 other destinations and flagged 260 dependent paths. Processing took about 0.05 seconds per batch in both cases. The benchmark used copied graphs and recorded observations without starting Chromium or a model. Keep the failed destination in drift history and let traversal retry the action while preserving the other replay routes. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Prefer a verified checkpoint scroll on resume
+
+An archived Golden Tests viewport had the same accessibility tree as the current viewport, but the current DOM exposed an additional Onboarding row. Moving the scroll endpoint from y=330 to y=325 restored the archived fingerprint during independent Workspaces and Chat captures. The stock scroll matched once in an initial smoke run and missed three of three clean resets in the paired browser benchmark. The scoped scroll restored all three, and Source Control reached the same destination fingerprint each time. Use verified checkpoint-scoped scrolls for frontier restoration when they connect the same exact source and destination. The recorded gesture still drives explicit replay. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Test live route ranking and compress the staged index
+
+A live-shortcut ranking trial and the current ranker each verified 24 new Library transitions and made 45 browser inputs with zero restore misses. The trial took 64.36 seconds and the current ranker took 65.18 seconds. The paired run showed no input reduction, so the existing ranking remains in use.
+
+Staging the 1,592.12 MiB SQLite index as gzip reduced it to 156.17 MiB. Full decompression reproduced the original SHA-256. Use the existing compressed staging format for the next checkpoint. The hosted job expands and verifies the index before registering the screenshot archive. [Crawl archive checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Scope a duplicate text label to the only reachable browser control
+
+In separate light and dark Coding Agent browser runs, the original and updated fuzzer both reached the saved root fingerprint. The original fuzzer recorded zero new transitions and retained the blocked Settings action in each theme. The updated fuzzer recorded one new transition per theme and reached the same Coding Agent Settings fingerprint. The input logs show a tap scoped by the exact Settings text and the live DOM locator. Reopen an archived ambiguous-text failure when the new observation identifies exactly one reachable matching control. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Link published fuzzer recordings to a newer crawl index
+
+Importing 282 published browser bundles took 44.51 seconds on a copy of the reconciled SQLite index. The starting index had 1,240 run receipts and recording links. The import added 283 of each, including successful and failed replay receipts, and left all 434 saved graph rows byte-identical. A second import added zero rows. Use `dataset import --runs-only` when attaching recordings to a newer checkpoint.
+
+### December 14 · Compress the crawl index before staging
+
+On the exact checkpoint 08 SQLite file, gzip level 6 took 9.13 seconds and produced 111.33 MiB, down from 175.79 MiB at level 1. Decompression reproduced the staged SQLite SHA-256. Use level 6 for checkpoint 09 to reduce the Git evidence upload from three transfers to two.
+
+### December 14 · Wait for rendered Library collections
+
+A Chromium benchmark replayed the saved empty Library shell before observing the live collection. Without a readiness check, both topic inputs saved the same archived shell in 0.95 and 0.89 seconds. With the visible `AlgorithmsLibrary` marker required, they saved their distinct rendered collections in 2.19 and 2.17 seconds. Separate clean Chromium replays matched both rendered destinations. Test runs `run-969620dce3873657`, `run-1b4d2b70744e866c`, and `run-96e756b54d46fa02`.
+
+### December 14 · Rank detached actions from their archived witness paths
+
+The new SQLite query reproduced the independently enumerated first missing edges in three fixture graphs. It took **341 ms** for the classic toolbar, **360 ms** for Library, and **423 ms** for Settings. The leading exact witnesses account for **1,154**, **712**, and **275** pending actions, respectively. The query keeps branches without a rooted witness in the unresolved total. Candidate counts can overlap, so the attributed total deduplicates pending actions.
+
+### December 14 · Reattach an archived outcome after strict replay
+
+From a copy of checkpoint 10, Chromium replayed the three-step Tamil handwriting path twice and restored the exact historical outcome. The CLI run took 27.98 seconds including browser startup and recording. It reopened one saved screen with 21 eligible actions and kept all other outcomes on the source action. A separate Settings About recovery reached a different fingerprint. The saved graph stayed byte-identical and SQLite gained one failed replay receipt. Test runs `run-0d19aeb005d26a2d` and `run-b671e085e813003f`.
+
+### December 14 · Rank detached witnesses by actions one replay can reopen
+
+The same 73 checkpoint 15 browser graphs yielded 229 witnesses under both rankings. With one candidate per fixture, the sum of immediately reachable pending actions rose from **3,950 to 4,350**. Nine fixtures improved, and 13 candidates had zero immediately reachable pending actions. The ranking calls took **0.099 seconds** before the change and **0.095 seconds** after it in one local pass excluding SQLite reads. Lead with the immediate count and keep the historical dependent-action count and exact witness for further recovery. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130).
+
+### December 14 · Resolve the Tamil course Back control in the static map
+
+The pinned export map scanned **51 routes and 126 interactions** in **3.21 seconds** before the change and **3.37 seconds** after it in one run per version. All candidate identifiers matched. Four default Tamil course headers now resolve to the rendered Back label. One custom header stays unresolved until its own control is identified. Chromium matched both resets for each default header using the rendered control. Three returned to Tamil and the task header returned to All Topics through its history. Test runs `run-a6a12735eb094740` and `run-4fe88b26567ba22f`.
+
+### December 14 · Rebuild a standalone archive in hosted CI
+
+The linked-archive compactor used checkpoint 17’s staged SQLite and screenshot supplement with 15 independently downloaded prior archives. It rebuilt **1,080,012,800 bytes** with **11,048 distinct images** in **11.28 seconds** from local files, matching the verified compact tar byte for byte. Hosted publication can use those same artifact references and check the expected compact SHA-256 before uploading. The compact tar no longer needs to travel through the evidence Git ref when the referenced archives are available.
+
+### December 14 · Print hosted screenshot readback receipts
+
+The original workflow hid a simulated link failure and stopped in **0.131 seconds**. The updated workflow exercised both the link and extraction failure paths in **0.145 seconds**. It printed each CLI receipt, preserved the receipt file, and exited nonzero in both cases. This local shell check used a stubbed CLI. The three real commands also linked, extracted, and decoded the fixture downloaded from the failed hosted job. Keep the receipt output visible so the hosted job identifies the failing command.
+
+### December 14 · Use verified paths from the current screen in ranked traversal
+
+On the same archived Coding Agent fixture, the previous ranker verified 20 transitions in **76.09 seconds** with **52 browser inputs** and **eight fixture resets**. The new ranker verified 20 transitions in **60.81 seconds** with **40 inputs** and **five resets**. Both matched the exact fixture root and recorded zero restore misses. On a separate Settings fixture, the two runs each verified **24 transitions** with six resets and zero restore misses in **48.85** and **48.73 seconds**. Keep the rooted witness for fallback, exclude skipped outcomes from both searches, and verify every checkpoint along the chosen path. Test runs `run-cccbfa19fb37376a`, `run-3e9ddcd70dbc2f2b`, `run-4e3e4c89281f8a01`, and `run-b73719c410a230f6`.
+
+
+### December 14 · Index verified frontier dispositions
+
+Importing 1,170 exact Calendar and Discuss records into a copy of the checkpoint 29 SQLite index took 3.87 s including the migration. Reimporting the same manifest took 0.37 s with the same 1,170 rows. The query resolved the exact Discuss action and found 1,167 active pending records across the corpus. Use the indexed action and observation match when resuming the frontier. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Replay a shorter verified approach to a detached edge
+
+On the same pinned Chromium Dashboards fixture, two clean resets reached the same archived destination in 32.70 seconds with eight steps each. The recorded approach also matched on two resets and took 89.18 seconds with 32 steps each. Try the shorter verified route first, require two exact replays of that route, and fall back to the recorded route after a mismatch. The Agent shortcut probe preserved the archived edge as pending when both approaches reached a different destination. Test runs `run-484ce728d62d7e35`, `run-731cb9e695893348`, and `run-0c142f61a3c63b7e`. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Port the static analyzer and check package languages
+
+One local run of each analyzer on the same checkout took **10.097 s** for CommonJS and **10.421 s** for strict TypeScript. Both emitted 147,405 bytes and identical parsed maps. The new Ruff, ty, TypeScript, and Python architecture gate took **3.380 s**. Keep the existing extractor semantics during the port and run the language gate once per hosted core run for the CLI area. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Publish Pages when the interaction map changes
+
+The observed-paths build passed, then its publish step skipped because a newer analyzer commit changed its input. Local workflow validation took **0.022 s**. A four-path check matched the workflow, analyzer, and dashboard paths and excluded an audit-only change. Trigger Pages directly for these three inputs and keep the existing check against publishing superseded data. [Skipped deploy](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49371014589)
+
+### December 14 · Reduce API calls in the Pages build
+
+The Pages build hit the Actions installation rate limit while locating the CLI artifact. The one-request lookup selected the matching dev commit in **0.576 s**. The public release download took **0.622 s** for the 9.2 MB observed-path archive and matched its pinned SHA-256. Workflow validation took **0.021 s**. Use one artifact lookup and fetch the four public release assets directly. [Rate-limited build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49376260616)
+
+### December 14 · Recreate the saved sidebar root during fixture reset
+
+Opening Home alone hit a root fingerprint mismatch and left the saved Tamil graph intact. The browser recording with fixture reset actions shows the menu tap at **1.566 s**, the Tamil sidebar tap at **2.104 s**, and the first ranked action from the verified root at **4.320 s**. Keep the explicit fixture tap and visibility steps outside the coverage budget and verify the resulting root before dispatching exploration actions.
+
+### December 14 · Verify compressed fuzzer evidence in CI
+
+One local read of the staged Dashboards bundle reproduced the missing compressed-file checksum failure. Keeping the compressed index alongside the decoded SQLite file verified all four checksums in 0.12 s after 3.18 s of decompression. The decoded index matched the recorded file byte for byte and passed SQLite integrity checking. Keep both files in runner scratch space through verification so the workflow supports both compressed and decoded checksum manifests.
+
+### December 14 · Tamagui compiler: list `@tamagui/stacks` and the DS primitives
+
+The production iOS bundle (`wf ci compiler-output`, single-skin tamagui) went from 74 + 72 to 52 + 48 stacks left to the runtime (146 to 100 counted by the CI gate), 168 to 214 hoisted styles and 31 to 40 theme-bound views after naming `@tamagui/stacks` and `@lib/tamagui-design-system/primitives` in `components`. Listing the whole DS barrel breaks the compile. The sim frame benchmark (`wf perf frames`, Appium driver, production Metro, iPhone 17 sim) did not give matched pairs: one journey per build passed (compiler off coding-agent 449 captured frames, new list settings 547), the others timed out, and the capture gap p95 (31.7 to 33.3 ms) is the recorder's floor, so it cannot tell the builds apart. Keep the bundle counts as the compiler evidence and the CI floors as the guard; a render-count comparison (`measure_renders`) is still open.
+
+### December 14 · Resolve the reorder destination from its visible row
+
+The archived Symbol Bar drag reached a different order with a fixed viewport endpoint. Two fresh Chromium resets using the destination row's live center reached the exact archived fingerprint and row order. Both full five-step setups plus the anchored swipes and verification took 30 s. Use a named destination for repeatable row drags and preserve the original coordinate recipe and its mismatch as evidence. Recording `run-1e39b8aa59cacd69`.
+
+### December 14 · Require the Buoy license for native development
+
+A dev update reached Expo without the Buoy key. With the vault lookup stubbed to fail, the old publisher reached export. The new preflight stopped before Metro in 0.43 s. Four export-policy checks took 1.48 s and verified license injection for a dev preview and exclusion for explicit opt-out and production. Keep the preflight so an unauthenticated Buoy menu never ships in a Buoy-enabled preview.
+
+### December 14 · Run the CI matrix packer as TypeScript
+
+Node 22.22.0 produced byte-identical matrices for all projects, two affected projects, and an empty selection. One run per case took 31–33 ms for JavaScript and 58–63 ms for TypeScript. Keep the TypeScript source and use Node's built-in type stripping in CI.
+
+### December 14 · Correction: the Tamagui plan cache made the `components` numbers stale
+
+Tamagui's Metro plugin keeps lowering plans in `frontend/mla-tamagui/node_modules/.cache/tamagui`, keyed by file content, not by the `components` list, so a changed list reuses old plans until that directory is deleted. Remeasured on a cleared cache (production iOS export, tamagui skin): `components: ['tamagui']` leaves 74 + 72 = 146 stacks, 438 hoisted styles, 64 theme-bound views; adding `@tamagui/stacks` and `@lib/tamagui-design-system/primitives` leaves 52 + 48 = 100 stacks, 484 hoisted, 73 theme-bound. The stack drop (146 to 100) holds; the earlier 168 to 214 hoisted and 31 to 40 theme-bound were stale-cache artifacts. The screens' layout boxes (`@lib/skin/layout`) are already flattened: Metro's redirect lets the compiler link them, and adding `@lib/tamagui-skin/layout` to `components` changes nothing (484 and 73 either way). CI starts without this cache, so its floors are now 430 hoisted, 60 theme-bound, at most 115 stacks.
+
+### December 15 · Keep the map publication eligible after a Metro cache change
+
+A Metro cache change superseded a Pages build even though the static analyzer and dashboard build do not use that config. Compared both guards against four local GitHub comparison receipts. One run per receipt took 8.9–10.2 ms before and 6.3–7.3 ms after. Only the Metro-only comparison changed from rejection to acceptance. Both guards still rejected a route edit and a route renamed to the Metro config path.
+
+## 2026-12-15 — D4b proof: static `styled(SizableText)` Text on one screen (FlowsTab, 42 Texts)
+- Clean-cache `wf ci compiler-output`: hoisted 484 → 499, theme-bound 73 → 88, stacks 100 → 100 (n=1).
+- Decision: the static Text compiles through the layout contract. Next: export `Text` from all four skins' layout modules, then codemod `Text` imports from `@lib/skin/ui` to `@lib/skin/layout` in batches, re-measuring each batch. Not committed yet: the other skins have no `Text` in layout.
+
+### December 15 · Refresh the observed paths archive from the hosted Library index
+
+One local checksum and extraction run per archive took 1.415 s for 53,251 paths in 9,232,323 bytes and 0.756 s for 54,392 paths in 9,581,307 bytes. The browser opened both Greedy → Maximum Subarray graph actions from the saved path and returned to Observed paths from the problem action. Use the refreshed checksum-pinned archive for Pages. Recording `run-03b577df4e667aaf`.
+
+### December 15 · Preserve the atomic design rules in a JSON lint configuration
+
+Dependency Cruiser checked the same 329 modules and 666 dependencies with zero violations before and after the config change. One local run took 1.22 s with CommonJS and 1.12 s with JSON. Use the JSON config so the existing command can keep enforcing the same rules without an edited JavaScript source file.
+
+### December 15 · Run hosted CI for evidence-only pushes
+
+An empty commit carrying a verified evidence ref skipped the evidence job because the hosted trigger counted zero changed files. Six local cases per caller changed only the exact `[fuzzer-evidence]` marker from skip to run. Backend and CLI callers took 143 and 128 ms before the fix and 115 and 124 ms after it. The generated caller passed the same six cases in 137 ms. Ordinary empty commits still skip. Use the existing evidence marker for publication without an unrelated code edit.
+
+## 2026-12-15 — D4b batch 1: every screen's Text through `@lib/skin/layout`; DS folders atoms/molecules/organisms
+- Probe (`// debug`, clean cache): a styled box with a bare `onPress` is NOT flattened (stays a runtime `Row`); the same box inside `Pressable`, a static box, and a box inside `ScrollView onScroll` all flatten. Rule: handlers on RN components are free, `onPress`/`pressStyle` on a styled box are not.
+- Clean-cache `wf ci compiler-output`: hoisted 484 → 614, theme-bound 73 → 207, stacks 100 → 105 (n=1). `selectable` Text stays on the runtime skin Text (2 sites).
+- Sim (n=3, `wf perf frames`, cpuMs median, before → after): coding-agent 2911 → 3128 ms, settings 4856 → 4933 ms; frames unchanged. No scroll-CPU gain, as with compiler on/off earlier.
+- Decision: keep (more output compiled, no regression beyond noise). The scroll journeys cannot show a compile gain; next measure mount and route-change cost, then convert ListItem/Button/Badge/Separator/Card as static styled shells with a thin pressable wrapper.
+
+### December 15 · Refresh the observed paths archive from the hosted Tamil index
+
+One checksum and extraction run per archive took 0.260 s for 54,392 paths in 9,581,307 bytes and 0.321 s for 54,490 paths in 9,638,326 bytes. Every previously published path ID remains. Desktop Chromium opened the recorded Library and Tamil actions and followed the Tamil Reveal action back to Observed paths. Use the refreshed checksum-pinned archive for Pages. Recording `run-1907ae7c8837c052`.
+
+### December 15 · Publish the newest successful Pages build
+
+The prior guard skipped the successful React ref map when a test-only app commit reached dev. Seven local cases against the deployment shell took 0.603 s. The guard now permits an older successful build that is still on dev, skips builds behind the published run or source revision, and fails closed if Pages cannot be read. The separate publish job still serializes deployments.
+
+## 2026-12-15 — D4b batch 1 correction: the earlier sim numbers were invalid; clean ones
+- The first before/after (coding-agent 2911 → 3128 ms, settings 4856 → 4933 ms) compared two baseline trees: a concurrent session's commit (1052af7e0) swept the benchmark's temporary baseline checkout into `dev` and reverted the Text codemod. Re-applied in 5b623ce55. Benchmarks no longer mutate the shared worktree: the baseline files are hidden with `git update-index --skip-worktree` while they are swapped.
+- Clean-cache compiler output with the codemod in place: hoisted 619, theme-bound 208, stacks 100 (baseline 484 / 73 / 100). The cold-cache and warm-cache numbers agree.
+- Sim, single-skin build (n=3, cpuMs median, before → after): settings 3657 → 3576, coding-agent 2577 → 2596; frames 558 → 580 and 447 → 445. Flat: the compiled Text does not change scroll CPU. The multi-skin lab build is slower than the single-skin build (settings 4856 vs 3657 ms), so lab and production numbers must not be compared.
+- The 105 stacks still at runtime sit in 70 files, the largest nine in classic-screen-header. Most carry `onPress` or `press:` styles (a bare `onPress` on a styled box does not flatten, probed). Moving the handler to a `Pressable` wrapper would swap Tamagui's tokenised press styles for RN's and gain one header per screen: not done.
+- `wf ci compiler-output --map` now lists the files behind the remaining stacks.
+
+### December 15 · Check Pages ancestry from Git history
+
+The Markdown note map built successfully, then the publish job received HTTP 403 while comparing commits through the GitHub REST API. The publish guard now fetches commit history into a temporary bare repository and compares revisions locally. Ten cases with a real filtered Git fetch and a local Pages response took **4.818 s** total. All cases passed with the REST client disabled, including a newer deployed source, branch divergence, and a missing published commit. Keep the Git check so one build can publish while another runs without spending REST requests on ancestry.
+
+## 2026-12-15 — D6: hosted CI measured the lab's plans; the compiler gate now agrees with a local cold build
+- Hosted `eas-update` failed its compiler gate on four pushes with 214 hoisted and 40 theme-bound (stacks 100), the lab build's numbers, although the step exports a single-skin bundle. Cause: the plugin's plan store `node_modules/.cache/tamagui/plans` is shared by every build (neither `--clear` nor `compilerCacheRoot` reaches it); the lab export before the step fills it with plans for a runtime skin pick. Reproduced locally by running a lab and a single-skin export in a row (214, 40, same bundle size as CI).
+- Fix (b24ed8694): the step deletes that directory first. Hosted result: 619 hoisted, 208 theme-bound, 52+48 stacks, identical to the local cold build; `eas-update` green. Floors 520 / 150 / at most 115 stay.
+- The run summary lists the ten files that still call a runtime stack (`wf ci compiler-output --map`).

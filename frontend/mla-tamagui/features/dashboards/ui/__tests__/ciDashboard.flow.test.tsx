@@ -38,6 +38,23 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.getByTestId('CiCacheCard')).toBeTruthy();
   });
 
+  it('given runs that reported what the compiler left in their bundle, when the CI tab opens, then the compiler card shows the newest build with its change, and says so when no run has reported', async () => {
+    const point = (runId: string, ts: number, hoistedStyles: number) => ({ runId, ts, skin: 'tamagui', runtimeStacks: 100, hoistedStyles, themeBoundViews: 208, bundleBytes: 14_000_000 });
+    await open({ ...real, compiler: [point('1', 10, 484), point('2', 20, 619)] });
+
+    await waitFor(() => expect(screen.getByTestId('CiCompilerCard')).toBeTruthy());
+
+    expect(text('CiCompiler-tamagui-Hoisted')).toBe('619 hoisted');
+    expect(text('CiCompiler-tamagui-Change')).toBe('+135');
+    expect(text('CiCompiler-tamagui-Rest')).toBe('208 theme-bound views, 100 stacks left to the runtime');
+  });
+
+  it('given a report without compiler readings, when the CI tab opens, then the compiler card says no run has reported yet', async () => {
+    await open({ ...real, compiler: undefined });
+
+    await waitFor(() => expect(screen.getByTestId('CiCompilerCard-Empty')).toBeTruthy());
+  });
+
   it('given the step aggregates, when the leaderboard sorts by change, then the step that moved most leads with its previous to current p50 and a trend line', async () => {
     viewport(1280);
     await open(real);

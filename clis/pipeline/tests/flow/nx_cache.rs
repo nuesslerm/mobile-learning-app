@@ -247,7 +247,7 @@ fn nx_runs_an_e2e_test_exactly_when_its_feature_code_test_case_or_the_app_shell_
         ("an Android golden", "docs/runbooks/goldens/android/editor-two-sum-result.json", set(&[]), all_a.clone()),
         ("a browser golden", "docs/runbooks/goldens/browser/web-home.json", all_b.clone(), set(&[])),
         ("the app shell", "frontend/mla-tamagui/app/_layout.tsx", all_b.clone(), all_a.clone()),
-        ("a library every feature imports", "frontend/libraries/tamagui-design-system/src/ui/composites/collapsing-header.tsx", all_b.clone(), all_a.clone()),
+        ("a library every feature imports", "frontend/libraries/tamagui-design-system/src/organisms/collapsing-header.tsx", all_b.clone(), all_a.clone()),
         ("a library the app tooling imports outside the features", "libraries/browser-client/src/index.mjs", set(&["app-routes"]), set(&[])),
         // a service has its own deployment verification tests (owner, 18 Oct), and the lockfile counts only through the packages the code imports
         ("the backend a test calls", "backend/remote-chat-agent/service/src/api/app.rs", set(&[]), set(&[])),
@@ -461,7 +461,7 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
         ("the libraries' lockfile", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder"])),
         ("the lockfile of the service-kit workspace: no service builds from it", "backend/Cargo.lock", flow(&[], &[])),
         ("a TypeScript library", "tooling/browser-harness/src/core/contracts.ts", ran(&[])),
-        ("an Nx plugin (pipeline's flow tests hold this contract, its dependants' hashes do not)", "tooling/nx/lua.js", flow(&[], &["pipeline"])),
+        ("an Nx plugin (pipeline's flow tests hold this contract, its dependants' hashes do not)", "tooling/nx/lua.ts", flow(&[], &["pipeline"])),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     let mut wrong = Vec::new();
@@ -615,7 +615,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("clis/rca-exec/src/infrastructure/verbs.rs"), set(&["rca-exec changed", "wf-mimic depends on rca-exec (cargo)", "orca-map-mobile its flow tests run wf-mimic"]));
     // When a file that shapes the Nx graph changes, Then the planner's tests, which hold the cache's contract, are planned, and the ship
     // crate's and wf's through their dependency: the Nx cache replays them, as the contract inputs are the planner's own
-    assert_eq!(planned("tooling/nx/lua.js"), set(&["pipeline the Nx graph or its inputs changed (the cache's contract suite)", "deploy depends on pipeline (cargo)", "wf depends on pipeline (cargo)"]));
+    assert_eq!(planned("tooling/nx/lua.ts"), set(&["pipeline the Nx graph or its inputs changed (the cache's contract suite)", "deploy depends on pipeline (cargo)", "wf depends on pipeline (cargo)"]));
     // When a file of a crate the remote chat agent's flow tests build or run changes, outside the service's own package, Then the service's flow
     // suite is planned: the executor binary it runs (a file no case above edited: an edit the checkout already holds is no change)
     let packages_of = |file: &str| -> Vec<String> { plan_of(file)["stages"]["flow-tests"].as_array().unwrap().iter().filter_map(|t| t["package"].as_str().map(str::to_string)).collect() };
@@ -627,12 +627,26 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     }
 }
 
-const RCA_GROUPS: [&str; 4] = ["ask", "compare", "compare_features", "compare_capabilities"];
+const RCA_GROUPS: [&str; 2] = ["alpha", "beta"];
+
+/// The rca crate declares two e2e groups, as a crate with a slow live-model suite does: this repository has none, so the copy is given one.
+fn declare_rca_e2e_groups(w: &Workspace) {
+    let manifest = w.path("clis/rca/Cargo.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let declared = "[package.metadata.e2e]\ngroups = [\"alpha\", \"beta\"]\nuses = [\"rca-service\"]\nshared = [\"tests/e2e/support.rs\", \"tests/flow/support/**\"]\nsrc = [\"src/lib.rs\", \"src/infrastructure/dispatch_run.rs\", \"src/infrastructure/rca_client.rs\"]\n\n";
+    std::fs::write(&manifest, text.replace("[package.metadata.arch]", &format!("{declared}[package.metadata.arch]"))).unwrap();
+    for (file, body) in [("e2e.rs", "mod alpha;\nmod beta;\n"), ("e2e/support.rs", "\n"), ("e2e/alpha.rs", "\n"), ("e2e/beta.rs", "\n")] {
+        let path = w.path(&format!("clis/rca/tests/{file}"));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+}
 
 #[test]
 fn a_crate_with_e2e_groups_plans_one_entry_per_group_for_a_change_of_its_own_and_none_for_one_of_a_dependency() {
     // Given this repository's files as a git checkout
     let w = Workspace::copy();
+    declare_rca_e2e_groups(&w);
     let git = |args: &[&str]| crate::support::git_command().args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).current_dir(w.dir.path()).output().unwrap();
     git(&["init", "-q"]);
     git(&["add", "-A"]);
@@ -654,13 +668,14 @@ fn a_crate_with_e2e_groups_plans_one_entry_per_group_for_a_change_of_its_own_and
     // When a file of the crate changes, Then every group is an entry of its own, run as its own Nx task
     let every: BTreeSet<String> = RCA_GROUPS.iter().map(|g| format!("{g} cargo-e2e-{g}")).collect();
     assert_eq!(planned("clis/rca/src/infrastructure/worker_run.rs"), every);
-    // When only a crate it builds on changes, Then no live-model group is planned
-    assert_eq!(planned("clis/wf-kit/src/infrastructure/args.rs"), set(&[]));
+    // When only a crate it builds on changes, Then no group is planned, only the suite without its groups (the smoke entry)
+    assert_eq!(planned("clis/wf-kit/src/infrastructure/args.rs"), set(&["- cargo-e2e-smoke"]));
 }
 
 #[test]
 fn nx_reruns_an_e2e_group_exactly_when_its_test_file_or_what_every_group_reads_changed() {
     let w = Workspace::copy();
+    declare_rca_e2e_groups(&w);
     // the double logs the crate and the test filter each task was asked for
     write_script(&w.bin.join("cargo"), "if [ \"$1\" = metadata ]; then echo 'the Nx graph must not need cargo' >&2; exit 1; fi\nwhile [ $# -gt 0 ]; do [ \"$1\" = -p ] && p=\"$2\"; last=\"$1\"; shift; done\necho \"cargo $p $last\" >> \"$RAN_LOG\"\n");
     let entries: Vec<Value> = RCA_GROUPS.iter().map(|g| json!({ "kind": "e2e", "crate": "rca", "group": g, "target": format!("cargo-e2e-{g}") })).collect();
@@ -676,22 +691,17 @@ fn nx_reruns_an_e2e_group_exactly_when_its_test_file_or_what_every_group_reads_c
 
     // When a file changes, Then exactly the groups that read it run again
     let cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
-        ("the test file of one group", "clis/rca/tests/e2e/compare_features.rs", groups(&["compare_features"])),
-        ("the test file of another group", "clis/rca/tests/e2e/ask.rs", groups(&["ask"])),
-        ("the compare group's own test file", "clis/rca/tests/e2e/compare.rs", groups(&["compare"])),
-        ("the helpers every group imports", "clis/rca/tests/e2e/compare_support.rs", every.clone()),
+        ("the test file of one group", "clis/rca/tests/e2e/alpha.rs", groups(&["alpha"])),
+        ("the test file of another group", "clis/rca/tests/e2e/beta.rs", groups(&["beta"])),
+        ("the helpers every group imports", "clis/rca/tests/e2e/support.rs", every.clone()),
         ("the module list of the suite", "clis/rca/tests/e2e.rs", every.clone()),
         ("the support the suite shares with the flow tests", "clis/rca/tests/flow/support/mod.rs", every.clone()),
         ("the source the asks go through", "clis/rca/src/infrastructure/dispatch_run.rs", every.clone()),
         ("the rca client every ask calls", "clis/rca/src/infrastructure/rca_client.rs", every.clone()),
         ("the worker, which no ask runs", "clis/rca/src/infrastructure/worker_run.rs", ran(&[])),
-        ("the batch mode, which no group drives", "clis/rca/src/infrastructure/dispatch_batch.rs", ran(&[])),
-        ("the pricing sync", "clis/rca/src/infrastructure/pricing_sync.rs", ran(&[])),
         ("a flow test of the crate", "clis/rca/tests/flow/ask.rs", ran(&[])),
         ("the lockfile", "clis/Cargo.lock", every.clone()),
         ("a crate it builds on", "clis/wf-kit/src/infrastructure/args.rs", every.clone()),
-        ("the read-only agent every group's checkout holds", ".opencode/agents/read-only.md", every.clone()),
-        ("the opencode version the executor image pins", "infra/rca-exec/Dockerfile", every.clone()),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     for (what, file, expected) in cases {
@@ -1004,8 +1014,8 @@ fn the_sandbox_and_the_runner_hash_alike() {
     // When the runner has a newer Chromium, Then only the browser test differs
     std::fs::create_dir(runner.browsers.join("chromium-1201")).unwrap();
     let (code, report) = against(&runner, &[]);
-    assert_eq!((code, drifted(&report)), (1, caused_by(&["e2e-web:e2e-browser"], &["runtime:node tooling/nx/chromium-build.js"])), "{report}");
-    assert_eq!(report["causes"]["runtime:node tooling/nx/chromium-build.js"]["mine"], json!("chromium-1201"), "{report}");
+    assert_eq!((code, drifted(&report)), (1, caused_by(&["e2e-web:e2e-browser"], &["runtime:node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"])), "{report}");
+    assert_eq!(report["causes"]["runtime:node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"]["mine"], json!("chromium-1201"), "{report}");
     std::fs::remove_dir(runner.browsers.join("chromium-1201")).unwrap();
 
     // When a source file of the pure package differs, Then exactly that package's tasks differ, on its files
@@ -1237,7 +1247,7 @@ fn the_chromium_a_browser_test_hashes_on_follows_the_pinned_playwright_not_the_i
             Some(text) => std::fs::write(ws.join("pnpm-lock.yaml"), text).unwrap(),
             None => std::fs::remove_file(ws.join("pnpm-lock.yaml")).unwrap_or(()),
         }
-        let out = Command::new("node").arg(repo_root().join("tooling/nx/chromium-build.js")).current_dir(&ws).env("PLAYWRIGHT_BROWSERS_PATH", &browsers).env_remove("WF_CHROMIUM").output().unwrap();
+        let out = Command::new("node").arg("--disable-warning=MODULE_TYPELESS_PACKAGE_JSON").arg(repo_root().join("tooling/nx/chromium-build.ts")).current_dir(&ws).env("PLAYWRIGHT_BROWSERS_PATH", &browsers).env_remove("WF_CHROMIUM").output().unwrap();
         String::from_utf8(out.stdout).unwrap().trim().to_string()
     };
 

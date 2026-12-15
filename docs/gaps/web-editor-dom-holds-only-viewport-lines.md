@@ -2,7 +2,6 @@
 status: open
 area: browser-e2e
 paths:
-  - "e2e/run-error-line.lua"
   - "frontend/mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx"
 opened: 2026-11-21
 last_verified: 2026-11-21
@@ -16,7 +15,7 @@ On the web the editor's DOM holds only the lines near the viewport (about 30 of 
 
 ## Why blocked
 
-Not blocked. It is how CodeMirror virtualizes its lines; `e2e/run-error-line.lua` works around it by proving the marked line and not the whole text.
+CodeMirror virtualizes offscreen lines. The harness can verify a line after revealing it. A whole-buffer check needs an editor read.
 
 ## What unblocks it
 

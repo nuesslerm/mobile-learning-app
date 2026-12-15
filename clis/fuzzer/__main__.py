@@ -9,25 +9,34 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
-from .planner import InvalidDecision, choose_tap
-from . import crawl, desktop_fixture, feature_test, image_archive, path_flow, prompt_queue, repository_artifact
-from . import replay as replay_flow
-from .dataset import Dataset
-from .paths import PathStore
-from .validators import Validation
+from .domain.interaction import DriverError, literal_selector, visible_labels
+from .infrastructure.driver import HarnessDriver
+from .infrastructure.planner import InvalidDecision, choose_tap
+from .infrastructure import crawl
+from .infrastructure import analysis
+from .infrastructure import desktop_fixture
+from .application import feature_test
+from .infrastructure import image_archive
+from .application import path_flow
+from .infrastructure import prompt_queue
+from .infrastructure import repository_artifact
+from .application import replay as replay_flow
+from .infrastructure.dataset import Dataset
+from .infrastructure.paths import PathStore, read_document
+from .infrastructure.command_trace import CommandTrace
+from .infrastructure.validators import Validation
 
 
 SCHEMA = "fuzzer-probe/1"
 
 
 class Parser(argparse.ArgumentParser):
-    def error(self, message):
+    def error(self, message: str) -> None:
         print(json.dumps({"schema": SCHEMA, "ok": False, "error": message}))
         self.exit(2)
 
 
-def _parse():
+def _parse() -> argparse.Namespace:
     parser = Parser(prog="wf fuzzer")
     parser.add_argument("--wf", required=True, help=argparse.SUPPRESS)
     common = Parser(add_help=False)
@@ -67,17 +76,23 @@ def _parse():
     crawl_parser.add_argument("--catalog", type=Path, required=True)
     crawl_parser.add_argument("--build", required=True, help="Build identity for this graph")
     crawl_parser.add_argument("--max-actions", type=int, default=25)
-    crawl_parser.add_argument("--traversal", choices=["bfs", "dfs"], default="bfs")
+    crawl_parser.add_argument("--traversal", choices=["bfs", "dfs", "ranked"], default="bfs")
+    crawl_parser.add_argument("--ranked-map", type=Path, help="Prioritize controls from an interaction map ranked against a crawl")
     crawl_parser.add_argument("--journey", help="Check a named journey from the fixture catalog")
     crawl_parser.add_argument("--database", type=Path, help="Persist this crawl in the SQLite dataset")
     mode = crawl_parser.add_mutually_exclusive_group()
     mode.add_argument("--from-build")
     mode.add_argument("--replay-to", help="Verify the shortest saved path to a screen fingerprint")
+    mode.add_argument("--recover-to", help="Reattach an archived destination after two exact replays")
     crawl_parser.add_argument("--recover", action="store_true", help="Use the planner after a rejected fixture action")
+    verbs.add_parser("check-code", help="Check analyzer types, Python annotations and types, and fuzzer boundaries")
     interaction_map = verbs.add_parser("interaction-map", help="Extract a source-only interaction inventory")
     interaction_map.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     interaction_map.add_argument("--app", type=Path, default=Path("frontend/mla-tamagui"))
     interaction_map.add_argument("--out", type=Path, help="Write the full map to this JSON file")
+    interaction_map.add_argument("--rank-against", type=Path, metavar="SQLITE",
+                                 help="Rank static actions using a saved crawl database")
+    interaction_map.add_argument("--changed", action="append", default=[], help="Prioritize this repository-relative file")
     contracts = verbs.add_parser("navigation-contracts", help="Plan and verify source-derived navigation checks")
     contracts.add_argument("--map", type=Path, required=True)
     contracts.add_argument("--out", type=Path, help="Write the plan or verification receipt as JSON")
@@ -98,18 +113,40 @@ def _parse():
     database.add_argument("--database", required=True, type=Path)
     import_store = dataset.add_parser("import", parents=[database])
     import_store.add_argument("--store", required=True, type=Path, action="append")
+    import_store.add_argument("--runs-only", action="store_true", help="link run recordings without replacing saved graphs")
     scope = Parser(add_help=False)
     scope.add_argument("--platform", required=True, choices=["browser", "ios", "android"])
     scope.add_argument("--fixture", required=True)
     scope.add_argument("--build", required=True)
+    disposition_import = dataset.add_parser("import-dispositions", parents=[database],
+                                            help="Import exact action dispositions from a JSON array")
+    disposition_import.add_argument("--manifest", type=Path, required=True)
+    dataset.add_parser("dispositions", parents=[database, scope],
+                       help="List dispositions for pending actions in the current saved observation")
     journey_query = dataset.add_parser("journey", parents=[database, scope])
     journey_query.add_argument("--journey", required=True)
+    detached = dataset.add_parser(
+        "detached", parents=[database, scope],
+        description="Rank exact recovery witnesses by the pending actions one restored edge makes reachable.",
+    )
+    detached.add_argument("--limit", type=int, default=20, help="maximum number of ranked recovery candidates")
     comparison = dataset.add_parser("compare", parents=[database, scope])
     comparison.add_argument("--journey", required=True)
     comparison.add_argument("--from-build", required=True)
+    replay_links = dataset.add_parser("replay-links", parents=[database], help="Export exact replay paths and their static map backlinks")
+    replay_links.add_argument("--map", type=Path, required=True)
+    replay_links.add_argument("--replay", action="append", default=[], help="Select a saved replay ID")
+    replay_links.add_argument("--out", type=Path, required=True)
+    observed_links = dataset.add_parser("observed-links", parents=[database], help="Export all saved observed paths in per-crawl files")
+    observed_links.add_argument("--map", type=Path, required=True)
+    observed_links.add_argument("--directory", type=Path, required=True)
     archive = dataset.add_parser("archive")
     archive.add_argument("--store", required=True, type=Path, action="append")
     archive.add_argument("--out", required=True, type=Path)
+    compact = dataset.add_parser("compact-archive", parents=[database])
+    compact.add_argument("--archive", required=True, type=Path, action="append")
+    compact.add_argument("--include-linked", action="store_true", help="Download and verify archives linked in SQLite")
+    compact.add_argument("--out", required=True, type=Path)
     stage = dataset.add_parser("stage")
     stage.add_argument("--directory", required=True, type=Path)
     stage.add_argument("--revision", required=True)
@@ -217,7 +254,7 @@ def _dispatch(driver, args, validate):
                            choose=_planner_choice if choices else None, approved=choices, validate=validate)
 
 
-def main():
+def main() -> int:
     args = _parse()
     report = {"schema": f"fuzzer-{args.verb}/1"}
     if hasattr(args, "platform"):
@@ -228,18 +265,21 @@ def main():
     try:
         if args.verb == "fixture":
             return desktop_fixture.serve(args.export, args.out, args.port)
-        if args.verb == "interaction-map":
-            analyzer = Path(__file__).with_name("interaction_map.cjs")
-            try:
-                result = subprocess.run(
-                    ["node", str(analyzer), str(args.root.resolve()), str(args.app)],
-                    capture_output=True, text=True, timeout=120, check=False,
-                )
-            except subprocess.TimeoutExpired as error:
-                raise ValueError("Interaction map analysis exceeded 120 seconds") from error
-            if result.returncode:
-                raise ValueError(result.stderr.strip() or "Interaction map analysis failed")
-            mapping = json.loads(result.stdout)
+        if args.verb == "check-code":
+            from .infrastructure.code_checks import check
+
+            report.update(check(Path(__file__).resolve().parents[2]))
+        elif args.verb == "interaction-map":
+            mapping = analysis.interaction_map(args.root, args.app)
+            if args.changed and args.rank_against is None:
+                raise ValueError("--changed requires --rank-against")
+            if args.rank_against is not None:
+                from .infrastructure.action_priority import rank_map
+
+                try:
+                    mapping["priorities"] = rank_map(mapping, args.rank_against, set(args.changed))
+                except sqlite3.Error as error:
+                    raise ValueError(f"Could not read the ranking dataset: {error}") from error
             if args.out:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 args.out.write_text(json.dumps(mapping, indent=2) + "\n", encoding="utf-8")
@@ -249,9 +289,9 @@ def main():
                 report.update(mapping)
             report["ok"] = True
         elif args.verb == "navigation-contracts":
-            from . import navigation_contracts
+            from .application import navigation_contracts
 
-            planned = navigation_contracts.plan(json.loads(args.map.read_text(encoding="utf-8")))
+            planned = analysis.plan(json.loads(args.map.read_text(encoding="utf-8")))
             if args.verify:
                 case = next((item for item in planned["checks"] if item["id"] == args.verify), None)
                 if case is None:
@@ -262,8 +302,8 @@ def main():
                     checked = navigation_contracts.verify_sidebar_child(driver, case, args.reset, args.screenshots)
                 report.update(verification=checked, ok=checked["passed"])
                 if args.record_to:
-                    from .dataset import run_request
-                    from .navigation_priority import evidence
+                    from .infrastructure.dataset import run_request
+                    from .infrastructure.navigation_priority import evidence
 
                     dataset = Dataset(args.wf, args.record_to)
                     try:
@@ -281,7 +321,7 @@ def main():
             else:
                 report.update(planned, ok=True)
                 if args.rank_against:
-                    from .navigation_priority import rank
+                    from .infrastructure.navigation_priority import rank
 
                     try:
                         report["rankedChecks"] = rank(planned, args.rank_against, task_routes=args.task_route,
@@ -300,17 +340,44 @@ def main():
                 report.update(image_archive.create(args.store, args.out))
             elif args.dataset_op == "stage":
                 report.update(repository_artifact.stage(args.directory, args.revision))
+            elif args.dataset_op == "replay-links":
+                from .infrastructure.paths import _write
+                from .infrastructure.recorded_actions import replay_links
+
+                try:
+                    links = replay_links(args.database, read_document(args.map), args.replay)
+                except sqlite3.Error as error:
+                    raise ValueError(f"Could not read replay evidence from SQLite: {error}") from error
+                _write(args.out, links)
+                report.update(out=str(args.out.resolve()), paths=len(links["paths"]), actions=len(links["actions"]))
+            elif args.dataset_op == "observed-links":
+                from .infrastructure.recorded_actions import observed_links
+
+                try:
+                    manifest = observed_links(args.database, read_document(args.map), args.directory)
+                except sqlite3.Error as error:
+                    raise ValueError(f"Could not read observed paths from SQLite: {error}") from error
+                report.update(out=str((args.directory / "index.json").resolve()), shards=len(manifest["shards"]),
+                              actions=len(manifest["actions"]), **manifest["counts"])
             else:
                 dataset = Dataset(args.wf, args.database)
                 if args.dataset_op == "import":
-                    report.update(dataset.import_stores(args.store))
+                    report.update(dataset.import_stores(args.store, runs_only=args.runs_only))
+                elif args.dataset_op == "compact-archive":
+                    report.update(dataset.compact_archive(args.archive, args.out, include_linked=args.include_linked))
                 elif args.dataset_op == "link-artifact":
                     report.update(dataset.link_artifact(args.repo, args.artifact, args.run))
+                elif args.dataset_op == "import-dispositions":
+                    report.update(dataset.save_dispositions(json.loads(args.manifest.read_text())))
                 else:
                     fixture = {"id": args.fixture}
                     scope = crawl.graph_path(Path("."), fixture, args.platform, args.build).stem
                     if args.dataset_op == "screenshot":
                         report.update(dataset.screenshot(scope, args.fingerprint, args.out))
+                    elif args.dataset_op == "detached":
+                        report.update(dataset.detached(scope, limit=args.limit))
+                    elif args.dataset_op == "dispositions":
+                        report["dispositions"] = dataset.dispositions(scope)
                     elif args.dataset_op == "compare":
                         baseline = crawl.graph_path(Path("."), fixture, args.platform, args.from_build).stem
                         report.update(dataset.compare_journey((baseline, scope), args.journey))
@@ -349,6 +416,13 @@ def main():
                     message["note"] = args.note
                 report.update(prompt_queue.request(args.socket, message))
         elif args.verb == "crawl":
+            priorities = None
+            if args.ranked_map is not None:
+                from .infrastructure.action_priority import load_priorities
+
+                if args.traversal != "ranked" or args.replay_to or args.recover_to:
+                    raise ValueError("--ranked-map requires --traversal ranked without a replay or recovery destination")
+                priorities = load_priorities(args.ranked_map)
             fixture = crawl.catalog_fixture(args.catalog, args.fixture)
             journey = None
             if args.journey is not None:
@@ -361,12 +435,13 @@ def main():
                 report.update(crawl.run(driver, PathStore(args.store), fixture, platform=args.platform,
                                         build=args.build, budget=args.max_actions, from_build=args.from_build,
                                         choose=_planner_choice if args.recover else None, destination=args.replay_to,
-                                        traversal=args.traversal, journey=journey,
-                                        dataset=Dataset(args.wf, args.database) if args.database else None))
+                                        traversal=args.traversal, journey=journey, recover_to=args.recover_to,
+                                        dataset=Dataset(args.wf, args.database) if args.database else None, priorities=priorities))
             report["ok"] = report.get("journey", {}).get("met", True)
         elif args.verb == "test":
             report.update(feature_test.run_cases(
                 open_driver, PathStore(args.store), catalog=args.catalog,
+                validation_factory=Validation, trace_factory=CommandTrace, read_catalog=read_document,
                 goal=args.goal, platform=args.platform, url=args.open, choose=_planner_choice,
                 command_trace=args.command_trace, find_cmds=args.find_cmds,
             ))

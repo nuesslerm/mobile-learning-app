@@ -61,22 +61,17 @@ WORKDIR /src/backend/remote-chat-agent
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin rca-service
-# The test kit as the dependency layer sees it: its manifest and an empty library; an edit to its sources must not reach the layer below.
-RUN set -eu; for crate in /src/libraries/agent-api/*/; do \
-      name="$(basename "$crate")"; mkdir -p "/skel/$name/src"; cp "$crate/Cargo.toml" "/skel/$name/Cargo.toml"; : > "/skel/$name/src/lib.rs"; \
-    done
 
 FROM chef AS rcabuilder
 WORKDIR /src/backend/remote-chat-agent
 COPY --from=planner /recipe.json /recipe.json
-COPY --from=planner /skel /src/libraries/agent-api
 # No --locked: the recipe's lockfile is cut to this service's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
     cargo chef cook --recipe-path /recipe.json --profile deploy -p rca-service
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
-    find /src/backend /src/libraries -not -path '/src/backend/remote-chat-agent/target*' -name '*.rs' -exec touch {} + \
+    find /src/backend -not -path '/src/backend/remote-chat-agent/target*' -name '*.rs' -exec touch {} + \
     && cargo build --profile deploy --locked -p rca-service \
     && cp target/deploy/rca-service /rca-service
 

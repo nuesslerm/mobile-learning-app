@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 47,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=chat-settings&scheme=dark'}",
+  "step": 46,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=chat-settings&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=chat-settings&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=chat-settings&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-chat-settings",
@@ -13,17 +13,26 @@
       "skin-settings-headerBack",
       "skin-settings-headerTitle",
       "skin-settings-group",
-      "skin-settings-row"
+      "skin-settings-row",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Chat UI\nWhy is the resume test flaky?\nRead 3 files · Ran pnpm test\nThe test waits on setTimeout(0) while the stream is still flushing.\nts\nawait vi.waitFor(() =>\n  expect(rows).toHaveLength(3))\nTEXT\nFont\nSystem\nPinch in a chat to change it; it saves here.\nReset text settings"
+    "text": "Chat UI\nWhy is the resume test flaky?\nRead 3 files · Ran pnpm test\nThe test waits on setTimeout(0) while the stream is still flushing.\nts\nawait vi.waitFor(() =>\n  expect(rows).toHaveLength(3))\nTEXT\nFont\nSystem\nPinch in a chat to change it; it saves here.\nReset text settings\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 117205,
-    "capture_ms": 121
+    "since_start_ms": 506726,
+    "capture_ms": 382
   },
   "tolerance": {
     "threshold": 0.1,

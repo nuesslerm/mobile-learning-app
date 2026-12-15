@@ -1,5 +1,5 @@
 import { act, fireEvent, renderScreen, waitFor } from '@lib/flow-test-harness';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet } from '@lib/tamagui-design-system/organisms/sheet';
 import { Keyboard, Platform, TextInput } from 'react-native';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

@@ -2,10 +2,13 @@
 platform: android, ios
 against: update
 timeout: 240
-units: case=search; case=neetcode; case=python; case=javascript; case=custom-input; case=resume
+units: case=search; case=neetcode; case=resume
+candidates: case=python; case=javascript; case=custom-input
 focus: true
 features: leetcode
 ---]]
+-- python, javascript and custom-input run code in the WebView runner: on the CI emulator (2 cores, software GL) the guest stops answering
+-- while Pyodide runs and adb reports it offline (runs 49402299046, 49415118745), so they run on demand, not in CI. Running code is the flow tests' (ConsoleRun, DeviceRunner).
 local open_library = dofile("e2e/support/native-learner.lua")
 local function visible(id, timeout)
   return device:assert_visible({id=id}, {timeout=timeout or 12000})

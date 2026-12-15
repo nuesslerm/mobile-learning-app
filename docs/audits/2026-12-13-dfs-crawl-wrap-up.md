@@ -52,3 +52,37 @@ Compare this ordering with plain DFS under the same wall-clock budget. Count ver
 The latest independently verified hosted archive is the **635.17 MiB interim checkpoint**. It contains 7,196 lossless WebP files. Its SQLite index resolves a screenshot and a hierarchy at both ends of all 939,815 indexed steps, and the downloaded tar matched the published SHA-256. The shutdown census above includes newer locally stored paths. [Hosted screenshot tar](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49136984148/artifacts/16685394633) · [Hosted SQLite index](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49136984148/artifacts/16686122135)
 
 The saved frontier and the final exhaustive archive remain open on #130. This report is the handoff for reevaluating where the next run should spend its time.
+
+## Recovered browser checkpoint · December 14
+
+The hosted replay index was older than the shutdown census. The rebuilt pinned browser export and the archived inputs restored the original Settings and Dashboards root fingerprints and hierarchies. Replaying into Performance also reached the exact saved fingerprint after the server began returning the archived report and used the recorded clock. The Settings and Dashboards batches each added 24 verified transitions.
+
+The first ranked pass matched all 51 of its archived roots. It added a verified transition for 39 fixtures. Four fixtures still had a pending action after a deeper restore mismatch. Eight had no reachable pending action in the archived revision. Separate restores matched the two classic toolbar and two onboarding roots and added one transition per fixture. Both archived voice editor roots matched and had no reachable pending actions. Root revalidation leaves any detached actions pending.
+
+The supplemental checkpoint imports 52 monotonic graph updates into a copy of the hosted SQLite index. It adds 98 transition records and 118 distinct lossless WebP files in a **15.77 MiB** tar. The local readback matched the updated graph edges and resolved a hierarchy and a screenshot reference at both ends of all 955,052 saved steps. Old screenshot references still resolve against the hosted 635.17 MiB archive. The supplemental archive is a recovery point for the running crawl. The exhaustive census and final compact archive are still pending.
+
+## Continued browser checkpoint · December 14
+
+The 21-fixture pass matched every archived root and verified 504 transitions without a restore miss. In dark-mode Performance, a calibrated scroll reached an archived viewport twice. The saved Back control returned to the same Dashboards fingerprint both times. The recorded calibration preserved the earlier gesture and added two edges. In light mode, the expected viewport and Back destination matched once, and the next restore drifted. [Dark Performance proof](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+The consolidated local checkpoint integrates 932 additional transitions across 53 graph updates. Its 695.23 MiB tar contains 7,752 distinct lossless WebP files. SQLite readback resolved all 9,744 snapshots and both endpoints of 969,139 saved steps. A supplemental 48.79 MiB tar contains 488 screenshots whose current versions were absent from the two hosted archives. The complete archive and remaining eligible actions stay on the issue checklist.
+
+## Reconstructed fixture checkpoint · December 14
+
+The 52-fixture browser pass matched every starting fingerprint, added a net 803 transitions to the working copies, and recorded 30 deeper restore misses. Each run has a recording receipt. Fresh Chromium runs also matched the published starting fingerprints for the five fixtures with missing historical raw graphs. The Tamil post-review reset was reconstructed from 83 archived answers checked against their recorded prompts. Its wider run and a guided replay of a published branch share the exact starting fingerprint. Their merged graph retains 47 verified transitions, including five unique to the guided replay.
+
+The latest verified local checkpoint includes raw graphs for all 73 published browser fixture names. It integrates 2,114 additional transitions across 58 graph updates. The 758.33 MiB archive holds 8,346 distinct lossless WebP images. Readback resolved every screenshot and hierarchy for 10,311 snapshots and both endpoints of 1,005,271 stored steps. During compaction, the original tar supplied an older screenshot whose exact hash was still required by a retained graph. The 66.48 MiB supplement carries 626 distinct images and the updated SQLite index. The frontier still has reachable pending and deferred actions, and the original late raw recordings remain unavailable. [Live coverage checklist](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+For the preceding hosted checkpoint, the downloaded SQLite index reproduced all 16 Tamil Greetings steps and all four Coding Agent slash-command steps. Both journeys reached their saved screen fingerprints and passed their completion checks. The two journey graphs are identical in the newer local index. [Verified prior supplement](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49225859022/artifacts/16722498680) · [Verified prior SQLite index](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49225859022/artifacts/16722917594)
+
+## Versioned screenshot checkpoint · December 14
+
+The 53-fixture ranked pass reproduced every starting fingerprint, added a net 1,216 transitions to the working copies, and recorded 60 deeper restore misses. The next local archive preserves 3,025 additional transitions across 58 graph updates. It contains 8,712 distinct lossless WebP images in 793.05 MiB. Readback resolved every screenshot and hierarchy for 10,657 snapshots and both endpoints of 1,027,997 saved steps.
+
+Two Settings fixtures reference the same source path and screen fingerprint with different capture hashes. One About screenshot shows the recorded tap marker. The other shows the clean screen. Compaction retained both indexed versions in the same archive, and a copy of the pre-migration SQLite index returned the correct image for each fixture while retaining all 9,301 previously registered screenshot rows. The new supplemental tar adds 395 images in 36.82 MiB. Its compressed SQLite staging file is 156.17 MiB and expands to the exact verified index. [Coverage checklist](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+## Reconciled browser checkpoint · December 14
+
+Eleven working graphs added 395 rooted transitions to the compact checkpoint. Each added transition had a saved path from its fixture's matching root. The merge retained every previous transition and its evidence. The compact tar is 813.49 MiB and contains 8,905 distinct lossless WebP images. Independent readback resolved 10,856 snapshots and both endpoints of 1,040,868 path steps. The supplemental archive contains 197 new or replaced images in 20.80 MiB.
+
+Readback of the previous hosted index resolved both About captures with their exact hashes. From that same downloaded index, Chromium replayed the calibrated Golden Tests Source Control route and both complete Tamil Greetings and Coding Agent slash-command journeys. [Hosted screenshot supplement](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49234157719/artifacts/16727275231) · [Hosted SQLite index](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49234157719/artifacts/16726693524).

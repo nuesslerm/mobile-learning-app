@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::breakdown::{CiChildAggregate, CiReportChild};
+use super::compiler_report::CiCompilerPoint;
 use super::records::{CiJobHitRate, CiRun};
 use super::tests_report::CiTestsReport;
 
@@ -136,6 +137,10 @@ pub struct CiReportDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub tests: Option<CiTestsReport>,
+    /// What the Tamagui compiler left in each recent run's iOS bundle; absent from a document made before it was reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub compiler: Option<Vec<CiCompilerPoint>>,
 }
 
 /// Nearest-rank percentile of sorted values: the smallest value with at least `q` of the values at or below it.

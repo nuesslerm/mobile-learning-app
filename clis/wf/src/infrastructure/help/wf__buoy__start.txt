@@ -1,0 +1,5 @@
+Usage: wf buoy start [expo options]
+
+Start Expo in frontend/mla-tamagui. A native session requires BUOY_LICENSE_KEY
+from the environment or the vault. Metro receives it as EXPO_PUBLIC_BUOY_KEY.
+Use EXPO_PUBLIC_BUOY=off for a deliberately Buoy-free session. Web needs no key.

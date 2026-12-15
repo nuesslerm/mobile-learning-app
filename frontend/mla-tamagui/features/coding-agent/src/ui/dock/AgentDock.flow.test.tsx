@@ -3,7 +3,7 @@ import { useNativeHeaderStore } from '@lib/tamagui-design-system';
 import { resetMascotChoice, setMascotChoice } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, Text } from 'react-native';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
 import { agentDock } from '../../state/agentDock';
@@ -187,19 +187,31 @@ describe('The agent dock', () => {
   it('Given a running thread, when it finishes, then the mascot celebrates and then rests', async () => {
     setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 60_000 });
     await render();
-    setThreads([running]);
-    setThreads([{ ...running, latestTurn: { state: 'completed' }, session: { status: 'ready' } }]);
-    expect(pose()).toBe('celebrating');
-    await waitFor(() => expect(pose()).toBe('leaning'));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      setThreads([running]);
+      setThreads([{ ...running, latestTurn: { state: 'completed' }, session: { status: 'ready' } }]);
+      expect(pose()).toBe('celebrating');
+      act(() => void vi.advanceTimersByTime(300));
+      expect(pose()).toBe('leaning');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Given an idle dock, when nothing runs for a long while, then the mascot falls asleep and a new run wakes it', async () => {
     setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 300 });
-    await render();
-    expect(pose()).toBe('leaning');
-    await waitFor(() => expect(pose()).toBe('sleepy'));
-    setThreads([running]);
-    expect(pose()).toBe('thinking');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      await render();
+      expect(pose()).toBe('leaning');
+      act(() => void vi.advanceTimersByTime(300));
+      expect(pose()).toBe('sleepy');
+      setThreads([running]);
+      expect(pose()).toBe('thinking');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Given the open layer, when the dock shows, then the mascot offers to close it', async () => {

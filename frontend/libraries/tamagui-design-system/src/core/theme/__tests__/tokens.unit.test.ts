@@ -80,8 +80,8 @@ const BASE_FONT_SIZE_PX = {
   '7xl': 72,
 } as const;
 
+// No `none`: Tamagui 3 reserves that name for the CSS keyword.
 const RADIUS = {
-  none: '0',
   sm: '0.25rem',
   md: '0.5rem',
   lg: '0.75rem',

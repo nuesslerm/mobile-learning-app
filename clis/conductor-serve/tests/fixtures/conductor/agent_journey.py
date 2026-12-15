@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from discovery_checkpoints import checkpoint_screen, checkpoints
 from discovery_coverage import observe, read_coverage, route_to_frontier, save_coverage, screen
-from fuzzer.planner import MODEL, InvalidDecision, ask, environment
+from fuzzer.infrastructure.planner import MODEL, InvalidDecision, ask, environment
 
 
 LOADING_STATUS = re.compile(r'^\s*- (?:status|progressbar) (?:"Loading\b|\[ref=e\d+\]: Loading\b)', re.I | re.M)

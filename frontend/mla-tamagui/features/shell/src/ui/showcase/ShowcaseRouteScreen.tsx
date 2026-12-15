@@ -10,8 +10,10 @@ import {
   type SkinId,
 } from '@lib/skin';
 import { skinName as activeBuildSkin } from '@lib/skin/ui';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
+
+import { useDrawerOpener } from '../skin/useLeadingControl';
 
 import {
   renderShowcaseApprovalSymbol,
@@ -40,7 +42,7 @@ function ShowcaseSkin({ name, children }: { name: SkinId; children: ReactNode })
 
 export function ShowcaseRouteScreen() {
   const params = useLocalSearchParams<{ item?: string; skin?: string }>();
-  const navigation = useNavigation();
+  const openMenu = useDrawerOpener();
 
   const buildSkin = defaultSkinForEnv(process.env.EXPO_PUBLIC_SKIN);
   const availableSkins = availableSkinsForBuild({
@@ -67,7 +69,7 @@ export function ShowcaseRouteScreen() {
         availableSkins={availableSkins}
         onSelectSkin={setPreviewSkin}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        onOpenDrawer={() => navigation.getParent()?.dispatch({ type: 'OPEN_DRAWER' })}
+        onOpenDrawer={openMenu}
         renderApprovalSymbol={renderShowcaseApprovalSymbol}
         renderExternalLink={renderShowcaseExternalLink}
         wrapPickerButton={wrapShowcasePickerGlass}

@@ -2,7 +2,14 @@ import * as orca from '@lib/orca-skin';
 import * as rn from '@lib/rn-skin';
 import * as shadcn from '@lib/shadcn-skin';
 import * as tamagui from '@lib/tamagui-skin';
+import { AppearancePreferenceContextProvider } from '@lib/skin';
+import { renderHook } from '@lib/flow-test-harness';
+import { createElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+
+import { useOrcaScheme } from '../../../libraries/orca-skin/src/adapters/appearance';
+import { useRnScheme } from '../../../libraries/rn-skin/src/adapters/theme/palette';
+import { useShadcnScheme } from '../../../libraries/shadcn-skin/src/adapters/theme/palette';
 
 const orcaEntries: Record<string, unknown> = { ...orca.orcaSkin };
 const tamaguiEntries: Record<string, unknown> = { ...tamagui.tamaguiSkin };
@@ -52,5 +59,23 @@ describe('The four skins', () => {
       .sort();
 
     expect(borrowed).toEqual([...STILL_ORCAS[name]].sort());
+  });
+});
+
+describe('The dark default on a phone whose system is light', () => {
+  const schemes = { orca: useOrcaScheme, rn: useRnScheme, shadcn: useShadcnScheme };
+  const withPreference = (preference: 'system' | 'light' | 'dark') => ({ children }: { children: ReactNode }) =>
+    createElement(AppearancePreferenceContextProvider, { value: { preference, select: () => undefined } }, children);
+
+  it.each(Object.entries(schemes))('Given a light device and no stored choice, when the %s skin resolves its scheme, then it is dark', (_name, useScheme) => {
+    const { result } = renderHook(() => useScheme());
+
+    expect(result.current).toBe('dark');
+  });
+
+  it.each(Object.entries(schemes))('Given a light device, when the %s skin is told to follow the system, then it is light', (_name, useScheme) => {
+    const { result } = renderHook(() => useScheme(), { wrapper: withPreference('system') });
+
+    expect(result.current).toBe('light');
   });
 });

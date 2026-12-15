@@ -2777,7 +2777,7 @@ wf ci compiler-output "$RUNNER_TEMP/compiler-export"
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>]
+Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>] [--map <file.map>]
 
 What Tamagui's compiler left in an iOS bundle exported without bytecode
 (`expo export --platform ios --no-bytecode`): a report, never a gate.
@@ -2791,13 +2791,15 @@ Counted as call sites in the JavaScript:
 
 <export-dir> is searched for its largest .js file. --skin (default tamagui)
 labels the build the bundle came from (EXPO_PUBLIC_SKIN).
+--map (default <bundle>.map, from `expo export --dump-sourcemap`) names the source
+files that still call a runtime stack, most first, as `leftovers`.
 
 The counts also go to the job's log as one line (`compiler.output`), which the
 run comment shows under the job, and to CI_METRIC as ci.compiler.output{skin,
 measure} (the job-local database, merged by `wf ci db merge`).
 
 Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
-hoistedStyles, stableStyleViews, bundleBytes}; exit 1 with {ok:false, error,
+hoistedStyles, stableStyleViews, bundleBytes, leftovers:[{file, stacks}]}; exit 1 with {ok:false, error,
 next} when the path holds no bundle.
 
 Example:
@@ -3367,9 +3369,10 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
-       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
        wf fuzzer dataset stage --directory DIRECTORY --revision SHA
        wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
@@ -3419,6 +3422,9 @@ recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+--recover-to takes a destination from dataset detached. It restores the archived
+edge only after the rooted witness reaches the exact same fingerprints on two
+fresh resets. A failed recovery keeps the existing crawl edges.
 The optional journeys map gives each name a completion-plan path relative
 to the catalog. --journey checks that plan during discovery and verifies it
 again on replay. A previously verified named journey keeps its exact route.
@@ -3438,14 +3444,22 @@ that require re-verification. The old graph retains its original evidence.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+Use routeReadyIds to wait for visible browser test IDs before saving a screen.
+Each key is an exact route path. Each value lists the IDs that must be visible.
 
 Give crawl --database to save the frontier, verified paths and run receipts
 in SQLite. If the fixture's graph file is absent, crawl restores it from the
 database. The existing graph directory still holds observations and screenshots.
 Use dataset import to add saved crawls and their recording receipts. A repeated
-import of the same graph reuses its existing database rows. Dataset journey
+import of the same graph reuses its existing database rows. Add --runs-only to
+link published recordings to a newer index while preserving its saved crawl
+graphs. Dataset journey
 returns the saved ordered steps and completion checks for an exact fixture,
 platform and build.
+
+Dataset detached ranks missing edges by the pending actions behind their
+archived paths. Each candidate includes a rooted witness for replay. A pending
+action can have several witnesses. The attributed total counts each action once.
 
 Dataset archive compresses each screenshot losslessly and writes a tar with
 its manifest. Dataset stage pushes screenshots.tar, crawl.sqlite or
@@ -3914,6 +3928,30 @@ Commands:
   devices [options]           Shorthand for `call list_devices`.
   doctor [options]            Shorthand for `call buoy_doctor`.
   help [command]              display help for command
+```
+
+</details>
+
+### `wf buoy start`
+
+Start Expo in `frontend/mla-tamagui` with Buoy's license key in the environment. A native session requires `BUOY_LICENSE_KEY` (from the environment or the vault), which Metro receives as `EXPO_PUBLIC_BUOY_KEY`; `EXPO_PUBLIC_BUOY=off` starts a deliberately Buoy-free session, and web needs no key.
+
+Usage: `wf buoy start [expo options]`
+
+Examples:
+
+```sh
+wf buoy start --ios
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy start [expo options]
+
+Start Expo in frontend/mla-tamagui. A native session requires BUOY_LICENSE_KEY
+from the environment or the vault. Metro receives it as EXPO_PUBLIC_BUOY_KEY.
+Use EXPO_PUBLIC_BUOY=off for a deliberately Buoy-free session. Web needs no key.
 ```
 
 </details>
@@ -7273,7 +7311,7 @@ drift — a registered key the backend cannot resolve, or a vault secret nothing
 maps to
 
 Options:
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   --if-available    exit 0 with a skip notice when no vault credential is
                     present at all, instead of failing — for `arch`/CI, where a
                     contributor or a fork has no vault access and a hard failure
@@ -7325,7 +7363,7 @@ exposed) with names only. Exits 1 on any missing or exposed key.
 Options:
   --for <app>       the app whose secrets to check (a `sync-env --for` group)
   --scope <scope>   check a CI vault project instead: ci-open | ci-deploy
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   -h, --help        display help for command
 ```
 
@@ -7357,7 +7395,7 @@ Usage: wf secret env [options]
 Print KEY=value lines for all available secrets (eval-safe)
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   --keys <list>     only these registry keys (or env var names), comma-separated
   -h, --help        display help for command
 ```
@@ -7389,7 +7427,7 @@ Usage: wf secret get [options] <KEY>
 Print raw value (exits 1 if missing)
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   -h, --help        display help for command
 ```
 
@@ -7420,7 +7458,7 @@ Usage: wf secret list [options]
 Show all registered secrets and their sources
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   -h, --help        display help for command
 ```
 
@@ -7828,7 +7866,7 @@ Options:
   --json            accepted; the output is always JSON
   --nonce <text>    the key to hash with, at least 16 characters (default: a
                     random one for this run, printed in the output)
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   -h, --help        display help for command
 ```
 
@@ -7972,7 +8010,7 @@ Options:
                     leetcode-auth-cookie-capture, vm-gateway, vnc-auth-session,
                     vm-ops-api, agent-shell, vm-jobs, reporting-service,
                     oracle-terraform
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   --out <file>      write to this file instead of stdout
   --base <file>     non-secret base to merge under the resolved secrets
                     (default: .env.defaults in cwd if present)

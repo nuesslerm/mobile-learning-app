@@ -1,27 +1,36 @@
 {
   "platform": "browser",
-  "step": 53,
-  "last_action": "open_link{link='http://127.0.0.1:65442/mla-tamagui/gallery?section=sheet-session-tabs&scheme=light'}",
+  "step": 16,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=sheet-session-tabs&scheme=light&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:65442/mla-tamagui/gallery?section=sheet-session-tabs&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=sheet-session-tabs&scheme=light&skin=orca",
     "title": "",
     "testids": [
-      "SkinGallery-sheet-session-tabs"
+      "SkinGallery-sheet-session-tabs",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "2 tabs\nmobile-app\nFix the flaky resume test\nTerminal"
+    "text": "App\nOrca\nReact Native\nshadcn\n2 tabs\nmobile-app\nFix the flaky resume test\nTerminal"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 136532,
-    "capture_ms": 107
+    "since_start_ms": 195509,
+    "capture_ms": 430
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.050000000000000044,
+    "max_ratio": 0.07999999999999996,
     "ignore": []
   },
   "name": "gallery-orca-light-sheet-session-tabs",

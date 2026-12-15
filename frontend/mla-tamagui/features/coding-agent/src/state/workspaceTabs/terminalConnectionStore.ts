@@ -7,7 +7,7 @@ export type TerminalSnapshot = { output: string; snapshot: number; ready: boolea
 const EMPTY: TerminalSnapshot = { output: '', snapshot: 0, ready: false, error: '' };
 
 export function createTerminalConnectionStore(
-  api: WorkspaceTabsPort,
+  api: Pick<WorkspaceTabsPort, 'terminal'>,
   pair: Pairing,
   layout: WorkspaceLayout,
   tab: WorkspaceTab,

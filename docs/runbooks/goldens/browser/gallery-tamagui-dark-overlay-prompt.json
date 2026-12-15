@@ -1,13 +1,22 @@
 {
   "platform": "browser",
-  "step": 80,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=overlay-prompt&scheme=dark'}",
+  "step": 78,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=overlay-prompt&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=overlay-prompt&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=overlay-prompt&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-overlay-prompt",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning",
       "gallery-prompt",
       "gallery-prompt-Title",
       "gallery-prompt-Description",
@@ -15,15 +24,15 @@
       "gallery-prompt-Cancel",
       "gallery-prompt-Confirm"
     ],
-    "text": "Rename symbol\nEvery use in this file changes with it.\nCancel\nRename"
+    "text": "App\nOrca\nReact Native\nshadcn\nRename symbol\nEvery use in this file changes with it.\nCancel\nRename"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 195532,
-    "capture_ms": 117
+    "since_start_ms": 847688,
+    "capture_ms": 397
   },
   "tolerance": {
     "threshold": 0.1,

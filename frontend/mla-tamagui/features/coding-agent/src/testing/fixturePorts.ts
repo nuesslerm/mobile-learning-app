@@ -7,7 +7,7 @@ import type { AppearancePreference, CodingAgentPorts } from '../domain/ports';
 export function createFixturePorts(): CodingAgentPorts {
   let token: string | null = null;
   let chatText: ChatTextPreference | null = null;
-  let appearance: AppearancePreference = 'system';
+  let appearance: AppearancePreference = 'dark';
   let notificationsEnabled = false;
   let lastUpdateCheckAt: number | null = null;
   return {

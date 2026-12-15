@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use crate::application::{validate_document, FuzzerStore};
 use crate::domain::{
-    CrawlDocument, CrawlPath, CrawlRun, CrawlStep, ScreenshotArchive, ScreenshotMember,
-    ScreenshotReference,
+    CrawlDisposition, CrawlDocument, CrawlPath, CrawlRun, CrawlStep, ScreenshotArchive,
+    ScreenshotMember, ScreenshotReference,
 };
 
 pub struct SqliteFuzzerStore {
@@ -55,6 +55,65 @@ async fn exec(
 
 #[async_trait::async_trait]
 impl FuzzerStore for SqliteFuzzerStore {
+    async fn save_dispositions(&self, dispositions: &[CrawlDisposition]) -> Result<(), String> {
+        let db = self.db.begin().await.map_err(backend)?;
+        for disposition in dispositions {
+            if !disposition
+                .evidence
+                .as_object()
+                .is_some_and(|evidence| !evidence.is_empty())
+            {
+                return Err("A frontier disposition requires evidence".into());
+            }
+            let evidence =
+                serde_json::to_string(&disposition.evidence).map_err(|error| error.to_string())?;
+            let edited = db.execute_raw(sql(
+                "INSERT INTO frontier_dispositions (crawl, screen, action, observation, reason, evidence)
+                 SELECT i.crawl, i.screen, i.action, s.observation, ?, ?
+                 FROM interactions i JOIN snapshots s ON s.crawl=i.crawl AND s.fingerprint=i.screen
+                 WHERE i.crawl=? AND i.screen=? AND i.action=? AND s.observation=?
+                 ON CONFLICT(crawl, screen, action, observation) DO UPDATE SET
+                    reason=excluded.reason, evidence=excluded.evidence",
+                [
+                    disposition.reason.as_str().into(),
+                    evidence.as_str().into(),
+                    disposition.crawl.as_str().into(),
+                    disposition.screen.as_str().into(),
+                    disposition.action.as_str().into(),
+                    disposition.observation.as_str().into(),
+                ],
+            )).await.map_err(backend)?;
+            if edited.rows_affected() != 1 {
+                return Err(format!(
+                    "Disposition does not match the saved observation for {} on {}",
+                    disposition.action, disposition.screen
+                ));
+            }
+        }
+        db.commit().await.map_err(backend)
+    }
+
+    async fn dispositions(&self, crawl: &str) -> Result<Vec<CrawlDisposition>, String> {
+        self.db.query_all_raw(sql(
+            "SELECT d.screen, d.action, d.observation, d.reason, d.evidence
+             FROM frontier_dispositions d
+             JOIN snapshots s ON s.crawl=d.crawl AND s.fingerprint=d.screen AND s.observation=d.observation
+             JOIN interactions i ON i.crawl=d.crawl AND i.screen=d.screen AND i.action=d.action
+             WHERE d.crawl=? AND i.status='pending' ORDER BY d.screen, d.action",
+            [crawl.into()],
+        )).await.map_err(backend)?.into_iter().map(|row| {
+            let evidence: String = row.try_get_by_index(4).map_err(backend)?;
+            Ok(CrawlDisposition {
+                crawl: crawl.into(),
+                screen: row.try_get_by_index(0).map_err(backend)?,
+                action: row.try_get_by_index(1).map_err(backend)?,
+                observation: row.try_get_by_index(2).map_err(backend)?,
+                reason: row.try_get_by_index(3).map_err(backend)?,
+                evidence: serde_json::from_str(&evidence).map_err(|error| error.to_string())?,
+            })
+        }).collect()
+    }
+
     async fn graph(&self, crawl: &str) -> Result<Option<String>, String> {
         self.db
             .query_one_raw(sql("SELECT graph FROM crawls WHERE id = ?", [crawl.into()]))

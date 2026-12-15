@@ -13,6 +13,9 @@ import * as tamaguiLayout from '@lib/tamagui-skin/layout';
 import * as tamaguiUi from '@lib/tamagui-skin/ui';
 import type { ComponentType, ReactNode } from 'react';
 
+export { OrcaNativeAppearance, useOrcaSkinTheme } from '@lib/orca-skin';
+export { useOrcaBoxStyle } from '@lib/orca-skin/layout';
+
 export interface SkinEntry {
   skin: Skin;
   Theme: ComponentType<{ children: ReactNode }>;
@@ -32,11 +35,11 @@ export const LAB_SKINS: Record<SkinId, SkinEntry> | null = {
   shadcn: { skin: shadcnSkin, Theme: ShadcnThemeProvider, Root: ShadcnRootProvider },
 };
 
-export const SKIN_BUNDLES: Record<SkinId, SkinBundle> | null = LAB_SKINS
+export const SKIN_BUNDLES = LAB_SKINS
   ? {
       tamagui: { ...LAB_SKINS.tamagui, ui: tamaguiUi, layout: tamaguiLayout },
       orca: { ...LAB_SKINS.orca, ui: orcaUi, layout: orcaLayout },
       rn: { ...LAB_SKINS.rn, ui: rnUi, layout: rnLayout },
       shadcn: { ...LAB_SKINS.shadcn, ui: shadcnUi, layout: shadcnLayout },
-    }
+    } satisfies Record<SkinId, SkinBundle>
   : null;

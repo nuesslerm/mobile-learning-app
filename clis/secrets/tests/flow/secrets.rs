@@ -630,17 +630,24 @@ fn the_writers_preview_by_default_and_apply_through_the_edit_token_keeping_the_o
     assert!(empty_calls.is_empty());
     assert!(unknown_set.exit_code == 1 && unknown_set.stderr.contains("Unknown key: NOT_A_KEY\nValid keys: "), "{}", unknown_set.stderr);
 
-    // When delete runs on the read-only Bitwarden backend, and set and delete run on the macOS backend off Darwin
+    // When delete runs on the read-only Bitwarden backend, and a write names a backend that does not exist
     let delete = write(&["delete", GROQ], &[], None);
-    // Then Bitwarden explains where to remove it, and the macOS backend reports success without touching anything
+    // Then Bitwarden explains where to remove it
     assert_eq!(delete.exit_code, 1);
     assert!(format!("{}{}", delete.stdout, delete.stderr).contains("The bitwarden backend is read-only — remove the secret in Bitwarden Secrets Manager, not via this CLI."));
-    if !cfg!(target_os = "macos") {
-        let macos = [("SECRETS_BACKEND", "macos")];
-        let (set, del) = (write(&["set", GROQ, "v"], &macos, None), write(&["delete", GROQ], &macos, None));
-        assert_eq!((set.stdout, del.stdout), (format!("{GROQ}: stored\n"), format!("{GROQ}: deleted\n")));
-        assert!(v.calls().is_empty());
+    // When a write or read names any backend but bitwarden (the removed keychain one, a typo, an env/file source), by variable or flag
+    for named in ["macos", "env", "file", "bitwarden "] {
+        let by_env = [("SECRETS_BACKEND", named)];
+        let (set, del) = (write(&["set", GROQ, "v"], &by_env, None), write(&["delete", GROQ], &by_env, None));
+        // Then each is refused naming the only backend, and the vault is never called
+        for refused in [&set, &del] {
+            assert_eq!(refused.exit_code, 1, "{named}");
+            assert!(refused.stderr.contains("the only backend is \"bitwarden\""), "{named}: {}", refused.stderr);
+        }
+        assert!(v.calls().is_empty(), "{named}");
     }
+    let by_flag = write(&["get", GROQ, "--backend", "macos"], &[], None);
+    assert!(by_flag.exit_code == 1 && by_flag.stderr.contains("the only backend is \"bitwarden\""), "{}", by_flag.stderr);
 }
 
 const VALUE_REVEALING_SUBCOMMANDS: [&str; 2] = ["env", "get"];

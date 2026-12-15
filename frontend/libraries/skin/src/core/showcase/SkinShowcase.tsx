@@ -70,7 +70,8 @@ export function SkinShowcase({
         <skin.ScreenHeader
           title="Design system"
           testID="ShowcaseNavigation"
-          onBack={onBack}
+          leading={onOpenDrawer ? 'drawer' : undefined}
+          onBack={onOpenDrawer ?? onBack}
         />
         <skin.ScreenScroll testID="ShowcaseScroll">
           <skin.Stack gap="lg" padding="md">

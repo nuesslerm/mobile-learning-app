@@ -86,19 +86,31 @@ impl Control {
 
     /// Takes the marker for this process so two logins never wait on the same code; a marker of a dead process is replaced, and
     /// so is the code file it left behind (that code belonged to another link).
+    /// The pid is staged in a file of this process and linked into place, so the claim appears with its pid in it at once: a rival never reads it half written and takes it for a stale one.
     fn claim(&self) -> Option<Waiting> {
+        let staged = self.waiting.with_extension(format!("waiting.{}", std::process::id()));
+        let written = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&staged).and_then(|mut file| file.write_all(std::process::id().to_string().as_bytes()));
+        if written.is_err() {
+            let _ = std::fs::remove_file(&staged);
+            return None;
+        }
+        let mut claimed = false;
         for _ in 0..2 {
-            match std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&self.waiting) {
-                Ok(mut file) => {
-                    let _ = file.write_all(std::process::id().to_string().as_bytes());
-                    let _ = std::fs::remove_file(&self.code);
-                    return Some(Waiting(self.clone()));
+            match std::fs::hard_link(&staged, &self.waiting) {
+                Ok(()) => {
+                    claimed = true;
+                    break;
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && !self.is_waiting() => {
                     let _ = std::fs::remove_file(&self.waiting);
                 }
-                Err(_) => return None,
+                Err(_) => break,
             }
+        }
+        let _ = std::fs::remove_file(&staged);
+        if claimed {
+            let _ = std::fs::remove_file(&self.code);
+            return Some(Waiting(self.clone()));
         }
         None
     }
@@ -117,8 +129,10 @@ impl Drop for Waiting {
     }
 }
 
+/// Signal 0 asks the kernel, so a loaded machine that cannot start a `kill` process still tells a live waiter from a dead one.
 fn alive(pid: u32) -> bool {
-    Command::new("kill").args(["-0", &pid.to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+    use nix::{errno::Errno, sys::signal::kill, unistd::Pid};
+    matches!(kill(Pid::from_raw(pid as i32), None), Ok(()) | Err(Errno::EPERM))
 }
 
 /// Stops the command and everything it started (it runs in its own process group).

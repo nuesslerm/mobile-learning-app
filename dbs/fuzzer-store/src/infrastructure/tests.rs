@@ -1,7 +1,79 @@
 use crate::domain::{
-    CrawlDocument, CrawlIdentity, CrawlInteraction, CrawlPath, CrawlSnapshot, CrawlStep,
-    CrawlTransition, InteractionStatus, ScreenshotArchive, ScreenshotMember, ScreenshotReference,
+    CrawlDisposition, CrawlDocument, CrawlIdentity, CrawlInteraction, CrawlObservation, CrawlPath,
+    CrawlSnapshot, CrawlStep, CrawlTransition, InteractionStatus, ScreenshotArchive,
+    ScreenshotMember, ScreenshotReference,
 };
+
+#[tokio::test]
+async fn given_a_pending_action_when_disposition_is_imported_then_only_its_observed_version_is_covered(
+) {
+    let store = crate::open(std::path::Path::new(":memory:")).await.unwrap();
+    let mut document = CrawlDocument {
+        identity: CrawlIdentity {
+            id: "crawl".into(),
+            fixture: "library".into(),
+            platform: "browser".into(),
+            build: "build".into(),
+        },
+        start: Some("home".into()),
+        graph: "{\"start\":\"home\"}".into(),
+        snapshots: vec![CrawlSnapshot {
+            fingerprint: "home".into(),
+            identity: "{}".into(),
+            observation: Some("first".into()),
+            screenshot: None,
+            screenshot_sha256: None,
+        }],
+        interactions: vec![CrawlInteraction {
+            screen: "home".into(),
+            action: "discuss".into(),
+            definition: "{}".into(),
+            status: InteractionStatus::Pending,
+            reason: None,
+        }],
+        observations: ["first", "second"]
+            .into_iter()
+            .map(|digest| CrawlObservation {
+                digest: digest.into(),
+                hierarchy: "{}".into(),
+            })
+            .collect(),
+        transitions: vec![],
+        paths: vec![],
+    };
+    let disposition = CrawlDisposition {
+        crawl: "crawl".into(),
+        screen: "home".into(),
+        action: "discuss".into(),
+        observation: "first".into(),
+        reason: "external-navigation".into(),
+        evidence: serde_json::json!({"runIds": ["run-intent"]}),
+    };
+    store.save(&document, None).await.unwrap();
+    let invalid = CrawlDisposition {
+        action: "missing".into(),
+        ..disposition.clone()
+    };
+    assert!(store
+        .save_dispositions(&[disposition.clone(), invalid])
+        .await
+        .is_err());
+    assert!(store.dispositions("crawl").await.unwrap().is_empty());
+    for _ in 0..2 {
+        store
+            .save_dispositions(std::slice::from_ref(&disposition))
+            .await
+            .unwrap();
+        assert_eq!(
+            store.dispositions("crawl").await.unwrap(),
+            vec![disposition.clone()]
+        );
+    }
+    document.snapshots[0].observation = Some("second".into());
+    store.save(&document, None).await.unwrap();
+    assert!(store.dispositions("crawl").await.unwrap().is_empty());
+    assert!(store.save_dispositions(&[disposition]).await.is_err());
+}
 
 #[tokio::test]
 async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_query_in_order() {
@@ -69,6 +141,9 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
     };
     document.snapshots[2].screenshot = Some("crawl-screenshots/workspace/done.png".into());
     document.snapshots[2].screenshot_sha256 = Some("source-image".into());
+    document.snapshots[1].screenshot = document.snapshots[2].screenshot.clone();
+    document.snapshots[1].screenshot_sha256 = Some("earlier-image".into());
+    document.snapshots[0].screenshot = document.snapshots[2].screenshot.clone();
     assert!(store.save(&document, Some("source")).await.unwrap());
     let original_graph = document.graph.clone();
     document.graph = "{\"stale\":true}".into();
@@ -105,12 +180,18 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
         sha256: "image".into(),
         source_sha256: "source-image".into(),
     };
+    let earlier_image = ScreenshotMember {
+        member: "images/earlier.webp".into(),
+        sha256: "earlier-webp".into(),
+        source_sha256: "earlier-image".into(),
+        ..image.clone()
+    };
     let mut archive = ScreenshotArchive {
         id: "github:example/repo:42".into(),
         sha256: "archive".into(),
         bytes: 42_000,
         run: None,
-        images: vec![image.clone()],
+        images: vec![image.clone(), earlier_image.clone()],
     };
     store.archive(&archive).await.unwrap();
     store.archive(&archive).await.unwrap();
@@ -122,6 +203,15 @@ async fn given_a_recorded_journey_when_imported_twice_then_it_can_resume_and_que
             image,
         })
     );
+    assert_eq!(
+        store.image("crawl", "menu").await.unwrap(),
+        Some(ScreenshotReference {
+            artifact: archive.id.clone(),
+            archive_sha256: archive.sha256.clone(),
+            image: earlier_image,
+        })
+    );
+    assert_eq!(store.image("crawl", "start").await.unwrap(), None);
     archive.sha256 = "wrong archive".into();
     assert!(store.archive(&archive).await.is_err());
 }

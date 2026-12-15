@@ -1,16 +1,21 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
-       wf fuzzer interaction-map [--root DIRECTORY] [--app DIRECTORY] [--out FILE]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--ranked-map FILE] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer check-code
+       wf fuzzer interaction-map [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--rank-against SQLITE [--changed FILE]]
        wf fuzzer navigation-contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
        wf fuzzer navigation-contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
                                       [--record-to SQLITE --crawl-id ID] [--out FILE]
-       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
        wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
        wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset compact-archive --database PATH --out screenshots.tar --archive FILE [--archive FILE ...] [--include-linked]
        wf fuzzer dataset stage --directory DIRECTORY --revision SHA
        wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
        wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
        wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
+       wf fuzzer dataset replay-links --database PATH --map FILE --out FILE [--replay ID]
+       wf fuzzer dataset observed-links --database PATH --map FILE --directory DIRECTORY
        wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
        wf fuzzer queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
@@ -18,9 +23,14 @@ Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [opt
        wf fuzzer queue steer NOTE --socket PATH
        wf fuzzer queue stop --socket PATH
 
-Interaction-map reads Expo routes and TypeScript/JSX controls without opening
-a device. It reports source locations, stable candidate IDs, navigation and
-sheet targets, and conditions that need runtime verification.
+Interaction-map reads Expo routes, layouts, and controls without opening a
+device. It reports source locations, stable candidate IDs, conditions, and
+a graph of route and state nodes linked by actions. A null destination marks
+an effect the source analysis could not resolve.
+
+Compact-archive builds one lossless screenshot tar from existing archives. It
+keeps the captures selected by the SQLite index and deduplicates identical
+WebP bytes without recompressing. Missing or ambiguous references fail the run.
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the
@@ -42,7 +52,10 @@ validated command names, and replay can search by command.
 
 Crawl starts from a resettable fixture. Breadth-first traversal is the default.
 Use --traversal dfs to follow a verified branch before trying its siblings.
-Both orders can resume the same graph and retain screen and action evidence. The
+Use --traversal ranked to minimize the verified restore path while favoring
+preferActionPrefixes. Ranked compares each unmatched action as if it required
+two extra restore steps. It uses the same exact restore rules as DFS.
+All orders can resume the same graph and retain screen and action evidence. The
 catalog contains fixtures with an id, a reset URL, and safe actions.
 
 Configured Better Stack OTLP credentials enable telemetry for crawls and
@@ -70,8 +83,10 @@ accessibility role. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
 browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
-catalogs also accept swipe actions with an exact id or text selector, to as
-two viewport percentages (1–99), and optional duration in milliseconds.
+catalogs also accept swipe actions with an exact id or text selector and an
+optional duration in milliseconds. Use to for two viewport percentages
+(1–99), or toId for the exact test ID of a visible destination element.
+The browser resolves both element centers at execution time for toId.
 A browser tap or id swipe can use within with a containing test ID to
 target a repeated label or drag handle inside a specific panel or row.
 The swipe starts at the current center of the visible target, so the same
@@ -81,7 +96,13 @@ selector and source guide or template. An optional whenText limits drawing
 to one matching visible prompt or a list of prompts that must all be visible.
 The crawl resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
+A fixture can specify resetActions with tap-on and assert-visible steps using
+exact id or text selectors. The steps run after opening the reset URL and before
+sampling the root fingerprint. They are repeated on replay and restore.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+--recover-to takes a destination from dataset detached. It restores the archived
+edge only after the rooted witness reaches the exact same fingerprints on two
+fresh resets. A failed recovery keeps the existing crawl edges.
 DFS continues directly when the live checkpoint matches the selected
 branch. When it backtracks, it can reuse a shorter verified path from the
 live screen. If that path fails a checkpoint, it resets the fixture and
@@ -113,14 +134,22 @@ that require re-verification. The old graph retains its original evidence.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+Use routeReadyIds to wait for visible browser test IDs before saving a screen.
+Each key is an exact route path. Each value lists the IDs that must be visible.
 
 Give crawl --database to save the frontier, verified paths and run receipts
 in SQLite. If the fixture's graph file is absent, crawl restores it from the
 database. The existing graph directory still holds observations and screenshots.
 Use dataset import to add saved crawls and their recording receipts. A repeated
-import of the same graph reuses its existing database rows. Dataset journey
+import of the same graph reuses its existing database rows. Add --runs-only to
+link published recordings to a newer index while preserving its saved crawl
+graphs. Dataset journey
 returns the saved ordered steps and completion checks for an exact fixture,
 platform and build.
+
+Dataset detached ranks missing edges by the pending actions behind their
+archived paths. Each candidate includes a rooted witness for replay. A pending
+action can have several witnesses. The attributed total counts each action once.
 
 Dataset archive compresses each screenshot losslessly and writes a tar with
 its manifest. Dataset stage pushes screenshots.tar, crawl.sqlite or

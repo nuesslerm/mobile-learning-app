@@ -358,7 +358,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     oc.forget_requests();
     ws.dispatch("a0", turn("ws-turn", "ask", false, "default")).await;
     let asked = |t: &Value| t["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "user-input.requested");
-    let waiting = thread_when(&mut ws, "ws-turn", "the question is open", |waiting| asked(&waiting)).await;
+    let waiting = thread_when(&mut ws, "ws-turn", "the question is open", |waiting| asked(waiting)).await;
     let approval = waiting["activities"].as_array().unwrap().iter().find(|a| a["kind"] == "approval.requested").expect("the approval is an activity").clone();
     assert_eq!((approval["summary"].clone(), approval["payload"]["requestId"].clone(), approval["payload"]["requestKind"].clone(), approval["payload"]["detail"].clone()), (json!("Command approval requested"), json!("perm-1"), json!("command"), json!("rm -rf")));
     let question = waiting["activities"].as_array().unwrap().iter().find(|a| a["kind"] == "user-input.requested").unwrap().clone();
@@ -378,7 +378,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     let session = oc.find("POST", "*/prompt_async").pop().unwrap().path.replace("/prompt_async", "");
     ws.dispatch("i0", create("ws-long")).await;
     ws.dispatch("i1", turn("ws-long", "long", false, "default")).await;
-    let long = thread_when(&mut ws, "ws-long", "the turn runs", |long| long["latestTurn"]["state"] == "running").await;
+    thread_when(&mut ws, "ws-long", "the turn runs", |long| long["latestTurn"]["state"] == "running").await;
     let queued = ws.dispatch("i2", turn("ws-long", "later", false, "default")).await["result"]["events"][1].clone();
     assert_eq!((queued["type"].clone(), queued["payload"]["queued"].clone()), (json!("thread.turn-start-requested"), json!(true)));
     eventually("the turn reached opencode", || oc.find("POST", "*/prompt_async").iter().any(|r| r.body.as_ref().unwrap()["parts"][0]["text"] == "long")).await;
@@ -397,7 +397,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
     oc.forget_requests();
     ws.dispatch("pl", asking).await;
     let settled = |t: &Value| t["session"]["status"].is_string() && t["session"]["status"] != "running" && t["session"]["status"] != "starting";
-    let planned = thread_when(&mut ws, "ws-plan", "the plan settled", |planned| settled(&planned) && !planned["proposedPlans"].as_array().unwrap().is_empty()).await;
+    let planned = thread_when(&mut ws, "ws-plan", "the plan settled", |planned| settled(planned) && !planned["proposedPlans"].as_array().unwrap().is_empty()).await;
     assert_eq!(planned["proposedPlans"][0]["planMarkdown"], "1. do this\n2. then that");
     assert_eq!(oc.find("POST", "*/prompt_async").pop().unwrap().body.unwrap()["agent"], "plan");
     let rules = oc.find("PATCH", "*").pop().unwrap().body.unwrap()["permission"].clone();
@@ -417,7 +417,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
         ws.next(|f| f["id"] == id && f["item"]["kind"] == "synchronized").await;
         ws.dispatch(id, turn(id, "go", true, "default")).await;
         if id == "ws-broken" {
-            let said = thread_when(&mut ws, id, "the agent said something", |said| said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant")).await;
+            thread_when(&mut ws, id, "the agent said something", |said| said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant")).await;
             oc.end_streams();
         }
         let status = if id == "ws-broken" { "interrupted" } else { "error" };
@@ -425,7 +425,7 @@ async fn given_subscriptions_when_threads_change_turns_run_and_the_service_resta
         assert_eq!(failed["item"]["event"]["payload"]["session"]["lastError"], reason, "{id}");
         ws.send(json!({ "kind": "unsubscribe", "id": id })).await;
     }
-    let aborted = thread_when(&mut ws, "ws-error", "the session settled", |aborted| settled(&aborted)).await;
+    let aborted = thread_when(&mut ws, "ws-error", "the session settled", |aborted| settled(aborted)).await;
     assert_eq!((aborted["latestTurn"]["state"].clone(), aborted["session"]["status"].clone()), (json!("error"), json!("interrupted")));
 
     // When a connection drops with subscriptions open, then the service carries on; a quiet connection is pinged on the heartbeat.
@@ -513,7 +513,7 @@ async fn given_threads_the_engine_owns_when_opencode_goes_down_then_stop_reply_a
     ws.first().await;
     ws.dispatch("a", turn("ws-run", "run", true, "default")).await;
     ws.dispatch("b", turn("ws-ask", "ask", true, "default")).await;
-    let asked = thread_when(&mut ws, "ws-ask", "the approval is open", |asked| asked["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "approval.requested")).await;
+    thread_when(&mut ws, "ws-ask", "the approval is open", |asked| asked["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "approval.requested")).await;
     eventually("both turns reached opencode", || oc.find("POST", "*/prompt_async").len() == 2).await;
     let run_session = oc.find("POST", "*/prompt_async").into_iter().find(|r| r.body.as_ref().unwrap()["parts"][0]["text"] == "run").unwrap().path.replace("/prompt_async", "");
     let aborts = || oc.find("POST", &format!("{run_session}/abort")).len();
@@ -538,7 +538,7 @@ async fn given_threads_the_engine_owns_when_opencode_goes_down_then_stop_reply_a
     assert_eq!(answered.status, StatusCode::BAD_GATEWAY, "{}", answered.text());
     assert_eq!(oc.find("POST", "/permission/perm-1/reply").len(), 2);
     assert_eq!(ws.dispatch("i", command("thread.turn.interrupt", "ws-run", json!({}))).await["result"]["status"], "accepted");
-    let run = thread_when(&mut ws, "ws-run", "two failed commands are recorded", |run| failed(&run) >= 2).await;
+    let run = thread_when(&mut ws, "ws-run", "two failed commands are recorded", |run| failed(run) >= 2).await;
     assert_eq!(failed(&run), 2, "{run}");
     assert!(failed(&thread(&mut ws, "ws-ask").await) >= 1);
 }
@@ -727,7 +727,7 @@ async fn given_a_turn_running_in_an_opencode_session_when_opencode_restarts_and_
     ws.send(json!({ "kind": "subscribe", "id": "oc", "method": "orchestration.subscribeThread", "params": { "threadId": "ws-oc-restart" } })).await;
     ws.next(|f| f["id"] == "oc" && f["item"]["kind"] == "synchronized").await;
     ws.dispatch("t1", turn("ws-oc-restart", "go", true, "default")).await;
-    let said = thread_when(&mut ws, "ws-oc-restart", "the agent said something", |said| said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant")).await;
+    thread_when(&mut ws, "ws-oc-restart", "the agent said something", |said| said["messages"].as_array().unwrap().iter().any(|m| m["role"] == "assistant")).await;
     // When opencode restarts: every event stream it served ends
     oc.end_streams();
     // Then the thread reports the turn interrupted and still holds oc-ses-1

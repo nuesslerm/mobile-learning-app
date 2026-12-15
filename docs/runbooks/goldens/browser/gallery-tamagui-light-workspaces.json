@@ -1,26 +1,35 @@
 {
   "platform": "browser",
-  "step": 10,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=workspaces&scheme=light'}",
+  "step": 8,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=workspaces&scheme=light&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=workspaces&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=workspaces&scheme=light&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-workspaces",
       "skin-workspaces-back",
       "skin-workspaces-rows",
-      "skin-workspaces-search"
+      "skin-workspaces-search",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Studio Mac\nmacOS\nPinned\n1\nfix/resume-test\nmobile-app\nWorking · 2m\nmobile-app\n2\nmain\nIdle · 1h\nfeed/pinned-rows\nWaiting for approval"
+    "text": "Studio Mac\nmacOS\nPinned\n1\nfix/resume-test\nmobile-app\nWorking · 2m\nmobile-app\n2\nmain\nIdle · 1h\nfeed/pinned-rows\nWaiting for approval\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 22641,
-    "capture_ms": 98
+    "since_start_ms": 133300,
+    "capture_ms": 568
   },
   "tolerance": {
     "threshold": 0.1,

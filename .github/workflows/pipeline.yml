@@ -215,8 +215,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Read staged crawl evidence
+        id: staged
         run: |
           evidence_sha="$(git log -1 --format='%(trailers:key=Fuzzer-Evidence,valueonly)' "$GITHUB_SHA")"
+          archive_sha="$(git log -1 --format='%(trailers:key=Fuzzer-Archive-SHA256,valueonly)' "$GITHUB_SHA")"
+          [[ -z "$archive_sha" || "$archive_sha" =~ ^[0-9a-f]{64}$ ]]
+          echo "archive_sha=$archive_sha" >> "$GITHUB_OUTPUT"
           evidence_sha="${evidence_sha:-$GITHUB_SHA}"
           [[ "$evidence_sha" =~ ^[0-9a-f]{40}$ ]]
           evidence_ref="refs/wf/fuzzer-evidence/$evidence_sha"
@@ -246,12 +250,30 @@ jobs:
           done
           if git cat-file -e "$staged/crawl.sqlite.gz" 2>/dev/null ||
              git cat-file -e "$staged/crawl.sqlite.gz.part-000000" 2>/dev/null; then
-            read_evidence crawl.sqlite.gz | gzip -dc > "$source/crawl.sqlite"
+            read_evidence crawl.sqlite.gz > "$source/crawl.sqlite.gz"
+            gzip -dc "$source/crawl.sqlite.gz" > "$source/crawl.sqlite"
           else
             read_evidence crawl.sqlite > "$source/crawl.sqlite"
           fi
           cd "$source"
           sha256sum --strict --check SHA256SUMS
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: clis
+          path: ${{ runner.temp }}/crawl-wf
+      - name: Assemble the standalone screenshot archive
+        if: ${{ steps.staged.outputs.archive_sha != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_SHA: ${{ steps.staged.outputs.archive_sha }}
+        run: |
+          wf="$RUNNER_TEMP/crawl-wf/wf"
+          source="$RUNNER_TEMP/crawl-evidence"
+          chmod +x "$wf"
+          "$wf" fuzzer dataset compact-archive --database "$source/crawl.sqlite" \
+            --archive "$source/screenshots.tar" --include-linked --out "$source/compact.tar"
+          printf '%s  %s\n' "$ARCHIVE_SHA" "$source/compact.tar" | sha256sum --strict --check
+          mv "$source/compact.tar" "$source/screenshots.tar"
       - name: Upload crawl evidence
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -260,10 +282,6 @@ jobs:
           path: ${{ runner.temp }}/crawl-evidence/screenshots.tar
           if-no-files-found: error
           compression-level: 0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: clis
-          path: ${{ runner.temp }}/crawl-wf
       - name: Verify the archive and link the SQLite index
         env:
           GH_TOKEN: ${{ github.token }}
@@ -339,6 +357,19 @@ jobs:
           install: "false"
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+      - name: Check repository language policy
+        if: ${{ (inputs.stages == 'core' || inputs.stages == 'all') && (inputs.area == 'cli' || inputs.area == 'all') }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          wf check --arch
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- ':(glob)**/*.py' clis/fuzzer/analysis \
+            clis/fuzzer/python-known.json .github/workflows/pipeline.yml; then exit 0; fi
+          pnpm --filter . install --frozen-lockfile
+          pipx install uv==0.8.3
+          wf fuzzer check-code
       - name: Check native T3 recording inputs
         id: native_t3
         if: ${{ inputs.stages == 'deploy' && github.event_name == 'push' }}
@@ -1352,6 +1383,7 @@ jobs:
       - name: Read back fuzzer screenshot evidence
         id: fuzzer-readback
         if: ${{ !cancelled() && steps.fuzzer-evidence.outputs.artifact-id != '' }}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ steps.fuzzer-evidence.outputs.artifact-id }}
@@ -1360,9 +1392,9 @@ jobs:
           index="$RUNNER_TEMP/fuzzer-index"
           mkdir -p "$index"
           cp "$evidence/crawl.sqlite" "$index/crawl.sqlite"
-          wf fuzzer dataset link-artifact --database "$index/crawl.sqlite" --repo "$GITHUB_REPOSITORY" --artifact "$ARTIFACT_ID" > "$index/artifact.json"
+          wf fuzzer dataset link-artifact --database "$index/crawl.sqlite" --repo "$GITHUB_REPOSITORY" --artifact "$ARTIFACT_ID" | tee "$index/artifact.json"
           fingerprint="$(jq -er '.crawl.journey.screen' "$evidence/report.json")"
-          wf fuzzer dataset screenshot --database "$index/crawl.sqlite" --platform browser --fixture archive-review --build archive-proof --fingerprint "$fingerprint" --out "$RUNNER_TEMP/fuzzer-readback.webp" > "$index/screenshot.json"
+          wf fuzzer dataset screenshot --database "$index/crawl.sqlite" --platform browser --fixture archive-review --build archive-proof --fingerprint "$fingerprint" --out "$RUNNER_TEMP/fuzzer-readback.webp" | tee "$index/screenshot.json"
           ffmpeg -v error -i "$RUNNER_TEMP/fuzzer-readback.webp" -f null -
       - name: Upload the verified fuzzer evidence index
         if: ${{ !cancelled() && steps.fuzzer-readback.outcome == 'success' }}
@@ -1522,6 +1554,8 @@ jobs:
         timeout-minutes: 20
         env:
           EXPO_PUBLIC_DEVICE_LAB: "1"
+          EXPO_PUBLIC_BUOY: "on"
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
           WF_EAS_POINTER_DIR: ${{ runner.temp }}/eas-pointer
           WF_EAS_MAPS_DIR: ${{ runner.temp }}/eas-maps
           EXPO_PUBLIC_BETTERSTACK_TOKEN: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
@@ -1565,8 +1599,13 @@ jobs:
             unset EXPO_PUBLIC_BETTERSTACK_TOKEN EXPO_PUBLIC_BETTERSTACK_HOST
             forwarder="off (the vault gave no${missing})"
           fi
+          BUOY_LICENSE_KEY=$(wf secret get BUOY_LICENSE_KEY --backend bitwarden 2>/dev/null) || { echo "::error::BUOY_LICENSE_KEY is required for dev previews and was unavailable in the deploy vault"; exit 1; }
+          [ -n "$BUOY_LICENSE_KEY" ] || { echo "::error::BUOY_LICENSE_KEY is empty in the deploy vault"; exit 1; }
+          echo "::add-mask::$BUOY_LICENSE_KEY"
+          export BUOY_LICENSE_KEY
           wf ship eas --platform all --branch dev --pointer --message "$(git log -1 --format=%s "$GITHUB_SHA")" | tee "$RUNNER_TEMP/eas.log"
           summary=$(tail -1 "$RUNNER_TEMP/eas.log")
+          jq -e '.env | index("EXPO_PUBLIC_BUOY_KEY") != null' <<<"$summary" > /dev/null
           echo "group=$(jq -er .group <<<"$summary")" >> "$GITHUB_OUTPUT"
           {
             echo "### EAS Update"
@@ -1575,6 +1614,7 @@ jobs:
             echo "Memory: largest process $(jq -r '.memory.peakRssMb // "-"' <<<"$summary") MB, VM MemAvailable low $(jq -r '.memory.vm.memAvailableMinMb // "-"' <<<"$summary") MB"
             echo "Sealed source maps: $(jq -r '.maps.stored // .maps.error' <<<"$summary"); latest-dev pointer: $(jq -r '.pointers.latest // .pointers.error // "-"' <<<"$summary")"
             echo "BetterStack forwarder: $forwarder"
+            echo "Buoy: license included"
           } >> "$GITHUB_STEP_SUMMARY"
       # the pointers wait for the tests in eas-promote, which writes them to the state ref
       - name: Hand the EAS pointers to eas-promote
@@ -1601,28 +1641,55 @@ jobs:
           EXPO_PUBLIC_DEVICE_LAB: "1"
           NX_DAEMON: "false"
         run: pnpm exec nx run mla-tamagui:export:eas --skip-nx-cache
-      # a report, never a gate: the iOS bundle once more without bytecode, where the compiler's call sites can be counted;
-      # the counts go to the run comment (the line this step logs) and to CI_METRIC as ci.compiler.output
-      - name: Report what the Tamagui compiler left in the iOS bundle
-        if: ${{ success() }}
-        continue-on-error: true
-        timeout-minutes: 10
-        working-directory: frontend/mla-tamagui
-        env:
-          EXPO_PUBLIC_DEVICE_LAB: "1"
-        run: |
-          pnpm exec expo export --platform ios --no-bytecode --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
-          out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
-          echo "$out"
-          {
-            echo "### Tamagui compiler"
-            jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
-          } >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/metro-cache
         if: ${{ inputs.ship && success() }}
         with:
           mode: save
           scope: export
+      # The lab build picks a skin at runtime, so its screens cannot flatten (214 hoisted, 40 theme-bound, 100 stacks): the floors only
+      # catch a compiler that stopped working there.
+      - name: Check what the Tamagui compiler left in the lab (multi-skin) iOS bundle
+        if: ${{ success() }}
+        timeout-minutes: 20
+        working-directory: frontend/mla-tamagui
+        env:
+          EXPO_PUBLIC_DEVICE_LAB: "1"
+        run: |
+          rm -rf node_modules/.cache/tamagui
+          pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --clear --output-dir "$RUNNER_TEMP/compiler-export-lab" > "$RUNNER_TEMP/compiler-export-lab.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export-lab.log"; exit 1; }
+          out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export-lab" --skin lab)
+          echo "$out"
+          echo "plan cache files: $(find node_modules/.cache/tamagui -type f 2>/dev/null | wc -l); plan misses in the export log: $(grep -c 'plan lookup missed' "$RUNNER_TEMP/compiler-export-lab.log"); CI=$CI"
+          grep -m5 -i 'tamagui' "$RUNNER_TEMP/compiler-export-lab.log" || true
+          {
+            echo "### Tamagui compiler (lab build)"
+            jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.hoistedStyles >= 150 and .stableStyleViews >= 25 and (.runtimeXStack + .runtimeYStack) <= 130' <<<"$out" > /dev/null \
+            || { echo "::error::the Tamagui compiler left too much to the runtime (lab floors: 150 hoisted styles, 25 theme-bound views, at most 130 stacks)"; exit 1; }
+      # the iOS bundle once more without bytecode, where the compiler's call sites can be counted; the counts go to the run
+      # comment and to CI_METRIC as ci.compiler.output, and a bundle the compiler barely touched fails the job. Measured on
+      # the single-skin build (the lab build cannot flatten a screen's boxes: its Row, Stack and Text pick a skin at runtime): 619
+      # hoisted styles, 208 theme-bound views, 100 stacks left to the runtime. The Tamagui plan cache (node_modules/.cache/tamagui/plans, which --clear and compilerCacheRoot do not reach) is deleted first: the lab export above fills it with plans made for a runtime skin pick, and a single-skin export reuses them (it measured the lab numbers, 214 and 40). The floors sit well inside that gap, so only a compiler that stopped working trips them.
+      - name: Check what the Tamagui compiler left in the iOS bundle
+        if: ${{ success() }}
+        timeout-minutes: 20
+        working-directory: frontend/mla-tamagui
+        run: |
+          rm -rf node_modules/.cache/tamagui
+          pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --clear --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
+          out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
+          echo "$out"
+          echo "plan cache files: $(find node_modules/.cache/tamagui -type f 2>/dev/null | wc -l); plan misses in the export log: $(grep -c 'plan lookup missed' "$RUNNER_TEMP/compiler-export.log"); CI=$CI"
+          grep -m5 -i 'tamagui' "$RUNNER_TEMP/compiler-export.log" || true
+          {
+            echo "### Tamagui compiler"
+            jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
+            echo "Files still calling a runtime stack (stacks, file):"
+            jq -r '.leftovers[:10][] | "- \(.stacks) \(.file | sub("^.*/frontend/"; "frontend/"))"' <<<"$out"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.hoistedStyles >= 520 and .stableStyleViews >= 150 and (.runtimeXStack + .runtimeYStack) <= 115' <<<"$out" > /dev/null \
+            || { echo "::error::the Tamagui compiler left too much to the runtime (floors: 520 hoisted styles, 150 theme-bound views, at most 115 stacks)"; exit 1; }
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:
@@ -1710,6 +1777,7 @@ jobs:
         env:
           WF_NATIVE_UPDATE_BRANCH: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}
           EXPO_PUBLIC_DEVICE_LAB: "1"
+          EXPO_PUBLIC_BUOY: "off"
           EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: http://10.0.2.2:8789
           EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: e2e-loopback-bearer
           EXPO_PUBLIC_AGENT_BASE_URL: http://10.0.2.2:8787
@@ -1960,6 +2028,7 @@ jobs:
         env:
           EXPO_PUBLIC_DEVICE_LAB: '1'
           EXPO_PUBLIC_NATIVE_SUITE: '1'
+          EXPO_PUBLIC_BUOY: 'off'
           WF_NATIVE_UPDATE_BRANCH: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-ios-{0}', github.sha) || 'e2e-ios' }}
           EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: http://127.0.0.1:8789
           EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: e2e-loopback-bearer

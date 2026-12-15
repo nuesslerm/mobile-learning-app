@@ -1,10 +1,10 @@
 import { Logger } from '@lib/logging';
 import { type ChartColor, type StackedBar, type StackedBarSegment } from '@lib/skin';
-import { Row, Stack } from '@lib/skin/layout';
-import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, StackedBarChart, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, StackedBarChart } from '@lib/skin/ui';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import type { ReportingResult } from '../domain/ports';
@@ -57,8 +57,6 @@ type DrillState =
   | { level: 'overview' }
   | { level: 'plan'; day: string; slug: string }
   | { level: 'unit'; day: string; slug: string; unitId: string };
-
-type Crumb = { label: string; onPress?: () => void };
 
 function colorFor(index: number): ChartColor {
   return CHART_COLORS[index % CHART_COLORS.length];
@@ -210,36 +208,10 @@ export function AgentsDashboardScreen() {
     [plansState, measure],
   );
 
-  const crumbs: Crumb[] =
-    drill.level === 'overview'
-      ? [{ label: 'All plans' }]
-      : drill.level === 'plan'
-        ? [
-            {
-              label: 'All plans',
-              onPress: () => setDrill({ level: 'overview' }),
-            },
-            { label: `${drill.day} · ${drill.slug}` },
-          ]
-        : [
-            {
-              label: 'All plans',
-              onPress: () => setDrill({ level: 'overview' }),
-            },
-            {
-              label: `${drill.day} · ${drill.slug}`,
-              onPress: () =>
-                setDrill({ level: 'plan', day: drill.day, slug: drill.slug }),
-            },
-            {
-              label:
-                detailState.status === 'ready'
-                  ? (detailState.data.units.find(
-                      (unit) => unit.id === drill.unitId,
-                    )?.title ?? drill.unitId)
-                  : drill.unitId,
-            },
-          ];
+  const planLabel = drill.level === 'overview' ? null : `${drill.day} · ${drill.slug}`;
+  const unitLabel = drill.level === 'unit' && detailState.status === 'ready'
+    ? detailState.data.units.find((unit) => unit.id === drill.unitId)?.title
+    : undefined;
 
   const renderOverview = () => {
     if (plansState.status === 'loading') {
@@ -427,26 +399,33 @@ export function AgentsDashboardScreen() {
           />
         </Stack>
         <Row wrap align="center" gap="sm" paddingX="lg" testID="AgentsBreadcrumb">
-          {crumbs.map((crumb, index) => (
-            <Fragment key={`${crumb.label}-${index}`}>
-              {index > 0 ? (
-                <Text variant="muted" testID="AgentsBreadcrumbSeparator">
-                  ›
-                </Text>
-              ) : null}
-              {crumb.onPress ? (
-                <Pressable onPress={crumb.onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-                  <Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
-                    {crumb.label}
-                  </Text>
-                </Pressable>
-              ) : (
-                <Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
-                  {crumb.label}
-                </Text>
-              )}
-            </Fragment>
-          ))}
+          {drill.level === 'overview' ? (
+            <Text variant="muted" testID="AgentsBreadcrumb-0">All plans</Text>
+          ) : (
+            <Pressable accessibilityRole="button" testID="AgentsBreadcrumb-0"
+              onPress={() => setDrill({ level: 'overview' })}
+              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+              <Text variant="muted">All plans</Text>
+            </Pressable>
+          )}
+          {drill.level === 'plan' && (
+            <>
+              <Text variant="muted" testID="AgentsBreadcrumbSeparator">›</Text>
+              <Text variant="muted" testID="AgentsBreadcrumb-1">{planLabel}</Text>
+            </>
+          )}
+          {drill.level === 'unit' && (
+            <>
+              <Text variant="muted" testID="AgentsBreadcrumbSeparator">›</Text>
+              <Pressable accessibilityRole="button" testID="AgentsBreadcrumb-1"
+                onPress={() => setDrill({ level: 'plan', day: drill.day, slug: drill.slug })}
+                style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                <Text variant="muted">{planLabel}</Text>
+              </Pressable>
+              <Text variant="muted" testID="AgentsBreadcrumbSeparator">›</Text>
+              <Text variant="muted" testID="AgentsBreadcrumb-2">{unitLabel ?? drill.unitId}</Text>
+            </>
+          )}
         </Row>
         {drill.level === 'overview' ? renderOverview() : renderDetail(drill)}
       </ScreenScroll>

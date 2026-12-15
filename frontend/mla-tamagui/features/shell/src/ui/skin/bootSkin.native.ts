@@ -1,8 +1,6 @@
 import { Logger } from '@lib/logging';
 import { ALL_SKINS, defaultSkinForEnv, registerSkinSwitchHandler, setBootSkin, type SkinId } from '@lib/skin';
 import { File, Paths } from 'expo-file-system';
-import * as Updates from 'expo-updates';
-import { DevSettings } from 'react-native';
 
 const SKIN_FILENAME = 'mla-active-skin.txt';
 
@@ -14,7 +12,6 @@ export function parseSkinId(raw: string | null | undefined): SkinId | null {
 export interface NativeBootSkinDeps {
   readTextSync?: () => string | null;
   writeText?: (value: string) => Promise<void>;
-  reload?: () => Promise<void> | void;
   defaultSkin?: SkinId;
 }
 
@@ -28,14 +25,6 @@ async function defaultWriteText(value: string): Promise<void> {
   await file.write(value);
 }
 
-async function defaultReload(): Promise<void> {
-  if (Updates.isEnabled) {
-    await Updates.reloadAsync();
-    return;
-  }
-  DevSettings.reload();
-}
-
 export function resolveNativeBootSkin(deps: NativeBootSkinDeps = {}): SkinId {
   try {
     const raw = (deps.readTextSync ?? defaultReadTextSync)();
@@ -47,13 +36,8 @@ export function resolveNativeBootSkin(deps: NativeBootSkinDeps = {}): SkinId {
   return deps.defaultSkin ?? defaultSkinForEnv(process.env.EXPO_PUBLIC_SKIN);
 }
 
-export async function persistAndReloadNativeSkin(next: SkinId, deps: NativeBootSkinDeps = {}): Promise<void> {
-  try {
-    await (deps.writeText ?? defaultWriteText)(next);
-  } catch (error) {
-    Logger.withError(error).warn('shell.boot_skin.write_failed');
-  }
-  await (deps.reload ?? defaultReload)();
+export async function persistNativeSkin(next: SkinId, deps: NativeBootSkinDeps = {}): Promise<void> {
+  await (deps.writeText ?? defaultWriteText)(next);
 }
 
 let initializedBootSkin: SkinId | null = null;
@@ -63,6 +47,6 @@ export function resolveBootSkin(): SkinId {
   const resolved = resolveNativeBootSkin();
   initializedBootSkin = resolved;
   setBootSkin(resolved);
-  registerSkinSwitchHandler((next) => persistAndReloadNativeSkin(next));
+  registerSkinSwitchHandler(persistNativeSkin);
   return resolved;
 }

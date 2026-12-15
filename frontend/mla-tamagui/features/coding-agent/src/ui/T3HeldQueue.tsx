@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Logger } from '@lib/logging';
-import { Row, Stack } from '@lib/skin/layout';
-import { Button, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Button } from '@lib/skin/ui';
 import type { HeldTurn, T3Conversation } from '../domain/t3Mobile';
 import { T3ChatAttachments } from './T3ChatAttachments';
 

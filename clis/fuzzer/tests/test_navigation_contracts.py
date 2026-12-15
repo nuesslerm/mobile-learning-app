@@ -1,8 +1,9 @@
 import unittest
 from unittest.mock import Mock, call
 
-from fuzzer.driver import HarnessDriver
-from fuzzer.navigation_contracts import plan, verify_sidebar_child
+from fuzzer.infrastructure.driver import HarnessDriver
+from fuzzer.application.navigation_contracts import verify_sidebar_child
+from fuzzer.infrastructure.analysis import plan
 
 
 def action(identity, kind, route, target=None, *, entry=None, event=None):
@@ -70,3 +71,26 @@ class NavigationContractTests(unittest.TestCase):
             call("id", "^Menu$"), call("id", "^DrawerSettings$"), call("id", "^About$"),
             call("id", "^Back$"), call("id", "^Back$"),
         ])
+
+    def test_given_contest_route_loads_late_when_checked_then_its_named_back_reopens_library_drawer(self):
+        mapping = {
+            "schema": "fuzzer-interaction-map/1",
+            "routes": [{"route": "/", "dynamic": False}, {"route": "/contest", "dynamic": False}],
+            "interactions": [action("DrawerHome", "sidebar-select", None, "/", entry="sidebar"),
+                             action("Contest", "push", "/", "/contest")],
+        }
+        case = next(row for row in plan(mapping)["checks"] if row["kind"] == "sidebar-child-return")
+        driver = Mock(spec=HarnessDriver)
+        menu = {"id": "Menu", "name": "Open app menu", "role": "button"}
+        back = {"name": "Back to Library", "role": "button"}
+        driver.observe_for_path.side_effect = [
+            {"route": "/", "accessibility": [menu]},
+            {"route": "/", "accessibility": [menu]},
+            {"route": "/contest", "accessibility": []},
+            {"route": "/contest", "accessibility": [back]},
+            {"route": "/", "accessibility": [menu]},
+            {"route": "/", "accessibility": [menu]},
+        ]
+        result = verify_sidebar_child(driver, case, "http://127.0.0.1/reset")
+        self.assertEqual(result["outcome"], "pass")
+        self.assertEqual(driver.tap.call_args_list[-2:], [call("text", "^Back to Library$"), call("id", "^Menu$")])

@@ -5,14 +5,14 @@
 // testID-inventory tooling which this app is exempt from; no depth/3D
 // exports, because that grammar is the thing being replaced.
 
-export { View, type ViewProps } from './ui/ui/view';
-export { Text, type TextProps } from './ui/ui/text';
-export { Icon, type IconProps } from './ui/ui/icon';
-export { Separator, type SeparatorProps } from './ui/ui/separator';
-export { Spinner, type SpinnerProps } from './ui/ui/spinner';
-export { Button, type ButtonProps, type ButtonVariant } from './ui/ui/button';
-export { IconButton, type IconButtonProps } from './ui/ui/icon-button';
-export { Badge, type BadgeProps } from './ui/ui/badge';
+export { View, type ViewProps } from './atoms/view';
+export { Text, type TextProps } from './atoms/text';
+export { Icon, type IconProps } from './atoms/icon';
+export { Separator, type SeparatorProps } from './atoms/separator';
+export { Spinner, type SpinnerProps } from './atoms/spinner';
+export { Button, type ButtonProps, type ButtonVariant } from './atoms/button';
+export { IconButton, type IconButtonProps } from './atoms/icon-button';
+export { Badge, type BadgeProps } from './atoms/badge';
 export {
   Card,
   CardContent,
@@ -20,17 +20,17 @@ export {
   type CardContentProps,
   type CardHeaderProps,
   type CardProps,
-} from './ui/ui/card';
-export { Chip, type ChipProps } from './ui/ui/chip';
-export { CodeBlock, type CodeBlockProps } from './ui/ui/code-block';
-export { ListItem, type ListItemProps } from './ui/ui/list-item';
+} from './molecules/card';
+export { Chip, type ChipProps } from './atoms/chip';
+export { CodeBlock, type CodeBlockProps } from './molecules/code-block';
+export { ListItem, type ListItemProps } from './molecules/list-item';
 export {
   SegmentedControl,
   type SegmentedControlProps,
-} from './ui/ui/segmented-control';
-export { Switch, type SwitchProps } from './ui/ui/switch';
-export { UnderlineTabs, type UnderlineTabsProps } from './ui/ui/underline-tabs';
-export { RangePills, type RangePillsProps } from './ui/ui/range-pills';
+} from './molecules/segmented-control';
+export { Switch, type SwitchProps } from './atoms/switch';
+export { UnderlineTabs, type UnderlineTabsProps } from './molecules/underline-tabs';
+export { RangePills, type RangePillsProps } from './molecules/range-pills';
 export {
   Tabs,
   TabsContent,
@@ -40,21 +40,21 @@ export {
   type TabsListProps,
   type TabsProps,
   type TabsTriggerProps,
-} from './ui/ui/Tabs';
+} from './molecules/Tabs';
 export {
   ToggleGroup,
   ToggleGroupItem,
   type ToggleGroupItemProps,
   type ToggleGroupProps,
-} from './ui/ui/ToggleGroup';
-export { Textarea, type TextareaProps } from './ui/ui/Textarea';
-export { TextField, type TextFieldProps, BareInput, Input, Label } from './ui/ui/text-field';
+} from './molecules/ToggleGroup';
+export { Textarea, type TextareaProps } from './atoms/Textarea';
+export { TextField, type TextFieldProps, BareInput, Input, Label } from './atoms/text-field';
 export {
   Admonition,
   type AdmonitionProps,
   type AdmonitionVariant,
-} from './ui/ui/Admonition';
-export { StatTile, type StatTileProps } from './ui/ui/StatTile';
+} from './molecules/Admonition';
+export { StatTile, type StatTileProps } from './molecules/StatTile';
 export {
   AlertDialog,
   AlertDialogAction,
@@ -70,34 +70,34 @@ export {
   type AlertDialogHeaderProps,
   type AlertDialogProps,
   type AlertDialogTitleProps,
-} from './ui/ui/alert-dialog';
-export { PromptDialog, type PromptDialogProps } from './ui/ui/prompt-dialog';
+} from './organisms/alert-dialog';
+export { PromptDialog, type PromptDialogProps } from './organisms/prompt-dialog';
 export { useOpenSheetStore } from './core/lib/openSheetStore';
-export { InsetGroup, type InsetGroupProps } from './ui/composites/inset-group';
+export { InsetGroup, type InsetGroupProps } from './molecules/inset-group';
 export {
   ComposerBase,
   useAutoGrowInput,
   type ComposerBaseProps,
-} from './ui/composites/composer-base';
-export { Markdown, type MarkdownProps } from './ui/composites/markdown';
+} from './organisms/composer-base';
+export { Markdown, type MarkdownProps } from './organisms/markdown';
 export {
   DiffView,
   type DiffViewProps,
   type ParsedDiffFile,
   type ParsedDiffHunk,
   type ParsedDiffLine,
-} from './ui/composites/diff-view';
+} from './organisms/diff-view';
 export {
   ScreenHeader,
   useScreenHeaderOptions,
   type ScreenHeaderAction,
   type ScreenHeaderProps,
-} from './ui/composites/screen-header';
+} from './organisms/screen-header';
 export type {
   HeaderActionSpec,
   HeaderGroup,
   ScreenHeaderSpec,
-} from './ui/composites/native-header/header-spec';
+} from './organisms/native-header/header-spec';
 export type {
   HeaderMenuSpec,
   MenuActionNode,
@@ -106,15 +106,15 @@ export type {
   MenuSectionNode,
   MenuSubmenuNode,
   SfSymbolName,
-} from './ui/composites/native-header/header-menu-spec';
-export { validateMenuTree } from './ui/composites/native-header/header-menu-spec';
+} from './organisms/native-header/header-menu-spec';
+export { validateMenuTree } from './organisms/native-header/header-menu-spec';
 export { useHeaderHeightStore } from './core/lib/headerHeightStore';
 export { DEFAULT_NATIVE_HEADERS, useNativeHeaderStore } from './core/lib/nativeHeaderStore';
-export { useNativeHeaderPath } from './ui/composites/native-header/use-header-env';
-export { useScrollUnder } from './ui/composites/native-header/use-scroll-under';
-export { useNativeStackHeaderHeight } from './ui/composites/native-header/use-native-stack-header-height';
-export { PageSheet, type PageSheetProps } from './ui/ui/page-sheet';
-export { MenuPanel, MenuTouchCaptureContext, type MenuPanelProps } from './ui/composites/menu-panel';
+export { useNativeHeaderPath } from './organisms/native-header/use-header-env';
+export { useScrollUnder } from './organisms/native-header/use-scroll-under';
+export { useNativeStackHeaderHeight } from './organisms/native-header/use-native-stack-header-height';
+export { PageSheet, type PageSheetProps } from './organisms/page-sheet';
+export { MenuPanel, MenuTouchCaptureContext, type MenuPanelProps } from './organisms/menu-panel';
 export {
   KEYBOARD_TOOLBAR_Z,
   KeyboardToolbarAwareScrollView,
@@ -128,7 +128,7 @@ export {
   type KeyboardToolbarRenderContext,
   type KeyboardToolbarTargetProps,
   type UseKeyboardToolbarTargetOptions,
-} from './ui/composites/keyboard-toolbar';
+} from './organisms/keyboard-toolbar';
 export { useKeyboardFrame, useKeyboardStore } from '@lib/keyboard';
 export { useReducedMotion } from './core/lib/reducedMotion/useReducedMotion';
 export type { KeyboardFrame } from '@lib/keyboard';
@@ -138,26 +138,26 @@ export {
   type BarChartColor,
   type BarChartDatum,
   type BarChartProps,
-} from './ui/ui/charts/BarChart';
+} from './organisms/charts/BarChart';
 export {
   LineChart,
   type LineChartColor,
   type LineChartDatum,
   type LineChartProps,
-} from './ui/ui/charts/LineChart';
+} from './organisms/charts/LineChart';
 export {
   PieChart,
   type PieChartColor,
   type PieChartDatum,
   type PieChartProps,
-} from './ui/ui/charts/PieChart';
+} from './organisms/charts/PieChart';
 export {
   StackedBarChart,
   type StackedBarChartBar,
   type StackedBarChartColor,
   type StackedBarChartProps,
   type StackedBarChartSegment,
-} from './ui/ui/charts/StackedBarChart';
+} from './organisms/charts/StackedBarChart';
 export {
   TimeSeriesChart,
   type TimeSeries,
@@ -165,9 +165,9 @@ export {
   type TimeSeriesChartProps,
   type TimeSeriesPoint,
   type TimeSeriesThreshold,
-} from './ui/ui/charts/TimeSeriesChart';
+} from './organisms/charts/TimeSeriesChart';
 
 export * from './core/theme';
-export { CompactHeader, CompactIconButton, CompactSchemeProvider, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, compactColors, useCompactColors } from './ui/composites/compact-navigation';
-export { SheetPager } from './ui/composites/sheet-pager';
-export { MarqueeLabel } from './ui/composites/marquee-label';
+export { CompactHeader, CompactIconButton, CompactSchemeProvider, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, compactColors, useCompactColors } from './organisms/compact-navigation';
+export { SheetPager } from './organisms/sheet-pager';
+export { MarqueeLabel } from './atoms/marquee-label';
