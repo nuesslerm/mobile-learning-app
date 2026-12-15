@@ -150,7 +150,7 @@ pub fn check(root: &Path, write: bool) -> Report {
     Report { json: json!({"areas": rows, "violations": findings}), findings }
 }
 
-const GENERATED: &str = ".github/workflows/ci-generated.yml";
+const GENERATED: &str = ".github/workflows/ci-compiled-graph.yml";
 
 /// The workflow generated from the Nx task graph equals `wf ci layout --emit`; `--write` regenerates it. It runs as a child because the layout drives Nx.
 fn generated_drift(root: &Path, write: bool) -> Option<String> {
