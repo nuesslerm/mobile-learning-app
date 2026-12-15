@@ -42,6 +42,10 @@ fn staged_stage(name: &str) -> Option<&'static str> {
 }
 /// Stages that hang on the EAS update, a device or a Darwin build: the hand-written reusable workflows keep them until the emitter can call those.
 const DELEGATED: [&str; 1] = ["macos"];
+/// Lanes whose shard count the `lanes` job decides at run time, from the plan of the push and the measured seconds of its units: one matrix job each.
+const RUNTIME_LANES: [&str; 4] = ["rust-checks", "rust-flow", "node-checks", "node-flow"];
+const LANES_JOB: &str = "lanes";
+const TEST_PLAN_ARTIFACT: &str = "test-plan";
 /// Classes whose runners are packed by the plan job from the affected set of the push, not once for the whole graph.
 const DYNAMIC: [&str; 2] = ["rust-checks", "rust-flow"];
 // checkout 13 s, setup-job 91 s and test deps 35 s per runner, read from the steps of run 49385873455: the run-time packer weighs a runner by this
@@ -437,9 +441,13 @@ fn layout(rest: &[String]) -> Option<i32> {
                 let all: Vec<usize> = (0..part.len()).collect();
                 let job_name = name(part, &all);
                 let total: f64 = part.iter().map(|t| t.cost_s).sum();
+                if RUNTIME_LANES.contains(class_name) {
+                    let projects: Vec<String> = part.iter().map(|t| split(&t.id).0.to_string()).collect();
+                    specs.push(scoped(lane_matrix_job(class_name, stage, &templates), projects, &mut scopes));
+                }
                 let jobs: Vec<Value> = (0..shards)
                     .map(|n| {
-                        if !DELEGATED.contains(class_name) {
+                        if !DELEGATED.contains(class_name) && !RUNTIME_LANES.contains(class_name) {
                             let projects: Vec<String> = part.iter().map(|t| split(&t.id).0.to_string()).collect();
                             let mut spec = stage_spec(class_name, stage, n, shards, &job_name, &templates);
                             if *class_name == "browser" {
@@ -490,13 +498,13 @@ fn layout(rest: &[String]) -> Option<i32> {
         })
         .collect();
     if let Some(out) = parsed.val("spec-out") {
-        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs(&specs)).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs(&specs)).chain(lanes_job(&specs, &templates)).chain(specs.clone()).collect();
         if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&all).unwrap_or_default()) {
             return fail(format!("could not write {out}: {e}"));
         }
     }
     if let Some(path) = parsed.val("emit") {
-        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs(&specs)).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs(&specs)).chain(lanes_job(&specs, &templates)).chain(specs.clone()).collect();
         let text = match super::ci_emit::workflow("ci-compiled-graph", &all, &json!({})) {
             Ok(w) => format!("{GENERATED_HEADER}{}", super::ci_emit::yaml(&w)),
             Err(e) => return fail(e),
@@ -581,7 +589,8 @@ fn scoped(mut spec: Value, projects: Vec<String>, scopes: &mut Vec<(String, Vec<
     let mut needs: Vec<Value> = spec["needs"].as_array().cloned().unwrap_or_default();
     needs.push(json!("plan"));
     spec["needs"] = Value::Array(needs);
-    spec["when"] = json!(format!("({GENERATED_WHEN}) && needs.plan.outputs.{id} == 'true'"));
+    let when = spec["when"].as_str().unwrap_or(GENERATED_WHEN).to_string();
+    spec["when"] = json!(format!("({when}) && needs.plan.outputs.{id} == 'true'"));
     scopes.push((id, projects));
     spec
 }
@@ -601,6 +610,72 @@ pub fn build_specs(layout: &[Value]) -> Vec<Value> {
         builds.push(build("wf-build-arm", "ubuntu-24.04-arm", "clis-arm"));
     }
     builds
+}
+
+fn output_key(class_name: &str) -> String {
+    class_name.replace('-', "_")
+}
+
+/// The job that decides, per runtime lane, how many shards this push needs: it makes the test plan once, every shard of the run deals from that one file, and a lane's count is its live units'
+/// measured seconds over the shard target. A lane with a unit that has no measured weight fails the run here, before any shard starts. Matrices and counts go to the run summary.
+fn lanes_job(specs: &[Value], templates: &Value) -> Option<Value> {
+    let lanes: Vec<&str> = RUNTIME_LANES.iter().copied().filter(|l| specs.iter().any(|s| s["id"] == *l)).collect();
+    if lanes.is_empty() {
+        return None;
+    }
+    let template = &templates["rust"];
+    let mut setup = serde_json::Map::new();
+    setup.insert("job".into(), json!(LANES_JOB));
+    setup.insert("install".into(), json!("false"));
+    for (k, v) in template["setup"].as_object().into_iter().flatten() {
+        setup.insert(k.clone(), v.clone());
+    }
+    let mut script = String::from("set -eu\ntrap 'cat \"$RUNNER_TEMP/counts.jsonl\" >&2' EXIT\ncount() { wf test run --stage \"$1\" --lane \"$2\" --plan \"$RUNNER_TEMP/plan.json\" --count | tee -a \"$RUNNER_TEMP/counts.jsonl\" | jq -er 'select(.ok) | .count'; }\nmatrix() { jq -nc --argjson n \"$1\" '{include: [range(1; $n + 1) | {n: ., of: $n}]}'; }\n");
+    let mut outputs = serde_json::Map::new();
+    for lane in &lanes {
+        let key = output_key(lane);
+        let stage = lane_def(lane).stage;
+        script.push_str(&format!("n=$(count {stage} {lane})\necho \"{key}_count=$n\" >> \"$GITHUB_OUTPUT\"\necho \"{key}=$(matrix \"$n\")\" >> \"$GITHUB_OUTPUT\"\n"));
+        outputs.insert(format!("{key}_count"), json!(format!("${{{{ steps.counts.outputs.{key}_count }}}}")));
+        outputs.insert(key.clone(), json!(format!("${{{{ steps.counts.outputs.{key} }}}}")));
+    }
+    script.push_str("{ echo '### Lane shards'; echo '```json'; cat \"$RUNNER_TEMP/counts.jsonl\"; echo '```'; } >> \"$GITHUB_STEP_SUMMARY\"\n");
+    let steps = vec![
+        json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}),
+        json!({"uses": "./.github/actions/setup-job", "with": setup}),
+        json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""}),
+        json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
+        json!({"id": "counts", "name": "Shards per lane", "run": script}),
+    ];
+    Some(json!({"id": LANES_JOB, "name": LANES_JOB, "runs_on": "ubuntu-24.04", "needs": ["wf-build"], "when": GENERATED_WHEN, "outputs": outputs, "steps": steps}))
+}
+
+/// One matrix job for a runtime lane: a shard per entry the `lanes` job wrote, each dealing the shared plan by measured seconds.
+fn lane_matrix_job(class_name: &str, stage: &str, templates: &Value) -> Value {
+    let mut spec = stage_spec(class_name, stage, 0, 1, "", templates);
+    let key = output_key(class_name);
+    let steps = spec["steps"].as_array().cloned().unwrap_or_default();
+    let mut out: Vec<Value> = Vec::new();
+    for mut step in steps {
+        if step["name"] == "The test plan" {
+            step = json!({"name": "The test plan", "uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}"}});
+        } else if step["name"] == stage {
+            let lane = format!(" --lane {class_name}");
+            step["run"] = json!(format!("wf test run --stage {stage}{lane} --plan \"$RUNNER_TEMP/plan.json\" --shard ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
+        } else if step["with"]["job"].is_string() {
+            step["with"]["job"] = json!(format!("{class_name}-${{{{ matrix.n }}}}"));
+        } else if step["with"]["shard"].is_string() {
+            step["with"]["shard"] = json!("${{ matrix.n }}");
+        }
+        out.push(step);
+    }
+    spec["id"] = json!(class_name);
+    spec["name"] = json!(format!("{class_name} ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
+    spec["steps"] = json!(out);
+    spec["needs"] = json!(["wf-build", LANES_JOB]);
+    spec["matrix_whole"] = json!(format!("${{{{ fromJSON(needs.{LANES_JOB}.outputs.{key}) }}}}"));
+    spec["when"] = json!(format!("({GENERATED_WHEN}) && needs.{LANES_JOB}.outputs.{key}_count != '0'"));
+    spec
 }
 
 /// One shard of a harness stage: the plan of this push, then `wf test run --stage <stage> --shard i/k`.
@@ -809,9 +884,24 @@ mod tests {
         let spec = scoped(json!({"id": "rust-1", "needs": ["wf-build"], "when": "x"}), vec!["crate-wf".into(), "crate-rca".into()], &mut scopes);
         let plan = plan_job(&scopes, &[]);
         assert_eq!(spec["needs"], json!(["wf-build", "plan"]));
-        assert_eq!(spec["when"], json!(format!("({GENERATED_WHEN}) && needs.plan.outputs.rust-1 == 'true'")));
+        assert_eq!(spec["when"], json!("(x) && needs.plan.outputs.rust-1 == 'true'"));
         assert_eq!(plan["outputs"]["rust-1"], json!("${{ steps.affected.outputs.rust-1 }}"));
         assert!(plan["steps"][5]["run"].as_str().unwrap().contains("if hit crate-wf crate-rca; then echo \"rust-1=true\""));
+    }
+
+    #[test]
+    fn given_a_runtime_lane_when_its_job_is_built_then_it_is_one_matrix_job_over_the_lanes_output_dealing_the_shared_plan() {
+        let templates: Value = serde_json::from_str(TEMPLATES).unwrap();
+        // When the rust-flow lane job is built
+        let spec = lane_matrix_job("rust-flow", "flow-tests", &templates);
+        // Then its matrix is what the lanes job wrote, it waits on the lanes job and runs only when the lane has a shard
+        assert_eq!(spec["matrix_whole"], json!("${{ fromJSON(needs.lanes.outputs.rust_flow) }}"));
+        assert_eq!(spec["needs"], json!(["wf-build", "lanes"]));
+        assert!(spec["when"].as_str().unwrap().ends_with("needs.lanes.outputs.rust_flow_count != '0'"));
+        // And each shard downloads the one plan and deals the lane's units by its matrix entry
+        let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
+        assert_eq!(runs, vec!["wf test run --stage flow-tests --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"]);
+        assert!(spec["steps"].as_array().unwrap().iter().any(|s| s["with"]["name"] == "test-plan"));
     }
 
     #[test]

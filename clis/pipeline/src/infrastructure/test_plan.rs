@@ -755,6 +755,9 @@ pub(crate) fn stage_scope() -> wf_bucket::cache::Scope {
 /// the same as an earlier pass is replayed, the rest run.
 pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
     let tests = plan["stages"][stage].as_array().cloned().unwrap_or_default();
+    if rest.iter().any(|a| a == "--count") {
+        return print_lane_count(stage, &tests, rest);
+    }
     let root = tq::repo();
     let nx = match crate::infrastructure::nx::bin(&root) {
         Ok(nx) => nx,
@@ -799,6 +802,51 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
         None => lane.map_or(tests.clone(), |lane| lane_tests(stage, lane, &tests)),
     };
     run_package_stage(&nx, &root, stage, &tests, plan["sha"].as_str().unwrap_or_default(), parallel, rest.iter().any(|a| a == "--fresh"))
+}
+
+/// The seconds of work one shard of a lane is sized for.
+pub const SHARD_TARGET_S: u64 = 150;
+
+/// What a lane needs on this push: its live units' measured seconds over the target, rounded up, so the shards finish together, and the units longer than the target. A unit with no
+/// measured weight is a layout failure, never a guess. With `strict` a unit over the target fails too; until the oversized units are split it is only reported and sets the shard size.
+pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<(usize, Vec<String>), String> {
+    let mut keys: Vec<String> = lane_tests(stage, lane, tests).iter().map(unit_key).collect();
+    keys.sort();
+    keys.dedup();
+    let (mut total, mut largest, mut oversized) = (0u64, 0u64, Vec::new());
+    for key in &keys {
+        let Some(cost) = weights.units.get(key).copied() else {
+            return Err(format!("{key} of {lane} has no measured weight in the pinned shard weights (`wf ci layout --refresh` measures it)"));
+        };
+        if cost > target_s {
+            if strict {
+                return Err(format!("{key} of {lane} takes {cost} s, over the {target_s} s a shard is sized for: split the unit"));
+            }
+            oversized.push(format!("{key} ({cost} s)"));
+        }
+        total += cost;
+        largest = largest.max(cost);
+    }
+    Ok((total.div_ceil(target_s.max(largest).max(1)) as usize, oversized))
+}
+
+fn print_lane_count(stage: &str, tests: &[Value], rest: &[String]) -> i32 {
+    let value = |flag: &str| rest.iter().position(|a| a == flag).and_then(|i| rest.get(i + 1));
+    let Some(lane) = value("--lane") else {
+        println!("{}", json!({ "ok": false, "stage": stage, "error": "--count wants --lane <lane>", "next": "--lane rust-flow --count" }));
+        return 2;
+    };
+    let target = value("--target-s").and_then(|v| v.parse().ok()).unwrap_or(SHARD_TARGET_S);
+    match lane_shard_count(stage, lane, tests, &Weights::of_stage(stage), target, rest.iter().any(|a| a == "--strict")) {
+        Ok((count, oversized)) => {
+            println!("{}", json!({ "ok": true, "stage": stage, "lane": lane, "count": count, "target_s": target, "oversized": oversized }));
+            0
+        }
+        Err(error) => {
+            println!("{}", json!({ "ok": false, "stage": stage, "lane": lane, "error": error }));
+            1
+        }
+    }
 }
 
 /// The lane a plan entry of a package stage belongs to: the crates' clippy, unit, flow and contract tests run in the `rust-*` lanes, a package's scripts in the `node-*` ones,
@@ -1215,6 +1263,22 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_lane_s_live_units_when_counted_then_shards_are_the_work_over_the_target_and_an_unmeasured_unit_fails() {
+        // Given a flow stage with one crate unit and one package unit, weighed by the fixture
+        let tests = vec![json!({"crate": "pipeline", "kind": "flow", "group": "nx_cache"}), json!({"crate": "deploy", "kind": "flow"})];
+        let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
+        // When counted against a 300 s target, then the oversized unit sets the shard size and is reported
+        let (count, oversized) = super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, false).unwrap();
+        assert_eq!((count, oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
+        // Then strict mode fails on it, and a lane with no live unit needs no shard
+        assert!(super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, true).unwrap_err().contains("split the unit"));
+        assert_eq!(super::lane_shard_count("flow-tests", "node-flow", &tests, &weights, 300, true).unwrap().0, 0);
+        // And a unit without a measured weight is an error
+        let none = super::Weights { units: Default::default(), default: 1 };
+        assert!(super::lane_shard_count("flow-tests", "rust-flow", &tests, &none, 300, false).unwrap_err().contains("no measured weight"));
+    }
+
     #[test]
     fn given_a_stage_shared_by_two_toolchains_when_dealt_by_lane_then_each_lane_holds_only_its_own_units() {
         // Given the typecheck stage holding a crate's clippy and a package's lint, and the flow stage a crate's and a package's flow test
