@@ -44,6 +44,15 @@ class RecordedActionsTests(unittest.TestCase):
         self.assertEqual(replay, [{"candidate": "query", "status": "replay-verified"}])
         self.assertEqual(unmatched, [])
 
+    def test_given_a_selector_template_when_replayed_then_a_matching_route_shape_is_observed(self) -> None:
+        control: RuntimeControl = {"selector": "Problem-", "strategy": "id", "verb": "tap-on"}
+        index = ActionIndex([MappedAction("problem", "/list", "/details/[id]", "route", control, template_suffix="")])
+
+        result = index.match(RecordedAction("/list", "/details/2", "one", "two",
+                                            {**control, "selector": "Problem-1"}, True, True))
+
+        self.assertEqual(result, [{"candidate": "problem", "status": "observed"}])
+
     def test_given_saved_paths_when_exported_then_shared_steps_and_unmatched_actions_are_retained(self) -> None:
         with TemporaryDirectory() as temp:
             root = Path(temp)
@@ -59,7 +68,7 @@ class RecordedActionsTests(unittest.TestCase):
                     INSERT INTO snapshots (crawl, fingerprint, identity) VALUES
                        ('crawl', 'one', '{"route":"/list"}'), ('crawl', 'two', '{"route":"/details/1"}');
                     INSERT INTO interactions VALUES
-                       ('crawl', 'one', 'open', '{"strategy":"id","selector":"Open","verb":"tap-on"}', 'verified', NULL),
+                       ('crawl', 'one', 'open', '{"strategy":"id","selector":"Open-1","verb":"tap-on"}', 'verified', NULL),
                        ('crawl', 'two', 'back', '{"verb":"back"}', 'verified', NULL);
                     INSERT INTO transitions VALUES
                        ('crawl', 'one', 'open', 'two', '{}', NULL, NULL),
@@ -74,13 +83,25 @@ class RecordedActionsTests(unittest.TestCase):
                 """)
             mapping = {
                 "schema": "fuzzer-interaction-map/1",
-                "interactions": [{"id": "open", "route": "/list", "selector": {"strategy": "id", "value": "Open"}}],
+                "interactions": [
+                    {"id": "open", "route": "/list", "event": "onOpen",
+                     "selector": {"strategy": "id", "templateParts": ["Open-", ""]}},
+                    {"id": "other", "route": "/list",
+                     "selector": {"strategy": "id", "templateParts": ["Open-", "-extra"]}},
+                    {"id": "external", "route": "/list",
+                     "selector": {"strategy": "id", "templateParts": ["Open-", ""]}},
+                ],
                 "graph": {
                     "nodes": [
                         {"id": "base", "route": "/list", "state": {"kind": "base"}},
                         {"id": "detail", "route": "/details/[id]", "state": {"kind": "base"}},
+                        {"id": "site", "route": "/list", "state": {"kind": "external"}},
                     ],
-                    "edges": [{"action": "open", "from": "base", "to": "detail"}],
+                    "edges": [
+                        {"action": "open", "from": "base", "to": "detail"},
+                        {"action": "other", "from": "base", "to": "detail"},
+                        {"action": "external", "from": "base", "to": "site"},
+                    ],
                 },
             }
 
@@ -89,7 +110,11 @@ class RecordedActionsTests(unittest.TestCase):
             shard = json.loads((root / "export" / f"{key}.json").read_text())
 
         self.assertEqual(manifest["counts"], {"paths": 3, "steps": 2, "stepReferences": 3})
-        self.assertEqual(manifest["actions"], {"open": [{"shard": key, "paths": 2}]})
+        self.assertEqual(manifest["actions"], {
+            "open": [{"shard": key, "paths": 2}], "external": [{"shard": key, "paths": 2}],
+        })
         self.assertEqual([path["steps"] for path in shard["paths"]], [[0, 1], [0], []])
-        self.assertEqual(shard["steps"][0]["staticActions"], [{"candidate": "open", "status": "observed"}])
+        self.assertEqual(shard["steps"][0]["staticActions"], [
+            {"candidate": "open", "status": "observed"}, {"candidate": "external", "status": "inferred"},
+        ])
         self.assertEqual(shard["steps"][1]["staticActions"], [])

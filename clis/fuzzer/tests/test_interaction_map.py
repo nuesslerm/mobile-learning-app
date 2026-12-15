@@ -117,6 +117,29 @@ class InteractionMapTests(unittest.TestCase):
                                     "/pick": {"strategy": "id", "value": "Pick"}, "/item": None,
                                     "/guide": {"strategy": "text", "value": "Guide ↗"}})
 
+    def test_given_a_row_open_callback_when_mapped_then_its_template_selects_the_rendered_row(self) -> None:
+        self.write("app/list.tsx", """
+            function Row({ row, onOpen, onSave }) {
+              return <DenseActionRow testID={`Problem-${row.id}`} onPress={onOpen}
+                trailing={<Pressable testID="Save" onPress={onSave} />} />;
+            }
+            export default function List() {
+              return <FlatList renderItem={({ item }) =>
+                <Row row={item} onOpen={() => router.push(`/details/${item.id}`)} />} />;
+            }
+        """)
+        self.write("app/details/[id].tsx", "export default function Detail() { return <View />; }")
+
+        result = self.analyze()
+        action, = [row for row in result["interactions"] if row["event"] == "onOpen"]
+
+        self.assertEqual(action["selector"], {
+            "strategy": "id", "expression": "`Problem-${row.id}`", "templateParts": ["Problem-", ""],
+        })
+        edge = next(row for row in result["graph"]["edges"] if row["action"] == action["id"])
+        self.assertEqual(edge["resolution"], "conditional")
+        self.assertEqual(next(row["route"] for row in result["graph"]["nodes"] if row["id"] == edge["to"]), "/details/[id]")
+
     def test_given_a_query_retry_control_when_mapped_then_its_refetch_effect_is_explicit(self) -> None:
         self.write("node_modules/@tanstack/react-query/index.d.ts", """
             export interface QueryResult { refetch: () => Promise<void>; }

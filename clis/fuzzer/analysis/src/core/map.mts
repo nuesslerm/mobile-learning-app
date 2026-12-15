@@ -7,7 +7,7 @@ import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, properties,
-  renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, withoutValue,
+  renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, withoutValue, withTestIdTemplate,
 } from './source.mts';
 import type { Compiler, Condition, Declaration, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
 
@@ -211,6 +211,30 @@ function gestureControl(ts: Compiler, node: ts.JsxOpeningLikeElement): Selector 
     return control ? [control] : [];
   });
   return targets.length === 1 ? targets[0] : null;
+}
+
+function forwardedOpenControl(ts: Compiler, component: ts.SignatureDeclaration | null,
+                              declaration: Declaration, isSource: SourceFilter): Selector | null {
+  const props = component?.parameters[0]?.name;
+  if (!component || !isSource(component) || !props || !ts.isObjectBindingPattern(props)) return null;
+  const open = props.elements.find(binding => (binding.propertyName ?? binding.name).getText() === 'onOpen');
+  if (!open) return null;
+  const owner = component;
+  const controls: (Selector | null)[] = [];
+  function visit(node: ts.Node): void {
+    if (node !== owner && ts.isFunctionLike(node)) return;
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const attributes = properties(ts, node);
+      const press = unwrap(ts, attributes.get('onPress'));
+      if (press && ts.isIdentifier(press) && declaration(press) === open) {
+        controls.push(guardContext(ts, node, owner).guards.length
+          ? null : withTestIdTemplate(ts, selector(ts, attributes), attributes));
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(owner);
+  return controls.length === 1 ? controls[0] : null;
 }
 
 function controlChoices(ts: Compiler, tag: string, event: string, props: Props,
@@ -451,7 +475,9 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const customHeader = courseBack && props.has('header');
           const renderedControl: Selector | null = courseBack
             ? (customHeader ? null : { strategy: 'text', value: 'Back' })
-            : label;
+            : withTestIdTemplate(ts, label, props) ?? (effect.event === 'onOpen' && effect.kind !== 'open'
+              ? forwardedOpenControl(ts, componentOf(ts, declaration(node.tagName), declaration), declaration, isSource)
+              : null);
           const write = effect.stateEffect;
           const stateSource = write && location(write.declaration, relative);
           const stateEffect = write && stateSource && {

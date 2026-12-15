@@ -22,7 +22,12 @@ def _index(mapping: dict[str, Any]) -> ActionIndex:
     nodes = {row["id"]: row for row in graph["nodes"]}
     candidates: list[MappedAction] = []
     for action in mapping["interactions"]:
-        selector = map_control(action)
+        control = action.get("selector") or {}
+        parts = control.get("templateParts")
+        template = (parts if control.get("strategy") == "id" and isinstance(parts, list)
+                    and len(parts) == 2 and all(isinstance(part, str) for part in parts) and parts[0]
+                    and "value" not in control else None)
+        selector = map_control(action, template_prefix=template[0] if template else None)
         edge = edges[action["id"]]
         source = nodes[edge["from"]]
         if (selector is None or action.get("event") in ("onSubmit", "onSubmitEditing")
@@ -35,9 +40,12 @@ def _index(mapping: dict[str, Any]) -> ActionIndex:
             effect = "route"
         elif kind in ("local", "zustand", "animated", "overlay", "render"):
             effect = "state"
+        elif kind == "external":
+            effect = "external"
         else:
             effect = "unresolved"
-        candidates.append(MappedAction(action["id"], source["route"], target, effect, selector))
+        candidates.append(MappedAction(action["id"], source["route"], target, effect, selector,
+                                       template_suffix=template[1] if template else None))
     return ActionIndex(candidates)
 
 

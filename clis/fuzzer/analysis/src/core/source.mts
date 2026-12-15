@@ -10,7 +10,7 @@ export type Condition = { expression: string; when: boolean };
 export type GuardBranch = { expression: ts.Expression; when: boolean };
 export type GuardContext = { guards: Condition[]; repeated: boolean; branches?: GuardBranch[] };
 export type Props = ReadonlyMap<string, ts.Node | undefined>;
-export type Selector = { strategy: 'id' | 'text'; value?: string; expression?: string };
+export type Selector = { strategy: 'id' | 'text'; value?: string; expression?: string; templateParts?: [string, string] };
 export type Effect = {
   kind: string;
   argument?: ts.Node;
@@ -67,6 +67,13 @@ export function selector(ts: Compiler, props: Props): Selector | null {
     return value === null ? { strategy, expression: node.getText() } : { strategy, value };
   }
   return null;
+}
+
+export function withTestIdTemplate(ts: Compiler, control: Selector | null, props: Props): Selector | null {
+  const testId = unwrap(ts, props.get('testID'));
+  if (control?.strategy !== 'id' || !testId || !ts.isTemplateExpression(testId) ||
+      !testId.head.text || testId.templateSpans.length !== 1) return control;
+  return { ...control, templateParts: [testId.head.text, testId.templateSpans[0].literal.text] };
 }
 
 export function renderedLabel(ts: Compiler, node: ts.JsxOpeningLikeElement, declaration: Declaration): Selector | null {

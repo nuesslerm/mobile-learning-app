@@ -9,13 +9,13 @@ from typing import Any, cast
 from ..domain.action_priority import Candidate, Observation, Priority, PriorityIndex, RuntimeControl, canonical_route, prioritize
 
 
-_TAP = {None, "href", "onAccessibilityTap", "onBack", "onPress", "onSelect", "onToggle"}
+_TAP = {None, "href", "onAccessibilityTap", "onBack", "onOpen", "onPress", "onSelect", "onToggle"}
 _INPUT = {"onChange", "onChangeText", "onSubmit"}
 
 
-def map_control(action: dict[str, Any]) -> RuntimeControl | None:
+def map_control(action: dict[str, Any], *, template_prefix: str | None = None) -> RuntimeControl | None:
     selector = action.get("selector") or {}
-    strategy, value = selector.get("strategy"), selector.get("value")
+    strategy, value = selector.get("strategy"), selector.get("value", template_prefix)
     if strategy not in ("id", "text") or not isinstance(value, str) or not value:
         return None
     if strategy == "text" and action.get("route") is None:

@@ -126,7 +126,7 @@ jobs:
       - name: Include the DFS crawl dashboard
         run: |
           mkdir -p frontend/ci-dashboard/dist/dfs-crawl
-          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz dfs-replay-previews-c34-v1.tar.gz dfs-observed-paths-c34-v3.tar.gz; do
+          for bundle in dfs-flow-pages-v1.tar.gz dfs-flow-pages-v3.tar.gz dfs-replay-previews-c34-v1.tar.gz dfs-observed-paths-library-v2.tar.gz; do
             curl --fail --silent --show-error --location --max-time 120 \
               "https://github.com/$GITHUB_REPOSITORY/releases/download/dfs-crawl-130-2026-12-13/$bundle" \
               --output "$RUNNER_TEMP/$bundle"
@@ -135,7 +135,7 @@ jobs:
             24ca58b8c24e4ee80fa5771c259f38e0cd38cd3c9262afbe8db738c8f29c094f "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" \
             430db7d74e8796a50aa0ab6af53c2b0eceeda444c521b100d291491ef292f311 "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" \
             57665f0cf26571dbfcceb970c73e78c3a94074ef7034210059f6eae93c9e4052 "$RUNNER_TEMP/dfs-replay-previews-c34-v1.tar.gz" \
-            807cba154896c5d7b8fb11f82e7b367d1d7dc6a586912cf03fac92eeaaa8f737 "$RUNNER_TEMP/dfs-observed-paths-c34-v3.tar.gz" \
+            38ef0ffbe5d737b6f4b291cdfdcc1a124c9b13a21f0e7c708bc4301f559c7366 "$RUNNER_TEMP/dfs-observed-paths-library-v2.tar.gz" \
             | sha256sum --check
           tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v1.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
           tar -xzf "$RUNNER_TEMP/dfs-flow-pages-v3.tar.gz" -C frontend/ci-dashboard/dist/dfs-crawl
@@ -146,7 +146,7 @@ jobs:
             "$replay/replay-evidence.json" > "$RUNNER_TEMP/replay-evidence.json"
           mv "$RUNNER_TEMP/replay-evidence.json" "$replay/"
           mkdir -p "$replay/observed-paths"
-          tar -xzf "$RUNNER_TEMP/dfs-observed-paths-c34-v3.tar.gz" -C "$replay/observed-paths"
+          tar -xzf "$RUNNER_TEMP/dfs-observed-paths-library-v2.tar.gz" -C "$replay/observed-paths"
           jq -e '.schema == "fuzzer-observed-paths/1" and .counts.paths > 0' "$replay/observed-paths/index.json"
           jq -n --argjson run "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" \
             '{run: $run, commit: $commit}' > frontend/ci-dashboard/dist/dfs-crawl/deployment.json
