@@ -11,12 +11,12 @@ links: []
 
 ## What is broken
 
-Run 49504918252 (67e05aa5e, a change to a CI baseline file only): `mobile_build / ios-e2e-tests (1)` failed at "Run learner journeys" because `leetcode-native-case-search` ended `error`, `timed out after 240s` (255 s), while `case-neetcode` (122 s) and `case-resume` (71 s) of the same project, and every rca-native and tamil-native case, passed. The next unit started right after, so the simulator itself was alive. This is the only observation so far, no earlier run of the unit is recorded (`nx why`: never stored), and nothing in the commit touches the app, so the cause is not known.
+`mobile_build / ios-e2e-tests (1)` fails at "Run learner journeys" when `leetcode-native-case-search` runs into its 240 s budget on the hosted macOS simulator. It is intermittent and the duration is spread wide: hosted dev runs, newest first, in seconds: 241 (error, 11d472277), 180 (pass), 227 (pass), 255 (error, 67e05aa5e), 114, 174, 82, 128, 194, 102, 170 (all pass). The sibling cases of the same project pass in 70 to 125 s on the same runs. None of the failing commits touches the app (11d472277 and 67e05aa5e are CI and docs changes), and the case passed on every commit after the Text codemod (b78eebcdd), so it is not that change; the cause is not known.
 
 ## Why blocked
 
-Not blocked; needs a second sample. The hosted iOS job is not waited on for verification in this repo.
+Not blocked. The hosted iOS job is not waited on for verification in this repo.
 
 ## What unblocks it
 
-On the next hosted run that executes `e2e-leetcode-native`, compare the search case's duration with 255 s. If it recurs, open the case's bundle (`bundle: null` here, so rerun with the recording kept) and find which wait ran out; if it passes, root-cause the slow boot or first-search latency from the job's resource log rather than rerunning.
+Open the bundle of run 49510595655's failing case (`run-7d598bce8a03b64f` on the runner, uploaded with the job's run bundles) and find which wait ran out: first-search latency of the app, simulator boot, or the backend it searches. Do not raise the 240 s budget before that: the passes sit at 82 to 227 s, so the budget is already close to the median.
