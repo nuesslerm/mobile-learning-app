@@ -5877,3 +5877,10 @@ One checksum and extraction run per archive took 0.260 s for 54,392 paths in 9,5
 ### December 15 · Publish the newest successful Pages build
 
 The prior guard skipped the successful React ref map when a test-only app commit reached dev. Seven local cases against the deployment shell took 0.603 s. The guard now permits an older successful build that is still on dev, skips builds behind the published run or source revision, and fails closed if Pages cannot be read. The separate publish job still serializes deployments.
+
+## 2026-12-15 — D4b batch 1 correction: the earlier sim numbers were invalid; clean ones
+- The first before/after (coding-agent 2911 → 3128 ms, settings 4856 → 4933 ms) compared two baseline trees: a concurrent session's commit (1052af7e0) swept the benchmark's temporary baseline checkout into `dev` and reverted the Text codemod. Re-applied in 5b623ce55. Benchmarks no longer mutate the shared worktree: the baseline files are hidden with `git update-index --skip-worktree` while they are swapped.
+- Clean-cache compiler output with the codemod in place: hoisted 619, theme-bound 208, stacks 100 (baseline 484 / 73 / 100). The cold-cache and warm-cache numbers agree.
+- Sim, single-skin build (n=3, cpuMs median, before → after): settings 3657 → 3576, coding-agent 2577 → 2596; frames 558 → 580 and 447 → 445. Flat: the compiled Text does not change scroll CPU. The multi-skin lab build is slower than the single-skin build (settings 4856 vs 3657 ms), so lab and production numbers must not be compared.
+- The 105 stacks still at runtime sit in 70 files, the largest nine in classic-screen-header. Most carry `onPress` or `press:` styles (a bare `onPress` on a styled box does not flatten, probed). Moving the handler to a `Pressable` wrapper would swap Tamagui's tokenised press styles for RN's and gain one header per screen: not done.
+- `wf ci compiler-output --map` now lists the files behind the remaining stacks.
