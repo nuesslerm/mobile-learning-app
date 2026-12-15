@@ -11,6 +11,7 @@ export type GuardBranch = { expression: ts.Expression; when: boolean };
 export type GuardContext = { guards: Condition[]; repeated: boolean; branches?: GuardBranch[] };
 export type Props = ReadonlyMap<string, ts.Node | undefined>;
 export type Selector = { strategy: 'id' | 'text'; value?: string; expression?: string; templateParts?: [string, string] };
+export type EditorHistory = { operation: 'undo' | 'redo'; expression: string };
 export type Effect = {
   kind: string;
   argument?: ts.Node;
@@ -19,6 +20,7 @@ export type Effect = {
   handlerExpression?: string;
   stateEffect?: StateEffect;
   queryRefetch?: string;
+  editorHistory?: EditorHistory;
   afterOptionalHandler?: true;
   afterPromise?: true;
 };
@@ -295,12 +297,13 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
 
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string, {
-                                 inputChoices, returnedHandler, promise, isQueryRefetch, followSetterAliases = true,
+                                 inputChoices, returnedHandler, promise, isQueryRefetch, editorHistory, followSetterAliases = true,
                                }: {
                                  inputChoices?: readonly string[];
                                  returnedHandler?: (access: ts.PropertyAccessExpression | ts.Identifier) => ts.Node | undefined;
                                  promise?: (node: ts.Expression) => boolean;
                                  isQueryRefetch?: (node: ts.Node) => boolean;
+                                 editorHistory?: (node: ts.Node) => EditorHistory | undefined;
                                  followSetterAliases?: boolean;
                                } = {}): Effect[] {
   const actions: Effect[] = [];
@@ -337,7 +340,10 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
           : ts.isPropertyAccessExpression(callee) ? returnedHandler?.(callee) : undefined;
         const callGuards = node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
           ? [...context, { expression: callee.getText(), when: true }] : context;
-        if (isQueryRefetch?.(callee)) {
+        const history = editorHistory?.(callee);
+        if (history) {
+          actions.push({ kind: 'editor-history', editorHistory: history, guards: callGuards });
+        } else if (isQueryRefetch?.(callee)) {
           actions.push({ kind: 'query-refetch', queryRefetch: callee.getText(), guards: callGuards });
         } else if (resolved && isSource(resolved)) {
           inspect(resolved, callGuards, bindings, node.arguments.map(arg => literalArgument(ts, arg, declaration, bindings)));

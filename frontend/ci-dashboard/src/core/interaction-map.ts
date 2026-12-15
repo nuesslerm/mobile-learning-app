@@ -15,6 +15,7 @@ export type Interaction = Scope & {
   targetExpression?: string;
   handlerExpression?: string;
   queryRefetch?: string;
+  editorHistory?: { operation: 'undo' | 'redo'; expression: string };
   conditions: Condition[];
   resolution: Resolution;
   stateEffect?: { storage: string; state: string; source: Location;

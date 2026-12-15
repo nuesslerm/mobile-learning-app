@@ -167,6 +167,43 @@ class InteractionMapTests(unittest.TestCase):
         self.assertTrue(all({"expression": "!active", "when": True} in a["conditions"] for a in actions))
         self.assertTrue(all(e["to"] and e["resolution"] == "conditional" for e in result["graph"]["edges"]))
 
+    def test_given_a_typed_editor_handle_when_mapped_then_history_requests_keep_their_runtime_rule(self) -> None:
+        self.write("features/leetcode/ui/editor/EditorInput.tsx", """
+            export type EditorInputHandle = { undo: () => void; redo: () => void };
+        """)
+        route = self.write("app/index.tsx", """
+            import type { EditorInputHandle } from '../features/leetcode/ui/editor/EditorInput';
+            export default function Editor({ ref, other }: {
+              ref: { current: EditorInputHandle | null };
+              other: { undo: () => void };
+            }) {
+              return <>
+                <Pressable testID="Undo" onPress={() => ref.current?.undo()} />
+                <Pressable testID="Redo" onPress={() => ref.current?.redo()} />
+                <Pressable testID="Other" onPress={() => other.undo()} />
+              </>;
+            }
+        """)
+        original = route.read_text()
+        route.write_text(original.replace("EditorInputHandle", "OtherHandle").replace(
+            "import type { OtherHandle } from '../features/leetcode/ui/editor/EditorInput';",
+            "type OtherHandle = { undo: () => void; redo: () => void };"))
+        prior = {row["selector"]["value"]: row["id"] for row in self.analyze()["interactions"]}
+        route.write_text(original)
+
+        result = self.analyze()
+        nodes = {row["id"]: row for row in result["graph"]["nodes"]}
+        edges = {row["action"]: row for row in result["graph"]["edges"]}
+        actions = {row["selector"]["value"]: row for row in result["interactions"]}
+        self.assertEqual({name: row["id"] for name, row in actions.items()}, prior)
+        for control in ("Undo", "Redo"):
+            action = actions[control]
+            edge = edges[action["id"]]
+            self.assertEqual(action["editorHistory"]["operation"], control.lower())
+            self.assertEqual(edge["resolution"], "conditional")
+            self.assertEqual(nodes[edge["to"]]["state"]["kind"], "editor-history")
+        self.assertEqual(edges[actions["Other"]["id"]]["resolution"], "unresolved")
+
     def test_given_a_runtime_tab_list_when_mapped_then_its_destination_is_unresolved(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ tabs }) {

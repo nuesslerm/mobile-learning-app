@@ -9,7 +9,7 @@ import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, mappedSelector, properties,
   renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, withoutValue, withTestIdTemplate,
 } from './source.mts';
-import type { Compiler, Condition, Declaration, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
+import type { Compiler, Condition, Declaration, EditorHistory, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
 
 export const SCHEMA = 'fuzzer-interaction-map/1';
 const ROUTE_FILE = /\.[jt]sx?$/;
@@ -37,6 +37,7 @@ export type Interaction = {
   source: ReturnType<typeof location>;
   handlerExpression?: string;
   queryRefetch?: string;
+  editorHistory?: EditorHistory;
   stateEffect?: { storage: "local" | "zustand" | "animated"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
 export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
@@ -46,6 +47,7 @@ type Context = {
   returnedMember: (access: ts.PropertyAccessExpression | ts.Identifier, declaration: Declaration) => ts.Node | undefined;
   promise: (node: ts.Expression) => boolean;
   isQueryRefetch: (node: ts.Node) => boolean;
+  editorHistory: (node: ts.Node) => EditorHistory | undefined;
   isSource: SourceFilter;
 };
 type Entry = { route: string | null; source: string; entryMode?: string };
@@ -100,6 +102,21 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
           member.name.getText() === 'refetch' &&
           /\/node_modules\/@tanstack\/(?:react-query|query-core)\//.test(member.getSourceFile().fileName);
       });
+    },
+    editorHistory(node: ts.Node): EditorHistory | undefined {
+      if (!ts.isPropertyAccessExpression(node)) return;
+      const operation = node.name.text;
+      if (operation !== 'undo' && operation !== 'redo') return;
+      const fromEditorHandle = checker.getNonNullableType(checker.getTypeAtLocation(node)).getCallSignatures().some(signature => {
+        const member = signature.getDeclaration().parent;
+        if (!ts.isPropertySignature(member) || member.name.getText() !== operation ||
+            !member.getSourceFile().fileName.endsWith('/features/leetcode/ui/editor/EditorInput.tsx')) return false;
+        for (let cursor: ts.Node | undefined = member.parent; cursor; cursor = cursor.parent) {
+          if (ts.isTypeAliasDeclaration(cursor)) return cursor.name.text === 'EditorInputHandle';
+        }
+        return false;
+      });
+      if (fromEditorHandle) return { operation, expression: node.getText() };
     },
     returnedMember(access: ts.PropertyAccessExpression | ts.Identifier, declaration: Declaration) {
       function constant(node: ts.Node | undefined): ts.VariableDeclaration | undefined {
@@ -303,7 +320,7 @@ function forwardedProps(ts: Compiler, node: ts.JsxOpeningLikeElement, declaratio
 
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
                       renders: Map<string, RenderBranch>): Interaction[] {
-  const { relative, declaration, returnedMember, promise, isQueryRefetch, isSource } = context;
+  const { relative, declaration, returnedMember, promise, isQueryRefetch, editorHistory, isSource } = context;
   const active = new Set<ts.Node>();
   const candidates: Interaction[] = [];
   const occurrences = new Map<string, number>();
@@ -423,11 +440,11 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           if (!handler) continue;
           const choices = controlChoices(ts, tag, event, props, resolve);
           const actions = handlerActions(ts, handler, sheets, resolve, isSource, event,
-            { inputChoices: choices, returnedHandler: resolveMember, promise, isQueryRefetch });
+            { inputChoices: choices, returnedHandler: resolveMember, promise, isQueryRefetch, editorHistory });
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
           const promotesFallback = actions[0]?.afterOptionalHandler ||
-            (actions[0]?.kind === 'state-write' || actions[0]?.queryRefetch || actions[0]?.afterPromise) &&
+            (actions[0]?.kind === 'state-write' || actions[0]?.queryRefetch || actions[0]?.editorHistory || actions[0]?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event,
               { inputChoices: choices, followSetterAliases: false }).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
@@ -491,7 +508,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               : renderedControl;
             const conditions = [...guards, ...(effect.guards ?? []), ...alternative.conditions];
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
-              : conditions.length || repeated || renderedControl?.expression ? 'conditional' : 'resolved';
+              : conditions.length || repeated || renderedControl?.expression || effect.editorHistory ? 'conditional' : 'resolved';
             const identity = [...key, occurrence];
             const id = stableId(index === 0 ? identity : [...identity, alternative.mappedRow ? alternative.conditions
               : alternative.conditions.map(condition => condition.when)]);
@@ -503,11 +520,12 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               template: repeated || Boolean(renderedControl?.expression), source,
               ...(effect.handlerExpression ? { handlerExpression: effect.handlerExpression } : {}),
               ...(effect.queryRefetch ? { queryRefetch: effect.queryRefetch } : {}),
+              ...(effect.editorHistory ? { editorHistory: effect.editorHistory } : {}),
               ...(stateEffect ? { stateEffect } : {}),
             });
           }
         }
-        if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
+        if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch && !effect.editorHistory &&
                           !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);
           const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)
