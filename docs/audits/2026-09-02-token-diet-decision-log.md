@@ -5884,3 +5884,7 @@ The prior guard skipped the successful React ref map when a test-only app commit
 - Sim, single-skin build (n=3, cpuMs median, before → after): settings 3657 → 3576, coding-agent 2577 → 2596; frames 558 → 580 and 447 → 445. Flat: the compiled Text does not change scroll CPU. The multi-skin lab build is slower than the single-skin build (settings 4856 vs 3657 ms), so lab and production numbers must not be compared.
 - The 105 stacks still at runtime sit in 70 files, the largest nine in classic-screen-header. Most carry `onPress` or `press:` styles (a bare `onPress` on a styled box does not flatten, probed). Moving the handler to a `Pressable` wrapper would swap Tamagui's tokenised press styles for RN's and gain one header per screen: not done.
 - `wf ci compiler-output --map` now lists the files behind the remaining stacks.
+
+### December 15 · Check Pages ancestry from Git history
+
+The Markdown note map built successfully, then the publish job received HTTP 403 while comparing commits through the GitHub REST API. The publish guard now fetches commit history into a temporary bare repository and compares revisions locally. Ten cases with a real filtered Git fetch and a local Pages response took **4.818 s** total. All cases passed with the REST client disabled, including a newer deployed source, branch divergence, and a missing published commit. Keep the Git check so one build can publish while another runs without spending REST requests on ancestry.
