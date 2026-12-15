@@ -20,10 +20,6 @@ const DYNAMIC: [&str; 1] = ["rust"];
 // checkout 13 s, setup-job 91 s and test deps 35 s per runner, read from the steps of run 49385873455: the run-time packer weighs a runner by this
 const DYNAMIC_SETUP_S: f64 = 140.0;
 const DEFAULT_CAP: usize = 20;
-/// Classes whose lane count is a committed constant, not a share of the cap by measured work: the browser e2e suite is one test run after another, so
-/// the wall time is the longest lane, and more lanes only shorten it. Its tests are dealt over them by the committed shard weights (`wf test run --shard`),
-/// the same on every runner.
-const FIXED_LANES: [(&str, usize); 1] = [("browser", 8)];
 const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
 const UNKNOWN_TASK_S: f64 = 5.0;
@@ -216,9 +212,43 @@ fn snapshot() -> Result<BTreeMap<String, (f64, f64)>, String> {
     Ok(doc["tasks"].as_object().into_iter().flatten().filter_map(|(task, v)| Some((task.clone(), (v[0].as_f64()?, v[1].as_f64()?)))).collect())
 }
 
-fn write_snapshot(table: &BTreeMap<String, (f64, f64)>) -> Result<(), String> {
+/// The shards a stage needs for the shortest wall time: its measured work over its biggest unit, because a shard cannot finish before the unit it holds and a runner's setup runs beside the others.
+pub fn shards_for(total_s: f64, largest_s: f64) -> usize {
+    ((total_s / largest_s.max(1.0)).ceil() as usize).max(1)
+}
+
+/// What each harness stage's units measured (seconds of work, seconds of its biggest unit), written by `--refresh`.
+fn stage_loads() -> Result<BTreeMap<String, (f64, f64)>, String> {
+    let text = std::fs::read_to_string(COSTS_FILE).map_err(|e| format!("{COSTS_FILE}: {e}"))?;
+    let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{COSTS_FILE}: {e}"))?;
+    let stages = doc["stages"].as_object().ok_or_else(|| format!("{COSTS_FILE} holds no stage loads"))?;
+    Ok(stages.iter().filter_map(|(stage, v)| Some((stage.clone(), (v[0].as_f64()?, v[1].as_f64()?)))).collect())
+}
+
+/// The loads of the stages from the Postgres copy of the CI database (the weights a run deals by).
+fn measure_stage_loads() -> Result<BTreeMap<String, (f64, f64)>, String> {
+    let measured = super::shard_weights::measure_pg("SUPABASE_DB_URL")?;
+    let catalog = super::e2e_tests::e2e_tests();
+    let current = |stage: &str, unit: &str| match stage {
+        "browser-e2e-tests" | "android-e2e-tests" => {
+            let platform = if stage == "browser-e2e-tests" { "browser" } else { "android" };
+            catalog.iter().any(|t| t.platform == platform && t.name == unit)
+        }
+        _ => true,
+    };
+    Ok(measured
+        .seconds
+        .into_iter()
+        .map(|(stage, units)| {
+            let live: Vec<u64> = units.iter().filter(|(unit, _)| current(&stage, unit)).map(|(_, s)| *s).collect();
+            (stage, (live.iter().sum::<u64>() as f64, live.iter().copied().max().unwrap_or(0) as f64))
+        })
+        .collect())
+}
+
+fn write_snapshot(table: &BTreeMap<String, (f64, f64)>, stages: &BTreeMap<String, (f64, f64)>) -> Result<(), String> {
     let tasks: serde_json::Map<String, Value> = table.iter().map(|(t, (cold, share))| (t.clone(), json!([(cold * 10.0).round() / 10.0, (share * 100.0).round() / 100.0]))).collect();
-    let doc = json!({"note": "Per-task cost from the CI database (`wf ci layout --refresh`): [seconds of one run, share of pushes that ran it]. Refreshed on purpose, never read live, so `wf ci layout --check` is deterministic.", "tasks": tasks});
+    let doc = json!({"note": "Per-task cost from the CI database (`wf ci layout --refresh`): [seconds of one run, share of pushes that ran it]. Refreshed on purpose, never read live, so `wf ci layout --check` is deterministic.", "tasks": tasks, "stages": stages.iter().map(|(stage, (total, largest))| (stage.clone(), json!([total.round(), largest.round()]))).collect::<serde_json::Map<_, _>>()});
     std::fs::write(COSTS_FILE, serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n").map_err(|e| format!("{COSTS_FILE}: {e}"))
 }
 
@@ -237,7 +267,7 @@ fn layout(rest: &[String]) -> Option<i32> {
     let setup_s = parsed.val("setup").and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_SETUP_S);
     let days = parsed.val("days").and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let table = if parsed.flag("refresh") {
-        match costs(days).and_then(|t| write_snapshot(&t).map(|()| t)) {
+        match costs(days).and_then(|t| write_snapshot(&t, &measure_stage_loads()?).map(|()| t)) {
             Ok(t) => t,
             Err(e) => return fail(format!("the task costs come from the CI database: {e}")),
         }
@@ -295,10 +325,15 @@ fn layout(rest: &[String]) -> Option<i32> {
             caps.insert(c, k);
         }
     }
-    for (class_name, lanes) in FIXED_LANES {
-        if caps.contains_key(class_name) {
-            caps.insert(class_name, lanes);
-        }
+    let loads = match stage_loads() {
+        Ok(l) => l,
+        Err(e) => return fail(format!("{e} (`wf ci layout --refresh` writes the stage loads from the CI database)")),
+    };
+    for (class_name, _) in &parts {
+        // one emulator at a time: the Android stage stays one shard
+        let Some(stage) = stage_of(class_name).filter(|s| loads.contains_key(*s) && *class_name != "android") else { continue };
+        let (total, largest) = loads[stage];
+        caps.insert(class_name, shards_for(total, largest));
     }
     let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);
     let mut specs: Vec<Value> = Vec::new();
