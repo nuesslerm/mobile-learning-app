@@ -103,7 +103,7 @@ fn install(config: &Path) {
     let home = tempfile::Builder::new().prefix("opencode-seed-").tempdir().expect("a home for the seeding opencode");
     let log = std::fs::File::create(home.path().join("opencode.log")).expect("a log file");
     let mut child = Command::new("opencode")
-        .args(["run", "-m", "opencode-go/deepseek-v4.1-flash", "seed"])
+        .args(["run", "--print-logs", "--log-level", "DEBUG", "-m", "opencode-go/deepseek-v4.1-flash", "seed"])
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", config)
         .env("OPENCODE_API_KEY", SCRIPTED_KEY)
