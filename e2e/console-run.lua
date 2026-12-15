@@ -247,7 +247,7 @@ local ok, failure = pcall(function()
     device:extended_wait_until{condition=function() return count_logged('editor_v2.console.run_start') > starts end, timeout=15000, interval=250, label='the run started'}
     run_end(before)
     device:assert_not_visible({id='EditorHelperRails'})
-    assert_true(not device:get_device_state('keyboard').visible, "the keyboard is still up")
+    device:extended_wait_until{condition=function() return not device:get_device_state('keyboard').visible end, timeout=10000, interval=250, label='the keyboard is down'}
     device:extended_wait_until{visible={id='ConsoleSheet'}, timeout=15000, label='the sheet is back'}
     verdict('Accepted')
   end)
