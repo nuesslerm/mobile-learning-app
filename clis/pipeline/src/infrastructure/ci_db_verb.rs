@@ -56,7 +56,19 @@ fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTre
     message
 }
 
+/// The Postgres copies a run writes to: the one it reads (`WF_CI_PG_SOURCE`) and the mirrors (`WF_CI_PG_MIRRORS`, comma separated). Empty when the database is still the sealed file.
+fn postgres_targets() -> Vec<String> {
+    let Ok(source) = std::env::var("WF_CI_PG_SOURCE") else { return Vec::new() };
+    let mirrors = std::env::var("WF_CI_PG_MIRRORS").unwrap_or_default();
+    std::iter::once(source).chain(mirrors.split(',').filter(|m| !m.is_empty()).map(str::to_string)).collect()
+}
+
 fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<Value, String> {
+    let targets = postgres_targets();
+    if !targets.is_empty() {
+        let sent: Vec<Value> = targets.iter().map(|t| wf_bucket::ci_pg::load(work, t, 2, &[])).collect::<Result<_, _>>()?;
+        return Ok(json!({ "postgres": targets, "message": message, "sent": sent }));
+    }
     match sealed_file {
         None => work.publish(message).map(|commit| json!(commit)),
         Some(path) => std::fs::write(path, work.sealed()?).map(|()| Value::Null).map_err(|e| format!("{path}: {e}")),
