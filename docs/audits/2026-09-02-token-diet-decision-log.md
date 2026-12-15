@@ -5863,3 +5863,9 @@ Dependency Cruiser checked the same 329 modules and 666 dependencies with zero v
 ### December 15 · Run hosted CI for evidence-only pushes
 
 An empty commit carrying a verified evidence ref skipped the evidence job because the hosted trigger counted zero changed files. Six local cases per caller changed only the exact `[fuzzer-evidence]` marker from skip to run. Backend and CLI callers took 143 and 128 ms before the fix and 115 and 124 ms after it. The generated caller passed the same six cases in 137 ms. Ordinary empty commits still skip. Use the existing evidence marker for publication without an unrelated code edit.
+
+## 2026-12-15 — D4b batch 1: every screen's Text through `@lib/skin/layout`; DS folders atoms/molecules/organisms
+- Probe (`// debug`, clean cache): a styled box with a bare `onPress` is NOT flattened (stays a runtime `Row`); the same box inside `Pressable`, a static box, and a box inside `ScrollView onScroll` all flatten. Rule: handlers on RN components are free, `onPress`/`pressStyle` on a styled box are not.
+- Clean-cache `wf ci compiler-output`: hoisted 484 → 614, theme-bound 73 → 207, stacks 100 → 105 (n=1). `selectable` Text stays on the runtime skin Text (2 sites).
+- Sim (n=3, `wf perf frames`, cpuMs median, before → after): coding-agent 2911 → 3128 ms, settings 4856 → 4933 ms; frames unchanged. No scroll-CPU gain, as with compiler on/off earlier.
+- Decision: keep (more output compiled, no regression beyond noise). The scroll journeys cannot show a compile gain; next measure mount and route-change cost, then convert ListItem/Button/Badge/Separator/Card as static styled shells with a thin pressable wrapper.
