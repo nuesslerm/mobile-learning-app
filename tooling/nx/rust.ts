@@ -344,8 +344,8 @@ const ciLane = (target: string): string | null => {
   if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return 'integration';
   return null;
 };
-const withCiTags = (targets: Record<string, RustTask>): Record<string, RustTask> =>
-  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, ciLane(name) ? { ...task, metadata: { lane: ciLane(name)! } } : task]));
+const withCiTags = (targets: Record<string, RustTask | undefined>): Record<string, RustTask | undefined> =>
+  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, task && ciLane(name) ? { ...task, metadata: { lane: ciLane(name)! } } : task]));
 
 // package.json files are matched too, though only read: Nx re-runs a plugin when a file it matched changed, and a script's
 // `cargo -p <crate>` is a dependency

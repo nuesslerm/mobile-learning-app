@@ -349,5 +349,14 @@
   },
   "CLOUDFLARE_COST_READ_TOKEN": {
     "envVar": "CLOUDFLARE_COST_READ_TOKEN"
+  },
+  "SUPABASE_ACCESS_TOKEN": {
+    "envVar": "SUPABASE_ACCESS_TOKEN"
+  },
+  "SUPABASE_DB_URL": {
+    "envVar": "SUPABASE_DB_URL"
+  },
+  "NEON_DATABASE_URL": {
+    "envVar": "NEON_DATABASE_URL"
   }
 }
