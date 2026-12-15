@@ -447,6 +447,30 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(effect["state"], "filter")
         self.assertEqual(effect["value"], {"kind": "expression", "expression": "{ job: null }"})
 
+    def test_given_step_selectors_when_mapped_then_they_update_the_selected_step(self) -> None:
+        self.write("app/index.tsx", """
+            type Selection = (key: string | null) => void;
+            function Steps({ onSelect }: { onSelect: Selection }) {
+              return <Button testID="Step" onPress={() => onSelect('build#2')} />;
+            }
+            export default function Home({ wide, openUnknown }: { wide: boolean; openUnknown: Selection }) {
+              const [selected, setSelected] = useState<string | null>(null);
+              return <>
+                {wide ? <Steps testID="DesktopSteps" onSelect={setSelected} />
+                  : <Steps testID="MobileSteps" onSelect={setSelected} />}
+                <Other testID="Unknown" onSelect={openUnknown} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = {row["selector"]["value"]: row for row in mapped["interactions"]}
+        for control, wide in (("DesktopSteps", True), ("MobileSteps", False)):
+            self.assertEqual(actions[control]["stateEffect"]["state"], "selected")
+            self.assertEqual(actions[control]["stateEffect"]["value"], {"kind": "input"})
+            self.assertEqual(actions[control]["conditions"], [{"expression": "wide", "when": wide}])
+        self.assertEqual(actions["Step"]["stateEffect"]["value"], {"kind": "literal", "value": "build#2"})
+        self.assertEqual(actions["Unknown"]["resolution"], "unresolved")
+
     def test_given_forwarded_props_when_mapped_then_explicit_controls_override_spread_values(self) -> None:
         self.write("app/index.tsx", """
             type Actions = { open: (tab: string) => void; close: () => void };

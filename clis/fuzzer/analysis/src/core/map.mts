@@ -527,7 +527,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const directBinding = declaredHandler && ts.isIdentifier(declaredHandler) ? declaration(declaredHandler) : undefined;
           const forwardedWrite = directBinding && ownBindings.has(directBinding) && !primary?.guards?.length
             ? firstWrite : undefined;
-          const promotesFallback = primary?.afterOptionalHandler ||
+          const promotesFallback = primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
              primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||
              primary?.browserRequest || primary?.afterPromise) &&

@@ -29,6 +29,7 @@ export type Effect = {
   editorInsert?: EditorInsert;
   keyboardDismiss?: KeyboardDismiss;
   browserRequest?: BrowserRequest;
+  fromSelectionInput?: true;
   afterOptionalHandler?: true;
   afterPromise?: true;
 };
@@ -168,7 +169,7 @@ export const ACTION_PROPS = [
   'onClick', 'onLongPress', 'onChangeText', 'onValueChange', 'onCheckedChange', 'onChange', 'onSubmitEditing',
   'onSubmit', 'onScroll', 'onSwipe', 'onDrag', 'onDragEnd', 'onRefresh', 'onToggle', 'onAccessibilityTap',
 ];
-const INPUT_EVENTS = new Set(['onChangeText', 'onValueChange', 'onCheckedChange', 'onChange', 'onToggle', 'onOpenChange']);
+const INPUT_EVENTS = new Set(['onSelect', 'onChangeText', 'onValueChange', 'onCheckedChange', 'onChange', 'onToggle', 'onOpenChange']);
 export const FALLBACK_KINDS = new Map([
   ['onBack', 'back'], ['onClose', 'close'], ['onDismiss', 'dismiss'], ['onOpen', 'open'],
   ['onOpenChange', 'sheet-visibility'],
@@ -395,6 +396,10 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       }
       const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration, undefined,
         options ? { values: options } : undefined, followSetterAliases) : undefined;
+      if (local && event === 'onSelect') {
+        actions.push({ kind: 'state-write', stateEffect: local, guards, fromSelectionInput: true });
+        return;
+      }
       const stateEffects = local ? [local] : zustandWrites(ts, node, declaration);
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards });
       if (stateEffects.length) return;
