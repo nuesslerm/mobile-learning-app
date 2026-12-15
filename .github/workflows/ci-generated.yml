@@ -1305,7 +1305,7 @@ jobs:
           [ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 1; }
           wf ci db merge "${files[@]}"
       - name: "Shard report"
-        if: "!cancelled()"
+        if: "!cancelled() && needs.browser-1.result != 'skipped'"
         timeout-minutes: 3
         env:
           GITHUB_RUN_ID: "${{ github.run_id }}"

@@ -202,6 +202,8 @@ pub fn run_wf(args: &[&str], opts: &RunOpts) -> RunResult {
     }
     // The vault copy is off unless a test opts in, so no test reads or writes the real one and each sees its own fixture;
     // likewise no run posts a test-metrics row unless the test names a stub ORDS.
+    // The shard weights a run pins are the fixture's, so a verb that deals shards reads them in a test as it reads the run's pinned file in CI.
+    command.env("WF_SHARD_WEIGHTS_FILE", crate::repo_root().join("clis/pipeline/data/shard-weights.fixture.json"));
     command.env("WF_SECRETS_CACHE", "off").env("TEST_RUNS_ORDS_BASE_URL", "").env("WF_USAGE", "off").envs(&opts.env);
     if let Some(cwd) = &opts.cwd {
         command.current_dir(cwd);
