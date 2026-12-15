@@ -1,7 +1,7 @@
 import { useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Button, IconButton, PlacedInput, Sheet, SheetHeader, Spinner } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, IconButton, PlacedInput, Sheet, SheetHeader, Spinner, Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 
 import { useVoicePlayback } from '../state/useVoicePlayback';

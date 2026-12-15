@@ -1,6 +1,6 @@
 import type { Breakpoint } from '@lib/skin';
-import { Stack, Text } from '@lib/skin/layout';
-import { ScreenScroll } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { ScreenScroll, Text } from '@lib/skin/ui';
 
 import { aggregatesFor, cacheBars, runsIn, runStamps } from '../../domain/ci/ciView';
 import { isWhole, stripOf, windowOf } from '../../domain/timeWindow';

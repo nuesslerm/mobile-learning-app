@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
-import { Row, Text } from '@lib/skin/layout';
-import { IconButton } from '@lib/skin/ui';
+import { Row } from '@lib/skin/layout';
+import { IconButton, Text } from '@lib/skin/ui';
 import { Pressable, View } from 'react-native';
 
 import { AnimatedWaveform } from './AnimatedWaveform';

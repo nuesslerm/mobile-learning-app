@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Badge, Button, Sheet, SheetHeader, SheetScroll } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, Button, Sheet, SheetHeader, SheetScroll, Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 import { Logger } from '@lib/logging';
 import { useMemo } from 'react';

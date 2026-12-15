@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { type IconName } from '@lib/skin';
-import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
-import { Row, Stack, Text } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';

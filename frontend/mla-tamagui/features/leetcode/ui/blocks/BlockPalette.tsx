@@ -1,5 +1,5 @@
 import { useSkinTheme } from '@lib/skin';
-import { Text } from '@lib/skin/layout';
+import { Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 import React from 'react';
 import { GestureDetector } from 'react-native-gesture-handler';

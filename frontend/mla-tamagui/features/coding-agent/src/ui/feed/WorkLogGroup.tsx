@@ -1,6 +1,5 @@
 import { type IconName } from '@lib/skin';
-import { Text } from '@lib/skin/layout';
-import { CodeBlock, DiffView, Icon, Spinner } from '@lib/skin/ui';
+import { CodeBlock, DiffView, Icon, Spinner, Text } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 

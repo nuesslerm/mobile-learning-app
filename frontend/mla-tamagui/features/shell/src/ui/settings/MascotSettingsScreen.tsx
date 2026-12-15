@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import { availableMascotStyles, MASCOTS, MascotFigure, setMascotChoice, useMascotChoice, type MascotId, type MascotStyle } from '@lib/skin/mascot';
 
 const STYLE_TITLES: Record<MascotStyle, string> = { vector: 'Vector', rendered: 'Rendered' };

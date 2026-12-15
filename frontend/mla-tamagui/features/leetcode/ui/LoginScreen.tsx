@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
-import { Stack, Text } from '@lib/skin/layout';
-import { PlacedText, Spinner } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { PlacedText, Spinner, Text } from '@lib/skin/ui';
 import { useIsFocused } from 'expo-router';
 
 import { useLeetCodeLoginStatus } from '../state/loginQueries';

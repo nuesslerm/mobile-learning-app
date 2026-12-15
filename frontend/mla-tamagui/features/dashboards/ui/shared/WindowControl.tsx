@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
-import { Row, Text } from '@lib/skin/layout';
-import { RangePills } from '@lib/skin/ui';
+import { Row } from '@lib/skin/layout';
+import { RangePills, Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 
 import { countIn, rangeForSpan, spansFor, type BucketRange, type Strip } from '../../domain/timeWindow';

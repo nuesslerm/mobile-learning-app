@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Button, InsetGroup, ScreenHeader, ScreenScroll, StatTile } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, InsetGroup, ScreenHeader, ScreenScroll, StatTile, Text } from '@lib/skin/ui';
 import * as React from 'react';
 
 import { formatBytes, INITIAL_BUNDLE_BYTES, INITIAL_IMAGE_BYTES } from '../domain/formatBytes';

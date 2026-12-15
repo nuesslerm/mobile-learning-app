@@ -1,8 +1,8 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import type { CiReportDocument } from '@db/ci-store';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Card, CardContent, LaneChart, LineChart, ListItem, ScreenHeader, ScreenScroll, Separator } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Card, CardContent, LaneChart, LineChart, ListItem, ScreenHeader, ScreenScroll, Separator, Text } from '@lib/skin/ui';
 import { router, type Href } from 'expo-router';
 
 import { stepKeyOf, stepPageOf, stepTrace, traceRunOf, type StepPage } from '../../domain/ci/stepView';

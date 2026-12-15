@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { useSkinTheme } from '@lib/skin';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Chip } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Chip, Text } from '@lib/skin/ui';
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, View, type AccessibilityActionEvent } from 'react-native';
 

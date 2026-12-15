@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, ToggleGroup } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text, ToggleGroup } from '@lib/skin/ui';
 import * as React from 'react';
 
 import {

@@ -1,8 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { buildDispatchRunFeed } from '../domain';
-import { Text } from '@lib/skin/layout';
-import { ScreenHeader, Spinner } from '@lib/skin/ui';
+import { ScreenHeader, Spinner, Text } from '@lib/skin/ui';
 
 import { useDispatchRun } from '../state/useDispatchRuns';
 import { ThreadFeed } from './feed/ThreadFeed';

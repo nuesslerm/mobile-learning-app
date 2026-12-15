@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Button, Icon, InsetGroup, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, Icon, InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import * as React from 'react';
 
 import { DEFAULT_PROFILE, formatProfileField } from '../domain/profileDefaults';

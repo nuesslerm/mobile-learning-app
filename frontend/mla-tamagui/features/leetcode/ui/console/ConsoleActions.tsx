@@ -1,6 +1,6 @@
 import { useSkinTheme, type ButtonLook } from '@lib/skin';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Button, Icon, IconButton, MenuPanel, PlacedText } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, Icon, IconButton, MenuPanel, PlacedText, Text } from '@lib/skin/ui';
 import { Platform } from 'react-native';
 
 export type ConsoleActionsProps = {

@@ -1,5 +1,5 @@
-import { Stack, Text } from '@lib/skin/layout';
-import { Spinner } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { Spinner, Text } from '@lib/skin/ui';
 
 export function WorkingIndicator(): React.ReactElement {
   return (

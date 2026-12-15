@@ -1,6 +1,6 @@
 import { useSkinTheme, type IconName } from '@lib/skin';
-import { Stack, Text } from '@lib/skin/layout';
-import { Button, Icon, IconButton, PlacedText, Separator, TextField } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { Button, Icon, IconButton, PlacedText, Separator, Text, TextField } from '@lib/skin/ui';
 import { Pressable, View } from 'react-native';
 import {
   BUILTIN_KEY_IDS,

@@ -1,6 +1,5 @@
 import type { OrchestrationProposedPlan } from '@app/remote-chat-agent-contracts/orchestration';
-import { Text } from '@lib/skin/layout';
-import { Button, Card, Markdown } from '@lib/skin/ui';
+import { Button, Card, Markdown, Text } from '@lib/skin/ui';
 
 import type { ThreadFeedEntry } from '../../domain';
 

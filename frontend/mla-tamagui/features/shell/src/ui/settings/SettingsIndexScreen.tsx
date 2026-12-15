@@ -2,8 +2,8 @@ import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { useSkinTheme } from '@lib/skin';
 import { availableMascotStyles, mascotRig, useMascotChoice } from '@lib/skin/mascot';
-import { Stack, Text } from '@lib/skin/layout';
-import { InsetGroup, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import { router, useLocalSearchParams, useNavigationContainerRef } from 'expo-router';
 
 import { drawerKey } from '../../state/drawerHistory';

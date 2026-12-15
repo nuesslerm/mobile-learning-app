@@ -22,5 +22,3 @@ export function Row(props: BoxProps) {
 export function Stack(props: BoxProps) {
   return <LayoutStack {...useLayoutProps(props, 'column')} />;
 }
-
-export { Text } from './multiUi';

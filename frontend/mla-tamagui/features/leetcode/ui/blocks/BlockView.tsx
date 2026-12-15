@@ -1,5 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
-import { Stack, Text } from '@lib/skin/layout';
+import { Stack } from '@lib/skin/layout';
+import { Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 import type { Language } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';

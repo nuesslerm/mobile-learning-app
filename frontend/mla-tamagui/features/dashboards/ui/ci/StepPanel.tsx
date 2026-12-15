@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { ListItem } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { ListItem, Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 
 import type { WaterfallStep } from '../../domain/ci/ciView';

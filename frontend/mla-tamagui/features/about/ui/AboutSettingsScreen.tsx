@@ -1,8 +1,8 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { type IconName } from '@lib/skin';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { Linking } from 'react-native';

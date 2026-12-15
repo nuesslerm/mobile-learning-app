@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { type ChartColor, type StackedBar, type StackedBarSegment } from '@lib/skin';
-import { Row, Stack, Text } from '@lib/skin/layout';
-import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, StackedBarChart } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, StackedBarChart, Text } from '@lib/skin/ui';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
