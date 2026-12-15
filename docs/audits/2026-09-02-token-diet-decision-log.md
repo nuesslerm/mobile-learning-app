@@ -5893,3 +5893,7 @@ The Markdown note map built successfully, then the publish job received HTTP 403
 - Hosted `eas-update` failed its compiler gate on four pushes with 214 hoisted and 40 theme-bound (stacks 100), the lab build's numbers, although the step exports a single-skin bundle. Cause: the plugin's plan store `node_modules/.cache/tamagui/plans` is shared by every build (neither `--clear` nor `compilerCacheRoot` reaches it); the lab export before the step fills it with plans for a runtime skin pick. Reproduced locally by running a lab and a single-skin export in a row (214, 40, same bundle size as CI).
 - Fix (b24ed8694): the step deletes that directory first. Hosted result: 619 hoisted, 208 theme-bound, 52+48 stacks, identical to the local cold build; `eas-update` green. Floors 520 / 150 / at most 115 stay.
 - The run summary lists the ten files that still call a runtime stack (`wf ci compiler-output --map`).
+
+## 2026-12-15 · #134 D4b close-out: no more molecule shells
+
+Measured: static styled Text batch 484 → 619 hoisted, scroll cpuMs flat (settings 3657 → 3576, coding-agent 2577 → 2596). Pressable-wrapper shells for Button/Card/ListItem/Chip keep a runtime stack inside the wrapper (the compiler never inlines components) and Separator/Badge are plain boxes at 7 and 16 sites, so the expected gain is under the run-to-run spread. Decision: stop at Text; reopen only if a Buoy mount profile shows the skin on top.
