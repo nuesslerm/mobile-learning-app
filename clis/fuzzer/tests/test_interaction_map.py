@@ -204,6 +204,45 @@ class InteractionMapTests(unittest.TestCase):
             self.assertEqual(nodes[edge["to"]]["state"]["kind"], "editor-history")
         self.assertEqual(edges[actions["Other"]["id"]]["resolution"], "unresolved")
 
+    def test_given_a_clipboard_callback_when_mapped_then_read_and_guarded_insert_are_distinct(self) -> None:
+        self.write("features/leetcode/ui/editor/EditorInput.tsx", """
+            export type EditorInputHandle = { insertAtCursor: (text: string) => void };
+        """)
+        self.write("app/index.tsx", """
+            import type { EditorInputHandle } from '../features/leetcode/ui/editor/EditorInput';
+            import * as SystemClipboard from 'expo-clipboard';
+            export default function Editor({ ref, other, selection }: {
+              ref: { current: EditorInputHandle | null };
+              other: { setStringAsync: (value: string) => void };
+              selection: string;
+            }) {
+              const paste = useCallback(async () => {
+                const text = await SystemClipboard.getStringAsync();
+                if (text) ref.current?.insertAtCursor(text);
+              }, [ref]);
+              return <>
+                <Pressable testID="Copy" disabled={!selection} onPress={() => void SystemClipboard.setStringAsync(selection)} />
+                <Pressable testID="Paste" onPress={() => void paste()} />
+                <Pressable testID="Other" onPress={() => other.setStringAsync(selection)} />
+              </>;
+            }
+        """)
+
+        result = self.analyze()
+        actions = {name: [a for a in result["interactions"] if a["selector"]["value"] == name]
+                   for name in ("Copy", "Paste", "Other")}
+        copy, = actions["Copy"]
+        read, insert = actions["Paste"]
+        self.assertEqual(copy["clipboardEffect"]["operation"], "write")
+        self.assertEqual(copy["conditions"], [{"expression": "!selection", "when": False}])
+        self.assertEqual(read["clipboardEffect"]["operation"], "read")
+        self.assertEqual(insert["editorInsert"]["expression"], "ref.current?.insertAtCursor")
+        self.assertIn({"expression": "text", "when": True}, insert["conditions"])
+        self.assertNotEqual(read["id"], insert["id"])
+        edge = {row["action"]: row for row in result["graph"]["edges"]}
+        self.assertTrue(all(edge[a["id"]]["to"] for a in (copy, read, insert)))
+        self.assertEqual(edge[actions["Other"][0]["id"]]["resolution"], "unresolved")
+
     def test_given_a_runtime_tab_list_when_mapped_then_its_destination_is_unresolved(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ tabs }) {

@@ -16,6 +16,8 @@ export type Interaction = Scope & {
   handlerExpression?: string;
   queryRefetch?: string;
   editorHistory?: { operation: 'undo' | 'redo'; expression: string };
+  clipboardEffect?: { operation: 'read' | 'write'; expression: string };
+  editorInsert?: { expression: string; input?: string };
   conditions: Condition[];
   resolution: Resolution;
   stateEffect?: { storage: string; state: string; source: Location;

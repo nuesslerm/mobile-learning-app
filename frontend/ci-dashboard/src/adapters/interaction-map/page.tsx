@@ -166,13 +166,21 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
       {action.editorHistory && <div><dt>Possible outcomes</dt>
         <dd>Restore the {action.editorHistory.operation === 'undo' ? 'previous' : 'next'} document and selection when the editor has that history entry. Otherwise the editor document stays as it is.</dd>
       </div>}
+      {action.clipboardEffect && <div><dt>Possible outcomes</dt>
+        <dd>{action.clipboardEffect.operation === 'read'
+          ? 'The clipboard can return text or an empty string. Access can also fail.'
+          : 'The system can accept the new clipboard text or reject the write.'}</dd>
+      </div>}
+      {action.editorInsert?.input && <div><dt>Input expression</dt><dd><code>{action.editorInsert.input}</code></dd></div>}
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
     <Conditions conditions={action.conditions} />
-    {(action.handlerExpression || action.targetExpression || action.queryRefetch || action.editorHistory || action.stateEffect?.value.expression) &&
+    {(action.handlerExpression || action.targetExpression || action.queryRefetch || action.editorHistory ||
+      action.clipboardEffect || action.editorInsert || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
-        <pre>{action.handlerExpression ?? action.targetExpression ?? action.queryRefetch ?? action.editorHistory?.expression ?? action.stateEffect?.value.expression}</pre>
+        <pre>{action.handlerExpression ?? action.targetExpression ?? action.queryRefetch ?? action.editorHistory?.expression ??
+          action.clipboardEffect?.expression ?? action.editorInsert?.expression ?? action.stateEffect?.value.expression}</pre>
       </section>}
     <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={action.source} />
       {action.stateEffect && action.stateEffect.source.path !== action.source.path &&
