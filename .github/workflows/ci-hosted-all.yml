@@ -5767,12 +5767,17 @@ jobs:
           EXPO_PUBLIC_DEVICE_LAB: "1"
           NX_DAEMON: "false"
         run: "pnpm exec nx run mla-tamagui:export:eas --skip-nx-cache"
+      - uses: ./.github/actions/metro-cache
+        if: "${{ true && success() }}"
+        with:
+          mode: save
+          scope: export
       - name: "Check what the Tamagui compiler left in the iOS bundle"
         if: "${{ success() }}"
-        timeout-minutes: 10
+        timeout-minutes: 20
         working-directory: frontend/mla-tamagui
         run: |
-          pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
+          pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --clear --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
           out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
           echo "$out"
           {
@@ -5783,11 +5788,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           jq -e '.hoistedStyles >= 520 and .stableStyleViews >= 150 and (.runtimeXStack + .runtimeYStack) <= 115' <<<"$out" > /dev/null \
             || { echo "::error::the Tamagui compiler left too much to the runtime (floors: 520 hoisted styles, 150 theme-bound views, at most 115 stacks)"; exit 1; }
-      - uses: ./.github/actions/metro-cache
-        if: "${{ true && success() }}"
-        with:
-          mode: save
-          scope: export
       - uses: ./.github/actions/hosted-stats
         if: "${{ always() }}"
         with:
