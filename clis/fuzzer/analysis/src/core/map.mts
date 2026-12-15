@@ -42,7 +42,7 @@ export type Interaction = {
   editorInsert?: EditorInsert;
   keyboardDismiss?: KeyboardDismiss;
   browserRequest?: BrowserRequest;
-  stateEffect?: { storage: "local" | "zustand" | "animated"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
+  stateEffect?: { storage: "local" | "zustand" | "animated" | "ref"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
 export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
 type Context = {
@@ -53,6 +53,7 @@ type Context = {
   isQueryRefetch: (node: ts.Node) => boolean;
   runtimeEffect: (call: ts.CallExpression) => Effect | undefined;
   externalUrlHost: (input: ts.Node) => string | undefined;
+  isUseRef: (expression: ts.Expression) => boolean;
   isSource: SourceFilter;
 };
 type Entry = { route: string | null; source: string; entryMode?: string };
@@ -121,6 +122,18 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
           member.name.getText() === 'refetch' &&
           /\/node_modules\/@tanstack\/(?:react-query|query-core)\//.test(member.getSourceFile().fileName);
       });
+    },
+    isUseRef(expression: ts.Expression): boolean {
+      const member = ts.isPropertyAccessExpression(expression);
+      if (member && expression.name.text !== 'useRef') return false;
+      const reference = member ? expression.expression : expression;
+      const imported = checker.getSymbolAtLocation(reference)?.declarations?.[0];
+      if (!imported) return false;
+      const owner = ts.isImportSpecifier(imported) && !member && (imported.propertyName ?? imported.name).text === 'useRef'
+        ? imported.parent.parent.parent
+        : member && ts.isNamespaceImport(imported) ? imported.parent.parent
+        : member && ts.isImportClause(imported) ? imported.parent : undefined;
+      return !!owner && ts.isImportDeclaration(owner) && ts.isStringLiteral(owner.moduleSpecifier) && owner.moduleSpecifier.text === 'react';
     },
     externalUrlHost(input: ts.Node): string | undefined {
       const type = checker.getTypeAtLocation(input);
@@ -378,7 +391,7 @@ function forwardedProps(ts: Compiler, node: ts.JsxOpeningLikeElement, declaratio
 
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
                       renders: Map<string, RenderBranch>): Interaction[] {
-  const { relative, declaration, returnedMember, promise, isQueryRefetch, runtimeEffect, externalUrlHost, isSource } = context;
+  const { relative, declaration, returnedMember, promise, isQueryRefetch, runtimeEffect, externalUrlHost, isUseRef, isSource } = context;
   const active = new Set<ts.Node>();
   const candidates: Interaction[] = [];
   const occurrences = new Map<string, number>();
@@ -499,36 +512,38 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           if (!handler) continue;
           const choices = controlChoices(ts, tag, event, props, resolve);
           const actions = handlerActions(ts, handler, sheets, resolve, isSource, event,
-            { inputChoices: choices, returnedHandler: resolveMember, promise, isQueryRefetch, runtimeEffect });
+            { inputChoices: choices, returnedHandler: resolveMember, promise, isQueryRefetch, runtimeEffect, isUseRef });
+          const effectsWithoutRefs = actions.filter(action => action.kind !== 'ref-write');
+          const primary = effectsWithoutRefs[0] ?? actions[0];
           const fallback = FALLBACK_KINDS.get(event);
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
-          const firstWrite = actions[0]?.stateEffect;
+          const firstWrite = primary?.stateEffect;
           const declaredHandler = declaredProps.get(event);
           const directBinding = declaredHandler && ts.isIdentifier(declaredHandler) ? declaration(declaredHandler) : undefined;
-          const forwardedWrite = directBinding && ownBindings.has(directBinding) && !actions[0]?.guards?.length
+          const forwardedWrite = directBinding && ownBindings.has(directBinding) && !primary?.guards?.length
             ? firstWrite : undefined;
-          const promotesFallback = actions[0]?.afterOptionalHandler ||
-            (actions[0]?.kind === 'state-write' || actions[0]?.queryRefetch || actions[0]?.editorHistory ||
-             actions[0]?.clipboardEffect || actions[0]?.editorInsert || actions[0]?.keyboardDismiss ||
-             actions[0]?.browserRequest || actions[0]?.afterPromise) &&
+          const promotesFallback = primary?.afterOptionalHandler ||
+            (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
+             primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||
+             primary?.browserRequest || primary?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event,
               { inputChoices: choices, followSetterAliases: false }).some(action =>
                 !forwardedWrite || action.stateEffect?.declaration === forwardedWrite.declaration &&
                 action.stateEffect.state === forwardedWrite.state);
-          if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
+          if (!actions.length || (existingFallback && effectsWithoutRefs.length && effectsWithoutRefs.every(action => action.kind === 'state-write'))) {
             const callback = unwrap(ts, handler);
             const body = callback && ts.isArrowFunction(callback) ? unwrap(ts, callback.body) : undefined;
-            const write = actions.length === 1 ? actions[0].stateEffect : undefined;
+            const write = effectsWithoutRefs.length === 1 ? effectsWithoutRefs[0].stateEffect : undefined;
             const directStateWrite = (event === 'onOpen' || event === 'onClose' || event === 'onDismiss' || event === 'onBack') &&
               body && ts.isCallExpression(body) && !body.questionDotToken &&
-              write?.storage === 'local' && !actions[0]?.guards?.length;
+              write?.storage === 'local' && !effectsWithoutRefs[0]?.guards?.length;
             actions.push({ kind: existingFallback ?? 'unknown-effect',
               ...(directStateWrite ? { stateEffect: write } : { handlerExpression: handler.getText() }),
             });
           }
-          effects.push(...actions.map((action, index) => ({
+          effects.push(...actions.map(action => ({
             ...action, event,
-            ...(index === 0 && promotesFallback ? { identityKind: existingFallback ?? 'unknown-effect' } : {}),
+            ...(action === primary && promotesFallback ? { identityKind: existingFallback ?? 'unknown-effect' } : {}),
           })));
         }
 
@@ -604,7 +619,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           }
         }
         const forwardsBack = !label && effects.every(effect => effect.event === "onBack");
-        if (forwardsBack || !effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
+        if (forwardsBack || !effects.some(effect => effect.kind !== "state-write" && effect.kind !== "ref-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
                           !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert && !effect.keyboardDismiss && !effect.browserRequest &&
                           !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);

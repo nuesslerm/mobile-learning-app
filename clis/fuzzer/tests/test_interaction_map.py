@@ -849,6 +849,52 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(edges[actions["Lesson"]["id"]]["resolution"], "conditional")
         self.assertIsNone(edges[actions["Unchecked"]["id"]]["to"])
 
+    def test_given_scroll_handlers_when_mapped_then_only_react_ref_writes_are_recognized(self) -> None:
+        self.write("app/index.tsx", """
+            import React, { useRef as createRef } from 'react';
+            export default function Home() {
+              const follow = createRef(true);
+              const offset = React.useRef(0);
+              const ordinary = { current: 0 };
+              return <>
+                <ScrollView testID="Chat" onScroll={(event) => {
+                    if (enabled) follow.current = event.nativeEvent.contentOffset.y <= 32;
+                }} />
+                <ScrollView testID="Chips" onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.x; }} />
+                <ScrollView testID="Unrelated" onScroll={() => { ordinary.current = 1; }} />
+              </>;
+            }
+        """)
+        result = self.analyze()
+        actions = {row["selector"]["value"]: row for row in result["interactions"]}
+        self.assertEqual(actions["Chat"]["stateEffect"]["storage"], "ref")
+        self.assertEqual(actions["Chat"]["stateEffect"]["state"], "follow")
+        self.assertIn({"expression": "enabled", "when": True}, actions["Chat"]["conditions"])
+        self.assertEqual(actions["Chips"]["stateEffect"]["value"]["expression"], "event.nativeEvent.contentOffset.x")
+        self.assertNotIn("stateEffect", actions["Unrelated"])
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        self.assertEqual(nodes[edges[actions["Chat"]["id"]]["to"]]["state"]["kind"], "ref")
+        self.assertIsNone(edges[actions["Unrelated"]["id"]]["to"])
+
+    def test_given_a_ref_added_to_a_handler_when_mapped_then_existing_effect_ids_still_point_to_their_outcomes(self) -> None:
+        fixture = """
+            import { useRef, useState } from 'react';
+            export default function Home() {
+              const exiting = useRef(false);
+              const [page, setPage] = useState('detail');
+              return <Header testID="Back" onBack={() => { setPage('overview'); }} />;
+            }
+        """
+        self.write("app/index.tsx", fixture)
+        original = self.analyze()
+        self.write("app/index.tsx", fixture.replace("setPage('overview');", "exiting.current = true; setPage('overview');"))
+        mapped = self.analyze()
+        old_destinations = {edge["action"]: edge["to"] for edge in original["graph"]["edges"]}
+        new_destinations = {edge["action"]: edge["to"] for edge in mapped["graph"]["edges"]}
+        self.assertEqual({key: new_destinations[key] for key in old_destinations}, old_destinations)
+        self.assertTrue(any(row.get("stateEffect", {}).get("state") == "exiting" for row in mapped["interactions"]))
+
     def test_given_a_router_back_when_mapped_then_the_destination_depends_on_history(self) -> None:
         self.write("app/index.tsx", """
             export default function Home() {

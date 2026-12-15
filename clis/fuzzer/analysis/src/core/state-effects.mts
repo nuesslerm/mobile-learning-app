@@ -12,7 +12,7 @@ export type StateEffect = {
   state: string;
   declaration: ts.Node;
   value: StateValue;
-} & ({ storage: 'local' | 'animated' } | { storage: 'zustand'; store: string; operation: string });
+} & ({ storage: 'local' | 'animated' | 'ref' } | { storage: 'zustand'; store: string; operation: string });
 
 function stateLiteral(ts: Compiler, argument: ts.Node): StateLiteral | undefined {
   if (ts.isStringLiteralLike(argument)) return argument.text;
@@ -78,6 +78,19 @@ export function animatedWrite(ts: Compiler, assignment: ts.BinaryExpression, dec
       !ts.isCallExpression(binding.initializer) || !/(?:^|\.)useSharedValue$/.test(binding.initializer.expression.getText())) return;
 
   return { storage: 'animated', declaration: binding, state: binding.name.text, value: argumentValue(ts, assignment.right) };
+}
+
+export function refWrite(ts: Compiler, assignment: ts.BinaryExpression, declaration: Declaration,
+                         isUseRef?: (expression: ts.Expression) => boolean): StateEffect | undefined {
+  const target = assignment.left;
+  if (assignment.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isPropertyAccessExpression(target) ||
+      target.name.text !== 'current') return;
+  const binding = declaration(target.expression);
+  if (!binding || !ts.isVariableDeclaration(binding) || !ts.isIdentifier(binding.name) ||
+      !ts.isVariableDeclarationList(binding.parent) || !(binding.parent.flags & ts.NodeFlags.Const) ||
+      !binding.initializer || !ts.isCallExpression(binding.initializer) ||
+      !isUseRef?.(binding.initializer.expression)) return;
+  return { storage: 'ref', declaration: binding, state: binding.name.text, value: argumentValue(ts, assignment.right) };
 }
 
 function unparenthesized(ts: Compiler, node: ts.Node): ts.Node {

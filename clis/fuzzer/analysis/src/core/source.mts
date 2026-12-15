@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type * as ts from 'typescript';
-import { animatedWrite, localWrite, zustandWrites } from './state-effects.mts';
+import { animatedWrite, localWrite, refWrite, zustandWrites } from './state-effects.mts';
 import type { StateEffect, StateInput } from './state-effects.mts';
 
 export type Compiler = typeof ts;
@@ -305,13 +305,14 @@ function writtenBindings(ts: Compiler, node: ts.Node, declaration: Declaration):
 
 export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyMap<string, string>,
                                declaration: Declaration, isSource: SourceFilter, event: string, {
-                                 inputChoices, returnedHandler, promise, isQueryRefetch, runtimeEffect, followSetterAliases = true,
+                                 inputChoices, returnedHandler, promise, isQueryRefetch, runtimeEffect, isUseRef, followSetterAliases = true,
                                }: {
                                  inputChoices?: readonly string[];
                                  returnedHandler?: (access: ts.PropertyAccessExpression | ts.Identifier) => ts.Node | undefined;
                                  promise?: (node: ts.Expression) => boolean;
                                  isQueryRefetch?: (node: ts.Node) => boolean;
                                  runtimeEffect?: (call: ts.CallExpression) => Effect | undefined;
+                                 isUseRef?: (expression: ts.Expression) => boolean;
                                  followSetterAliases?: boolean;
                                } = {}): Effect[] {
   const actions: Effect[] = [];
@@ -331,6 +332,8 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     if (ts.isBinaryExpression(node)) {
       const stateEffect = animatedWrite(ts, node, declaration);
       if (stateEffect) actions.push({ kind: 'state-write', stateEffect, guards: context });
+      const ref = refWrite(ts, node, declaration, isUseRef);
+      if (ref) actions.push({ kind: 'ref-write', stateEffect: ref, guards: context });
     }
     if (ts.isCallExpression(node)) {
       const local = !navigation || navigation.kind === 'sheet-open' || navigation.kind === 'sheet-close'

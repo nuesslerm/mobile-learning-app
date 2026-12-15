@@ -17,7 +17,7 @@ type State =
   | { kind: 'keyboard-dismiss'; surface: 'native' | 'editor'; label: string }
   | { kind: 'browser-request'; action: string; label: string }
   | { kind: 'history'; action: 'back' | 'drawer-close'; label: string }
-  | { kind: 'local' | 'zustand' | 'animated'; binding: string; label: string; value: StateValue };
+  | { kind: 'local' | 'zustand' | 'animated' | 'ref'; binding: string; label: string; value: StateValue };
 type Node = Scope & { id: string; state: State };
 type Edge = {
   action: string;
