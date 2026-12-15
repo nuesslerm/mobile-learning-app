@@ -43,7 +43,7 @@ fn staged_stage(name: &str) -> Option<&'static str> {
 /// Stages that hang on the EAS update, a device or a Darwin build: the hand-written reusable workflows keep them until the emitter can call those.
 const DELEGATED: [&str; 1] = ["macos"];
 /// Lanes whose shard count the `lanes` job decides at run time, from the plan of the push and the measured seconds of its units: one matrix job each.
-const RUNTIME_LANES: [&str; 6] = ["rust-checks", "rust-flow", "node-checks", "node-flow", "cli-e2e", "integration"];
+const RUNTIME_LANES: [&str; 8] = ["rust-checks", "rust-flow", "node-checks", "node-flow", "cli-e2e", "integration", "browser", "android"];
 const LANES_JOB: &str = "lanes";
 const TEST_PLAN_ARTIFACT: &str = "test-plan";
 /// Classes whose runners are packed by the plan job from the affected set of the push, not once for the whole graph.
@@ -443,7 +443,19 @@ fn layout(rest: &[String]) -> Option<i32> {
                 let total: f64 = part.iter().map(|t| t.cost_s).sum();
                 if RUNTIME_LANES.contains(class_name) {
                     let projects: Vec<String> = part.iter().map(|t| split(&t.id).0.to_string()).collect();
-                    specs.push(scoped(lane_matrix_job(class_name, stage, &templates), projects, &mut scopes));
+                    let mut spec = lane_matrix_job(class_name, stage, &templates);
+                    if *class_name == "browser" {
+                        specs.push(scoped(web_export_job(&templates), projects.clone(), &mut scopes));
+                        spec["needs"] = json!(["wf-build", LANES_JOB, WEB_EXPORT]);
+                        spec["with"]["export_artifact"] = json!(WEB_EXPORT_ARTIFACT);
+                    }
+                    if *class_name == "android" {
+                        specs.push(scoped(eas_android_job(), projects.clone(), &mut scopes));
+                        spec["needs"] = json!(["wf-build", LANES_JOB, "eas-android"]);
+                        spec["with"]["eas_update"] = json!("${{ needs.eas-android.result }}");
+                        spec["with"]["update_branch"] = json!("e2e");
+                    }
+                    specs.push(scoped(spec, projects, &mut scopes));
                 }
                 let jobs: Vec<Value> = (0..shards)
                     .map(|n| {
@@ -612,6 +624,11 @@ pub fn build_specs(layout: &[Value]) -> Vec<Value> {
     builds
 }
 
+/// The job name per shard; a skipped lane has no matrix, so its name falls back to the lane's.
+fn matrix_name(class_name: &str) -> String {
+    format!("${{{{ matrix.n && format('{class_name} {{0}}/{{1}}', matrix.n, matrix.of) || '{class_name}' }}}}")
+}
+
 fn output_key(class_name: &str) -> String {
     class_name.replace('-', "_")
 }
@@ -654,6 +671,16 @@ fn lanes_job(specs: &[Value], templates: &Value) -> Option<Value> {
 fn lane_matrix_job(class_name: &str, stage: &str, templates: &Value) -> Value {
     let mut spec = stage_spec(class_name, stage, 0, 1, "", templates);
     let key = output_key(class_name);
+    if spec["uses"].is_string() {
+        spec["with"]["shard"] = json!("${{ matrix.n }}");
+        spec["with"]["shards"] = json!("${{ matrix.of }}");
+        spec["id"] = json!(class_name);
+        spec["name"] = json!(matrix_name(class_name));
+        spec["needs"] = json!(["wf-build", LANES_JOB]);
+        spec["matrix_whole"] = json!(format!("${{{{ fromJSON(needs.{LANES_JOB}.outputs.{key}) }}}}"));
+        spec["when"] = json!(format!("({GENERATED_WHEN}) && needs.{LANES_JOB}.outputs.{key}_count != '0'"));
+        return spec;
+    }
     let steps = spec["steps"].as_array().cloned().unwrap_or_default();
     let mut out: Vec<Value> = Vec::new();
     for mut step in steps {
@@ -670,7 +697,7 @@ fn lane_matrix_job(class_name: &str, stage: &str, templates: &Value) -> Value {
         out.push(step);
     }
     spec["id"] = json!(class_name);
-    spec["name"] = json!(format!("{class_name} ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
+    spec["name"] = json!(matrix_name(class_name));
     spec["steps"] = json!(out);
     spec["needs"] = json!(["wf-build", LANES_JOB]);
     spec["matrix_whole"] = json!(format!("${{{{ fromJSON(needs.{LANES_JOB}.outputs.{key}) }}}}"));

@@ -819,7 +819,8 @@ pub struct LaneCount {
 
 pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<LaneCount, String> {
     let own = if matches!(stage, "typecheck-lint-unit-tests" | "flow-tests") { lane_tests(stage, lane, tests) } else { tests.to_vec() };
-    let mut keys: Vec<String> = own.iter().map(unit_key).collect();
+    let by_name = matches!(stage, "browser-e2e-tests" | "android-e2e-tests" | "ios-e2e-tests");
+    let mut keys: Vec<String> = own.iter().map(|t| if by_name { t["name"].as_str().unwrap_or_default().to_string() } else { unit_key(t) }).collect();
     keys.sort();
     keys.dedup();
     let (mut total, mut largest, mut oversized, mut unmeasured) = (0u64, 0u64, Vec::new(), Vec::new());
@@ -838,7 +839,10 @@ pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weig
         largest = largest.max(cost);
     }
     let shard = target_s.max(largest).max(1);
-    Ok(LaneCount { count: (total.div_ceil(shard) as usize) + unmeasured.len(), oversized, unmeasured })
+    let count = (total.div_ceil(shard) as usize) + unmeasured.len();
+    // one emulator at a time: the Android stage is one shard
+    let count = if stage == "android-e2e-tests" { count.min(1) } else { count };
+    Ok(LaneCount { count, oversized, unmeasured })
 }
 
 fn print_lane_count(stage: &str, tests: &[Value], rest: &[String]) -> i32 {

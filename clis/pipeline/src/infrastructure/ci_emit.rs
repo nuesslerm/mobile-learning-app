@@ -94,6 +94,9 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
                     body.insert(key.into(), job[key].clone());
                 }
             }
+            if let Some(matrix) = job["matrix_whole"].as_str() {
+                body.insert("strategy".into(), json!({"fail-fast": false, "matrix": matrix}));
+            }
             out.insert(id.to_string(), Value::Object(body));
             continue;
         }
@@ -140,7 +143,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
                 {"name": "Cache misses", "if": "!cancelled()", "timeout-minutes": 3, "env": {"WF_CI_LEDGERS": "${{ runner.temp }}/ci-db", "GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci cache-misses --send"},
                 {"name": "CI database", "if": "!cancelled()", "timeout-minutes": 5, "run": "mapfile -t files < <(find \"$RUNNER_TEMP/ci-db\" \"$RUNNER_TEMP/wf-ci-db\" -name rows.sqlite 2>/dev/null)\n[ \"${#files[@]}\" -gt 0 ] || { echo \"no job kept CI database rows\"; exit 1; }\nwf ci db merge \"${files[@]}\"\n"},
                 {"name": "Postgres copies", "if": "!cancelled()", "timeout-minutes": 10, "run": "wf ci db pg-load --to SUPABASE_DB_URL\nwf ci db pg-load --to NEON_DATABASE_URL\n"},
-                {"name": "Shard report", "if": "!cancelled() && needs.browser-1.result != 'skipped'", "timeout-minutes": 3, "env": {"GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""}
+                {"name": "Shard report", "if": "!cancelled() && needs.browser.result != 'skipped'", "timeout-minutes": 3, "env": {"GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""}
             ]
         }),
     );

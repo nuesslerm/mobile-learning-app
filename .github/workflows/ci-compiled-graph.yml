@@ -26,11 +26,9 @@ jobs:
       cli-e2e: "${{ steps.affected.outputs.cli-e2e }}"
       integration: "${{ steps.affected.outputs.integration }}"
       web-export: "${{ steps.affected.outputs.web-export }}"
-      browser-1: "${{ steps.affected.outputs.browser-1 }}"
-      browser-2: "${{ steps.affected.outputs.browser-2 }}"
-      browser-3: "${{ steps.affected.outputs.browser-3 }}"
+      browser: "${{ steps.affected.outputs.browser }}"
       eas-android: "${{ steps.affected.outputs.eas-android }}"
-      android-1: "${{ steps.affected.outputs.android-1 }}"
+      android: "${{ steps.affected.outputs.android }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -65,11 +63,9 @@ jobs:
           if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration=true" >> "$GITHUB_OUTPUT"; else echo "integration=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "web-export=true" >> "$GITHUB_OUTPUT"; else echo "web-export=false" >> "$GITHUB_OUTPUT"; fi
-          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-1=true" >> "$GITHUB_OUTPUT"; else echo "browser-1=false" >> "$GITHUB_OUTPUT"; fi
-          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-2=true" >> "$GITHUB_OUTPUT"; else echo "browser-2=false" >> "$GITHUB_OUTPUT"; fi
-          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-3=true" >> "$GITHUB_OUTPUT"; else echo "browser-3=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser=true" >> "$GITHUB_OUTPUT"; else echo "browser=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "eas-android=true" >> "$GITHUB_OUTPUT"; else echo "eas-android=false" >> "$GITHUB_OUTPUT"; fi
-          if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "android-1=true" >> "$GITHUB_OUTPUT"; else echo "android-1=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "android=true" >> "$GITHUB_OUTPUT"; else echo "android=false" >> "$GITHUB_OUTPUT"; fi
   wf-build:
     name: wf-build
     needs:
@@ -116,6 +112,10 @@ jobs:
       cli_e2e: "${{ steps.counts.outputs.cli_e2e }}"
       integration_count: "${{ steps.counts.outputs.integration_count }}"
       integration: "${{ steps.counts.outputs.integration }}"
+      browser_count: "${{ steps.counts.outputs.browser_count }}"
+      browser: "${{ steps.counts.outputs.browser }}"
+      android_count: "${{ steps.counts.outputs.android_count }}"
+      android: "${{ steps.counts.outputs.android }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -161,9 +161,15 @@ jobs:
           n=$(count integration-tests integration)
           echo "integration_count=$n" >> "$GITHUB_OUTPUT"
           echo "integration=$(matrix "$n")" >> "$GITHUB_OUTPUT"
+          n=$(count browser-e2e-tests browser)
+          echo "browser_count=$n" >> "$GITHUB_OUTPUT"
+          echo "browser=$(matrix "$n")" >> "$GITHUB_OUTPUT"
+          n=$(count android-e2e-tests android)
+          echo "android_count=$n" >> "$GITHUB_OUTPUT"
+          echo "android=$(matrix "$n")" >> "$GITHUB_OUTPUT"
           { echo '### Lane shards'; echo '```json'; cat "$RUNNER_TEMP/counts.jsonl"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   rust-checks:
-    name: "rust-checks ${{ matrix.n }}/${{ matrix.of }}"
+    name: "${{ matrix.n && format('rust-checks {0}/{1}', matrix.n, matrix.of) || 'rust-checks' }}"
     needs:
       - lanes
       - plan
@@ -197,7 +203,7 @@ jobs:
       - name: typecheck-lint-unit-tests
         run: "wf test run --stage typecheck-lint-unit-tests --lane rust-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
   rust-flow:
-    name: "rust-flow ${{ matrix.n }}/${{ matrix.of }}"
+    name: "${{ matrix.n && format('rust-flow {0}/{1}', matrix.n, matrix.of) || 'rust-flow' }}"
     needs:
       - lanes
       - plan
@@ -231,7 +237,7 @@ jobs:
       - name: flow-tests
         run: "wf test run --stage flow-tests --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
   node-checks:
-    name: "node-checks ${{ matrix.n }}/${{ matrix.of }}"
+    name: "${{ matrix.n && format('node-checks {0}/{1}', matrix.n, matrix.of) || 'node-checks' }}"
     needs:
       - lanes
       - plan
@@ -263,7 +269,7 @@ jobs:
       - name: typecheck-lint-unit-tests
         run: "wf test run --stage typecheck-lint-unit-tests --lane node-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
   node-flow:
-    name: "node-flow ${{ matrix.n }}/${{ matrix.of }}"
+    name: "${{ matrix.n && format('node-flow {0}/{1}', matrix.n, matrix.of) || 'node-flow' }}"
     needs:
       - lanes
       - plan
@@ -295,7 +301,7 @@ jobs:
       - name: flow-tests
         run: "wf test run --stage flow-tests --lane node-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
   cli-e2e:
-    name: "cli-e2e ${{ matrix.n }}/${{ matrix.of }}"
+    name: "${{ matrix.n && format('cli-e2e {0}/{1}', matrix.n, matrix.of) || 'cli-e2e' }}"
     needs:
       - lanes
       - plan
@@ -330,7 +336,7 @@ jobs:
       - name: cli-e2e-tests
         run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
   integration:
-    name: "integration ${{ matrix.n }}/${{ matrix.of }}"
+    name: "${{ matrix.n && format('integration {0}/{1}', matrix.n, matrix.of) || 'integration' }}"
     needs:
       - lanes
       - plan
@@ -382,13 +388,14 @@ jobs:
       sha: "${{ github.sha }}"
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
-  browser-1:
-    name: "browser 1/3 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +17"
+  browser:
+    name: "${{ matrix.n && format('browser {0}/{1}', matrix.n, matrix.of) || 'browser' }}"
     needs:
+      - lanes
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.browser_count != '0') && needs.plan.outputs.browser == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -396,55 +403,16 @@ jobs:
       id-token: write
     with:
       platform: browser
-      shard: 1
-      shards: 3
+      shard: "${{ matrix.n }}"
+      shards: "${{ matrix.of }}"
       sha: "${{ github.sha }}"
       base: "${{ github.event.before }}"
       export_artifact: web-export-dist
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
-  browser-2:
-    name: "browser 2/3 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +17"
-    needs:
-      - plan
-      - web-export
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-2 == 'true')"
-    uses: ./.github/workflows/e2e-tests.yml
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    with:
-      platform: browser
-      shard: 2
-      shards: 3
-      sha: "${{ github.sha }}"
-      base: "${{ github.event.before }}"
-      export_artifact: web-export-dist
-    secrets:
-      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
-  browser-3:
-    name: "browser 3/3 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +17"
-    needs:
-      - plan
-      - web-export
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-3 == 'true')"
-    uses: ./.github/workflows/e2e-tests.yml
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    with:
-      platform: browser
-      shard: 3
-      shards: 3
-      sha: "${{ github.sha }}"
-      base: "${{ github.event.before }}"
-      export_artifact: web-export-dist
-    secrets:
-      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+    strategy:
+      fail-fast: false
+      matrix: "${{ fromJSON(needs.lanes.outputs.browser) }}"
   eas-android:
     name: "eas-update · android e2e"
     needs:
@@ -491,13 +459,14 @@ jobs:
           path: "${{ runner.temp }}/eas-pointer"
           retention-days: 2
           if-no-files-found: error
-  android-1:
-    name: "android 1/1 · e2e-android · e2e-agent-dock-android, e2e-console-sheet-android, e2e-editor-highlight +4"
+  android:
+    name: "${{ matrix.n && format('android {0}/{1}', matrix.n, matrix.of) || 'android' }}"
     needs:
       - eas-android
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.android-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.android_count != '0') && needs.plan.outputs.android == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -505,14 +474,17 @@ jobs:
       id-token: write
     with:
       platform: android
-      shard: 1
-      shards: 1
+      shard: "${{ matrix.n }}"
+      shards: "${{ matrix.of }}"
       sha: "${{ github.sha }}"
       base: "${{ github.event.before }}"
       eas_update: "${{ needs.eas-android.result }}"
       update_branch: e2e
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+    strategy:
+      fail-fast: false
+      matrix: "${{ fromJSON(needs.lanes.outputs.android) }}"
   ci-report:
     name: ci-report
     needs:
@@ -526,11 +498,9 @@ jobs:
       - cli-e2e
       - integration
       - web-export
-      - browser-1
-      - browser-2
-      - browser-3
+      - browser
       - eas-android
-      - android-1
+      - android
     if: "always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')"
     runs-on: ubuntu-24.04
     permissions:
@@ -601,7 +571,7 @@ jobs:
           wf ci db pg-load --to SUPABASE_DB_URL
           wf ci db pg-load --to NEON_DATABASE_URL
       - name: "Shard report"
-        if: "!cancelled() && needs.browser-1.result != 'skipped'"
+        if: "!cancelled() && needs.browser.result != 'skipped'"
         timeout-minutes: 3
         env:
           GITHUB_RUN_ID: "${{ github.run_id }}"
@@ -619,11 +589,9 @@ jobs:
       - cli-e2e
       - integration
       - web-export
-      - browser-1
-      - browser-2
-      - browser-3
+      - browser
       - eas-android
-      - android-1
+      - android
     if: "always()"
     runs-on: ubuntu-latest
     steps:
