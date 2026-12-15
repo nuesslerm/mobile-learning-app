@@ -181,4 +181,9 @@ mod tests {
         assert!(label(3).contains('3'));
         assert_ne!(user(1), user(2));
     }
+
+    #[test]
+    fn given_two_slots_when_their_listener_ports_are_asked_then_they_differ() {
+        assert_ne!(listener_port(1), listener_port(2));
+    }
 }
