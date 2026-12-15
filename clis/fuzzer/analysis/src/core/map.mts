@@ -54,7 +54,7 @@ type Context = {
   returnedMember: (access: ts.PropertyAccessExpression | ts.Identifier, declaration: Declaration) => ts.Node | undefined;
   promise: (node: ts.Expression) => boolean;
   isQueryRefetch: (node: ts.Node) => boolean;
-  runtimeEffect: (call: ts.CallExpression) => Effect | undefined;
+  runtimeEffect: (node: ts.CallExpression | ts.PropertyAccessExpression) => Effect | undefined;
   externalUrlHost: (input: ts.Node) => string | undefined;
   isUseRef: (expression: ts.Expression) => boolean;
   isSource: SourceFilter;
@@ -145,11 +145,22 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
         return webHost((type as ts.TemplateLiteralType).texts[0], false);
       }
     },
-    runtimeEffect(call: ts.CallExpression): Effect | undefined {
-      const { expression: callee } = call;
+    runtimeEffect(node: ts.CallExpression | ts.PropertyAccessExpression): Effect | undefined {
+      const callee = ts.isCallExpression(node) ? node.expression : node;
       if (!ts.isPropertyAccessExpression(callee)) return;
       const operation = callee.name.text;
       const expression = callee.getText();
+      if (operation === 'dismiss') {
+        const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
+        if (imported && ts.isImportSpecifier(imported) && (imported.propertyName ?? imported.name).text === 'Keyboard') {
+          const module = imported.parent.parent.parent.moduleSpecifier;
+          if (ts.isStringLiteral(module) && module.text === 'react-native') {
+            return { kind: 'keyboard-dismiss', keyboardDismiss: { surface: 'native', expression } };
+          }
+        }
+      }
+      if (!ts.isCallExpression(node)) return;
+      const call = node;
       if (operation === 'abort') {
         const standard = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
           const method = signature.getDeclaration();
@@ -185,15 +196,6 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
         const request = { operation, expression: call.getText(), requiresConnection: Boolean(callee.questionDotToken) };
         if (confirmed) return browser ? { kind: 'browser-request', browserRequest: request }
           : { kind: 'terminal-request', terminalRequest: request };
-      }
-      if (operation === 'dismiss') {
-        const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
-        if (imported && ts.isImportSpecifier(imported) && (imported.propertyName ?? imported.name).text === 'Keyboard') {
-          const module = imported.parent.parent.parent.moduleSpecifier;
-          if (ts.isStringLiteral(module) && module.text === 'react-native') {
-            return { kind: 'keyboard-dismiss', keyboardDismiss: { surface: 'native', expression } };
-          }
-        }
       }
       if (operation === 'getStringAsync' || operation === 'setStringAsync') {
         const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
@@ -559,7 +561,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const forwardedWrite = directBinding && ownBindings.has(directBinding) && !primary?.guards?.length
             ? firstWrite : undefined;
           const promotesFallback = (firstWrite?.storage === 'zustand' && firstWrite.storeArguments) ||
-            primary?.sheetDismiss || primary?.afterRouteGate || (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
+            primary?.sheetDismiss || primary?.afterRouteGate || primary?.fromParentDrawer ||
+            (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
             primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
              primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||

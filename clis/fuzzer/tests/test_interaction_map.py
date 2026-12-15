@@ -908,6 +908,38 @@ class InteractionMapTests(unittest.TestCase):
         editor = next(row for row in actions if (row["selector"] or {}).get("value") == "Editor")
         self.assertIn({"expression": "focused screen can start a navigation action", "when": True}, editor["conditions"])
 
+    def test_given_direct_keyboard_dismiss_and_parent_drawer_dispatch_when_mapped_then_both_resolve(self) -> None:
+        self.write("node_modules/react-native/index.d.ts", """
+            export const Keyboard: { dismiss: () => void };
+            export const View: unknown;
+        """)
+        self.write("app/index.tsx", """
+            import { Keyboard } from 'react-native';
+            declare const navigation: { getParent: () => { dispatch: (action: { type: string }) => void } | undefined };
+            export default function Home() {
+              const openDrawer = useCallback(() => {
+                navigation.getParent()?.dispatch({ type: 'OPEN_DRAWER' });
+              }, []);
+              return <>
+                <SearchPill testID="Search" onSubmit={Keyboard.dismiss} />
+                <IconButton testID="Menu" onPress={openDrawer} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = mapped["interactions"]
+        edges = {row["action"]: row for row in mapped["graph"]["edges"]}
+        nodes = {row["id"]: row for row in mapped["graph"]["nodes"]}
+        search = next(row for row in actions if (row["selector"] or {}).get("value") == "Search")
+        self.assertEqual(search["action"], "keyboard-dismiss")
+        self.assertEqual(search["keyboardDismiss"], {"surface": "native", "expression": "Keyboard.dismiss"})
+        self.assertEqual(search["resolution"], "conditional")
+        self.assertEqual(nodes[edges[search["id"]]["to"]]["state"]["kind"], "keyboard-dismiss")
+        menu = next(row for row in actions if (row["selector"] or {}).get("value") == "Menu")
+        self.assertEqual(menu["action"], "drawer-open")
+        self.assertEqual(menu["conditions"], [{"expression": "navigation.getParent()", "when": True}])
+        self.assertEqual(nodes[edges[menu["id"]]["to"]]["state"], {"kind": "overlay", "overlay": "sidebar", "open": True})
+
     def test_given_bottom_sheet_buttons_when_mapped_then_the_correct_callbacks_follow_dismissal(self) -> None:
         self.write("app/index.tsx", """
             import { BottomSheet } from '@lib/skin/ui';

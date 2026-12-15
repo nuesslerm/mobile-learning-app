@@ -34,6 +34,7 @@ export type Effect = {
   sheetDismiss?: SheetDismiss;
   abortRequest?: string;
   afterRouteGate?: true;
+  fromParentDrawer?: true;
   fromSelectionInput?: true;
   afterOptionalHandler?: true;
   afterPromise?: true;
@@ -205,16 +206,24 @@ function callAction(ts: Compiler, call: ts.CallExpression, sheets: ReadonlyMap<s
       && name === 'openURL' && isLinking(ts, callee.expression, declaration)) {
     return { kind: 'open-url', argument: arg };
   }
-  if (ts.isPropertyAccessExpression(callee) && /^(?:router|nav|navigation|drawer)$/.test(callee.expression.getText())) {
-    if (name === 'dispatch' && arg && ts.isObjectLiteralExpression(arg)) {
-      const type = arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'type');
-      const action = type && literal(ts, type.initializer);
-      if (action === 'OPEN_DRAWER' || action === 'CLOSE_DRAWER') {
-        return { kind: action === 'OPEN_DRAWER' ? 'drawer-open' : 'drawer-close', target: 'sidebar' };
+  if (ts.isPropertyAccessExpression(callee)) {
+    const receiver = callee.expression.getText();
+    const fromParentDrawer = /^(?:nav|navigation)\.getParent\(\)$/.test(receiver);
+    if (/^(?:router|nav|navigation|drawer)$/.test(receiver) || fromParentDrawer) {
+      if (name === 'dispatch' && arg && ts.isObjectLiteralExpression(arg)) {
+        const type = arg.properties.filter(ts.isPropertyAssignment).find(prop => prop.name.getText() === 'type');
+        const action = type && literal(ts, type.initializer);
+        if (action === 'OPEN_DRAWER' || action === 'CLOSE_DRAWER') {
+          return {
+            kind: action === 'OPEN_DRAWER' ? 'drawer-open' : 'drawer-close',
+            target: 'sidebar',
+            ...(fromParentDrawer ? { fromParentDrawer: true } : {}),
+          };
+        }
       }
+      const kind = name && NAVIGATION_METHODS.get(name);
+      if (kind) return { kind, argument: arg };
     }
-    const kind = name && NAVIGATION_METHODS.get(name);
-    if (kind) return { kind, argument: arg };
   }
   const helper = ts.isIdentifier(callee) && NAVIGATION_HELPERS.get(callee.text);
   if (helper) return { kind: helper, argument: arg };
@@ -362,7 +371,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
                                  returnedHandler?: (access: ts.PropertyAccessExpression | ts.Identifier) => ts.Node | undefined;
                                  promise?: (node: ts.Expression) => boolean;
                                  isQueryRefetch?: (node: ts.Node) => boolean;
-                                 runtimeEffect?: (call: ts.CallExpression) => Effect | undefined;
+                                 runtimeEffect?: (node: ts.CallExpression | ts.PropertyAccessExpression) => Effect | undefined;
                                  isUseRef?: (expression: ts.Expression) => boolean;
                                  followSetterAliases?: boolean;
                                } = {}): Effect[] {
@@ -423,10 +432,14 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
         ? localWrite(ts, node.expression, declaration,
           literalArgument(ts, node.arguments[0], declaration, bindings) ?? node.arguments[0], input, followSetterAliases) : undefined;
       const stateEffects = local ? [local] : navigation ? [] : zustandWrites(ts, node.expression, declaration, node.arguments);
-      if (navigation) actions.push({
-        ...navigation, argument: literalArgument(ts, navigation.argument, declaration, bindings) ?? navigation.argument,
-        guards: context,
-      });
+      if (navigation) {
+        const navGuards = ts.isPropertyAccessExpression(node.expression) && node.expression.questionDotToken
+          ? [...context, { expression: node.expression.expression.getText(), when: true }] : context;
+        actions.push({
+          ...navigation, argument: literalArgument(ts, navigation.argument, declaration, bindings) ?? navigation.argument,
+          guards: navGuards,
+        });
+      }
       for (const stateEffect of stateEffects) actions.push({ kind: 'state-write', stateEffect, guards: context });
       if (!navigation && !stateEffects.length) {
         const callee = node.expression;
@@ -477,6 +490,11 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
       if (isQueryRefetch?.(node)) {
         actions.push({ kind: 'query-refetch', queryRefetch: node.getText(), guards });
+        return;
+      }
+      const runtime = ts.isPropertyAccessExpression(node) ? runtimeEffect?.(node) : undefined;
+      if (runtime) {
+        actions.push({ ...runtime, guards });
         return;
       }
       const local = INPUT_EVENTS.has(event) ? localWrite(ts, node, declaration, undefined,

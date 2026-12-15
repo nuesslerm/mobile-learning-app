@@ -114,7 +114,7 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
   const back = () => backTo(currentLesson ? '/tamil/alphabet' : '/tamil/handwriting');
 
   return (
-    <CourseLayout title={title} onBack={back} testID={subject ? 'TamilWriteScreen' : 'TamilWriteMissing'}
+    <CourseLayout title={title} testID={subject ? 'TamilWriteScreen' : 'TamilWriteMissing'}
       header={<ScreenHeader glass title={title} subtitle={subject?.label} onBack={back}
         testID={subject ? 'TamilWriteHeader' : 'TamilWriteMissingHeader'} />}>
       {!subject ? <CourseMessage text="No letter or word with that id." /> : (
