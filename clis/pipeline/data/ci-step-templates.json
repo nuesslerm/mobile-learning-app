@@ -20,7 +20,8 @@
       "tailnet": "false"
     },
     "tools": {
-      "playwright": "true"
+      "playwright": "true",
+      "references": "true"
     }
   },
   "browser": {

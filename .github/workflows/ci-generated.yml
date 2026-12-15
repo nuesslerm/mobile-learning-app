@@ -235,6 +235,7 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           playwright: "true"
+          references: "true"
       - name: "check:bundle:editor"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -409,6 +410,7 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           playwright: "true"
+          references: "true"
       - name: "check:bundle:pyodide"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -590,6 +592,7 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           playwright: "true"
+          references: "true"
       - name: "check:bundle"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
