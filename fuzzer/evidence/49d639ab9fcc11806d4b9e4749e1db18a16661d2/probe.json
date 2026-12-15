@@ -1,0 +1,6 @@
+{
+  "platform": "browser",
+  "fixture": "editor-normalized-from-library-light",
+  "build": "2a492ecd4088979e0be599f34027245bd154a6d3-sidebar-fixtures",
+  "fingerprint": "bc992e6afa5267cb59b02185d2c6650f412065084b4aebe8748e480f61999a1b"
+}
