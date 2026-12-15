@@ -1649,12 +1649,13 @@ jobs:
       # the iOS bundle once more without bytecode, where the compiler's call sites can be counted; the counts go to the run
       # comment and to CI_METRIC as ci.compiler.output, and a bundle the compiler barely touched fails the job. Measured on
       # the single-skin build (the lab build cannot flatten a screen's boxes: its Row, Stack and Text pick a skin at runtime): 619
-      # hoisted styles, 208 theme-bound views, 100 stacks left to the runtime. --clear because the lab export above leaves transforms in Metro's cache that a single-skin export would reuse (it measured the lab numbers, 214 and 40); the cache is saved first, so the clear costs only this step. The floors sit well inside that gap, so only a compiler that stopped working trips them.
+      # hoisted styles, 208 theme-bound views, 100 stacks left to the runtime. The Tamagui plan cache (node_modules/.cache/tamagui/plans, which --clear and compilerCacheRoot do not reach) is deleted first: the lab export above fills it with plans made for a runtime skin pick, and a single-skin export reuses them (it measured the lab numbers, 214 and 40). The floors sit well inside that gap, so only a compiler that stopped working trips them.
       - name: Check what the Tamagui compiler left in the iOS bundle
         if: ${{ success() }}
         timeout-minutes: 20
         working-directory: frontend/mla-tamagui
         run: |
+          rm -rf node_modules/.cache/tamagui
           pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --clear --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
           out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
           echo "$out"

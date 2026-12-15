@@ -5777,6 +5777,7 @@ jobs:
         timeout-minutes: 20
         working-directory: frontend/mla-tamagui
         run: |
+          rm -rf node_modules/.cache/tamagui
           pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --clear --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
           out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
           echo "$out"
