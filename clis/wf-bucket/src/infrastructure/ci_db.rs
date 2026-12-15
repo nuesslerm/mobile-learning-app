@@ -948,7 +948,11 @@ pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
                 Ok(rows.iter().filter_map(|r| r["name"].as_str().map(str::to_string)).collect())
             };
             let (theirs, ours) = (columns("other")?, columns("main")?);
-            let shared: Vec<String> = theirs.into_iter().filter(|c| ours.contains(c)).map(|c| format!("\"{c}\"")).collect();
+            // SQLite column names are case-insensitive: a table made as `RUN_ID` and one made as `run_id` are the same column
+            let shared: Vec<String> = theirs.into_iter().filter(|c| ours.iter().any(|o| o.eq_ignore_ascii_case(c))).map(|c| format!("\"{c}\"")).collect();
+            if shared.is_empty() {
+                continue;
+            }
             let list = shared.join(", ");
             copied += into.execute(&format!("INSERT OR IGNORE INTO main.\"{name}\" ({list}) SELECT {list} FROM other.\"{name}\""), &[])? as usize;
         }
@@ -1126,6 +1130,23 @@ mod tests {
         assert_eq!(dropped, 1);
         assert_eq!(conn.scalar("SELECT group_concat(run_id) FROM (SELECT run_id FROM CI_STEP ORDER BY CAST(run_id AS INTEGER))", &[]).unwrap(), json!("10,11"));
         assert_eq!(conn.scalar("SELECT COUNT(*) FROM CI_RUN", &[]).unwrap(), json!(2));
+    }
+
+    #[test]
+    fn given_a_sealed_table_with_upper_case_columns_when_a_job_database_with_lower_case_ones_is_merged_then_its_rows_are_kept() {
+        // Given the sealed database made its CI_CONCURRENCY with RUN_ID and the job database made it with run_id
+        let dir = tempfile::tempdir().unwrap();
+        let sealed = Connection::open(&dir.path().join("sealed.sqlite")).unwrap();
+        sealed.execute_batch("CREATE TABLE CI_CONCURRENCY (RUN_ID TEXT, BUSY INTEGER);").unwrap();
+        let job = dir.path().join("rows.sqlite");
+        let theirs = Connection::open(&job).unwrap();
+        theirs.execute_batch("CREATE TABLE CI_CONCURRENCY (run_id TEXT, busy INTEGER); INSERT INTO CI_CONCURRENCY VALUES ('7', 3);").unwrap();
+        drop(theirs);
+        // When the job database is merged
+        let merged = merge(&sealed, &job).unwrap();
+        // Then its row is in the sealed table instead of the merge failing on an empty column list
+        assert_eq!(merged, 1);
+        assert_eq!(sealed.scalar("SELECT BUSY FROM CI_CONCURRENCY WHERE RUN_ID = '7'", &[]).unwrap(), json!(3));
     }
 
     fn task(hash: &str) -> LedgerTask {
