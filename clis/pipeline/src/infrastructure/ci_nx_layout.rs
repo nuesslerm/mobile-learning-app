@@ -484,6 +484,16 @@ pub fn stage_spec(class_name: &str, stage: &str, index: usize, shards: usize, na
     json!({"id": id, "name": format!("{stage} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
 }
 
+/// The stage a class's targets run as: its tasks land in the CI ledger and the unit costs under the name of the hand-written stage that ran the same targets.
+fn ledger_stage(class_name: &str) -> &'static str {
+    match class_name {
+        "node" => "typecheck-lint-unit-tests",
+        "integration" => "integration-tests",
+        "cli-e2e" => "cli-e2e-tests",
+        _ => "flow-tests",
+    }
+}
+
 /// One job spec of `wf ci generate` per layout job: the class's template (runner, setup, tools) around one `nx run-many` per target, each over exactly the projects of that target in the job.
 pub fn job_spec(class_name: &str, index: usize, name: &str, tasks: &[Task], members: &[usize], templates: &Value) -> Value {
     let template = &templates[class_name];
@@ -517,7 +527,7 @@ pub fn job_spec(class_name: &str, index: usize, name: &str, tasks: &[Task], memb
         let mut projects = projects;
         projects.sort_unstable();
         let list = projects.join(",");
-        let run = format!("projects=\"{list}\"\nif [ \"$AFFECTED\" != all ]; then projects=$(printf '%s\\n' ${{projects//,/ }} | grep -xFf <(printf '%s\\n' \"${{AFFECTED//,/$'\\n'}}\") | paste -sd, - || true); fi\n[ -z \"$projects\" ] || pnpm exec nx run-many -t {target} -p \"$projects\"");
+        let run = format!("projects=\"{list}\"\nif [ \"$AFFECTED\" != all ]; then projects=$(printf '%s\\n' ${{projects//,/ }} | grep -xFf <(printf '%s\\n' \"${{AFFECTED//,/$'\\n'}}\") | paste -sd, - || true); fi\n[ -z \"$projects\" ] || wf ci run-targets --stage {} --target {target} --projects \"$projects\"", ledger_stage(class_name));
         steps.push(json!({"name": target, "env": {"AFFECTED": "${{ needs.plan.outputs.affected }}"}, "run": run}));
     }
     if let Some((_, save)) = sccache {
@@ -555,7 +565,7 @@ fn dynamic_job(class_name: &str, part: &[Task], templates: &Value) -> Value {
     }
     let targets: BTreeSet<&str> = part.iter().map(|t| split(&t.id).1).collect();
     for target in targets {
-        steps.push(json!({"name": target, "if": format!("${{{{ matrix.bin.t['{target}'] != '' }}}}"), "env": {"PROJECTS": format!("${{{{ matrix.bin.t['{target}'] }}}}")}, "run": format!("pnpm exec nx run-many -t {target} -p \"$PROJECTS\"")}));
+        steps.push(json!({"name": target, "if": format!("${{{{ matrix.bin.t['{target}'] != '' }}}}"), "env": {"PROJECTS": format!("${{{{ matrix.bin.t['{target}'] }}}}")}, "run": format!("wf ci run-targets --stage {} --target {target} --projects \"$PROJECTS\"", ledger_stage(class_name))}));
     }
     if let Some(stage) = sccache {
         steps.push(json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "continue-on-error": true, "if": "${{ !cancelled() }}", "with": {"driver": "github-actions", "mode": "save", "stage": stage, "shard": "${{ matrix.bin.i }}"}}));
@@ -647,8 +657,8 @@ mod tests {
         assert_eq!(spec["runs_on"], json!("ubuntu-24.04"));
         let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
         assert_eq!(runs.len(), 2);
-        assert!(runs[0].starts_with("projects=\"a,b\"") && runs[0].ends_with("pnpm exec nx run-many -t lint -p \"$projects\""));
-        assert!(runs[1].starts_with("projects=\"a\"") && runs[1].ends_with("pnpm exec nx run-many -t test:unit -p \"$projects\""));
+        assert!(runs[0].starts_with("projects=\"a,b\"") && runs[0].ends_with("wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects \"$projects\""));
+        assert!(runs[1].starts_with("projects=\"a\"") && runs[1].ends_with("wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects \"$projects\""));
     }
 
     #[test]

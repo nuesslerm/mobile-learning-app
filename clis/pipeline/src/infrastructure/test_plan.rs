@@ -737,7 +737,7 @@ pub fn github_output(plan: &Value) -> String {
 
 /// The write scope of a stage run: `wf check --pushed` sets `WF_PUSH_TO_DEV` for a push to `dev`, whose HEAD is about to be on
 /// origin/dev; every other run is a clean-tree run.
-fn stage_scope() -> wf_bucket::cache::Scope {
+pub(crate) fn stage_scope() -> wf_bucket::cache::Scope {
     if std::env::var_os("WF_PUSH_TO_DEV").is_some_and(|v| !v.is_empty()) { wf_bucket::cache::Scope::Pushed } else { wf_bucket::cache::Scope::Tree }
 }
 
