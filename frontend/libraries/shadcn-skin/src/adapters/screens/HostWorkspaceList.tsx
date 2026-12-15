@@ -80,7 +80,7 @@ export function HostWorkspaceList(props: HostWorkspaceListProps) {
                   key={row.id}
                   accessibilityLabel={row.name}
                   accessibilityRole="button"
-                  onPress={() => props.onSelect(row.id)}
+                  onPress={props.onSelect && (() => props.onSelect?.(row.id))}
                   onLongPress={
                     props.onActions && (() => props.onActions?.(row.id))
                   }

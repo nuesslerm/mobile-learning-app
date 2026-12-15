@@ -65,7 +65,6 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
         availability={state.offline && <AvailabilityNotice reconnecting onAction={state.retry} />}
         retry={!state.offline && state.error ? state.retry : undefined}
         onBack={goBack}
-        onSelect={() => {}}
       />
     );
   if (state.pair === null || (!threadId && state.pair === undefined)) {

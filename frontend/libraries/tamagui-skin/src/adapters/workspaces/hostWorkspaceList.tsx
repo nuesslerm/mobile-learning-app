@@ -12,7 +12,7 @@ type Row = Section['rows'][number];
 
 const CONTENT = { paddingBottom: 16, gap: 12 } as const;
 
-function WorkspaceRow({ row, onSelect, onActions }: { row: Row; onSelect: () => void; onActions?: () => void }) {
+function WorkspaceRow({ row, onSelect, onActions }: { row: Row; onSelect?: () => void; onActions?: () => void }) {
   return (
     <XStack
       role="button"
@@ -116,7 +116,7 @@ export function HostWorkspaceList(props: HostWorkspaceListProps) {
             {(!label || !folded(key)) && rows.length > 0 ? (
               <InsetGroup testID="skin-workspaces-rows">
                 {rows.map((row) => (
-                  <WorkspaceRow key={row.id} row={row} onSelect={() => props.onSelect(row.id)} onActions={props.onActions && (() => props.onActions?.(row.id))} />
+                  <WorkspaceRow key={row.id} row={row} onSelect={props.onSelect && (() => props.onSelect?.(row.id))} onActions={props.onActions && (() => props.onActions?.(row.id))} />
                 ))}
               </InsetGroup>
             ) : null}

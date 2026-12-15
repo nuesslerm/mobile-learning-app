@@ -19,7 +19,7 @@ export interface HostWorkspaceListProps {
   retry?: () => void;
   onBack: () => void;
   onActions?: (id: string) => void;
-  onSelect: (id: string) => void;
+  onSelect?: (id: string) => void;
 }
 
 export interface WorkspaceActionsProps {
