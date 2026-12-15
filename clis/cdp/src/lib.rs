@@ -158,6 +158,11 @@ pub(crate) fn host_and_port(url: &str) -> Result<(String, u16), String> {
 
 impl Cdp {
     pub fn connect(ws_url: &str) -> Result<Cdp, String> {
+        Self::connect_with_origin(ws_url, None)
+    }
+
+    /// For a server that refuses an upgrade without an `Origin` (Metro's inspector proxy answers 401).
+    pub fn connect_with_origin(ws_url: &str, origin: Option<&str>) -> Result<Cdp, String> {
         let _span = tracing::info_span!("cdp.connect").entered();
         if !ws_url.starts_with("ws://") {
             return Err(format!("not a ws:// URL: {ws_url}"));
@@ -168,7 +173,11 @@ impl Cdp {
         let writes = Arc::new(Mutex::new(()));
         let wire = |stream: &TcpStream| -> Result<Wire, String> { Ok(Wire { stream: stream.try_clone().map_err(|e| e.to_string())?, writes: Arc::clone(&writes) }) };
         let config = WebSocketConfig::default().max_message_size(None).max_frame_size(None);
-        let (mut reader, _) = tungstenite::client::client_with_config(ws_url, wire(&stream)?, Some(config)).map_err(|e| format!("WebSocket upgrade refused: {e}"))?;
+        let mut request = tungstenite::client::IntoClientRequest::into_client_request(ws_url).map_err(|e| format!("bad WebSocket URL {ws_url}: {e}"))?;
+        if let Some(origin) = origin {
+            request.headers_mut().insert("Origin", origin.parse().map_err(|e| format!("bad Origin {origin}: {e}"))?);
+        }
+        let (mut reader, _) = tungstenite::client::client_with_config(request, wire(&stream)?, Some(config)).map_err(|e| format!("WebSocket upgrade refused: {e}"))?;
         let writer: Writer = Arc::new(Mutex::new(WebSocket::from_raw_socket(wire(&stream)?, tungstenite::protocol::Role::Client, Some(config))));
         let shared = Arc::new(Shared { pending: Mutex::new(HashMap::new()), events: Mutex::new(VecDeque::new()), paused: Mutex::new(None), debug: Mutex::new(None), activity: Mutex::new(None) });
         let next_id = Arc::new(AtomicU64::new(1));

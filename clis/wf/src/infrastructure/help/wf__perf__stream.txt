@@ -1,5 +1,7 @@
-Usage: wf perf stream [--port 8099] [--log <samples.jsonl>] [--site <dashboard dist dir>]
+Usage: wf perf stream [--port 8099] [--log <samples.jsonl>] [--site <dashboard dist dir>] [--host-process <name>] [--functions-from <metro host:port>]
 
 Receives one sample per second from the app's perf recorder and serves them live. Prints one JSON line with the address, then runs until stopped.
 Routes: POST /samples (a JSON array), GET /poll?from=N (waits for the next sample), GET /summary.json, GET /export.json, POST /clear.
 --log appends every sample to a JSONL file. --site serves the built dashboard (`pnpm --filter @tooling/perf-dashboard build`, then its dist/).
+--host-process <name> fills a zero CPU or memory reading with the host's reading of the processes whose command contains <name> (for a simulator, `Expo Go.app`); the app's own readings need the native toolkit.
+--functions-from <host:port> samples the JS thread over Hermes' debugger protocol through Metro's inspector (for example 127.0.0.1:8097) and fills each sample's per-function self time (JS Top).

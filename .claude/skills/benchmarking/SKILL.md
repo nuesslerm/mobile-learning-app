@@ -38,6 +38,7 @@ Never launch an automated batch before one manual run on a fresh sim shows all o
 
 | Question | Rig | Artifact |
 | --- | --- | --- |
+| Everything at once, live, owned by us (fps, host CPU, memory, commits, renders, function self time)? | `wf perf stream --host-process "Expo Go.app" --functions-from <metro host:port> --site frontend/perf-dashboard/dist` plus the app started with `EXPO_PUBLIC_PERF_STREAM_URL`; dashboard at the stream's address; `/summary.json`, `/export.json` | JSONL log + summary JSON |
 | How much React work (commits, renders, wasted renders)? | Buoy `highlight-updates` begin/endMeasurement, or `measure_renders` | JSON from `endMeasurement` |
 | JS/UI fps, jank, heap over a gesture? | Buoy `perf-monitor` recording (Bench tab: Copy summary / Export JSON) | recording JSON |
 | CPU ms, frame cadence, memory growth per journey? | `wf perf frames --json` | `metrics` JSON per run |
@@ -69,6 +70,8 @@ Per run, same gestures every time (6 swipes down, 6 up, `--duration 500`, `50%,8
 | --- | --- | --- |
 | `highlight-updates` renders / commits / `totalRenderMs` | yes, same gestures | counts React work, load barely moves it |
 | `wf perf frames` `cpuMs`, frames, `loopGrowthBytes` | yes, with the load gate | wall-clock-sensitive, so reject loaded runs |
+| `wf perf stream` host CPU / memory | yes | CPU is CPU-time delta over wall time of the sim's app process (not `ps %cpu`, a decayed average); memory is RSS. UI fps stays 0 without the native toolkit |
+| `wf perf stream` function self time | yes | Hermes sampling over Metro's inspector (Origin header required), idle `[root]` excluded: it names `regExpPrototypeExec`, GC and real functions, unlike JS Top |
 | perf-monitor CPU % | no | reads 0 on a dev client without `react-native-performance-toolkit` (JS fallback) |
 | JS Top | totals only | `@buoy-gg/js-top` attributes ~99% to "unattributed" on the New Architecture (React and touch work cannot be wrapped from JS); use it only for busy % |
 | Buoy Desktop Bench tab | cross-check only | recordings (`perf-monitor startRecording/stopRecording/savePending`) are readable only in the Desktop UI; MCP cannot list their ids |

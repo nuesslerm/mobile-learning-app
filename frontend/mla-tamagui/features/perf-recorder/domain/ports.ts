@@ -1,4 +1,4 @@
-import type { FunctionTime, MetricReading, RenderTotals, Sample } from './sample';
+import type { MetricReading, RenderTotals, Sample } from './sample';
 
 export interface MetricSource {
   read(): MetricReading;
@@ -7,11 +7,6 @@ export interface MetricSource {
 /** Render work since the previous `drain`. */
 export interface RenderTally {
   drain(): RenderTotals;
-}
-
-/** Where the JS thread spent its time since the previous `drain`, by function. */
-export interface FunctionSampler {
-  drain(): Promise<FunctionTime[]>;
 }
 
 export interface SampleSink {

@@ -15,7 +15,7 @@ fn request(port: u16, head: &str, body: &str) -> String {
 fn start() -> u16 {
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let store = Arc::new(LogStore::new(None).unwrap());
-    std::thread::spawn(move || server::serve(&format!("127.0.0.1:{port}"), store, None).unwrap());
+    std::thread::spawn(move || server::serve(&format!("127.0.0.1:{port}"), store, None, Default::default()).unwrap());
     std::thread::sleep(Duration::from_millis(200));
     port
 }
@@ -47,7 +47,7 @@ fn given_a_site_directory_when_the_root_is_requested_then_its_index_is_served_an
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let store = Arc::new(LogStore::new(None).unwrap());
     let site = Some(dir.clone());
-    std::thread::spawn(move || server::serve(&format!("127.0.0.1:{port}"), store, site).unwrap());
+    std::thread::spawn(move || server::serve(&format!("127.0.0.1:{port}"), store, site, Default::default()).unwrap());
     std::thread::sleep(Duration::from_millis(200));
     assert!(request(port, "GET /", "").contains("<h1>dash</h1>"));
     assert!(request(port, "GET /../Cargo.toml", "").starts_with("HTTP/1.1 404"));

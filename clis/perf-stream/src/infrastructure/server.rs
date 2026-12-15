@@ -1,6 +1,6 @@
 use crate::domain::sample::Sample;
 use crate::domain::summary::summarize;
-use crate::domain::ports::SampleStore;
+use crate::domain::ports::{FunctionProbe, HostProbe, SampleStore};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,6 +11,26 @@ const TOP_FUNCTIONS: usize = 15;
 
 fn header(name: &str, value: &str) -> Header {
     Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("static header")
+}
+
+/// What the app could not measure itself, filled in from outside it: CPU and memory from the host, function time from the profiler.
+#[derive(Default, Clone)]
+pub struct Probes {
+    pub host: Option<Arc<dyn HostProbe>>,
+    pub functions: Option<Arc<dyn FunctionProbe>>,
+}
+
+fn fill(mut samples: Vec<Sample>, probes: &Probes) -> Vec<Sample> {
+    let reading = probes.host.as_ref().and_then(|p| p.read());
+    let top = probes.functions.as_ref().map(|p| p.drain()).unwrap_or_default();
+    for sample in &mut samples {
+        if let Some(reading) = reading {
+            if sample.cpu == 0.0 { sample.cpu = reading.cpu.unwrap_or(0.0); }
+            if sample.mem_mb == 0.0 { sample.mem_mb = reading.mem_mb; }
+        }
+        if sample.top.is_empty() { sample.top = top.clone(); }
+    }
+    samples
 }
 
 fn content_type(path: &Path) -> &'static str {
@@ -35,7 +55,7 @@ fn site_file(site: &Path, url_path: &str) -> Option<PathBuf> {
     file.is_file().then_some(file)
 }
 
-fn handle(mut request: Request, store: &dyn SampleStore, site: Option<&Path>) {
+fn handle(mut request: Request, store: &dyn SampleStore, site: Option<&Path>, probes: &Probes) {
     let path = request.url().split('?').next().unwrap_or("/").to_string();
     let json = |body: String| Response::from_string(body).with_header(header("Content-Type", "application/json")).with_header(header("Access-Control-Allow-Origin", "*"));
     let _ = match (request.method().clone(), path.as_str()) {
@@ -43,7 +63,7 @@ fn handle(mut request: Request, store: &dyn SampleStore, site: Option<&Path>) {
             let mut body = String::new();
             let parsed = request.as_reader().read_to_string(&mut body).map_err(|e| e.to_string())
                 .and_then(|_| serde_json::from_str::<Vec<Sample>>(&body).map_err(|e| e.to_string()))
-                .and_then(|samples| store.append(samples));
+                .and_then(|samples| store.append(fill(samples, probes)));
             match parsed {
                 Ok(()) => request.respond(json(r#"{"ok":true}"#.into())),
                 Err(error) => request.respond(json(serde_json::json!({ "ok": false, "error": error }).to_string()).with_status_code(400)),
@@ -69,12 +89,13 @@ fn handle(mut request: Request, store: &dyn SampleStore, site: Option<&Path>) {
 }
 
 /// Serves until the process ends; one thread per connection, since an event stream holds its connection open.
-pub fn serve(addr: &str, store: Arc<dyn SampleStore>, site: Option<PathBuf>) -> Result<(), String> {
+pub fn serve(addr: &str, store: Arc<dyn SampleStore>, site: Option<PathBuf>, probes: Probes) -> Result<(), String> {
     let server = Server::http(addr).map_err(|e| e.to_string())?;
     for request in server.incoming_requests() {
         let store = Arc::clone(&store);
         let site = site.clone();
-        std::thread::spawn(move || handle(request, store.as_ref(), site.as_deref()));
+        let probes = probes.clone();
+        std::thread::spawn(move || handle(request, store.as_ref(), site.as_deref(), &probes));
     }
     Ok(())
 }

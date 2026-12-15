@@ -1,6 +1,5 @@
 import { Logger } from '@lib/logging';
 import { createCommitTally } from '../data/commitTally';
-import { createHermesFunctionSampler } from '../data/hermesFunctionSampler';
 import { createHttpSink } from '../data/httpSink';
 import { createToolkitMetrics } from '../data/toolkitMetrics';
 import { createRecorder } from '../state/recorder';
@@ -15,7 +14,6 @@ export function startPerfRecorder(): void {
   const recorder = createRecorder({
     metrics: createToolkitMetrics(),
     renders: createCommitTally(),
-    functions: createHermesFunctionSampler(),
     sink: createHttpSink(url),
     clock: { now: Date.now },
     scheduler: { every: (ms, run) => { const id = setInterval(run, ms); return () => clearInterval(id); } },

@@ -23,11 +23,11 @@ pub fn run(args: &[String]) -> Option<i32> {
 }
 
 fn stream(args: &[String]) -> Option<i32> {
-    let parsed = parse_spec(args, &Spec { values: &["port", "log", "site"], positional: Positional::None, ..Spec::NONE })?;
+    let parsed = parse_spec(args, &Spec { values: &["port", "log", "site", "host-process", "functions-from"], positional: Positional::None, ..Spec::NONE })?;
     let addr = format!("127.0.0.1:{}", parsed.val("port").unwrap_or("8099"));
     let (log, site) = (parsed.val("log").map(Into::into), parsed.val("site").map(Into::into));
     println!("{}", json!({ "ok": true, "listening": format!("http://{addr}"), "feed": ["POST /samples", "GET /poll?from=N", "GET /summary.json", "GET /export.json"], "log": parsed.val("log"), "site": parsed.val("site") }));
-    match perf_stream::run(&addr, log, site) {
+    match perf_stream::run(&addr, perf_stream::Options { log, site, host_process: parsed.val("host-process").map(Into::into), functions_from: parsed.val("functions-from").map(Into::into) }) {
         Ok(()) => Some(0),
         Err(error) => { println!("{}", json!({ "ok": false, "error": error })); Some(1) }
     }

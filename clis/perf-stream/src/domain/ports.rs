@@ -9,3 +9,19 @@ pub trait SampleStore: Send + Sync {
     fn wait_from(&self, index: usize, timeout: Duration) -> Vec<Sample>;
     fn clear(&self);
 }
+
+/// What the host sees of the process being measured, from outside the app (the app's own CPU and memory readings need a native module Expo Go lacks).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HostReading {
+    pub cpu: Option<f64>,
+    pub mem_mb: f64,
+}
+
+pub trait HostProbe: Send + Sync {
+    fn read(&self) -> Option<HostReading>;
+}
+
+/// Where the JS thread spent its time since the previous call, by function.
+pub trait FunctionProbe: Send + Sync {
+    fn drain(&self) -> Vec<super::sample::FunctionTime>;
+}

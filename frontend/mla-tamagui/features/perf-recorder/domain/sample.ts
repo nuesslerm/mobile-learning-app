@@ -1,9 +1,4 @@
-export interface FunctionTime {
-  name: string;
-  selfMs: number;
-}
-
-/** One second of the app's perf; the wire format `wf perf stream` accepts. */
+/** One second of the app's perf; the wire format `wf perf stream` accepts. It adds what the app cannot see (CPU, memory, per-function time) from outside. */
 export interface Sample {
   t: number;
   jsFps: number;
@@ -13,7 +8,6 @@ export interface Sample {
   commits: number;
   renders: number;
   renderMs: number;
-  top: FunctionTime[];
 }
 
 export interface MetricReading {
