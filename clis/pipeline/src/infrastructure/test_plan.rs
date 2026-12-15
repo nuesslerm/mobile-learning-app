@@ -814,27 +814,32 @@ fn unit_key(t: &Value) -> String {
     }
 }
 
-/// What each unit of a stage costs on a shard, in seconds (`data/shard-weights.json`), and what one costs that is not listed.
+/// What each unit of a stage costs on a shard, in seconds (the pinned `shard-weights.json`), and what one costs that is not listed.
 pub struct Weights {
     pub units: std::collections::BTreeMap<String, u64>,
     pub default: u64,
 }
 
-/// The file the run's first job pinned beside the `wf` binary (`wf ci plan shard-weights --pin`): every job of a run installs the same artifact, so every shard
-/// deals from one snapshot of the published weights even when another run publishes meanwhile. Absent, the committed file applies.
+/// The weights a run deals from: the file the run's first job pinned (`wf ci plan shard-weights --pin`), named by `WF_SHARD_WEIGHTS_FILE` or lying beside the `wf` binary, so every shard
+/// deals from one snapshot of what the CI database measured. There is no other source: a job without them fails rather than deal by a guess.
 pub(crate) const PINNED_WEIGHTS: &str = "shard-weights.json";
 
-fn pinned_weights() -> Option<Value> {
-    weights_beside(std::env::current_exe().ok()?.parent()?)
-}
-
-fn weights_beside(dir: &Path) -> Option<Value> {
-    serde_json::from_str(&std::fs::read_to_string(dir.join(PINNED_WEIGHTS)).ok()?).ok()
+fn pinned_weights() -> Value {
+    #[cfg(test)]
+    return serde_json::from_str(include_str!("../../data/shard-weights.fixture.json")).expect("the weights fixture parses");
+    #[cfg(not(test))]
+    {
+        let named = std::env::var_os("WF_SHARD_WEIGHTS_FILE").map(PathBuf::from);
+        let beside = || std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join(PINNED_WEIGHTS)));
+        let path = named.or_else(beside).expect("no path for the pinned shard weights");
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("no pinned shard weights at {}: {e}; the run's build step pins them with `wf ci plan shard-weights --pin`", path.display()));
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("the pinned shard weights at {} do not parse: {e}", path.display()))
+    }
 }
 
 impl Weights {
     pub fn of_stage(stage: &str) -> Weights {
-        let all = pinned_weights().unwrap_or_else(|| serde_json::from_str(include_str!("../../data/shard-weights.json")).expect("shard-weights.json parses"));
+        let all = pinned_weights();
         let at = &all["stages"][stage];
         let units = at["units"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_u64()?))).collect()).unwrap_or_default();
         Weights { units, default: at["default"].as_u64().unwrap_or(1).max(1) }
@@ -1488,19 +1493,5 @@ mod shard_tests {
         let x: Vec<usize> = parts.iter().enumerate().filter(|(_, p)| p.iter().any(|t| t["package"] == "@a/x")).map(|(i, _)| i).collect();
         assert_eq!(x.len(), 1);
         assert_eq!(parts[x[0]].iter().filter(|t| t["package"] == "@a/x").count(), 2);
-    }
-    #[test]
-    fn given_a_pinned_weights_file_beside_the_binary_when_it_is_read_then_its_units_replace_the_committed_ones() {
-        // Given a directory holding a pinned file that weighs one browser unit at 999 s
-        let dir = std::env::temp_dir().join(format!("wf-pinned-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join(super::PINNED_WEIGHTS), r#"{"stages":{"browser-e2e-tests":{"default":7,"units":{"skin-gallery":999}}}}"#).unwrap();
-        // When the weights beside it are read, and a directory without the file is read
-        let pinned = super::weights_beside(&dir);
-        let none = super::weights_beside(&dir.join("absent"));
-        std::fs::remove_dir_all(&dir).unwrap();
-        // Then the pinned file is returned and a directory without one falls back to the committed weights
-        assert_eq!(pinned.unwrap()["stages"]["browser-e2e-tests"]["units"]["skin-gallery"], 999);
-        assert!(none.is_none());
     }
 }

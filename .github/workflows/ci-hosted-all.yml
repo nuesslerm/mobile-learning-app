@@ -77,6 +77,8 @@ jobs:
           upload: true
           compile-cache: "${{ contains(fromJSON('[\"github-actions\",\"disk\"]'), 'github-actions') }}"
           sccache-driver: "${{ 'github-actions' }}"
+          pin-weights: true
+          bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
       - name: "The CPU model the latency baseline belongs to"
         id: cpu
         if: "'core' == 'cli' && matrix.arch == 'x64'"

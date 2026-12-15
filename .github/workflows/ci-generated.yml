@@ -1245,7 +1245,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       actions: read
-      contents: read
+      contents: write
       id-token: write
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -1258,17 +1258,58 @@ jobs:
           install: "false"
           tailnet: "false"
       - uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
-        continue-on-error: true
+        with:
+          pattern: "stats-*"
+          merge-multiple: true
+          path: "${{ runner.temp }}/runner-stats"
+      - uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
           pattern: "ci-db-*"
           path: "${{ runner.temp }}/ci-db"
+      - name: Timings
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: "${{ github.token }}"
+          GITHUB_REPOSITORY: "${{ github.repository }}"
+          GITHUB_RUN_ID: "${{ github.run_id }}"
+        run: "wf ci timings --send"
+      - name: Resources
+        if: "!cancelled()"
+        timeout-minutes: 3
+        env:
+          WF_CI_RUNNER_STATS_DIR: "${{ runner.temp }}/runner-stats"
+          GITHUB_TOKEN: "${{ github.token }}"
+          GITHUB_REPOSITORY: "${{ github.repository }}"
+          GITHUB_RUN_ID: "${{ github.run_id }}"
+        run: "wf ci resources --send"
+      - name: Concurrency
+        if: "!cancelled()"
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: "${{ github.token }}"
+          GITHUB_REPOSITORY: "${{ github.repository }}"
+          GITHUB_RUN_ID: "${{ github.run_id }}"
+        run: "wf ci concurrency --phase end"
+      - name: "Cache misses"
+        if: "!cancelled()"
+        timeout-minutes: 3
+        env:
+          WF_CI_LEDGERS: "${{ runner.temp }}/ci-db"
+          GITHUB_RUN_ID: "${{ github.run_id }}"
+        run: "wf ci cache-misses --send"
       - name: "CI database"
-        continue-on-error: true
+        if: "!cancelled()"
         timeout-minutes: 5
         run: |
           mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
-          [ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 0; }
+          [ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 1; }
           wf ci db merge "${files[@]}"
+      - name: "Shard report"
+        if: "!cancelled()"
+        timeout-minutes: 3
+        env:
+          GITHUB_RUN_ID: "${{ github.run_id }}"
+        run: "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""
   ci-gate:
     name: ci-gate
     needs:

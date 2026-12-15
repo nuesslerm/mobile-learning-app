@@ -122,6 +122,8 @@ jobs:
           upload: true
           compile-cache: ${{ contains(fromJSON('["github-actions","disk"]'), fromJSON(inputs.cache_drivers).sccache) }}
           sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          pin-weights: true
+          bws-token: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
       # a latency is compared with one measured on the same CPU model: hosted runners are of several, and a handshake pinned at 5.6 ms on
       # one measured 10.8 and 11.1 ms on another, over the limit of a baseline that was never that machine's (28 Nov, two runs of ten)
       - name: The CPU model the latency baseline belongs to
