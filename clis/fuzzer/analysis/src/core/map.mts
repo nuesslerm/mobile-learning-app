@@ -560,7 +560,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             });
           }
         }
-        if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
+        const forwardsBack = !label && effects.every(effect => effect.event === "onBack");
+        if (forwardsBack || !effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
                           !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert && !effect.keyboardDismiss &&
                           !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);

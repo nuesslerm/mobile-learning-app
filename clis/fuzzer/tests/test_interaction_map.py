@@ -96,6 +96,27 @@ class InteractionMapTests(unittest.TestCase):
         self.assertIsNone(rows["/tamil/custom"]["selector"])
         self.assertEqual(rows["/tamil/custom"]["resolution"], "unresolved")
 
+    def test_given_a_workspace_with_back_when_mapped_then_its_guarded_controls_are_reachable(self) -> None:
+        self.write("app/index.tsx", """
+            function Workspace({ inBrowser, onBack }: { inBrowser: boolean, onBack: () => void }) {
+              const [selection, setSelection] = useState('');
+              return <View>
+                <Header onBack={onBack} />
+                {inBrowser && <Pressable testID="ClearSelection" onPress={() => setSelection('')} />}
+              </View>;
+            }
+            export default function Home() {
+              return <Workspace inBrowser={active === 'browser'} onBack={() => router.back()} />;
+            }
+        """)
+        result = self.analyze()
+        workspace_back = next(row for row in result["interactions"] if row["element"] == "Workspace")
+        self.assertEqual(workspace_back["action"], "back")
+        clear = [row for row in result["interactions"] if (row["selector"] or {}).get("value") == "ClearSelection"]
+        self.assertEqual(len(clear), 1)
+        self.assertEqual(clear[0]["conditions"], [{"expression": "inBrowser", "when": True}])
+        self.assertEqual(clear[0]["stateEffect"]["value"], {"kind": "literal", "value": ""})
+
     def test_given_pressables_without_test_ids_when_mapped_then_literal_labels_are_selectable(self) -> None:
         self.write("app/index.tsx", """
             function Guide({ label }) {
