@@ -857,6 +857,57 @@ class InteractionMapTests(unittest.TestCase):
         unknown = next(row for row in actions if (row["selector"] or {}).get("value") == "Unrelated")
         self.assertEqual(unknown["resolution"], "unresolved")
 
+    def test_given_focus_gated_route_actions_when_mapped_then_history_and_fallback_stay_distinct(self) -> None:
+        self.write("features/leetcode/ui/useRouteAction.ts", """
+            export function useRouteAction() {
+              return (action: () => void) => { if (available.current) action(); };
+            }
+            export function useRouteNavigation() {
+              const leave = useRouteAction();
+              return { leave, pushRoute: (href: string) => leave(() => router.push(href)) };
+            }
+            export function backOrReplace(fallback: string) {
+              if (router.canGoBack()) router.back();
+              else router.replace(fallback);
+            }
+        """)
+        self.write("features/leetcode/ui/dismissOverlayRoute.ts", """
+            import { useRouteAction, backOrReplace } from './useRouteAction';
+            export function useDismissOverlayRoute(id?: string) {
+              const leave = useRouteAction();
+              return useCallback(() => leave(() => backOrReplace(id ? `/leetcode/${id}` : '/')), [leave, id]);
+            }
+        """)
+        self.write("app/leetcode/[id].tsx", "export default function Editor() { return null; }")
+        self.write("app/index.tsx", """
+            import { backOrReplace, useRouteNavigation } from '../features/leetcode/ui/useRouteAction';
+            import { useDismissOverlayRoute } from '../features/leetcode/ui/dismissOverlayRoute';
+            export default function Home({ id }: { id: string }) {
+              const { leave, pushRoute } = useRouteNavigation();
+              const dismiss = useDismissOverlayRoute(id);
+              return <>
+                <Header testID="Back" onClose={() => leave(() => backOrReplace('/'))} />
+                <Button testID="Editor" onPress={() => pushRoute('/leetcode/[id]')} />
+                <Button testID="Dismiss" onPress={dismiss} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = mapped["interactions"]
+        edges = {row["action"]: row for row in mapped["graph"]["edges"]}
+        nodes = {row["id"]: row for row in mapped["graph"]["nodes"]}
+        for control in ("Back", "Dismiss"):
+            rows = [row for row in actions if (row["selector"] or {}).get("value") == control]
+            history = next(row for row in rows if row["action"] == "back")
+            self.assertEqual(nodes[edges[history["id"]]["to"]]["state"]["kind"], "history")
+            self.assertIn({"expression": "router.canGoBack()", "when": True}, history["conditions"])
+            targets = {nodes[edges[row["id"]]["to"]]["route"] for row in rows if row["action"] == "replace"}
+            self.assertEqual(targets, {"/"} if control == "Back" else {"/", "/leetcode/[id]"})
+            self.assertTrue(all({"expression": "focused screen can start a navigation action", "when": True}
+                                in row["conditions"] for row in rows))
+        editor = next(row for row in actions if (row["selector"] or {}).get("value") == "Editor")
+        self.assertIn({"expression": "focused screen can start a navigation action", "when": True}, editor["conditions"])
+
     def test_given_bottom_sheet_buttons_when_mapped_then_the_correct_callbacks_follow_dismissal(self) -> None:
         self.write("app/index.tsx", """
             import { BottomSheet } from '@lib/skin/ui';

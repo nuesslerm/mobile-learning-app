@@ -559,7 +559,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const forwardedWrite = directBinding && ownBindings.has(directBinding) && !primary?.guards?.length
             ? firstWrite : undefined;
           const promotesFallback = (firstWrite?.storage === 'zustand' && firstWrite.storeArguments) ||
-            primary?.sheetDismiss || (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
+            primary?.sheetDismiss || primary?.afterRouteGate || (actions.every(action => action.abortRequest) && primary?.abortRequest) ||
             primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
              primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||

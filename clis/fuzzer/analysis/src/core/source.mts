@@ -33,6 +33,7 @@ export type Effect = {
   terminalRequest?: ConnectionRequest;
   sheetDismiss?: SheetDismiss;
   abortRequest?: string;
+  afterRouteGate?: true;
   fromSelectionInput?: true;
   afterOptionalHandler?: true;
   afterPromise?: true;
@@ -284,6 +285,27 @@ function dismissOwner(ts: Compiler, callee: ts.Expression, declaration: Declarat
   if (isSkinControl(ts, opening.tagName, 'BottomSheet', declaration)) return opening;
 }
 
+function declaredRouteHelper(ts: Compiler, expression: ts.Expression, declaration: Declaration,
+                             name: string, file = 'useRouteAction.ts'): ts.FunctionDeclaration | undefined {
+  const binding = declaration(expression);
+  if (binding && ts.isFunctionDeclaration(binding) && binding.name?.text === name &&
+      binding.getSourceFile().fileName.endsWith(`/features/leetcode/ui/${file}`)) return binding;
+}
+
+function routeGateMethod(ts: Compiler, expression: ts.Node, declaration: Declaration): 'leave' | 'pushRoute' | undefined {
+  if (!ts.isIdentifier(expression)) return;
+  const binding = declaration(expression);
+  if (!binding) return;
+  const property = ts.isBindingElement(binding) && ts.isObjectBindingPattern(binding.parent) && !binding.initializer
+    ? binding.propertyName ?? binding.name : undefined;
+  const owner = property ? binding.parent.parent : binding;
+  if (!ts.isVariableDeclaration(owner) || !ts.isVariableDeclarationList(owner.parent) ||
+      !(owner.parent.flags & ts.NodeFlags.Const) || !owner.initializer || !ts.isCallExpression(owner.initializer)) return;
+  if (!property && declaredRouteHelper(ts, owner.initializer.expression, declaration, 'useRouteAction')) return 'leave';
+  if (property && ts.isIdentifier(property) && (property.text === 'leave' || property.text === 'pushRoute') &&
+      declaredRouteHelper(ts, owner.initializer.expression, declaration, 'useRouteNavigation')) return property.text;
+}
+
 type LiteralBindings = ReadonlyMap<ts.Node, ts.StringLiteralLike>;
 
 function literalArgument(ts: Compiler, expression: ts.Node | undefined, declaration: Declaration,
@@ -347,6 +369,7 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
   const actions: Effect[] = [];
   const active = new Set<ts.Node>();
   const continuationGuards = new Set<Condition>();
+  const routeGateGuards = new Set<Condition>();
   function visit(node: ts.Node, boundary: ts.Node, guards: Condition[], bindings: LiteralBindings, input?: StateInput): void {
     if (ts.isFunctionLike(node) && node !== boundary) return;
     const navigation = ts.isCallExpression(node) ? callAction(ts, node, sheets, declaration) : null;
@@ -365,6 +388,24 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       if (ref) actions.push({ kind: 'ref-write', stateEffect: ref, guards: context });
     }
     if (ts.isCallExpression(node)) {
+      const method = routeGateMethod(ts, node.expression, declaration);
+      if (method === 'leave' && node.arguments[0] && !node.questionDotToken) {
+        const guard = { expression: 'focused screen can start a navigation action', when: true };
+        routeGateGuards.add(guard);
+        inspect(node.arguments[0], [...context, guard], bindings);
+        return;
+      }
+      if (method === 'pushRoute') {
+        actions.push({ kind: 'push', argument: node.arguments[0],
+          guards: [...context, { expression: 'focused screen can start a navigation action', when: true }] });
+        return;
+      }
+      if (declaredRouteHelper(ts, node.expression, declaration, 'backOrReplace') && node.arguments[0]) {
+        actions.push({ kind: 'back', guards: [...context, { expression: 'router.canGoBack()', when: true }] });
+        actions.push({ kind: 'replace', argument: node.arguments[0],
+          guards: [...context, { expression: 'router.canGoBack()', when: false }] });
+        return;
+      }
       const sheet = dismissOwner(ts, node.expression, declaration);
       const arg = unwrap(ts, node.arguments[0]);
       if (sheet && !node.questionDotToken && node.arguments.length <= 1 &&
@@ -462,6 +503,11 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       inspect(node.initializer, guards, inherited, passed, options);
     } else if (ts.isCallExpression(node) && /(?:^|\.)useCallback$/.test(node.expression.getText())) {
       inspect(node.arguments[0], guards, inherited, passed, options);
+    } else if (ts.isCallExpression(node)) {
+      const overlay = declaredRouteHelper(ts, node.expression, declaration, 'useDismissOverlayRoute', 'dismissOverlayRoute.ts');
+      const returned = overlay?.body?.statements.find(ts.isReturnStatement)?.expression;
+      if (returned) inspect(returned, guards, inherited, passed, options);
+      else visit(node, node, guards, inherited);
     } else {
       const bindings = new Map(inherited);
       if (passed.some(Boolean) && ts.isFunctionLike(node)) {
@@ -478,8 +524,11 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
     }
   }
   inspect(handler, [], new Map(), [], inputChoices);
-  return actions.map(action => action.guards?.some(guard => continuationGuards.has(guard))
-    ? { ...action, afterPromise: true } : action);
+  return actions.map(action => ({
+    ...action,
+    ...(action.guards?.some(guard => continuationGuards.has(guard)) ? { afterPromise: true } : {}),
+    ...(action.guards?.some(guard => routeGateGuards.has(guard)) ? { afterRouteGate: true } : {}),
+  }));
 }
 
 function pathnameArgument(ts: Compiler, arg: ts.Node): ts.Node | undefined {
