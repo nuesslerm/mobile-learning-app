@@ -1304,6 +1304,12 @@ jobs:
           mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
           [ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 1; }
           wf ci db merge "${files[@]}"
+      - name: "Postgres copies"
+        if: "!cancelled()"
+        timeout-minutes: 10
+        run: |
+          wf ci db pg-load --to SUPABASE_DB_URL
+          wf ci db pg-load --to NEON_DATABASE_URL
       - name: "Shard report"
         if: "!cancelled() && needs.browser-1.result != 'skipped'"
         timeout-minutes: 3
