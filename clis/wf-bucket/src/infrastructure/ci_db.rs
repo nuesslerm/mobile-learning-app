@@ -958,6 +958,28 @@ pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
     result
 }
 
+/// Runs whose rows stay in the sealed database; GitHub refuses a file over 100 MB on the state ref.
+pub const KEEP_RUNS: usize = 500;
+
+const RUN_TABLES: [&str; 7] = ["CI_STEP", "CI_COMMAND", "CI_UNIT", "CI_TEST", "CI_CACHE_EVENT", "CI_METRIC", "CI_RUN"];
+
+/// Drops the rows of every run but the newest `keep` (by run id) and compacts the file; returns the runs dropped.
+pub fn prune(db: &Connection, keep: usize) -> Result<usize, String> {
+    let kept = "SELECT run_id FROM CI_RUN ORDER BY CAST(run_id AS INTEGER) DESC LIMIT ?1";
+    let total = db.scalar("SELECT COUNT(*) FROM CI_RUN", &[])?.as_u64().unwrap_or(0) as usize;
+    if total <= keep {
+        return Ok(0);
+    }
+    for table in RUN_TABLES {
+        let has = db.scalar("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", &[Value::from(table)])?;
+        if has == serde_json::json!(1) {
+            db.execute(&format!("DELETE FROM {table} WHERE run_id NOT IN ({kept})"), &[Value::from(keep as i64)])?;
+        }
+    }
+    db.execute_batch("VACUUM")?;
+    Ok(total - keep)
+}
+
 /// The key `CI_DB_KEY` holds: 32 bytes as 64 hex characters, from the environment or the vault.
 pub fn key() -> Result<[u8; 32], String> {
     let values = secrets::load_values(&[KEY]);
@@ -1086,6 +1108,24 @@ mod tests {
         let old = [MAGIC, &nonce, &body].concat();
         // When it is opened, Then the bytes are the database's
         assert_eq!(unseal(&key, &old).unwrap(), b"SQLite format 3");
+    }
+
+    #[test]
+    fn given_more_runs_than_the_cap_when_pruned_then_only_the_newest_runs_keep_their_rows() {
+        // Given three runs, each with a run row and a step row (ids compare as numbers: 9 is older than 10)
+        let dir = tempfile::tempdir().unwrap();
+        let conn = Connection::open(&dir.path().join("rows.sqlite")).unwrap();
+        conn.execute_batch("CREATE TABLE CI_RUN (run_id TEXT); CREATE TABLE CI_STEP (run_id TEXT);").unwrap();
+        for run in ["9", "10", "11"] {
+            conn.execute("INSERT INTO CI_RUN VALUES (?1)", &[json!(run)]).unwrap();
+            conn.execute("INSERT INTO CI_STEP VALUES (?1)", &[json!(run)]).unwrap();
+        }
+        // When the database is pruned to two runs
+        let dropped = prune(&conn, 2).unwrap();
+        // Then run 9 is gone from both tables and 10 and 11 stay
+        assert_eq!(dropped, 1);
+        assert_eq!(conn.scalar("SELECT group_concat(run_id) FROM (SELECT run_id FROM CI_STEP ORDER BY CAST(run_id AS INTEGER))", &[]).unwrap(), json!("10,11"));
+        assert_eq!(conn.scalar("SELECT COUNT(*) FROM CI_RUN", &[]).unwrap(), json!(2));
     }
 
     fn task(hash: &str) -> LedgerTask {

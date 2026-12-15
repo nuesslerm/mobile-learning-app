@@ -262,9 +262,10 @@ pub fn run(args: &[String]) -> Option<i32> {
                         Err(e) => unclassified.push(json!({ "run": run, "error": e })),
                     }
                 }
+                let pruned = ci_db::prune(&conn, ci_db::KEEP_RUNS)?;
                 drop(conn);
                 let published = save(&work, &sealed_file, &format!("ci db: {merged} rows"))?;
-                Ok(json!({ "ok": true, "merged": merged, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
+                Ok(json!({ "ok": true, "merged": merged, "prunedRuns": pruned, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
             });
             let mut outcome = merge();
             for _ in 0..2 {

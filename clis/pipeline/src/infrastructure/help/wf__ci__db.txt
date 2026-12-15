@@ -9,6 +9,7 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            and push it (the report job); a row already held is
                            kept once; each task that ran in the merged runs is
                            given its reason (CI_TASK.miss_reason, MISS_DETAIL)
+                           keeps the newest 500 runs' rows (GitHub refuses the file at 100 MB), then compacts
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
