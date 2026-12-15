@@ -2777,7 +2777,7 @@ wf ci compiler-output "$RUNNER_TEMP/compiler-export"
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>]
+Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>] [--map <file.map>]
 
 What Tamagui's compiler left in an iOS bundle exported without bytecode
 (`expo export --platform ios --no-bytecode`): a report, never a gate.
@@ -2791,13 +2791,15 @@ Counted as call sites in the JavaScript:
 
 <export-dir> is searched for its largest .js file. --skin (default tamagui)
 labels the build the bundle came from (EXPO_PUBLIC_SKIN).
+--map (default <bundle>.map, from `expo export --dump-sourcemap`) names the source
+files that still call a runtime stack, most first, as `leftovers`.
 
 The counts also go to the job's log as one line (`compiler.output`), which the
 run comment shows under the job, and to CI_METRIC as ci.compiler.output{skin,
 measure} (the job-local database, merged by `wf ci db merge`).
 
 Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
-hoistedStyles, stableStyleViews, bundleBytes}; exit 1 with {ok:false, error,
+hoistedStyles, stableStyleViews, bundleBytes, leftovers:[{file, stacks}]}; exit 1 with {ok:false, error,
 next} when the path holds no bundle.
 
 Example:

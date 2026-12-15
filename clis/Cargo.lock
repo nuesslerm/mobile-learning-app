@@ -3164,6 +3164,7 @@ dependencies = [
  "secrets",
  "serde_json",
  "sha2 0.10.9",
+ "sourcemap",
  "tempfile",
  "toml",
  "waits 0.3.1",
