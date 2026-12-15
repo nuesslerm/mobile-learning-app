@@ -15,5 +15,7 @@
   "iOS simulator sample 1 / Build Darwin wf",
   "native T3 recordings / Build the pinned T3 simulator app",
   "native T3 recordings / Record and replay on fresh iOS simulators",
-  "native T3 recordings / Build wf and Mimic"
+  "native T3 recordings / Build wf and Mimic",
+  "browser-e2e-tests (1/2) / Run the e2e tests",
+  "wf-build / This commit's wf"
 ]
