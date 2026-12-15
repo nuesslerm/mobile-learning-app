@@ -6,10 +6,10 @@ import { classifyRender, overlayBindings, renderBindings } from './render-states
 import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
-  ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, mappedSelector, properties,
+  ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, isSkinControl, literal, location, mappedSelector, properties,
   renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, webHost, withoutValue, withTestIdTemplate,
 } from './source.mts';
-import type { ClipboardEffect, Compiler, Condition, ConnectionRequest, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, Selector, SourceFilter } from './source.mts';
+import type { ClipboardEffect, Compiler, Condition, ConnectionRequest, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, Selector, SheetDismiss, SourceFilter } from './source.mts';
 
 export const SCHEMA = 'fuzzer-interaction-map/1';
 const ROUTE_FILE = /\.[jt]sx?$/;
@@ -43,6 +43,7 @@ export type Interaction = {
   keyboardDismiss?: KeyboardDismiss;
   browserRequest?: ConnectionRequest;
   terminalRequest?: ConnectionRequest;
+  sheetDismiss?: SheetDismiss;
   stateEffect?: { storage: "local" | "zustand" | "animated" | "ref"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
 export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
@@ -478,15 +479,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const guards = [...inherited.guards, ...own.guards];
         const branches = [...(inherited.branches ?? []), ...(own.branches ?? [])];
         const source = location(node, relative);
-        const overlayTag = tag === 'WorkspaceOptions' ? declaration(node.tagName) : undefined;
-        const workspaceOptions = tag === 'WorkspaceOptions' &&
-          (!overlayTag || overlayTag.getSourceFile() !== node.getSourceFile() || ts.isImportSpecifier(overlayTag)) &&
-          node.getSourceFile().statements.some(statement =>
-          ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) &&
-          statement.moduleSpecifier.text === '@lib/skin/ui' && statement.importClause?.namedBindings &&
-          ts.isNamedImports(statement.importClause.namedBindings) &&
-          statement.importClause.namedBindings.elements.some(specifier =>
-            !specifier.propertyName && specifier.name.text === tag));
+        const workspaceOptions = tag === 'WorkspaceOptions' && isSkinControl(ts, node.tagName, tag, declaration);
         let overlay: { guards: Condition[]; binding: ts.Node } | undefined;
         if (reachable && (isSheet(tag) || tag.endsWith('Viewer') || workspaceOptions)) {
           const visibility = unwrap(ts, props.get('open') ?? props.get('visible'));
@@ -555,7 +548,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const directBinding = declaredHandler && ts.isIdentifier(declaredHandler) ? declaration(declaredHandler) : undefined;
           const forwardedWrite = directBinding && ownBindings.has(directBinding) && !primary?.guards?.length
             ? firstWrite : undefined;
-          const promotesFallback = primary?.fromSelectionInput || primary?.afterOptionalHandler ||
+          const promotesFallback = primary?.sheetDismiss || primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
              primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||
              primary?.browserRequest || primary?.terminalRequest || primary?.afterPromise) &&
@@ -636,7 +629,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
               : conditions.length || repeated || renderedControl?.expression || effect.editorHistory ||
                 effect.clipboardEffect || effect.editorInsert || effect.keyboardDismiss || effect.browserRequest ||
-                effect.terminalRequest ? 'conditional' : 'resolved';
+                effect.terminalRequest || effect.sheetDismiss ? 'conditional' : 'resolved';
             const identity = [...key, occurrence];
             const id = stableId(index === 0 ? identity : [...identity, alternative.mappedRow ? alternative.conditions
               : alternative.conditions.map(condition => condition.when)]);
@@ -655,6 +648,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               ...(effect.keyboardDismiss ? { keyboardDismiss: effect.keyboardDismiss } : {}),
               ...(effect.browserRequest ? { browserRequest: effect.browserRequest } : {}),
               ...(effect.terminalRequest ? { terminalRequest: effect.terminalRequest } : {}),
+              ...(effect.sheetDismiss ? { sheetDismiss: effect.sheetDismiss } : {}),
               ...(stateEffect ? { stateEffect } : {}),
             });
           }
@@ -662,7 +656,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const forwardsBack = !label && effects.every(effect => effect.event === "onBack");
         if (forwardsBack || !effects.some(effect => effect.kind !== "state-write" && effect.kind !== "ref-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
                           !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert && !effect.keyboardDismiss &&
-                          !effect.browserRequest && !effect.terminalRequest &&
+                          !effect.browserRequest && !effect.terminalRequest && !effect.sheetDismiss &&
                           !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);
           const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)

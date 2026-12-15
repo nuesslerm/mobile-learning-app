@@ -825,6 +825,44 @@ class InteractionMapTests(unittest.TestCase):
             self.assertEqual(nodes[edges[row["id"]]["from"]]["state"]["status"], "overlay")
         self.assertIsNone(edges[closes["Guarded"]["id"]]["to"])
 
+    def test_given_bottom_sheet_buttons_when_mapped_then_the_correct_callbacks_follow_dismissal(self) -> None:
+        self.write("app/index.tsx", """
+            import { BottomSheet } from '@lib/skin/ui';
+            declare function makeCallback(): () => void;
+            export default function Home({ dismiss }: { dismiss: () => void }) {
+              const [visible, setVisible] = useState(true);
+              const [draft, setDraft] = useState('draft');
+              return <>
+                {visible && <BottomSheet onClose={() => setVisible(false)}>
+                  {(close) => <>
+                    <Button testID="Cancel" onPress={() => close()} />
+                    <Button testID="Discard" onPress={() => close(() => {
+                      setVisible(false);
+                      setDraft('');
+                    })} />
+                    <Button testID="Computed" onPress={() => close(makeCallback())} />
+                  </>}
+                </BottomSheet>}
+                <Button testID="Unknown" onPress={() => dismiss()} />
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = mapped["interactions"]
+        for control, callback in (("Cancel", "onClose"), ("Discard", "after")):
+            button = [row for row in actions if (row["selector"] or {}).get("value") == control]
+            request = next(row for row in button if row["action"] == "sheet-dismiss")
+            self.assertEqual(request["sheetDismiss"]["callback"], callback)
+            self.assertIn({"expression": "visible", "when": True}, request["conditions"])
+            writes = [row for row in button if row["action"] == "state-write"]
+            self.assertIn("visible", [row["stateEffect"]["state"] for row in writes])
+            self.assertEqual(any(row["stateEffect"]["state"] == "draft" for row in writes), control == "Discard")
+            self.assertTrue(all({"expression": "sheet dismissal completed", "when": True} in row["conditions"] for row in writes))
+        unknown = next(row for row in actions if (row["selector"] or {}).get("value") == "Unknown")
+        self.assertEqual(unknown["resolution"], "unresolved")
+        computed = next(row for row in actions if (row["selector"] or {}).get("value") == "Computed")
+        self.assertEqual(computed["resolution"], "unresolved")
+
     def test_given_an_explicit_forwarded_action_when_mapped_then_the_first_write_keeps_the_control_id(self) -> None:
         fixture = """
             function Toggle(props: { toggle: () => void }) {

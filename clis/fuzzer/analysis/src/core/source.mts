@@ -16,6 +16,7 @@ export type ClipboardEffect = { operation: 'read' | 'write'; expression: string 
 export type EditorInsert = { expression: string; input?: string };
 export type KeyboardDismiss = { surface: 'native' | 'editor'; expression: string };
 export type ConnectionRequest = { operation: string; expression: string; requiresConnection: boolean };
+export type SheetDismiss = { expression: string; callback: 'onClose' | 'after' };
 export type Effect = {
   kind: string;
   argument?: ts.Node;
@@ -30,6 +31,7 @@ export type Effect = {
   keyboardDismiss?: KeyboardDismiss;
   browserRequest?: ConnectionRequest;
   terminalRequest?: ConnectionRequest;
+  sheetDismiss?: SheetDismiss;
   fromSelectionInput?: true;
   afterOptionalHandler?: true;
   afterPromise?: true;
@@ -257,6 +259,30 @@ export function isSheet(tag: string): boolean {
   return /(?:Sheet|Dialog|Modal)$/.test(tag);
 }
 
+export function isSkinControl(ts: Compiler, tag: ts.JsxTagNameExpression, name: string, declaration: Declaration): boolean {
+  if (!ts.isIdentifier(tag)) return false;
+  const file = tag.getSourceFile();
+  const binding = declaration(tag);
+  if (binding?.getSourceFile() === file && !ts.isImportSpecifier(binding)) return false;
+  return file.statements.some(statement => ts.isImportDeclaration(statement) &&
+    ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === '@lib/skin/ui' &&
+    statement.importClause?.namedBindings && ts.isNamedImports(statement.importClause.namedBindings) &&
+    statement.importClause.namedBindings.elements.some(specifier =>
+      specifier.name.text === tag.text && (specifier.propertyName ?? specifier.name).text === name));
+}
+
+function dismissOwner(ts: Compiler, callee: ts.Expression, declaration: Declaration): ts.JsxOpeningElement | undefined {
+  if (!ts.isIdentifier(callee)) return;
+  const binding = declaration(callee);
+  if (!binding || !ts.isParameter(binding) || binding.initializer || binding.dotDotDotToken) return;
+  const render = binding.parent;
+  if ((!ts.isArrowFunction(render) && !ts.isFunctionExpression(render)) || render.parameters[0] !== binding) return;
+  const child = render.parent;
+  if (!ts.isJsxExpression(child) || !ts.isJsxElement(child.parent)) return;
+  const opening = child.parent.openingElement;
+  if (isSkinControl(ts, opening.tagName, 'BottomSheet', declaration)) return opening;
+}
+
 type LiteralBindings = ReadonlyMap<ts.Node, ts.StringLiteralLike>;
 
 function literalArgument(ts: Compiler, expression: ts.Node | undefined, declaration: Declaration,
@@ -338,6 +364,19 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
       if (ref) actions.push({ kind: 'ref-write', stateEffect: ref, guards: context });
     }
     if (ts.isCallExpression(node)) {
+      const sheet = dismissOwner(ts, node.expression, declaration);
+      const arg = unwrap(ts, node.arguments[0]);
+      if (sheet && !node.questionDotToken && node.arguments.length <= 1 &&
+          (!arg || ts.isIdentifier(arg) || ts.isArrowFunction(arg) || ts.isFunctionExpression(arg))) {
+        const after = arg && !(ts.isIdentifier(arg) && arg.text === 'undefined' && !declaration(arg)) ? arg : undefined;
+        const onClose = properties(ts, sheet).get('onClose');
+        actions.push({ kind: 'sheet-dismiss', guards: context,
+          sheetDismiss: { expression: node.getText(), callback: after ? 'after' : 'onClose' } });
+        const completed = [...context, { expression: 'sheet dismissal completed', when: true }];
+        inspect(after ?? onClose, completed, bindings);
+        if (after) inspect(onClose, [...completed, { expression: 'skin runs onClose with the supplied callback', when: true }], bindings);
+        return;
+      }
       const local = !navigation || navigation.kind === 'sheet-open' || navigation.kind === 'sheet-close'
         ? localWrite(ts, node.expression, declaration,
           literalArgument(ts, node.arguments[0], declaration, bindings) ?? node.arguments[0], input, followSetterAliases) : undefined;

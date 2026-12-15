@@ -16,6 +16,7 @@ type State =
   | { kind: 'editor-insert'; label: string }
   | { kind: 'keyboard-dismiss'; surface: 'native' | 'editor'; label: string }
   | { kind: 'browser-request' | 'terminal-request'; action: string; label: string }
+  | { kind: 'sheet-dismiss'; label: string }
   | { kind: 'history'; action: 'back' | 'drawer-close'; label: string }
   | { kind: 'local' | 'zustand' | 'animated' | 'ref'; binding: string; label: string; value: StateValue };
 type Node = Scope & { id: string; state: State };
@@ -102,6 +103,8 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
       } else if (action.terminalRequest) {
         const { operation } = action.terminalRequest;
         to = node(scope, { kind: 'terminal-request', action: operation, label: `Terminal ${operation} requested` });
+      } else if (action.sheetDismiss) {
+        to = node(scope, { kind: 'sheet-dismiss', label: 'Bottom sheet dismissal requested' });
       } else if (action.target && NAVIGATION.has(action.action) && paths.has(path)) {
         to = node({ route: path, entryMode: null }, { kind: 'base' });
       } else if (action.action === 'drawer-open') {

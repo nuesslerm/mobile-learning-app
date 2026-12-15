@@ -191,17 +191,24 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
               ? 'Unchanged dimensions send nothing. Changed dimensions are sent when a terminal is attached, or saved for attachment.'
               : 'An open socket sends the input. A closed socket drops it.'}</>}</dd>
       </div>}
+      {action.sheetDismiss && <div><dt>Possible outcomes</dt>
+        <dd>{action.sheetDismiss.callback === 'onClose'
+          ? 'On dismissal, the sheet runs its onClose callback.'
+          : 'On dismissal, the sheet runs the supplied callback. Some skins also run onClose.'}
+          {' An animated skin can skip the callback if a dismissal is already in progress or the animation is interrupted.'}</dd>
+      </div>}
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
     <Conditions conditions={action.conditions} />
     {(action.handlerExpression || action.targetExpression || action.queryRefetch || action.editorHistory ||
       action.clipboardEffect || action.editorInsert || action.keyboardDismiss || action.browserRequest ||
-      action.terminalRequest || action.stateEffect?.value.expression) &&
+      action.terminalRequest || action.sheetDismiss || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
         <pre>{action.handlerExpression ?? action.targetExpression ?? action.queryRefetch ?? action.editorHistory?.expression ??
           action.clipboardEffect?.expression ?? action.editorInsert?.expression ?? action.keyboardDismiss?.expression ??
-          action.browserRequest?.expression ?? action.terminalRequest?.expression ?? action.stateEffect?.value.expression}</pre>
+          action.browserRequest?.expression ?? action.terminalRequest?.expression ?? action.sheetDismiss?.expression ??
+          action.stateEffect?.value.expression}</pre>
       </section>}
     <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={action.source} />
       {action.stateEffect && action.stateEffect.source.path !== action.source.path &&
