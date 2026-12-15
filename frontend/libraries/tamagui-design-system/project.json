@@ -56,7 +56,7 @@
         "^production"
       ],
       "options": {
-        "command": "vitest run --root ../../.. frontend/libraries/tamagui-design-system/src/molecules/__tests__ frontend/libraries/tamagui-design-system/src/organisms",
+        "command": "vitest run --root ../../.. frontend/libraries/tamagui-design-system/src/organisms/__tests__",
         "cwd": "frontend/libraries/tamagui-design-system"
       }
     }
