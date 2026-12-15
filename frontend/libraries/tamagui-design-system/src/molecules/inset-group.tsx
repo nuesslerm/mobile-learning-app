@@ -1,6 +1,6 @@
 import { Children, type ReactNode } from 'react';
 
-import { Separator, YStack } from '../../core/primitives';
+import { Separator, YStack } from '../core/primitives';
 
 export type InsetGroupProps = {
   children: ReactNode;

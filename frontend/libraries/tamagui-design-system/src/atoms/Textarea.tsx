@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import {
   TextArea as TamaguiTextArea,
   type TextAreaProps as TamaguiTextAreaProps,
-} from '../../core/primitives';
+} from '../core/primitives';
 
 export type TextareaProps = TamaguiTextAreaProps & {
   /** Web-only class hook from app #1's surface; accepted and ignored. */

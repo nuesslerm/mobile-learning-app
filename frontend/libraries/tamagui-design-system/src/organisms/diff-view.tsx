@@ -3,11 +3,11 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { ScrollView } from 'react-native';
 
-import { ChevronDown, ChevronRight } from '../../core/icons';
-import { XStack, YStack } from '../../core/primitives';
-import { Badge } from '../ui/badge';
-import { Icon } from '../ui/icon';
-import { Text } from '../ui/text';
+import { ChevronDown, ChevronRight } from '../core/icons';
+import { XStack, YStack } from '../core/primitives';
+import { Badge } from '../atoms/badge';
+import { Icon } from '../atoms/icon';
+import { Text } from '../atoms/text';
 
 export type ParsedDiffLine = {
   kind: 'add' | 'del' | 'ctx';

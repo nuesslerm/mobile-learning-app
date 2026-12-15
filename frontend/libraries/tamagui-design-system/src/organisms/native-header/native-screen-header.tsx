@@ -9,12 +9,12 @@ import {
 import { useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { useHeaderHeightStore } from '../../../core/lib/headerHeightStore';
-import { useTheme, XStack } from '../../../core/primitives';
-import { usePresetThemeStore } from '../../../core/theme/state/presetThemeStore';
-import { Icon } from '../../ui/icon';
-import { Text } from '../../ui/text';
-import { Spinner } from '../../ui/spinner';
+import { useHeaderHeightStore } from '../../core/lib/headerHeightStore';
+import { useTheme, XStack } from '../../core/primitives';
+import { usePresetThemeStore } from '../../core/theme/state/presetThemeStore';
+import { Icon } from '../../atoms/icon';
+import { Text } from '../../atoms/text';
+import { Spinner } from '../../atoms/spinner';
 import {
   ClassicScreenHeader,
   DEFAULT_TOP_INSET,

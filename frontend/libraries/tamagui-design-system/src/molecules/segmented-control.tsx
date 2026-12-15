@@ -3,10 +3,10 @@ import { useState, type ComponentProps } from 'react';
 import type { GestureResponderEvent, LayoutChangeEvent, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
-import { useReducedMotion } from '../../core/lib/reducedMotion/useReducedMotion';
-import { useTheme, useThemeName, XStack } from '../../core/primitives';
+import { useReducedMotion } from '../core/lib/reducedMotion/useReducedMotion';
+import { useTheme, useThemeName, XStack } from '../core/primitives';
 
-import { Text } from './text';
+import { Text } from '../atoms/text';
 
 type StackStyle = ComponentProps<typeof XStack>['style'];
 

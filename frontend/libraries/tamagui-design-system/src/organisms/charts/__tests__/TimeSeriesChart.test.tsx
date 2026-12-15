@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TamaguiProvider } from '../../../../core/primitives';
+import { TamaguiProvider } from '../../../core/primitives';
 
 // victory-native renders through @shopify/react-native-skia, which has no
 // runtime in jsdom. The chart's own logic under test -- series wiring, the
@@ -75,7 +75,7 @@ vi.hoisted(() => {
   }
 });
 
-import { tamaguiConfig } from '../../../../core/theme/tamagui.config';
+import { tamaguiConfig } from '../../../core/theme/tamagui.config';
 import { TimeSeriesChart, type TimeSeries } from '../TimeSeriesChart';
 
 const renderedRoots: Root[] = [];

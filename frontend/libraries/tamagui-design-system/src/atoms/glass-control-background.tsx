@@ -1,7 +1,7 @@
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { StyleSheet, useColorScheme } from 'react-native';
 
-import { usePresetThemeStore } from '../../core/theme/state/presetThemeStore';
+import { usePresetThemeStore } from '../core/theme/state/presetThemeStore';
 
 export const DARK_GLASS_CONTROL_TINT = 'rgba(0,0,0,0.45)';
 

@@ -15,10 +15,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Check, ChevronDown, ChevronRight } from '../../core/icons';
-import { useTheme } from '../../core/primitives';
-import { GlassControlBackground, supportsGlassControl } from '../ui/glass-control-background';
-import { Icon } from '../ui/icon';
+import { Check, ChevronDown, ChevronRight } from '../core/icons';
+import { useTheme } from '../core/primitives';
+import { GlassControlBackground, supportsGlassControl } from '../atoms/glass-control-background';
+import { Icon } from '../atoms/icon';
 import { MenuPanelPopover, supportsMenuPanelPopover } from './menu-panel-popover';
 
 import {

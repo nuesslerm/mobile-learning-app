@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { Logger } from '@lib/logging';
 import { Platform, ScrollView } from 'react-native';
 
-import { Copy } from '../../core/icons';
-import { XStack, YStack, useTheme } from '../../core/primitives';
+import { Copy } from '../core/icons';
+import { XStack, YStack, useTheme } from '../core/primitives';
 
-import { IconButton } from './icon-button';
-import { Text } from './text';
+import { IconButton } from '../atoms/icon-button';
+import { Text } from '../atoms/text';
 
 export type CodeBlockProps = {
   code: string;

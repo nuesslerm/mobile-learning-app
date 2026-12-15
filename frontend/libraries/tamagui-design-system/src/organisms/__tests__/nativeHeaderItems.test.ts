@@ -10,13 +10,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   HeaderMenuSpec,
   MenuNode,
-} from '../../../ui/composites/native-header/header-menu-spec';
-import type { ScreenHeaderSpec } from '../../../ui/composites/native-header/header-spec';
+} from '../native-header/header-menu-spec';
+import type { ScreenHeaderSpec } from '../native-header/header-spec';
 import {
   BUSY_ITEM_SIZE,
   GROUP_SPACING,
   buildNativeHeaderItems,
-} from '../../../ui/composites/native-header/native-header-items';
+} from '../native-header/native-header-items';
 
 const icon = (() => null) as unknown as LucideIcon;
 const busyFactory = vi.fn((size: number) => createElement('busy', { size }));

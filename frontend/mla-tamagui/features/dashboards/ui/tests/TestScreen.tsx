@@ -2,8 +2,8 @@ import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { useSkinTheme } from '@lib/skin';
 import type { CiReportDocument } from '@db/ci-store';
-import { Row, Stack } from '@lib/skin/layout';
-import { Card, CardContent, LaneChart, LineChart, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Card, CardContent, LaneChart, LineChart, ListItem, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
 import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 

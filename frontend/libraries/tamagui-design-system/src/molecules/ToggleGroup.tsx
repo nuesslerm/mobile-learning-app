@@ -4,7 +4,7 @@ import {
   ToggleGroup as TamaguiToggleGroup,
   type ToggleGroupItemProps as TamaguiToggleGroupItemProps,
   type ToggleGroupProps as TamaguiToggleGroupProps,
-} from '../../core/primitives';
+} from '../core/primitives';
 
 export type ToggleGroupProps = TamaguiToggleGroupProps & {
   /** Enables the pill-track layout app #1 calls `segmented`. */

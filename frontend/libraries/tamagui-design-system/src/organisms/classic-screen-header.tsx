@@ -2,12 +2,12 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useContext } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { ChevronLeft, Menu } from '../../core/icons';
-import { useHeaderHeightStore } from '../../core/lib/headerHeightStore';
-import { XStack, YStack } from '../../core/primitives';
-import { Icon } from '../ui/icon';
-import { Spinner } from '../ui/spinner';
-import { Text } from '../ui/text';
+import { ChevronLeft, Menu } from '../core/icons';
+import { useHeaderHeightStore } from '../core/lib/headerHeightStore';
+import { XStack, YStack } from '../core/primitives';
+import { Icon } from '../atoms/icon';
+import { Spinner } from '../atoms/spinner';
+import { Text } from '../atoms/text';
 
 import { MenuPanel } from './menu-panel';
 import {

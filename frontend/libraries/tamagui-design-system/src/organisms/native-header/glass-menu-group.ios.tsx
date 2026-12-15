@@ -17,7 +17,7 @@ import {
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useState, type ReactElement } from 'react';
 
-import { DARK_GLASS_CONTROL_TINT } from '../../ui/glass-control-background';
+import { DARK_GLASS_CONTROL_TINT } from '../../atoms/glass-control-background';
 
 import type { GlassMenuGroupRenderer } from './glass-menu-group';
 import type { HeaderMenuSpec, MenuConfirmNode, MenuNode } from './header-menu-spec';

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { YStack, type YStackProps } from '../../core/primitives';
+import { YStack, type YStackProps } from '../core/primitives';
 
 export type ViewProps = YStackProps & { children?: ReactNode };
 

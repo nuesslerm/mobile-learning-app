@@ -1,4 +1,4 @@
-import { YStack, type YStackProps } from '../../core/primitives';
+import { YStack, type YStackProps } from '../core/primitives';
 
 type CardTone = 'default' | 'accent' | 'danger' | 'warning';
 

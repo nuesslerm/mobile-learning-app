@@ -1,7 +1,7 @@
 import { __resetLoggerConfig, configureLogger } from '@lib/logging';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createNativeHeaderStore, DEFAULT_NATIVE_HEADERS, NATIVE_HEADERS_STORAGE_KEY } from '../../../core/lib/createNativeHeaderStore';
+import { createNativeHeaderStore, DEFAULT_NATIVE_HEADERS, NATIVE_HEADERS_STORAGE_KEY } from '../../core/lib/createNativeHeaderStore';
 
 type Line = { level: string; message: string; error?: unknown };
 

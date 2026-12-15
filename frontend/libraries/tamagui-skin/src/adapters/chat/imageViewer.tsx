@@ -2,7 +2,7 @@ import { PanZoomImage, useImageActions, type ChatImageViewerProps } from '@lib/s
 import { Icon, IconButton, InsetGroup, ListItem, Text } from '@lib/tamagui-design-system';
 import { Copy, Download, Share, X } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet } from '@lib/tamagui-design-system/organisms/sheet';
 import { useState } from 'react';
 import { Modal, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

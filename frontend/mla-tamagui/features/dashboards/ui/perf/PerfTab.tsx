@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { useSkinTheme, type Breakpoint } from '@lib/skin';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, Card, CardContent, Chip, LineChart, ScreenScroll, SegmentedControl, Separator, Sparkline, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, Card, CardContent, Chip, LineChart, ScreenScroll, SegmentedControl, Separator, Sparkline } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 

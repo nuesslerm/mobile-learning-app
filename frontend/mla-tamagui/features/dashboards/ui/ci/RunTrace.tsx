@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import type { CiReportRun } from '@db/ci-store';
-import { Card, CardContent, LaneChart, Text } from '@lib/skin/ui';
+import { Text } from '@lib/skin/layout';
+import { Card, CardContent, LaneChart } from '@lib/skin/ui';
 import { useState } from 'react';
 
 import { slowestJob, waterfallOf } from '../../domain/ci/ciView';

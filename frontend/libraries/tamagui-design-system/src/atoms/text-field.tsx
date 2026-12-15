@@ -1,4 +1,4 @@
-import { BareInput, Input, Label, YStack, type InputProps } from '../../core/primitives';
+import { BareInput, Input, Label, YStack, type InputProps } from '../core/primitives';
 
 import { Text } from './text';
 

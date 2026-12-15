@@ -1,4 +1,4 @@
-import { SizableText, type SizableTextProps } from '../../core/primitives';
+import { SizableText, type SizableTextProps } from '../core/primitives';
 
 type BadgeVariant =
   | 'default'

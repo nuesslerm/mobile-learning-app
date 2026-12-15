@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Modal, type ViewStyle } from 'react-native';
 
-import { YStack } from '../../core/primitives';
+import { YStack } from '../core/primitives';
 
 type StackStyle = ComponentProps<typeof YStack>['style'];
 

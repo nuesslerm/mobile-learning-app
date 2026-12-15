@@ -6,7 +6,7 @@ import {
   Button as TamaguiButton,
   type ButtonProps as TamaguiButtonProps,
   useTheme,
-} from '../../core/primitives';
+} from '../core/primitives';
 
 import { GlassControlBackground, supportsGlassControl } from './glass-control-background';
 import { Icon, type IconProps } from './icon';

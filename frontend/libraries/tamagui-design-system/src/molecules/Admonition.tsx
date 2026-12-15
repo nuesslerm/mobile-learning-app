@@ -20,11 +20,11 @@
 import type { LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 
-import { CircleCheck, CircleX, Info, TriangleAlert } from '../../core/icons';
-import { YStack, type ColorTokens, type YStackProps } from '../../core/primitives';
+import { CircleCheck, CircleX, Info, TriangleAlert } from '../core/icons';
+import { YStack, type ColorTokens, type YStackProps } from '../core/primitives';
 
-import { Icon } from './icon';
-import { Text } from './text';
+import { Icon } from '../atoms/icon';
+import { Text } from '../atoms/text';
 
 export type AdmonitionVariant = 'info' | 'success' | 'warning' | 'error';
 

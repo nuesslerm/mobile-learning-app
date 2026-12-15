@@ -1,4 +1,5 @@
-import { Icon, Text } from '@lib/skin/ui';
+import { Text } from '@lib/skin/layout';
+import { Icon } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 

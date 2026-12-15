@@ -8,8 +8,8 @@ import type {
   ScreenHeaderProps,
   ScreenScrollProps,
   SearchPillProps, CollapsingHeaderProps, ScreenHeaderAction, GlassFillProps } from '@lib/skin';
-import { GlassControlBackground, supportsGlassControl } from '@lib/tamagui-design-system/ui/glass-control-background';
-import { CollapsingHeader as DesignCollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
+import { GlassControlBackground, supportsGlassControl } from '@lib/tamagui-design-system/atoms/glass-control-background';
+import { CollapsingHeader as DesignCollapsingHeader } from '@lib/tamagui-design-system/organisms/collapsing-header';
 import {
   CompactHeader as DesignCompactHeader,
   CompactIconButton as DesignCompactIconButton,

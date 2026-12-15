@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useReducedMotion } from '../../core/lib/reducedMotion/useReducedMotion';
+import { useReducedMotion } from '../core/lib/reducedMotion/useReducedMotion';
 
 const gap = 24;
 

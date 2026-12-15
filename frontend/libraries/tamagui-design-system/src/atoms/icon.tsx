@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 
-import { useTheme } from '../../core/primitives';
+import { useTheme } from '../core/primitives';
 import { renderSystemSymbol, type SystemSymbol } from './system-symbol';
 
 export type IconProps = {

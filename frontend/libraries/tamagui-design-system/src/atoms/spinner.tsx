@@ -4,7 +4,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { useTheme } from '../../core/primitives';
+import { useTheme } from '../core/primitives';
 
 export type SpinnerProps = {
   size?: 'small' | 'large';

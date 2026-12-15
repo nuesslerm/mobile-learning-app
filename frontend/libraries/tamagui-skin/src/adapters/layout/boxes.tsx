@@ -1,4 +1,4 @@
-import { XStack, YStack, styled } from '@lib/tamagui-design-system/primitives';
+import { SizableText, XStack, YStack, styled } from '@lib/tamagui-design-system/primitives';
 
 // The skin's layout as styled() variants: a screen imports these statically, so Tamagui's compiler can flatten each box.
 // Kept apart from the other entries on purpose: the compiler evaluates this module at build time, and it must load nothing else.
@@ -27,3 +27,28 @@ const layout = {
 
 export const Row = styled(XStack, layout);
 export const Stack = styled(YStack, layout);
+
+// Static twin of the skin's Text (layout.tsx): a screen's <Text> flattens when its variants are styled() variants, not spreads.
+export const Text = styled(SizableText, {
+  color: 'color',
+  variants: {
+    variant: {
+      body: { size: '5' },
+      title: { size: '10', fontWeight: '700' },
+      heading: { size: '8', fontWeight: '600' },
+      large: { size: '6', fontWeight: '600' },
+      small: { size: '3', fontWeight: '500' },
+      muted: { size: '3', color: 'color11' },
+      strong: { fontWeight: '600' },
+      code: { size: '3', fontFamily: 'Menlo, Courier, monospace' },
+    },
+    tone: { default: {}, muted: { color: 'color11' }, onAccent: { color: 'white' }, danger: { color: 'red10' } },
+    caps: { true: { textTransform: 'uppercase', letterSpacing: 0.5 } },
+    dimmed: { true: { opacity: 0.85 } },
+    grow: { true: { flex: 1 } },
+    marginX: { none: { mx: 0 }, xs: { mx: '1' }, sm: { mx: '2' }, md: { mx: '3' }, lg: { mx: '4' }, xl: { mx: '5' }, ':number': (value: number) => ({ mx: value }) },
+    marginTop: { none: { mt: 0 }, xs: { mt: '1' }, sm: { mt: '2' }, md: { mt: '3' }, lg: { mt: '4' }, xl: { mt: '5' }, ':number': (value: number) => ({ mt: value }) },
+    marginBottom: { none: { mb: 0 }, xs: { mb: '1' }, sm: { mb: '2' }, md: { mb: '3' }, lg: { mb: '4' }, xl: { mb: '5' }, ':number': (value: number) => ({ mb: value }) },
+  },
+  defaultVariants: { variant: 'body' },
+} as const);

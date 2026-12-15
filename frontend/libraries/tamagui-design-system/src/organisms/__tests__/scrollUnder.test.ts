@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { HeaderEnv } from '../../../ui/composites/native-header/header-env';
-import { scrollUnderProps } from '../../../ui/composites/native-header/scroll-under-props';
+import type { HeaderEnv } from '../native-header/header-env';
+import { scrollUnderProps } from '../native-header/scroll-under-props';
 
 const NATIVE: HeaderEnv = {
   platform: 'ios',

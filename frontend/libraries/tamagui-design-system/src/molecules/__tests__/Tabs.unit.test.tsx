@@ -5,8 +5,8 @@ import type { Root } from 'react-dom/client';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TamaguiProvider } from '../../../core/primitives';
-import { tamaguiConfig } from '../../../core/theme/tamagui.config';
+import { TamaguiProvider } from '../../core/primitives';
+import { tamaguiConfig } from '../../core/theme/tamagui.config';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../Tabs';
 
 // jsdom lacks these and parts of Tamagui's web bundle touch them at import

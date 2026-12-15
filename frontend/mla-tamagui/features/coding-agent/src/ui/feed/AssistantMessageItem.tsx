@@ -1,5 +1,5 @@
-import { Stack } from '@lib/skin/layout';
-import { Chip, Markdown, Text } from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
+import { Chip, Markdown } from '@lib/skin/ui';
 import { useState } from 'react';
 
 import type { ThreadFeedEntry } from '../../domain';

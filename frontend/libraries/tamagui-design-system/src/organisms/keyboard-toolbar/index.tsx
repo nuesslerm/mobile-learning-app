@@ -17,10 +17,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useKeyboardFrame } from '@lib/keyboard';
 import type { ComponentProps } from 'react';
-import { useOpenSheetStore } from '../../../core/lib/openSheetStore';
-import { XStack, YStack } from '../../../core/primitives';
-import { Icon, type IconProps } from '../../ui/icon';
-import { Text } from '../../ui/text';
+import { useOpenSheetStore } from '../../core/lib/openSheetStore';
+import { XStack, YStack } from '../../core/primitives';
+import { Icon, type IconProps } from '../../atoms/icon';
+import { Text } from '../../atoms/text';
 
 import { KeyboardToolbarPortal } from './portal';
 

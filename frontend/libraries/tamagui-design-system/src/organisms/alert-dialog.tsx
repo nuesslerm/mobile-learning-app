@@ -12,9 +12,9 @@ import {
   type ButtonProps,
   type XStackProps,
   type YStackProps,
-} from '../../core/primitives';
+} from '../core/primitives';
 
-import { Text, type TextProps } from './text';
+import { Text, type TextProps } from '../atoms/text';
 
 type AlertDialogShellProps = {
   open: boolean;

@@ -1,4 +1,5 @@
-import { Badge, Text } from '@lib/skin/ui';
+import { Text } from '@lib/skin/layout';
+import { Badge } from '@lib/skin/ui';
 
 import { formatDelta, type Figure } from '../../domain/figures';
 

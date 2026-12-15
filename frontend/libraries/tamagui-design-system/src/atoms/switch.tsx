@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { Platform, Switch as RNSwitch, type SwitchProps as RNSwitchProps } from 'react-native';
 
-import { useTheme } from '../../core/primitives';
+import { useTheme } from '../core/primitives';
 
 export type SwitchProps = {
   value: boolean;

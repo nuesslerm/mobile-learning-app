@@ -1,11 +1,11 @@
 import { Logger } from '@lib/logging';
 import type { ReactNode } from 'react';
 
-import { ChevronRight } from '../../core/icons';
-import { XStack, YStack } from '../../core/primitives';
+import { ChevronRight } from '../core/icons';
+import { XStack, YStack } from '../core/primitives';
 
-import { Icon } from './icon';
-import { Text } from './text';
+import { Icon } from '../atoms/icon';
+import { Text } from '../atoms/text';
 
 export type ListItemProps = {
   children?: ReactNode;

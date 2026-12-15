@@ -1,6 +1,6 @@
 import { SkinThemeBoundary, useSkinTheme, type IconName } from '@lib/skin';
-import { Stack } from '@lib/skin/layout';
-import { GlassFill, Icon, PlacedText, Text } from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
+import { GlassFill, Icon, PlacedText } from '@lib/skin/ui';
 import {
   DrawerContentScrollView,
   useDrawerProgress,

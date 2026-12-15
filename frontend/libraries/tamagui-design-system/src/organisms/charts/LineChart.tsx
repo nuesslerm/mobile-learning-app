@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
-import { useTheme } from '../../../core/primitives';
-import { Text } from '../text';
-import { View } from '../view';
+import { useTheme } from '../../core/primitives';
+import { Text } from '../../atoms/text';
+import { View } from '../../atoms/view';
 
 export type LineChartDatum = {
   value: number;

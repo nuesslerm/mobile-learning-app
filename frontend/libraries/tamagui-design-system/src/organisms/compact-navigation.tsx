@@ -2,10 +2,10 @@ import type { LucideIcon } from 'lucide-react-native';
 import { createContext, useCallback, useContext, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { ChevronLeft, CircleX, Search, X } from '../../core/icons';
-import { useThemeName } from '../../core/primitives';
-import { GlassControlBackground, supportsGlassControl } from '../ui/glass-control-background';
-import { Icon } from '../ui/icon';
+import { ChevronLeft, CircleX, Search, X } from '../core/icons';
+import { useThemeName } from '../core/primitives';
+import { GlassControlBackground, supportsGlassControl } from '../atoms/glass-control-background';
+import { Icon } from '../atoms/icon';
 
 const darkColors = {
   background: '#000', surface: '#1c1c1e', raised: '#262628', foreground: '#f5f5f7',

@@ -7,13 +7,8 @@ import {
   useSkinSelection,
   type SkinId,
 } from '@lib/skin';
-import { Stack } from '@lib/skin/layout';
-import {
-  AppearanceSettings,
-  ScreenHeader,
-  SegmentedControl,
-  Text,
-} from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
+import { AppearanceSettings, ScreenHeader, SegmentedControl } from '@lib/skin/ui';
 import { Platform } from 'react-native';
 
 import { appearanceHintCopy, DESIGN_NAMES, skinChoicesFor } from '../domain/appearanceSkin';

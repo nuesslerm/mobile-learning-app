@@ -5,7 +5,7 @@ import {
 } from 'expo-glass-effect';
 import { StyleSheet, View } from 'react-native';
 
-import { Text } from '../../ui/text';
+import { Text } from '../../atoms/text';
 
 import type { HeaderTitleProps } from './screen-header-options';
 

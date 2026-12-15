@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   nativeHeaderActive,
   type HeaderEnv,
-} from '../../../ui/composites/native-header/header-env';
+} from '../native-header/header-env';
 import type {
   HeaderMenuSpec,
   MenuNode,
-} from '../../../ui/composites/native-header/header-menu-spec';
-import type { ScreenHeaderSpec } from '../../../ui/composites/native-header/header-spec';
+} from '../native-header/header-menu-spec';
+import type { ScreenHeaderSpec } from '../native-header/header-spec';
 import {
   buildScreenHeaderOptions,
   countHeaderControls,
@@ -18,7 +18,7 @@ import {
   titleMaxWidth,
   type HeaderRenderers,
   type HeaderTitleProps,
-} from '../../../ui/composites/native-header/screen-header-options';
+} from '../native-header/screen-header-options';
 
 const icon = (() => null) as unknown as LucideIcon;
 const noop = () => undefined;

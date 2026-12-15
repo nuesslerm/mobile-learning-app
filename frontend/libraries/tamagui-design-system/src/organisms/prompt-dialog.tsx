@@ -6,9 +6,9 @@ import {
   Input,
   XStack,
   YStack,
-} from '../../core/primitives';
+} from '../core/primitives';
 
-import { Text } from './text';
+import { Text } from '../atoms/text';
 
 export type PromptDialogProps = {
   open: boolean;

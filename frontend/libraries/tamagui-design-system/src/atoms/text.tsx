@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { SizableText, type SizableTextProps } from '../../core/primitives';
+import { SizableText, type SizableTextProps } from '../core/primitives';
 
 export type TextVariant =
   | 'default'

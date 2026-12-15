@@ -18,11 +18,14 @@
       "@lib/tamagui-design-system/primitives": [
         "../../../libraries/tamagui-design-system/src/core/primitives.tsx"
       ],
-      "@lib/tamagui-design-system/ui/*": [
-        "../../../libraries/tamagui-design-system/src/ui/ui/*"
+      "@lib/tamagui-design-system/atoms/*": [
+        "../../../libraries/tamagui-design-system/src/atoms/*"
       ],
-      "@lib/tamagui-design-system/composites/*": [
-        "../../../libraries/tamagui-design-system/src/ui/composites/*"
+      "@lib/tamagui-design-system/molecules/*": [
+        "../../../libraries/tamagui-design-system/src/molecules/*"
+      ],
+      "@lib/tamagui-design-system/organisms/*": [
+        "../../../libraries/tamagui-design-system/src/organisms/*"
       ],
       "@lib/tamagui-design-system/theme": [
         "../../../libraries/tamagui-design-system/src/core/theme/index.ts"

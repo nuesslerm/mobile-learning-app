@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MenuNode } from '../../../ui/composites/native-header/header-menu-spec';
+import type { MenuNode } from '../native-header/header-menu-spec';
 import {
   menuNavigation,
   resolveMenuView,
   ROOT_PATH,
-} from '../../../ui/composites/native-header/header-menu-navigation';
+} from '../native-header/header-menu-navigation';
 
 const noop = () => undefined;
 

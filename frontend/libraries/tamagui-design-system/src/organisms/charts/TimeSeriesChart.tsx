@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
 
-import { prepareChartCanvas } from '../../../core/lib/skiaWeb';
-import { useTheme, XStack, YStack } from '../../../core/primitives';
-import { Text } from '../text';
-import { View } from '../view';
+import { prepareChartCanvas } from '../../core/lib/skiaWeb';
+import { useTheme, XStack, YStack } from '../../core/primitives';
+import { Text } from '../../atoms/text';
+import { View } from '../../atoms/view';
 
 export type TimeSeriesChartColor =
   | 'primary'

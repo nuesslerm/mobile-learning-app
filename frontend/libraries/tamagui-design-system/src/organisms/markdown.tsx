@@ -3,8 +3,8 @@ import MarkdownDisplay, {
   type MarkdownProps as MarkdownPropsBase,
 } from 'react-native-markdown-display';
 
-import { useTheme } from '../../core/primitives';
-import { CodeBlock } from '../ui/code-block';
+import { useTheme } from '../core/primitives';
+import { CodeBlock } from '../molecules/code-block';
 
 export type MarkdownProps = {
   content: string;

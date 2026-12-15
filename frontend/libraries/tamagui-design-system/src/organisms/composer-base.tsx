@@ -4,10 +4,10 @@ import {
   type TextInputContentSizeChangeEvent,
 } from 'react-native';
 
-import { ArrowUp, Square } from '../../core/icons';
-import { XStack, YStack } from '../../core/primitives';
-import { IconButton } from '../ui/icon-button';
-import { Input } from '../ui/text-field';
+import { ArrowUp, Square } from '../core/icons';
+import { XStack, YStack } from '../core/primitives';
+import { IconButton } from '../atoms/icon-button';
+import { Input } from '../atoms/text-field';
 
 const MIN_HEIGHT = 38;
 const MAX_HEIGHT = 140;

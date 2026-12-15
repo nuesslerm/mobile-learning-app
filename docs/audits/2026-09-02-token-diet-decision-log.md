@@ -5848,6 +5848,10 @@ Tamagui's Metro plugin keeps lowering plans in `frontend/mla-tamagui/node_module
 
 A Metro cache change superseded a Pages build even though the static analyzer and dashboard build do not use that config. Compared both guards against four local GitHub comparison receipts. One run per receipt took 8.9–10.2 ms before and 6.3–7.3 ms after. Only the Metro-only comparison changed from rejection to acceptance. Both guards still rejected a route edit and a route renamed to the Metro config path.
 
+## 2026-12-15 — D4b proof: static `styled(SizableText)` Text on one screen (FlowsTab, 42 Texts)
+- Clean-cache `wf ci compiler-output`: hoisted 484 → 499, theme-bound 73 → 88, stacks 100 → 100 (n=1).
+- Decision: the static Text compiles through the layout contract. Next: export `Text` from all four skins' layout modules, then codemod `Text` imports from `@lib/skin/ui` to `@lib/skin/layout` in batches, re-measuring each batch. Not committed yet: the other skins have no `Text` in layout.
+
 ### December 15 · Refresh the observed paths archive from the hosted Library index
 
 One local checksum and extraction run per archive took 1.415 s for 53,251 paths in 9,232,323 bytes and 0.756 s for 54,392 paths in 9,581,307 bytes. The browser opened both Greedy → Maximum Subarray graph actions from the saved path and returned to Observed paths from the problem action. Use the refreshed checksum-pinned archive for Pages. Recording `run-03b577df4e667aaf`.

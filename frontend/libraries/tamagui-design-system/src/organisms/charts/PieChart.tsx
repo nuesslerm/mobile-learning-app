@@ -1,9 +1,9 @@
 import { Pressable } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 
-import { useTheme, XStack, YStack } from '../../../core/primitives';
-import { Text } from '../text';
-import { View } from '../view';
+import { useTheme, XStack, YStack } from '../../core/primitives';
+import { Text } from '../../atoms/text';
+import { View } from '../../atoms/view';
 
 export type PieChartColor =
   | 'primary'

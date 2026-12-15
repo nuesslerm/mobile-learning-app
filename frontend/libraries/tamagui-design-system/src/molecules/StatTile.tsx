@@ -1,7 +1,7 @@
-import { XStack, YStack } from '../../core/primitives';
+import { XStack, YStack } from '../core/primitives';
 
-import { Icon, type IconProps } from './icon';
-import { Text } from './text';
+import { Icon, type IconProps } from '../atoms/icon';
+import { Text } from '../atoms/text';
 
 export type StatTileProps = {
   icon: IconProps['as'];

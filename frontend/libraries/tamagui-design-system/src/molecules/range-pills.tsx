@@ -1,8 +1,8 @@
 import { Logger } from '@lib/logging';
 
-import { XStack } from '../../core/primitives';
+import { XStack } from '../core/primitives';
 
-import { Text } from './text';
+import { Text } from '../atoms/text';
 
 export type RangePillsOption = { value: string; label: string };
 

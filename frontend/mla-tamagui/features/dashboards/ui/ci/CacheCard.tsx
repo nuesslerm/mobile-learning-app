@@ -1,5 +1,5 @@
-import { Row, Stack } from '@lib/skin/layout';
-import { Card, CardContent, ProgressBar, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Card, CardContent, ProgressBar } from '@lib/skin/ui';
 
 import type { CacheBar } from '../../domain/ci/ciView';
 import { CardTitle } from '../shared/StatusCard';

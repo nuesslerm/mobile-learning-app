@@ -5,9 +5,9 @@ import {
   type TabsListProps as TamaguiTabsListProps,
   type TabsProps as TamaguiTabsRootProps,
   type TabsTabProps as TamaguiTabsTabProps,
-} from '../../core/primitives';
+} from '../core/primitives';
 
-import { Text } from './text';
+import { Text } from '../atoms/text';
 
 export type TabsProps = TamaguiTabsRootProps;
 export type TabsListProps = TamaguiTabsListProps;

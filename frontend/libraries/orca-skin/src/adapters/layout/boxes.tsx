@@ -12,3 +12,5 @@ export function Row({ fill, distribute, ...rest }: BoxProps) {
 export function Stack({ fill, distribute, ...rest }: BoxProps) {
   return <SkinStack {...rest} grow={fill} justify={distribute} />;
 }
+
+export { Text } from './layout';

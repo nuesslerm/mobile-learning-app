@@ -5,7 +5,7 @@ import {
   headerGroups,
   isMenuSpec,
   type ScreenHeaderSpec,
-} from '../../../ui/composites/native-header/header-spec';
+} from '../native-header/header-spec';
 import {
   isActionNode,
   type MenuActionNode,
@@ -13,8 +13,8 @@ import {
   validateMenuTree,
   type HeaderMenuSpec,
   type MenuNode,
-} from '../../../ui/composites/native-header/header-menu-spec';
-import type { ScreenHeaderProps } from '../../../ui/composites/screen-header';
+} from '../native-header/header-menu-spec';
+import type { ScreenHeaderProps } from '../../organisms/screen-header';
 
 const icon = (() => null) as unknown as LucideIcon;
 

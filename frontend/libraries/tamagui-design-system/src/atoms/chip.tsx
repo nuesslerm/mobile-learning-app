@@ -2,7 +2,7 @@ import { Logger } from '@lib/logging';
 import type { LucideIcon } from 'lucide-react-native';
 import type { GestureResponderEvent } from 'react-native';
 
-import { XStack } from '../../core/primitives';
+import { XStack } from '../core/primitives';
 
 import { Icon } from './icon';
 import { Text } from './text';

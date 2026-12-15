@@ -23,12 +23,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { X } from '../../core/icons';
-import { useOpenSheetStore } from '../../core/lib/openSheetStore';
+import { X } from '../core/icons';
+import { useOpenSheetStore } from '../core/lib/openSheetStore';
 import { useKeyboardFrame } from '@lib/keyboard';
-import { useTheme } from '../../core/primitives';
+import { useTheme } from '../core/primitives';
 
-import { Icon } from './icon';
+import { Icon } from '../atoms/icon';
 
 export type SheetProps = {
   open: boolean;

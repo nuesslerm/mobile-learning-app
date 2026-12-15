@@ -1,13 +1,13 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { describe, expect, it } from 'vitest';
 
-import type { MenuNode } from '../../../ui/composites/native-header/header-menu-spec';
-import type { ScreenHeaderSpec } from '../../../ui/composites/native-header/header-spec';
-import { headerSignature } from '../../../ui/composites/native-header/screen-header-options';
+import type { MenuNode } from '../native-header/header-menu-spec';
+import type { ScreenHeaderSpec } from '../native-header/header-spec';
+import { headerSignature } from '../native-header/screen-header-options';
 import {
   collectHandlers,
   withStableHandlers,
-} from '../../../ui/composites/native-header/stable-spec';
+} from '../native-header/stable-spec';
 
 const icon = (() => null) as unknown as LucideIcon;
 

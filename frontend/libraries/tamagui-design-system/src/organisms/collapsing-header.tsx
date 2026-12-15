@@ -15,7 +15,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 
-import { YStack } from '../../core/primitives';
+import { YStack } from '../core/primitives';
 
 export type CollapsingHeaderProps = {
   /** The tall hero. Scrolls away with the content. */
