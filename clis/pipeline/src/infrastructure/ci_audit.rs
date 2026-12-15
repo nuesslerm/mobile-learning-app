@@ -457,7 +457,7 @@ pub fn is_cold(event: &str, head_message: &str) -> bool {
 }
 
 /// The workflows whose runs are judged, as (file, runs on a GitHub-hosted machine): the one workflow a push to `dev` starts.
-const WORKFLOWS: [(&str, bool); 1] = [("ci-hosted-all.yml", true)];
+const WORKFLOWS: [(&str, bool); 1] = [("ci-compiled-graph.yml", true)];
 
 /// A completed run to judge: its id, head sha, whether it is cold, and whether it ran on GitHub-hosted machines.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

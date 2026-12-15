@@ -17,7 +17,7 @@ const PALETTE: [(&str, &str); JOB_LINES + 1] =
     [("#388bfd", "🟦"), ("#f0883e", "🟧"), ("#3fb950", "🟩"), ("#a371f7", "🟪"), ("#d4a72c", "🟨"), ("#f85149", "🟥"), ("#a0724a", "🟫"), ("#57606a", "⬛"), ("#afb8c1", "⬜")];
 /// How many names of the instances without a line the note spells out.
 const NAMED_WITHOUT_LINE: usize = 3;
-const WORKFLOWS: [&str; 7] = ["cli_core", "mobile_core", "backend_core", "cli_build", "mobile_build", "backend_build", "ci-hosted-all"];
+const WORKFLOWS: [&str; 7] = ["cli_core", "mobile_core", "backend_core", "cli_build", "mobile_build", "backend_build", "ci-compiled-graph"];
 
 #[derive(Clone)]
 pub(crate) struct Past {

@@ -181,9 +181,9 @@ pub(crate) fn resolve_base(raw: Option<&str>, sha: &str) -> String {
     }
 }
 
-/// The workflow file this run belongs to (the caller's, `GITHUB_WORKFLOW_REF` names it): the one hosted workflow's last green is the last run in which every area passed. `ci-hosted-all.yml` outside Actions.
+/// The workflow file this run belongs to (the caller's, `GITHUB_WORKFLOW_REF` names it): the one hosted workflow's last green is the last run in which every area passed. `ci-compiled-graph.yml` outside Actions.
 fn workflow_file(reference: Option<&str>) -> String {
-    reference.and_then(|r| r.split_once(".github/workflows/")).and_then(|(_, rest)| rest.split('@').next()).filter(|f| f.starts_with("ci-hosted") && f.ends_with(".yml")).map_or_else(|| "ci-hosted-all.yml".to_string(), str::to_string)
+    reference.and_then(|r| r.split_once(".github/workflows/")).and_then(|(_, rest)| rest.split('@').next()).filter(|f| f.starts_with("ci-compiled") && f.ends_with(".yml")).map_or_else(|| "ci-compiled-graph.yml".to_string(), str::to_string)
 }
 
 fn last_green(sha: &str) -> Option<String> {
@@ -337,9 +337,9 @@ mod workflow_file_tests {
 
     #[test]
     fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_the_hosted_workflow_is_its_own_and_anything_else_is_the_default() {
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-hosted-all.yml@refs/heads/dev")), "ci-hosted-all.yml");
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-hosted-all.yml");
-        assert_eq!(workflow_file(None), "ci-hosted-all.yml");
+        assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-compiled-graph.yml@refs/heads/dev")), "ci-compiled-graph.yml");
+        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-compiled-graph.yml");
+        assert_eq!(workflow_file(None), "ci-compiled-graph.yml");
     }
 }
 
