@@ -349,13 +349,13 @@ fn layout(rest: &[String]) -> Option<i32> {
         })
         .collect();
     if let Some(out) = parsed.val("spec-out") {
-        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs()).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs(&specs)).chain(specs.clone()).collect();
         if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&all).unwrap_or_default()) {
             return fail(format!("could not write {out}: {e}"));
         }
     }
     if let Some(path) = parsed.val("emit") {
-        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs()).chain(specs.clone()).collect();
+        let all: Vec<Value> = std::iter::once(plan_job(&scopes, &dynamic)).chain(build_specs(&specs)).chain(specs.clone()).collect();
         let text = match super::ci_emit::workflow("ci-generated", &all, &json!({})) {
             Ok(w) => format!("{GENERATED_HEADER}{}", super::ci_emit::yaml(&w)),
             Err(e) => return fail(e),
@@ -433,8 +433,8 @@ fn scoped(mut spec: Value, projects: Vec<String>, scopes: &mut Vec<(String, Vec<
     spec
 }
 
-/// The jobs that build `wf` once per architecture; every layout job of a class downloads the artifact its setup names.
-pub fn build_specs() -> Vec<Value> {
+/// The jobs that build `wf` once per architecture, each only when a layout job needs it; every layout job of a class downloads the artifact its setup names.
+pub fn build_specs(layout: &[Value]) -> Vec<Value> {
     let build = |id: &str, runs_on: &str, artifact: &str| {
         json!({"id": id, "runs_on": runs_on, "when": GENERATED_WHEN, "steps": [
             {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
@@ -442,7 +442,12 @@ pub fn build_specs() -> Vec<Value> {
             {"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": artifact, "upload": true}}
         ]})
     };
-    vec![build("wf-build", "ubuntu-24.04", "clis"), build("wf-build-arm", "ubuntu-24.04-arm", "clis-arm")]
+    let needed = |id: &str| layout.iter().any(|job| job["needs"].as_array().is_some_and(|needs| needs.iter().any(|n| n == id)));
+    let mut builds = vec![build("wf-build", "ubuntu-24.04", "clis")];
+    if needed("wf-build-arm") {
+        builds.push(build("wf-build-arm", "ubuntu-24.04-arm", "clis-arm"));
+    }
+    builds
 }
 
 /// The harness stage a class runs through (`wf test run --stage`); the optimiser places its shards, not single tasks.

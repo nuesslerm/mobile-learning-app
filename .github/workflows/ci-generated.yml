@@ -108,30 +108,6 @@ jobs:
         with:
           name: clis
           upload: true
-  wf-build-arm:
-    name: wf-build-arm
-    needs:
-      - plan
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: wf-build-arm
-          wf-source: none
-          install: "false"
-          apt-packages: "build-essential musl-tools"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - name: "This commit's wf"
-        uses: ./.github/actions/build-wf
-        with:
-          name: clis-arm
-          upload: true
   rust:
     name: "${{ matrix.bin.label }}"
     needs:
@@ -1059,7 +1035,6 @@ jobs:
     needs:
       - plan
       - wf-build
-      - wf-build-arm
       - rust
       - node-1
       - node-2
