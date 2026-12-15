@@ -43,13 +43,6 @@ function AboutValueRow({ icon, label, value, testID }: AboutValueRowProps) {
   );
 }
 
-function openUrl(href: string, event: string): () => void {
-  return () => {
-    Logger.info(event, { href });
-    void Linking.openURL(href);
-  };
-}
-
 export function AboutSettingsScreen() {
   return (
     <Stack fill surface="base" testID="AboutSettingsScreen">
@@ -71,13 +64,27 @@ export function AboutSettingsScreen() {
           Resources
         </Text>
         <InsetGroup testID="AboutSettingsScreen-GroupLinks">
-          <ListItem variant="grouped" onPress={openUrl(REPOSITORY_URL, 'settings.about.open_repository')} testID="AboutSettingsScreen-Repository">
+          <ListItem
+            variant="grouped"
+            onPress={() => {
+              Logger.info('settings.about.open_repository', { href: REPOSITORY_URL });
+              void Linking.openURL(REPOSITORY_URL);
+            }}
+            testID="AboutSettingsScreen-Repository"
+          >
             <Row align="center" gap="md" testID="AboutSettingsScreen-RepositoryContent">
               <Icon name="code" size={18} tone="muted" testID="AboutSettingsScreen-RepositoryIcon" />
               <Text testID="AboutSettingsScreen-RepositoryLabel">Repository</Text>
             </Row>
           </ListItem>
-          <ListItem variant="grouped" onPress={openUrl(LICENCES_URL, 'settings.about.open_licences')} testID="AboutSettingsScreen-Licences">
+          <ListItem
+            variant="grouped"
+            onPress={() => {
+              Logger.info('settings.about.open_licences', { href: LICENCES_URL });
+              void Linking.openURL(LICENCES_URL);
+            }}
+            testID="AboutSettingsScreen-Licences"
+          >
             <Row align="center" gap="md" testID="AboutSettingsScreen-LicencesContent">
               <Icon name="globe" size={18} tone="muted" testID="AboutSettingsScreen-LicencesIcon" />
               <Text testID="AboutSettingsScreen-LicencesLabel">Open-source licences</Text>

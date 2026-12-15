@@ -514,6 +514,9 @@ function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSour
   const expression = unwrap(ts, pathname);
   const targetExpression = (original ?? arg).getText();
   if (!expression || !ts.isTemplateExpression(expression)) return { target, targetExpression };
+  const url = constantString(ts, expression, declaration, isSource);
+  const exactHost = url && webHost(url);
+  if (exactHost) return { target: url, externalHost: exactHost };
   const externalHost = templateHost(ts, expression, declaration, isSource);
   if (externalHost) return { target, targetExpression, externalHost };
   const first = expression.templateSpans[0];
@@ -538,6 +541,29 @@ function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSour
 export function webHost(text: string, complete = true): string | undefined {
   const match = /^https?:\/\/([a-z0-9.-]+(?::[0-9]+)?)([/?#]|$)/i.exec(text);
   return match && (complete || match[2]) ? match[1].toLowerCase() : undefined;
+}
+
+function constantString(ts: Compiler, expression: ts.Node, declaration: Declaration, isSource: SourceFilter,
+                        seen = new Set<ts.Node>()): string | undefined {
+  const node = unwrap(ts, expression);
+  if (!node || seen.has(node)) return undefined;
+  if (ts.isStringLiteralLike(node)) return node.text;
+  const next = new Set([...seen, node]);
+  if (ts.isIdentifier(node)) {
+    const binding = declaration(node);
+    if (!binding || !isSource(binding) || !ts.isVariableDeclaration(binding) ||
+        !ts.isVariableDeclarationList(binding.parent) || !(binding.parent.flags & ts.NodeFlags.Const) ||
+        !binding.initializer) return undefined;
+    return constantString(ts, binding.initializer, declaration, isSource, next);
+  }
+  if (!ts.isTemplateExpression(node)) return undefined;
+  let value = node.head.text;
+  for (const span of node.templateSpans) {
+    const part = constantString(ts, span.expression, declaration, isSource, next);
+    if (part === undefined) return undefined;
+    value += part + span.literal.text;
+  }
+  return value;
 }
 
 function templateHost(ts: Compiler, expression: ts.TemplateExpression, declaration: Declaration, isSource: SourceFilter,

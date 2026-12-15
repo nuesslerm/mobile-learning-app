@@ -1017,8 +1017,15 @@ class InteractionMapTests(unittest.TestCase):
             self.assertEqual({actions[trigger]["selector"]["value"] for trigger in triggers}, expected)
 
     def test_given_external_links_when_mapped_then_known_hosts_are_distinct_from_unknown_targets(self) -> None:
+        self.write("urls.ts", """
+            export const repository = 'https://code.example.com/project';
+            const branch = 'main';
+            export const source = `${repository}/blob/${branch}`;
+            export const licence = `${source}/LICENSE`;
+        """)
         self.write("app/index.tsx", """
             import { Linking } from 'react-native';
+            import { repository, licence } from '../urls';
             const article = slug => `https://docs.example.com/articles/${slug}/`;
             export default function Home({ slug, destination, hostname }) {
               const choose = (name: string) => {
@@ -1029,6 +1036,8 @@ class InteractionMapTests(unittest.TestCase):
                 <Link testID="Guides" href="https://docs.example.com/guides" />
                 <Link testID="Article" href={`${article(slug)}comments`} />
                 <Button testID="Store" onPress={() => Linking.openURL('https://store.example.com')} />
+                <Button testID="Licence" onPress={() => Linking.openURL(licence)} />
+                <Button testID="RepositoryFile" onPress={() => Linking.openURL(`${repository}/${slug}`)} />
                 <Button testID="Catalog" onPress={() => choose('Catalog')} />
                 <Button testID="Custom" onPress={() => Linking.openURL(destination)} />
                 <Button testID="Shadowed" onPress={() => {
@@ -1046,11 +1055,15 @@ class InteractionMapTests(unittest.TestCase):
         nodes = {node["id"]: node for node in result["graph"]["nodes"]}
         for control, host, resolution in (("Guides", "docs.example.com", "resolved"),
                                            ("Article", "docs.example.com", "conditional"),
+                                           ("Licence", "code.example.com", "resolved"),
+                                           ("RepositoryFile", "code.example.com", "conditional"),
                                            ("Store", "store.example.com", "resolved")):
             edge = edges[actions[control]["id"]]
             self.assertEqual(nodes[edge["to"]]["state"]["kind"], "external")
             self.assertEqual(nodes[edge["to"]]["state"]["host"], host)
             self.assertEqual(edge["resolution"], resolution)
+        self.assertEqual(actions["Licence"]["target"], "https://code.example.com/project/blob/main/LICENSE")
+        self.assertIsNone(actions["RepositoryFile"]["target"])
         for control in ("Custom", "DynamicHost", "Shadowed"):
             self.assertIsNone(edges[actions[control]["id"]]["to"])
         targets = {nodes[edges[action["id"]]["to"]]["route"] for action in result["interactions"]
