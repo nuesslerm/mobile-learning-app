@@ -62,9 +62,9 @@ jobs:
           hit() { [ "$all" = true ] && return 0; for p in "$@"; do grep -qxF "$p" <<<"$affected" && return 0; done; return 1; }
           if [ "$all" = true ]; then echo "affected=all" >> "$GITHUB_OUTPUT"; else echo "affected=$(echo "$affected" | paste -sd, -)" >> "$GITHUB_OUTPUT"; fi
           if hit crate-agent-api-accounts crate-agent-api-accounts crate-agent-api-agent crate-agent-api-agent crate-agent-api-attachments crate-agent-api-attachments crate-agent-api-browser crate-agent-api-browser crate-agent-api-catalog crate-agent-api-catalog crate-agent-api-client crate-agent-api-client crate-agent-api-client crate-agent-api-git crate-agent-api-git crate-agent-api-hosted crate-agent-api-hosted crate-agent-api-preview crate-agent-api-preview crate-agent-api-proto crate-agent-api-proto crate-agent-api-runs crate-agent-api-runs crate-agent-api-schedules crate-agent-api-schedules crate-agent-api-service crate-agent-api-service crate-agent-api-state crate-agent-api-state crate-agent-api-terminal crate-agent-api-terminal crate-agent-api-workspace crate-agent-api-workspace crate-agent-config-sync crate-agent-config-sync crate-agent-config-sync crate-blob-cache crate-blob-cache crate-blob-cache crate-cdp crate-cdp crate-cdp crate-ci-store crate-ci-store crate-cli-http crate-cli-http crate-cli-http crate-conductor-serve crate-conductor-serve crate-conductor-serve crate-deploy crate-deploy crate-deploy crate-device-api crate-device-api crate-electron-run crate-electron-run crate-electron-run crate-exec-browser crate-exec-browser crate-exec-fs crate-exec-fs crate-exec-git crate-exec-git crate-exec-hosted crate-exec-hosted crate-exec-hosted crate-exec-preview crate-exec-preview crate-exec-proc crate-exec-proc crate-exec-proto crate-exec-proto crate-exec-pty crate-exec-pty crate-exec-testkit crate-exec-testkit crate-exec-testkit crate-fuzzer-store crate-fuzzer-store crate-harness-android crate-harness-android crate-harness-browser crate-harness-browser crate-harness-core crate-harness-core crate-harness-flow crate-harness-flow crate-harness-flow crate-knowledge crate-knowledge crate-knowledge crate-mimic-core crate-mimic-core crate-mimic-core crate-mimic-coverage-core crate-mimic-coverage-core crate-mimic-plan-core crate-mimic-plan-core crate-mimic-proxy-core crate-mimic-proxy-core crate-mimic-script-core crate-mimic-script-core crate-mimic-script-core crate-mimic-script-host crate-mimic-script-host crate-mimic-script-host crate-mimic-script-net crate-mimic-script-net crate-mimic-script-net crate-mimic-script-orca crate-mimic-script-orca crate-model-call crate-orca-core crate-orca-core crate-orca-core crate-orca-crypto crate-orca-crypto crate-orca-crypto crate-orca-map-accounts crate-orca-map-accounts crate-orca-map-accounts crate-orca-map-agent crate-orca-map-agent crate-orca-map-agent crate-orca-map-browser crate-orca-map-browser crate-orca-map-browser crate-orca-map-git crate-orca-map-git crate-orca-map-git crate-orca-map-hosted crate-orca-map-hosted crate-orca-map-hosted crate-orca-map-mobile crate-orca-map-mobile crate-orca-map-mobile crate-orca-map-schedules crate-orca-map-schedules crate-orca-map-schedules crate-orca-map-settings crate-orca-map-settings crate-orca-map-state crate-orca-map-state crate-orca-map-state crate-orca-map-terminal crate-orca-map-terminal crate-orca-map-terminal crate-orca-map-workspace crate-orca-map-workspace crate-orca-map-workspace crate-orca-serve crate-orca-serve crate-orca-serve crate-perf-store crate-perf-store crate-pipeline-architecture crate-pipeline-architecture crate-pipeline-reporting crate-pipeline-reporting crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-rca-agent-core crate-rca-agent-core crate-rca-cli-driver crate-rca-cli-driver crate-rca-code crate-rca-code crate-rca-code crate-rca-core crate-rca-core crate-rca-core crate-rca-exec-channel crate-rca-exec-channel crate-rca-exec crate-rca-exec crate-rca-exec crate-rca-group-accounts crate-rca-group-accounts crate-rca-group-agent crate-rca-group-agent crate-rca-group-attachments crate-rca-group-attachments crate-rca-group-browser crate-rca-group-browser crate-rca-group-catalog crate-rca-group-catalog crate-rca-group-gateway crate-rca-group-gateway crate-rca-group-git crate-rca-group-git crate-rca-group-hosted crate-rca-group-hosted crate-rca-group-preview crate-rca-group-preview crate-rca-group-schedules crate-rca-group-schedules crate-rca-group-state crate-rca-group-state crate-rca-group-terminal crate-rca-group-terminal crate-rca-group-workspace crate-rca-group-workspace crate-rca-ladder crate-rca-ladder crate-rca-ladder crate-rca-service-core crate-rca-service-core crate-rca-service crate-rca-service crate-rca crate-rca crate-rca crate-remote-chat-agent-core crate-remote-chat-agent-core crate-remote-chat-agent-host crate-remote-chat-agent-host crate-remote-chat-agent-opencode crate-remote-chat-agent-render crate-remote-chat-agent-render crate-remote-chat-agent-speech crate-remote-chat-agent-speech crate-secrets crate-secrets crate-secrets crate-serve-lifecycle crate-serve-lifecycle crate-t3-contracts crate-t3-contracts crate-t3-core crate-t3-core crate-t3-http crate-t3-http crate-t3-serve crate-t3-serve crate-t3-store crate-telemetry crate-telemetry crate-telemetry crate-waits crate-wf-bench crate-wf-bench crate-wf-bench crate-wf-bucket crate-wf-bucket crate-wf-bucket crate-wf-harness crate-wf-harness crate-wf-harness crate-wf-kit crate-wf-kit crate-wf-lazy crate-wf-lazy crate-wf-lib crate-wf-lib crate-wf-lib crate-wf-login crate-wf-login crate-wf-login crate-wf-mimic crate-wf-mimic crate-wf-mimic crate-wf-tailnet crate-wf-tailnet crate-wf-tailnet crate-wf-testkit crate-wf-testkit crate-wf crate-wf crate-wf; then echo "rust=true" >> "$GITHUB_OUTPUT"; else echo "rust=false" >> "$GITHUB_OUTPUT"; fi
-          if hit mla-tamagui @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-skin @lib/tracing @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui @tooling/device-frame-ui feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-kit feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing mla-tamagui @lib/hook-runtime mla-tamagui @feature/coding-agent mla-tamagui @lib/mock-keyboard @lib/tamagui-skin @lib/tracing feature-leetcode @feature/coding-agent @lib/browser-client feature-tamil-writing @app/remote-chat-agent-contracts @tooling/ci-dashboard @tooling/browser-harness @db/fuzzer-store feature-dashboards @feature/shell @lib/tamagui-skin @lib/app-di @lib/orca-skin @lib/waits @tooling/browser-harness feature-appearance @lib/gesture-geometry @lib/orca-skin feature-dashboards feature-profile mimic-drivers feature-dashboards @lib/device-frame @feature/shell feature-dashboards @lib/waits @lib/orca-skin @db/fuzzer-store @feature/coding-agent @lib/tamagui-design-system @app/leetcode-backend feature-dashboards @lib/app-config @lib/tamagui-design-system @lib/flow-test-harness @lib/tamagui-skin @lib/keyboard feature-appearance feature-profile @lib/app-platform feature-storage @lib/code-editor-api @lib/app-platform @lib/app-config @lib/keyboard; then echo "node-1=true" >> "$GITHUB_OUTPUT"; else echo "node-1=false" >> "$GITHUB_OUTPUT"; fi
-          if hit @app/remote-chat-agent @app/remote-chat-agent @lib/service-kit feature-leetcode mla-tamagui @app/leetcode-auth-cookie-capture @app/remote-chat-agent-contracts @app/remote-chat-agent @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/hook-runtime @lib/hook-runtime @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/navigation @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tamagui-skin @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui expo-hello-world-app-2-workspace feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing mla-tamagui @lib/flow-test-harness @feature/coding-agent @lib/browser-client @tooling/ci-dashboard @lib/hook-runtime @lib/tracing @lib/gesture-geometry @lib/app-di @feature/coding-agent @lib/effects @lib/app-di @db/perf-store @lib/lint-rules @feature/coding-agent @lib/app-config @lib/skin @db/fuzzer-store @db/perf-store @lib/tracing @lib/waits feature-tamil-writing feature-storage feature-dashboards @lib/lint-rules @lib/code-editor-api @tooling/browser-harness @lib/tamagui-design-system feature-dashboards feature-leetcode @lib/flow-test-harness @lib/mock-keyboard @app/remote-chat-agent @lib/tamagui-skin @lib/app-config @lib/logging @lib/skin @lib/skin @lib/webview-rpc @lib/tamagui-design-system @app/remote-chat-agent @app/leetcode-backend @lib/skin feature-storage feature-dashboards feature-about @lib/mock-keyboard feature-notifications @lib/keyboard @lib/webview-rpc @lib/navigation feature-leetcode feature-leetcode; then echo "node-2=true" >> "$GITHUB_OUTPUT"; else echo "node-2=false" >> "$GITHUB_OUTPUT"; fi
-          if hit @feature/coding-agent @backend/reporting-service @app/leetcode-auth-cookie-capture @app/leetcode-backend mimic-drivers @lib/flow-test-harness @app/leetcode-backend @app/remote-chat-agent-contracts @backend/reporting-service @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tracing @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing mla-tamagui @lib/lint-rules @tooling/ci-dashboard @lib/effects @app/remote-chat-agent-contracts @app/remote-chat-agent-contracts @tooling/device-frame-ui @db/perf-store @lib/gesture-geometry @feature/shell @lib/code-editor-api mla-tamagui @lib/logging @db/ci-store @lib/logging @lib/browser-client @feature/coding-agent @tooling/device-frame-ui feature-dashboards @lib/effects @db/ci-store @lib/skin feature-dashboards expo-hello-world-app-2-workspace feature-leetcode @lib/flow-test-harness feature-about @lib/webview-rpc feature-notifications @db/ci-store mimic-drivers @lib/skin @feature/shell mimic-drivers @tooling/device-frame-ui @lib/device-frame feature-tamil-writing @feature/coding-agent @lib/mock-keyboard @lib/waits @feature/coding-agent @lib/navigation @lib/app-config feature-appearance feature-about feature-notifications feature-profile @lib/device-frame @lib/navigation @lib/waits @lib/app-platform feature-leetcode @lib/gesture-geometry @lib/gesture-geometry @lib/lint-rules @lib/lint-rules @lib/logging @lib/logging @lib/orca-skin @lib/tracing @lib/tracing feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-leetcode feature-leetcode mla-tamagui; then echo "node-3=true" >> "$GITHUB_OUTPUT"; else echo "node-3=false" >> "$GITHUB_OUTPUT"; fi
+          if hit @app/remote-chat-agent @app/remote-chat-agent @lib/service-kit feature-leetcode mla-tamagui @app/remote-chat-agent-contracts @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tracing @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing mla-tamagui @lib/lint-rules @feature/coding-agent mla-tamagui @tooling/ci-dashboard @lib/hook-runtime @lib/tracing @lib/gesture-geometry @feature/coding-agent @lib/code-editor-api feature-tamil-writing @lib/app-di @db/perf-store @tooling/browser-harness @lib/browser-client @feature/coding-agent @lib/skin feature-dashboards @lib/effects @lib/tracing @lib/waits feature-tamil-writing feature-storage @lib/lint-rules @lib/code-editor-api @lib/flow-test-harness @lib/webview-rpc @lib/tamagui-design-system feature-leetcode @lib/device-frame mimic-drivers feature-dashboards mimic-drivers @db/fuzzer-store @tooling/device-frame-ui @lib/skin feature-tamil-writing @app/leetcode-backend @lib/mock-keyboard @lib/waits @app/remote-chat-agent @lib/tamagui-skin @lib/app-config feature-storage feature-about @lib/mock-keyboard feature-profile @lib/device-frame @lib/code-editor-api @lib/webview-rpc @lib/keyboard feature-leetcode; then echo "node-1=true" >> "$GITHUB_OUTPUT"; else echo "node-1=false" >> "$GITHUB_OUTPUT"; fi
+          if hit mla-tamagui @lib/hook-runtime @lib/keyboard @lib/logging @lib/mock-keyboard @lib/navigation @lib/navigation @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-design-system @lib/tamagui-skin @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui expo-hello-world-app-2-workspace feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing mla-tamagui @lib/flow-test-harness @tooling/ci-dashboard @lib/effects @app/remote-chat-agent-contracts @app/remote-chat-agent-contracts @tooling/device-frame-ui @db/perf-store feature-leetcode @feature/shell @lib/browser-client mla-tamagui @app/remote-chat-agent-contracts @tooling/ci-dashboard @lib/lint-rules @feature/coding-agent @lib/app-config @tooling/device-frame-ui @db/fuzzer-store @db/perf-store @db/ci-store @lib/skin @tooling/browser-harness feature-dashboards feature-dashboards feature-leetcode feature-dashboards @tooling/browser-harness mimic-drivers feature-dashboards @lib/flow-test-harness @feature/shell @lib/mock-keyboard @lib/waits @lib/orca-skin @lib/app-config @lib/device-frame @lib/tamagui-design-system feature-dashboards @lib/webview-rpc @feature/coding-agent @app/leetcode-backend @lib/navigation feature-appearance @lib/keyboard feature-dashboards feature-notifications feature-storage @lib/navigation @lib/keyboard @lib/app-config @lib/navigation feature-leetcode; then echo "node-2=true" >> "$GITHUB_OUTPUT"; else echo "node-2=false" >> "$GITHUB_OUTPUT"; fi
+          if hit @feature/coding-agent @backend/reporting-service @app/leetcode-auth-cookie-capture @app/leetcode-backend mimic-drivers @lib/flow-test-harness @app/remote-chat-agent-contracts @feature/coding-agent @feature/coding-agent @feature/shell @lib/app-config @lib/app-di @lib/app-platform @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/hook-runtime @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/navigation @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/tamagui-skin @lib/tracing @lib/webview-rpc @tooling/browser-harness @tooling/device-frame-ui @tooling/device-frame-ui feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-kit feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing mla-tamagui @lib/hook-runtime mla-tamagui @feature/coding-agent @lib/browser-client @lib/mock-keyboard @lib/tamagui-skin @lib/tracing @lib/gesture-geometry @lib/app-di @feature/coding-agent @lib/effects @lib/logging @db/ci-store @lib/logging @db/fuzzer-store feature-dashboards @feature/shell @lib/tamagui-skin @lib/app-di @lib/orca-skin @lib/waits feature-appearance expo-hello-world-app-2-workspace @lib/gesture-geometry @lib/orca-skin feature-about feature-profile feature-dashboards feature-notifications @db/ci-store @lib/skin @app/remote-chat-agent @feature/shell @lib/tamagui-skin @feature/coding-agent @lib/logging @lib/skin @feature/coding-agent @lib/app-config @lib/tamagui-design-system @lib/tamagui-design-system @lib/flow-test-harness @lib/skin feature-appearance feature-about feature-profile @lib/app-platform feature-notifications @lib/app-platform @lib/waits @lib/app-platform feature-leetcode @lib/gesture-geometry @lib/gesture-geometry @lib/lint-rules @lib/lint-rules @lib/logging @lib/logging @lib/orca-skin @lib/tracing @lib/tracing feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-leetcode feature-leetcode mla-tamagui; then echo "node-3=true" >> "$GITHUB_OUTPUT"; else echo "node-3=false" >> "$GITHUB_OUTPUT"; fi
           if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e-1=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e-2=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e-2=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-1=true" >> "$GITHUB_OUTPUT"; else echo "integration-1=false" >> "$GITHUB_OUTPUT"; fi
@@ -192,7 +192,7 @@ jobs:
           stage: flow-tests
           shard: "${{ matrix.bin.i }}"
   node-1:
-    name: "check:bundle, check:imports, lint, lint:adapters +19 · @app/leetcode-backend, @app/remote-chat-agent-contracts, @db/fuzzer-store +36"
+    name: "check:bundle:editor, check:imports, lint, lint:adapters +19 · @app/leetcode-backend, @app/remote-chat-agent, @app/remote-chat-agent-contracts +42"
     needs:
       - plan
       - wf-build
@@ -212,169 +212,169 @@ jobs:
         with:
           playwright: "true"
           references: "true"
-      - name: "check:bundle"
+      - name: "check:bundle:editor"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/mock-keyboard"
+          projects="feature-leetcode"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:bundle --projects "$projects"
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:bundle:editor --projects "$projects"
       - name: "check:imports"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance,feature-profile"
+          projects="feature-dashboards,feature-storage,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:imports --projects "$projects"
       - name: lint
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/leetcode-backend,@feature/shell,@lib/app-config,@lib/app-platform,@lib/browser-client,@lib/keyboard,@lib/tracing,@lib/waits,feature-dashboards,feature-profile"
+          projects="@app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@lib/code-editor-api,@lib/flow-test-harness,@lib/gesture-geometry,@lib/hook-runtime,@lib/mock-keyboard,@lib/skin,@lib/tamagui-design-system,@lib/tracing,@lib/webview-rpc,@tooling/ci-dashboard,feature-about,feature-leetcode,feature-storage,feature-tamil-writing,mimic-drivers,mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects "$projects"
       - name: "lint:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/flow-test-harness,@lib/mock-keyboard,@lib/orca-skin,@lib/tamagui-skin,@tooling/browser-harness,@tooling/device-frame-ui"
+          projects="@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/keyboard,@lib/tracing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:adapters --projects "$projects"
       - name: "lint:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/keyboard,@lib/tamagui-skin"
+          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/device-frame,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:core --projects "$projects"
       - name: "lint:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-dashboards,feature-profile"
+          projects="@feature/coding-agent,feature-about,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:data --projects "$projects"
       - name: "lint:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-storage"
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:di --projects "$projects"
       - name: "lint:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+          projects="feature-dashboards,feature-leetcode,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:domain --projects "$projects"
       - name: "lint:ports"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/webview-rpc"
+          projects="@lib/code-editor-api"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ports --projects "$projects"
       - name: "lint:routes"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-dashboards,feature-leetcode,feature-profile"
+          projects="@feature/coding-agent,feature-about,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:routes --projects "$projects"
       - name: "lint:state"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-about,feature-storage"
+          projects="@feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:state --projects "$projects"
       - name: "lint:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/tamagui-design-system,feature-appearance,feature-notifications,feature-tamil-writing"
+          projects="@feature/coding-agent,feature-leetcode,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ui --projects "$projects"
       - name: "test:flow"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="mla-tamagui"
+          projects="@app/remote-chat-agent,@lib/service-kit"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow --projects "$projects"
-      - name: "test:flow:orca"
+      - name: "test:flow:shadcn"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
           projects="mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow:orca --projects "$projects"
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow:shadcn --projects "$projects"
       - name: "test:unit"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/device-frame,@lib/hook-runtime,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@tooling/browser-harness,feature-appearance,feature-dashboards,feature-kit,feature-storage,feature-tamil-writing,mla-tamagui"
+          projects="@app/remote-chat-agent,@lib/app-config,@lib/app-di,@lib/code-editor-api,@lib/device-frame,@lib/lint-rules,@lib/waits,@tooling/browser-harness,feature-leetcode,feature-profile,feature-tamil-writing,mimic-drivers,mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects "$projects"
       - name: "test:unit:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/hook-runtime,@lib/navigation,@lib/tamagui-skin,@lib/tracing,@lib/waits"
+          projects="@lib/keyboard,@lib/logging,@lib/mock-keyboard,@lib/tamagui-skin,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:adapters --projects "$projects"
       - name: "test:unit:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/device-frame,@lib/keyboard,@lib/mock-keyboard,@lib/orca-skin,@tooling/device-frame-ui"
+          projects="@lib/code-editor-api,@lib/device-frame,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/webview-rpc,@tooling/browser-harness"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:core --projects "$projects"
       - name: "test:unit:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-leetcode,feature-profile"
+          projects="feature-about,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:data --projects "$projects"
       - name: "test:unit:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-leetcode,feature-storage"
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:di --projects "$projects"
       - name: "test:unit:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance,feature-notifications,feature-tamil-writing"
+          projects="@feature/coding-agent,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:domain --projects "$projects"
       - name: "test:unit:state"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-profile"
+          projects="@feature/coding-agent,feature-about,feature-leetcode,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:state --projects "$projects"
       - name: "test:unit:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/shell,feature-about,feature-leetcode,feature-storage"
+          projects="@lib/tamagui-design-system,feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:ui --projects "$projects"
       - name: typecheck
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@db/fuzzer-store,@lib/app-config,@lib/app-di,@lib/code-editor-api,@lib/gesture-geometry,@lib/keyboard,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-design-system,@lib/tamagui-skin,@tooling/browser-harness,@tooling/ci-dashboard,mimic-drivers,mla-tamagui"
+          projects="@db/fuzzer-store,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/effects,@lib/keyboard,@lib/lint-rules,@lib/mock-keyboard,@lib/tracing,@lib/waits,@lib/webview-rpc,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target typecheck --projects "$projects"
   node-2:
-    name: "check:bundle:javascript, check:bundle:pyodide, check:imports, lint +21 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent +42"
+    name: "check:bundle:pyodide, check:imports, lint, lint:adapters +20 · @app/leetcode-backend, @app/remote-chat-agent-contracts, @db/ci-store +37"
     needs:
       - plan
       - wf-build
@@ -394,13 +394,6 @@ jobs:
         with:
           playwright: "true"
           references: "true"
-      - name: "check:bundle:javascript"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="feature-leetcode"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:bundle:javascript --projects "$projects"
       - name: "check:bundle:pyodide"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -412,35 +405,42 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-storage,feature-tamil-writing"
+          projects="feature-leetcode"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:imports --projects "$projects"
       - name: lint
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent,@db/fuzzer-store,@db/perf-store,@feature/coding-agent,@lib/app-di,@lib/code-editor-api,@lib/effects,@lib/hook-runtime,@lib/lint-rules,@lib/skin,@lib/tamagui-design-system,@tooling/browser-harness,@tooling/ci-dashboard,expo-hello-world-app-2-workspace,feature-leetcode,feature-notifications,feature-storage,mla-tamagui"
+          projects="@app/remote-chat-agent-contracts,@db/ci-store,@db/fuzzer-store,@feature/coding-agent,@feature/shell,@lib/browser-client,@lib/device-frame,@lib/keyboard,@lib/lint-rules,@lib/navigation,@tooling/browser-harness,@tooling/device-frame-ui,expo-hello-world-app-2-workspace,feature-appearance,feature-dashboards"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects "$projects"
       - name: "lint:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/app-config,@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/hook-runtime,@lib/logging,@lib/navigation,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
+          projects="@lib/app-config,@lib/logging,@lib/navigation,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:adapters --projects "$projects"
+      - name: "lint:affected"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="mla-tamagui"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:affected --projects "$projects"
       - name: "lint:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/device-frame,@lib/mock-keyboard,@lib/tamagui-design-system,@tooling/browser-harness,@tooling/device-frame-ui"
+          projects="@lib/mock-keyboard,@lib/tamagui-design-system,@tooling/browser-harness,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:core --projects "$projects"
       - name: "lint:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-appearance,feature-notifications,feature-tamil-writing"
+          projects="feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:data --projects "$projects"
       - name: "lint:di"
@@ -461,35 +461,35 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/code-editor-api,@lib/keyboard,@lib/skin"
+          projects="@lib/keyboard"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ports --projects "$projects"
       - name: "lint:routes"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-appearance,feature-notifications,feature-tamil-writing"
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:routes --projects "$projects"
       - name: "lint:state"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/shell,feature-leetcode,feature-profile"
+          projects="feature-leetcode,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:state --projects "$projects"
       - name: "lint:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-storage"
+          projects="@lib/tamagui-design-system,feature-about,feature-dashboards,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ui --projects "$projects"
       - name: "test:flow"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent,@lib/service-kit"
+          projects="mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow --projects "$projects"
       - name: "test:flow:rn"
@@ -503,28 +503,28 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent,@lib/app-di,@lib/browser-client,@lib/flow-test-harness,@lib/gesture-geometry,@lib/keyboard,@lib/mock-keyboard,@lib/tamagui-design-system,@lib/tamagui-skin,@lib/tracing,@lib/waits,@lib/webview-rpc,feature-about,feature-leetcode"
+          projects="@app/remote-chat-agent-contracts,@db/perf-store,@lib/effects,@lib/flow-test-harness,@lib/keyboard,@lib/mock-keyboard,@lib/navigation,@lib/skin,@lib/webview-rpc,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-notifications,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects "$projects"
       - name: "test:unit:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/app-config,@lib/rn-skin,@lib/shadcn-skin,@lib/webview-rpc"
+          projects="@lib/app-config,@lib/rn-skin,@lib/shadcn-skin,@lib/waits,@lib/webview-rpc"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:adapters --projects "$projects"
       - name: "test:unit:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/code-editor-api,@lib/hook-runtime,@lib/navigation,@lib/skin,@lib/tamagui-skin"
+          projects="@lib/hook-runtime,@lib/navigation,@lib/tamagui-skin"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:core --projects "$projects"
       - name: "test:unit:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+          projects="feature-appearance,feature-dashboards,feature-leetcode,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:data --projects "$projects"
       - name: "test:unit:di"
@@ -538,7 +538,7 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-about,feature-dashboards,feature-leetcode,feature-storage"
+          projects="feature-about,feature-dashboards,feature-leetcode,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:domain --projects "$projects"
       - name: "test:unit:state"
@@ -552,25 +552,18 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-dashboards,feature-profile"
+          projects="@feature/coding-agent,feature-dashboards,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:ui --projects "$projects"
-      - name: "test:verify:deployed"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/leetcode-auth-cookie-capture,@app/remote-chat-agent"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:verify:deployed --projects "$projects"
       - name: typecheck
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/leetcode-backend,@app/remote-chat-agent,@db/perf-store,@feature/coding-agent,@lib/flow-test-harness,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/navigation,@lib/skin,@lib/tracing,@lib/webview-rpc"
+          projects="@app/leetcode-backend,@app/remote-chat-agent-contracts,@db/perf-store,@feature/shell,@lib/app-config,@lib/flow-test-harness,@lib/navigation,@lib/orca-skin,@tooling/browser-harness,@tooling/ci-dashboard,mimic-drivers"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target typecheck --projects "$projects"
   node-3:
-    name: "check:bundle:editor, check:imports, lint, lint:adapters +22 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent-contracts +42"
+    name: "check:bundle, check:bundle:javascript, check:imports, lint +22 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @app/remote-chat-agent +44"
     needs:
       - plan
       - wf-build
@@ -590,88 +583,95 @@ jobs:
         with:
           playwright: "true"
           references: "true"
-      - name: "check:bundle:editor"
+      - name: "check:bundle"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/mock-keyboard"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:bundle --projects "$projects"
+      - name: "check:bundle:javascript"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
           projects="feature-leetcode"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:bundle:editor --projects "$projects"
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:bundle:javascript --projects "$projects"
       - name: "check:imports"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-dashboards,feature-leetcode,feature-notifications"
+          projects="feature-about,feature-appearance,feature-notifications,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target check:imports --projects "$projects"
       - name: lint
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@db/ci-store,@lib/device-frame,@lib/flow-test-harness,@lib/gesture-geometry,@lib/logging,@lib/mock-keyboard,@lib/navigation,@lib/webview-rpc,@tooling/device-frame-ui,feature-about,feature-appearance,feature-tamil-writing,mimic-drivers"
+          projects="@lib/app-config,@lib/app-di,@lib/app-platform,@lib/effects,@lib/logging,@lib/waits,feature-notifications,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint --projects "$projects"
       - name: "lint:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/device-frame,@lib/keyboard,@lib/tracing,@lib/waits"
+          projects="@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/mock-keyboard,@lib/orca-skin,@lib/tamagui-skin,@lib/waits,@tooling/browser-harness,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:adapters --projects "$projects"
-      - name: "lint:affected"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="mla-tamagui"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:affected --projects "$projects"
       - name: "lint:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/code-editor-api,@lib/gesture-geometry,@lib/hook-runtime,@lib/lint-rules,@lib/logging,@lib/navigation,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tracing,@lib/webview-rpc"
+          projects="@lib/code-editor-api,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/skin,@lib/tamagui-skin,@lib/tracing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:core --projects "$projects"
       - name: "lint:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-leetcode,feature-storage"
+          projects="feature-leetcode,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:data --projects "$projects"
       - name: "lint:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+          projects="@feature/coding-agent,feature-about,feature-dashboards,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:di --projects "$projects"
       - name: "lint:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-leetcode,feature-profile"
+          projects="@feature/coding-agent,feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:domain --projects "$projects"
+      - name: "lint:ports"
+        env:
+          AFFECTED: "${{ needs.plan.outputs.affected }}"
+        run: |-
+          projects="@lib/skin,@lib/webview-rpc"
+          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ports --projects "$projects"
       - name: "lint:routes"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-about,feature-storage"
+          projects="feature-dashboards,feature-leetcode,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:routes --projects "$projects"
       - name: "lint:state"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+          projects="@feature/coding-agent,feature-about,feature-dashboards,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:state --projects "$projects"
       - name: "lint:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,@feature/shell,feature-dashboards,feature-leetcode,feature-profile"
+          projects="@feature/shell,feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target lint:ui --projects "$projects"
       - name: "test:flow"
@@ -681,13 +681,13 @@ jobs:
           projects="@app/leetcode-auth-cookie-capture,@app/leetcode-backend,@backend/reporting-service,@feature/coding-agent,mimic-drivers"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow --projects "$projects"
-      - name: "test:flow:shadcn"
+      - name: "test:flow:orca"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
           projects="mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow:shadcn --projects "$projects"
+          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:flow:orca --projects "$projects"
       - name: "test:layer-coverage"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
@@ -699,42 +699,42 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@db/ci-store,@db/perf-store,@lib/app-config,@lib/code-editor-api,@lib/effects,@lib/lint-rules,@lib/logging,@lib/navigation,@lib/skin,@tooling/ci-dashboard,@tooling/device-frame-ui,feature-notifications,feature-profile,mimic-drivers"
+          projects="@db/ci-store,@db/fuzzer-store,@feature/coding-agent,@lib/app-platform,@lib/browser-client,@lib/gesture-geometry,@lib/hook-runtime,@lib/logging,@lib/orca-skin,@lib/rn-skin,@lib/shadcn-skin,@lib/tamagui-design-system,@lib/tamagui-skin,@lib/tracing,feature-about,feature-appearance,feature-dashboards,feature-kit"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit --projects "$projects"
       - name: "test:unit:adapters"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/flow-test-harness,@lib/keyboard,@lib/logging,@lib/mock-keyboard,@lib/orca-skin,@tooling/device-frame-ui"
+          projects="@lib/app-platform,@lib/browser-client,@lib/code-editor-api,@lib/device-frame,@lib/flow-test-harness,@lib/hook-runtime,@lib/navigation,@lib/orca-skin,@lib/tracing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:adapters --projects "$projects"
       - name: "test:unit:core"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/gesture-geometry,@lib/lint-rules,@lib/logging,@lib/rn-skin,@lib/shadcn-skin,@lib/tracing,@lib/webview-rpc,@tooling/browser-harness"
+          projects="@app/remote-chat-agent-contracts,@lib/app-config,@lib/app-di,@lib/gesture-geometry,@lib/keyboard,@lib/lint-rules,@lib/logging,@lib/mock-keyboard,@lib/orca-skin,@lib/tracing,@tooling/device-frame-ui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:core --projects "$projects"
       - name: "test:unit:data"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,feature-about,feature-storage"
+          projects="@feature/coding-agent,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:data --projects "$projects"
       - name: "test:unit:di"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-appearance,feature-dashboards,feature-notifications,feature-tamil-writing"
+          projects="feature-about,feature-dashboards,feature-leetcode,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:di --projects "$projects"
       - name: "test:unit:domain"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="feature-profile"
+          projects="feature-appearance,feature-notifications,feature-tamil-writing"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:domain --projects "$projects"
       - name: "test:unit:judge"
@@ -748,28 +748,21 @@ jobs:
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/shell,feature-about,feature-dashboards,feature-leetcode,feature-storage"
+          projects="@feature/shell,feature-dashboards,feature-profile"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:state --projects "$projects"
       - name: "test:unit:ui"
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@feature/coding-agent,@lib/tamagui-design-system,feature-appearance,feature-notifications,feature-tamil-writing"
+          projects="@feature/shell,feature-about,feature-leetcode,feature-storage"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:unit:ui --projects "$projects"
-      - name: "test:verify:deployed"
-        env:
-          AFFECTED: "${{ needs.plan.outputs.affected }}"
-        run: |-
-          projects="@app/leetcode-backend,@backend/reporting-service"
-          if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
-          [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target test:verify:deployed --projects "$projects"
       - name: typecheck
         env:
           AFFECTED: "${{ needs.plan.outputs.affected }}"
         run: |-
-          projects="@db/ci-store,@feature/shell,@lib/app-platform,@lib/browser-client,@lib/device-frame,@lib/effects,@lib/waits,@tooling/device-frame-ui,expo-hello-world-app-2-workspace"
+          projects="@app/remote-chat-agent,@db/ci-store,@feature/coding-agent,@lib/app-di,@lib/app-platform,@lib/gesture-geometry,@lib/logging,@lib/rn-skin,@lib/shadcn-skin,@lib/skin,@lib/tamagui-design-system,@lib/tamagui-skin,expo-hello-world-app-2-workspace,mla-tamagui"
           if [ "$AFFECTED" != all ]; then projects=$(printf '%s\n' ${projects//,/ } | grep -xFf <(printf '%s\n' "${AFFECTED//,/$'\n'}") | paste -sd, - || true); fi
           [ -z "$projects" ] || wf ci run-targets --stage typecheck-lint-unit-tests --target typecheck --projects "$projects"
   cli-e2e-1:
