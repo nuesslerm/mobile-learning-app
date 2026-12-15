@@ -43,7 +43,7 @@ fn staged_stage(name: &str) -> Option<&'static str> {
 /// Stages that hang on the EAS update, a device or a Darwin build: the hand-written reusable workflows keep them until the emitter can call those.
 const DELEGATED: [&str; 1] = ["macos"];
 /// Lanes whose shard count the `lanes` job decides at run time, from the plan of the push and the measured seconds of its units: one matrix job each.
-const RUNTIME_LANES: [&str; 4] = ["rust-checks", "rust-flow", "node-checks", "node-flow"];
+const RUNTIME_LANES: [&str; 6] = ["rust-checks", "rust-flow", "node-checks", "node-flow", "cli-e2e", "integration"];
 const LANES_JOB: &str = "lanes";
 const TEST_PLAN_ARTIFACT: &str = "test-plan";
 /// Classes whose runners are packed by the plan job from the affected set of the push, not once for the whole graph.
@@ -660,7 +660,7 @@ fn lane_matrix_job(class_name: &str, stage: &str, templates: &Value) -> Value {
         if step["name"] == "The test plan" {
             step = json!({"name": "The test plan", "uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}"}});
         } else if step["name"] == stage {
-            let lane = format!(" --lane {class_name}");
+            let lane = if class_name.starts_with("rust-") || class_name.starts_with("node-") { format!(" --lane {class_name}") } else { String::new() };
             step["run"] = json!(format!("wf test run --stage {stage}{lane} --plan \"$RUNNER_TEMP/plan.json\" --shard ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
         } else if step["with"]["job"].is_string() {
             step["with"]["job"] = json!(format!("{class_name}-${{{{ matrix.n }}}}"));

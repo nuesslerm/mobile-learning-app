@@ -807,16 +807,26 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
 /// The seconds of work one shard of a lane is sized for.
 pub const SHARD_TARGET_S: u64 = 150;
 
-/// What a lane needs on this push: its live units' measured seconds over the target, rounded up, so the shards finish together, and the units longer than the target. A unit with no
-/// measured weight is a layout failure, never a guess. With `strict` a unit over the target fails too; until the oversized units are split it is only reported and sets the shard size.
-pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<(usize, Vec<String>), String> {
-    let mut keys: Vec<String> = lane_tests(stage, lane, tests).iter().map(unit_key).collect();
+/// What a lane needs on this push: its live units' measured seconds over the target, rounded up, so the shards finish together, the units longer than the target, and the units with no measured
+/// weight yet. A new unit can only be measured by running, so each unmeasured unit is sized as one full shard of its own and listed for a warning. With `strict` a unit over the target fails;
+/// until the oversized units are split it is only reported and sets the shard size.
+#[derive(Debug)]
+pub struct LaneCount {
+    pub count: usize,
+    pub oversized: Vec<String>,
+    pub unmeasured: Vec<String>,
+}
+
+pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<LaneCount, String> {
+    let own = if matches!(stage, "typecheck-lint-unit-tests" | "flow-tests") { lane_tests(stage, lane, tests) } else { tests.to_vec() };
+    let mut keys: Vec<String> = own.iter().map(unit_key).collect();
     keys.sort();
     keys.dedup();
-    let (mut total, mut largest, mut oversized) = (0u64, 0u64, Vec::new());
+    let (mut total, mut largest, mut oversized, mut unmeasured) = (0u64, 0u64, Vec::new(), Vec::new());
     for key in &keys {
         let Some(cost) = weights.units.get(key).copied() else {
-            return Err(format!("{key} of {lane} has no measured weight in the pinned shard weights (`wf ci layout --refresh` measures it)"));
+            unmeasured.push(key.clone());
+            continue;
         };
         if cost > target_s {
             if strict {
@@ -827,7 +837,8 @@ pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weig
         total += cost;
         largest = largest.max(cost);
     }
-    Ok((total.div_ceil(target_s.max(largest).max(1)) as usize, oversized))
+    let shard = target_s.max(largest).max(1);
+    Ok(LaneCount { count: (total.div_ceil(shard) as usize) + unmeasured.len(), oversized, unmeasured })
 }
 
 fn print_lane_count(stage: &str, tests: &[Value], rest: &[String]) -> i32 {
@@ -838,8 +849,11 @@ fn print_lane_count(stage: &str, tests: &[Value], rest: &[String]) -> i32 {
     };
     let target = value("--target-s").and_then(|v| v.parse().ok()).unwrap_or(SHARD_TARGET_S);
     match lane_shard_count(stage, lane, tests, &Weights::of_stage(stage), target, rest.iter().any(|a| a == "--strict")) {
-        Ok((count, oversized)) => {
-            println!("{}", json!({ "ok": true, "stage": stage, "lane": lane, "count": count, "target_s": target, "oversized": oversized }));
+        Ok(c) => {
+            for key in &c.unmeasured {
+                eprintln!("::warning title=unmeasured unit::{key} of {lane} has no measured weight yet: it gets a shard of its own so this run measures it");
+            }
+            println!("{}", json!({ "ok": true, "stage": stage, "lane": lane, "count": c.count, "target_s": target, "oversized": c.oversized, "unmeasured": c.unmeasured }));
             0
         }
         Err(error) => {
@@ -1269,14 +1283,15 @@ mod tests {
         let tests = vec![json!({"crate": "pipeline", "kind": "flow", "group": "nx_cache"}), json!({"crate": "deploy", "kind": "flow"})];
         let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
         // When counted against a 300 s target, then the oversized unit sets the shard size and is reported
-        let (count, oversized) = super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, false).unwrap();
-        assert_eq!((count, oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
+        let c = super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, false).unwrap();
+        assert_eq!((c.count, c.oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
         // Then strict mode fails on it, and a lane with no live unit needs no shard
         assert!(super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, true).unwrap_err().contains("split the unit"));
-        assert_eq!(super::lane_shard_count("flow-tests", "node-flow", &tests, &weights, 300, true).unwrap().0, 0);
-        // And a unit without a measured weight is an error
+        assert_eq!(super::lane_shard_count("flow-tests", "node-flow", &tests, &weights, 300, true).unwrap().count, 0);
+        // And a unit without a measured weight gets a shard of its own and is listed
         let none = super::Weights { units: Default::default(), default: 1 };
-        assert!(super::lane_shard_count("flow-tests", "rust-flow", &tests, &none, 300, false).unwrap_err().contains("no measured weight"));
+        let c = super::lane_shard_count("flow-tests", "rust-flow", &tests, &none, 300, false).unwrap();
+        assert_eq!((c.count, c.unmeasured.len()), (2, 2));
     }
 
     #[test]

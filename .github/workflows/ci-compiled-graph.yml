@@ -23,10 +23,8 @@ jobs:
       rust-flow: "${{ steps.affected.outputs.rust-flow }}"
       node-checks: "${{ steps.affected.outputs.node-checks }}"
       node-flow: "${{ steps.affected.outputs.node-flow }}"
-      cli-e2e-1: "${{ steps.affected.outputs.cli-e2e-1 }}"
-      integration-1: "${{ steps.affected.outputs.integration-1 }}"
-      integration-2: "${{ steps.affected.outputs.integration-2 }}"
-      integration-3: "${{ steps.affected.outputs.integration-3 }}"
+      cli-e2e: "${{ steps.affected.outputs.cli-e2e }}"
+      integration: "${{ steps.affected.outputs.integration }}"
       web-export: "${{ steps.affected.outputs.web-export }}"
       browser-1: "${{ steps.affected.outputs.browser-1 }}"
       browser-2: "${{ steps.affected.outputs.browser-2 }}"
@@ -64,10 +62,8 @@ jobs:
           if hit crate-agent-api-client crate-agent-config-sync crate-blob-cache crate-cdp crate-cli-http crate-conductor-serve crate-deploy crate-electron-run crate-exec-hosted crate-exec-testkit crate-harness-flow crate-knowledge crate-mimic-core crate-mimic-script-core crate-mimic-script-host crate-mimic-script-net crate-mimic-script-orca crate-orca-core crate-orca-crypto crate-orca-map-accounts crate-orca-map-agent crate-orca-map-browser crate-orca-map-git crate-orca-map-hosted crate-orca-map-mobile crate-orca-map-schedules crate-orca-map-state crate-orca-map-terminal crate-orca-map-workspace crate-orca-serve crate-perf-stream crate-pipeline crate-pipeline crate-pipeline crate-pipeline crate-rca-code crate-rca-core crate-rca-exec crate-rca-ladder crate-rca crate-secrets crate-t3-serve crate-telemetry crate-wf-bench crate-wf-bucket crate-wf-harness crate-wf-lazy crate-wf-lib crate-wf-login crate-wf-mimic crate-wf-tailnet crate-wf; then echo "rust-flow=true" >> "$GITHUB_OUTPUT"; else echo "rust-flow=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-backend @app/leetcode-backend @app/remote-chat-agent-contracts @app/remote-chat-agent-contracts @app/remote-chat-agent-contracts @app/remote-chat-agent-contracts @app/remote-chat-agent-contracts @app/remote-chat-agent @app/remote-chat-agent @app/remote-chat-agent @db/ci-store @db/ci-store @db/ci-store @db/fuzzer-store @db/fuzzer-store @db/fuzzer-store @db/perf-store @db/perf-store @db/perf-store @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/coding-agent @feature/shell @feature/shell @feature/shell @feature/shell @feature/shell @feature/shell @lib/app-config @lib/app-config @lib/app-config @lib/app-config @lib/app-config @lib/app-config @lib/app-config @lib/app-di @lib/app-di @lib/app-di @lib/app-di @lib/app-di @lib/app-platform @lib/app-platform @lib/app-platform @lib/app-platform @lib/app-platform @lib/browser-client @lib/browser-client @lib/browser-client @lib/browser-client @lib/browser-client @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/code-editor-api @lib/device-frame @lib/device-frame @lib/device-frame @lib/device-frame @lib/device-frame @lib/device-frame @lib/device-frame @lib/effects @lib/effects @lib/effects @lib/flow-test-harness @lib/flow-test-harness @lib/flow-test-harness @lib/flow-test-harness @lib/flow-test-harness @lib/gesture-geometry @lib/gesture-geometry @lib/gesture-geometry @lib/gesture-geometry @lib/gesture-geometry @lib/hook-runtime @lib/hook-runtime @lib/hook-runtime @lib/hook-runtime @lib/hook-runtime @lib/hook-runtime @lib/keyboard @lib/keyboard @lib/keyboard @lib/keyboard @lib/keyboard @lib/keyboard @lib/keyboard @lib/keyboard @lib/lint-rules @lib/lint-rules @lib/lint-rules @lib/lint-rules @lib/lint-rules @lib/logging @lib/logging @lib/logging @lib/logging @lib/logging @lib/logging @lib/logging @lib/mock-keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/mock-keyboard @lib/navigation @lib/navigation @lib/navigation @lib/navigation @lib/navigation @lib/navigation @lib/navigation @lib/orca-skin @lib/orca-skin @lib/orca-skin @lib/orca-skin @lib/orca-skin @lib/orca-skin @lib/rn-skin @lib/rn-skin @lib/rn-skin @lib/rn-skin @lib/rn-skin @lib/rn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/shadcn-skin @lib/skin @lib/skin @lib/skin @lib/skin @lib/skin @lib/skin @lib/tamagui-design-system @lib/tamagui-design-system @lib/tamagui-design-system @lib/tamagui-design-system @lib/tamagui-design-system @lib/tamagui-design-system @lib/tamagui-skin @lib/tamagui-skin @lib/tamagui-skin @lib/tamagui-skin @lib/tamagui-skin @lib/tamagui-skin @lib/tracing @lib/tracing @lib/tracing @lib/tracing @lib/tracing @lib/tracing @lib/tracing @lib/waits @lib/waits @lib/waits @lib/waits @lib/waits @lib/webview-rpc @lib/webview-rpc @lib/webview-rpc @lib/webview-rpc @lib/webview-rpc @lib/webview-rpc @lib/webview-rpc @lib/webview-rpc @tooling/browser-harness @tooling/browser-harness @tooling/browser-harness @tooling/browser-harness @tooling/browser-harness @tooling/browser-harness @tooling/ci-dashboard @tooling/ci-dashboard @tooling/ci-dashboard @tooling/device-frame-ui @tooling/device-frame-ui @tooling/device-frame-ui @tooling/device-frame-ui @tooling/device-frame-ui @tooling/device-frame-ui @tooling/device-frame-ui @tooling/perf-dashboard @tooling/perf-dashboard @tooling/perf-dashboard expo-hello-world-app-2-workspace expo-hello-world-app-2-workspace feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-about feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-appearance feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-dashboards feature-kit feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-leetcode feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-notifications feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-perf-recorder feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-profile feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-storage feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing feature-tamil-writing mimic-drivers mimic-drivers mimic-drivers mla-tamagui mla-tamagui mla-tamagui mla-tamagui mla-tamagui; then echo "node-checks=true" >> "$GITHUB_OUTPUT"; else echo "node-checks=false" >> "$GITHUB_OUTPUT"; fi
           if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @app/remote-chat-agent @backend/reporting-service @feature/coding-agent @lib/service-kit mimic-drivers mla-tamagui mla-tamagui mla-tamagui mla-tamagui; then echo "node-flow=true" >> "$GITHUB_OUTPUT"; else echo "node-flow=false" >> "$GITHUB_OUTPUT"; fi
-          if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e-1=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e-1=false" >> "$GITHUB_OUTPUT"; fi
-          if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-1=true" >> "$GITHUB_OUTPUT"; else echo "integration-1=false" >> "$GITHUB_OUTPUT"; fi
-          if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-2=true" >> "$GITHUB_OUTPUT"; else echo "integration-2=false" >> "$GITHUB_OUTPUT"; fi
-          if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration-3=true" >> "$GITHUB_OUTPUT"; else echo "integration-3=false" >> "$GITHUB_OUTPUT"; fi
+          if hit crate-harness-flow crate-harness-flow crate-wf-bench crate-wf-bench crate-wf-harness crate-wf-harness crate-wf-login crate-wf-login crate-wf crate-wf; then echo "cli-e2e=true" >> "$GITHUB_OUTPUT"; else echo "cli-e2e=false" >> "$GITHUB_OUTPUT"; fi
+          if hit @app/leetcode-auth-cookie-capture @app/leetcode-backend @backend/reporting-service crate-agent-api-attachments crate-agent-api-proto crate-conductor-serve crate-knowledge crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-orca-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-serve crate-t3-store; then echo "integration=true" >> "$GITHUB_OUTPUT"; else echo "integration=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "web-export=true" >> "$GITHUB_OUTPUT"; else echo "web-export=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-1=true" >> "$GITHUB_OUTPUT"; else echo "browser-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery--skin-orca e2e-skin-gallery--skin-tamagui e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-2=true" >> "$GITHUB_OUTPUT"; else echo "browser-2=false" >> "$GITHUB_OUTPUT"; fi
@@ -116,6 +112,10 @@ jobs:
       node_checks: "${{ steps.counts.outputs.node_checks }}"
       node_flow_count: "${{ steps.counts.outputs.node_flow_count }}"
       node_flow: "${{ steps.counts.outputs.node_flow }}"
+      cli_e2e_count: "${{ steps.counts.outputs.cli_e2e_count }}"
+      cli_e2e: "${{ steps.counts.outputs.cli_e2e }}"
+      integration_count: "${{ steps.counts.outputs.integration_count }}"
+      integration: "${{ steps.counts.outputs.integration }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -155,6 +155,12 @@ jobs:
           n=$(count flow-tests node-flow)
           echo "node_flow_count=$n" >> "$GITHUB_OUTPUT"
           echo "node_flow=$(matrix "$n")" >> "$GITHUB_OUTPUT"
+          n=$(count cli-e2e-tests cli-e2e)
+          echo "cli_e2e_count=$n" >> "$GITHUB_OUTPUT"
+          echo "cli_e2e=$(matrix "$n")" >> "$GITHUB_OUTPUT"
+          n=$(count integration-tests integration)
+          echo "integration_count=$n" >> "$GITHUB_OUTPUT"
+          echo "integration=$(matrix "$n")" >> "$GITHUB_OUTPUT"
           { echo '### Lane shards'; echo '```json'; cat "$RUNNER_TEMP/counts.jsonl"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   rust-checks:
     name: "rust-checks ${{ matrix.n }}/${{ matrix.of }}"
@@ -288,13 +294,17 @@ jobs:
           path: "${{ runner.temp }}"
       - name: flow-tests
         run: "wf test run --stage flow-tests --lane node-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
-  cli-e2e-1:
-    name: "cli-e2e 1/1 · cargo-e2e, cargo-e2e-smoke · crate-harness-flow, crate-wf, crate-wf-bench +2"
+  cli-e2e:
+    name: "cli-e2e ${{ matrix.n }}/${{ matrix.of }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.cli-e2e-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.cli_e2e_count != '0') && needs.plan.outputs.cli-e2e == 'true')"
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: "${{ fromJSON(needs.lanes.outputs.cli_e2e) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -302,7 +312,7 @@ jobs:
           clean: false
       - uses: ./.github/actions/setup-job
         with:
-          job: cli-e2e-1
+          job: "cli-e2e-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
       - uses: ./.github/actions/install-test-deps
@@ -313,18 +323,23 @@ jobs:
           rust: "true"
           browser-harness: "true"
       - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
+        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+        with:
+          name: test-plan
+          path: "${{ runner.temp }}"
       - name: cli-e2e-tests
-        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/1"
-  integration-1:
-    name: "integration 1/3 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +17 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
+        run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+  integration:
+    name: "integration ${{ matrix.n }}/${{ matrix.of }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.integration-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.integration_count != '0') && needs.plan.outputs.integration == 'true')"
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: "${{ fromJSON(needs.lanes.outputs.integration) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -332,7 +347,7 @@ jobs:
           clean: false
       - uses: ./.github/actions/setup-job
         with:
-          job: integration-1
+          job: "integration-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "true"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
@@ -343,71 +358,12 @@ jobs:
           playwright: "true"
           references: "true"
       - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
+        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+        with:
+          name: test-plan
+          path: "${{ runner.temp }}"
       - name: integration-tests
-        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 1/3"
-  integration-2:
-    name: "integration 2/3 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +17 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.integration-2 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: integration-2
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          references: "true"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: integration-tests
-        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 2/3"
-  integration-3:
-    name: "integration 3/3 · cargo-integration, replay-orca-core, replay-orca-map-accounts, replay-orca-map-agent +17 · @app/leetcode-auth-cookie-capture, @app/leetcode-backend, @backend/reporting-service +7"
-    needs:
-      - plan
-      - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.integration-3 == 'true')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
-        with:
-          fetch-depth: 0
-          clean: false
-      - uses: ./.github/actions/setup-job
-        with:
-          job: integration-3
-          wf-source: artifact
-          tailnet: "true"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          references: "true"
-      - name: "The test plan"
-        env:
-          GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""
-      - name: integration-tests
-        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard 3/3"
+        run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
   web-export:
     name: web-export
     needs:
@@ -567,10 +523,8 @@ jobs:
       - rust-flow
       - node-checks
       - node-flow
-      - cli-e2e-1
-      - integration-1
-      - integration-2
-      - integration-3
+      - cli-e2e
+      - integration
       - web-export
       - browser-1
       - browser-2
@@ -662,10 +616,8 @@ jobs:
       - rust-flow
       - node-checks
       - node-flow
-      - cli-e2e-1
-      - integration-1
-      - integration-2
-      - integration-3
+      - cli-e2e
+      - integration
       - web-export
       - browser-1
       - browser-2
