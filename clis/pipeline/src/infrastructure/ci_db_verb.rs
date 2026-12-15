@@ -383,6 +383,20 @@ pub fn run(args: &[String]) -> Option<i32> {
                 Err(e) => fail(e, "check the OpenCode route and CI ledger"),
             }
         }
+        "pg-load" => {
+            let (to, days) = match (take(&mut rest, "--to"), take(&mut rest, "--days")) {
+                (Ok(Some(to)), Ok(days)) => (to, days.map_or(Ok(1), |d| d.parse::<i64>().map_err(|e| e.to_string()))),
+                (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db --help")),
+                _ => return Some(fail("pg-load wants --to <SECRET>", "wf ci db pg-load --to SUPABASE_DB_URL")),
+            };
+            match days.and_then(|days| working(&sealed_file).and_then(|work| crate::infrastructure::ci_pg_load::load(&work, &to, days))) {
+                Ok(done) => {
+                    println!("{done}");
+                    0
+                }
+                Err(e) => fail(e, "check the secret, psql and CI_DB_KEY"),
+            }
+        }
         "query" => {
             let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOB'")) };
             match working(&sealed_file).and_then(|work| ci_db::query_file(&work.path, statement)) {

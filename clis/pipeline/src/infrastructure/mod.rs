@@ -23,6 +23,7 @@ pub mod ci_ledger;
 pub mod ci_live;
 pub mod ci_needs;
 pub mod ci_plan;
+pub mod ci_pg_load;
 pub mod ci_preflight;
 pub mod ci_proven;
 pub mod ci_prune;
