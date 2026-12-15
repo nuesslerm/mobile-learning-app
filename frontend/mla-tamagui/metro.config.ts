@@ -125,7 +125,9 @@ config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string
   // Production releases keep the single EXPO_PUBLIC_SKIN statically resolved for the Tamagui compiler.
   // Native staging previews carry every skin so the Buoy picker can switch between them.
   const stagingPreview = (platform === 'ios' || platform === 'android') && process.env.EXPO_PUBLIC_APP_ENV === 'staging';
-  const multiSkin = process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1' || stagingPreview;
+  // EXPO_PUBLIC_SINGLE_SKIN=1 keeps a dev build on its one EXPO_PUBLIC_SKIN, so the compiler sees the screens (no skin picker).
+  const singleSkinDev = process.env.EXPO_PUBLIC_SINGLE_SKIN === '1' && process.env.EXPO_PUBLIC_DEVICE_LAB !== '1';
+  const multiSkin = !singleSkinDev && (process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1' || stagingPreview);
   const labSkinsPath = path.join(__dirname, 'features/shell/src/ui/skin/labSkins.ts');
   const isLabSkinsImport =
     moduleName === '@feature/shell/labSkins' ||
