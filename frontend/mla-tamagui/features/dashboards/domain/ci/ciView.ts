@@ -147,6 +147,35 @@ export function cacheBars(doc: CiReportDocument): CacheBar[] {
     .sort((a, b) => a.hitRatePct - b.hitRatePct || a.job.localeCompare(b.job));
 }
 
+export interface CompilerRow {
+  skin: string;
+  runId: string;
+  hoistedStyles: number;
+  themeBoundViews: number;
+  runtimeStacks: number;
+  /** Change of hoisted styles from the build of the run before; null for the first build seen. */
+  hoistedChange: number | null;
+}
+
+/** The newest compiler reading of each skin, with the change in hoisted styles from the reading before it; skins in name order. */
+export function compilerRows(doc: CiReportDocument): CompilerRow[] {
+  const bySkin = new Map<string, NonNullable<CiReportDocument['compiler']>>();
+  for (const point of doc.compiler ?? []) bySkin.set(point.skin, [...(bySkin.get(point.skin) ?? []), point]);
+  return [...bySkin.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([skin, points]) => {
+      const [newest, before] = [...points].sort((a, b) => b.ts - a.ts || b.runId.localeCompare(a.runId));
+      return {
+        skin,
+        runId: newest!.runId,
+        hoistedStyles: newest!.hoistedStyles,
+        themeBoundViews: newest!.themeBoundViews,
+        runtimeStacks: newest!.runtimeStacks,
+        hoistedChange: before ? newest!.hoistedStyles - before.hoistedStyles : null,
+      };
+    });
+}
+
 export interface WaterfallStep {
   key: string;
   stepNo: number;

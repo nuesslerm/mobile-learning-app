@@ -2,7 +2,7 @@ import type { Breakpoint } from '@lib/skin';
 import { Stack, Text } from '@lib/skin/layout';
 import { ScreenScroll } from '@lib/skin/ui';
 
-import { aggregatesFor, cacheBars, runsIn, runStamps } from '../../domain/ci/ciView';
+import { aggregatesFor, cacheBars, compilerRows, runsIn, runStamps } from '../../domain/ci/ciView';
 import { isWhole, stripOf, windowOf } from '../../domain/timeWindow';
 import { useCiReport } from '../../state/ciQueries';
 import { Columns, PageColumn } from '../shared/layout';
@@ -10,6 +10,7 @@ import { ReportState } from '../shared/StatusCard';
 import { WindowControl, type WindowPick } from '../shared/WindowControl';
 
 import { CacheCard } from './CacheCard';
+import { CompilerCard } from './CompilerCard';
 import { RunHistory, RunTiles } from './RunHistory';
 import { RuntimeChart } from './RuntimeChart';
 import { StepLeaderboard } from './StepLeaderboard';
@@ -45,6 +46,7 @@ export function CiTab({ window: pick, onWindow, breakpoint }: { window: WindowPi
                         <RuntimeChart runs={runs} compact={compact} />
                         <CacheCard bars={cacheBars(doc)} />
                       </Columns>
+                      <CompilerCard rows={compilerRows(doc)} />
                       <StepLeaderboard aggregates={aggregates} wide={wide} />
                       <RunHistory runs={runs} />
                     </Stack>

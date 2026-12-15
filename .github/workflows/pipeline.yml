@@ -1646,6 +1646,27 @@ jobs:
         with:
           mode: save
           scope: export
+      # The lab build picks a skin at runtime, so its screens cannot flatten (214 hoisted, 40 theme-bound, 100 stacks): the floors only
+      # catch a compiler that stopped working there.
+      - name: Check what the Tamagui compiler left in the lab (multi-skin) iOS bundle
+        if: ${{ success() }}
+        timeout-minutes: 20
+        working-directory: frontend/mla-tamagui
+        env:
+          EXPO_PUBLIC_DEVICE_LAB: "1"
+        run: |
+          rm -rf node_modules/.cache/tamagui
+          pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --clear --output-dir "$RUNNER_TEMP/compiler-export-lab" > "$RUNNER_TEMP/compiler-export-lab.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export-lab.log"; exit 1; }
+          out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export-lab" --skin lab)
+          echo "$out"
+          echo "plan cache files: $(find node_modules/.cache/tamagui -type f 2>/dev/null | wc -l); plan misses in the export log: $(grep -c 'plan lookup missed' "$RUNNER_TEMP/compiler-export-lab.log"); CI=$CI"
+          grep -m5 -i 'tamagui' "$RUNNER_TEMP/compiler-export-lab.log" || true
+          {
+            echo "### Tamagui compiler (lab build)"
+            jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.hoistedStyles >= 150 and .stableStyleViews >= 25 and (.runtimeXStack + .runtimeYStack) <= 130' <<<"$out" > /dev/null \
+            || { echo "::error::the Tamagui compiler left too much to the runtime (lab floors: 150 hoisted styles, 25 theme-bound views, at most 130 stacks)"; exit 1; }
       # the iOS bundle once more without bytecode, where the compiler's call sites can be counted; the counts go to the run
       # comment and to CI_METRIC as ci.compiler.output, and a bundle the compiler barely touched fails the job. Measured on
       # the single-skin build (the lab build cannot flatten a screen's boxes: its Row, Stack and Text pick a skin at runtime): 619

@@ -96,3 +96,21 @@ async fn given_more_runs_than_keep_commands_when_the_report_is_built_then_the_ol
     assert_eq!(kept[COMMAND_RUNS], (false, 0));
     assert_eq!(doc.runs[COMMAND_RUNS].run.run_id, "1", "the oldest run is the one that drops");
 }
+
+#[tokio::test]
+async fn given_compiler_readings_of_the_newest_run_when_the_report_is_built_then_the_document_carries_them_as_one_point() {
+    use ci_store::application::ports_metrics::MetricsWriter;
+    use ci_store::domain::metrics::CiMetric;
+    let store = real_store("compiler").await;
+    let newest = document(&*store, 1_796_800_000, "ledger").await.unwrap().runs[0].run.run_id.clone();
+    let reading = |name: &str, value: f64| CiMetric { run_id: newest.clone(), ts: 5, metric: "ci.compiler.output".into(), scope: "tamagui".into(), name: name.into(), value };
+    store
+        .record_metrics(&[reading("runtime_xstack", 52.0), reading("runtime_ystack", 48.0), reading("hoisted_styles", 619.0), reading("stable_style_views", 208.0), reading("bundle_bytes", 14_090_535.0)])
+        .await
+        .unwrap();
+
+    let doc = document(&*store, 1_796_800_000, "ledger").await.unwrap();
+
+    let points = doc.compiler.expect("the run has compiler readings");
+    assert_eq!(points.iter().map(|p| (p.run_id.as_str(), p.skin.as_str(), p.hoisted_styles, p.theme_bound_views, p.runtime_stacks)).collect::<Vec<_>>(), vec![(newest.as_str(), "tamagui", 619.0, 208.0, 100.0)]);
+}
