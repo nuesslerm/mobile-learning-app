@@ -13,14 +13,19 @@ const tab: WorkspaceTab = { id: 'b', resource: 'r', title: 'Browser', kind: 'bro
 
 const asked: { x: number; y: number }[] = [];
 const clicks: { x: number; y: number }[] = [];
+const navigationRequests: (number | 'reload')[] = [];
 let answer: ((element: unknown) => void) | undefined;
+let reportNavigation: ((url: string, back: boolean, forward: boolean) => void) | undefined;
 
 const api = {
-  async browser(_pair, _layout, _tab, _frame, _failed, _navigation, _focus, _pick, element) {
+  async browser(_pair, _layout, _tab, _frame, _failed, navigation, _focus, _pick, element) {
     answer = element;
+    reportNavigation = navigation;
     const connection: Partial<BrowserConnection> = {
       inspect: (x, y) => void asked.push({ x, y }),
       click: (x, y) => void clicks.push({ x, y }),
+      history: (delta) => void navigationRequests.push(delta),
+      reload: () => void navigationRequests.push('reload'),
       resize: () => {},
       close: () => {},
     };
@@ -48,7 +53,9 @@ const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OV
 afterEach(() => {
   asked.length = 0;
   clicks.length = 0;
+  navigationRequests.length = 0;
   answer = undefined;
+  reportNavigation = undefined;
   act(() => pageContext.clear());
 });
 
@@ -59,6 +66,17 @@ const tapViewport = () => {
 };
 
 describe('The Browser tab picks an element for the message', () => {
+  it('Given reported browser history, when the navigation tools are pressed, then they request the correct directions and reload', async () => {
+    await render();
+    await userEvent.click(screen.getByLabelText('Back in browser'));
+    expect(navigationRequests).toEqual([]);
+    act(() => reportNavigation?.('https://example.test/', true, true));
+    await userEvent.click(screen.getByLabelText('Back in browser'));
+    await userEvent.click(screen.getByLabelText('Forward in browser'));
+    await userEvent.click(screen.getByLabelText('Reload'));
+    expect(navigationRequests).toEqual([-1, 1, 'reload']);
+  });
+
   it('Given Pick is on, when the page is tapped, then the point is inspected instead of clicked and the answer becomes a chip', async () => {
     await render();
     await userEvent.click(screen.getByLabelText('Pick an element to add to the message'));

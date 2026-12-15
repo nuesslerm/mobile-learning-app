@@ -19,6 +19,7 @@ export type Interaction = Scope & {
   clipboardEffect?: { operation: 'read' | 'write'; expression: string };
   editorInsert?: { expression: string; input?: string };
   keyboardDismiss?: { surface: 'native' | 'editor'; expression: string };
+  browserRequest?: { operation: string; expression: string; requiresConnection: boolean };
   conditions: Condition[];
   resolution: Resolution;
   stateEffect?: { storage: string; state: string; source: Location;

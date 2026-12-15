@@ -177,16 +177,20 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
           ? 'A focused editor can lose focus and hide its keyboard. An unfocused editor stays unfocused.'
           : 'An open native keyboard can close. If it is already closed, the screen stays as it is.'}</dd>
       </div>}
+      {action.browserRequest && <div><dt>Possible outcomes</dt>
+        <dd>{action.browserRequest.requiresConnection && 'With no connection, the control sends nothing. '}
+          An open socket can send the request. A closed socket drops it.</dd>
+      </div>}
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
     <Conditions conditions={action.conditions} />
     {(action.handlerExpression || action.targetExpression || action.queryRefetch || action.editorHistory ||
-      action.clipboardEffect || action.editorInsert || action.keyboardDismiss || action.stateEffect?.value.expression) &&
+      action.clipboardEffect || action.editorInsert || action.keyboardDismiss || action.browserRequest || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
         <pre>{action.handlerExpression ?? action.targetExpression ?? action.queryRefetch ?? action.editorHistory?.expression ??
           action.clipboardEffect?.expression ?? action.editorInsert?.expression ?? action.keyboardDismiss?.expression ??
-          action.stateEffect?.value.expression}</pre>
+          action.browserRequest?.expression ?? action.stateEffect?.value.expression}</pre>
       </section>}
     <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={action.source} />
       {action.stateEffect && action.stateEffect.source.path !== action.source.path &&

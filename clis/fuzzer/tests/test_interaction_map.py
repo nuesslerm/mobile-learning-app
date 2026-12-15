@@ -721,6 +721,39 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(action["stateEffect"]["value"], {"kind": "expression", "expression": "undefined"})
         self.assertIsNotNone(edge["to"])
 
+    def test_given_browser_connection_controls_when_mapped_then_requests_keep_arguments_and_connection_guard(self) -> None:
+        self.write("features/coding-agent/src/domain/workspaceTabs/tabs.ts", """
+            export interface BrowserConnection {
+              history(delta: number): void;
+              reload(): void;
+            }
+        """)
+        self.write("app/index.tsx", """
+            import type { BrowserConnection } from '../features/coding-agent/src/domain/workspaceTabs/tabs';
+            declare const connection: BrowserConnection | null;
+            declare const unrelated: { reload(): void };
+            export default function Home() {
+              return <>
+                <Pressable testID="Back" onPress={() => connection?.history(-1)} />
+                <Pressable testID="Reload" onPress={() => connection?.reload()} />
+                <Pressable testID="Other" onPress={() => unrelated.reload()} />
+              </>;
+            }
+        """)
+        result = self.analyze()
+        actions = {row["selector"]["value"]: row for row in result["interactions"]}
+        back = actions["Back"]
+        self.assertEqual(back["browserRequest"], {
+            "operation": "history", "expression": "connection?.history(-1)", "requiresConnection": True,
+        })
+        self.assertIn({"expression": "connection", "when": True}, back["conditions"])
+        self.assertEqual(actions["Reload"]["browserRequest"]["operation"], "reload")
+        self.assertNotIn("browserRequest", actions["Other"])
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        nodes = {node["id"]: node for node in result["graph"]["nodes"]}
+        self.assertEqual(nodes[edges[back["id"]]["to"]]["state"]["label"], "Browser history requested")
+        self.assertIsNone(edges[actions["Other"]["id"]]["to"])
+
     def test_given_a_router_back_when_mapped_then_the_destination_depends_on_history(self) -> None:
         self.write("app/index.tsx", """
             export default function Home() {

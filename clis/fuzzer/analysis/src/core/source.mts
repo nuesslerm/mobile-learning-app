@@ -15,6 +15,7 @@ export type EditorHistory = { operation: 'undo' | 'redo'; expression: string };
 export type ClipboardEffect = { operation: 'read' | 'write'; expression: string };
 export type EditorInsert = { expression: string; input?: string };
 export type KeyboardDismiss = { surface: 'native' | 'editor'; expression: string };
+export type BrowserRequest = { operation: string; expression: string; requiresConnection: boolean };
 export type Effect = {
   kind: string;
   argument?: ts.Node;
@@ -27,6 +28,7 @@ export type Effect = {
   clipboardEffect?: ClipboardEffect;
   editorInsert?: EditorInsert;
   keyboardDismiss?: KeyboardDismiss;
+  browserRequest?: BrowserRequest;
   afterOptionalHandler?: true;
   afterPromise?: true;
 };
@@ -344,9 +346,11 @@ export function handlerActions(ts: Compiler, handler: ts.Node, sheets: ReadonlyM
         const callee = node.expression;
         const resolved = ts.isIdentifier(callee) ? callee
           : ts.isPropertyAccessExpression(callee) ? returnedHandler?.(callee) : undefined;
-        const callGuards = node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
-          ? [...context, { expression: callee.getText(), when: true }] : context;
         const runtime = runtimeEffect?.(node);
+        const callGuards = runtime?.browserRequest?.requiresConnection && ts.isPropertyAccessExpression(callee)
+          ? [...context, { expression: callee.expression.getText(), when: true }]
+          : node.questionDotToken || (ts.isPropertyAccessExpression(callee) && callee.questionDotToken)
+          ? [...context, { expression: callee.getText(), when: true }] : context;
         if (runtime) {
           actions.push({ ...runtime, guards: callGuards });
         } else if (isQueryRefetch?.(callee)) {
