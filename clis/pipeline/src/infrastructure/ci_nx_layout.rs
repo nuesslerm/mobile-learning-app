@@ -20,6 +20,10 @@ const DYNAMIC: [&str; 1] = ["rust"];
 // checkout 13 s, setup-job 91 s and test deps 35 s per runner, read from the steps of run 49385873455: the run-time packer weighs a runner by this
 const DYNAMIC_SETUP_S: f64 = 140.0;
 const DEFAULT_CAP: usize = 20;
+/// Classes whose lane count is a committed constant, not a share of the cap by measured work: the browser e2e suite is one test run after another, so
+/// the wall time is the longest lane, and more lanes only shorten it. Its tests are dealt over them by the committed shard weights (`wf test run --shard`),
+/// the same on every runner.
+const FIXED_LANES: [(&str, usize); 1] = [("browser", 8)];
 const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
 const UNKNOWN_TASK_S: f64 = 5.0;
@@ -289,6 +293,11 @@ fn layout(rest: &[String]) -> Option<i32> {
         let runner_cap = if runner_name == "macos" { MACOS_CAP } else { cap };
         for ((c, _), k) in members.iter().zip(share_cap(&work, runner_cap)) {
             caps.insert(c, k);
+        }
+    }
+    for (class_name, lanes) in FIXED_LANES {
+        if caps.contains_key(class_name) {
+            caps.insert(class_name, lanes);
         }
     }
     let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);

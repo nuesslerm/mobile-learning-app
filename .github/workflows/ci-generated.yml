@@ -32,6 +32,12 @@ jobs:
       web-export: "${{ steps.affected.outputs.web-export }}"
       browser-1: "${{ steps.affected.outputs.browser-1 }}"
       browser-2: "${{ steps.affected.outputs.browser-2 }}"
+      browser-3: "${{ steps.affected.outputs.browser-3 }}"
+      browser-4: "${{ steps.affected.outputs.browser-4 }}"
+      browser-5: "${{ steps.affected.outputs.browser-5 }}"
+      browser-6: "${{ steps.affected.outputs.browser-6 }}"
+      browser-7: "${{ steps.affected.outputs.browser-7 }}"
+      browser-8: "${{ steps.affected.outputs.browser-8 }}"
       eas-android: "${{ steps.affected.outputs.eas-android }}"
       android-1: "${{ steps.affected.outputs.android-1 }}"
       rust_matrix: "${{ steps.pack-rust.outputs.rust_matrix }}"
@@ -75,6 +81,12 @@ jobs:
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "web-export=true" >> "$GITHUB_OUTPUT"; else echo "web-export=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-1=true" >> "$GITHUB_OUTPUT"; else echo "browser-1=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-2=true" >> "$GITHUB_OUTPUT"; else echo "browser-2=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-3=true" >> "$GITHUB_OUTPUT"; else echo "browser-3=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-4=true" >> "$GITHUB_OUTPUT"; else echo "browser-4=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-5=true" >> "$GITHUB_OUTPUT"; else echo "browser-5=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-6=true" >> "$GITHUB_OUTPUT"; else echo "browser-6=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-7=true" >> "$GITHUB_OUTPUT"; else echo "browser-7=false" >> "$GITHUB_OUTPUT"; fi
+          if hit e2e-app-routes e2e-block-view e2e-console-run e2e-debugger-probe e2e-editor-cold-start e2e-editor-completion e2e-editor-cursor e2e-editor-language e2e-editor-settings e2e-editor-typing e2e-js-local-run e2e-local-run e2e-review-sheet-keyboard e2e-sidebar-navigation e2e-skin-gallery e2e-stubbed-run-local e2e-tamil-flash-cards e2e-tamil-writing e2e-voice-edit; then echo "browser-8=true" >> "$GITHUB_OUTPUT"; else echo "browser-8=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "eas-android=true" >> "$GITHUB_OUTPUT"; else echo "eas-android=false" >> "$GITHUB_OUTPUT"; fi
           if hit e2e-agent-dock-android e2e-console-sheet-android e2e-editor-highlight e2e-leetcode-native e2e-rca-native e2e-stop-probe e2e-tamil-native; then echo "android-1=true" >> "$GITHUB_OUTPUT"; else echo "android-1=false" >> "$GITHUB_OUTPUT"; fi
       - id: pack-rust
@@ -966,7 +978,7 @@ jobs:
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
   browser-1:
-    name: "browser-e2e-tests 1/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    name: "browser-e2e-tests 1/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
     needs:
       - plan
       - web-export
@@ -980,14 +992,14 @@ jobs:
     with:
       platform: browser
       shard: 1
-      shards: 2
+      shards: 8
       sha: "${{ github.sha }}"
       base: "${{ github.event.before }}"
       export_artifact: web-export-dist
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
   browser-2:
-    name: "browser-e2e-tests 2/2 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    name: "browser-e2e-tests 2/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
     needs:
       - plan
       - web-export
@@ -1001,7 +1013,133 @@ jobs:
     with:
       platform: browser
       shard: 2
-      shards: 2
+      shards: 8
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+      export_artifact: web-export-dist
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  browser-3:
+    name: "browser-e2e-tests 3/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    needs:
+      - plan
+      - web-export
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-3 == 'true')"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 3
+      shards: 8
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+      export_artifact: web-export-dist
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  browser-4:
+    name: "browser-e2e-tests 4/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    needs:
+      - plan
+      - web-export
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-4 == 'true')"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 4
+      shards: 8
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+      export_artifact: web-export-dist
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  browser-5:
+    name: "browser-e2e-tests 5/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    needs:
+      - plan
+      - web-export
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-5 == 'true')"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 5
+      shards: 8
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+      export_artifact: web-export-dist
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  browser-6:
+    name: "browser-e2e-tests 6/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    needs:
+      - plan
+      - web-export
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-6 == 'true')"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 6
+      shards: 8
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+      export_artifact: web-export-dist
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  browser-7:
+    name: "browser-e2e-tests 7/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    needs:
+      - plan
+      - web-export
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-7 == 'true')"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 7
+      shards: 8
+      sha: "${{ github.sha }}"
+      base: "${{ github.event.before }}"
+      export_artifact: web-export-dist
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  browser-8:
+    name: "browser-e2e-tests 8/8 · e2e-browser · e2e-app-routes, e2e-block-view, e2e-console-run +16"
+    needs:
+      - plan
+      - web-export
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-8 == 'true')"
+    uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      platform: browser
+      shard: 8
+      shards: 8
       sha: "${{ github.sha }}"
       base: "${{ github.event.before }}"
       export_artifact: web-export-dist
@@ -1093,6 +1231,12 @@ jobs:
       - web-export
       - browser-1
       - browser-2
+      - browser-3
+      - browser-4
+      - browser-5
+      - browser-6
+      - browser-7
+      - browser-8
       - eas-android
       - android-1
     if: "always()"
