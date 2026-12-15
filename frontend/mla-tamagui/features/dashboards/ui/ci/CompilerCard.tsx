@@ -25,6 +25,12 @@ export function CompilerCard({ rows }: { rows: CompilerRow[] }) {
                 )}
               </Row>
               <Text variant="muted" testID={`CiCompiler-${row.skin}-Rest`}>{`${row.themeBoundViews} theme-bound views, ${row.runtimeStacks} stacks left to the runtime`}</Text>
+              {row.leftovers.map((left, index) => (
+                <Row key={left.file} gap="sm" align="center">
+                  <Text variant="small" grow numberOfLines={1} testID={`CiCompiler-${row.skin}-File-${index}`}>{left.file}</Text>
+                  <Text variant="muted" testID={`CiCompiler-${row.skin}-File-${index}-Stacks`}>{`${left.stacks}`}</Text>
+                </Row>
+              ))}
             </Stack>
           ))
         )}

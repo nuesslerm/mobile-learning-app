@@ -155,7 +155,11 @@ export interface CompilerRow {
   runtimeStacks: number;
   /** Change of hoisted styles from the build of the run before; null for the first build seen. */
   hoistedChange: number | null;
+  /** The source files behind the stacks still at runtime, most first, at most `LEFTOVER_FILES`. */
+  leftovers: { file: string; stacks: number }[];
 }
+
+const LEFTOVER_FILES = 5;
 
 /** The newest compiler reading of each skin, with the change in hoisted styles from the reading before it; skins in name order. */
 export function compilerRows(doc: CiReportDocument): CompilerRow[] {
@@ -172,6 +176,7 @@ export function compilerRows(doc: CiReportDocument): CompilerRow[] {
         themeBoundViews: newest!.themeBoundViews,
         runtimeStacks: newest!.runtimeStacks,
         hoistedChange: before ? newest!.hoistedStyles - before.hoistedStyles : null,
+        leftovers: newest!.leftovers.slice(0, LEFTOVER_FILES),
       };
     });
 }

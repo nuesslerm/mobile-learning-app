@@ -2,6 +2,7 @@
 export * from './CiCacheEvent';
 export * from './CiChildAggregate';
 export * from './CiCommand';
+export * from './CiCompilerLeftover';
 export * from './CiCompilerPoint';
 export * from './CiConcurrency';
 export * from './CiJob';

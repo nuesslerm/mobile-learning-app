@@ -20,19 +20,40 @@ pub struct CiCompilerPoint {
     pub hoisted_styles: f64,
     pub theme_bound_views: f64,
     pub bundle_bytes: f64,
+    /// The source files behind the stacks still at runtime, most first (the build ran with `--map`; empty otherwise).
+    pub leftovers: Vec<CiCompilerLeftover>,
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct CiCompilerLeftover {
+    pub file: String,
+    pub stacks: f64,
+}
+
+/// Name prefix of the gauge that carries one file's leftover stacks: `leftover:<source file>`.
+pub const LEFTOVER_PREFIX: &str = "leftover:";
 
 /// One point per run and skin, newest first, from the compiler readings among `rows`; a run that lacks a measure is left out.
 pub fn compiler_points(rows: &[CiMetric]) -> Vec<CiCompilerPoint> {
     let mut by_build = BTreeMap::<(String, String), (i64, BTreeMap<&str, f64>)>::new();
+    let mut files = BTreeMap::<(String, String), Vec<CiCompilerLeftover>>::new();
     for row in rows.iter().filter(|r| r.metric == COMPILER_METRIC) {
-        let entry = by_build.entry((row.run_id.clone(), row.scope.clone())).or_default();
+        let key = (row.run_id.clone(), row.scope.clone());
+        if let Some(file) = row.name.strip_prefix(LEFTOVER_PREFIX) {
+            files.entry(key).or_default().push(CiCompilerLeftover { file: file.to_string(), stacks: row.value });
+            continue;
+        }
+        let entry = by_build.entry(key).or_default();
         entry.0 = entry.0.max(row.ts);
         entry.1.insert(row.name.as_str(), row.value);
     }
     let mut points: Vec<CiCompilerPoint> = by_build
         .into_iter()
         .filter_map(|((run_id, skin), (ts, m))| {
+            let mut leftovers = files.remove(&(run_id.clone(), skin.clone())).unwrap_or_default();
+            leftovers.sort_by(|a, b| b.stacks.total_cmp(&a.stacks).then_with(|| a.file.cmp(&b.file)));
             Some(CiCompilerPoint {
                 run_id,
                 ts,
@@ -41,6 +62,7 @@ pub fn compiler_points(rows: &[CiMetric]) -> Vec<CiCompilerPoint> {
                 hoisted_styles: *m.get("hoisted_styles")?,
                 theme_bound_views: *m.get("stable_style_views")?,
                 bundle_bytes: *m.get("bundle_bytes")?,
+                leftovers,
             })
         })
         .collect();
@@ -75,6 +97,17 @@ mod tests {
         let points = compiler_points(&rows);
 
         assert_eq!(points.iter().map(|p| (p.run_id.as_str(), p.hoisted_styles, p.runtime_stacks)).collect::<Vec<_>>(), vec![("2", 619.0, 100.0), ("1", 484.0, 100.0)]);
+    }
+
+    #[test]
+    fn given_leftover_gauges_when_pointed_then_the_build_lists_its_files_most_stacks_first() {
+        let mut rows = build("1", 10, 619.0);
+        rows.push(reading("1", 10, "tamagui", "leftover:a/Header.tsx", 3.0));
+        rows.push(reading("1", 10, "tamagui", "leftover:b/Row.tsx", 9.0));
+
+        let points = compiler_points(&rows);
+
+        assert_eq!(points[0].leftovers.iter().map(|l| (l.file.as_str(), l.stacks)).collect::<Vec<_>>(), vec![("b/Row.tsx", 9.0), ("a/Header.tsx", 3.0)]);
     }
 
     #[test]

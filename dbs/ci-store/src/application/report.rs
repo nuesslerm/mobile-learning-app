@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use super::ports::StoreError;
 use super::store::CiStore;
 pub use crate::domain::breakdown::{CiChildAggregate, CiReportChild};
-pub use crate::domain::compiler_report::CiCompilerPoint;
+pub use crate::domain::compiler_report::{CiCompilerLeftover, CiCompilerPoint};
 pub use crate::domain::report::{CiReportCommand, CiReportDocument, CiReportJob, CiReportPeriod, CiReportRun, CiReportStep, CiStepAggregate, CiStepPoint};
 use crate::domain::breakdown::{attach_units, uncovered, LONG_STEP_S};
 use crate::domain::compiler_report::compiler_points;

@@ -105,6 +105,11 @@ pub fn run(args: &[String]) -> Option<i32> {
     for (name, value) in measures {
         gauges.set("ci.compiler.output", &skin, name, value as f64);
     }
+    for leftover in &left {
+        if let (Some(file), Some(stacks)) = (leftover["file"].as_str(), leftover["stacks"].as_u64()) {
+            gauges.set("ci.compiler.output", &skin, &format!("leftover:{file}"), stacks as f64);
+        }
+    }
     gauges.send();
     println!(
         "{}",

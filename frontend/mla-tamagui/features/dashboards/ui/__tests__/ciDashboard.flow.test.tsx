@@ -39,7 +39,7 @@ describe('CI home (fixture gateway, no network)', () => {
   });
 
   it('given runs that reported what the compiler left in their bundle, when the CI tab opens, then the compiler card shows the newest build with its change, and says so when no run has reported', async () => {
-    const point = (runId: string, ts: number, hoistedStyles: number) => ({ runId, ts, skin: 'tamagui', runtimeStacks: 100, hoistedStyles, themeBoundViews: 208, bundleBytes: 14_000_000 });
+    const point = (runId: string, ts: number, hoistedStyles: number) => ({ runId, ts, skin: 'tamagui', runtimeStacks: 100, hoistedStyles, themeBoundViews: 208, bundleBytes: 14_000_000, leftovers: runId === '2' ? [{ file: 'tamagui-skin/chrome/Header.tsx', stacks: 4 }, { file: 'tamagui-skin/rows/SourceRow.tsx', stacks: 2 }] : [] });
     await open({ ...real, compiler: [point('1', 10, 484), point('2', 20, 619)] });
 
     await waitFor(() => expect(screen.getByTestId('CiCompilerCard')).toBeTruthy());
@@ -47,6 +47,9 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(text('CiCompiler-tamagui-Hoisted')).toBe('619 hoisted');
     expect(text('CiCompiler-tamagui-Change')).toBe('+135');
     expect(text('CiCompiler-tamagui-Rest')).toBe('208 theme-bound views, 100 stacks left to the runtime');
+    expect(text('CiCompiler-tamagui-File-0')).toBe('tamagui-skin/chrome/Header.tsx');
+    expect(text('CiCompiler-tamagui-File-0-Stacks')).toBe('4');
+    expect(text('CiCompiler-tamagui-File-1')).toBe('tamagui-skin/rows/SourceRow.tsx');
   });
 
   it('given a report without compiler readings, when the CI tab opens, then the compiler card says no run has reported yet', async () => {
