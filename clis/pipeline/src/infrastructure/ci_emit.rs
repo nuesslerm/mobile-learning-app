@@ -117,6 +117,24 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         out.insert(id.to_string(), Value::Object(body));
     }
     let all: Vec<&String> = out.keys().collect();
+    // once at the end of the run: the jobs' CI database rows go into the sealed database, which also stores the shard weights the next run deals from
+    out.insert(
+        "ci-report".into(),
+        json!({
+            "name": "ci-report",
+            "needs": all,
+            "if": "always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))",
+            "runs-on": "ubuntu-24.04",
+            "permissions": {"actions": "read", "contents": "read", "id-token": "write"},
+            "steps": [
+                {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
+                {"uses": "./.github/actions/setup-job", "with": {"job": "report", "install": "false", "tailnet": "false"}},
+                {"uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "continue-on-error": true, "with": {"pattern": "ci-db-*", "path": "${{ runner.temp }}/ci-db"}},
+                {"name": "CI database", "continue-on-error": true, "timeout-minutes": 5, "run": "mapfile -t files < <(find \"$RUNNER_TEMP/ci-db\" \"$RUNNER_TEMP/wf-ci-db\" -name rows.sqlite 2>/dev/null)\n[ \"${#files[@]}\" -gt 0 ] || { echo \"no job kept CI database rows\"; exit 0; }\nwf ci db merge \"${files[@]}\"\n"}
+            ]
+        }),
+    );
+    let all: Vec<&String> = out.keys().filter(|k| k.as_str() != "ci-report").collect();
     out.insert(
         "ci-gate".into(),
         json!({

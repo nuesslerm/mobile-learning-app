@@ -263,9 +263,11 @@ pub fn run(args: &[String]) -> Option<i32> {
                     }
                 }
                 let pruned = ci_db::prune(&conn, ci_db::KEEP_RUNS)?;
+                // the weights the next run deals from, measured from the whole history now in the database
+                let weights = crate::infrastructure::shard_weights::measure(&work.path).and_then(|(measured, ..)| crate::infrastructure::shard_weights::store(&conn, &measured));
                 drop(conn);
                 let published = save(&work, &sealed_file, &format!("ci db: {merged} rows"))?;
-                Ok(json!({ "ok": true, "merged": merged, "prunedRuns": pruned, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
+                Ok(json!({ "ok": true, "merged": merged, "prunedRuns": pruned, "skipped": skipped, "classified": classified, "unclassified": unclassified, "shardWeights": weights.as_ref().ok(), "shardWeightsError": weights.as_ref().err(), "published": published }))
             });
             let mut outcome = merge();
             for _ in 0..2 {

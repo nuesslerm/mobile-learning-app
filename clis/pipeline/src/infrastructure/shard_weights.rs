@@ -1,4 +1,4 @@
-//! `wf ci plan shard-weights [--write] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]`: the cost of each flow, typecheck, integration, cli-e2e,
+//! `wf ci plan shard-weights [--write] [--pin <path>] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]`: `wf ci db merge` stores the measured weights in the `SHARD_WEIGHT` table of the sealed database once per run (only tasks that ran count, a cache replay is no sample), `--pin` writes them (over the committed file's) beside the run's `wf` binary so every shard of the run deals from one snapshot; the cost of each flow, typecheck, integration, cli-e2e,
 //! browser and Android unit as the CI database measured it, in the format of `data/shard-weights.json`, so the shard split follows what the stages took and not a
 //! guess. The measure is the shard runner's own span of the unit (`CI_UNIT`); a unit it has none for falls back to its Nx tasks (`CI_TASK`: the milliseconds of
 //! every task that ran). A unit's cost in one run is that sum; its weight is the median over the runs, in seconds. `--report` sets the split of one run against
@@ -111,6 +111,56 @@ pub fn merged(existing: &Value, measured: &BTreeMap<String, BTreeMap<String, u64
     file
 }
 
+/// The weights the CI database measures: per stage and unit, the median seconds over its runs (a unit's span, else its Nx tasks that ran), with the runs, unit rows and task rows read.
+pub fn measure(db: &std::path::Path) -> Result<(BTreeMap<String, BTreeMap<String, u64>>, usize, usize, usize), String> {
+    let ran_tasks = ci_db::tasks_in(db, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>())?;
+    let units = ci_db::ran_unit_rows_at(db)?;
+    let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
+    Ok((preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, units.len(), ran_tasks.len()))
+}
+
+const TABLE: &str = "SHARD_WEIGHT";
+
+/// Replaces the `SHARD_WEIGHT` table of the sealed database with `measured`; `wf ci db merge` calls it once at the end of a run, so the weights ride the push the merge makes anyway.
+pub fn store(conn: &ci_db::Connection, measured: &BTreeMap<String, BTreeMap<String, u64>>) -> Result<usize, String> {
+    conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {TABLE} (stage TEXT NOT NULL, unit TEXT NOT NULL, weight_s INTEGER NOT NULL, PRIMARY KEY (stage, unit)); DELETE FROM {TABLE};"))?;
+    let mut rows = 0usize;
+    for (stage, units) in measured {
+        for (unit, weight) in units {
+            rows += conn.execute(&format!("INSERT OR REPLACE INTO {TABLE} (stage, unit, weight_s) VALUES (?1, ?2, ?3)"), &[stage.as_str().into(), unit.as_str().into(), (*weight as i64).into()])? as usize;
+        }
+    }
+    Ok(rows)
+}
+
+fn committed() -> Value {
+    serde_json::from_str(include_str!("../../data/shard-weights.json")).unwrap_or_else(|_| json!({"schema": 1, "stages": {}}))
+}
+
+/// The committed weights with the database's `SHARD_WEIGHT` rows laid over them: what a run deals from.
+fn stored_over_committed(work: &Working) -> Value {
+    let rows = work.connect().and_then(|c| c.query(&format!("SELECT stage, unit, weight_s FROM {TABLE}"))).unwrap_or_default();
+    let mut measured: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
+    for r in rows {
+        if let (Some(stage), Some(unit), Some(w)) = (r["stage"].as_str(), r["unit"].as_str(), r["weight_s"].as_u64()) {
+            measured.entry(stage.to_string()).or_default().insert(unit.to_string(), w);
+        }
+    }
+    merged(&committed(), &measured, 0)
+}
+
+/// `--pin <path>`: write the stored weights over the committed ones to `path`, which the run's jobs read from beside their `wf` binary.
+fn pin_to(work: &Working, path: &str) -> Option<i32> {
+    let weights = stored_over_committed(work);
+    match std::fs::write(path, format!("{}\n", serde_json::to_string_pretty(&weights).unwrap_or_default())) {
+        Ok(()) => {
+            println!("{}", json!({"ok": true, "pinned": path, "stages": weights["stages"].as_object().map_or(0, |m| m.len())}));
+            Some(0)
+        }
+        Err(e) => fail(format!("{path}: {e}"), "--pin <path>"),
+    }
+}
+
 fn fail(error: impl Into<String>, next: &str) -> Option<i32> {
     println!("{}", json!({ "ok": false, "error": error.into(), "next": next }));
     Some(1)
@@ -188,15 +238,17 @@ pub fn shard_counts<'a>(jobs: impl IntoIterator<Item = &'a str>) -> BTreeMap<Str
 }
 
 fn flags_help() -> &'static str {
-    "wf ci plan shard-weights [--write] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]"
+    "wf ci plan shard-weights [--write] [--pin <path>] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]"
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
     let (mut write, mut report_mode, mut send, mut sealed, mut out, mut run_id) = (false, false, false, None, None, None);
+    let mut pin = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--write" => write = true,
+            "--pin" => pin = it.next().cloned(),
             "--report" => report_mode = true,
             "--send" => send = true,
             "--run" => run_id = it.next().cloned(),
@@ -213,16 +265,16 @@ pub fn run(args: &[String]) -> Option<i32> {
         Ok(w) => w,
         Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
+    if let Some(path) = pin {
+        return pin_to(&work, &path);
+    }
     if report_mode {
         return report_run(&work, run_id, send);
     }
-    let ran_tasks = ci_db::tasks_in(&work.path, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>());
-    let (tasks, units) = match (ran_tasks, ci_db::ran_unit_rows_at(&work.path)) {
-        (Ok(t), Ok(u)) => (t, u),
-        (Err(e), _) | (_, Err(e)) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+    let (measured, runs, unit_rows, task_rows) = match measure(&work.path) {
+        Ok(m) => m,
+        Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
-    let runs = tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    let measured = preferring_units(costs_of_units(&units), costs(&tasks));
     let path = out.map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join("clis/pipeline/data/shard-weights.json"));
     let existing: Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| json!({"schema": 1, "stages": {}}));
     let next = merged(&existing, &measured, runs);
@@ -231,7 +283,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             return fail(format!("{}: {e}", path.display()), "--out <path>");
         }
     }
-    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": units.len(), "nx_tasks": tasks.len()}, "written": write.then(|| path.display().to_string()), "weights": next["stages"]}));
+    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "written": write.then(|| path.display().to_string()), "weights": next["stages"]}));
     Some(0)
 }
 
@@ -350,5 +402,21 @@ mod tests {
         assert_eq!(file["stages"]["flow-tests"]["default"], 40);
         assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNIT, else CI_TASK"));
         assert_eq!(merged(&file, &measured, 3)["about"], file["about"]);
+    }
+    #[test]
+    fn given_measured_weights_when_stored_in_the_database_then_pinning_lays_them_over_the_committed_file() {
+        // Given an empty working database and one measured browser unit
+        let work = Working::from_sealed([0u8; 32], None).unwrap();
+        let conn = work.connect().unwrap();
+        let measured = BTreeMap::from([("browser-e2e-tests".to_string(), BTreeMap::from([("skin-gallery".to_string(), 123u64)]))]);
+        // When the weights are stored, then stored again with another unit (the end of a later run)
+        assert_eq!(store(&conn, &measured).unwrap(), 1);
+        let later = BTreeMap::from([("browser-e2e-tests".to_string(), BTreeMap::from([("local-run".to_string(), 77u64)]))]);
+        assert_eq!(store(&conn, &later).unwrap(), 1);
+        drop(conn);
+        let pinned = stored_over_committed(&work);
+        // Then the table holds only the latest measurement over the committed file, and a unit it lacks keeps its committed weight
+        assert_eq!(pinned["stages"]["browser-e2e-tests"]["units"]["local-run"], 77);
+        assert!(pinned["stages"]["browser-e2e-tests"]["units"]["voice-edit"].as_u64().unwrap() > 0);
     }
 }

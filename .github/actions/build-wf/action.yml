@@ -15,6 +15,12 @@ inputs:
   sccache-driver:
     description: github-actions, disk, blob, or off
     default: github-actions
+  pin-weights:
+    description: Pin the shard weights of the CI database beside wf in the artifact, so every shard of the run deals from one snapshot (needs bws-token)
+    default: "false"
+  bws-token:
+    description: The vault token that reads the CI database key
+    default: ""
 runs:
   using: composite
   steps:
@@ -31,6 +37,13 @@ runs:
         mkdir -p "$RUNNER_TEMP/clis-bin"
         cp "$(dirname "$(command -v wf)")"/* "$RUNNER_TEMP/clis-bin/"
         ls -l "$RUNNER_TEMP/clis-bin"
+    - name: The shard weights, pinned beside wf
+      if: ${{ inputs.upload == 'true' && inputs.pin-weights == 'true' }}
+      shell: bash
+      env:
+        BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ inputs.bws-token }}
+      run: |
+        wf ci plan shard-weights --pin "$RUNNER_TEMP/clis-bin/shard-weights.json" || echo "shard weights not pinned, the committed weights apply"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: ${{ inputs.upload == 'true' }}
       with:

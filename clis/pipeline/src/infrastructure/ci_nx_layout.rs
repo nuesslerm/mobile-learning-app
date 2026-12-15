@@ -468,7 +468,7 @@ pub fn build_specs(layout: &[Value]) -> Vec<Value> {
         json!({"id": id, "runs_on": runs_on, "when": GENERATED_WHEN, "steps": [
             {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
             {"uses": "./.github/actions/setup-job", "with": {"job": id, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
-            {"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": artifact, "upload": true}}
+            {"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": artifact, "upload": true, "pin-weights": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}
         ]})
     };
     let needed = |id: &str| layout.iter().any(|job| job["needs"].as_array().is_some_and(|needs| needs.iter().any(|n| n == id)));

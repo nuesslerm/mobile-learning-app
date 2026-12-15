@@ -199,7 +199,7 @@ jobs:
         shell: bash
         run: |
           # a caller without a plan (the generated workflow) still deals the tests over its shards: every shard computes the same plan, and the shard flag only applies on the plan path
-          if [ -z "$PLAN" ] && [ "${{ inputs.shards }}" -gt 1 ]; then
+          if [ -z "$PLAN" ] && [ "${{ inputs.shards }}" != 1 ]; then
             if [ -n "$TESTS" ]; then pick="$TESTS"; elif [ "$ALL" = "true" ]; then pick=--all; else pick="--changed --base ${BASE:-$SHA~1}"; fi
             # shellcheck disable=SC2086
             PLAN=$(wf ci plan tests $pick --sha "$SHA" --json)

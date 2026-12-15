@@ -122,6 +122,8 @@ jobs:
         with:
           name: clis
           upload: true
+          pin-weights: true
+          bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
   rust:
     name: "${{ matrix.bin.label }}"
     needs:
@@ -1213,6 +1215,60 @@ jobs:
       update_branch: e2e
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  ci-report:
+    name: ci-report
+    needs:
+      - plan
+      - wf-build
+      - rust
+      - node-1
+      - node-2
+      - node-3
+      - cli-e2e-1
+      - cli-e2e-2
+      - integration-1
+      - integration-2
+      - integration-3
+      - integration-4
+      - web-export
+      - browser-1
+      - browser-2
+      - browser-3
+      - browser-4
+      - browser-5
+      - browser-6
+      - browser-7
+      - browser-8
+      - eas-android
+      - android-1
+    if: "always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: report
+          install: "false"
+          tailnet: "false"
+      - uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+        continue-on-error: true
+        with:
+          pattern: "ci-db-*"
+          path: "${{ runner.temp }}/ci-db"
+      - name: "CI database"
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
+          [ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 0; }
+          wf ci db merge "${files[@]}"
   ci-gate:
     name: ci-gate
     needs:
