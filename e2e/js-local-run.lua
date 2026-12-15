@@ -145,12 +145,8 @@ local ok, failure = pcall(function()
     local before = run_ends()
     run_seed("two-sum", SEEDS.printing, ACCEPTED, nil, 'ConsoleBarRun')
     device:extended_wait_until{condition=function() return run_ends() > before end, timeout=30000, interval=250, label='the printing run ended'}
-    -- the web DOM holds the card whether or not it is scrolled into view: wait for it, no swipes; only a native hierarchy lists what is on screen
-    if android then
-      device:scroll_until_visible{element={id='ConsoleResultStdout'}, direction='DOWN', from={id='ConsoleSheet'}, timeout=10000}
-    else
-      device:extended_wait_until{condition=function() return device:get_element({id='ConsoleResultStdout'}) ~= nil end, timeout=10000, interval=250, label='the Stdout card is rendered'}
-    end
+    -- the result list is virtualized: the Stdout card is in the hierarchy only once scrolled to. The swipe starts in the list (ConsoleBody), not on the sheet, whose own vertical drag can take it
+    device:scroll_until_visible{element={id='ConsoleResultStdout'}, direction='DOWN', from={id='ConsoleBody'}, timeout=15000}
     local printed = device:get_element({id='ConsoleResultStdout'})
     assert_true(printed and (printed.text or ""):find("hello from js", 1, true), "the printed line is not in the Stdout card: " .. tostring(printed and printed.text))
   end)
