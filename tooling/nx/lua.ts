@@ -72,8 +72,20 @@ function featureProject(root: string, name: string): string {
   );
 }
 
-function project(root: string, file: string, fields: Record<string, string>): ProjectConfiguration & { root: string } {
-  const test = basename(file, '.lua');
+// `deal: units` makes each `units:` entry a test of its own, named as `unit_test_name` in the catalog names it (`skin-gallery--skin-tamagui`)
+function dealtUnits(fields: Record<string, string>): string[][] {
+  const units = (fields.units ?? '')
+    .split(';')
+    .map((entry) => entry.trim().split(/\s+/).filter(Boolean))
+    .filter((pairs) => pairs.length > 0);
+  return fields.deal === 'units' && units.length > 1 ? units : [];
+}
+
+const unitName = (test: string, pairs: string[]) =>
+  `${test}--${pairs.map((a) => a.replace(/[=/ ]/g, '-')).join('-')}`;
+
+function project(root: string, file: string, fields: Record<string, string>, name?: string): ProjectConfiguration & { root: string } {
+  const test = name ?? basename(file, '.lua');
   // `features: *` is the whole app: the app project, which every feature and library hangs off
   const dependsOn =
     fields.features === '*'
@@ -148,7 +160,10 @@ export const createNodesV2: CreateNodesV2 = [
           readFileSync(join(context.workspaceRoot, file), 'utf8')
         );
         if (!fields || !fields.platform) return [];
-        const p = project(context.workspaceRoot, file, fields);
-        return [[file, { projects: { [p.root]: p } }]];
+        const dealt = dealtUnits(fields);
+        const parts = dealt.length
+          ? dealt.map((pairs) => project(context.workspaceRoot, file, fields, unitName(basename(file, '.lua'), pairs)))
+          : [project(context.workspaceRoot, file, fields)];
+        return [[file, { projects: Object.fromEntries(parts.map((p) => [p.root, p])) }]];
       }),
 ];

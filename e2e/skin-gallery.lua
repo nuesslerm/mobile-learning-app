@@ -3,6 +3,7 @@ platform: browser
 against: export
 timeout: 900
 units: skin=tamagui; skin=orca
+deal: units
 focus: true
 features: *
 ---]]

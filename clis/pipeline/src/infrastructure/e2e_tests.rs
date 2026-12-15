@@ -22,6 +22,22 @@ pub struct E2eTest {
     pub units: Vec<Vec<String>>,
     /// `focus: true`: the only runbooks that run anywhere; to run another one, focus it.
     pub focus: bool,
+    /// `deal: units`: every unit is a test of its own (`<test>--<unit>`), so the shards deal the units, not the whole script to one machine.
+    pub deal_units: bool,
+}
+
+/// The name of one unit dealt on its own: the test and the unit's `k=v` pairs (`skin-gallery--skin-tamagui`), which is also its Nx project's name without `e2e-`.
+pub fn unit_test_name(test: &str, pairs: &[String]) -> String {
+    let tail: String = pairs.iter().map(|a| a.replace(['=', '/', ' '], "-")).collect::<Vec<_>>().join("-");
+    format!("{test}--{tail}")
+}
+
+/// A `deal: units` test with several units becomes one test per unit; any other test stays as it is.
+fn per_unit(t: E2eTest) -> Vec<E2eTest> {
+    if !t.deal_units || t.units.len() < 2 {
+        return vec![t];
+    }
+    t.units.iter().map(|unit| E2eTest { name: unit_test_name(&t.name, unit), units: vec![unit.clone()], ..t.clone() }).collect()
 }
 
 /// An e2e test from its file: the `--[[--- ... ---]]` header at the top of `e2e/<name>.lua` (one `key: value` a line); a
@@ -45,6 +61,7 @@ fn parse_test(path: &str, text: &str, include_candidates: bool) -> Option<E2eTes
         against: get("against").unwrap_or_default(),
         timeout_s: get("timeout").and_then(|v| v.parse().ok()),
         focus: get("focus").is_some_and(|v| v == "true"),
+        deal_units: get("deal").is_some_and(|v| v == "units"),
         units,
     })
 }
@@ -77,6 +94,7 @@ pub fn read_e2e_tests(include_candidates: bool) -> Vec<E2eTest> {
         .filter(|e| e.path().extension().is_some_and(|x| x == "lua"))
         .filter_map(|e| parse_test(&format!("e2e/{}", e.file_name().to_string_lossy()), &std::fs::read_to_string(e.path()).ok()?, include_candidates))
         .flat_map(per_platform)
+        .flat_map(per_unit)
         .collect();
     out.sort_by(|a, b| (&a.name, &a.platform).cmp(&(&b.name, &b.platform)));
     out
@@ -335,5 +353,27 @@ mod case_selection_tests {
         let suite = |include_candidates| parse_test("native.lua", header, include_candidates).unwrap().units;
         assert_eq!(suite(false), [vec!["case=core"], vec!["case=retained"]]);
         assert_eq!(suite(true), [vec!["case=core"], vec!["case=retained"], vec!["case=extra"]]);
+    }
+}
+
+#[cfg(test)]
+mod deal_units_tests {
+    use super::{parse_test, per_unit};
+
+    fn expand(header: &str) -> Vec<(String, usize)> {
+        let test = parse_test("skins.lua", header, false).unwrap();
+        per_unit(test).into_iter().map(|t| (t.name, t.units.len())).collect()
+    }
+
+    #[test]
+    fn given_deal_units_when_the_catalog_is_read_then_each_unit_is_a_test_of_its_own() {
+        let names = expand("--[[---\nunits: skin=tamagui; skin=orca\ndeal: units\n---]]");
+        assert_eq!(names, [("skins--skin-tamagui".to_string(), 1), ("skins--skin-orca".to_string(), 1)]);
+    }
+
+    #[test]
+    fn given_no_deal_header_when_the_catalog_is_read_then_the_test_stays_whole() {
+        let names = expand("--[[---\nunits: skin=tamagui; skin=orca\n---]]");
+        assert_eq!(names, [("skins".to_string(), 2)]);
     }
 }
