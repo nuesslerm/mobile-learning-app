@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 
 import { FailureNotice } from './failureNotice';
 import { ReportingBoundary } from './reportingBoundary';

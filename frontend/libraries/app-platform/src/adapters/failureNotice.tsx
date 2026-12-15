@@ -1,3 +1,4 @@
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 /** What stands in for a failed route or feature: skin-free, so it still renders when the failure is the skin's. */

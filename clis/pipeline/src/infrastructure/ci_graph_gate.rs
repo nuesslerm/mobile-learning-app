@@ -29,7 +29,9 @@ fn lint(root: &Path, file: &str) -> Option<String> {
 pub fn check(root: &Path, write: bool) -> Report {
     let mut findings: Vec<String> = Vec::new();
     findings.extend(generated_drift(root, write));
-    findings.extend(lint(root, GENERATED));
+    if root.join(GENERATED).exists() {
+        findings.extend(lint(root, GENERATED));
+    }
     Report { json: json!({"workflow": GENERATED, "violations": findings}), findings }
 }
 

@@ -1,6 +1,6 @@
 import { useLifetime } from '@lib/effects';
 import { startScreenTrace, type ScreenTrace, type ScreenTraceDeps } from '@lib/tracing';
-import { Profiler, useRef, type ComponentType } from 'react';
+import React, { Profiler, useRef, type ComponentType } from 'react';
 
 import { FailureNotice } from './failureNotice';
 import { ReportingBoundary } from './reportingBoundary';

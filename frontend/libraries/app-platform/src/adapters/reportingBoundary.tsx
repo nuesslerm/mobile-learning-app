@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
 import { drainAllBufferedSinks } from '@lib/logging/primitives';
-import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from 'react';
+import React, { Component, useCallback, useState, type ErrorInfo, type ReactNode } from 'react';
 
 type Props = {
   /** Names the boundary in the log, so a report says which part of the app failed. */
