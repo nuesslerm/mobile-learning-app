@@ -124,7 +124,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         json!({
             "name": "ci-report",
             "needs": all,
-            "if": "always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))",
+            "if": "always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')",
             "runs-on": "ubuntu-24.04",
             "permissions": {"actions": "read", "contents": "write", "id-token": "write"},
             "steps": [

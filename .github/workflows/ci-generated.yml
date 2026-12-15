@@ -15,7 +15,7 @@ env:
 jobs:
   plan:
     name: plan
-    if: "github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')"
+    if: "github.event_name == 'workflow_dispatch' || github.event_name == 'push'"
     runs-on: ubuntu-24.04
     outputs:
       affected: "${{ steps.affected.outputs.affected }}"
@@ -102,7 +102,7 @@ jobs:
     name: wf-build
     needs:
       - plan
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -129,7 +129,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.rust == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.rust == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -212,7 +212,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.node-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-1 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -394,7 +394,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.node-2 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-2 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -583,7 +583,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.node-3 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.node-3 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -786,7 +786,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.cli-e2e-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.cli-e2e-1 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -816,7 +816,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.cli-e2e-2 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.cli-e2e-2 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -846,7 +846,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.integration-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.integration-1 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -876,7 +876,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.integration-2 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.integration-2 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -906,7 +906,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.integration-3 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.integration-3 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -936,7 +936,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.integration-4 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.integration-4 == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -966,7 +966,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.web-export == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.web-export == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -985,7 +985,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-1 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1006,7 +1006,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-2 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-2 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1027,7 +1027,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-3 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-3 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1048,7 +1048,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-4 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-4 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1069,7 +1069,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-5 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-5 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1090,7 +1090,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-6 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-6 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1111,7 +1111,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-7 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-7 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1132,7 +1132,7 @@ jobs:
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.browser-8 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.browser-8 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1152,7 +1152,7 @@ jobs:
     needs:
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.eas-android == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.eas-android == 'true')"
     runs-on: ubuntu-24.04
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -1199,7 +1199,7 @@ jobs:
       - eas-android
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]')) && needs.plan.outputs.android-1 == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.plan.outputs.android-1 == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -1241,7 +1241,7 @@ jobs:
       - browser-8
       - eas-android
       - android-1
-    if: "always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ci:generated]'))"
+    if: "always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')"
     runs-on: ubuntu-24.04
     permissions:
       actions: read
