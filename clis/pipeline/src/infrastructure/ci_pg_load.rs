@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn given_unix_seconds_when_written_as_iso_then_it_is_the_utc_time() {
         assert_eq!(chrono_free_iso(0), "1970-01-01T00:00:00");
-        assert_eq!(chrono_free_iso(1_797_345_691), "2026-12-15T14:21:31");
+        assert_eq!(chrono_free_iso(1_797_345_691), "2026-12-15T14:41:31");
     }
 
     #[test]
