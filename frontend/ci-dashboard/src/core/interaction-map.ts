@@ -20,6 +20,7 @@ export type Interaction = Scope & {
   editorInsert?: { expression: string; input?: string };
   keyboardDismiss?: { surface: 'native' | 'editor'; expression: string };
   browserRequest?: { operation: string; expression: string; requiresConnection: boolean };
+  terminalRequest?: { operation: 'reconnect' | 'write' | 'resize'; expression: string; requiresConnection: boolean };
   conditions: Condition[];
   resolution: Resolution;
   stateEffect?: { storage: string; state: string; source: Location;

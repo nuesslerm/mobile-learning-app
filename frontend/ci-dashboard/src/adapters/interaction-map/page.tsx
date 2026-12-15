@@ -183,16 +183,25 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
           : <>{action.browserRequest.requiresConnection && 'With no connection, the control sends nothing. '}
             An open socket can send the request. A closed socket drops it.</>}</dd>
       </div>}
+      {action.terminalRequest && <div><dt>Possible outcomes</dt>
+        <dd>{action.terminalRequest.operation === 'reconnect'
+          ? 'The current terminal connection closes if it exists. With an active subscriber, the app requests a new connection, which can return output or report an error.'
+          : <>{action.terminalRequest.requiresConnection && 'With no terminal connection, the control sends nothing. '}
+            {action.terminalRequest.operation === 'resize'
+              ? 'Unchanged dimensions send nothing. Changed dimensions are sent when a terminal is attached, or saved for attachment.'
+              : 'An open socket sends the input. A closed socket drops it.'}</>}</dd>
+      </div>}
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}
     {replays && <ActionReplays links={replays} action={action.id} open={openReplay} />}
     <Conditions conditions={action.conditions} />
     {(action.handlerExpression || action.targetExpression || action.queryRefetch || action.editorHistory ||
-      action.clipboardEffect || action.editorInsert || action.keyboardDismiss || action.browserRequest || action.stateEffect?.value.expression) &&
+      action.clipboardEffect || action.editorInsert || action.keyboardDismiss || action.browserRequest ||
+      action.terminalRequest || action.stateEffect?.value.expression) &&
       <section className="map-detail-section"><h3>Source expression</h3>
         <pre>{action.handlerExpression ?? action.targetExpression ?? action.queryRefetch ?? action.editorHistory?.expression ??
           action.clipboardEffect?.expression ?? action.editorInsert?.expression ?? action.keyboardDismiss?.expression ??
-          action.browserRequest?.expression ?? action.stateEffect?.value.expression}</pre>
+          action.browserRequest?.expression ?? action.terminalRequest?.expression ?? action.stateEffect?.value.expression}</pre>
       </section>}
     <section className="map-detail-section"><h3>Source</h3><Source revision={map.revision} source={action.source} />
       {action.stateEffect && action.stateEffect.source.path !== action.source.path &&

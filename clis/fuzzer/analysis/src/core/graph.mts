@@ -15,7 +15,7 @@ type State =
   | { kind: 'clipboard'; action: 'read' | 'write'; label: string }
   | { kind: 'editor-insert'; label: string }
   | { kind: 'keyboard-dismiss'; surface: 'native' | 'editor'; label: string }
-  | { kind: 'browser-request'; action: string; label: string }
+  | { kind: 'browser-request' | 'terminal-request'; action: string; label: string }
   | { kind: 'history'; action: 'back' | 'drawer-close'; label: string }
   | { kind: 'local' | 'zustand' | 'animated' | 'ref'; binding: string; label: string; value: StateValue };
 type Node = Scope & { id: string; state: State };
@@ -99,6 +99,9 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
       } else if (action.browserRequest) {
         const { operation } = action.browserRequest;
         to = node(scope, { kind: 'browser-request', action: operation, label: `Browser ${operation} requested` });
+      } else if (action.terminalRequest) {
+        const { operation } = action.terminalRequest;
+        to = node(scope, { kind: 'terminal-request', action: operation, label: `Terminal ${operation} requested` });
       } else if (action.target && NAVIGATION.has(action.action) && paths.has(path)) {
         to = node({ route: path, entryMode: null }, { kind: 'base' });
       } else if (action.action === 'drawer-open') {

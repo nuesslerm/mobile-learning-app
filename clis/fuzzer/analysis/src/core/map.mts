@@ -9,7 +9,7 @@ import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, mappedSelector, properties,
   renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, webHost, withoutValue, withTestIdTemplate,
 } from './source.mts';
-import type { BrowserRequest, ClipboardEffect, Compiler, Condition, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, Selector, SourceFilter } from './source.mts';
+import type { ClipboardEffect, Compiler, Condition, ConnectionRequest, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, Selector, SourceFilter } from './source.mts';
 
 export const SCHEMA = 'fuzzer-interaction-map/1';
 const ROUTE_FILE = /\.[jt]sx?$/;
@@ -41,7 +41,8 @@ export type Interaction = {
   clipboardEffect?: ClipboardEffect;
   editorInsert?: EditorInsert;
   keyboardDismiss?: KeyboardDismiss;
-  browserRequest?: BrowserRequest;
+  browserRequest?: ConnectionRequest;
+  terminalRequest?: ConnectionRequest;
   stateEffect?: { storage: "local" | "zustand" | "animated" | "ref"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
 export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
@@ -150,21 +151,29 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       if (operation === 'reconnect') {
         const method = checker.getSymbolAtLocation(callee.name)?.valueDeclaration;
         if (method && ts.isMethodDeclaration(method) && ts.isObjectLiteralExpression(method.parent) &&
-            ts.isReturnStatement(method.parent.parent) &&
-            method.getSourceFile().fileName.endsWith('/features/coding-agent/src/state/workspaceTabs/browserConnectionStore.ts')) {
-          return { kind: 'browser-request',
-            browserRequest: { operation, expression: call.getText(), requiresConnection: false } };
+            ts.isReturnStatement(method.parent.parent)) {
+          const file = method.getSourceFile().fileName;
+          const request = { operation, expression: call.getText(), requiresConnection: false };
+          if (file.endsWith('/features/coding-agent/src/state/workspaceTabs/browserConnectionStore.ts')) {
+            return { kind: 'browser-request', browserRequest: request };
+          }
+          if (file.endsWith('/features/coding-agent/src/state/workspaceTabs/terminalConnectionStore.ts')) {
+            return { kind: 'terminal-request', terminalRequest: request };
+          }
         }
       }
-      if (['history', 'reload', 'navigate', 'text', 'key'].includes(operation)) {
-        const method = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
+      const browser = ['history', 'reload', 'navigate', 'text', 'key'].includes(operation);
+      const terminal = operation === 'write' || operation === 'resize';
+      if (browser || terminal) {
+        const confirmed = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
           const member = signature.getDeclaration();
           return ts.isMethodSignature(member) && ts.isInterfaceDeclaration(member.parent) &&
-            member.parent.name.text === 'BrowserConnection' &&
+            member.parent.name.text === (browser ? 'BrowserConnection' : 'TerminalConnection') &&
             member.getSourceFile().fileName.endsWith('/features/coding-agent/src/domain/workspaceTabs/tabs.ts');
         });
-        if (method) return { kind: 'browser-request',
-          browserRequest: { operation, expression: call.getText(), requiresConnection: Boolean(callee.questionDotToken) } };
+        const request = { operation, expression: call.getText(), requiresConnection: Boolean(callee.questionDotToken) };
+        if (confirmed) return browser ? { kind: 'browser-request', browserRequest: request }
+          : { kind: 'terminal-request', terminalRequest: request };
       }
       if (operation === 'dismiss') {
         const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
@@ -178,7 +187,12 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       if (operation === 'getStringAsync' || operation === 'setStringAsync') {
         const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
         const module = imported && ts.isNamespaceImport(imported) ? imported.parent.parent.moduleSpecifier : undefined;
-        if (module && ts.isStringLiteral(module) && module.text === 'expo-clipboard') {
+        const fromClipboard = checker.getTypeAtLocation(callee).getCallSignatures().some(signature => {
+          const member = signature.getDeclaration();
+          return member && ts.isFunctionDeclaration(member) &&
+            member.getSourceFile().fileName.includes('/node_modules/expo-clipboard/');
+        });
+        if (fromClipboard || (module && ts.isStringLiteral(module) && module.text === 'expo-clipboard')) {
           return { kind: 'clipboard', clipboardEffect: { operation: operation === 'getStringAsync' ? 'read' : 'write', expression } };
         }
       }
@@ -530,7 +544,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const promotesFallback = primary?.fromSelectionInput || primary?.afterOptionalHandler ||
             (primary?.kind === 'state-write' || primary?.kind === 'ref-write' || primary?.queryRefetch || primary?.editorHistory ||
              primary?.clipboardEffect || primary?.editorInsert || primary?.keyboardDismiss ||
-             primary?.browserRequest || primary?.afterPromise) &&
+             primary?.browserRequest || primary?.terminalRequest || primary?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event,
               { inputChoices: choices, followSetterAliases: false }).some(action =>
                 !forwardedWrite || action.stateEffect?.declaration === forwardedWrite.declaration &&
@@ -601,7 +615,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const conditions = [...guards, ...(effect.guards ?? []), ...alternative.conditions];
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
               : conditions.length || repeated || renderedControl?.expression || effect.editorHistory ||
-                effect.clipboardEffect || effect.editorInsert || effect.keyboardDismiss || effect.browserRequest ? 'conditional' : 'resolved';
+                effect.clipboardEffect || effect.editorInsert || effect.keyboardDismiss || effect.browserRequest ||
+                effect.terminalRequest ? 'conditional' : 'resolved';
             const identity = [...key, occurrence];
             const id = stableId(index === 0 ? identity : [...identity, alternative.mappedRow ? alternative.conditions
               : alternative.conditions.map(condition => condition.when)]);
@@ -619,13 +634,15 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               ...(effect.editorInsert ? { editorInsert: effect.editorInsert } : {}),
               ...(effect.keyboardDismiss ? { keyboardDismiss: effect.keyboardDismiss } : {}),
               ...(effect.browserRequest ? { browserRequest: effect.browserRequest } : {}),
+              ...(effect.terminalRequest ? { terminalRequest: effect.terminalRequest } : {}),
               ...(stateEffect ? { stateEffect } : {}),
             });
           }
         }
         const forwardsBack = !label && effects.every(effect => effect.event === "onBack");
         if (forwardsBack || !effects.some(effect => effect.kind !== "state-write" && effect.kind !== "ref-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
-                          !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert && !effect.keyboardDismiss && !effect.browserRequest &&
+                          !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert && !effect.keyboardDismiss &&
+                          !effect.browserRequest && !effect.terminalRequest &&
                           !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);
           const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)

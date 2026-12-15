@@ -873,6 +873,57 @@ class InteractionMapTests(unittest.TestCase):
         node = next(row for row in result["graph"]["nodes"] if row["id"] == edge["to"])
         self.assertEqual(node["state"]["label"], "Browser reconnect requested")
 
+    def test_given_terminal_controls_when_mapped_then_requests_preserve_connection_guards(self) -> None:
+        self.write("node_modules/expo-clipboard/index.d.ts", "export function getStringAsync(): Promise<string>;")
+        self.write("features/coding-agent/src/domain/workspaceTabs/tabs.ts", """
+            export interface TerminalConnection {
+              resize(cols: number, rows: number): void;
+              write(text: string): void;
+            }
+        """)
+        self.write("features/coding-agent/src/state/workspaceTabs/terminalConnectionStore.ts", """
+            export function createTerminalConnectionStore() {
+              return { reconnect() { disconnect(); if (listeners.size > 0) connect(); } };
+            }
+        """)
+        self.write("app/index.tsx", """
+            import type { TerminalConnection } from '../features/coding-agent/src/domain/workspaceTabs/tabs';
+            import { createTerminalConnectionStore } from '../features/coding-agent/src/state/workspaceTabs/terminalConnectionStore';
+            declare const connection: TerminalConnection | null;
+            declare const unrelated: { resize(cols: number, rows: number): void };
+            const stream = createTerminalConnectionStore();
+            export default function Home({ failed }: { failed: boolean }) {
+              return <>
+                {failed && <Pressable testID="Reconnect" onPress={() => stream.reconnect()} />}
+                <Pressable testID="Fit" onPress={() => connection?.resize(80, 24)} />
+                <Pressable testID="Paste" onPress={() => void import('expo-clipboard')
+                  .then(module => module.getStringAsync())
+                  .then(value => { if (value) connection?.write(value); })} />
+                <Pressable testID="Other" onPress={() => unrelated.resize(80, 24)} />
+              </>;
+            }
+        """)
+        result = self.analyze()
+        actions = {row["selector"]["value"]: row for row in result["interactions"]}
+        self.assertEqual(actions["Reconnect"]["terminalRequest"], {
+            "operation": "reconnect", "expression": "stream.reconnect()", "requiresConnection": False,
+        })
+        self.assertEqual(actions["Reconnect"]["conditions"], [{"expression": "failed", "when": True}])
+        self.assertEqual(actions["Fit"]["terminalRequest"], {
+            "operation": "resize", "expression": "connection?.resize(80, 24)", "requiresConnection": True,
+        })
+        self.assertEqual(actions["Fit"]["conditions"], [{"expression": "connection", "when": True}])
+        paste = {row["action"]: row for row in result["interactions"] if row["selector"]["value"] == "Paste"}
+        self.assertEqual(set(paste), {"clipboard", "terminal-request"})
+        self.assertEqual(paste["clipboard"]["clipboardEffect"]["operation"], "read")
+        self.assertIn({"expression": "value", "when": True}, paste["terminal-request"]["conditions"])
+        self.assertTrue(any("getStringAsync()) fulfilled" in condition["expression"]
+                            for condition in paste["terminal-request"]["conditions"]))
+        edges = {row["action"]: row for row in result["graph"]["edges"]}
+        self.assertEqual(edges[actions["Reconnect"]["id"]]["resolution"], "conditional")
+        self.assertEqual(edges[actions["Fit"]["id"]]["resolution"], "conditional")
+        self.assertIsNone(edges[actions["Other"]["id"]]["to"])
+
     def test_given_a_literal_link_prop_when_forwarded_then_the_external_host_is_preserved(self) -> None:
         self.write("app/index.tsx", """
             import { Linking } from 'react-native';
