@@ -21,4 +21,9 @@ describe('appInfo', () => {
   it('given a real build value when it is formatted then it is returned unchanged', () => {
     expect(formatAppInfoValue('build 42')).toBe('build 42');
   });
+
+  it('given a null build value when it is formatted then the fallback names it as not available', () => {
+    expect(formatAppInfoValue(null)).toBe(NOT_AVAILABLE);
+    expect(NOT_AVAILABLE.length).toBeGreaterThan(0);
+  });
 });
