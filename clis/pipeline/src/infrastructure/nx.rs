@@ -51,9 +51,12 @@ pub fn run_many(nx: &Path, root: &Path, stage: &str, target: &str, projects: &[S
     let cpu_seconds = ((cpu_after - cpu_before) * 10.0).round() / 10.0;
     eprintln!("wf: nx cost {}", serde_json::json!({ "target": target, "cpuSeconds": cpu_seconds, "writtenBytes": written_after.saturating_sub(written_before), "seconds": (seconds * 10.0).round() / 10.0 }));
     let seen = capture.map(|c| crate::infrastructure::ci_tests::snapshot(&c)).unwrap_or_default();
-    crate::infrastructure::nx_ledger::emit(since, stage, target, cpu_seconds, &seen);
+    let flaky = crate::infrastructure::nx_ledger::emit(since, stage, target, cpu_seconds, &seen);
     crate::infrastructure::ci_units::clear_running(stage);
-    passed
+    if flaky {
+        eprintln!("::error::a test of stage {stage} passed after failing earlier in this job: root-cause it, never rerun it (see its `flaky` row)");
+    }
+    passed && !flaky
 }
 
 /// Runs the command; under `WF_NX_TRACE=1` a thread prints the process table every 30 s, so a silent stretch of a run names what it waits for. With a `capture`

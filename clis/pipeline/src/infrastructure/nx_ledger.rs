@@ -139,11 +139,10 @@ fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_d
     gauges.send();
 }
 
-/// Prints the ledger line of the Nx run that started at `since` (nothing when it left no `run.json`).
-pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) {
+/// Prints the ledger line of the Nx run that started at `since` (nothing when it left no `run.json`); true when a test of the stage passed after failing earlier in the job.
+pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) -> bool {
     let Some(home) = std::env::var_os("HOME") else {
-        crate::infrastructure::ci_tests::persist(stage, target, seen, &[]);
-        return;
+        return has_flaky(&crate::infrastructure::ci_tests::persist(stage, target, seen, &[]));
     };
     let mut tasks = read_unreported(Path::new(&home), since);
     // the two stages of a core-tests job share one run.json: keep this run's own targets
@@ -153,8 +152,9 @@ pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f6
     }
     let replayed: Vec<&str> = tasks.iter().filter(|t| t.outcome == "hit").map(|t| t.task.as_str()).collect();
     let tests = crate::infrastructure::ci_tests::persist(stage, target, seen, &replayed);
+    let flaky = has_flaky(&tests);
     if tasks.is_empty() {
-        return;
+        return flaky;
     }
     let list: Vec<Value> = tasks.iter().map(|t| json!({ "task": t.task, "hash": t.hash, "outcome": t.outcome, "ms": t.ms, "passed": t.passed })).collect();
     eprintln!("wf: nx ledger {}", json!({ "tasks": list }));
@@ -163,6 +163,11 @@ pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f6
     crate::infrastructure::ci_units::record(&units);
     report(stage, target, &tasks, &units, &tests);
     why(since, "stage");
+    flaky
+}
+
+fn has_flaky(tests: &[wf_bucket::ci_db::TestRow]) -> bool {
+    tests.iter().any(|t| t.outcome == crate::infrastructure::ci_tests::FLAKY)
 }
 
 /// The misses of the Nx run that started at `since`, each explained against the earlier runs of its task, and this run's inputs recorded
@@ -249,6 +254,13 @@ mod tests {
     const RUN: &str = r#"{"run":{},"tasks":[
       {"taskId":"@lib/a:typecheck","hash":"111","startTime":"2026-10-30T19:34:12.295Z","endTime":"2026-10-30T19:34:14.488Z","cacheStatus":"cache-miss","status":0},
       {"taskId":"crate-b:cargo-flow","hash":"222","startTime":"2026-10-30T19:34:12.000Z","endTime":"2026-10-30T19:34:12.100Z","cacheStatus":"remote-cache","status":0}]}"#;
+
+    #[test]
+    fn given_a_test_that_passed_after_failing_when_the_stage_rows_are_checked_then_the_stage_is_flaky_and_an_ordinary_pass_is_not() {
+        let row = |outcome: &str| wf_bucket::ci_db::TestRow { run: "1".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: "t".into(), ms: 1, outcome: outcome.into(), basis: "gap".into(), failure: None, location: None, stack: None };
+        assert!(has_flaky(&[row("ok"), row(crate::infrastructure::ci_tests::FLAKY)]));
+        assert!(!has_flaky(&[row("ok"), row("failed")]));
+    }
 
     #[test]
     fn given_a_run_summary_when_parsed_then_a_miss_ran_and_a_cache_status_is_a_hit_with_its_milliseconds() {
