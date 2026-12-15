@@ -6,7 +6,7 @@ import { classifyRender, overlayBindings, renderBindings } from './render-states
 import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
-  ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, properties,
+  ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, mappedSelector, properties,
   renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, withoutValue, withTestIdTemplate,
 } from './source.mts';
 import type { Compiler, Condition, Declaration, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
@@ -487,14 +487,17 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           };
           for (const [index, alternative] of targetAlternatives(ts, effect, resolve, isSource).entries()) {
             const { destination } = alternative;
+            const controlForTarget = alternative.mappedRow ? mappedSelector(ts, props, alternative.mappedRow, resolve) ?? renderedControl
+              : renderedControl;
             const conditions = [...guards, ...(effect.guards ?? []), ...alternative.conditions];
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
               : conditions.length || repeated || renderedControl?.expression ? 'conditional' : 'resolved';
             const identity = [...key, occurrence];
-            const id = stableId(index === 0 ? identity : [...identity, alternative.conditions.map(condition => condition.when)]);
+            const id = stableId(index === 0 ? identity : [...identity, alternative.mappedRow ? alternative.conditions
+              : alternative.conditions.map(condition => condition.when)]);
             candidates.push({
               id, route: entry.route, entryMode: entry.entryMode ?? null, component: componentName,
-              element: tag, action: effect.kind, event: effect.event, selector: renderedControl,
+              element: tag, action: effect.kind, event: effect.event, selector: controlForTarget,
               ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
               ...destination, resolution: status, conditions,
               template: repeated || Boolean(renderedControl?.expression), source,

@@ -533,8 +533,74 @@ function templateHost(ts: Compiler, expression: ts.TemplateExpression, declarati
   }
 }
 
+type MappedRow = { parameter: ts.ParameterDeclaration; fields: ReadonlyMap<string, string>; target: string };
+
+function readonlyMapRows(ts: Compiler, expression: ts.Node, declaration: Declaration, isSource: SourceFilter): MappedRow[] {
+  if (!ts.isPropertyAccessExpression(expression) || !ts.isIdentifier(expression.expression)) return [];
+  const parameter = declaration(expression.expression);
+  if (!parameter || !ts.isParameter(parameter) || !ts.isIdentifier(parameter.name)) return [];
+  const callback = parameter.parent;
+  const call = callback.parent;
+  if (!ts.isCallExpression(call) || call.arguments[0] !== callback || callback.parameters[0] !== parameter ||
+      !ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== 'map') return [];
+  const table = declaration(call.expression.expression);
+  if (!table || !isSource(table) || !ts.isVariableDeclaration(table) || !ts.isVariableDeclarationList(table.parent) ||
+      !(table.parent.flags & ts.NodeFlags.Const)) return [];
+  const assertion = table.initializer;
+  if (!assertion || !ts.isAsExpression(assertion) || assertion.type.getText() !== 'const' ||
+      !ts.isArrayLiteralExpression(assertion.expression)) return [];
+
+  const rows: MappedRow[] = [];
+  const destinations = new Set<string>();
+  for (const element of assertion.expression.elements) {
+    if (!ts.isObjectLiteralExpression(element)) return [];
+    const fields = new Map<string, string>();
+    for (const property of element.properties) {
+      if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name) || fields.has(property.name.text)) return [];
+      const value = literal(ts, property.initializer);
+      if (value !== null) fields.set(property.name.text, value);
+    }
+    const path = fields.get(expression.name.text);
+    if (!path?.startsWith('/') || path.startsWith('//') || destinations.has(path)) return [];
+    destinations.add(path);
+    rows.push({ parameter, fields, target: path });
+  }
+  return rows;
+}
+
+export function mappedSelector(ts: Compiler, props: Props, row: MappedRow, declaration: Declaration): Selector | null {
+  function value(input: ts.Node | undefined): string | null {
+    const node = unwrap(ts, input);
+    if (!node) return null;
+    if (ts.isPropertyAccessExpression(node) && declaration(node.expression) === row.parameter) {
+      return row.fields.get(node.name.text) ?? null;
+    }
+    if (ts.isConditionalExpression(node)) {
+      const condition = unwrap(ts, node.condition);
+      if (!condition || !ts.isBinaryExpression(condition) ||
+          condition.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return null;
+      const left = value(condition.left);
+      const right = value(condition.right);
+      return left === null || right === null ? null : value(left === right ? node.whenTrue : node.whenFalse);
+    }
+    if (ts.isTemplateExpression(node)) {
+      let text = node.head.text;
+      for (const span of node.templateSpans) {
+        const part = value(span.expression);
+        if (part === null) return null;
+        text += part + span.literal.text;
+      }
+      return text;
+    }
+    return literal(ts, node);
+  }
+  const testId = value(props.get('testID'));
+  return testId ? { strategy: 'id', value: testId } : null;
+}
+
 export function targetAlternatives(ts: Compiler, effect: Effect, declaration: Declaration, isSource: SourceFilter): {
   destination: ReturnType<typeof targetOf>; conditions: Condition[];
+  mappedRow?: MappedRow;
 }[] {
   const original = unwrap(ts, effect.argument);
   const arg = routeExpression(ts, original, declaration, isSource);
@@ -554,6 +620,14 @@ export function targetAlternatives(ts: Compiler, effect: Effect, declaration: De
         const next = new Set([...visited, branch]);
         return returns.flatMap(({ expression, guards }) => expand(expression, [...conditions, ...guards], next));
       }
+    }
+    if (branch && ts.isPropertyAccessExpression(branch)) {
+      const rows = readonlyMapRows(ts, branch, declaration, isSource);
+      if (rows.length) return rows.map(mappedRow => {
+        const { target } = mappedRow;
+        const expression = `${branch.getText()} === ${JSON.stringify(target)}`;
+        return { mappedRow, destination: { target }, conditions: [...conditions, { expression, when: true }] };
+      });
     }
     if (!branch || !ts.isConditionalExpression(branch)) {
       return [{ destination: targetOf(ts, { ...effect, argument: branch ?? arg }, declaration, isSource,

@@ -210,9 +210,9 @@ function hexagonal({ core = ['core'], ports = ['ports'], adapters = ['adapters']
   };
 }
 
-/** theme -> primitives, icons -> atoms -> molecules -> organisms; lib is a leaf. */
+/** theme -> primitives, icons -> ui -> composites; lib is a leaf. */
 function component({ src = 'src', where = {} } = {}) {
-  const rings = { theme: ['lib'], primitives: ['theme', 'lib'], icons: ['lib'], atoms: ['theme', 'primitives', 'icons', 'lib'], molecules: ['theme', 'primitives', 'icons', 'atoms', 'lib'], organisms: ['theme', 'primitives', 'icons', 'atoms', 'molecules', 'lib'], lib: [] };
+  const rings = { theme: ['lib'], primitives: ['theme', 'lib'], icons: ['lib'], ui: ['theme', 'primitives', 'icons', 'lib'], composites: ['theme', 'primitives', 'icons', 'ui', 'lib'], lib: [] };
   return {
     forbidden: [
       ...Object.entries(rings).map(([ring, may]) => {

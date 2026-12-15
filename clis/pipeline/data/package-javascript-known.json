@@ -79,7 +79,6 @@
   "frontend/libraries/mock-keyboard/.dependency-cruiser.cjs": "5f1f1c621a2adc441b53e9d76d4f7bfd087b0060",
   "frontend/libraries/navigation/.dependency-cruiser.cjs": "39e37055c41c4d449e4d12fc62c0c3988ce1f75d",
   "frontend/libraries/remote-chat-agent-contracts/.dependency-cruiser.cjs": "c4f818cccb90abe610bcf1cc4a18969335b57d0b",
-  "frontend/libraries/tamagui-design-system/.dependency-cruiser.cjs": "9dfce1e34c9994f6b65e6ef7196178ca8347a58c",
   "frontend/libraries/webview-rpc/.dependency-cruiser.cjs": "1b1d8777b616c7d25dd5879eb6b7107ec9f1ba1e",
   "frontend/mla-tamagui/.dependency-cruiser.cjs": "250f06ce3035404f5fccdea09981f13959c2a62c",
   "frontend/mla-tamagui/features/coding-agent/.dependency-cruiser.cjs": "8a478a559ac979efada9ae1510700fcec179f8d9",

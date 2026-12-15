@@ -5855,3 +5855,7 @@ A Metro cache change superseded a Pages build even though the static analyzer an
 ### December 15 · Refresh the observed paths archive from the hosted Library index
 
 One local checksum and extraction run per archive took 1.415 s for 53,251 paths in 9,232,323 bytes and 0.756 s for 54,392 paths in 9,581,307 bytes. The browser opened both Greedy → Maximum Subarray graph actions from the saved path and returned to Observed paths from the problem action. Use the refreshed checksum-pinned archive for Pages. Recording `run-03b577df4e667aaf`.
+
+### December 15 · Preserve the atomic design rules in a JSON lint configuration
+
+Dependency Cruiser checked the same 329 modules and 666 dependencies with zero violations before and after the config change. One local run took 1.22 s with CommonJS and 1.12 s with JSON. Use the JSON config so the existing command can keep enforcing the same rules without an edited JavaScript source file.

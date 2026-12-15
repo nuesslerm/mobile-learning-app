@@ -140,6 +140,44 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(edge["resolution"], "conditional")
         self.assertEqual(next(row["route"] for row in result["graph"]["nodes"] if row["id"] == edge["to"]), "/details/[id]")
 
+    def test_given_a_readonly_tab_table_when_mapped_then_each_control_keeps_its_own_destination(self) -> None:
+        self.write("app/index.tsx", """
+            const tabs = [
+              { label: 'Library', path: '/library' },
+              { label: 'Topics', path: '/topics' },
+              { label: 'Handwriting', path: '/handwriting' },
+            ] as const;
+            export default function Home({ selected }) {
+              return <>{tabs.map(tab => {
+                const active = selected === tab.label;
+                return <Pressable testID={tab.label === 'Handwriting' ? 'HandwritingEntry' : `Tab-${tab.label}`}
+                  onPress={() => { if (!active) router.navigate(tab.path); }} />;
+              })}</>;
+            }
+        """)
+        for route in ("library", "topics", "handwriting"):
+            self.write(f"app/{route}.tsx", "export default function Tab() { return <View />; }")
+
+        result = self.analyze()
+        actions = result["interactions"]
+        self.assertEqual([(a["selector"].get("value"), a["target"]) for a in actions],
+                         [("Tab-Library", "/library"), ("Tab-Topics", "/topics"),
+                          ("HandwritingEntry", "/handwriting")])
+        self.assertEqual(len({a["id"] for a in actions}), 3)
+        self.assertTrue(all({"expression": "!active", "when": True} in a["conditions"] for a in actions))
+        self.assertTrue(all(e["to"] and e["resolution"] == "conditional" for e in result["graph"]["edges"]))
+
+    def test_given_a_runtime_tab_list_when_mapped_then_its_destination_is_unresolved(self) -> None:
+        self.write("app/index.tsx", """
+            export default function Home({ tabs }) {
+              return <>{tabs.map(tab => <Pressable testID={`Tab-${tab.label}`}
+                onPress={() => router.navigate(tab.path)} />)}</>;
+            }
+        """)
+
+        result = self.analyze()
+        self.assertEqual([edge["resolution"] for edge in result["graph"]["edges"]], ["unresolved"])
+
     def test_given_a_query_retry_control_when_mapped_then_its_refetch_effect_is_explicit(self) -> None:
         self.write("node_modules/@tanstack/react-query/index.d.ts", """
             export interface QueryResult { refetch: () => Promise<void>; }
