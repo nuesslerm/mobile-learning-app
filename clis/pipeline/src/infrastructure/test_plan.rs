@@ -784,17 +784,43 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
         },
         None => 4,
     };
+    let lane = rest.iter().position(|a| a == "--lane").and_then(|i| rest.get(i + 1)).map(String::as_str);
     let tests = match rest.iter().position(|a| a == "--shard") {
         Some(i) => match rest.get(i + 1).and_then(|v| parse_shard(v)) {
-            Some((index, count)) => shard_in_plan(stage, plan, index, count),
+            Some((index, count)) => match lane {
+                Some(lane) => shard_of(stage, &lane_tests(stage, lane, &tests), index, count),
+                None => shard_in_plan(stage, plan, index, count),
+            },
             None => {
                 println!("{}", json!({ "ok": false, "stage": stage, "error": "--shard wants <index>/<count> with 1 <= index <= count", "next": "--shard 2/4" }));
                 return 2;
             }
         },
-        None => tests,
+        None => lane.map_or(tests.clone(), |lane| lane_tests(stage, lane, &tests)),
     };
     run_package_stage(&nx, &root, stage, &tests, plan["sha"].as_str().unwrap_or_default(), parallel, rest.iter().any(|a| a == "--fresh"))
+}
+
+/// The lane a plan entry of a package stage belongs to: the crates' clippy, unit, flow and contract tests run in the `rust-*` lanes, a package's scripts in the `node-*` ones,
+/// the checks or the flow half by stage. It is the lane the Nx target of the entry carries, so one stage can be dealt per toolchain.
+pub fn lane_of(stage: &str, test: &Value) -> Option<&'static str> {
+    let half = match stage {
+        "typecheck-lint-unit-tests" => "checks",
+        "flow-tests" => "flow",
+        _ => return None,
+    };
+    match (test["crate"].is_string(), test["package"].is_string(), half) {
+        (true, _, "checks") => Some("rust-checks"),
+        (true, _, _) => Some("rust-flow"),
+        (_, true, "checks") => Some("node-checks"),
+        (_, true, _) => Some("node-flow"),
+        _ => None,
+    }
+}
+
+/// The entries of `stage` that belong to `lane`.
+fn lane_tests(stage: &str, lane: &str, tests: &[Value]) -> Vec<Value> {
+    tests.iter().filter(|t| lane_of(stage, t) == Some(lane)).cloned().collect()
 }
 
 /// `--shard 2/4`: the second of four machines' parts of a package stage.
@@ -1189,6 +1215,20 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_stage_shared_by_two_toolchains_when_dealt_by_lane_then_each_lane_holds_only_its_own_units() {
+        // Given the typecheck stage holding a crate's clippy and a package's lint, and the flow stage a crate's and a package's flow test
+        let clippy = json!({ "kind": "clippy", "crate": "wf" });
+        let lint = json!({ "kind": "lint", "package": "@app/x" });
+        let crate_flow = json!({ "kind": "flow", "crate": "wf", "group": "a" });
+        let package_flow = json!({ "kind": "flow", "package": "@app/x" });
+        // When each is asked for its lane
+        let lanes = [super::lane_of("typecheck-lint-unit-tests", &clippy), super::lane_of("typecheck-lint-unit-tests", &lint), super::lane_of("flow-tests", &crate_flow), super::lane_of("flow-tests", &package_flow), super::lane_of("integration-tests", &crate_flow)];
+        // Then rust and node entries never share a lane, and a stage with no lanes yields none
+        assert_eq!(lanes, [Some("rust-checks"), Some("node-checks"), Some("rust-flow"), Some("node-flow"), None]);
+        assert_eq!(super::lane_tests("flow-tests", "rust-flow", &[crate_flow.clone(), package_flow]), vec![crate_flow]);
+    }
+
     fn dealt(stage: &str, names: &[&str]) -> (Vec<String>, Vec<String>) {
         use super::{shard_names, Weights};
         let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();

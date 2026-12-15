@@ -21,10 +21,10 @@ pub struct Lane {
 }
 
 const LANES: [Lane; 9] = [
-    Lane { name: "rust-checks", template: "rust", stage: "typecheck-lint-unit-tests", staged: false },
-    Lane { name: "rust-flow", template: "rust", stage: "flow-tests", staged: false },
-    Lane { name: "node-checks", template: "node", stage: "typecheck-lint-unit-tests", staged: false },
-    Lane { name: "node-flow", template: "node", stage: "flow-tests", staged: false },
+    Lane { name: "rust-checks", template: "rust", stage: "typecheck-lint-unit-tests", staged: true },
+    Lane { name: "rust-flow", template: "rust", stage: "flow-tests", staged: true },
+    Lane { name: "node-checks", template: "node", stage: "typecheck-lint-unit-tests", staged: true },
+    Lane { name: "node-flow", template: "node", stage: "flow-tests", staged: true },
     Lane { name: "cli-e2e", template: "cli-e2e", stage: "cli-e2e-tests", staged: true },
     Lane { name: "integration", template: "integration", stage: "integration-tests", staged: true },
     Lane { name: "browser", template: "browser", stage: "browser-e2e-tests", staged: true },
@@ -420,7 +420,8 @@ fn layout(rest: &[String]) -> Option<i32> {
         if seconds.is_empty() {
             return fail(format!("no measured unit of {stage} is in the graph (`wf ci layout --refresh`)"));
         }
-        caps.insert(class_name, shards_for(seconds.iter().sum(), seconds.iter().copied().fold(0.0, f64::max)));
+        let ideal = shards_for(seconds.iter().sum(), seconds.iter().copied().fold(0.0, f64::max));
+        caps.insert(class_name, ideal.min(caps[class_name]));
     }
     let oversized = oversized_units(&parts, &weights);
     let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);
@@ -458,7 +459,7 @@ fn layout(rest: &[String]) -> Option<i32> {
                             }
                             specs.push(scoped(spec, projects, &mut scopes));
                         }
-                        json!({ "name": format!("{stage} {}/{shards} · {job_name}", n + 1), "tasks": part.len(), "work_s": (total / shards as f64 * 10.0).round() / 10.0 })
+                        json!({ "name": format!("{class_name} {}/{shards} · {job_name}", n + 1), "tasks": part.len(), "work_s": (total / shards as f64 * 10.0).round() / 10.0 })
                     })
                     .collect();
                 let largest = part.iter().max_by(|a, b| a.cost_s.total_cmp(&b.cost_s)).map(|t| vec![t.id.clone()]);
@@ -608,7 +609,7 @@ pub fn stage_spec(class_name: &str, stage: &str, index: usize, shards: usize, na
     let id = format!("{class_name}-{}", index + 1);
     if let Some(workflow) = template["reusable"].as_str() {
         let with = json!({"platform": template["platform"], "shard": index + 1, "shards": shards, "sha": "${{ github.sha }}", "base": "${{ github.event.before }}"});
-        let display = format!("{stage} {}/{shards} · {name}", index + 1);
+        let display = format!("{class_name} {}/{shards} · {name}", index + 1);
         return json!({"id": id, "name": display, "uses": workflow, "needs": ["wf-build"], "when": GENERATED_WHEN, "with": with, "secrets": {"BWS_CI_DEPLOY_ACCESS_TOKEN": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}, "permissions": {"actions": "read", "contents": "read", "id-token": "write"}});
     }
     let mut setup = serde_json::Map::new();
@@ -624,9 +625,10 @@ pub fn stage_spec(class_name: &str, stage: &str, index: usize, shards: usize, na
         steps.push(json!({"name": command, "run": command}));
     }
     steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""}));
-    steps.push(json!({"name": stage, "run": format!("wf test run --stage {stage} --plan \"$RUNNER_TEMP/plan.json\" --shard {}/{shards}", index + 1)}));
+    let lane = if class_name.starts_with("rust-") || class_name.starts_with("node-") { format!(" --lane {class_name}") } else { String::new() };
+    steps.push(json!({"name": stage, "run": format!("wf test run --stage {stage}{lane} --plan \"$RUNNER_TEMP/plan.json\" --shard {}/{shards}", index + 1)}));
     let build = if class_name == "macos" { "wf-build-arm" } else { "wf-build" };
-    json!({"id": id, "name": format!("{stage} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
+    json!({"id": id, "name": format!("{class_name} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
 }
 
 /// The stage a class's targets run as: its tasks land in the CI ledger and the unit costs under the name of the hand-written stage that ran the same targets.
