@@ -822,6 +822,7 @@ pub struct Weights {
 
 /// The weights a run deals from: the file the run's first job pinned (`wf ci plan shard-weights --pin`), named by `WF_SHARD_WEIGHTS_FILE` or lying beside the `wf` binary, so every shard
 /// deals from one snapshot of what the CI database measured. There is no other source: a job without them fails rather than deal by a guess.
+#[cfg(not(test))]
 pub(crate) const PINNED_WEIGHTS: &str = "shard-weights.json";
 
 fn pinned_weights() -> Value {
