@@ -745,7 +745,7 @@ function readonlyMapRows(ts: Compiler, expression: ts.Node, declaration: Declara
       if (value !== null) fields.set(property.name.text, value);
     }
     const path = fields.get(expression.name.text);
-    if (!path?.startsWith('/') || path.startsWith('//') || destinations.has(path)) return [];
+    if (!path || (!(path.startsWith('/') && !path.startsWith('//')) && !webHost(path)) || destinations.has(path)) return [];
     destinations.add(path);
     rows.push({ parameter, fields, target: path });
   }
@@ -779,7 +779,9 @@ export function mappedSelector(ts: Compiler, props: Props, row: MappedRow, decla
     return literal(ts, node);
   }
   const testId = value(props.get('testID'));
-  return testId ? { strategy: 'id', value: testId } : null;
+  if (testId) return { strategy: 'id', value: testId };
+  const textLabel = value(props.get('accessibilityLabel')) ?? value(props.get('label'));
+  return textLabel ? { strategy: 'text', value: textLabel } : null;
 }
 
 export function targetAlternatives(ts: Compiler, effect: Effect, declaration: Declaration, isSource: SourceFilter): {
@@ -809,8 +811,10 @@ export function targetAlternatives(ts: Compiler, effect: Effect, declaration: De
       const rows = readonlyMapRows(ts, branch, declaration, isSource);
       if (rows.length) return rows.map(mappedRow => {
         const { target } = mappedRow;
+        const externalHost = webHost(target);
         const expression = `${branch.getText()} === ${JSON.stringify(target)}`;
-        return { mappedRow, destination: { target }, conditions: [...conditions, { expression, when: true }] };
+        return { mappedRow, destination: { target, ...(externalHost ? { externalHost } : {}) },
+          conditions: [...conditions, { expression, when: true }] };
       });
     }
     if (!branch || !ts.isConditionalExpression(branch)) {

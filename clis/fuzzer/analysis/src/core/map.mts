@@ -189,15 +189,23 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
           }
         }
       }
+      const hasMethodSignature = (interfaceName: string, fileSuffix: string) =>
+        checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
+          const member = signature.getDeclaration();
+          return ts.isMethodSignature(member) && ts.isInterfaceDeclaration(member.parent) &&
+            member.parent.name.text === interfaceName && member.getSourceFile().fileName.endsWith(fileSuffix);
+        });
+      if (operation === 'open' && call.arguments[0] &&
+          hasMethodSignature('ExternalLinksPort', '/features/coding-agent/src/domain/ports.ts')) {
+        return { kind: 'open-url', argument: call.arguments[0] };
+      }
       const browser = ['history', 'reload', 'navigate', 'text', 'key'].includes(operation);
       const terminal = operation === 'write' || operation === 'resize';
       if (browser || terminal) {
-        const confirmed = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
-          const member = signature.getDeclaration();
-          return ts.isMethodSignature(member) && ts.isInterfaceDeclaration(member.parent) &&
-            member.parent.name.text === (browser ? 'BrowserConnection' : 'TerminalConnection') &&
-            member.getSourceFile().fileName.endsWith('/features/coding-agent/src/domain/workspaceTabs/tabs.ts');
-        });
+        const confirmed = hasMethodSignature(
+          browser ? 'BrowserConnection' : 'TerminalConnection',
+          '/features/coding-agent/src/domain/workspaceTabs/tabs.ts',
+        );
         const request = { operation, expression: call.getText(), requiresConnection: Boolean(callee.questionDotToken) };
         if (confirmed) return browser ? { kind: 'browser-request', browserRequest: request }
           : { kind: 'terminal-request', terminalRequest: request };

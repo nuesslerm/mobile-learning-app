@@ -980,6 +980,44 @@ class InteractionMapTests(unittest.TestCase):
                     if row["action"] == "replace" and row["event"] == "onSelect"}
         self.assertEqual(replaces, {"/", "/settings"})
 
+    def test_given_orca_settings_tables_when_mapped_then_internal_routes_and_external_links_expand(self) -> None:
+        self.write("features/coding-agent/src/domain/ports.ts", """
+            export interface ExternalLinksPort { open(url: string): Promise<void>; }
+        """)
+        self.write("app/coding-agent/appearance-settings.tsx", "export default function Appearance() { return null; }")
+        self.write("app/coding-agent/about.tsx", "export default function About() { return null; }")
+        self.write("app/index.tsx", """
+            import type { ExternalLinksPort } from '../features/coding-agent/src/domain/ports';
+            const MENU = [
+              { id: 'appearance', label: 'Appearance', destination: '/coding-agent/appearance-settings' },
+              { id: 'about', label: 'About', destination: '/coding-agent/about' },
+            ] as const;
+            const EXTERNAL = [
+              { id: 'privacy', label: 'Privacy Policy', url: 'https://orca.dev/privacy' },
+            ] as const;
+            declare const nav: { push: (href: string) => void };
+            declare const externalLinks: ExternalLinksPort;
+            export default function Home() {
+              return <>
+                {MENU.map((item) => <Row key={item.id} label={item.label} onPress={() => nav.push(item.destination)} />)}
+                {EXTERNAL.map((item) => <Row key={item.id} label={item.label} onPress={() => void externalLinks.open(item.url)} />)}
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        actions = mapped["interactions"]
+        edges = {row["action"]: row for row in mapped["graph"]["edges"]}
+        nodes = {row["id"]: row for row in mapped["graph"]["nodes"]}
+        pushes = {row["selector"]["value"]: nodes[edges[row["id"]]["to"]]["route"]
+                  for row in actions if row["action"] == "push"}
+        self.assertEqual(pushes, {"Appearance": "/coding-agent/appearance-settings", "About": "/coding-agent/about"})
+        privacy = next(row for row in actions if (row["selector"] or {}).get("value") == "Privacy Policy")
+        self.assertEqual(privacy["action"], "open-url")
+        self.assertEqual(privacy["target"], "https://orca.dev/privacy")
+        self.assertEqual(nodes[edges[privacy["id"]]["to"]]["state"], {
+            "kind": "external", "host": "orca.dev", "label": "External · orca.dev",
+        })
+
     def test_given_bottom_sheet_buttons_when_mapped_then_the_correct_callbacks_follow_dismissal(self) -> None:
         self.write("app/index.tsx", """
             import { BottomSheet } from '@lib/skin/ui';
