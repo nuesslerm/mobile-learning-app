@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { useSkinTheme } from '@lib/skin';
-import { Row, Stack } from '@lib/skin/layout';
-import { PlacedText, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { PlacedText } from '@lib/skin/ui';
 import { Pressable, View } from 'react-native';
 
 import type { Waterfall, WaterfallJob, WaterfallStep } from '../../domain/ci/ciView';

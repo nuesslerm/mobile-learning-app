@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { useSkinTheme, type Breakpoint } from '@lib/skin';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, Button, Card, CardContent, ListItem, RangePills, ScreenScroll, SegmentedControl, Text, TextField } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, Button, Card, CardContent, ListItem, RangePills, ScreenScroll, SegmentedControl, TextField } from '@lib/skin/ui';
 import type { CiReportDocument, CiTestKindReport, CiTestRunSummary } from '@db/ci-store';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';

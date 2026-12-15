@@ -1,7 +1,7 @@
 import { useLifetime } from '@lib/effects';
 import { Logger } from '@lib/logging';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, Button, InsetGroup, ListItem, PageSheet, ScreenScroll, Separator, Tabs, Text, TextField } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, Button, InsetGroup, ListItem, PageSheet, ScreenScroll, Separator, Tabs, Text as SelectableText, TextField } from '@lib/skin/ui';
 import { FlatList, Image, Pressable, ScrollView, View } from 'react-native';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -471,7 +471,7 @@ function Fingerprint({ screen }: { screen: FlowScreen }) {
   return (
     <Stack gap="sm" testID="Flows-Fingerprint">
       <Text variant="large">Screen fingerprint</Text>
-      <Text selectable testID="Flows-FingerprintHash">{screen.fingerprint}</Text>
+      <SelectableText selectable testID="Flows-FingerprintHash">{screen.fingerprint}</SelectableText>
       <Badge label={screen.match ? 'Verified from saved inputs' : 'Partial input reconstruction'} tone="muted" />
       {fields.map(([name, value]) => <Stack key={name}><Text variant="muted">{name}</Text><Text>{value}</Text></Stack>)}
       <Text variant="muted">SHA-256 of the platform, screen identity, normalized visible hierarchy, and sorted action keys. Screenshots are linked separately.</Text>

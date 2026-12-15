@@ -1,5 +1,5 @@
 
-import { Text } from '@lib/skin/ui';
+import { Text } from '@lib/skin/layout';
 import type { ConsoleOutcome } from '../../state/console/useConsole';
 import { ResultCards, type ResultActions } from './ResultCards';
 

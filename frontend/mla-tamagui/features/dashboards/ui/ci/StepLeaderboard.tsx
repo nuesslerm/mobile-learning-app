@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import type { CiStepAggregate } from '@db/ci-store';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, Button, Card, CardContent, Chip, SegmentedControl, Separator, Sparkline, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, Button, Card, CardContent, Chip, SegmentedControl, Separator, Sparkline } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';

@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
-import { Row, Stack } from '@lib/skin/layout';
-import { Button, PlacedText, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Button, PlacedText } from '@lib/skin/ui';
 import { View } from 'react-native';
 
 import { jsonText } from '../../domain/console/caseFields';

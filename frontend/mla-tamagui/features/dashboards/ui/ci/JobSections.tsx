@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, Icon, ListItem, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, Icon, ListItem } from '@lib/skin/ui';
 import { useState } from 'react';
 
 import { slowestJob, type Waterfall, type WaterfallStep } from '../../domain/ci/ciView';

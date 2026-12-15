@@ -7,8 +7,7 @@ import {
   type SkPath,
 } from '@shopify/react-native-skia';
 import { useSkinTheme } from '@lib/skin';
-import { Stack } from '@lib/skin/layout';
-import { Text } from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
 import {
   type ComponentProps,
   createContext,

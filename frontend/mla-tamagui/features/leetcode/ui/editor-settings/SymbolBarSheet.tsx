@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { useSkinTheme, type ButtonLook } from '@lib/skin';
-import { Stack } from '@lib/skin/layout';
-import { Button, PageSheet, PlacedInput, PlacedText, Sheet, SheetHeader, SheetScroll, Switch, Text } from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
+import { Button, PageSheet, PlacedInput, PlacedText, Sheet, SheetHeader, SheetScroll, Switch } from '@lib/skin/ui';
 import { useCallback, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View, useColorScheme } from 'react-native';
 
