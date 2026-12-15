@@ -12,7 +12,11 @@ Owner rule (14 Dec): no flaky tests. A test fails only when something is wrong. 
 | browser `run-error-line`, `console-run` | the "Line N" control stayed plain text, no mark | `errorJump.show` returned `missed` before the editor was ready; passes and fails on hand-written runs too | cover `show`/`showAgain` outcomes in a flow test with an editor double; drop the e2e assertions on the mark |
 | Android `leetcode-native-case-python` | `adb: device offline` | the emulator dies while Pyodide runs beside the backends | cover running code in a flow test with a runner stub; keep Android for search/open/warm start |
 | node `test:flow` `codingAgentGlass`, `AgentDock` | red in several full runs | in-flight skin work (not a flake: deterministic once the skin change lands) | stays with the skin work |
+| `rca-exec` `browser::…closed_or_reaped…` | `Connection refused` panic | `page_targets` unwrapped the DevTools connect; a closed browser, the outcome awaited, refuses it | fixed in 43b55e6b2: a refused connection counts as 0 targets |
+| `rca-exec` `preview::…cannot_succeed…` | `Address already in use` | `free_port` probes then releases a port; a foreign process took it before the test bound it (binding port 0 is outside preview's 3000-9999) | fixed in ffef13f73: bind a `free_port` in a retry loop and hold it |
+| browser `js-local-run` | `ConsoleResultStdout` not on screen after 15 swipes | the wait for `Accepted` was met by the previous run's verdict, so the swipe ran before this run's result | fixed in bca31453e: wait for this run's `run_end` log event |
+| Android `tamil-native` `typed` | `TamilCheck` tap timed out after 10 s | the CI emulator took 10.8 s to settle after the keyboard closed; passed one run earlier | moved to `candidates:` in a2efc0805; `tamilLessons.flow.test.tsx` covers the typed answer |
 
 Next, for each row marked "replace": write the flow or integration test, then delete the e2e assertion in the same commit.
 
-Open gate: a test that passes after a failure is flagged for root-causing instead of silently rerun (not built).
+Gate (070e6ed73): a test that passes after failing earlier in the same job is recorded as `flaky` and fails its stage. Unit-tested only; it does not see a pass-after-fail across runs.
