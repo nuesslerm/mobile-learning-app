@@ -5780,6 +5780,8 @@ jobs:
           pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --clear --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
           out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
           echo "$out"
+          echo "plan cache files: $(find node_modules/.cache/tamagui -type f 2>/dev/null | wc -l); plan misses in the export log: $(grep -c 'plan lookup missed' "$RUNNER_TEMP/compiler-export.log"); CI=$CI"
+          grep -m5 -i 'tamagui' "$RUNNER_TEMP/compiler-export.log" || true
           {
             echo "### Tamagui compiler"
             jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
