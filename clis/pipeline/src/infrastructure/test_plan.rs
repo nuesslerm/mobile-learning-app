@@ -13,9 +13,9 @@ use std::time::Instant;
 /// The CI stages that run tests, in pipeline order.
 pub const STAGES: [&str; 8] = ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "deployment-verification-tests", "browser-e2e-tests", "android-e2e-tests", "ios-e2e-tests"];
 
-/// The package scripts of a stage, so a generated job can run each as its own Nx task.
-pub(crate) fn script_targets() -> impl Iterator<Item = &'static str> {
-    SCRIPTS.iter().map(|(_, _, script)| *script)
+/// The flow scripts of the flow-tests stage, so a generated job can run each skin's as its own Nx task.
+pub(crate) fn flow_script_targets() -> impl Iterator<Item = &'static str> {
+    SCRIPTS.iter().filter(|(stage, _, _)| *stage == "flow-tests").map(|(_, _, script)| *script)
 }
 
 /// Package scripts by stage and kind, in the order a stage runs them.

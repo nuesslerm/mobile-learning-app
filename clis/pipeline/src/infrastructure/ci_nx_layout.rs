@@ -220,7 +220,7 @@ fn write_snapshot(table: &BTreeMap<String, (f64, f64)>) -> Result<(), String> {
 
 fn targets_run(costs: &BTreeMap<String, (f64, f64)>) -> BTreeSet<String> {
     let measured = costs.keys().filter_map(|t| t.split_once(':').map(|(_, target)| target.to_string()));
-    measured.chain(super::test_plan::script_targets().map(str::to_string)).collect()
+    measured.chain(super::test_plan::flow_script_targets().map(str::to_string)).collect()
 }
 
 fn layout(rest: &[String]) -> Option<i32> {
