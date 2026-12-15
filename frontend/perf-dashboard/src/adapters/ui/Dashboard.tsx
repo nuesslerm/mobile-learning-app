@@ -1,0 +1,80 @@
+import { useMemo, useSyncExternalStore } from "react";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { PerfFeed } from "../../core/ports";
+import { fpsTone } from "../../core/series";
+import { createStore } from "../../core/store";
+import type { Stat } from "../../core/types";
+import { Card, Row } from "./Card";
+import { Timeline } from "./Timeline";
+import { colors, toneColor } from "./theme";
+
+function StatCard({ title, stat, unit, fps }: { title: string; stat: Stat; unit: string; fps?: boolean }) {
+  const tone = (v: number) => (fps ? toneColor(fpsTone(v)) : undefined);
+  const show = (v: number) => `${v.toFixed(1)} ${unit}`;
+  return (
+    <Card title={title}>
+      <Row label="Avg" value={show(stat.avg)} color={tone(stat.avg)} />
+      <Row label="Min" value={show(stat.min)} color={tone(stat.min)} />
+      <Row label="p95" value={show(stat.p95)} color={tone(stat.p95)} />
+      <Row label="Max" value={show(stat.max)} />
+      {fps ? <Row label="Jank frames (<40fps)" value={String(stat.jank)} /> : null}
+    </Card>
+  );
+}
+
+export function Dashboard({ feed }: { feed: PerfFeed }) {
+  const store = useMemo(() => createStore(feed), [feed]);
+  const { series, summary, live } = useSyncExternalStore(store.subscribe, store.snapshot);
+  const copy = () => void navigator.clipboard.writeText(JSON.stringify(summary, null, 2));
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <Text style={styles.h1}>Perf stream</Text>
+      <Text style={styles.sub}>
+        <Text style={{ color: live ? colors.good : colors.warn }}>{live ? "live" : "waiting for the server"}</Text> · {summary?.samples ?? 0} samples
+      </Text>
+      <View style={styles.buttons}>
+        <Button label="Copy summary" onPress={copy} />
+        <Button label="Export JSON" onPress={() => void Linking.openURL(feed.exportUrl)} />
+        <Button label="Clear" onPress={() => void store.clear()} />
+      </View>
+      <Card title="Timeline">
+        <Timeline series={series} />
+      </Card>
+      {summary ? (
+        <>
+          <StatCard title="JS thread" stat={summary.jsFps} unit="fps" fps />
+          <StatCard title="UI thread" stat={summary.uiFps} unit="fps" fps />
+          <StatCard title="CPU usage" stat={summary.cpu} unit="%" />
+          <StatCard title="Memory" stat={summary.memMb} unit="MB" />
+          <Card title="Render commits">
+            <Row label="Commits" value={String(summary.commits)} />
+            <Row label="Component renders" value={String(summary.renders)} />
+            <Row label="Render duration" value={`${summary.renderMs.toFixed(1)} ms`} />
+          </Card>
+          <Card title="JS Top · function self time">
+            {summary.top.length === 0 ? <Text style={styles.sub}>no function samples yet</Text> : summary.top.map((f) => <Row key={f.name} label={f.name} value={`${f.selfMs.toFixed(1)} ms`} />)}
+          </Card>
+        </>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function Button({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.button}>
+      <Text style={styles.buttonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: 24, maxWidth: 760, width: "100%", alignSelf: "center" },
+  h1: { color: colors.text, fontSize: 22, fontWeight: "600" },
+  sub: { color: colors.muted, fontSize: 12, marginBottom: 14 },
+  buttons: { flexDirection: "row", gap: 10, marginBottom: 14 },
+  button: { flex: 1, backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 8, padding: 10, alignItems: "center" },
+  buttonText: { color: colors.text, fontSize: 14 },
+});

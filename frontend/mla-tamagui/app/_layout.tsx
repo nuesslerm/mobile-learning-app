@@ -29,6 +29,7 @@ import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
+import { startPerfRecorder } from '@/features/perf-recorder';
 
 import {
   NavigationTouchBoundary,
@@ -75,6 +76,7 @@ function observeAppChrome(tamagui: boolean) {
 }
 
 void configureMascotStorage(AsyncStorage);
+startPerfRecorder();
 
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled

@@ -1,0 +1,80 @@
+use crate::domain::sample::Sample;
+use crate::domain::summary::summarize;
+use crate::domain::ports::SampleStore;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+use tiny_http::{Header, Method, Request, Response, Server};
+
+const POLL_WAIT: Duration = Duration::from_secs(15);
+const TOP_FUNCTIONS: usize = 15;
+
+fn header(name: &str, value: &str) -> Header {
+    Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("static header")
+}
+
+fn content_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("html") => "text/html; charset=utf-8",
+        Some("js") => "text/javascript",
+        Some("css") => "text/css",
+        Some("json") => "application/json",
+        Some("svg") => "image/svg+xml",
+        _ => "application/octet-stream",
+    }
+}
+
+/// A file under `site`, never above it.
+fn site_file(site: &Path, url_path: &str) -> Option<PathBuf> {
+    let relative = url_path.trim_start_matches('/');
+    let relative = if relative.is_empty() { "index.html" } else { relative };
+    if Path::new(relative).components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+        return None;
+    }
+    let file = site.join(relative);
+    file.is_file().then_some(file)
+}
+
+fn handle(mut request: Request, store: &dyn SampleStore, site: Option<&Path>) {
+    let path = request.url().split('?').next().unwrap_or("/").to_string();
+    let json = |body: String| Response::from_string(body).with_header(header("Content-Type", "application/json")).with_header(header("Access-Control-Allow-Origin", "*"));
+    let _ = match (request.method().clone(), path.as_str()) {
+        (Method::Post, "/samples") => {
+            let mut body = String::new();
+            let parsed = request.as_reader().read_to_string(&mut body).map_err(|e| e.to_string())
+                .and_then(|_| serde_json::from_str::<Vec<Sample>>(&body).map_err(|e| e.to_string()))
+                .and_then(|samples| store.append(samples));
+            match parsed {
+                Ok(()) => request.respond(json(r#"{"ok":true}"#.into())),
+                Err(error) => request.respond(json(serde_json::json!({ "ok": false, "error": error }).to_string()).with_status_code(400)),
+            }
+        }
+        (Method::Get, "/export.json") => request.respond(json(serde_json::to_string(&store.all()).unwrap_or_default())),
+        (Method::Get, "/summary.json") => request.respond(json(serde_json::to_string(&summarize(&store.all(), TOP_FUNCTIONS)).unwrap_or_default())),
+        (Method::Post, "/clear") => { store.clear(); request.respond(json(r#"{"ok":true}"#.into())) }
+        (Method::Get, "/poll") => {
+            let from = request.url().split("from=").nth(1).and_then(|v| v.split('&').next()).and_then(|v| v.parse().ok()).unwrap_or(0);
+            request.respond(json(serde_json::to_string(&store.wait_from(from, POLL_WAIT)).unwrap_or_default()))
+        }
+        (Method::Get, _) => match site.and_then(|dir| site_file(dir, &path)) {
+            Some(file) => match std::fs::File::open(&file) {
+                Ok(open) => request.respond(Response::from_file(open).with_header(header("Content-Type", content_type(&file)))),
+                Err(_) => request.respond(Response::from_string("unreadable").with_status_code(500)),
+            },
+            None => request.respond(Response::from_string("no dashboard is being served; run `wf perf stream --site <dist>`").with_status_code(404)),
+        },
+        (Method::Options, _) => request.respond(Response::empty(204).with_header(header("Access-Control-Allow-Origin", "*")).with_header(header("Access-Control-Allow-Headers", "*"))),
+        _ => request.respond(Response::from_string("not found").with_status_code(404)),
+    };
+}
+
+/// Serves until the process ends; one thread per connection, since an event stream holds its connection open.
+pub fn serve(addr: &str, store: Arc<dyn SampleStore>, site: Option<PathBuf>) -> Result<(), String> {
+    let server = Server::http(addr).map_err(|e| e.to_string())?;
+    for request in server.incoming_requests() {
+        let store = Arc::clone(&store);
+        let site = site.clone();
+        std::thread::spawn(move || handle(request, store.as_ref(), site.as_deref()));
+    }
+    Ok(())
+}

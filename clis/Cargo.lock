@@ -3129,6 +3129,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "perf-stream"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tiny_http",
+]
+
+[[package]]
 name = "pgvector"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5311,6 +5320,7 @@ dependencies = [
  "fuzzer-store",
  "harness-flow",
  "knowledge",
+ "perf-stream",
  "pipeline",
  "rca",
  "regex",

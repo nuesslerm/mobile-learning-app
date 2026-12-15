@@ -1,0 +1,5 @@
+Usage: wf perf stream [--port 8099] [--log <samples.jsonl>] [--site <dashboard dist dir>]
+
+Receives one sample per second from the app's perf recorder and serves them live. Prints one JSON line with the address, then runs until stopped.
+Routes: POST /samples (a JSON array), GET /poll?from=N (waits for the next sample), GET /summary.json, GET /export.json, POST /clear.
+--log appends every sample to a JSONL file. --site serves the built dashboard (`pnpm --filter @tooling/perf-dashboard build`, then its dist/).

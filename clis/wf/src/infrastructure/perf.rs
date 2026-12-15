@@ -16,8 +16,20 @@ pub fn run(args: &[String]) -> Option<i32> {
         "history" => history(options),
         "report" => wf_kit::json_mode::run(options, report),
         "seal" => seal(options),
+        "stream" => stream(options),
         "renders" => wf_kit::json_mode::run(options, renders),
         _ => None,
+    }
+}
+
+fn stream(args: &[String]) -> Option<i32> {
+    let parsed = parse_spec(args, &Spec { values: &["port", "log", "site"], positional: Positional::None, ..Spec::NONE })?;
+    let addr = format!("127.0.0.1:{}", parsed.val("port").unwrap_or("8099"));
+    let (log, site) = (parsed.val("log").map(Into::into), parsed.val("site").map(Into::into));
+    println!("{}", json!({ "ok": true, "listening": format!("http://{addr}"), "feed": ["POST /samples", "GET /poll?from=N", "GET /summary.json", "GET /export.json"], "log": parsed.val("log"), "site": parsed.val("site") }));
+    match perf_stream::run(&addr, log, site) {
+        Ok(()) => Some(0),
+        Err(error) => { println!("{}", json!({ "ok": false, "error": error })); Some(1) }
     }
 }
 

@@ -4,6 +4,7 @@ packages:
   - clis/harness-browser/plugins/device-frame-ui
   - dbs/*/ts
   - frontend/ci-dashboard
+  - frontend/perf-dashboard
   - frontend/feature-kit
   - frontend/mla-tamagui
   - frontend/mla-tamagui/features/coding-agent
