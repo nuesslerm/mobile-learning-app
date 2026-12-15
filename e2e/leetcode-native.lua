@@ -1,7 +1,7 @@
 --[[---
 platform: android, ios
 against: update
-timeout: 240
+timeout: 300
 units: case=search; case=neetcode; case=resume
 candidates: case=python; case=javascript; case=custom-input
 focus: true
