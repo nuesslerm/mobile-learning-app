@@ -99,7 +99,6 @@ async fn given_more_runs_than_keep_commands_when_the_report_is_built_then_the_ol
 
 #[tokio::test]
 async fn given_compiler_readings_of_the_newest_run_when_the_report_is_built_then_the_document_carries_them_as_one_point() {
-    use ci_store::application::ports_metrics::MetricsWriter;
     use ci_store::domain::metrics::CiMetric;
     let store = real_store("compiler").await;
     let newest = document(&*store, 1_796_800_000, "ledger").await.unwrap().runs[0].run.run_id.clone();
