@@ -78,7 +78,7 @@ const tapViewport = () => {
 describe('The Browser tab picks an element for the message', () => {
   it('Given reported browser history, when the navigation tools are pressed, then they request the correct directions and reload', async () => {
     await render();
-    await userEvent.click(screen.getByLabelText('Back in browser'));
+    fireEvent.click(screen.getByLabelText('Back in browser'));
     expect(navigationRequests).toEqual([]);
     act(() => reportNavigation?.('https://example.test/', true, true));
     await userEvent.click(screen.getByLabelText('Back in browser'));
