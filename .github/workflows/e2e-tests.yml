@@ -72,6 +72,14 @@ on:
       runner:
         type: string
         default: '"ubuntu-24.04"'
+      # the name of an artifact holding this commit's web export, built once by the caller's export_only job; a browser job keeps it instead of building its own (an export of other inputs or baked values is rebuilt, so a stale artifact costs time, never correctness)
+      export_artifact:
+        type: string
+        default: ''
+      # build the web export, upload it as `export_artifact`, and run no test
+      export_only:
+        type: boolean
+        default: false
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN:
         required: false
@@ -114,6 +122,7 @@ env:
 
 jobs:
   e2e-tests:
+    if: ${{ !inputs.export_only }}
     name: ${{ inputs.platform }}-e2e-tests${{ inputs.sample > 1 && format(' sample {0}', inputs.sample) || '' }}${{ inputs.shards > 1 && format(' ({0}/{1})', inputs.shard, inputs.shards) || '' }}
     runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-24.04"') }}
     # both jobs build the backends, cold; the browser job also builds the export (about 4 min); the Android one boots the device
@@ -249,8 +258,9 @@ jobs:
           echo "::add-mask::$OPENCODE_GO_API_KEY"
           export OPENCODE_GO_API_KEY
           # the model loads at the sidecar's start, from the cache the step above filled
-          # the Android update dials the runner as 10.0.2.2 on the production ports, so those are the ports there
-          ports=$([ "$PLATFORM" = android ] && echo "--rca-port 8787 --leetcode-port 8789" || true)
+          # the Android update dials the runner as 10.0.2.2 on the production ports, so those are the ports there; the browser export bakes the same
+          # urls, so one export serves every runner
+          ports="--rca-port 8787 --leetcode-port 8789"
           # shellcheck disable=SC2086
           # the device suite's paired case pairs the app with a desktop on this runner; a page has no such case
           desktop=$([ "$PLATFORM" = android ] && echo ",agent-desktop" || true)
@@ -288,41 +298,20 @@ jobs:
           mode: restore
           scope: export
           suffix: web
+      - name: The web export of this run
+        if: inputs.platform == 'browser' && inputs.export_artifact != '' && steps.pick.outputs.any == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ inputs.export_artifact }}
+          path: frontend/mla-tamagui/dist
       - name: Export the web app
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
         timeout-minutes: 15
-        shell: bash
-        env:
-          EXPO_PUBLIC_BETTERSTACK_TOKEN: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
-          EXPO_PUBLIC_BETTERSTACK_HOST: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
-        run: |
-          set -o pipefail
-          # the urls and the token `wf test backends up` made for this run (the token is the backend's own bearer, never in a file the repo keeps)
-          while IFS=$'\t' read -r name value; do
-            case "$name" in *TOKEN) echo "::add-mask::$value" ;; esac
-            export "$name=$value"
-          done < <(jq -er '.backends[].env | to_entries[] | select(.key | startswith("EXPO_PUBLIC_")) | [.key, .value] | @tsv' "$RUNNER_TEMP/backends.json")
-          [ -n "${EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL:-}" ] && [ -n "${EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN:-}" ] || { echo "::error::the started backends gave no leetcode url and token to bake in"; exit 1; }
-          [ -n "${EXPO_PUBLIC_AGENT_BASE_URL:-}" ] || { echo "::error::the started backends gave no rca-service url to bake in"; exit 1; }
-          export EXPO_PUBLIC_VM_OPS_API_BASE_URL=http://127.0.0.1:1
-          # the app's BetterStack forwarder, as the EAS Update bakes it: the browser runs log through the same Logger
-          # path; half a pair bakes in neither
-          [ -n "${EXPO_PUBLIC_BETTERSTACK_TOKEN:-}" ] || EXPO_PUBLIC_BETTERSTACK_TOKEN=$(wf secret get EXPO_PUBLIC_BETTERSTACK_TOKEN --backend bitwarden 2>/dev/null) || EXPO_PUBLIC_BETTERSTACK_TOKEN=""
-          [ -n "${EXPO_PUBLIC_BETTERSTACK_HOST:-}" ] || EXPO_PUBLIC_BETTERSTACK_HOST=$(wf secret get BETTERSTACK_INGEST_HOST --backend bitwarden 2>/dev/null) || EXPO_PUBLIC_BETTERSTACK_HOST=""
-          if [ -n "$EXPO_PUBLIC_BETTERSTACK_TOKEN" ]; then echo "::add-mask::$EXPO_PUBLIC_BETTERSTACK_TOKEN"; fi
-          if [ -n "$EXPO_PUBLIC_BETTERSTACK_TOKEN" ] && [ -n "$EXPO_PUBLIC_BETTERSTACK_HOST" ]; then
-            export EXPO_PUBLIC_BETTERSTACK_TOKEN EXPO_PUBLIC_BETTERSTACK_HOST
-          else
-            echo "::warning::the vault gave no BetterStack pair, so this export has no forwarder"
-            unset EXPO_PUBLIC_BETTERSTACK_TOKEN EXPO_PUBLIC_BETTERSTACK_HOST
-          fi
-          wf test prepare --web | tee "$RUNNER_TEMP/export.json"
-          {
-            echo "### Web export"
-            jq -r '"\(if .reused then "Kept" else "Built" end) the export of inputs `\(.inputs)` (commit `\(.sha[:9])`), build \(.buildS) s, flags `\(.flags)`; baked: \(.baked | keys | join(", "))"' "$RUNNER_TEMP/export.json"
-            jq -r '"Memory of the build: largest process \(.memory.peakRssMb // "-") MB, VM MemAvailable low \(.memory.vmMemAvailableMinMb // "-") MB"' "$RUNNER_TEMP/export.json"
-            echo "Metro transform cache on this runner: $(du -sm frontend/mla-tamagui/node_modules/.cache/app-build/metro 2>/dev/null | cut -f1) MB"
-          } >> "$GITHUB_STEP_SUMMARY"
+        uses: ./.github/actions/web-export
+        with:
+          betterstack-token: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
+          betterstack-host: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
       - uses: ./.github/actions/metro-cache
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true' && success()
         with:
@@ -433,3 +422,55 @@ jobs:
         with:
           mode: upload
           job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}${{ inputs.sample > 1 && format('-sample-{0}', inputs.sample) || '' }}
+
+  # the browser export, built once for every shard of the run: the shards bake the same urls (fixed ports, a fixed bearer), so each one finds this
+  # export current and keeps it
+  web-export:
+    if: ${{ inputs.export_only }}
+    name: web-export
+    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    env:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+      CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
+      SHA: ${{ inputs.sha || github.sha }}
+      E2E_LEETCODE_BEARER: e2e-loopback-bearer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-job
+        with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
+          job: web-export
+          tailnet: 'false'
+      - uses: ./.github/actions/metro-cache
+        with:
+          mode: restore
+          scope: export
+          suffix: web
+      - name: The urls the backends will have
+        run: |
+          jq -n --arg bearer "$E2E_LEETCODE_BEARER" '{backends: [
+            {env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: "http://127.0.0.1:8789", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}},
+            {env: {EXPO_PUBLIC_AGENT_BASE_URL: "http://127.0.0.1:8787"}}]}' > "$RUNNER_TEMP/backends.json"
+      - name: Export the web app
+        timeout-minutes: 15
+        uses: ./.github/actions/web-export
+        with:
+          betterstack-token: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
+          betterstack-host: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
+      - uses: ./.github/actions/metro-cache
+        if: success()
+        with:
+          mode: save
+          scope: export
+          suffix: web
+      - name: Upload the web export
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.export_artifact }}
+          path: frontend/mla-tamagui/dist
+          retention-days: 2
+          if-no-files-found: error

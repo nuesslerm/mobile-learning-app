@@ -1,0 +1,45 @@
+name: Export the web app
+description: Builds the web export of the tree (or keeps the current one), baking in the urls and the token of the backends in $RUNNER_TEMP/backends.json and the BetterStack pair.
+inputs:
+  betterstack-token:
+    required: false
+    default: ''
+  betterstack-host:
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Export the web app
+      shell: bash
+      env:
+        EXPO_PUBLIC_BETTERSTACK_TOKEN: ${{ inputs.betterstack-token }}
+        EXPO_PUBLIC_BETTERSTACK_HOST: ${{ inputs.betterstack-host }}
+      run: |
+        set -o pipefail
+        # the urls and the token `wf test backends up` made for this run (the token is the backend's own bearer, never in a file the repo keeps)
+        while IFS=$'\t' read -r name value; do
+          case "$name" in *TOKEN) echo "::add-mask::$value" ;; esac
+          export "$name=$value"
+        done < <(jq -er '.backends[].env | to_entries[] | select(.key | startswith("EXPO_PUBLIC_")) | [.key, .value] | @tsv' "$RUNNER_TEMP/backends.json")
+        [ -n "${EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL:-}" ] && [ -n "${EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN:-}" ] || { echo "::error::the started backends gave no leetcode url and token to bake in"; exit 1; }
+        [ -n "${EXPO_PUBLIC_AGENT_BASE_URL:-}" ] || { echo "::error::the started backends gave no rca-service url to bake in"; exit 1; }
+        export EXPO_PUBLIC_VM_OPS_API_BASE_URL=http://127.0.0.1:1
+        # the app's BetterStack forwarder, as the EAS Update bakes it: the browser runs log through the same Logger
+        # path; half a pair bakes in neither
+        [ -n "${EXPO_PUBLIC_BETTERSTACK_TOKEN:-}" ] || EXPO_PUBLIC_BETTERSTACK_TOKEN=$(wf secret get EXPO_PUBLIC_BETTERSTACK_TOKEN --backend bitwarden 2>/dev/null) || EXPO_PUBLIC_BETTERSTACK_TOKEN=""
+        [ -n "${EXPO_PUBLIC_BETTERSTACK_HOST:-}" ] || EXPO_PUBLIC_BETTERSTACK_HOST=$(wf secret get BETTERSTACK_INGEST_HOST --backend bitwarden 2>/dev/null) || EXPO_PUBLIC_BETTERSTACK_HOST=""
+        if [ -n "$EXPO_PUBLIC_BETTERSTACK_TOKEN" ]; then echo "::add-mask::$EXPO_PUBLIC_BETTERSTACK_TOKEN"; fi
+        if [ -n "$EXPO_PUBLIC_BETTERSTACK_TOKEN" ] && [ -n "$EXPO_PUBLIC_BETTERSTACK_HOST" ]; then
+          export EXPO_PUBLIC_BETTERSTACK_TOKEN EXPO_PUBLIC_BETTERSTACK_HOST
+        else
+          echo "::warning::the vault gave no BetterStack pair, so this export has no forwarder"
+          unset EXPO_PUBLIC_BETTERSTACK_TOKEN EXPO_PUBLIC_BETTERSTACK_HOST
+        fi
+        wf test prepare --web | tee "$RUNNER_TEMP/export.json"
+        {
+          echo "### Web export"
+          jq -r '"\(if .reused then "Kept" else "Built" end) the export of inputs `\(.inputs)` (commit `\(.sha[:9])`), build \(.buildS) s, flags `\(.flags)`; baked: \(.baked | keys | join(", "))"' "$RUNNER_TEMP/export.json"
+          jq -r '"Memory of the build: largest process \(.memory.peakRssMb // "-") MB, VM MemAvailable low \(.memory.vmMemAvailableMinMb // "-") MB"' "$RUNNER_TEMP/export.json"
+          echo "Metro transform cache on this runner: $(du -sm frontend/mla-tamagui/node_modules/.cache/app-build/metro 2>/dev/null | cut -f1) MB"
+        } >> "$GITHUB_STEP_SUMMARY"

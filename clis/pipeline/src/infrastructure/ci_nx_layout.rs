@@ -309,6 +309,13 @@ fn layout(rest: &[String]) -> Option<i32> {
                         if !DELEGATED.contains(class_name) {
                             let projects: Vec<String> = part.iter().map(|t| split(&t.id).0.to_string()).collect();
                             let mut spec = stage_spec(class_name, stage, n, shards, &job_name, &templates);
+                            if *class_name == "browser" {
+                                if n == 0 {
+                                    specs.push(scoped(web_export_job(&templates), projects.clone(), &mut scopes));
+                                }
+                                spec["needs"] = json!(["wf-build", WEB_EXPORT]);
+                                spec["with"]["export_artifact"] = json!(WEB_EXPORT_ARTIFACT);
+                            }
                             if *class_name == "android" {
                                 if n == 0 {
                                     specs.push(scoped(eas_android_job(), projects.clone(), &mut scopes));
@@ -406,6 +413,18 @@ fn plan_job(scopes: &[(String, Vec<String>)], dynamic: &[Dynamic]) -> Value {
         outputs.insert(format!("{key}_matrix"), json!(format!("${{{{ steps.pack-{key}.outputs.{key}_matrix }}}}")));
     }
     json!({"id": "plan", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": steps})
+}
+
+const WEB_EXPORT: &str = "web-export";
+const WEB_EXPORT_ARTIFACT: &str = "web-export-dist";
+
+/// The browser shards' web export, built once: every shard bakes the same backend urls and bearer (fixed ports), so each keeps the one this job uploads.
+fn web_export_job(templates: &Value) -> Value {
+    let template = &templates["browser"];
+    json!({"id": WEB_EXPORT, "name": WEB_EXPORT, "uses": template["reusable"], "needs": ["wf-build"], "when": GENERATED_WHEN,
+        "with": {"platform": template["platform"], "export_only": true, "export_artifact": WEB_EXPORT_ARTIFACT, "sha": "${{ github.sha }}"},
+        "secrets": {"BWS_CI_DEPLOY_ACCESS_TOKEN": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"},
+        "permissions": {"actions": "read", "contents": "read", "id-token": "write"}})
 }
 
 /// The EAS Update the Android e2e tests load (branch `e2e`, the backends at the emulator's 10.0.2.2), published once before the Android shards; they read its pointer from this run's artifact.
