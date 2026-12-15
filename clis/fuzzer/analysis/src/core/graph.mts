@@ -14,6 +14,7 @@ type State =
   | { kind: 'editor-history'; action: 'undo' | 'redo'; label: string }
   | { kind: 'clipboard'; action: 'read' | 'write'; label: string }
   | { kind: 'editor-insert'; label: string }
+  | { kind: 'keyboard-dismiss'; surface: 'native' | 'editor'; label: string }
   | { kind: 'history'; action: 'back' | 'drawer-close'; label: string }
   | { kind: 'local' | 'zustand' | 'animated'; binding: string; label: string; value: StateValue };
 type Node = Scope & { id: string; state: State };
@@ -90,6 +91,10 @@ export function buildGraph(routes: Route[], actions: Interaction[], branches: Re
           label: actionName === 'read' ? 'Clipboard read requested' : 'Clipboard write requested' });
       } else if (action.editorInsert) {
         to = node(scope, { kind: 'editor-insert', label: 'Insert text at the editor selection' });
+      } else if (action.keyboardDismiss) {
+        const { surface } = action.keyboardDismiss;
+        to = node(scope, { kind: 'keyboard-dismiss', surface,
+          label: surface === 'editor' ? 'Editor blur requested' : 'Native keyboard dismissal requested' });
       } else if (action.target && NAVIGATION.has(action.action) && paths.has(path)) {
         to = node({ route: path, entryMode: null }, { kind: 'base' });
       } else if (action.action === 'drawer-open') {

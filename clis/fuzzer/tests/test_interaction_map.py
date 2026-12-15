@@ -243,6 +243,35 @@ class InteractionMapTests(unittest.TestCase):
         self.assertTrue(all(edge[a["id"]]["to"] for a in (copy, read, insert)))
         self.assertEqual(edge[actions["Other"][0]["id"]]["resolution"], "unresolved")
 
+    def test_given_done_callbacks_when_mapped_then_native_dismiss_and_editor_blur_are_distinct(self) -> None:
+        self.write("features/leetcode/ui/editor/EditorInput.tsx", """
+            export type EditorInputHandle = { blur: () => void };
+        """)
+        self.write("app/index.tsx", """
+            import { Keyboard as NativeKeyboard } from 'react-native';
+            import type { EditorInputHandle } from '../features/leetcode/ui/editor/EditorInput';
+            function Toolbar({ onDone }: { onDone: () => void }) {
+              return <Pressable testID="Done" onPress={() => { NativeKeyboard.dismiss(); onDone(); }} />;
+            }
+            export default function Editor({ ref, other }: {
+              ref: { current: EditorInputHandle | null };
+              other: { blur: () => void };
+            }) {
+              const finish = useCallback(() => ref.current?.blur(), [ref]);
+              return <><Toolbar onDone={finish} />
+                <Pressable testID="Other" onPress={() => other.blur()} /></>;
+            }
+        """)
+
+        result = self.analyze()
+        actions = {name: [a for a in result["interactions"] if a["selector"]["value"] == name]
+                   for name in ("Done", "Other")}
+        self.assertEqual([a.get("keyboardDismiss", {}).get("surface") for a in actions["Done"]], ["native", "editor"])
+        self.assertEqual(actions["Done"][1]["conditions"], [{"expression": "ref.current?.blur", "when": True}])
+        edges = {row["action"]: row for row in result["graph"]["edges"]}
+        self.assertTrue(all(edges[a["id"]]["to"] for a in actions["Done"]))
+        self.assertIsNone(edges[actions["Other"][0]["id"]]["to"])
+
     def test_given_a_runtime_tab_list_when_mapped_then_its_destination_is_unresolved(self) -> None:
         self.write("app/index.tsx", """
             export default function Home({ tabs }) {

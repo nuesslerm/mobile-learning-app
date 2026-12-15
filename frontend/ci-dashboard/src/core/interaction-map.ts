@@ -18,6 +18,7 @@ export type Interaction = Scope & {
   editorHistory?: { operation: 'undo' | 'redo'; expression: string };
   clipboardEffect?: { operation: 'read' | 'write'; expression: string };
   editorInsert?: { expression: string; input?: string };
+  keyboardDismiss?: { surface: 'native' | 'editor'; expression: string };
   conditions: Condition[];
   resolution: Resolution;
   stateEffect?: { storage: string; state: string; source: Location;

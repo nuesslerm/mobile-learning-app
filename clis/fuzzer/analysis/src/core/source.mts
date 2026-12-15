@@ -14,6 +14,7 @@ export type Selector = { strategy: 'id' | 'text'; value?: string; expression?: s
 export type EditorHistory = { operation: 'undo' | 'redo'; expression: string };
 export type ClipboardEffect = { operation: 'read' | 'write'; expression: string };
 export type EditorInsert = { expression: string; input?: string };
+export type KeyboardDismiss = { surface: 'native' | 'editor'; expression: string };
 export type Effect = {
   kind: string;
   argument?: ts.Node;
@@ -25,6 +26,7 @@ export type Effect = {
   editorHistory?: EditorHistory;
   clipboardEffect?: ClipboardEffect;
   editorInsert?: EditorInsert;
+  keyboardDismiss?: KeyboardDismiss;
   afterOptionalHandler?: true;
   afterPromise?: true;
 };

@@ -9,7 +9,7 @@ import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, mappedSelector, properties,
   renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, withoutValue, withTestIdTemplate,
 } from './source.mts';
-import type { ClipboardEffect, Compiler, Condition, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, Props, Selector, SourceFilter } from './source.mts';
+import type { ClipboardEffect, Compiler, Condition, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, Selector, SourceFilter } from './source.mts';
 
 export const SCHEMA = 'fuzzer-interaction-map/1';
 const ROUTE_FILE = /\.[jt]sx?$/;
@@ -40,6 +40,7 @@ export type Interaction = {
   editorHistory?: EditorHistory;
   clipboardEffect?: ClipboardEffect;
   editorInsert?: EditorInsert;
+  keyboardDismiss?: KeyboardDismiss;
   stateEffect?: { storage: "local" | "zustand" | "animated"; binding: string; state: string; value: StateValue; store?: string; operation?: string; source: ReturnType<typeof location> };
 };
 export type InteractionMap = { schema: typeof SCHEMA; routes: Route[]; interactions: Interaction[]; renderBranches?: RenderBranch[]; graph?: InteractionGraph };
@@ -110,6 +111,15 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       if (!ts.isPropertyAccessExpression(callee)) return;
       const operation = callee.name.text;
       const expression = callee.getText();
+      if (operation === 'dismiss') {
+        const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
+        if (imported && ts.isImportSpecifier(imported) && (imported.propertyName ?? imported.name).text === 'Keyboard') {
+          const module = imported.parent.parent.parent.moduleSpecifier;
+          if (ts.isStringLiteral(module) && module.text === 'react-native') {
+            return { kind: 'keyboard-dismiss', keyboardDismiss: { surface: 'native', expression } };
+          }
+        }
+      }
       if (operation === 'getStringAsync' || operation === 'setStringAsync') {
         const imported = checker.getSymbolAtLocation(callee.expression)?.declarations?.[0];
         const module = imported && ts.isNamespaceImport(imported) ? imported.parent.parent.moduleSpecifier : undefined;
@@ -117,7 +127,7 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
           return { kind: 'clipboard', clipboardEffect: { operation: operation === 'getStringAsync' ? 'read' : 'write', expression } };
         }
       }
-      if (operation !== 'undo' && operation !== 'redo' && operation !== 'insertAtCursor') return;
+      if (operation !== 'undo' && operation !== 'redo' && operation !== 'insertAtCursor' && operation !== 'blur') return;
       const fromEditorHandle = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
         const member = signature.getDeclaration()?.parent;
         if (!member || !ts.isPropertySignature(member) || member.name.getText() !== operation ||
@@ -128,6 +138,7 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
         return false;
       });
       if (!fromEditorHandle) return;
+      if (operation === 'blur') return { kind: 'keyboard-dismiss', keyboardDismiss: { surface: 'editor', expression } };
       if (operation === 'insertAtCursor') return { kind: 'editor-insert',
         editorInsert: { expression, input: call.arguments[0]?.getText() } };
       return { kind: 'editor-history', editorHistory: { operation, expression } };
@@ -459,7 +470,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
           const existingFallback = fallback ?? (isSheet(tag) ? 'sheet-action' : undefined);
           const promotesFallback = actions[0]?.afterOptionalHandler ||
             (actions[0]?.kind === 'state-write' || actions[0]?.queryRefetch || actions[0]?.editorHistory ||
-             actions[0]?.clipboardEffect || actions[0]?.editorInsert || actions[0]?.afterPromise) &&
+             actions[0]?.clipboardEffect || actions[0]?.editorInsert || actions[0]?.keyboardDismiss || actions[0]?.afterPromise) &&
             !handlerActions(ts, handler, sheets, resolveIn(ownBindings), isSource, event,
               { inputChoices: choices, followSetterAliases: false }).length;
           if (!actions.length || (existingFallback && actions.every(action => action.kind === 'state-write'))) {
@@ -524,7 +535,7 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const conditions = [...guards, ...(effect.guards ?? []), ...alternative.conditions];
             const status = effect.handlerExpression || destination.targetExpression || customHeader ? 'unresolved'
               : conditions.length || repeated || renderedControl?.expression || effect.editorHistory ||
-                effect.clipboardEffect || effect.editorInsert ? 'conditional' : 'resolved';
+                effect.clipboardEffect || effect.editorInsert || effect.keyboardDismiss ? 'conditional' : 'resolved';
             const identity = [...key, occurrence];
             const id = stableId(index === 0 ? identity : [...identity, alternative.mappedRow ? alternative.conditions
               : alternative.conditions.map(condition => condition.when)]);
@@ -539,12 +550,13 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               ...(effect.editorHistory ? { editorHistory: effect.editorHistory } : {}),
               ...(effect.clipboardEffect ? { clipboardEffect: effect.clipboardEffect } : {}),
               ...(effect.editorInsert ? { editorInsert: effect.editorInsert } : {}),
+              ...(effect.keyboardDismiss ? { keyboardDismiss: effect.keyboardDismiss } : {}),
               ...(stateEffect ? { stateEffect } : {}),
             });
           }
         }
         if (!effects.some(effect => effect.kind !== "state-write" && effect.kind !== "unknown-effect" && !effect.queryRefetch &&
-                          !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert &&
+                          !effect.editorHistory && !effect.clipboardEffect && !effect.editorInsert && !effect.keyboardDismiss &&
                           !effect.kind.startsWith("gesture-") && !effect.afterPromise)) {
           const child = componentOf(ts, declaration(node.tagName), declaration);
           const forwarded = child && node.attributes.properties.some(ts.isJsxSpreadAttribute)
