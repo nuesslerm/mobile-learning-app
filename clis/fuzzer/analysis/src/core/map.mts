@@ -478,12 +478,26 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
         const guards = [...inherited.guards, ...own.guards];
         const branches = [...(inherited.branches ?? []), ...(own.branches ?? [])];
         const source = location(node, relative);
-        if (reachable && (isSheet(tag) || tag.endsWith('Viewer'))) {
+        const overlayTag = tag === 'WorkspaceOptions' ? declaration(node.tagName) : undefined;
+        const workspaceOptions = tag === 'WorkspaceOptions' &&
+          (!overlayTag || overlayTag.getSourceFile() !== node.getSourceFile() || ts.isImportSpecifier(overlayTag)) &&
+          node.getSourceFile().statements.some(statement =>
+          ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) &&
+          statement.moduleSpecifier.text === '@lib/skin/ui' && statement.importClause?.namedBindings &&
+          ts.isNamedImports(statement.importClause.namedBindings) &&
+          statement.importClause.namedBindings.elements.some(specifier =>
+            !specifier.propertyName && specifier.name.text === tag));
+        let overlay: { guards: Condition[]; binding: ts.Node } | undefined;
+        if (reachable && (isSheet(tag) || tag.endsWith('Viewer') || workspaceOptions)) {
           const visibility = unwrap(ts, props.get('open') ?? props.get('visible'));
           const controlled = visibility ? overlayBindings(ts, { expression: visibility as ts.Expression, when: true }, resolveRender) : [];
-          const overlayGuards = visibility ? [...guards, { expression: visibility.getText(), when: true }] : guards;
+          const overlayGuards = visibility && visibility.kind !== ts.SyntaxKind.TrueKeyword
+            ? [...guards, { expression: visibility.getText(), when: true }] : guards;
           const visibilityBindings = controlled.length ? controlled
             : (own.branches ?? []).flatMap(branch => overlayBindings(ts, branch, resolveRender));
+          if (visibilityBindings.length === 1 && visibilityBindings[0].match.kind === 'truthy' && !visibilityBindings[0].store) {
+            overlay = { guards: overlayGuards, binding: visibilityBindings[0].declaration };
+          }
           const matches = visibilityBindings
             .map(({ declaration, field, store, match }) => ({ binding: bindingId(ts, relative, declaration, field, store), ...match }));
           if (matches.length) {
@@ -556,8 +570,14 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             const directStateWrite = (event === 'onOpen' || event === 'onClose' || event === 'onDismiss' || event === 'onBack') &&
               body && ts.isCallExpression(body) && !body.questionDotToken &&
               write?.storage === 'local' && !effectsWithoutRefs[0]?.guards?.length;
+            const visibilityWrites = overlay && (event === 'onClose' || event === 'onDismiss')
+              ? actions.filter(action => action.stateEffect?.declaration === overlay.binding) : [];
+            const [close] = visibilityWrites;
+            const closed = visibilityWrites.length === 1 && !close.guards?.length &&
+              close.stateEffect?.value.kind === 'literal' && close.stateEffect.value.value === false;
             actions.push({ kind: existingFallback ?? 'unknown-effect',
-              ...(directStateWrite ? { stateEffect: write } : { handlerExpression: handler.getText() }),
+              ...(closed ? { stateEffect: close.stateEffect, guards: overlay?.guards.filter(guard => !guards.includes(guard)) }
+                : directStateWrite ? { stateEffect: write } : { handlerExpression: handler.getText() }),
             });
           }
           effects.push(...actions.map(action => ({

@@ -789,6 +789,42 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(action["stateEffect"]["value"], {"kind": "expression", "expression": "undefined"})
         self.assertIsNotNone(edge["to"])
 
+    def test_given_overlay_cleanup_when_mapped_then_the_close_tracks_only_proven_visibility_writes(self) -> None:
+        self.write("app/index.tsx", """
+            import { WorkspaceOptions } from '@lib/skin/ui';
+            export default function Home({ pending }: { pending: boolean }) {
+              const [options, setOptions] = useState(false);
+              const [sheet, setSheet] = useState(false);
+              const [guarded, setGuarded] = useState(false);
+              const [choice, setChoice] = useState('default');
+              function closeSheet() {
+                setChoice('');
+                setSheet(false);
+              }
+              return <>
+                <WorkspaceOptions testID="Options" visible={options} onClose={() => {
+                  setChoice('');
+                  setOptions(false);
+                }} />
+                {sheet && <SessionTabsSheet testID="Tabs" visible onClose={closeSheet} />}
+                {guarded && <OptionsSheet testID="Guarded" visible onClose={() => {
+                  setChoice('');
+                  if (!pending) setGuarded(false);
+                }} />}
+              </>;
+            }
+        """)
+        mapped = self.analyze()
+        edges = {row["action"]: row for row in mapped["graph"]["edges"]}
+        nodes = {row["id"]: row for row in mapped["graph"]["nodes"]}
+        closes = {row["selector"]["value"]: row for row in mapped["interactions"] if row["action"] == "close"}
+        for control, state in (("Options", "options"), ("Tabs", "sheet")):
+            row = closes[control]
+            self.assertEqual(row["stateEffect"]["state"], state)
+            self.assertEqual(row["stateEffect"]["value"], {"kind": "literal", "value": False})
+            self.assertEqual(nodes[edges[row["id"]]["from"]]["state"]["status"], "overlay")
+        self.assertIsNone(edges[closes["Guarded"]["id"]]["to"])
+
     def test_given_an_explicit_forwarded_action_when_mapped_then_the_first_write_keeps_the_control_id(self) -> None:
         fixture = """
             function Toggle(props: { toggle: () => void }) {
