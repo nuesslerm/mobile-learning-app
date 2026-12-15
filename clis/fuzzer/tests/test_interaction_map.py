@@ -805,6 +805,50 @@ class InteractionMapTests(unittest.TestCase):
         node = next(row for row in result["graph"]["nodes"] if row["id"] == edge["to"])
         self.assertEqual(node["state"]["label"], "Browser reconnect requested")
 
+    def test_given_a_literal_link_prop_when_forwarded_then_the_external_host_is_preserved(self) -> None:
+        self.write("app/index.tsx", """
+            import { Linking } from 'react-native';
+            function LinkControl({ url }: { url: string }) {
+              return <Pressable testID="Source" onPress={() => void Linking.openURL(url)} />;
+            }
+            function Lesson({ source }: { source: string }) {
+              return <LinkControl url={source} />;
+            }
+            export default function Home() {
+              return <Lesson source="https://example.test/lesson" />;
+            }
+        """)
+        result = self.analyze()
+        row = next(action for action in result["interactions"] if action["selector"]["value"] == "Source")
+        self.assertEqual(row["target"], "https://example.test/lesson")
+        self.assertEqual(row["externalHost"], "example.test")
+        edge = next(edge for edge in result["graph"]["edges"] if edge["action"] == row["id"])
+        self.assertIsNotNone(edge["to"])
+
+    def test_given_typed_link_inputs_when_forwarded_then_only_a_fixed_authority_is_mapped(self) -> None:
+        self.write("app/index.tsx", """
+            import { Linking } from 'react-native';
+            declare const lesson: { url: `https://example.test/${string}` };
+            declare const unchecked: { url: `https://example.test${string}` };
+            function LinkControl({ url, testID }: { url: string; testID: string }) {
+              return <Pressable testID={testID} onPress={() => void Linking.openURL(url)} />;
+            }
+            export default function Home() {
+              return <>
+                <LinkControl testID="Lesson" url={lesson.url} />
+                <LinkControl testID="Unchecked" url={unchecked.url} />
+              </>;
+            }
+        """)
+        result = self.analyze()
+        actions = {row["selector"]["value"]: row for row in result["interactions"]}
+        self.assertEqual(actions["Lesson"].get("externalHost"), "example.test")
+        self.assertIsNone(actions["Lesson"]["target"])
+        self.assertNotIn("externalHost", actions["Unchecked"])
+        edges = {edge["action"]: edge for edge in result["graph"]["edges"]}
+        self.assertEqual(edges[actions["Lesson"]["id"]]["resolution"], "conditional")
+        self.assertIsNone(edges[actions["Unchecked"]["id"]]["to"])
+
     def test_given_a_router_back_when_mapped_then_the_destination_depends_on_history(self) -> None:
         self.write("app/index.tsx", """
             export default function Home() {

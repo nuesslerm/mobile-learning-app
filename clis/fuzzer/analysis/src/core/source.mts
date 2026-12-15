@@ -454,6 +454,7 @@ function routeExpression(ts: Compiler, input: ts.Node | undefined, declaration: 
   const isCall = ts.isCallExpression(node);
   const binding = declaration(isCall ? node.expression : node);
   if (!binding || !isSource(binding)) return node;
+  if (!isCall && ts.isStringLiteralLike(binding)) return binding;
   const next = new Set([...seen, node, binding]);
   let value = binding;
   if (ts.isVariableDeclaration(binding) && ts.isVariableDeclarationList(binding.parent) &&
@@ -531,7 +532,7 @@ function targetOf(ts: Compiler, action: Effect, declaration: Declaration, isSour
     ...(canonical ? { targetSegments: segments.map(segment => segment === marker ? null : segment) } : {}) };
 }
 
-function webHost(text: string, complete = true): string | undefined {
+export function webHost(text: string, complete = true): string | undefined {
   const match = /^https?:\/\/([a-z0-9.-]+(?::[0-9]+)?)([/?#]|$)/i.exec(text);
   return match && (complete || match[2]) ? match[1].toLowerCase() : undefined;
 }

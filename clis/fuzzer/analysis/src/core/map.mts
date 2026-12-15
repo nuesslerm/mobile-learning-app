@@ -7,7 +7,7 @@ import type { RenderBranch } from './render-states.mts';
 import type { StateValue } from './state-effects.mts';
 import {
   ACTION_PROPS, FALLBACK_KINDS, gestures, guardContext, handlerActions, isSheet, literal, location, mappedSelector, properties,
-  renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, withoutValue, withTestIdTemplate,
+  renderedLabel, selector, sheetSetters, stableId, targetAlternatives, unwrap, webHost, withoutValue, withTestIdTemplate,
 } from './source.mts';
 import type { BrowserRequest, ClipboardEffect, Compiler, Condition, Declaration, EditorHistory, EditorInsert, Effect, GuardContext, KeyboardDismiss, Props, Selector, SourceFilter } from './source.mts';
 
@@ -52,6 +52,7 @@ type Context = {
   promise: (node: ts.Expression) => boolean;
   isQueryRefetch: (node: ts.Node) => boolean;
   runtimeEffect: (call: ts.CallExpression) => Effect | undefined;
+  externalUrlHost: (input: ts.Node) => string | undefined;
   isSource: SourceFilter;
 };
 type Entry = { route: string | null; source: string; entryMode?: string };
@@ -120,6 +121,13 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
           member.name.getText() === 'refetch' &&
           /\/node_modules\/@tanstack\/(?:react-query|query-core)\//.test(member.getSourceFile().fileName);
       });
+    },
+    externalUrlHost(input: ts.Node): string | undefined {
+      const type = checker.getTypeAtLocation(input);
+      if (type.isStringLiteral()) return webHost(type.value);
+      if (type.flags & ts.TypeFlags.TemplateLiteral) {
+        return webHost((type as ts.TemplateLiteralType).texts[0], false);
+      }
     },
     runtimeEffect(call: ts.CallExpression): Effect | undefined {
       const { expression: callee } = call;
@@ -370,7 +378,7 @@ function forwardedProps(ts: Compiler, node: ts.JsxOpeningLikeElement, declaratio
 
 function collectRoute(ts: Compiler, context: Context, entry: Entry, component: ts.SignatureDeclaration | null,
                       renders: Map<string, RenderBranch>): Interaction[] {
-  const { relative, declaration, returnedMember, promise, isQueryRefetch, runtimeEffect, isSource } = context;
+  const { relative, declaration, returnedMember, promise, isQueryRefetch, runtimeEffect, externalUrlHost, isSource } = context;
   const active = new Set<ts.Node>();
   const candidates: Interaction[] = [];
   const occurrences = new Map<string, number>();
@@ -562,6 +570,10 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
             binding: bindingId(ts, relative, write.declaration, write.state, write.storage === 'zustand' ? write.store : undefined),
             ...(write.storage === 'zustand' ? { store: write.store, operation: write.operation } : {}),
           };
+          const argument = effect.argument && unwrap(ts, effect.argument);
+          const binding = argument && ts.isIdentifier(argument) ? declaration(argument) : undefined;
+          const input = (binding && bindings.get(binding)) ?? argument;
+          const typedHost = effect.kind === 'open-url' && input ? externalUrlHost(input) : undefined;
           for (const [index, alternative] of targetAlternatives(ts, effect, resolve, isSource).entries()) {
             const { destination } = alternative;
             const controlForTarget = alternative.mappedRow ? mappedSelector(ts, props, alternative.mappedRow, resolve) ?? renderedControl
@@ -577,7 +589,8 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
               id, route: entry.route, entryMode: entry.entryMode ?? null, component: componentName,
               element: tag, action: effect.kind, event: effect.event, selector: controlForTarget,
               ...(entry.entryMode === 'layout' ? { layout: entry.source } : {}),
-              ...destination, resolution: status, conditions,
+              ...destination, ...(typedHost && destination.targetExpression && !destination.externalHost ? { externalHost: typedHost } : {}),
+              resolution: status, conditions,
               template: repeated || Boolean(renderedControl?.expression), source,
               ...(effect.handlerExpression ? { handlerExpression: effect.handlerExpression } : {}),
               ...(effect.queryRefetch ? { queryRefetch: effect.queryRefetch } : {}),

@@ -10,7 +10,11 @@ describe('the bundled library', () => {
     expect(new Set(bundledLibrary.studyPlan.map(({ group }) => group)).size).toBe(18);
     for (const { id } of rows) {
       const lesson = bundledLibrary.lesson(id);
-      expect(lesson?.video, id).toMatch(/^https:\/\/www.youtube.com\/watch/);
+      expect(lesson?.url, id).toMatch(/^https:\/\/neetcode\.io\//);
+      expect(lesson?.video, id).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=/);
+      for (const prerequisite of lesson?.prerequisites ?? []) {
+        expect(prerequisite.url, `${id} / ${prerequisite.title}`).toMatch(/^https:\/\/neetcode\.io\//);
+      }
       expect(lesson?.blocks.some((block) => block.kind === 'pre'), id).toBe(true);
     }
   });
