@@ -651,6 +651,14 @@ mod tests {
     }
 
     #[test]
+    fn given_a_failed_row_of_an_earlier_call_when_the_retry_fails_again_then_it_stays_failed_not_flaky() {
+        let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... FAILED")]);
+        let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
+        let rows = rows("1", "flow-tests", "cargo-flow", &seen, &[], &failed);
+        assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), ["failed"]);
+    }
+
+    #[test]
     fn given_a_gap_row_over_ten_seconds_when_gauges_are_set_then_only_a_trusted_time_is_a_gauge() {
         let row = |basis: &str| TestRow { run: "1".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: basis.into(), ms: 20_000, outcome: "ok".into(), basis: basis.into(), failure: None, location: None, stack: None };
         let mut g = Gauges::default();
