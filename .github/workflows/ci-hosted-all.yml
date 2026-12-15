@@ -5771,18 +5771,18 @@ jobs:
         if: "${{ success() }}"
         timeout-minutes: 10
         working-directory: frontend/mla-tamagui
-        env:
-          EXPO_PUBLIC_DEVICE_LAB: "1"
         run: |
-          pnpm exec expo export --platform ios --no-bytecode --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
+          pnpm exec expo export --platform ios --no-bytecode --dump-sourcemap --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
           out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
           echo "$out"
           {
             echo "### Tamagui compiler"
             jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
+            echo "Files still calling a runtime stack (stacks, file):"
+            jq -r '.leftovers[:10][] | "- \(.stacks) \(.file | sub("^.*/frontend/"; "frontend/"))"' <<<"$out"
           } >> "$GITHUB_STEP_SUMMARY"
-          jq -e '.hoistedStyles >= 430 and .stableStyleViews >= 60 and (.runtimeXStack + .runtimeYStack) <= 115' <<<"$out" > /dev/null \
-            || { echo "::error::the Tamagui compiler left too much to the runtime (floors: 430 hoisted styles, 60 theme-bound views, at most 115 stacks)"; exit 1; }
+          jq -e '.hoistedStyles >= 520 and .stableStyleViews >= 150 and (.runtimeXStack + .runtimeYStack) <= 115' <<<"$out" > /dev/null \
+            || { echo "::error::the Tamagui compiler left too much to the runtime (floors: 520 hoisted styles, 150 theme-bound views, at most 115 stacks)"; exit 1; }
       - uses: ./.github/actions/metro-cache
         if: "${{ true && success() }}"
         with:
