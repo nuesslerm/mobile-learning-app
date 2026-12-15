@@ -478,6 +478,50 @@ class InteractionMapTests(unittest.TestCase):
         }
         self.assertEqual(effects, {"Open": "testcase", "Close": "hidden"})
 
+    def test_given_all_props_forwarded_when_mapped_then_the_wrapped_back_control_keeps_its_effects(self) -> None:
+        self.write("app/index.tsx", """
+            type Props = { onBack: () => void };
+            function Panel(props: Props) {
+              return <PanelBody {...props} />;
+            }
+            function PanelBody({ onBack }: Props) {
+              const [page, setPage] = useState('detail');
+              function back() {
+                if (page === 'detail') setPage('overview');
+                else onBack();
+              }
+              return <Header testID="Back" onBack={back} />;
+            }
+            export default function Home() {
+              return <Panel onBack={() => router.replace('/workspace')} />;
+            }
+        """)
+        result = self.analyze()
+        actions = {row["action"]: row for row in result["interactions"] if row["element"] == "Header"}
+        self.assertEqual(actions["state-write"]["stateEffect"]["value"]["value"], "overview")
+        self.assertEqual(actions.get("replace", {}).get("target"), "/workspace")
+        self.assertIn({"expression": "page === 'detail'", "when": False}, actions["replace"]["conditions"])
+
+    def test_given_props_replaced_before_forwarding_when_mapped_then_the_original_callback_is_unproven(self) -> None:
+        self.write("app/index.tsx", """
+            type Props = { save: () => void };
+            declare function fromRuntime(): Props;
+            function Wrapper(props: Props) {
+              props = fromRuntime();
+              return <Action {...props} />;
+            }
+            function Action({ save }: Props) {
+              return <Button testID="Save" onPress={save} />;
+            }
+            export default function Home() {
+              return <Wrapper save={() => router.push('/saved')} />;
+            }
+        """)
+        controls = [row for row in self.analyze()["interactions"] if row["element"] == "Button"]
+        self.assertEqual(len(controls), 1)
+        self.assertEqual(controls[0]["resolution"], "unresolved")
+        self.assertIsNone(controls[0]["target"])
+
     def test_given_an_opaque_spread_when_mapped_then_it_can_shadow_an_earlier_callback(self) -> None:
         self.write("app/index.tsx", """
             type Props = { save: () => void };

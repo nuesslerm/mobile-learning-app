@@ -406,6 +406,11 @@ function collectRoute(ts: Compiler, context: Context, entry: Entry, component: t
     const absent = new Set(parentAbsent);
     const rests = new Map<ts.Node, SuppliedProps>();
     const parameter = owner.parameters[0]?.name;
+    const body = 'body' in owner ? owner.body : undefined;
+    if (parameter && ts.isIdentifier(parameter) && body &&
+        (!ts.isBlock(body) || (body.statements.length === 1 && ts.isReturnStatement(body.statements[0])))) {
+      rests.set(owner.parameters[0], supplied);
+    }
     if (parameter && ts.isObjectBindingPattern(parameter)) {
       const fields = new Set(parameter.elements.filter(binding => !binding.dotDotDotToken)
         .map(binding => binding.propertyName?.getText() ?? binding.name.getText()));
