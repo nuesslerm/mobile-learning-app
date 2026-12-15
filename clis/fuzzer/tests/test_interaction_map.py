@@ -777,6 +777,34 @@ class InteractionMapTests(unittest.TestCase):
         self.assertEqual(nodes[edges[back["id"]]["to"]]["state"]["label"], "Browser history requested")
         self.assertIsNone(edges[actions["Other"]["id"]]["to"])
 
+    def test_given_browser_reconnect_when_mapped_then_it_is_distinct_from_a_command_on_an_open_socket(self) -> None:
+        self.write("features/coding-agent/src/state/workspaceTabs/browserConnectionStore.ts", """
+            export function createBrowserConnectionStore() {
+              return {
+                reconnect() {
+                  disconnect();
+                  if (listeners.size > 0) connect();
+                },
+              };
+            }
+        """)
+        self.write("app/index.tsx", """
+            import { createBrowserConnectionStore } from '../features/coding-agent/src/state/workspaceTabs/browserConnectionStore';
+            const stream = createBrowserConnectionStore();
+            export default function Home() {
+              return <Pressable testID="Reconnect" onPress={() => stream.reconnect()} />;
+            }
+        """)
+        result = self.analyze()
+        action = result["interactions"][0]
+        self.assertEqual(action.get("browserRequest"), {
+            "operation": "reconnect", "expression": "stream.reconnect()", "requiresConnection": False,
+        })
+        edge = result["graph"]["edges"][0]
+        self.assertEqual(edge["resolution"], "conditional")
+        node = next(row for row in result["graph"]["nodes"] if row["id"] == edge["to"])
+        self.assertEqual(node["state"]["label"], "Browser reconnect requested")
+
     def test_given_a_router_back_when_mapped_then_the_destination_depends_on_history(self) -> None:
         self.write("app/index.tsx", """
             export default function Home() {

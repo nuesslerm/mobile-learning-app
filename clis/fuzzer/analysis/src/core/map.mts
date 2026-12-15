@@ -126,6 +126,15 @@ function symbolResolver(ts: Compiler, checker: ts.TypeChecker) {
       if (!ts.isPropertyAccessExpression(callee)) return;
       const operation = callee.name.text;
       const expression = callee.getText();
+      if (operation === 'reconnect') {
+        const method = checker.getSymbolAtLocation(callee.name)?.valueDeclaration;
+        if (method && ts.isMethodDeclaration(method) && ts.isObjectLiteralExpression(method.parent) &&
+            ts.isReturnStatement(method.parent.parent) &&
+            method.getSourceFile().fileName.endsWith('/features/coding-agent/src/state/workspaceTabs/browserConnectionStore.ts')) {
+          return { kind: 'browser-request',
+            browserRequest: { operation, expression: call.getText(), requiresConnection: false } };
+        }
+      }
       if (['history', 'reload', 'navigate', 'text', 'key'].includes(operation)) {
         const method = checker.getNonNullableType(checker.getTypeAtLocation(callee)).getCallSignatures().some(signature => {
           const member = signature.getDeclaration();

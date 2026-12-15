@@ -253,7 +253,7 @@ export function BrowserTab({
           <Text accessibilityRole="alert" style={{ color }}>
             {error}
           </Text>
-          <Button label="Reconnect browser" onPress={stream.reconnect} />
+          <Button label="Reconnect browser" onPress={() => stream.reconnect()} />
         </>
       )}
     </View>

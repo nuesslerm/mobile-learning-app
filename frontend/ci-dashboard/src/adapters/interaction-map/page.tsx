@@ -178,8 +178,10 @@ function Inspector({ map, current, action, branchId, actions, choose, replays, o
           : 'An open native keyboard can close. If it is already closed, the screen stays as it is.'}</dd>
       </div>}
       {action.browserRequest && <div><dt>Possible outcomes</dt>
-        <dd>{action.browserRequest.requiresConnection && 'With no connection, the control sends nothing. '}
-          An open socket can send the request. A closed socket drops it.</dd>
+        <dd>{action.browserRequest.operation === 'reconnect'
+          ? 'The current connection closes if it exists. With an active subscriber, the app requests a new connection, which can succeed or report an error.'
+          : <>{action.browserRequest.requiresConnection && 'With no connection, the control sends nothing. '}
+            An open socket can send the request. A closed socket drops it.</>}</dd>
       </div>}
     </dl>
     {priority && <Ranking priority={priority} evidence={map.rankingEvidence} />}

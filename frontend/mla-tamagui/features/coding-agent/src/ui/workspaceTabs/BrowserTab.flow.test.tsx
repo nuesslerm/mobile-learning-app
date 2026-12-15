@@ -17,18 +17,23 @@ const clicks: { x: number; y: number }[] = [];
 const navigationRequests: (number | 'reload')[] = [];
 let answer: ((element: unknown) => void) | undefined;
 let reportNavigation: ((url: string, back: boolean, forward: boolean) => void) | undefined;
+let reportError: ((message: string) => void) | undefined;
+let latestConnection: { closed: boolean } | undefined;
 
 const api = {
-  async browser(_pair, _layout, _tab, _frame, _failed, navigation, _focus, _pick, element) {
+  async browser(_pair, _layout, _tab, _frame, failed, navigation, _focus, _pick, element) {
+    const connectionReceipt = { closed: false };
+    latestConnection = connectionReceipt;
     answer = element;
     reportNavigation = navigation;
+    reportError = failed;
     const connection: Partial<BrowserConnection> = {
       inspect: (x, y) => void asked.push({ x, y }),
       click: (x, y) => void clicks.push({ x, y }),
       history: (delta) => void navigationRequests.push(delta),
       reload: () => void navigationRequests.push('reload'),
       resize: () => {},
-      close: () => {},
+      close: () => { connectionReceipt.closed = true; },
     };
     return connection as BrowserConnection;
   },
@@ -59,6 +64,8 @@ afterEach(() => {
   navigationRequests.length = 0;
   answer = undefined;
   reportNavigation = undefined;
+  reportError = undefined;
+  latestConnection = undefined;
   act(() => pageContext.clear());
 });
 
@@ -88,6 +95,18 @@ describe('The Browser tab picks an element for the message', () => {
     expect(screen.queryByLabelText('Reload')).toBeNull();
     await userEvent.click(screen.getByLabelText('Exit fullscreen'));
     expect(await screen.findByLabelText('Reload')).toBeTruthy();
+  });
+
+  it('Given a browser connection error, when reconnect is pressed, then a new connection replaces the old one', async () => {
+    await render();
+    const original = latestConnection;
+    expect(original?.closed).toBe(false);
+    act(() => reportError?.('Browser disconnected'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reconnect browser' }));
+    await waitFor(() => expect(latestConnection).not.toBe(original));
+    expect(original?.closed).toBe(true);
+    expect(latestConnection?.closed).toBe(false);
+    expect(screen.queryByText('Browser disconnected')).toBeNull();
   });
 
   it('Given Pick is on, when the page is tapped, then the point is inspected instead of clicked and the answer becomes a chip', async () => {
