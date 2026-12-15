@@ -260,3 +260,13 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 
 - `wf check --library-versions`: green (0 violations; 3 known baseline entries: `clis/wf-kit` and `clis/wf-login` unregistered, `mimic-script-host` 0.1.8 to 0.1.10 skipped a release).
 - `wf lib outdated --json`: 39 libraries, 6 with lagging consumers, 0 manifest mismatches. Lagging: `service-kit` 0.1.7 (4 backend services on 0.1.6), `telemetry` 0.1.6 (`clis` and `vnc-auth-capture/listener` on 0.1.4), `waits` 0.3.1 (10 consumers on 0.2.2 / 0.2.3 / 0.3.0, three releases behind for the backend services), `agent-api-service` and `agent-api-client` 0.1.2 (`clis` on 0.1.1), `exec-testkit` 0.1.3 (`backend/remote-chat-agent` and `clis` on 0.1.2). Consumers raised this tick: none. Raising them needs each consumer's tests to pass (cargo in several workspaces) and a `Cargo.lock` commit; not started in this session (the `waits` jump is three releases and `waits` appeared in the registry only this week, so it needs a test run first). Third-party `cargo outdated` (step 3): not run (no round-robin state kept; next tick starts with `backend`).
+
+## 2026-12-15
+
+- No new verdict for the fifth night: the scheduled audit run 49351450136 (2026-12-14 17:44 UTC, 1 min 3 s) failed again with `error: no matching package named 'fuzzer-store' found`. The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 255 findings, 110 hard), now 6 days old.
+- The gap keeps widening: `origin/main` is 445 commits behind `origin/dev` (191 on 2026-12-14). PR #132 `dev → main` is still open (updated 2026-12-15 04:40 UTC). Owner item: merge #132; until then the scheduled audit and tracker run on a `main` that lacks the registry index entries of `dev`.
+- Fixes landed: none.
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.16; run 49349752990 (2026-12-14 17:36 UTC, 6 min 46 s) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): merge #132; `mise.toml` `ubi:` to `github:`; the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; overlapping push runs behind the `should-have-hit` findings; the library lag listed on 2026-12-14.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
