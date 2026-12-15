@@ -17,4 +17,8 @@ describe('appInfo', () => {
   it('given a whitespace-only build value when it is formatted then the fallback is shown', () => {
     expect(formatAppInfoValue('\t ')).toBe(NOT_AVAILABLE);
   });
+
+  it('given a real build value when it is formatted then it is returned unchanged', () => {
+    expect(formatAppInfoValue('build 42')).toBe('build 42');
+  });
 });
