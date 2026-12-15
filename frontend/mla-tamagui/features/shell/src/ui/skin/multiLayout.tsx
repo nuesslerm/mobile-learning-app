@@ -1,3 +1,4 @@
+import type { TextProps } from '@lib/skin';
 import type { BoxProps } from '@lib/skin/layout';
 import type { ComponentType } from 'react';
 import type { ViewStyle } from 'react-native';
@@ -21,4 +22,9 @@ export function Row(props: BoxProps) {
 
 export function Stack(props: BoxProps) {
   return <LayoutStack {...useLayoutProps(props, 'column')} />;
+}
+
+export function Text(props: TextProps) {
+  const Component = SKIN_BUNDLES![useRenderSkin()].skin.Text as ComponentType<TextProps>;
+  return <Component {...props} />;
 }
