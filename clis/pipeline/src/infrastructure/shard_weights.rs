@@ -38,6 +38,9 @@ pub(crate) fn unit_of(kind: &str, task: &str) -> Option<String> {
     if kind == "integration" && project.starts_with("crate-") && target.starts_with("replay-") {
         return Some(format!("{project}/{target}"));
     }
+    if kind == "integration" && project.starts_with("crate-") && target.starts_with("cargo-integration-") {
+        return Some(format!("{project}/{}", &target["cargo-integration-".len()..]));
+    }
     if kind == "flow" && project.starts_with("crate-") && target.starts_with("cargo-flow-") {
         return Some(format!("{project}/{}", &target["cargo-flow-".len()..]));
     }
@@ -331,6 +334,12 @@ mod tests {
         assert_eq!(unit_of("flow", "mla-tamagui:test:flow:tamagui:4").as_deref(), Some("mla-tamagui/test:flow:tamagui:4"));
         assert_eq!(unit_of("flow", "feature-profile:test:flow:ui").as_deref(), Some("feature-profile"));
         assert_eq!(unit_of("flow", "mla-tamagui:test:flow:orca").as_deref(), Some("mla-tamagui"));
+    }
+
+    #[test]
+    fn given_an_integration_group_task_when_unit_of_is_read_then_the_group_is_a_unit_of_its_crate() {
+        assert_eq!(unit_of("integration", "crate-t3-serve:cargo-integration-native_reconnect").as_deref(), Some("crate-t3-serve/native_reconnect"));
+        assert_eq!(unit_of("integration", "crate-t3-serve:cargo-integration").as_deref(), Some("crate-t3-serve"));
     }
 
     #[test]

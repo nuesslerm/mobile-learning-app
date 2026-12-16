@@ -13,6 +13,11 @@ inputs = ["../secrets/src/data/registry.json", "../vnc-auth-capture/Dockerfile",
 [package.metadata.flow.groups]
 ship = []
 tailnet = []
+# the one-file push table of deploy_legs.rs in three shares and the rest of that test: 182 s as one test
+legs_cases_1 = []
+legs_cases_2 = []
+legs_cases_3 = []
+legs_tail = []
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]

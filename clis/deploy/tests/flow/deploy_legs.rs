@@ -94,13 +94,28 @@ fn apps(legs: &[(String, Vec<String>)]) -> Vec<&str> {
     legs.iter().map(|(app, _)| app.as_str()).collect()
 }
 
+/// The round-robin share `part` of `parts` of a table of cases.
+pub(crate) fn share<T>(items: Vec<T>, part: usize, parts: usize) -> Vec<T> {
+    items.into_iter().skip(part).step_by(parts).collect()
+}
+
 #[test]
-fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
+fn given_a_table_cut_into_shares_when_every_share_is_taken_then_each_case_is_in_exactly_one() {
+    let table: Vec<usize> = (0..10).collect();
+    let mut seen: Vec<usize> = (0..3).flat_map(|p| share(table.clone(), p, 3)).collect();
+    seen.sort();
+    assert_eq!(seen, table);
+}
+
+/// The table of one-file pushes is cut into `parts` round-robin shares, one test module each (`legs_cases_<n>`), so no one test runs the minutes the whole table takes.
+pub(crate) fn push_cases(part: usize, parts: usize) {
     let repo = Repo::copy();
 
-    // Given nothing changed since the base, Then nothing ships and no update is published
-    let none = repo.plan_after(|_| {});
-    assert_eq!((apps(&repo.legs_after(|_| {})), none["easUpdate"].clone()), (Vec::<&str>::new(), json!({ "publish": false, "why": [] })));
+    if part == 0 {
+        // Given nothing changed since the base, Then nothing ships and no update is published
+        let none = repo.plan_after(|_| {});
+        assert_eq!((apps(&repo.legs_after(|_| {})), none["easUpdate"].clone()), (Vec::<&str>::new(), json!({ "publish": false, "why": [] })));
+    }
 
     // these services have a workspace of their own (backend/<service>/Cargo.toml and Cargo.lock): the shared backend workspace manifest
     // and lockfile are not an input of their images
@@ -172,7 +187,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the workspace file that sets how packages install", "pnpm-workspace.yaml", vec![], true),
     ];
     let mut wrong = Vec::new();
-    for (what, file, expected, update) in cases {
+    for (what, file, expected, update) in share(cases, part, parts) {
         // When one file changes, Then exactly the legs built from it ship, and the update is published when the app bundles it
         let plan = repo.plan_after(|dir| append(dir, file));
         let legs: Vec<(String, Vec<String>)> = plan["legs"].as_array().unwrap().iter().map(|l| (l["app"].as_str().unwrap().to_string(), l["why"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect())).collect();
@@ -184,6 +199,11 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         }
     }
     assert!(wrong.is_empty(), "every case is checked before the test fails:\n{}", wrong.join("\n"));
+}
+
+/// What is left of the push test after the table: the patched package, the CI outputs, the services' own lockfiles and a broken pnpm workspace (`legs_tail`).
+pub(crate) fn push_tail() {
+    let repo = Repo::copy();
 
     // When a package the app bundles is patched anew (pnpm writes the new patch hash wherever the lockfile names it), Then
     // no leg ships and the update is published, saying which package moved

@@ -786,7 +786,23 @@
       0.59
     ],
     "crate-deploy:cargo-flow": [
-      286.5,
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_cases_1": [
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_cases_2": [
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_cases_3": [
+      55.0,
+      0.58
+    ],
+    "crate-deploy:cargo-flow-legs_tail": [
+      45.0,
       0.58
     ],
     "crate-deploy:cargo-unit": [
@@ -1302,12 +1318,36 @@
       0.48
     ],
     "crate-pipeline:cargo-contract-nx_cache": [
-      461.5,
+      116.0,
       0.62
     ],
     "crate-pipeline:cargo-contract-nx_crates": [
       203.8,
       0.51
+    ],
+    "crate-pipeline:cargo-contract-nx_e2e_1": [
+      50.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_e2e_2": [
+      50.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_e2e_3": [
+      70.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_rerun_1": [
+      45.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_rerun_2": [
+      45.0,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_rerun_3": [
+      45.0,
+      0.62
     ],
     "crate-pipeline:cargo-flow": [
       102.4,
@@ -1466,7 +1506,11 @@
       0.49
     ],
     "crate-t3-serve:cargo-integration": [
-      301.0,
+      35.0,
+      0.61
+    ],
+    "crate-t3-serve:cargo-integration-native_reconnect": [
+      176.0,
       0.61
     ],
     "crate-t3-serve:replay-t3-core-attachments": [
@@ -2145,7 +2189,8 @@
       "crate-orca-serve/replay-orca-map-state": 25.0,
       "crate-orca-serve/replay-orca-map-terminal": 32.0,
       "crate-orca-serve/replay-orca-map-workspace": 38.0,
-      "crate-t3-serve": 252.0,
+      "crate-t3-serve": 40.0,
+      "crate-t3-serve/native_reconnect": 176.0,
       "crate-t3-serve/replay-t3-core-attachments": 118.0,
       "crate-t3-serve/replay-t3-core-core": 752.0,
       "crate-t3-serve/replay-t3-core-core_command": 279.0,
@@ -2215,7 +2260,7 @@
     "node-flow": {
       "@app/leetcode-auth-cookie-capture": 35.0,
       "@app/leetcode-backend": 71.0,
-      "@app/remote-chat-agent": 101.0,
+      "@app/remote-chat-agent": 215.0,
       "@backend/reporting-service": 52.0,
       "@feature/coding-agent": 107.0,
       "@lib/service-kit": 23.0,
@@ -2337,7 +2382,11 @@
       "crate-cdp": 18.0,
       "crate-cli-http": 24.0,
       "crate-conductor-serve": 26.0,
-      "crate-deploy": 265.0,
+      "crate-deploy": 55.0,
+      "crate-deploy/legs_cases_1": 55.0,
+      "crate-deploy/legs_cases_2": 55.0,
+      "crate-deploy/legs_cases_3": 55.0,
+      "crate-deploy/legs_tail": 45.0,
       "crate-electron-run": 15.0,
       "crate-exec-hosted": 8.0,
       "crate-exec-testkit": 232.0,
@@ -2362,8 +2411,14 @@
       "crate-orca-map-workspace": 12.0,
       "crate-orca-serve": 95.0,
       "crate-pipeline": 99.0,
-      "crate-pipeline/nx_cache": 487.0,
+      "crate-pipeline/nx_cache": 116.0,
       "crate-pipeline/nx_crates": 220.0,
+      "crate-pipeline/nx_e2e_1": 50.0,
+      "crate-pipeline/nx_e2e_2": 50.0,
+      "crate-pipeline/nx_e2e_3": 70.0,
+      "crate-pipeline/nx_rerun_1": 45.0,
+      "crate-pipeline/nx_rerun_2": 45.0,
+      "crate-pipeline/nx_rerun_3": 45.0,
       "crate-rca": 196.0,
       "crate-rca-code": 8.0,
       "crate-rca-core": 13.0,
