@@ -821,7 +821,7 @@ pub fn lane_shard_count(lane: &str, tests: &[Value], weights: &Weights, target_s
     let mut keys: Vec<String> = tests.iter().map(|t| t["name"].as_str().map_or_else(|| unit_key(t), str::to_string)).collect();
     keys.sort();
     keys.dedup();
-    let (mut total, mut largest, mut oversized, mut unmeasured) = (0u64, 0u64, Vec::new(), Vec::new());
+    let (mut costs, mut oversized, mut unmeasured) = (Vec::new(), Vec::new(), Vec::new());
     for key in &keys {
         let Some(cost) = weights.units.get(key).copied() else {
             unmeasured.push(key.clone());
@@ -833,11 +833,18 @@ pub fn lane_shard_count(lane: &str, tests: &[Value], weights: &Weights, target_s
             }
             oversized.push(format!("{key} ({cost} s)"));
         }
-        total += cost;
-        largest = largest.max(cost);
+        costs.push(cost);
     }
-    let shard = target_s.max(largest).max(1);
-    let count = (total.div_ceil(shard) as usize) + unmeasured.len();
+    // first-fit decreasing into shards of the target: a unit over it fills a shard alone, so two big units never share one
+    costs.sort_unstable_by(|a, b| b.cmp(a));
+    let mut bins: Vec<u64> = Vec::new();
+    for cost in costs {
+        match bins.iter_mut().find(|b| **b + cost <= target_s) {
+            Some(bin) => *bin += cost,
+            None => bins.push(cost),
+        }
+    }
+    let count = bins.len() + unmeasured.len();
     // one emulator at a time: the android lane is one shard
     let count = if lane == "android" { count.min(1) } else { count };
     Ok(LaneCount { count, oversized, unmeasured })
@@ -1302,7 +1309,7 @@ mod tests {
         // Given a flow stage with one crate unit and one package unit, weighed by the fixture
         let tests = vec![json!({"crate": "pipeline", "kind": "flow", "group": "nx_cache"}), json!({"crate": "deploy", "kind": "flow"})];
         let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
-        // When counted against a 300 s target, then the oversized unit sets the shard size and is reported
+        // When counted against a 300 s target, then the oversized unit fills a shard alone and is reported
         let plan = json!({"stages": {"flow-tests": tests}});
         let rust = super::lane_entries(&plan, "rust-flow");
         let c = super::lane_shard_count("rust-flow", &rust, &weights, 300, false).unwrap();
@@ -1310,6 +1317,10 @@ mod tests {
         // Then strict mode fails on it, and a lane with no live unit needs no shard
         assert!(super::lane_shard_count("rust-flow", &rust, &weights, 300, true).unwrap_err().contains("split the unit"));
         assert_eq!(super::lane_shard_count("node-flow", &super::lane_entries(&plan, "node-flow"), &weights, 300, true).unwrap().count, 0);
+        // And big units never share a shard: one of 457 s and three of 250 s take four, not the three the biggest unit's size would give
+        let four: Vec<_> = ["a", "b", "c", "d"].iter().map(|c| json!({"crate": c, "kind": "flow"})).collect();
+        let big = super::Weights { units: [("crate-a".to_string(), 457), ("crate-b".to_string(), 250), ("crate-c".to_string(), 250), ("crate-d".to_string(), 250)].into(), default: 1 };
+        assert_eq!(super::lane_shard_count("rust-flow", &four, &big, 150, false).unwrap().count, 4);
         // And a unit without a measured weight gets a shard of its own and is listed
         let none = super::Weights { units: Default::default(), default: 1 };
         let c = super::lane_shard_count("rust-flow", &rust, &none, 300, false).unwrap();
