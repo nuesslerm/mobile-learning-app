@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { WINDOW } from "../../core/series";
+import { groupName } from "../../core/rank";
 import { KINDS, fractionAt, frameOf, inFrame, kindOf, sampleIndexAt, type Kind } from "../../core/trace";
 import type { FunctionTime, TraceEvent } from "../../core/types";
 import { Card } from "./Card";
@@ -20,12 +21,13 @@ interface Props {
   times: number[];
   tops: FunctionTime[][];
   selected: TraceEvent | null;
+  highlight: string | null;
   cursor: number | null;
   onSelect: (event: TraceEvent | null, cursor: number | null) => void;
   onHover: (index: number | null) => void;
 }
 
-export function Waterfall({ events, times, tops, selected, cursor, onSelect, onHover }: Props) {
+export function Waterfall({ events, times, tops, selected, highlight, cursor, onSelect, onHover }: Props) {
   const frame = frameOf(times);
   if (!frame) return null;
   const visible = inFrame(events, frame);
@@ -55,7 +57,7 @@ export function Waterfall({ events, times, tops, selected, cursor, onSelect, onH
                   key={`${event.t}-${event.name}`}
                   accessibilityLabel={event.name}
                   onPress={() => onSelect(selected === event ? null : event, selected === event ? null : sampleIndexAt(event.t, frame, times.length))}
-                  style={[styles.bar, kind === "commit" ? { height: Math.max(3, Math.min(14, (event.durationMs / 40) * 14)), top: 29 - Math.max(3, Math.min(14, (event.durationMs / 40) * 14)) } : null, { left: `${left * 100}%`, width: `${width * 100}%`, backgroundColor: event.error ? colors.bad : KIND_COLOR[kind] }, selected === event ? styles.on : null]}
+                  style={[styles.bar, kind === "commit" ? { height: Math.max(3, Math.min(14, (event.durationMs / 40) * 14)), top: 29 - Math.max(3, Math.min(14, (event.durationMs / 40) * 14)) } : null, { left: `${left * 100}%`, width: `${width * 100}%`, backgroundColor: event.error ? colors.bad : KIND_COLOR[kind] }, selected === event ? styles.on : null, highlight !== null ? (groupName(event.name) === highlight ? styles.on : styles.dim) : null]}
                 />
               );
             })}
@@ -87,6 +89,7 @@ const styles = StyleSheet.create({
   track: { height: 34, position: "relative", borderTopWidth: 1, borderTopColor: colors.line },
   trackLabel: { position: "absolute", top: 1, left: 0, fontSize: 10, color: colors.muted },
   bar: { position: "absolute", top: 15, height: 14, borderRadius: 2, minWidth: 2, opacity: 0.85 },
+  dim: { opacity: 0.2 },
   on: { opacity: 1, borderWidth: 1, borderColor: colors.text },
   topSlot: { position: "absolute", top: 12, bottom: 0, justifyContent: "flex-end" },
   topBar: { width: "88%", borderRadius: 1 },

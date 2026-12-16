@@ -21,13 +21,15 @@ export interface View {
   speed: number;
   /** A saved summary to compare the current run against. */
   baseline: Summary | null;
+  /** The event group (see `groupName`) marked in the waterfall, or null. */
+  highlight: string | null;
 }
 
 const SUMMARY_EVERY_MS = 1000;
 
 /** The dashboard's state as an external store: it follows the feed while something is subscribed and stops when nothing is. */
 export function createStore(feed: PerfFeed) {
-  let view: View = { series: emptySeries(), summary: null, live: false, times: [], tops: [], events: [], cursor: null, selected: null, playing: false, speed: 1, baseline: null };
+  let view: View = { series: emptySeries(), summary: null, live: false, times: [], tops: [], events: [], cursor: null, selected: null, playing: false, speed: 1, baseline: null, highlight: null };
   const listeners = new Set<() => void>();
   let follower: Follower | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -110,6 +112,7 @@ export function createStore(feed: PerfFeed) {
       halt();
       set({ cursor: Math.max(0, Math.min(view.times.length - 1, cursor)) });
     },
+    highlight: (highlight: string | null) => set({ highlight: view.highlight === highlight ? null : highlight }),
     saveBaseline: () => set({ baseline: view.summary }),
     async clear() {
       halt();

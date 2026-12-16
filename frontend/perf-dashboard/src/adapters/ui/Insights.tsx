@@ -6,19 +6,21 @@ import type { Summary, TraceEvent } from "../../core/types";
 import { Card, Row } from "./Card";
 import { colors } from "./theme";
 
-function RankList({ title, rows, value }: { title: string; rows: Ranked[]; value: (r: Ranked) => string }) {
+function RankList({ title, rows, value, highlight, onHighlight }: { title: string; rows: Ranked[]; value: (r: Ranked) => string; highlight: string | null; onHighlight: (name: string) => void }) {
   return (
     <>
       <Text style={styles.heading}>{title}</Text>
       {rows.map((r) => (
-        <Row key={r.name} label={r.name} value={value(r)} />
+        <Pressable key={r.name} accessibilityLabel={`Highlight ${r.name}`} onPress={() => onHighlight(r.name)}>
+          <Row label={r.name} value={value(r)} color={r.name === highlight ? colors.warn : undefined} />
+        </Pressable>
       ))}
     </>
   );
 }
 
 /** Budgets that fail come first, then the slowest and most repeated events of the window. */
-export function Insights({ summary, events }: { summary: Summary; events: TraceEvent[] }) {
+export function Insights({ summary, events, highlight, onHighlight }: { summary: Summary; events: TraceEvent[]; highlight: string | null; onHighlight: (name: string) => void }) {
   const list = budgets(summary, events);
   const failing = list.filter((b) => !b.ok);
   return (
@@ -27,9 +29,9 @@ export function Insights({ summary, events }: { summary: Summary; events: TraceE
         <Row key={b.label} label={`${b.label} (budget ${b.limit})`} value={b.value} color={b.ok ? colors.good : colors.bad} />
       ))}
       <View style={styles.gap} />
-      <RankList title="Slowest events" rows={slowest(events)} value={(r) => `${r.maxMs.toFixed(0)} ms`} />
+      <RankList title="Slowest events" rows={slowest(events)} value={(r) => `${r.maxMs.toFixed(0)} ms`} highlight={highlight} onHighlight={onHighlight} />
       <View style={styles.gap} />
-      <RankList title="Most repeated events" rows={mostRepeated(events)} value={(r) => `${r.count} ×`} />
+      <RankList title="Most repeated events" rows={mostRepeated(events)} value={(r) => `${r.count} ×`} highlight={highlight} onHighlight={onHighlight} />
     </Card>
   );
 }
