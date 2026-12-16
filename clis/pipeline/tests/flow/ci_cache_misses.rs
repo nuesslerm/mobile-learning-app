@@ -230,7 +230,10 @@ fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_rec
 
     // Then the task's row names the workflow, job, attempt, cache stage and restored key, and says the directory held the hash while Nx's table did not
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    let rows = rows_of_local(&db, "SELECT WORKFLOW, GH_JOB, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'");
+    let rows = Connection::open(Path::new(&db))
+        .unwrap()
+        .query("SELECT WORKFLOW, GH_JOB, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'")
+        .unwrap_or_else(|e| panic!("{e}: the stage wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
     assert_eq!(
         rows,
         vec![json!({ "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
