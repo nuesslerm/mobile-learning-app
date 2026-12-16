@@ -586,6 +586,8 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_RUN_ID: "${{ github.run_id }}"
+          WF_CI_PG_SOURCE: SUPABASE_DB_URL
+          WF_CI_PG_DAYS: "14"
         run: "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""
   ci-gate:
     name: ci-gate
