@@ -219,6 +219,17 @@
         "^native"
       ]
     },
+    "test:flow:leetcode": {
+      "cache": true,
+      "metadata": {
+        "lane": "node-flow"
+      },
+      "inputs": [
+        "default",
+        "^contract",
+        "^native"
+      ]
+    },
     "test:integration": {
       "cache": true,
       "metadata": {
