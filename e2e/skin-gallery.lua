@@ -2,7 +2,7 @@
 platform: browser
 against: export
 timeout: 1000
-units: skin=tamagui scheme=dark; skin=orca scheme=dark
+units: skin=tamagui scheme=dark part=1; skin=tamagui scheme=dark part=2; skin=tamagui scheme=dark part=3; skin=tamagui scheme=dark part=4; skin=orca scheme=dark part=1; skin=orca scheme=dark part=2; skin=orca scheme=dark part=3; skin=orca scheme=dark part=4
 deal: units
 focus: true
 features: *
@@ -42,9 +42,14 @@ end
 
 local schemes = env.scheme and {env.scheme} or {"light", "dark"}
 
-local function capture(skin, sections)
+local PARTS = 4
+local part = tonumber(env.part)
+local function mine(index) return part == nil or index % PARTS == part % PARTS end
+
+local function capture(skin, sections, whole)
   for _, scheme in ipairs(schemes) do
-    for _, section in ipairs(sections) do
+    for index, section in ipairs(sections) do
+      if whole or mine(index) then
       run_flow(("When the %s section opens in %s, then the %s skin draws it as its golden"):format(section, scheme, skin), function()
         device:open_link(("%s/ds-golden-tests?section=%s&scheme=%s&skin=%s"):format(base, section, scheme, skin))
         device:assert_visible({id='SkinGallery-' .. section}, {timeout=60000})
@@ -52,6 +57,7 @@ local function capture(skin, sections)
         -- recorded on macOS, replayed on the Linux runners: a screen of large text differs by a little over the default 5 % there
         device:assert_screenshot(("gallery-%s-%s-%s"):format(skin, scheme, section), {threshold_percentage=92})
       end)
+      end
     end
   end
 end
@@ -75,6 +81,7 @@ end
 local skins = env.skin and {env.skin} or {"tamagui", "orca"}
 for _, skin in ipairs(skins) do
   capture(skin, SECTIONS)
-  capture_explorer(skin)
+  if mine(PARTS + 1) then capture_explorer(skin) end
 end
-for _, skin in ipairs(skins) do capture(skin, WITH_KEYBOARD) end
+-- the keyboard stays up for every later page: these run last, in the part that holds them
+if mine(PARTS) then for _, skin in ipairs(skins) do capture(skin, WITH_KEYBOARD, true) end end
