@@ -1,6 +1,7 @@
 //! What the cargo plugin keys each Rust task by (`tooling/nx/rust.ts`, plan rca-parity §3 "Fixes"), on a fixture under the real
 //! `nx.json`, `tooling/nx` and Nx, with `cargo` and the scripts doubled: each case plants one change and checks what `wf test run --stage` ran.
-use crate::nx_cache::{put_file, write_script};
+use crate::nx_cache::write_script;
+use crate::nx_hash::put_file;
 use crate::support::{node_path, repo_root, run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::cell::Cell;
