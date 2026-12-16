@@ -228,11 +228,23 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
     } else if p.flag("all") {
         crate::infrastructure::test_plan::Scope::All
     } else if p.flag("changed") {
-        crate::infrastructure::test_plan::Scope::Changed(git(&["diff", "--name-only", "--no-renames", "-z", &base, &sha]).unwrap_or_default().split_terminator('\0').map(str::to_string).collect())
+        match git(&["diff", "--name-only", "--no-renames", "-z", &base, &sha]) {
+            Some(out) => crate::infrastructure::test_plan::Scope::Changed(out.split_terminator('\0').map(str::to_string).collect()),
+            None => {
+                println!("{}", json!({ "error": format!("cannot plan: git diff {base} {sha} failed") }));
+                return 1;
+            }
+        }
     } else {
         crate::infrastructure::test_plan::Scope::Named(Vec::new())
     };
-    let packages = crate::infrastructure::verify::planned_packages(&repo()).unwrap_or_default();
+    let packages = match crate::infrastructure::verify::planned_packages(&repo()) {
+        Ok(v) => v,
+        Err(e) => {
+            println!("{}", json!({ "error": format!("cannot plan: the workspace packages are unreadable: {e}") }));
+            return 1;
+        }
+    };
     let mut planned = match crate::infrastructure::test_plan::plan(&repo(), &sha, p.flag("changed").then_some(base.as_str()), &scope, &books, &packages) {
         Ok(v) => v,
         Err(e) => {

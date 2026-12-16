@@ -422,9 +422,22 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
 }
 
 #[test]
+fn a_plan_whose_workspace_packages_cannot_be_listed_fails_and_says_so_instead_of_planning_without_them() {
+    // Given a checkout where pnpm cannot list the workspace
+    let s = SlotSandbox::new("wf-flow-nopnpm-");
+    s.stub("pnpm", "echo 'pnpm: not installed' >&2; exit 1");
+    // When the changed tests are planned
+    let r = s.run(&["ci", "plan", "tests", "--changed", "--base", "HEAD", "--json"], &[]);
+    // Then the plan fails and names the unreadable packages, rather than leaving a package's tests out
+    assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("cannot plan: the workspace packages are unreadable"), "{}{}", r.stdout, r.stderr);
+}
+
+#[test]
 fn the_repos_android_tests_run_against_the_update_and_the_browser_ones_against_the_export() {
     // Given the repository's own e2e tests
     let s = SlotSandbox::new("wf-flow-headers-");
+    s.stub("pnpm", "printf '[]'");
     let e2e = crate::support::repo_root().join("e2e").display().to_string();
     let r = s.run(&["ci", "plan", "tests", "--all", "--json"], &[("WF_TEST_E2E_DIR", e2e.as_str()), ("WF_TEST_REPO", s.repo.display().to_string().as_str())]);
     // When they are planned
