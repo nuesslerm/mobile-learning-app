@@ -158,22 +158,30 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
     Ok(json!({"name": name, "on": {"workflow_dispatch": {}, "push": {"branches": ["dev"]}}, "permissions": {"actions": "read", "contents": "read", "id-token": "write", "checks": "write"}, "env": {"BWS_CI_DEPLOY_ACCESS_TOKEN": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}, "jobs": out}))
 }
 
-/// The five independent report writers run side by side: none reads another's output, so the step lasts as long as the slowest.
-const REPORT_SCRIPT: &str = r#"mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
-# only the e2e lanes keep rows, so a run that skipped them has nothing to merge
-[ "${#files[@]}" -gt 0 ] || [ "$E2E_SKIPPED" = true ] || { echo "no job kept CI database rows"; exit 1; }
-names=(); pids=()
+/// The four independent report writers run side by side, then the database merge, which reads what they wrote.
+const REPORT_SCRIPT: &str = r#"names=(); pids=()
 start() { local name=$1; shift; "$@" >"$RUNNER_TEMP/report-$name.log" 2>&1 & names+=("$name"); pids+=($!); }
+finish() {
+  for i in "${!pids[@]}"; do
+    wait "${pids[$i]}" || { echo "::error::${names[$i]} failed"; failed=1; }
+    echo "::group::${names[$i]}"; cat "$RUNNER_TEMP/report-${names[$i]}.log"; echo "::endgroup::"
+  done
+  names=(); pids=()
+}
+failed=0
 start timings wf ci timings --send
 start resources wf ci resources --send
 start concurrency wf ci concurrency --phase end
 start cache-misses wf ci cache-misses --send
-[ "${#files[@]}" -eq 0 ] || start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 wf ci db merge "${files[@]}"
-failed=0
-for i in "${!pids[@]}"; do
-  wait "${pids[$i]}" || { echo "::error::${names[$i]} failed"; failed=1; }
-  echo "::group::${names[$i]}"; cat "$RUNNER_TEMP/report-${names[$i]}.log"; echo "::endgroup::"
-done
+finish
+# the merge folds in the rows the writers above kept in this job's own database, so it runs after them
+mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
+# only the e2e lanes keep rows, so a run that skipped them has nothing else to merge
+[ "${#files[@]}" -gt 0 ] || [ "$E2E_SKIPPED" = true ] || { echo "no job kept CI database rows"; exit 1; }
+if [ "${#files[@]}" -gt 0 ]; then
+  start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 wf ci db merge "${files[@]}"
+  finish
+fi
 exit $failed
 "#;
 

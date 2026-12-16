@@ -100,8 +100,15 @@ fn chrono_free_iso(secs: i64) -> String {
 }
 
 fn script(path: &std::path::Path, days: i64, only: &[String], runs: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
-    let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
-    let cutoff = newest - days * 86_400;
+    let cutoff = if runs.is_empty() {
+        let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
+        newest - days * 86_400
+    } else {
+        // the delta of a merge: time-keyed tables from an hour before the runs' first task or job
+        let list = runs.iter().map(|r| literal(&Value::String(r.clone()))).collect::<Vec<_>>().join(", ");
+        let first = format!("SELECT MIN(ts) AS m FROM (SELECT ts FROM CI_TASK WHERE run_id IN ({list}) UNION ALL SELECT ts FROM CI_JOB WHERE run_id IN ({list}))");
+        ci_db::query_file(path, &first)?.first().and_then(|r| r["m"].as_i64()).ok_or("the CI database holds no task or job of the merged runs")? - 3600
+    };
     let mut sql = String::from("BEGIN;\n");
     let mut counts = Vec::new();
     for (from, to, recent) in TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to)) {
