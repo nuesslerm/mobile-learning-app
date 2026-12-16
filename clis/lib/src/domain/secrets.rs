@@ -1,5 +1,5 @@
 //! Strings that look like a credential, found in a file a release would publish: the shapes the `wf` release scan refuses
-//! (`.github/workflows/pipeline.yml`, the `clis` job) and the wider ones below, without a regex engine (a prefix, then a run of
+//! and the wider ones below, without a regex engine (a prefix, then a run of
 //! characters of one kind), plus any value the vault holds.
 
 fn run(text: &str, prefix: &str, min: usize, ok: impl Fn(char) -> bool) -> bool {

@@ -16,3 +16,18 @@ mod nx_crates;
 mod nx_hash;
 #[path = "flow/nx_plan.rs"]
 mod nx_plan;
+#[path = "flow/nx_e2e_1.rs"]
+mod nx_e2e_1;
+#[path = "flow/nx_e2e_2.rs"]
+mod nx_e2e_2;
+#[path = "flow/nx_e2e_3.rs"]
+mod nx_e2e_3;
+#[path = "flow/nx_rerun.rs"]
+mod nx_rerun;
+#[path = "flow/nx_rerun_1.rs"]
+mod nx_rerun_1;
+#[path = "flow/nx_rerun_2.rs"]
+mod nx_rerun_2;
+#[path = "flow/nx_rerun_3.rs"]
+mod nx_rerun_3;
+

@@ -9,8 +9,6 @@ mod support;
 mod workspace_deps;
 #[path = "flow/ast_rules.rs"]
 mod ast_rules;
-#[path = "flow/caller_drift.rs"]
-mod caller_drift;
 #[path = "flow/cargo_inputs.rs"]
 mod cargo_inputs;
 #[path = "flow/check.rs"]
@@ -57,10 +55,6 @@ mod e2e_backends;
 mod workflow_steps;
 #[path = "flow/e2e_nx_cache.rs"]
 mod e2e_nx_cache;
-#[path = "flow/core_tests_stage_bound.rs"]
-mod core_tests_stage_bound;
-#[path = "flow/integration_bundles.rs"]
-mod integration_bundles;
 #[path = "flow/hook_launcher.rs"]
 mod hook_launcher;
 #[path = "flow/layout.rs"]

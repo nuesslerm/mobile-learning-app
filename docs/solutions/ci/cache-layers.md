@@ -2,6 +2,8 @@
 title: Build cache layers and backends
 ---
 
+> Historical: this page describes the reusable `pipeline.yml` pipeline and its callers, removed on 16 Dec 2026. The only CI workflow now is `ci-compiled-graph.yml` (`ci-pipeline-on-the-vm.md`).
+
 # Build cache layers and backends
 
 Hosted CI stores Nx task results in Azure Blob Storage. It normally stores sccache and pnpm archives in GitHub Actions. Use `gh cache list` to inspect Actions archives and `wf ci cache-health` to check a run. `wf cache status` reports usage for the configured `blob` store.

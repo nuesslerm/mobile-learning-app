@@ -7,7 +7,6 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("ci live", false, include_str!("help/wf__ci__live.txt")),
     ("ci prune", false, include_str!("help/wf__ci__prune.txt")),
     ("ci preflight", false, include_str!("help/wf__ci__preflight.txt")),
-    ("ci audit", false, include_str!("help/wf__ci__audit.txt")),
     ("ci comment", false, include_str!("help/wf__ci__comment.txt")),
     ("ci timings", false, include_str!("help/wf__ci__timings.txt")),
     ("ci progress", false, include_str!("help/wf__ci__progress.txt")),

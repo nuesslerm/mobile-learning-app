@@ -15,8 +15,14 @@ inputs = ["../secrets/src/data/registry.json", "../../nx.json", "../../.nxignore
 [package.metadata.contract.groups]
 nx_cache = ["tests/flow/nx_cache.rs"]
 nx_crates = ["tests/flow/nx_crates.rs"]
+nx_e2e_1 = ["tests/flow/nx_e2e_1.rs"]
+nx_e2e_2 = ["tests/flow/nx_e2e_2.rs"]
+nx_e2e_3 = ["tests/flow/nx_e2e_3.rs"]
 nx_hash = ["tests/flow/nx_hash.rs"]
 nx_plan = ["tests/flow/nx_plan.rs"]
+nx_rerun_1 = ["tests/flow/nx_rerun_1.rs"]
+nx_rerun_2 = ["tests/flow/nx_rerun_2.rs"]
+nx_rerun_3 = ["tests/flow/nx_rerun_3.rs"]
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]

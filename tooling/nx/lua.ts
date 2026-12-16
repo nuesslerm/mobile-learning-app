@@ -25,7 +25,7 @@ const HARNESS: Record<string, string[]> = {
     'clis/harness-core/src/domain/pixelmatch.rs',
   ],
   android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/**/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
-  ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**', '.github/workflows/ios-e2e-tests.yml'],
+  ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**'],
   browser: [
     'clis/harness-browser/src/**/*.rs',
     'clis/harness-browser/src/**/*.js',

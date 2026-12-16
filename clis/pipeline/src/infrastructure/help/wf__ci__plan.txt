@@ -1,7 +1,7 @@
 Usage: wf ci plan <tags|tests|shard-keys|needs|shard-weights|legs|mimic> [options]
 
-Everything the pipeline decides before its jobs run, in one place; the plan job of
-pipeline.yml and the mimic-record and track-contracts workflows call it. Each
+Everything the pipeline decides before its jobs run, in one place; the setup job of
+ci-compiled-graph.yml calls it. Each
 subcommand prints one JSON object (exit 0) or {schema: "ci-plan/1", ok: false, error,
 next} (exit 2 for a refusal); with --github-output it also appends the step outputs
 its jobs read to $GITHUB_OUTPUT.

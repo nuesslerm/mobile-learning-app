@@ -1856,7 +1856,7 @@ Options:
 
 ### `wf ci`
 
-What a workflow tells people about its own run: `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci audit` is the nightly audit of CI on dev (never a gate), `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the sealed CI database.
+What a workflow tells people about its own run: `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the sealed CI database.
 
 Usage: `wf ci [options] [command]`
 
@@ -1874,8 +1874,7 @@ Usage: wf ci [options] [command]
 What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
-everything the run needs is live, `wf ci audit` is the nightly audit of CI on dev
-(never a gate), `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db`
+everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db`
 keeps the sealed CI database (test runs, usage of the commands, health reports, the ledger).
 
 Options:
@@ -1887,8 +1886,6 @@ Commands:
   tidy [options]       Free the runner's disk when it is filling.
   preflight [options]  Check at the start that the cache, secrets, services and
                        runner are live and valid.
-  audit [options]      Nightly audit of CI on dev: one JSON verdict with the
-                       findings and their next steps; never fails a push.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
   cost         What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line
@@ -1927,8 +1924,8 @@ wf ci plan mimic --file - --github-output < message.txt
 ```text
 Usage: wf ci plan <tags|tests|shard-keys|needs|shard-weights|legs|mimic> [options]
 
-Everything the pipeline decides before its jobs run, in one place; the plan job of
-pipeline.yml and the mimic-record and track-contracts workflows call it. Each
+Everything the pipeline decides before its jobs run, in one place; the setup job of
+ci-compiled-graph.yml calls it. Each
 subcommand prints one JSON object (exit 0) or {schema: "ci-plan/1", ok: false, error,
 next} (exit 2 for a refusal); with --github-output it also appends the step outputs
 its jobs read to $GITHUB_OUTPUT.
@@ -2846,113 +2843,6 @@ Options:
   --sealed-file <path>     read and write a sealed file instead of the state ref
 
 Output: one JSON object; `ok` false with `error` and `next` on a failure.
-```
-
-</details>
-
-### `wf ci audit`
-
-Nightly audit of CI on dev: one JSON verdict with the findings and their next steps; never fails a push.
-
-Usage: `wf ci audit [options]`
-
-Examples:
-
-```sh
-wf ci audit
-wf ci audit --since 1793000000 --dry-run
-wf ci audit --run 77 --dry-run
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci audit [options]
-
-The nightly audit of CI on dev (04:00 Berlin time, .github/workflows/ci-audit.yml).
-It never gates or fails a push and always exits 0: it reads the completed runs of
-the CI workflow on dev since --since (default the last 24 hours), judges them and
-prints one JSON verdict with the findings and, for each finding, the next step.
-A run's wall time says little (a cold run and a replayed one differ by an hour),
-so each unit of work is judged against itself in the ledger (HEALTH_RPT.CI_TASKS
-and CI_JOBS in the autonomous database; WF_CI_LEDGER_FILE names a JSON lines
-file instead). Each judged run is recorded in the ledger for the next one.
-
-Findings (kind: what it means):
-
-  should-have-hit   a task ran although an earlier run already produced its
-                    result under the same input hash (and the task has been
-                    replayed from a cache before, so it can be cached, and the
-                    entry is under 13 days old): the cache did not serve it.
-                    A correctness fault (hard: true).
-  cache-read-only   a job whose build cache refused to write ("reads only for
-                    this run"), so nothing it built is reused. Hard.
-  degraded, rejected-write, seeded-lost
-                    the cache layers' own health, as `wf ci cache-health` judges
-                    it (a degraded store, a refused write, an entry the store
-                    acknowledged but does not hold). Hard.
-  pnpm-save-slow, drift, replayed-nothing
-                    the other `wf ci cache-health` findings (a slow pnpm save,
-                    tasks hashed differently, a seeded stage that replayed none)
-  pnpm-packed-outside-flow-tests
-                    a job other than WF_PNPM_SAVE_JOB (flow-tests) packed and
-                    uploaded the pnpm store
-  hit-ratio         a stage with at least 10 tasks over the window replayed less
-                    than hitRatioFloorPercent of them
-  key-drift         a task's input hash moved since the previous run although
-                    `nx show projects --affected` says nothing it depends on
-                    changed: something non-deterministic is in its key
-  slower-same-work  the same task and hash took slowerPercent and slowerSeconds
-                    more than its median in earlier runs: the machine was slow
-  runner-wait       a job waited more than waitSeconds for a runner that no
-                    other run was holding
-  idle              idlePercent of the wall time, and idleSeconds, passed
-                    between jobs with nothing running
-  io-wait           the VM's I/O wait peak over the run above ioWaitPeak percent
-  cpu-seconds       the VM's CPU-seconds over the run (average busy share of its
-                    2 cores times the wall time) above cpuSecondsThreshold plus
-                    cpuSecondsPerExtraDeploy for each deploy leg beyond the
-                    first; 0 turns it off
-  cpu-iowait        the CPU's own I/O wait peak over the run above cpuIowaitPeak
-                    percent (from reporting-service; skipped when unreachable)
-  cold-slower       on a forced cold run, a job over the median of the last four
-                    cold runs plus slackPercent and slackSeconds
-
-The thresholds are in .github/ci-audit.json (WF_CI_AUDIT_FILE names another
-file; a missing key keeps its default: slowerPercent 50, slowerSeconds 30,
-slackPercent 25, slackSeconds 60, floorSeconds 120, waitSeconds 600,
-idlePercent 5, idleSeconds 120, ioWaitPeak 60, cpuIowaitPeak 15,
-cpuSecondsThreshold 0, cpuSecondsPerExtraDeploy 0, hitRatioFloorPercent 0). They
-are thresholds, not gates: the nightly agent moves them with evidence
-(docs/runbooks/nightly-audit.md). A run with a failed or cancelled job is not
-judged for time and tasks (its timings say nothing) but its cache health still
-is, and a ledger that cannot be reached is said in the notes and skips the task
-checks.
-
-Environment: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID and
-GITHUB_SHA (the audit's own run; the judged runs come from the listing);
-optional GITHUB_STEP_SUMMARY, GITHUB_API_URL, WF_CI_LEDGER_FILE,
-CI_DB_KEY (the environment, then the vault; it opens the sealed
-ledger on the state ref), WF_PNPM_SAVE_JOB and WF_NX_BIN.
-
-Output, one JSON line (schema 1):
-  {schema, ok, since, runs: [{run, sha, cold, judged, reason, tasks, cpuSeconds,
-   findings}], findings: [{kind, run, subject, hard, wasteSeconds, message,
-   next}], stages: [{stage, replayed, tasks, hitRatioPercent}], threshold:
-   {cpuSecondsThreshold, cpuSecondsPerExtraDeploy, hitRatioFloorPercent, file},
-   notes, report}
-`ok` is true when nothing was found and null (with `reason`) when the runs could
-not be listed; `next` is what to do about that finding; `report` is the markdown
-that goes in the job summary.
-
-Options:
-  --since <seconds>  audit the runs that started at or after this epoch time
-                     (default: 24 hours ago)
-  --run <id>         audit this one run instead of listing (its sha is
-                     GITHUB_SHA)
-  --cold             with --run: the run was a forced cold run
-  --dry-run          judge and print, write no job summary and no ledger rows
-  -h, --help         display help for command
 ```
 
 </details>
@@ -8547,8 +8437,7 @@ Actions:
                          pass's runs; it prints a line per test {test, cached, ok, units, fromSha} and then {ok, stage, ran,
                          cached, units, warms}. --probe only prints {ok, stage, ran, cached, why} (nothing runs; why holds, per missing test, the nearest earlier run and the inputs that differ, `expired` or `never-stored`: schema in `wf cache nx --help`), so the job boots
                          the device only when a test runs; test flags after `--` always run fresh, and so does --fresh (every
-                         task of the stage again whatever Nx cached: the nightly CI audit's second pass, .github/workflows/
-                         ci-audit.yml). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
+                         task of the stage again whatever Nx cached: the cache audit's second pass). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
                          goes to one part; the parts are dealt out by sorted name, so the n machines of a stage agree and together run each once). Nx also reads and writes the shared build cache through a loopback shim
                          this command starts (`wf cache --help`); --fresh never starts it. No nx in the workspace is
                          an error (pnpm install). Exit 0 only when everything passed
@@ -8622,7 +8511,7 @@ Actions:
                          its own cargo tasks on the platform alone, a dependent never inherits it. --pins checks node,
                          pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
                          .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
-                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; the weekly audit runs it
+                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; a CI step can run it
   publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
                          CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir

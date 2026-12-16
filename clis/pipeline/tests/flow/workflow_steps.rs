@@ -12,9 +12,9 @@ pub fn read(path: &str) -> String {
 
 /// The `run: |` script of the step called `name`, dedented, from the file's text.
 pub fn step_script(text: &str, name: &str) -> String {
-    let head = text.find(&format!("- name: {name}\n")).unwrap_or_else(|| panic!("no step {name}"));
+    let head = text.find(&format!("name: {name}\n")).or_else(|| text.find(&format!("name: \"{name}\"\n"))).unwrap_or_else(|| panic!("no step {name}"));
     let mut lines = text[head..].split_inclusive('\n');
-    let step_indent = text[..head].rsplit('\n').next().map_or(0, |l| l.len());
+    let step_indent = text[..head].lines().rev().find(|l| l.trim_start().starts_with("- ")).map_or(0, |l| l.len() - l.trim_start().len());
     let first = lines.next().unwrap();
     let _ = first;
     let mut out = String::new();

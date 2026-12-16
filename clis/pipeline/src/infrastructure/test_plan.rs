@@ -338,7 +338,7 @@ fn outside_the_contract(file: &str) -> bool {
         return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "task_config.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
     }
     if file.contains("/tests/flow/") {
-        return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "nx_hash.rs" | "nx_plan.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
+        return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "nx_hash.rs" | "nx_plan.rs" | "nx_e2e_1.rs" | "nx_e2e_2.rs" | "nx_e2e_3.rs" | "nx_rerun.rs" | "nx_rerun_1.rs" | "nx_rerun_2.rs" | "nx_rerun_3.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
     }
     false
 }

@@ -502,7 +502,7 @@ fn the_pins_check_names_each_workflow_that_sets_up_a_node_other_than_the_one_mis
     // Then the sandbox's tools and every declared version agree with mise.toml
     let report = last_json(&r);
     assert_eq!((r.exit_code, report["ok"].clone(), report["declared"]["off"].clone()), (0, json!(true), json!([])), "{report}");
-    assert!(report["declared"]["checked"].as_u64().unwrap() > 10, "the workflows' setup-node steps and packageManager were not all read: {report}");
+    assert!(report["declared"]["checked"].as_u64().unwrap() >= 3, "the workflows' setup-node steps and packageManager were not all read: {report}");
 
     // When a workflow of a checkout sets up the floating `22` while the tools are right
     s.file("mise.toml", format!("[tools]\nnode = \"{}\"\npnpm = \"{}\"\n", pin("node"), pin("pnpm")));
@@ -541,53 +541,6 @@ fn no_workflow_or_action_sets_the_nx_cache_environment_wf_gives_nx() {
         .collect();
     // Then none does: wf starts the shim, resolves the links from the vault and says whether a run may write
     assert!(named.is_empty(), "{named:#?}");
-}
-
-fn pipeline_job(text: &str, job: &str) -> String {
-    let head = format!("\n  {job}:\n");
-    let start = text.find(&head).unwrap_or_else(|| panic!("no job {job}")) + 1;
-    let rest = &text[start + head.len() - 1..];
-    let end = rest.lines().skip(1).scan(0, |at, l| { *at += l.len() + 1; Some((*at, l)) }).find(|(_, l)| l.starts_with("  ") && !l.starts_with("   ") && l.trim_end().ends_with(':') && !l.trim_start().starts_with('#')).map(|(at, l)| at - l.len() - 1);
-    rest[..end.unwrap_or(rest.len())].to_string()
-}
-
-fn pipeline_line(block: &str, key: &str) -> String {
-    block.lines().find(|l| l.starts_with(&format!("    {key}:"))).unwrap_or_else(|| panic!("no {key}")).to_string()
-}
-
-#[test]
-fn a_red_test_stage_does_not_hide_the_e2e_jobs_but_still_blocks_the_deploy_but_not_the_production_update() {
-    // Given the pipeline workflow
-    let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/pipeline.yml")).unwrap();
-    let tests = ["core-tests", "integration-tests", "cli-e2e-tests"];
-    // When the jobs that ship are read
-    for job in ["clis"] {
-        let block = pipeline_job(&text, job);
-        let cond = pipeline_line(&block, "if");
-        let needs = pipeline_line(&block, "needs");
-        // Then they still wait on, and are skipped by, a red test, and neither parity job is a condition of shipping
-        for t in tests {
-            assert!(cond.contains(&format!("contains(fromJSON('[\"success\",\"skipped\"]'), needs.{t}.result)")), "{job} if: {cond}");
-            assert!(needs.contains(t), "{job} needs: {needs}");
-        }
-        assert!(!cond.contains("parity") && !needs.contains("parity"), "{job}");
-    }
-    // When the jobs that report e2e evidence are read
-    for job in ["eas-update", "browser-e2e-tests", "android-e2e-tests"] {
-        let cond = pipeline_line(&pipeline_job(&text, job), "if");
-        // Then a red test stage no longer skips them
-        for t in tests {
-            assert!(!cond.contains(&format!("needs.{t}.result")), "{job} if: {cond}");
-        }
-    }
-    // And the production EAS Update step, the one phones open, ships the head of dev whatever the tests say
-    let eas = pipeline_job(&text, "eas-update");
-    let step = &eas[eas.find("- name: Publish the EAS Update\n").expect("production step")..];
-    let step_if = step.lines().find(|l| l.trim_start().starts_with("if:")).unwrap();
-    assert!(step_if.contains("needs.plan.outputs.is_head == 'true'"), "{step_if}");
-    for t in tests {
-        assert!(!step_if.contains(&format!("needs.{t}.result")), "{step_if}");
-    }
 }
 
 #[test]
@@ -1003,32 +956,7 @@ fn a_probe_says_why_each_test_it_would_run_misses_against_the_earlier_runs_of_th
     assert_eq!(kept["tasks"]["e2e-typing:e2e-android"].as_array().map(Vec::len), Some(1), "a probe records nothing: {kept}");
 }
 
-#[test]
-fn given_the_pipeline_when_the_sharded_test_jobs_are_read_then_runs_of_the_same_inputs_share_one_group_whose_pending_job_may_be_replaced_but_no_running_job_is_cancelled() {
-    // Given the pipeline workflow
-    let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/pipeline.yml")).unwrap();
-    // When the concurrency groups of the sharded test jobs are read
-    for (job, keys) in [("core-tests", "core_shard_keys"), ("integration-tests", "integration_shard_keys"), ("cli-e2e-tests", "cli_e2e_shard_keys")] {
-        let block = pipeline_job(&text, job);
-        let group = block.lines().find(|l| l.trim_start().starts_with("group:")).unwrap_or_else(|| panic!("no group in {job}"));
-        // Then the group holds the caller workflow and the shard's input key, not the run id: identical work of one workflow waits as a pending job that a newer run may replace (the owner accepts it),
-        // a fix with other inputs starts at once, and a job that already runs is never cancelled
-        assert!(group.contains(keys) && group.contains("github.workflow") && group.contains("matrix.shard, fromJSON") && !group.contains("run_id"), "{job}: {group}");
-        assert!(block.contains("cancel-in-progress: false") && !block.contains("cancel-in-progress: true"), "{job}: a running job is never cancelled");
-    }
-}
 
-#[test]
-fn given_the_pipeline_when_the_report_job_reads_the_plan_then_the_shard_keys_of_every_keyed_stage_reach_the_steps_that_record_the_groups() {
-    // Given the pipeline workflow
-    let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/pipeline.yml")).unwrap();
-    let report = pipeline_job(&text, "report");
-    // When the two steps that write CI_JOB rows and the comment are read
-    // Then each is given the keys of the integration, core and cli e2e shards, which the recorded group strings are built from
-    for var in ["WF_CI_SHARD_KEYS: ${{ needs.plan.outputs.integration_shard_keys }}", "WF_CI_CORE_SHARD_KEYS: ${{ needs.plan.outputs.core_shard_keys }}", "WF_CI_CLI_E2E_SHARD_KEYS: ${{ needs.plan.outputs.cli_e2e_shard_keys }}"] {
-        assert_eq!(report.matches(var).count(), 2, "{var}");
-    }
-}
 
 /// A cargo workspace of the chain `chain` (an integration suite whose traces refresh the `demo` coverage table) and the unrelated `other`, with the
 /// table's `pending` count.
@@ -1115,7 +1043,7 @@ fn given_hosted_test_workflows_when_cache_steps_are_read_then_nx_uses_azure_and_
     let root = crate::support::repo_root().join(".github");
     let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
     // Given the production workflows that run Nx test stages
-    for path in ["pipeline.yml", "e2e-tests.yml", "ios-e2e-tests.yml"] {
+    for path in ["ci-compiled-graph.yml", "e2e-tests.yml"] {
         // When their cache steps are read, Then each uses Azure for Nx without restoring an Nx archive
         let workflow = read(&format!("workflows/{path}"));
         assert!(workflow.contains("uses: ./.github/actions/azure-nx-cache"), "{path}");
@@ -1123,9 +1051,9 @@ fn given_hosted_test_workflows_when_cache_steps_are_read_then_nx_uses_azure_and_
         assert!(!workflow.contains("path: .nx/cache"), "{path}");
     }
     // Along the nested calls, each browser and Android job grants the e2e workflow's permissions.
-    let workflow = read("workflows/pipeline.yml");
-    let permissions = "permissions:\n      actions: read\n      contents: read\n      id-token: write\n    uses: ./.github/workflows/e2e-tests.yml";
-    assert_eq!(workflow.matches(permissions).count(), 2);
+    let workflow = read("workflows/ci-compiled-graph.yml");
+    let permissions = "uses: ./.github/workflows/e2e-tests.yml\n    permissions:\n      actions: read\n      contents: read\n      id-token: write\n";
+    assert_eq!(workflow.matches(permissions).count(), 3);
     // And the pnpm store still has its own GitHub Actions restore and save
     let setup = read("actions/hosted-setup/action.yml");
     assert!(setup.contains("actions/cache/restore@") && setup.contains("actions/cache/save@"));

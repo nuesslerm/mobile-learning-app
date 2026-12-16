@@ -141,7 +141,7 @@ fn fail(message: &str, next: &str) -> i32 {
     1
 }
 
-/// The concurrency group of a job when it is a shard with a key, as `pipeline.yml` spells it: caller workflow, the shard's own number (so shards of one run never share a group, whatever their keys), the shard's input key and `-fresh` for a run with the
+/// The concurrency group of a job when it is a shard with a key, as the generated workflow spells it: caller workflow, the shard's own number (so shards of one run never share a group, whatever their keys), the shard's input key and `-fresh` for a run with the
 /// caches off, so the same shard of runs with the same inputs shares a group. Each `WF_CI_*_SHARD_KEYS` is the plan's JSON array with a leading empty key, which makes the 1-based shard
 /// number its index.
 pub(crate) fn group_of(stage: &str, shard: &str) -> Option<String> {

@@ -12,6 +12,8 @@ applies_when:
 tags: [ci, shards, concurrency, nx-cache]
 ---
 
+> Historical: this page describes the reusable `pipeline.yml` pipeline and its callers, removed on 16 Dec 2026. The only CI workflow now is `ci-compiled-graph.yml` (`ci-pipeline-on-the-vm.md`).
+
 ## The split
 
 `clis/pipeline` deals the flow and integration tests to the caller's `shards` machines by unit key, not round-robin. A unit is a package, a crate (`crate-<crate>`) or, for flow, contract, integration and e2e groups, `crate-<crate>/<group>` (the crate's own key is then the rest of the suite, with its unit and clippy kinds; the runner names a flow or contract group's span `crate-<crate>/<group>` in `CI_UNIT`, as the weights key); its weight is what the CI database measured: the median seconds over its runs (its `CI_UNIT` span, else its Nx tasks that ran; a cache replay is no sample), with the stage's median as the default for a unit not measured yet. The run's first job pins them (`wf ci plan shard-weights --pin`, in `build-wf`) beside `wf`, so every shard of a run deals from one snapshot, and a job without them fails: there is no committed file and no fallback. `ci-report` merges every job's rows into the sealed database at the end of each run, and the merge commit on `refs/wf/state` lists what changed (rows per table, runs, pruned runs); a push to that ref starts no workflow. The units are dealt longest first to the lightest shard (`assign` in `test_plan.rs`), so the same commit always puts the same unit on the same shard and a shard's Nx cache key and CI timing row mean the same thing from run to run. The tests in `shard_tests` pin the dealing against `data/shard-weights.fixture.json`.

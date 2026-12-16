@@ -1,6 +1,6 @@
 //! What Nx did with each task of a run, read from the `run.json` it leaves beside its cache (`~/.nx/<workspace id>/cache/run.json`,
 //! overwritten by every `nx` invocation): the task, its input hash, whether it ran or replayed, and its milliseconds. One
-//! `wf: nx ledger {...}` line carries them into the job log, where `wf ci audit` judges which misses should have been hits.
+//! `wf: nx ledger {...}` line carries them into the job log, where the ledger records which tasks ran.
 use serde_json::{json, Value};
 use std::path::Path;
 use std::time::SystemTime;
@@ -194,7 +194,7 @@ fn cpu_share(tasks: &[TaskRun], task: &TaskRun, cpu_seconds: f64) -> f64 {
     cpu_seconds * task.ms as f64 / total as f64
 }
 
-/// Writes the tasks to the ledger from the job itself, keyed like the rows `wf ci audit` merges later, so the ledger holds every run's tasks
+/// Writes the tasks to the ledger from the job itself, keyed like the rows the ledger merges later, so the ledger holds every run's tasks
 /// whether or not GitHub keeps the job's log (it has not, since 31 Oct 00:19 UTC).
 fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
     let var = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());

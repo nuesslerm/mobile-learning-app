@@ -13,7 +13,7 @@ name: e2e tests
 # every run. A browser dispatch needs a commit whose wf has `wf test prepare --web` and whose scripts say `against: export`: an
 # older one ran against a Metro that no longer exists.
 on:
-  # pipeline.yml calls this as its last jobs, so a push to dev runs dev's own copy (a workflow_run trigger would run main's).
+  # ci-compiled-graph.yml calls this as its last jobs, so a push to dev runs dev's own copy (a workflow_run trigger would run main's).
   workflow_call:
     inputs:
       artifact_suffix:
@@ -156,7 +156,7 @@ jobs:
       # the runner has the SDK emulator as a local process, which reaches the runner's host at 10.0.2.2
       WF_ANDROID_SERIAL: emulator-5554
       WF_ANDROID_STUB_HOST: 10.0.2.2
-      # the leetcode token the EAS Update of branch e2e baked in (pipeline.yml eas-update); the backend started here takes it
+      # the leetcode token the EAS Update of branch e2e baked in (ci-compiled-graph.yml eas-android); the backend started here takes it
       E2E_LEETCODE_BEARER: e2e-loopback-bearer
       # the Android tests load that variant, which dials the runner's backends as 10.0.2.2:8787 and :8789
       WF_EAS_UPDATE_BRANCH: ${{ inputs.update_branch || (inputs.platform == 'android' && 'e2e' || 'dev') }}
@@ -267,9 +267,9 @@ jobs:
           # the Android update dials the runner as 10.0.2.2 on the production ports, so those are the ports there; the browser export bakes the same
           # urls, so one export serves every runner
           ports="--rca-port 8787 --leetcode-port 8789"
-          # shellcheck disable=SC2086
           # the device suite's paired case pairs the app with a desktop on this runner; a page has no such case
           desktop=$([ "$PLATFORM" = android ] && echo ",agent-desktop" || true)
+          # shellcheck disable=SC2086
           wf test backends up --only "stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
           jq -e '.ok' "$RUNNER_TEMP/backends.json" >/dev/null
       - name: The emulator's host setup

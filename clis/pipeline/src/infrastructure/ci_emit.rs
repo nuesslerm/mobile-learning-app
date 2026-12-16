@@ -273,7 +273,7 @@ pub fn run(verb: &str, rest: &[String]) -> Option<i32> {
     }
     let parsed = parse_spec(rest, &SPEC)?;
     let fail = |why: String| {
-        println!("{}", json!({"ok": false, "error": why, "next": "wf ci generate --spec jobs.json --out .github/workflows/ci.yml"}));
+        println!("{}", json!({"ok": false, "error": why, "next": "wf ci generate --spec jobs.json --out .github/workflows/<name>.yml"}));
         Some(1)
     };
     let Some(path) = parsed.val("spec") else { return fail("--spec <file> is required".into()) };

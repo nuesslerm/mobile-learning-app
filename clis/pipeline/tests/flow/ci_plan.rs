@@ -85,9 +85,6 @@ fn a_replay_marker_with_rows_hands_the_prefixes_to_the_capture_and_one_without_h
     // Then the plan carries the prefixes as one comma-joined value in the JSON and the step outputs, and the whole replay an empty one
     assert_eq!((sliced.run.exit_code, sliced.json["rows"].clone(), out(&sliced, "rows")), (0, json!("orca.settings.,orca.state.get"), Some("orca.settings.,orca.state.get".into())), "{}", sliced.json);
     assert_eq!((whole.run.exit_code, whole.json["rows"].clone(), out(&whole, "rows")), (0, json!(""), Some(String::new())));
-    // And the capture leg of the workflow hands that output to `wf mimic capture --rows`
-    let text = std::fs::read_to_string(reporoot().join(".github/workflows/mimic-record.yml")).unwrap();
-    assert!(text.contains("ROWS: ${{ needs.plan.outputs.rows }}") && text.contains("flags=\"--rows $ROWS\""), "the capture leg does not pass rows to --rows");
 }
 
 #[test]
@@ -169,49 +166,6 @@ fn every_set_of_the_repository_that_can_record_is_planned_with_its_provision_blo
             let error = r.json["error"].as_str().unwrap_or("");
             assert!(r.run.exit_code == 0 || !error.contains("provision"), "{rel}: {}", r.json);
         }
-    }
-}
-
-/// Every `<prefix>.<key>` the workflow text reads.
-fn keys_read(text: &str, prefix: &str) -> std::collections::BTreeSet<String> {
-    regex::Regex::new(&format!(r"{}\.([A-Za-z_]+)", regex::escape(prefix))).unwrap().captures_iter(text).map(|c| c[1].to_string()).collect()
-}
-
-#[test]
-fn every_key_the_workflows_read_from_the_plan_is_written_by_wf_ci_plan_mimic_for_a_record_and_a_replay() {
-    // Given the workflow that runs the capture, and a checkout with a recorded set that has a provision block
-    let text = std::fs::read_to_string(reporoot().join(".github/workflows/mimic-record.yml")).unwrap();
-    let root = checkout(&["a/alpha"]);
-    std::fs::write(root.path().join("a/alpha/cassette.json"), "{}").unwrap();
-    for message in ["[record alpha]", "[replay alpha]"] {
-        // When the marker is planned
-        let r = mimic(root.path(), message);
-        assert_eq!(r.run.exit_code, 0, "{message}: {}", r.json);
-        // Then every needs.plan.outputs.<x> is a step output of the plan, and every matrix.<x> a key of each job
-        for key in keys_read(&text, "needs.plan.outputs") {
-            assert!(out(&r, &key).is_some(), "{message}: the workflow reads needs.plan.outputs.{key}, wf ci plan mimic does not write it: {}", r.output);
-        }
-        let job = r.json["matrix"]["include"][0].as_object().unwrap();
-        for key in keys_read(&text, "matrix") {
-            assert!(job.contains_key(&key), "{message}: the workflow reads matrix.{key}, the plan does not emit it: {job:?}");
-        }
-    }
-    // And the workflows call the plan through the verb and no other marker parser is left
-    for file in ["mimic-record.yml", "track-contracts.yml"] {
-        let text = std::fs::read_to_string(reporoot().join(".github/workflows").join(file)).unwrap();
-        assert!(text.contains("wf ci plan mimic --file - --github-output"), "{file} does not plan through wf ci plan mimic");
-    }
-}
-
-#[test]
-fn the_workflow_gate_starts_only_on_the_marker_forms_the_parser_accepts() {
-    // Given the gate condition of the workflow that starts it: the router of the commit-tag triggers
-    let text = std::fs::read_to_string(reporoot().join(".github/workflows/scheduled-triggers.yml")).expect("the scheduled-triggers workflow");
-    for word in ["record", "replay"] {
-        // Then it matches a marker at the start of the message and at the start of a later line, as the parser does, and not anywhere in a line
-        assert!(text.contains(&format!("startsWith(github.event.head_commit.message, '[{word} ')")), "{word}: no start-of-message form");
-        assert!(text.contains(&format!("format('{{0}}[{word} ', fromJSON('\"\\n\"'))")), "{word}: no start-of-line form");
-        assert!(!text.contains(&format!("contains(github.event.head_commit.message, '[{word} ')")), "{word}: a mid-line match would start the run for prose");
     }
 }
 

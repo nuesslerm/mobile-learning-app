@@ -1,6 +1,6 @@
 name: Setup job
 description: >-
-  What a job of pipeline.yml needs before its own steps on a GitHub-hosted runner: the tailnet, toolchains and the wf artifact (the hosted-setup
+  What a job of ci-compiled-graph.yml needs before its own steps on a GitHub-hosted runner: the tailnet, toolchains and the wf artifact (the hosted-setup
   action), or for a job that builds wf itself (`wf-source: none`) only the tailnet and the vault client. The caller has checked the repository out.
 inputs:
   wf-source:

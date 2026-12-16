@@ -353,7 +353,6 @@ mod workflow_file_tests {
     #[test]
     fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_the_hosted_workflow_is_its_own_and_anything_else_is_the_default() {
         assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-compiled-graph.yml@refs/heads/dev")), "ci-compiled-graph.yml");
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-compiled-graph.yml");
         assert_eq!(workflow_file(None), "ci-compiled-graph.yml");
     }
 }

@@ -1,4 +1,4 @@
-//! The marker an empty commit to `dev` carries to start a reference-capture job on a GitHub-hosted runner (`.github/workflows/mimic-record.yml`):
+//! The marker an empty commit to `dev` carries to start a reference-capture job on a GitHub-hosted runner:
 //!
 //! ```text
 //! marker  = "[" action 1*( " " word ) "]"
@@ -7,7 +7,7 @@
 //! set     = a cassette set: its directory name, or its path from the repository root; the directory holds a mimic.toml
 //! ```
 //!
-//! The marker is a line of its own that begins with `[` (the workflow's `if:` looks for `[record ` or `[replay ` at the start of the message or of
+//! The marker is a line of its own that begins with `[` (a job's `if:` looks for `[record ` or `[replay ` at the start of the message or of
 //! a line, so the two agree): prose that mentions the text mid-line starts nothing. One marker per message; a message without one starts nothing. `chunk=<n>` is the minutes one `wf mimic record --max-minutes` call may take
 //! (default 10, 1 to 60); `rows=` limits a replay to the interactions whose row starts with a prefix and checks the known gaps of that slice; `fresh` drops the checkpoint of an earlier run so the record starts over.
 use std::path::{Path, PathBuf};
