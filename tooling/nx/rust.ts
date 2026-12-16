@@ -11,6 +11,7 @@ type ProjectConfiguration = NonNullable<CreateNodesResult['projects']>[string];
 type Input = string | { fileset: string } | { runtime: string } | { externalDependencies: string[] } | { input: string; projects: string[] };
 
 interface RustTask {
+  dependsOn?: string[];
   executor: string;
   cache: boolean;
   inputs: Input[];
@@ -346,6 +347,9 @@ const ciTags = (target: string): string[] | null => {
 };
 // `build` is no lane: it is the `wf` build, keyed so its cache entry says when the binaries must be rebuilt
 // The binaries `install-wf` builds in one `cargo build` and puts beside `wf`
+const RCA_SERVICE = 'rca-service';
+const RCA_EXEC = 'rca-exec';
+const RCA_BINS = '.agents/tmp/rca-bins';
 const WF_BINARIES = ['t3-serve', 'conductor-serve', 'orca-serve', 'rca-exec', 'wf-mimic', 'wf'];
 const withCiTags = (targets: Record<string, RustTask | undefined>): Record<string, RustTask | undefined> =>
   Object.fromEntries(
@@ -690,12 +694,46 @@ export const createNodes: CreateNodes = [
             },
           }
         : {};
+      // `build-rca`: `rca-service` and `rca-exec` built once and cached, copied to RCA_BINS; the integration tasks of a crate that `uses`
+      // both depend on it and get `RCA_SERVICE_BIN` and `RCA_EXEC_BIN`, so no test builds them cold (the helpers build only when unset)
+      const rcaBins = c.name === RCA_SERVICE ? [all.get(RCA_SERVICE), all.get(RCA_EXEC)].filter((b): b is Crate => Boolean(b)) : [];
+      const buildRca = rcaBins.length === 2
+        ? {
+            'build-rca': {
+              ...rustTask(
+                [
+                  'rustProduction',
+                  '^rustProduction',
+                  { externalDependencies: [] },
+                  ...tier,
+                  { input: 'rustProduction', projects: [...new Set(closure(rcaBins).filter((b) => b.name !== c.name).map(projectOf))] },
+                  ...fileSets([], rcaBins.flatMap((b) => workspaceFiles(b.manifest))),
+                  ...rcaBins.map((b) => lockSlice(b.manifest, [b.name])),
+                ],
+                `mkdir -p ${RCA_BINS} && ${rcaBins
+                  .map((b) => `cargo build --locked -p ${b.name} --bin ${b.name} --manifest-path ${b.manifest} && cp ${dirname(b.manifest)}/target/debug/${b.name} ${RCA_BINS}/${b.name}`)
+                  .join(' && ')}`
+              ),
+              outputs: rcaBins.map((b) => `{workspaceRoot}/${RCA_BINS}/${b.name}`),
+              metadata: { job: 'rca-build' },
+            },
+          }
+        : {};
+      const usesRca = [RCA_SERVICE, RCA_EXEC].every((n) => c.integration.uses.includes(n)) && all.has(RCA_SERVICE);
+      const withRcaBins = (t: RustTask): RustTask =>
+        usesRca
+          ? {
+              ...t,
+              dependsOn: [`${projectOf(all.get(RCA_SERVICE)!)}:build-rca`],
+              options: { ...t.options, command: t.options.command.replace('cargo test', `RCA_SERVICE_BIN="$PWD/${RCA_BINS}/${RCA_SERVICE}" RCA_EXEC_BIN="$PWD/${RCA_BINS}/${RCA_EXEC}" cargo test`) },
+            }
+          : t;
       const targets = {
         ...(flow ? { 'cargo-flow': flow } : {}),
         ...flowTargets,
-        ...(integration ? { 'cargo-integration': integration } : {}),
-        ...integrationTargets,
-        ...(integration ? replayTargets : {}),
+        ...(integration ? { 'cargo-integration': withRcaBins(integration) } : {}),
+        ...Object.fromEntries(Object.entries(integrationTargets).map(([k, t]) => [k, withRcaBins(t)])),
+        ...(integration ? Object.fromEntries(Object.entries(replayTargets).map(([k, t]) => [k, withRcaBins(t)])) : {}),
         ...(verifyDeployed ? { 'cargo-verify-deployed': verifyDeployed } : {}),
         ...(contract ? { 'cargo-contract': contract } : {}),
         ...contractTargets,
@@ -708,7 +746,7 @@ export const createNodes: CreateNodes = [
         tags: ['rust'],
         namedInputs: NATIVE,
         implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
-        targets: withCiTags({ ...clippy, ...targets, ...unit, ...build }) as ProjectConfiguration['targets'],
+        targets: withCiTags({ ...clippy, ...targets, ...unit, ...build, ...buildRca }) as ProjectConfiguration['targets'],
       };
     }
     // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too
