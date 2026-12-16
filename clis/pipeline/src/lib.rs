@@ -42,7 +42,7 @@ pub fn run_test(rest: &[String]) -> Option<i32> {
         "publish" => publish_verb(rest),
         "drift" => nx_drift::run(&rest[1..]),
         "backends" => Some(e2e_backends::run(&rest[1..])),
-        "run" if rest.iter().any(|a| a == "--stage") => Some(e2e_tests::run_stage(&rest[1..])),
+        "run" if rest.iter().any(|a| a == "--stage" || a == "--lane") => Some(e2e_tests::run_stage(&rest[1..])),
         _ => None,
     }
 }

@@ -758,7 +758,7 @@ pub(crate) fn stage_scope() -> wf_bucket::cache::Scope {
 pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
     let tests = plan["stages"][stage].as_array().cloned().unwrap_or_default();
     if rest.iter().any(|a| a == "--count") {
-        return print_lane_count(stage, &tests, rest);
+        return print_lane_count(plan, rest);
     }
     let root = tq::repo();
     let nx = match crate::infrastructure::nx::bin(&root) {
@@ -793,7 +793,7 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
     let tests = match rest.iter().position(|a| a == "--shard") {
         Some(i) => match rest.get(i + 1).and_then(|v| parse_shard(v)) {
             Some((index, count)) => match lane {
-                Some(lane) => shard_of(stage, &lane_tests(stage, lane, &tests), index, count),
+                Some(lane) => shard_with(&lane_tests(stage, lane, &tests), index, count, &Weights::of_lane(lane)),
                 None => shard_in_plan(stage, plan, index, count),
             },
             None => {
@@ -819,10 +819,8 @@ pub struct LaneCount {
     pub unmeasured: Vec<String>,
 }
 
-pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<LaneCount, String> {
-    let own = if matches!(stage, "typecheck-lint-unit-tests" | "flow-tests") { lane_tests(stage, lane, tests) } else { tests.to_vec() };
-    let by_name = matches!(stage, "browser-e2e-tests" | "android-e2e-tests" | "ios-e2e-tests");
-    let mut keys: Vec<String> = own.iter().map(|t| if by_name { t["name"].as_str().unwrap_or_default().to_string() } else { unit_key(t) }).collect();
+pub fn lane_shard_count(lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<LaneCount, String> {
+    let mut keys: Vec<String> = tests.iter().map(|t| t["name"].as_str().map_or_else(|| unit_key(t), str::to_string)).collect();
     keys.sort();
     keys.dedup();
     let (mut total, mut largest, mut oversized, mut unmeasured) = (0u64, 0u64, Vec::new(), Vec::new());
@@ -842,53 +840,55 @@ pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weig
     }
     let shard = target_s.max(largest).max(1);
     let count = (total.div_ceil(shard) as usize) + unmeasured.len();
-    // one emulator at a time: the Android stage is one shard
-    let count = if stage == "android-e2e-tests" { count.min(1) } else { count };
+    // one emulator at a time: the android lane is one shard
+    let count = if lane == "android" { count.min(1) } else { count };
     Ok(LaneCount { count, oversized, unmeasured })
 }
 
-fn print_lane_count(stage: &str, tests: &[Value], rest: &[String]) -> i32 {
+/// `wf test run --lane <lane> --count`: the shards the lane needs on this push, from the entries of the plan that carry its tags.
+fn print_lane_count(plan: &Value, rest: &[String]) -> i32 {
     let value = |flag: &str| rest.iter().position(|a| a == flag).and_then(|i| rest.get(i + 1));
     let Some(lane) = value("--lane") else {
-        println!("{}", json!({ "ok": false, "stage": stage, "error": "--count wants --lane <lane>", "next": "--lane rust-flow --count" }));
+        println!("{}", json!({ "ok": false, "error": "--count wants --lane <lane>", "next": "--lane rust-flow --count" }));
         return 2;
     };
     let target = value("--target-s").and_then(|v| v.parse().ok()).unwrap_or(SHARD_TARGET_S);
-    match lane_shard_count(stage, lane, tests, &Weights::of_stage(stage), target, rest.iter().any(|a| a == "--strict")) {
+    match lane_shard_count(lane, &lane_entries(plan, lane), &Weights::of_lane(lane), target, rest.iter().any(|a| a == "--strict")) {
         Ok(c) => {
             for key in &c.unmeasured {
                 eprintln!("::warning title=unmeasured unit::{key} of {lane} has no measured weight yet: it gets a shard of its own so this run measures it");
             }
-            println!("{}", json!({ "ok": true, "stage": stage, "lane": lane, "count": c.count, "target_s": target, "oversized": c.oversized, "unmeasured": c.unmeasured }));
+            println!("{}", json!({ "ok": true, "lane": lane, "count": c.count, "target_s": target, "oversized": c.oversized, "unmeasured": c.unmeasured }));
             0
         }
         Err(error) => {
-            println!("{}", json!({ "ok": false, "stage": stage, "lane": lane, "error": error }));
+            println!("{}", json!({ "ok": false, "lane": lane, "error": error }));
             1
         }
     }
 }
 
-/// The lane a plan entry of a package stage belongs to: the crates' clippy, unit, flow and contract tests run in the `rust-*` lanes, a package's scripts in the `node-*` ones,
-/// the checks or the flow half by stage. It is the lane the Nx target of the entry carries, so one stage can be dealt per toolchain.
-pub fn lane_of(stage: &str, test: &Value) -> Option<&'static str> {
-    let half = match stage {
-        "typecheck-lint-unit-tests" => "checks",
-        "flow-tests" => "flow",
-        _ => return None,
-    };
-    match (test["crate"].is_string(), test["package"].is_string(), half) {
-        (true, _, "checks") => Some("rust-checks"),
-        (true, _, _) => Some("rust-flow"),
-        (_, true, "checks") => Some("node-checks"),
-        (_, true, _) => Some("node-flow"),
-        _ => None,
-    }
+/// The lane a plan entry of `stage` is in: the tags its Nx target carries (`ci_lanes`), the toolchain read off the entry (a crate or a package). The plan still groups its entries by stage.
+pub fn lane_of(stage: &str, test: &Value) -> Option<String> {
+    let lane = crate::infrastructure::ci_lanes::of_stage(stage, test["crate"].is_string())?;
+    let toolchain = lane.has("rust") || lane.has("node");
+    (!toolchain || test["crate"].is_string() || test["package"].is_string()).then_some(lane.name)
+}
+
+/// The stage of the plan whose entries the lane holds: the one whose lanes include it.
+pub fn stage_of_lane(lane: &str) -> Option<&'static str> {
+    STAGES.into_iter().find(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s).iter().any(|l| l.name == lane))
+}
+
+/// Every entry of the plan that is in `lane`, whichever stage groups it.
+pub fn lane_entries(plan: &Value, lane: &str) -> Vec<Value> {
+    let Some(stage) = stage_of_lane(lane) else { return Vec::new() };
+    lane_tests(stage, lane, plan["stages"][stage].as_array().map_or(&[][..], Vec::as_slice))
 }
 
 /// The entries of `stage` that belong to `lane`.
 fn lane_tests(stage: &str, lane: &str, tests: &[Value]) -> Vec<Value> {
-    tests.iter().filter(|t| lane_of(stage, t) == Some(lane)).cloned().collect()
+    tests.iter().filter(|t| lane_of(stage, t).as_deref() == Some(lane)).cloned().collect()
 }
 
 /// `--shard 2/4`: the second of four machines' parts of a package stage.
@@ -935,11 +935,25 @@ fn pinned_weights() -> Value {
 }
 
 impl Weights {
+    pub fn of_lane(lane: &str) -> Weights {
+        Weights::in_file(&pinned_weights(), std::slice::from_ref(&lane.to_string()))
+    }
+
+    /// The weights of every lane of a stage together (units of different lanes never share a key); the default is the largest of theirs.
     pub fn of_stage(stage: &str) -> Weights {
-        let all = pinned_weights();
-        let at = &all["stages"][stage];
-        let units = at["units"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_u64()?))).collect()).unwrap_or_default();
-        Weights { units, default: at["default"].as_u64().unwrap_or(1).max(1) }
+        let lanes: Vec<String> = crate::infrastructure::ci_lanes::lanes_of_stage(stage).into_iter().map(|l| l.name).collect();
+        Weights::in_file(&pinned_weights(), &lanes)
+    }
+
+    fn in_file(all: &Value, lanes: &[String]) -> Weights {
+        let mut units = std::collections::BTreeMap::new();
+        let mut default = 0;
+        for lane in lanes {
+            let at = &all["lanes"][lane.as_str()];
+            units.extend(at["units"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), v.as_u64()?))));
+            default = default.max(at["default"].as_u64().unwrap_or(0));
+        }
+        Weights { units, default: default.max(1) }
     }
 
     pub(crate) fn cost(&self, key: &str) -> u64 {
@@ -1291,14 +1305,16 @@ mod tests {
         let tests = vec![json!({"crate": "pipeline", "kind": "flow", "group": "nx_cache"}), json!({"crate": "deploy", "kind": "flow"})];
         let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
         // When counted against a 300 s target, then the oversized unit sets the shard size and is reported
-        let c = super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, false).unwrap();
+        let plan = json!({"stages": {"flow-tests": tests}});
+        let rust = super::lane_entries(&plan, "rust-flow");
+        let c = super::lane_shard_count("rust-flow", &rust, &weights, 300, false).unwrap();
         assert_eq!((c.count, c.oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
         // Then strict mode fails on it, and a lane with no live unit needs no shard
-        assert!(super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, true).unwrap_err().contains("split the unit"));
-        assert_eq!(super::lane_shard_count("flow-tests", "node-flow", &tests, &weights, 300, true).unwrap().count, 0);
+        assert!(super::lane_shard_count("rust-flow", &rust, &weights, 300, true).unwrap_err().contains("split the unit"));
+        assert_eq!(super::lane_shard_count("node-flow", &super::lane_entries(&plan, "node-flow"), &weights, 300, true).unwrap().count, 0);
         // And a unit without a measured weight gets a shard of its own and is listed
         let none = super::Weights { units: Default::default(), default: 1 };
-        let c = super::lane_shard_count("flow-tests", "rust-flow", &tests, &none, 300, false).unwrap();
+        let c = super::lane_shard_count("rust-flow", &rust, &none, 300, false).unwrap();
         assert_eq!((c.count, c.unmeasured.len()), (2, 2));
     }
 
@@ -1320,8 +1336,8 @@ mod tests {
         let package_flow = json!({ "kind": "flow", "package": "@app/x" });
         // When each is asked for its lane
         let lanes = [super::lane_of("typecheck-lint-unit-tests", &clippy), super::lane_of("typecheck-lint-unit-tests", &lint), super::lane_of("flow-tests", &crate_flow), super::lane_of("flow-tests", &package_flow), super::lane_of("integration-tests", &crate_flow)];
-        // Then rust and node entries never share a lane, and a stage with no lanes yields none
-        assert_eq!(lanes, [Some("rust-checks"), Some("node-checks"), Some("rust-flow"), Some("node-flow"), None]);
+        // Then rust and node entries never share a lane, and a stage of one lane ignores the toolchain
+        assert_eq!(lanes, [Some("rust-checks".to_string()), Some("node-checks".into()), Some("rust-flow".into()), Some("node-flow".into()), Some("integration".into())]);
         assert_eq!(super::lane_tests("flow-tests", "rust-flow", &[crate_flow.clone(), package_flow]), vec![crate_flow]);
     }
 

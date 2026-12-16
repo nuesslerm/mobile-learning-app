@@ -1,5 +1,5 @@
 //! The emitter of the CI graph compiler: job specs in, one GitHub workflow out.
-//! `plan` is the root every other job needs; `needs:` also follow the artifacts a job consumes; each job's `if:` runs it when its dependencies
+//! `plan` is the affected-set gate a job needs only when it reads its outputs; `needs:` also follow the artifacts a job consumes; each job's `if:` runs it when its dependencies
 //! succeeded or were skipped; `ci-gate` is the single required check. The YAML is written by a small deterministic writer (object order is
 //! the order built here), so a regenerated file differs from the committed one only when the graph did.
 
@@ -29,7 +29,9 @@ fn output_name(artifact: &str) -> String {
 pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, String> {
     let keyed = |a: &str| artifacts[a]["key"].as_str().map(|key| (key.to_string(), artifacts[a]["path"].as_str().unwrap_or(".artifacts").to_string()));
     let ids: BTreeSet<&str> = jobs.iter().filter_map(|j| j["id"].as_str()).collect();
-    if !ids.contains("plan") {
+    // the root is the `setup` job of a generated workflow, else the `plan` job of a hand-made spec
+    let root = if ids.contains("setup") { "setup" } else { "plan" };
+    if !ids.contains(root) {
         return Err("the spec has no `plan` job, the root every other job needs".into());
     }
     let producer = |artifact: &str| jobs.iter().find(|j| j["produces"].as_array().is_some_and(|p| p.iter().any(|a| a == artifact))).and_then(|j| j["id"].as_str());
@@ -38,9 +40,6 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         let id = job["id"].as_str().ok_or("a job has no id")?;
         let strs = |key: &str| -> Vec<String> { job[key].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
         let mut needs: BTreeSet<String> = BTreeSet::new();
-        if id != "plan" {
-            needs.insert("plan".into());
-        }
         let (produces, consumes) = (strs("produces"), strs("consumes"));
         needs.extend(strs("needs"));
         for artifact in &consumes {
@@ -59,30 +58,34 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         for artifact in &produces {
             steps.push(match keyed(artifact) {
                 Some((key, path)) => {
-                    skip_if_cached.push(format!("needs.plan.outputs.{} != 'true'", output_name(artifact)));
+                    skip_if_cached.push(format!("needs.{root}.outputs.{} != 'true'", output_name(artifact)));
                     json!({"name": format!("Save {artifact}"), "uses": cache_action("save"), "with": {"path": path, "key": key}})
                 }
                 None => json!({"name": format!("Upload {artifact}"), "uses": UPLOAD, "with": {"name": artifact, "path": format!(".artifacts/{artifact}"), "if-no-files-found": "error"}}),
             });
         }
-        if id == "plan" {
+        if id == root {
             for artifact in jobs.iter().flat_map(|j| j["produces"].as_array().into_iter().flatten()).filter_map(Value::as_str) {
                 if let Some((key, path)) = keyed(artifact) {
                     steps.push(json!({"name": format!("Is {artifact} built"), "id": format!("art-{artifact}"), "uses": cache_action("restore"), "with": {"path": path, "key": key, "lookup-only": true}}));
                 }
             }
         }
+        // `plan` is the affected-set gate: a job waits for it only when it reads its outputs, so a build runs beside it
+        if id != root && (!skip_if_cached.is_empty() || job.to_string().contains(&format!("needs.{root}."))) {
+            needs.insert(root.into());
+        }
         let mut body = Map::new();
         body.insert("name".into(), json!(job["name"].as_str().unwrap_or(id)));
         if !needs.is_empty() {
             body.insert("needs".into(), json!(needs));
         }
-        if id != "plan" {
+        if id != root {
             let conditions: Vec<String> = job["when"].as_str().map(str::to_string).into_iter().chain(skip_if_cached).collect();
             let own = if conditions.is_empty() { String::new() } else { format!(" && ({})", conditions.join(") && (")) };
             body.insert("if".into(), json!(format!("!cancelled() && !contains(needs.*.result, 'failure'){own}")));
         }
-        if id == "plan" {
+        if id == root {
             if let Some(when) = job["when"].as_str() {
                 body.insert("if".into(), json!(when));
             }
@@ -102,7 +105,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         }
         body.insert("runs-on".into(), job["runs_on"].clone());
         let mut outputs = job["outputs"].as_object().cloned().unwrap_or_default();
-        if id == "plan" {
+        if id == root {
             for artifact in jobs.iter().flat_map(|j| j["produces"].as_array().into_iter().flatten()).filter_map(Value::as_str).filter(|a| keyed(a).is_some()) {
                 outputs.insert(output_name(artifact), json!(format!("${{{{ steps.art-{artifact}.outputs.cache-hit }}}}")));
             }
@@ -287,14 +290,14 @@ mod tests {
     }
 
     #[test]
-    fn needs_follow_the_artifacts_and_every_job_waits_for_plan_and_the_gate_for_all() {
+    fn needs_follow_the_artifacts_and_a_job_waits_for_plan_only_when_it_reads_it_and_the_gate_for_all() {
         // Given a plan, a build that produces `wf` and a sharded test job that consumes it
         // When the workflow is emitted
         let w = workflow("ci", &spec(), &json!({})).unwrap();
 
-        // Then the tests need plan and build, build needs plan, and ci-gate needs all three
+        // Then the tests need plan (their gate reads it) and build, build needs nothing (it reads no plan output), and ci-gate needs all three
         assert_eq!(w["jobs"]["tests"]["needs"], json!(["build", "plan"]));
-        assert_eq!(w["jobs"]["build"]["needs"], json!(["plan"]));
+        assert!(w["jobs"]["build"].get("needs").is_none());
         assert_eq!(w["jobs"]["ci-gate"]["needs"], json!(["plan", "build", "tests"]));
         assert_eq!(w["jobs"]["tests"]["strategy"]["matrix"]["shard"], json!([1, 2]));
     }

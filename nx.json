@@ -95,7 +95,7 @@
     "lint": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         "default",
@@ -105,7 +105,7 @@
     "typecheck": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         "default",
@@ -168,7 +168,7 @@
     "test:unit": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         "default",
@@ -178,7 +178,7 @@
     "test:flow": {
       "cache": true,
       "metadata": {
-        "lane": "node-flow"
+        "tags": ["on:node", "run:flow"]
       },
       "inputs": [
         "default",
@@ -189,7 +189,7 @@
     "test:flow:orca": {
       "cache": true,
       "metadata": {
-        "lane": "node-flow"
+        "tags": ["on:node", "run:flow"]
       },
       "inputs": [
         "default",
@@ -200,7 +200,7 @@
     "test:flow:rn": {
       "cache": true,
       "metadata": {
-        "lane": "node-flow"
+        "tags": ["on:node", "run:flow"]
       },
       "inputs": [
         "default",
@@ -211,7 +211,7 @@
     "test:flow:shadcn": {
       "cache": true,
       "metadata": {
-        "lane": "node-flow"
+        "tags": ["on:node", "run:flow"]
       },
       "inputs": [
         "default",
@@ -222,7 +222,7 @@
     "test:flow:leetcode": {
       "cache": true,
       "metadata": {
-        "lane": "node-flow"
+        "tags": ["on:node", "run:flow"]
       },
       "inputs": [
         "default",
@@ -233,7 +233,7 @@
     "test:integration": {
       "cache": true,
       "metadata": {
-        "lane": "integration"
+        "tags": ["run:integration"]
       },
       "inputs": [
         "default",
@@ -244,7 +244,7 @@
     "check:editor-bundle": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         {
@@ -278,7 +278,7 @@
     "check:pyodide": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         {
@@ -304,7 +304,7 @@
     "check:js-runner": {
       "cache": true,
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       },
       "inputs": [
         {
@@ -335,22 +335,22 @@
     },
     "lint:*": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     },
     "test:unit:*": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     },
     "test:layer-coverage": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     },
     "check:*": {
       "metadata": {
-        "lane": "node-checks"
+        "tags": ["on:node", "run:checks"]
       }
     }
   },

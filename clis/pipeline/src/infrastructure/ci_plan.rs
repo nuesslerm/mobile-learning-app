@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const WORDS: &str = "tags | tests | shard-keys | needs | shard-weights | legs | mimic";
+const WORDS: &str = "tags | tests | setup | shard-keys | needs | shard-weights | legs | mimic";
 const TAGS: Spec = Spec { values: &["sha", "services"], flags: &["fresh", "github-output"], positional: Positional::None, ..Spec::NONE };
 const LEGS: Spec = Spec { values: &["since", "also", "image-map"], flags: &["force", "github-output"], positional: Positional::None, ..Spec::NONE };
 const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
@@ -44,6 +44,7 @@ pub fn run(rest: &[String]) -> Option<i32> {
             let words: Vec<String> = std::iter::once("plan".to_string()).chain(args.iter().cloned()).collect();
             Some(crate::infrastructure::e2e_tests::plan(&parse_spec(&words, &spec)?))
         }
+        "setup" => crate::infrastructure::ci_setup::run(args),
         "shard-keys" => shard_keys(args),
         "needs" => crate::infrastructure::ci_needs::run(args),
         "shard-weights" => crate::infrastructure::shard_weights::run(args),

@@ -4,14 +4,14 @@
 use serde_json::json;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const SPEC: Spec = Spec { values: &["stage", "target", "projects", "parallel"], flags: &["fresh"], positional: Positional::None, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["stage", "lane", "target", "projects", "parallel"], flags: &["fresh"], positional: Positional::None, ..Spec::NONE };
 /// Two cores on a hosted runner, the same as the hand-written stages.
 const DEFAULT_PARALLEL: usize = 2;
 
 pub fn run(rest: &[String]) -> Option<i32> {
     let args = parse_spec(rest, &SPEC)?;
-    let (Some(stage), Some(target), Some(projects)) = (args.val("stage"), args.val("target"), args.val("projects")) else {
-        println!("{}", json!({ "ok": false, "error": "wf ci run-targets wants --stage, --target and --projects", "next": "wf ci run-targets --stage flow-tests --target cargo-unit --projects crate-a,crate-b" }));
+    let (Some(stage), Some(target), Some(projects)) = (args.val("lane").or_else(|| args.val("stage")), args.val("target"), args.val("projects")) else {
+        println!("{}", json!({ "ok": false, "error": "wf ci run-targets wants --lane (or --stage), --target and --projects", "next": "wf ci run-targets --lane rust-checks --target cargo-unit --projects crate-a,crate-b" }));
         return Some(2);
     };
     let projects: Vec<String> = projects.split(',').map(str::trim).filter(|p| !p.is_empty()).map(str::to_string).collect();

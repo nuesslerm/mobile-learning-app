@@ -71,6 +71,7 @@
       "playwright": "true",
       "references": "true"
     },
-    "sccache": "integration-tests"
+    "sccache": "integration-tests",
+    "sized_tools": true
   }
 }

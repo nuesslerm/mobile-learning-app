@@ -24,7 +24,7 @@ fn a_spec_becomes_a_workflow_with_needs_from_artifacts_and_a_gate() {
 
     // Then the file names the dependencies from the artifact, the shard matrix and the gate, and the bytes are the same
     assert!(r.stdout.contains("\"ok\":true"), "{}", r.stdout);
-    assert!(first.contains("  tests:\n    name: tests\n    needs:\n      - build\n      - plan\n"), "{first}");
+    assert!(first.contains("  tests:\n    name: tests\n    needs:\n      - build\n    if:"), "{first}");
     assert!(first.contains("shard:\n          - 1\n          - 2\n"), "{first}");
     assert!(first.contains("  ci-gate:\n    name: ci-gate\n    needs:\n      - plan\n      - build\n      - tests\n"), "{first}");
     assert_eq!(first, second);

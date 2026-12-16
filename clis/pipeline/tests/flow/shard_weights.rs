@@ -25,7 +25,23 @@ fn sealed(dir: &std::path::Path, statements: &str) -> String {
 
 /// One measured unit for every stage a test does not look at, because a pin without a measurement for a stage is an error.
 fn others(except: &[&str]) -> String {
-    ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "browser-e2e-tests", "android-e2e-tests"].iter().filter(|s| !except.contains(s)).map(|s| unit("1", s, "filler", 10_000)).collect::<Vec<_>>().join("\n")
+    let both = ["flow-tests", "typecheck-lint-unit-tests"];
+    ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "browser-e2e-tests", "android-e2e-tests"]
+        .iter()
+        .flat_map(|s| {
+            let skipped = except.contains(s);
+            // a stage a test measures rust units of still needs its node lane measured
+            let mut rows = vec![unit("1", s, "filler", 10_000)];
+            if !skipped && both.contains(s) {
+                rows.push(unit("1", s, "crate-filler", 10_000));
+            }
+            if skipped && !both.contains(s) {
+                rows.clear();
+            }
+            rows
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn fixture() -> String {
@@ -64,9 +80,9 @@ fn the_weights_file_is_regenerated_from_unit_spans_with_nx_tasks_for_units_that_
     // Then a unit with spans takes their median (180 s), not the Nx task's 9 s; an Nx-only unit takes its tasks; the Android tests are weighted too; the rest stays
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&seeded).unwrap()).unwrap();
-    let flow = &file["stages"]["flow-tests"]["units"];
+    let flow = &file["lanes"]["rust-flow"]["units"];
     assert_eq!((flow["crate-a"].clone(), flow["crate-b"].clone(), flow["crate-old"].clone()), (json!(180), json!(62), json!(null)), "{file}");
-    assert_eq!((file["stages"]["android-e2e-tests"]["units"]["voice-edit"].clone(), file["stages"]["android-e2e-tests"]["units"]["local-run"].clone()), (json!(170), json!(37)), "{file}");
+    assert_eq!((file["lanes"]["android"]["units"]["voice-edit"].clone(), file["lanes"]["android"]["units"]["local-run"].clone()), (json!(170), json!(37)), "{file}");
     let keys: Vec<&str> = flow.as_object().unwrap().keys().map(String::as_str).collect();
     assert_eq!(&keys[..2], ["crate-a", "crate-b"], "longest first");
 }
@@ -100,7 +116,7 @@ fn a_database_that_has_no_unit_spans_yet_still_pins_from_nx_tasks() {
     // Then the unit is weighted from its task
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
-    assert_eq!(file["stages"]["flow-tests"]["units"]["crate-b"], json!(62), "{file}");
+    assert_eq!(file["lanes"]["rust-flow"]["units"]["crate-b"], json!(62), "{file}");
 }
 
 #[test]
@@ -117,7 +133,7 @@ fn a_flow_or_contract_group_s_nx_task_is_weighted_as_the_unit_crate_slash_group_
     // Then each group is a unit named `crate/group` and the rest is the crate, the keys the plan deals out
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
-    let flow = &file["stages"]["flow-tests"]["units"];
+    let flow = &file["lanes"]["rust-flow"]["units"];
     assert_eq!((flow["crate-big"].clone(), flow["crate-big/heavy"].clone(), flow["crate-big/other"].clone()), (json!(37), json!(185), json!(176)), "{file}");
 }
 
@@ -125,7 +141,7 @@ fn a_flow_or_contract_group_s_nx_task_is_weighted_as_the_unit_crate_slash_group_
 fn the_committed_weights_split_the_pipeline_crate_s_flow_suite_into_two_groups_and_the_rest() {
     // Given the committed weights file
     let committed: Value = serde_json::from_str(&std::fs::read_to_string(wf_testkit::repo_root().join("clis/pipeline/data/shard-weights.fixture.json")).unwrap()).unwrap();
-    let units = &committed["stages"]["flow-tests"]["units"];
+    let units = &committed["lanes"]["rust-flow"]["units"];
 
     // When the units of crate-pipeline are read
     let seconds = |k: &str| units[k].as_u64().unwrap_or_else(|| panic!("no weight for {k}"));
@@ -138,7 +154,7 @@ fn the_committed_weights_split_the_pipeline_crate_s_flow_suite_into_two_groups_a
 fn a_report_sets_each_shards_predicted_seconds_from_the_committed_weights_against_the_seconds_its_units_took() {
     // Given a run of two flow shards whose two units took 20 s more and 30 s less than the committed weights say
     let committed: Value = serde_json::from_str(&std::fs::read_to_string(wf_testkit::repo_root().join("clis/pipeline/data/shard-weights.fixture.json")).unwrap()).unwrap();
-    let weight = |u: &str| committed["stages"]["flow-tests"]["units"][u].as_i64().unwrap();
+    let weight = |u: &str| committed["lanes"]["rust-flow"]["units"][u].as_i64().unwrap();
     let (heavy, light) = ("crate-deploy", "crate-orca-serve");
     assert!(weight(heavy) > weight(light), "the test names the heavier unit first");
     let dir = tempfile::tempdir().unwrap();
@@ -178,4 +194,28 @@ fn a_report_of_a_run_the_database_does_not_hold_says_what_to_do_and_exits_1() {
     let out = last_json(&r);
     assert_eq!((r.exit_code, out["ok"].clone()), (1, json!(false)), "{}", r.stdout);
     assert!(out["error"].as_str().unwrap().contains("no rows of run 5") && out["next"].is_string(), "{out}");
+}
+
+#[test]
+fn a_lane_asked_for_its_count_sizes_its_shards_from_its_own_units_and_the_lane_alone() {
+    // Given a plan holding a crate's flow unit and a package's flow unit, and the committed lane weights
+    let dir = tempfile::tempdir().unwrap();
+    let plan = dir.path().join("plan.json");
+    let entry = |k: &str, v: &str, extra: Value| {
+        let mut e = json!({"kind": "flow", k: v});
+        e.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        e
+    };
+    let tests = [entry("crate", "deploy", json!({})), entry("package", "mla-tamagui", json!({}))];
+    std::fs::write(&plan, json!({"sha": "a", "stages": {"flow-tests": tests}}).to_string()).unwrap();
+
+    // When each lane is counted against a 150 s shard
+    let count = |lane: &str| {
+        let r = run_wf(&["test", "run", "--lane", lane, "--count", "--plan", &plan.display().to_string(), "--target-s", "150"], &opts().env("WF_SHARD_WEIGHTS_FILE", &fixture()));
+        last_json(&r)
+    };
+    let (rust, node, none) = (count("rust-flow"), count("node-flow"), count("rust-checks"));
+
+    // Then rust-flow holds crate-deploy alone (260 s, one shard sized to it), node-flow holds the package, and a lane with no entry needs none
+    assert_eq!((rust["lane"].clone(), rust["count"].clone(), node["count"].clone(), none["count"].clone()), (json!("rust-flow"), json!(1), json!(1), json!(0)), "{rust}{node}{none}");
 }

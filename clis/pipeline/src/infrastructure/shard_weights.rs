@@ -25,39 +25,41 @@ fn stage_of(job: &str, task: &str) -> Option<&'static str> {
     STAGES.into_iter().find(|s| *s == base)
 }
 
-/// The unit a task counts for, as `wf ci plan tests` names them: a crate's replay group is `crate-<crate>/<group task>`, a flow or e2e group `crate-<crate>/<group>`, everything else of a project is the project.
-pub(crate) fn unit_of(stage: &str, task: &str) -> Option<String> {
+/// The unit a task counts for, as `wf ci plan tests` names them, by the kind of its lane (`flow`, `integration`, `cli-e2e`, `e2e`, `checks`): a crate's replay group is `crate-<crate>/<group task>`,
+/// a flow or e2e group `crate-<crate>/<group>`, everything else of a project is the project.
+pub(crate) fn unit_of(kind: &str, task: &str) -> Option<String> {
     let (project, target) = task.split_once(':')?;
-    if stage == "integration-tests" && project.starts_with("crate-") && target.starts_with("replay-") {
+    if kind == "integration" && project.starts_with("crate-") && target.starts_with("replay-") {
         return Some(format!("{project}/{target}"));
     }
-    if stage == "flow-tests" && project.starts_with("crate-") && target.starts_with("cargo-flow-") {
+    if kind == "flow" && project.starts_with("crate-") && target.starts_with("cargo-flow-") {
         return Some(format!("{project}/{}", &target["cargo-flow-".len()..]));
     }
-    if stage == "flow-tests" && project.starts_with("crate-") && target.starts_with("cargo-contract-") {
+    if kind == "flow" && project.starts_with("crate-") && target.starts_with("cargo-contract-") {
         return Some(format!("{project}/{}", &target["cargo-contract-".len()..]));
     }
-    if stage == "flow-tests" && !project.starts_with("crate-") && matches!(target, "test:flow:orca" | "test:flow:rn" | "test:flow:shadcn" | "test:flow:leetcode") {
+    if kind == "flow" && !project.starts_with("crate-") && matches!(target, "test:flow:orca" | "test:flow:rn" | "test:flow:shadcn" | "test:flow:leetcode") {
         return Some(format!("{project}/{target}"));
     }
-    if stage == "cli-e2e-tests" && project.starts_with("crate-") && target.starts_with("cargo-e2e-") && target != "cargo-e2e-smoke" {
+    if kind == "cli-e2e" && project.starts_with("crate-") && target.starts_with("cargo-e2e-") && target != "cargo-e2e-smoke" {
         return Some(format!("{project}/{}", &target["cargo-e2e-".len()..]));
     }
-    if stage.ends_with("-e2e-tests") && stage != "cli-e2e-tests" {
+    if kind == "e2e" {
         // a browser or Android test is the Nx project `e2e-<name>` and the plan's unit is `<name>`
         return target.starts_with("e2e-").then(|| project.strip_prefix("e2e-").map(str::to_string)).flatten();
     }
     Some(project.to_string())
 }
 
-/// stage -> unit -> weight in seconds, from rows of `{RUN_ID, JOB, TASK, MS}` of tasks that ran.
+/// lane -> unit -> weight in seconds, from rows of `{RUN_ID, JOB, TASK, MS}` of tasks that ran.
 pub fn costs(rows: &[Value]) -> BTreeMap<String, BTreeMap<String, u64>> {
     let mut sums: BTreeMap<(String, String), BTreeMap<String, u64>> = BTreeMap::new();
     for row in rows {
         let (Some(job), Some(task), Some(run), Some(ms)) = (row["JOB"].as_str(), row["TASK"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
         let Some(stage) = stage_of(job, task) else { continue };
-        let Some(unit) = unit_of(stage, task) else { continue };
-        *sums.entry((stage.to_string(), unit)).or_default().entry(run.to_string()).or_default() += ms;
+        let Some(lane) = crate::infrastructure::ci_lanes::of_stage(stage, task.starts_with("crate-")) else { continue };
+        let Some(unit) = unit_of(lane.kind(), task) else { continue };
+        *sums.entry((lane.name, unit)).or_default().entry(run.to_string()).or_default() += ms;
     }
     let mut out: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
     for ((stage, unit), runs) in sums {
@@ -69,13 +71,14 @@ pub fn costs(rows: &[Value]) -> BTreeMap<String, BTreeMap<String, u64>> {
     out
 }
 
-/// stage -> unit -> weight in seconds, from rows of `{RUN_ID, STAGE, UNIT, MS}` of the shard runner's own spans of units that ran.
+/// lane -> unit -> weight in seconds, from rows of `{RUN_ID, STAGE, UNIT, MS}` of the shard runner's own spans of units that ran.
 pub fn costs_of_units(rows: &[Value]) -> BTreeMap<String, BTreeMap<String, u64>> {
     let mut sums: BTreeMap<(String, String), BTreeMap<String, u64>> = BTreeMap::new();
     for row in rows {
-        let (Some(stage), Some(unit), Some(run), Some(ms)) = (row["STAGE"].as_str(), row["UNIT"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
-        if ms > 0 && weighted(stage) {
-            *sums.entry((stage.to_string(), unit.to_string())).or_default().entry(run.to_string()).or_default() += ms;
+        let (Some(label), Some(unit), Some(run), Some(ms)) = (row["STAGE"].as_str(), row["UNIT"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
+        let Some(lane) = crate::infrastructure::ci_lanes::of_label(label, unit) else { continue };
+        if ms > 0 && lane != "macos" {
+            *sums.entry((lane, unit.to_string())).or_default().entry(run.to_string()).or_default() += ms;
         }
     }
     let mut out: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
@@ -122,19 +125,23 @@ pub fn measure_pg(secret: &str) -> Result<Measured, String> {
     Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
 }
 
-/// The weights a run deals from, measured from the CI database: per stage the median seconds of each unit over its runs, and the stage's median as the default for a unit not measured yet. A stage
-/// the database holds no measurement for is an error: there is nothing to deal by, and a guess would only hide that the database lost its history.
+/// The weights a run deals from, measured from the CI database: per lane the median seconds of each unit over its runs, and the lane's median as the default for a unit not measured yet. A database
+/// A lane the plan's weighted stages can put units in that the database holds no measurement for is an error: there is nothing to deal by, and a guess would only hide that it lost its history.
 fn weights_of(measured: &BTreeMap<String, BTreeMap<String, u64>>) -> Result<Value, String> {
-    let mut stages = Map::new();
-    for stage in STAGES {
-        let units = measured.get(stage).filter(|u| !u.is_empty()).ok_or_else(|| format!("the CI database holds no measured unit of {stage}"))?;
+    let mut lanes = Map::new();
+    for lane in STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)) {
+        if measured.get(&lane.name).is_none_or(BTreeMap::is_empty) {
+            return Err(format!("the CI database holds no measured unit of {}", lane.name));
+        }
+    }
+    for (lane, units) in measured.iter().filter(|(_, u)| !u.is_empty()) {
         let mut seconds: Vec<u64> = units.values().copied().collect();
         seconds.sort_unstable();
         let mut ordered: Vec<(&String, &u64)> = units.iter().collect();
         ordered.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
-        stages.insert(stage.to_string(), json!({"default": seconds[seconds.len() / 2].max(FLOOR_S), "units": ordered.into_iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>()}));
+        lanes.insert(lane.clone(), json!({"default": seconds[seconds.len() / 2].max(FLOOR_S), "units": ordered.into_iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>()}));
     }
-    Ok(json!({"schema": 1, "stages": stages}))
+    Ok(json!({"schema": 2, "lanes": lanes}))
 }
 
 /// `--pin <path>`: write the weights the CI database measures to `path`, which the run's jobs read from beside their `wf` binary; an error when the database cannot give them.
@@ -145,7 +152,7 @@ fn pin_to(measured: Result<Measured, String>, path: &str) -> Option<i32> {
     };
     match std::fs::write(path, format!("{}\n", serde_json::to_string_pretty(&weights).unwrap_or_default())) {
         Ok(()) => {
-            println!("{}", json!({"ok": true, "pinned": path, "stages": weights["stages"].as_object().map_or(0, |m| m.len())}));
+            println!("{}", json!({"ok": true, "pinned": path, "lanes": weights["lanes"].as_object().map_or(0, |m| m.len())}));
             Some(0)
         }
         Err(e) => fail(format!("{path}: {e}"), "--pin <path>"),
@@ -268,7 +275,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         Ok(m) => m,
         Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
-    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": weights_of(&measured).ok().map(|w| w["stages"].clone())}));
+    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": weights_of(&measured).ok().map(|w| w["lanes"].clone())}));
     Some(0)
 }
 
@@ -330,7 +337,7 @@ mod tests {
         // When the costs are made
         let costs = costs(&rows);
         // Then the flow stage holds the flow task's seconds and nothing of the typecheck
-        assert_eq!(costs["flow-tests"]["crate-pipeline"], 40);
+        assert_eq!(costs["rust-flow"]["crate-pipeline"], 40);
     }
 
     #[test]
@@ -350,9 +357,9 @@ mod tests {
         let c = costs(&rows);
 
         // Then the flow unit is the median run (200 s), the replay group is a unit of its own, the crate's other tasks add up, and a deploy task is no unit
-        assert_eq!(c["flow-tests"]["crate-pipeline"], 200);
-        assert_eq!(c["integration-tests"]["crate-t3-serve/replay-t3-core-core"], 598);
-        assert_eq!(c["integration-tests"]["crate-t3-serve"], 51);
+        assert_eq!(c["rust-flow"]["crate-pipeline"], 200);
+        assert_eq!(c["integration"]["crate-t3-serve/replay-t3-core-core"], 598);
+        assert_eq!(c["integration"]["crate-t3-serve"], 51);
         assert!(!c.contains_key("deploy-build"));
     }
 
@@ -369,24 +376,24 @@ mod tests {
         // When the costs are made
         let c = costs(&rows);
         // Then typecheck sums the crate's tasks, cli-e2e sums its crate and names a group as a unit of its own
-        assert_eq!(c["typecheck-lint-unit-tests"]["crate-wf"], 82);
-        assert_eq!(c["cli-e2e-tests"]["crate-wf"], 84);
-        assert_eq!(c["cli-e2e-tests"]["crate-wf-harness/record"], 20);
+        assert_eq!(c["rust-checks"]["crate-wf"], 82);
+        assert_eq!(c["cli-e2e"]["crate-wf"], 84);
+        assert_eq!(c["cli-e2e"]["crate-wf-harness/record"], 20);
     }
 
     #[test]
-    fn given_measured_units_when_the_weights_are_made_then_each_stage_defaults_to_its_median_and_a_stage_without_a_measurement_is_an_error() {
-        // Given every stage measured with three units of 10, 20 and 300 s but one stage left out
+    fn given_measured_units_when_the_weights_are_made_then_each_lane_defaults_to_its_median_and_a_lane_without_a_measurement_is_an_error() {
+        // Given every lane of the weighted stages measured with three units of 10, 20 and 300 s but one lane left out
         let units = || BTreeMap::from([("a".to_string(), 10u64), ("b".to_string(), 20), ("c".to_string(), 300)]);
-        let mut measured: BTreeMap<String, BTreeMap<String, u64>> = STAGES.iter().map(|s| (s.to_string(), units())).collect();
-        measured.remove("android-e2e-tests");
+        let mut measured: BTreeMap<String, BTreeMap<String, u64>> = STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)).map(|l| (l.name, units())).collect();
+        measured.remove("android");
         // When the weights are made
         let missing = weights_of(&measured);
-        measured.insert("android-e2e-tests".to_string(), units());
+        measured.insert("android".to_string(), units());
         let complete = weights_of(&measured).unwrap();
-        // Then the missing stage is named in an error, and a complete set defaults each stage to the median 20 s with its units longest first
-        assert!(missing.unwrap_err().contains("android-e2e-tests"));
-        assert_eq!(complete["stages"]["browser-e2e-tests"]["default"], 20);
-        assert_eq!(complete["stages"]["browser-e2e-tests"]["units"].as_object().unwrap().keys().next().unwrap(), "c");
+        // Then the missing lane is named in an error, and a complete set defaults each lane to the median 20 s with its units longest first
+        assert!(missing.unwrap_err().contains("android"));
+        assert_eq!(complete["lanes"]["browser"]["default"], 20);
+        assert_eq!(complete["lanes"]["browser"]["units"].as_object().unwrap().keys().next().unwrap(), "c");
     }
 }

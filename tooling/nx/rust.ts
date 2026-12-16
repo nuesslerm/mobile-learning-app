@@ -16,7 +16,7 @@ interface RustTask {
   inputs: Input[];
   outputs: string[];
   options: { cwd: string; command: string };
-  metadata?: { lane: string };
+  metadata?: { tags: string[] };
 }
 
 type Groups = Record<string, string[]>;
@@ -336,16 +336,16 @@ const rustTask = (inputs: Input[], command: string, records?: string): RustTask 
   };
 };
 
-// The CI lane a cargo task runs in: its tasks share jobs, and a staged lane deals them across shards by measured seconds
-const ciLane = (target: string): string | null => {
-  if (target === 'cargo-clippy' || target === 'cargo-unit') return 'rust-checks';
-  if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return 'rust-flow';
-  if (target.startsWith('cargo-e2e')) return 'cli-e2e';
-  if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return 'integration';
+// The CI lane tags of a cargo task (`on:` the toolchain, `run:` the kind): a lane is the set of tags a task carries, named by `wf ci layout`
+const ciTags = (target: string): string[] | null => {
+  if (target === 'cargo-clippy' || target === 'cargo-unit') return ['on:rust', 'run:checks'];
+  if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return ['on:rust', 'run:flow'];
+  if (target.startsWith('cargo-e2e')) return ['run:cli-e2e'];
+  if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return ['run:integration'];
   return null;
 };
 const withCiTags = (targets: Record<string, RustTask | undefined>): Record<string, RustTask | undefined> =>
-  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, task && ciLane(name) ? { ...task, metadata: { lane: ciLane(name)! } } : task]));
+  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, task && ciTags(name) ? { ...task, metadata: { tags: ciTags(name)! } } : task]));
 
 // package.json files are matched too, though only read: Nx re-runs a plugin when a file it matched changed, and a script's
 // `cargo -p <crate>` is a dependency
