@@ -551,48 +551,31 @@ jobs:
         with:
           pattern: "ci-db-*"
           path: "${{ runner.temp }}/ci-db"
-      - name: Timings
-        timeout-minutes: 3
+      - name: Report
+        if: "!cancelled()"
+        timeout-minutes: 6
         env:
           GITHUB_TOKEN: "${{ github.token }}"
           GITHUB_REPOSITORY: "${{ github.repository }}"
           GITHUB_RUN_ID: "${{ github.run_id }}"
-        run: "wf ci timings --send"
-      - name: Resources
-        if: "!cancelled()"
-        timeout-minutes: 3
-        env:
           WF_CI_RUNNER_STATS_DIR: "${{ runner.temp }}/runner-stats"
-          GITHUB_TOKEN: "${{ github.token }}"
-          GITHUB_REPOSITORY: "${{ github.repository }}"
-          GITHUB_RUN_ID: "${{ github.run_id }}"
-        run: "wf ci resources --send"
-      - name: Concurrency
-        if: "!cancelled()"
-        timeout-minutes: 3
-        env:
-          GITHUB_TOKEN: "${{ github.token }}"
-          GITHUB_REPOSITORY: "${{ github.repository }}"
-          GITHUB_RUN_ID: "${{ github.run_id }}"
-        run: "wf ci concurrency --phase end"
-      - name: "Cache misses"
-        if: "!cancelled()"
-        timeout-minutes: 3
-        env:
           WF_CI_LEDGERS: "${{ runner.temp }}/ci-db"
-          GITHUB_RUN_ID: "${{ github.run_id }}"
-        run: "wf ci cache-misses --send"
-      - name: "CI database"
-        if: "!cancelled()"
-        timeout-minutes: 10
-        env:
-          WF_CI_PG_SOURCE: SUPABASE_DB_URL
-          WF_CI_PG_MIRRORS: NEON_DATABASE_URL
-          WF_CI_PG_DAYS: "14"
         run: |
           mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
           [ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 1; }
-          wf ci db merge "${files[@]}"
+          names=(); pids=()
+          start() { local name=$1; shift; "$@" >"$RUNNER_TEMP/report-$name.log" 2>&1 & names+=("$name"); pids+=($!); }
+          start timings wf ci timings --send
+          start resources wf ci resources --send
+          start concurrency wf ci concurrency --phase end
+          start cache-misses wf ci cache-misses --send
+          start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 wf ci db merge "${files[@]}"
+          failed=0
+          for i in "${!pids[@]}"; do
+            wait "${pids[$i]}" || { echo "::error::${names[$i]} failed"; failed=1; }
+            echo "::group::${names[$i]}"; cat "$RUNNER_TEMP/report-${names[$i]}.log"; echo "::endgroup::"
+          done
+          exit $failed
       - name: "Shard report"
         if: "!cancelled() && needs.browser.result != 'skipped'"
         timeout-minutes: 3

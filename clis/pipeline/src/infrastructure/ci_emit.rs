@@ -125,7 +125,6 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         out.insert(id.to_string(), Value::Object(body));
     }
     let all: Vec<&String> = out.keys().collect();
-    let report_env = json!({"GITHUB_TOKEN": "${{ github.token }}", "GITHUB_REPOSITORY": "${{ github.repository }}", "GITHUB_RUN_ID": "${{ github.run_id }}"});
     // once at the end of the run: the jobs' CI database rows go into the sealed database, which also stores the shard weights the next run deals from
     out.insert(
         "ci-report".into(),
@@ -140,11 +139,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
                 {"uses": "./.github/actions/setup-job", "with": {"job": "report", "install": "false", "tailnet": "false"}},
                 {"uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"pattern": "stats-*", "merge-multiple": true, "path": "${{ runner.temp }}/runner-stats"}},
                 {"uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"pattern": "ci-db-*", "path": "${{ runner.temp }}/ci-db"}},
-                {"name": "Timings", "timeout-minutes": 3, "env": report_env.clone(), "run": "wf ci timings --send"},
-                {"name": "Resources", "if": "!cancelled()", "timeout-minutes": 3, "env": {"WF_CI_RUNNER_STATS_DIR": "${{ runner.temp }}/runner-stats", "GITHUB_TOKEN": "${{ github.token }}", "GITHUB_REPOSITORY": "${{ github.repository }}", "GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci resources --send"},
-                {"name": "Concurrency", "if": "!cancelled()", "timeout-minutes": 3, "env": report_env.clone(), "run": "wf ci concurrency --phase end"},
-                {"name": "Cache misses", "if": "!cancelled()", "timeout-minutes": 3, "env": {"WF_CI_LEDGERS": "${{ runner.temp }}/ci-db", "GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci cache-misses --send"},
-                {"name": "CI database", "if": "!cancelled()", "timeout-minutes": 10, "env": {"WF_CI_PG_SOURCE": "SUPABASE_DB_URL", "WF_CI_PG_MIRRORS": "NEON_DATABASE_URL", "WF_CI_PG_DAYS": "14"}, "run": "mapfile -t files < <(find \"$RUNNER_TEMP/ci-db\" \"$RUNNER_TEMP/wf-ci-db\" -name rows.sqlite 2>/dev/null)\n[ \"${#files[@]}\" -gt 0 ] || { echo \"no job kept CI database rows\"; exit 1; }\nwf ci db merge \"${files[@]}\"\n"},
+                {"name": "Report", "if": "!cancelled()", "timeout-minutes": 6, "env": {"GITHUB_TOKEN": "${{ github.token }}", "GITHUB_REPOSITORY": "${{ github.repository }}", "GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_RUNNER_STATS_DIR": "${{ runner.temp }}/runner-stats", "WF_CI_LEDGERS": "${{ runner.temp }}/ci-db"}, "run": REPORT_SCRIPT},
                 {"name": "Shard report", "if": "!cancelled() && needs.browser.result != 'skipped'", "timeout-minutes": 3, "env": {"GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_PG_SOURCE": "SUPABASE_DB_URL", "WF_CI_PG_DAYS": "14"}, "run": "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""}
             ]
         }),
@@ -162,6 +157,24 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
     );
     Ok(json!({"name": name, "on": {"workflow_dispatch": {}, "push": {"branches": ["dev"]}}, "permissions": {"actions": "read", "contents": "read", "id-token": "write", "checks": "write"}, "env": {"BWS_CI_DEPLOY_ACCESS_TOKEN": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}, "jobs": out}))
 }
+
+/// The five independent report writers run side by side: none reads another's output, so the step lasts as long as the slowest.
+const REPORT_SCRIPT: &str = r#"mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
+[ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 1; }
+names=(); pids=()
+start() { local name=$1; shift; "$@" >"$RUNNER_TEMP/report-$name.log" 2>&1 & names+=("$name"); pids+=($!); }
+start timings wf ci timings --send
+start resources wf ci resources --send
+start concurrency wf ci concurrency --phase end
+start cache-misses wf ci cache-misses --send
+start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 wf ci db merge "${files[@]}"
+failed=0
+for i in "${!pids[@]}"; do
+  wait "${pids[$i]}" || { echo "::error::${names[$i]} failed"; failed=1; }
+  echo "::group::${names[$i]}"; cat "$RUNNER_TEMP/report-${names[$i]}.log"; echo "::endgroup::"
+done
+exit $failed
+"#;
 
 fn plain(s: &str) -> bool {
     !s.is_empty()

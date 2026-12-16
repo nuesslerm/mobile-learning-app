@@ -63,10 +63,13 @@ fn postgres_targets() -> Vec<String> {
     std::iter::once(source).chain(mirrors.split(',').filter(|m| !m.is_empty()).map(str::to_string)).collect()
 }
 
-fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<Value, String> {
+fn save(work: &Working, sealed_file: &Option<String>, message: &str, runs: &[String]) -> Result<Value, String> {
     let targets = postgres_targets();
     if !targets.is_empty() {
-        let sent: Vec<Value> = targets.iter().map(|t| wf_bucket::ci_pg::load(work, t, 2, &[])).collect::<Result<_, _>>()?;
+        let sent: Vec<Value> = std::thread::scope(|scope| {
+            let handles: Vec<_> = targets.iter().map(|t| scope.spawn(move || wf_bucket::ci_pg::load(work, t, 2, &[], runs))).collect();
+            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("a Postgres load panicked".into()))).collect::<Result<_, _>>()
+        })?;
         return Ok(json!({ "postgres": targets, "message": message, "sent": sent }));
     }
     match sealed_file {
@@ -301,7 +304,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                 let pruned = ci_db::prune(&conn, ci_db::KEEP_RUNS)?;
                 let after = row_counts(&conn)?;
                 drop(conn);
-                let published = save(&work, &sealed_file, &merge_message(merged, &runs, &before, &after, pruned))?;
+                let published = save(&work, &sealed_file, &merge_message(merged, &runs, &before, &after, pruned), &runs)?;
                 Ok(json!({ "ok": true, "merged": merged, "prunedRuns": pruned, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
             });
             let mut outcome = merge();
@@ -405,7 +408,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                 (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db --help")),
                 _ => return Some(fail("pg-load wants --to <SECRET>", "wf ci db pg-load --to SUPABASE_DB_URL")),
             };
-            match days.and_then(|days| working(&sealed_file).and_then(|work| wf_bucket::ci_pg::load(&work, &to, days, &only))) {
+            match days.and_then(|days| working(&sealed_file).and_then(|work| wf_bucket::ci_pg::load(&work, &to, days, &only, &[]))) {
                 Ok(done) => {
                     println!("{done}");
                     0

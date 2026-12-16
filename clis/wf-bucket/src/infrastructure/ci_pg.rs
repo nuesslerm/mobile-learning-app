@@ -64,8 +64,13 @@ fn pg_type(sqlite: &str) -> &'static str {
     }
 }
 
-fn recent_filter(recent: &Recent, cutoff_s: i64) -> String {
-    let runs = format!("(SELECT DISTINCT run_id FROM CI_JOB WHERE ts >= {cutoff_s})");
+/// `runs` narrows the run-keyed tables to those runs (the delta a merge adds); empty means every run of the window.
+fn recent_filter(recent: &Recent, cutoff_s: i64, runs: &[String]) -> String {
+    let runs = if runs.is_empty() {
+        format!("(SELECT DISTINCT run_id FROM CI_JOB WHERE ts >= {cutoff_s})")
+    } else {
+        format!("({})", runs.iter().map(|r| literal(&Value::String(r.clone()))).collect::<Vec<_>>().join(", "))
+    };
     match recent {
         Recent::Runs(col) => format!("WHERE {col} IN {runs}"),
         Recent::PerfChild => format!("WHERE perf_run_id IN (SELECT id FROM PERF_RUN WHERE recorded_at >= {cutoff_s})"),
@@ -94,9 +99,14 @@ fn chrono_free_iso(secs: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
-fn script(path: &std::path::Path, days: i64, only: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
-    let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
-    let cutoff = newest - days * 86_400;
+fn script(path: &std::path::Path, days: i64, only: &[String], runs: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
+    let cutoff = if runs.is_empty() {
+        let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
+        newest - days * 86_400
+    } else {
+        let list = runs.iter().map(|r| literal(&Value::String(r.clone()))).collect::<Vec<_>>().join(", ");
+        ci_db::query_file(path, &format!("SELECT MIN(ts) AS m FROM CI_JOB WHERE run_id IN ({list})"))?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds none of the runs")?
+    };
     let mut sql = String::from("BEGIN;\n");
     let mut counts = Vec::new();
     for (from, to, recent) in TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to)) {
@@ -110,7 +120,7 @@ fn script(path: &std::path::Path, days: i64, only: &[String]) -> Result<(String,
         let cols: Vec<String> = columns.iter().zip(&names).map(|(c, n)| format!("{} {}", quote_ident(n), pg_type(c["type"].as_str().unwrap_or("")))).collect();
         let pk = if keys.is_empty() { String::new() } else { format!(", PRIMARY KEY ({})", keys.iter().map(|(_, n)| quote_ident(n)).collect::<Vec<_>>().join(", ")) };
         sql.push_str(&format!("CREATE TABLE IF NOT EXISTS {} ({}{pk});\n", quote_ident(to), cols.join(", ")));
-        let rows = ci_db::query_file(path, &format!("SELECT * FROM {from} {}", recent_filter(recent, cutoff)))?;
+        let rows = ci_db::query_file(path, &format!("SELECT * FROM {from} {}", recent_filter(recent, cutoff, runs)))?;
         let head = format!("INSERT INTO {} ({}) VALUES ", quote_ident(to), names.iter().map(|n| quote_ident(n)).collect::<Vec<_>>().join(", "));
         for chunk in rows.chunks(400) {
             let values: Vec<String> = chunk
@@ -155,8 +165,9 @@ pub fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
     }
 }
 
-pub fn load(work: &Working, secret: &str, days: i64, only: &[String]) -> Result<Value, String> {
-    let (sql, counts) = script(&work.path, days, only)?;
+/// Writes the newest `days` days, or only the rows of `runs` when given (what a merge added), to the Postgres of `secret`.
+pub fn load(work: &Working, secret: &str, days: i64, only: &[String], runs: &[String]) -> Result<Value, String> {
+    let (sql, counts) = script(&work.path, days, only, runs)?;
     let mut psql = Command::new("psql")
         .args(["--no-psqlrc", "--quiet", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-f", "-"])
         .stdin(Stdio::piped())
@@ -183,18 +194,29 @@ fn pg_filter(recent: &Recent, cutoff_s: i64) -> String {
     }
 }
 
+/// The column definitions and the recent rows of one Postgres table.
+type PulledTable = (Vec<Value>, Vec<Value>);
+
 /// A working copy holding the newest `days` days of the Postgres copy under the tables and names the readers know, so every reader of the CI database works on it unchanged.
 pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
     let work = Working::detached()?;
     ci_db::query_file(&work.path, "SELECT 1")?;
     let newest = rows(secret, "SELECT MAX(ts) AS m FROM jobs")?.first().and_then(|r| r["m"].as_i64()).ok_or("the Postgres copy holds no job")?;
     let cutoff = newest - days * 86_400;
+    // one psql round trip pair per table: fetched side by side, since each is mostly connection latency
+    let fetched: Vec<Result<PulledTable, String>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = TABLES.iter().map(|(_, to, recent)| scope.spawn(move || {
+            let columns = rows(secret, &format!("SELECT column_name AS col, data_type AS typ FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{to}' ORDER BY ordinal_position"))?;
+            let data = rows(secret, &format!("SELECT * FROM {} {}", quote_ident(to), pg_filter(recent, cutoff)))?;
+            Ok((columns, data))
+        })).collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("a Postgres read panicked".into()))).collect()
+    });
     let conn = work.connect()?;
-    for (from, to, recent) in TABLES {
-        let columns = rows(secret, &format!("SELECT column_name AS col, data_type AS typ FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{to}' ORDER BY ordinal_position"))?;
+    for ((from, _, _), table) in TABLES.iter().zip(fetched) {
+        let (columns, rows) = table?;
         let defs: Vec<String> = columns.iter().map(|c| format!("{} {}", quote_ident(c["col"].as_str().unwrap_or_default()), match c["typ"].as_str() { Some("bigint") => "INTEGER", Some("double precision") => "REAL", _ => "TEXT" })).collect();
         conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {from} ({})", defs.join(", ")))?;
-        let rows = rows(secret, &format!("SELECT * FROM {} {}", quote_ident(to), pg_filter(recent, cutoff)))?;
         let Some(first) = rows.first() else { continue };
         let names: Vec<String> = first.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
         let head = format!("INSERT OR IGNORE INTO {from} ({}) VALUES ", names.iter().map(|n| quote_ident(n)).collect::<Vec<_>>().join(", "));
