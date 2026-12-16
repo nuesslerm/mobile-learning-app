@@ -25,6 +25,7 @@ type IntegrationGroups = Record<string, { filter: string; files: string[] }>;
 interface Replay {
   sets?: string[];
   rows?: string[];
+  slices?: number;
   [feature: string]: unknown;
 }
 interface E2e {
@@ -54,6 +55,8 @@ interface Feature {
   name: string | null;
   rows: string[];
   files: string[];
+  // how many Nx tasks `replay-<id>:<i>` the feature's rows are cut into (each runs `REPLAY_SHARD=<i>/<n>`); 1 is one task `replay-<id>`
+  slices: number;
 }
 interface Crate {
   name: string;
@@ -149,12 +152,12 @@ function crates(root: string, manifest: string): Crate[] {
 
 function replayOf(replay: Replay): Crate['replay'] {
   const features: Feature[] = [
-    ...(replay.rows ? [{ name: null, rows: replay.rows, files: [] }] : []),
+    ...(replay.rows ? [{ name: null, rows: replay.rows, files: [], slices: replay.slices ?? 1 }] : []),
     ...Object.entries(replay)
       .filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
       .map(([name, v]) => {
-        const table = v as { rows?: string[]; files?: string[] };
-        return { name, rows: table.rows ?? [], files: table.files ?? [] };
+        const table = v as { rows?: string[]; files?: string[]; slices?: number };
+        return { name, rows: table.rows ?? [], files: table.files ?? [], slices: table.slices ?? 1 };
       }),
   ];
   return { sets: replay.sets ?? [], features };
@@ -551,7 +554,7 @@ export const createNodes: CreateNodes = [
       const mapperNames = new Set(mappers.map((m) => m.name));
       const replayTargets = Object.fromEntries(
         mappers.flatMap((m) =>
-          m.replay.features.map((f) => {
+          m.replay.features.flatMap((f) => {
             const id = f.name ? `${m.name}-${f.name}` : m.name;
             const scoped = m.replay.features.some((x) => x.files.length);
             // a feature without files holds the crate's every file; one with files leaves out the files of the others
@@ -559,20 +562,22 @@ export const createNodes: CreateNodes = [
             const closureRoots = [...deps.filter((d) => d.name !== c.name && !mapperNames.has(d.name)), ...(scoped ? m.deps.filter((d) => all.has(d)).map((d) => all.get(d)!) : [m])];
             const reached = closure(closureRoots).filter((d) => d.name !== c.name && !(scoped && d.name === m.name));
             const mFiles = scoped ? [join(m.dir, 'Cargo.toml'), join(m.dir, 'src/**'), ...others.map((g) => `!${join(m.dir, g)}`)] : [];
-            return [
-              `replay-${id}`,
-              rustTask(
-                [
-                  ...(narrowed ? ['nativeToolchain'] : [OWN[0]]),
-                  { externalDependencies: [] },
-                  ...tier,
-                  { input: 'rustProduction', projects: [...new Set(reached.map(projectOf))] },
-                  ...extra(c, [...sourceFiles, ...mFiles], 'integration'),
-                ],
-                `${integrationCommand} replay_features::${id.replaceAll('-', '_')}::`,
-                `${c.name}/replay-${id}`
-              ),
+            const inputs = [
+              ...(narrowed ? ['nativeToolchain'] : [OWN[0]]),
+              { externalDependencies: [] },
+              ...tier,
+              { input: 'rustProduction', projects: [...new Set(reached.map(projectOf))] },
+              ...extra(c, [...sourceFiles, ...mFiles], 'integration'),
             ];
+            const filter = `${integrationCommand} replay_features::${id.replaceAll('-', '_')}::`;
+            // a long feature is `slices` tasks `replay-<id>:<i>`, each a round-robin share of its rows (`REPLAY_SHARD=<i>/<n>`)
+            if (f.slices > 1) {
+              return Array.from({ length: f.slices }, (_, k) => [
+                `replay-${id}:${k + 1}`,
+                rustTask(inputs, `REPLAY_SHARD=${k + 1}/${f.slices} ${filter}`, `${c.name}/replay-${id}-${k + 1}`),
+              ]);
+            }
+            return [[`replay-${id}`, rustTask(inputs, filter, `${c.name}/replay-${id}`)]];
           })
         )
       );
