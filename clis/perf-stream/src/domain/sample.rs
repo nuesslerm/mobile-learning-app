@@ -13,6 +13,8 @@ pub struct Sample {
     pub renders: u64,
     pub render_ms: f64,
     pub top: Vec<FunctionTime>,
+    /// When the profiling window behind `top` began (Unix ms); a window can span several samples.
+    pub top_from: u64,
     pub events: Vec<TraceEvent>,
 }
 
@@ -27,7 +29,7 @@ pub struct FunctionTime {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TraceEvent {
-    pub t: u64,
+    pub t: f64,
     pub duration_ms: f64,
     pub name: String,
     pub error: bool,
@@ -39,10 +41,10 @@ mod tests {
 
     #[test]
     fn given_a_sample_with_trace_events_when_parsed_and_serialized_then_the_events_survive() {
-        let json = r#"{"t":5,"events":[{"t":4100,"durationMs":40.0,"name":"GET /x","error":true}]}"#;
+        let json = r#"{"t":5,"events":[{"t":4100.5,"durationMs":40.0,"name":"GET /x","error":true}]}"#;
         let sample: Sample = serde_json::from_str(json).unwrap();
         let again: Sample = serde_json::from_str(&serde_json::to_string(&sample).unwrap()).unwrap();
-        assert_eq!(again.events, vec![TraceEvent { t: 4100, duration_ms: 40.0, name: "GET /x".into(), error: true }]);
+        assert_eq!(again.events, vec![TraceEvent { t: 4100.5, duration_ms: 40.0, name: "GET /x".into(), error: true }]);
     }
 
     #[test]

@@ -22,13 +22,18 @@ pub struct Probes {
 
 fn fill(mut samples: Vec<Sample>, probes: &Probes) -> Vec<Sample> {
     let reading = probes.host.as_ref().and_then(|p| p.read());
-    let top = probes.functions.as_ref().map(|p| p.drain()).unwrap_or_default();
+    let mut window = probes.functions.as_ref().and_then(|p| p.drain());
     for sample in &mut samples {
         if let Some(reading) = reading {
             if sample.cpu == 0.0 { sample.cpu = reading.cpu.unwrap_or(0.0); }
             if sample.mem_mb == 0.0 { sample.mem_mb = reading.mem_mb; }
         }
-        if sample.top.is_empty() { sample.top = top.clone(); }
+        if sample.top.is_empty() {
+            if let Some(window) = window.take() {
+                sample.top = window.top;
+                sample.top_from = window.from_ms;
+            }
+        }
     }
     samples
 }
@@ -98,4 +103,27 @@ pub fn serve(addr: &str, store: Arc<dyn SampleStore>, site: Option<PathBuf>, pro
         std::thread::spawn(move || handle(request, store.as_ref(), site.as_deref(), &probes));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::ports::FunctionWindow;
+    use crate::domain::sample::FunctionTime;
+    use std::sync::Mutex;
+
+    struct OneWindow(Mutex<Option<FunctionWindow>>);
+    impl FunctionProbe for OneWindow {
+        fn drain(&self) -> Option<FunctionWindow> {
+            self.0.lock().unwrap().take()
+        }
+    }
+
+    #[test]
+    fn given_a_profiling_window_when_a_sample_arrives_then_it_carries_the_top_and_where_the_window_began() {
+        let window = FunctionWindow { from_ms: 5_000, top: vec![FunctionTime { name: "f".into(), self_ms: 3.0 }] };
+        let probes = Probes { host: None, functions: Some(Arc::new(OneWindow(Mutex::new(Some(window))))) };
+        let filled = fill(vec![Sample { t: 8_000, ..Sample::default() }, Sample { t: 9_000, ..Sample::default() }], &probes);
+        assert_eq!((filled[0].top_from, filled[0].top.len(), filled[1].top.len()), (5_000, 1, 0));
+    }
 }

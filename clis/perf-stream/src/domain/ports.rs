@@ -21,7 +21,13 @@ pub trait HostProbe: Send + Sync {
     fn read(&self) -> Option<HostReading>;
 }
 
-/// Where the JS thread spent its time since the previous call, by function.
+/// Where the JS thread spent its time during one profiling window, by function; the window began at `from_ms` (Unix epoch) and ends when it is drained.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FunctionWindow {
+    pub from_ms: u64,
+    pub top: Vec<super::sample::FunctionTime>,
+}
+
 pub trait FunctionProbe: Send + Sync {
-    fn drain(&self) -> Vec<super::sample::FunctionTime>;
+    fn drain(&self) -> Option<FunctionWindow>;
 }

@@ -13,6 +13,8 @@ export interface Sample {
   renders: number;
   renderMs: number;
   top: FunctionTime[];
+  /** When the profiling window behind `top` began (Unix ms). */
+  topFrom?: number;
   events: TraceEvent[];
 }
 

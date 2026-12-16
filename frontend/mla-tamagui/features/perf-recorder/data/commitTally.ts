@@ -21,7 +21,7 @@ export function createCommitTally(globalScope: { __REACT_DEVTOOLS_GLOBAL_HOOK__?
       const current = (root as Root).current;
       const rendered = current.alternate && current.alternate.child === current.child ? 0 : countRenders(current.child);
       const ms = current.actualDuration ?? 0;
-      if (rendered > 0 && records.length < 2000) records.push({ t: now() - ms, renders: rendered, ms });
+      if (rendered > 0 && records.length < 2000) records.push({ t: Math.round(now() - ms), renders: rendered, ms });
       totals = { commits: totals.commits + 1, renders: totals.renders + rendered, renderMs: totals.renderMs + (current.actualDuration ?? 0) };
       original?.(id, root, ...rest);
     };

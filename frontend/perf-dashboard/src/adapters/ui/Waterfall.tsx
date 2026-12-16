@@ -55,7 +55,7 @@ export function Waterfall({ events, times, tops, selected, cursor, onSelect, onH
                   key={`${event.t}-${event.name}`}
                   accessibilityLabel={event.name}
                   onPress={() => onSelect(selected === event ? null : event, selected === event ? null : sampleIndexAt(event.t, frame, times.length))}
-                  style={[styles.bar, { left: `${left * 100}%`, width: `${width * 100}%`, backgroundColor: event.error ? colors.bad : KIND_COLOR[kind] }, selected === event ? styles.on : null]}
+                  style={[styles.bar, kind === "commit" ? { height: Math.max(3, Math.min(14, (event.durationMs / 40) * 14)), top: 29 - Math.max(3, Math.min(14, (event.durationMs / 40) * 14)) } : null, { left: `${left * 100}%`, width: `${width * 100}%`, backgroundColor: event.error ? colors.bad : KIND_COLOR[kind] }, selected === event ? styles.on : null]}
                 />
               );
             })}

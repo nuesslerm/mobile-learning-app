@@ -2,7 +2,7 @@ import { WINDOW } from "./series";
 import type { TraceEvent } from "./types";
 
 const SLOT_MS = 1000;
-const KEEP = 600;
+const KEEP = 3000;
 
 export interface Frame {
   startMs: number;

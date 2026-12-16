@@ -3,7 +3,8 @@ import { follow, type Follower } from "./follow";
 import type { PerfFeed } from "./ports";
 import { WINDOW, append, emptySeries, type Series } from "./series";
 import { merge } from "./trace";
-import type { FunctionTime, Summary, TraceEvent } from "./types";
+import { placeTops } from "./tops";
+import type { FunctionTime, Sample, Summary, TraceEvent } from "./types";
 
 export interface View {
   series: Series;
@@ -27,13 +28,24 @@ export function createStore(feed: PerfFeed) {
   let follower: Follower | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
 
+  const absorb = (batch: Sample[]): Partial<View> => {
+    let times = view.times;
+    let tops = view.tops;
+    for (const sample of batch) {
+      times = [...times, sample.t].slice(-WINDOW);
+      tops = [...tops, []].slice(-WINDOW);
+      tops = placeTops(times, tops, sample);
+    }
+    return { series: append(view.series, batch), times, tops, events: merge(view.events, batch.flatMap((x) => x.events ?? [])) };
+  };
+
   const set = (patch: Partial<View>) => {
     view = { ...view, ...patch };
     listeners.forEach((listener) => listener());
   };
 
   const start = () => {
-    follower = follow(feed, (batch) => set({ series: append(view.series, batch), times: [...view.times, ...batch.map((x) => x.t)].slice(-WINDOW), tops: [...view.tops, ...batch.map((x) => x.top ?? [])].slice(-WINDOW), events: merge(view.events, batch.flatMap((x) => x.events ?? [])) }), (live) => view.live !== live && set({ live }));
+    follower = follow(feed, (batch) => set(absorb(batch)), (live) => view.live !== live && set({ live }));
     timer = setInterval(() => {
       feed.summary().then(
         (summary) => set({ summary }),

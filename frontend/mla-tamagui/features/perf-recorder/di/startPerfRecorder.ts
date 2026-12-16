@@ -20,7 +20,7 @@ export function startPerfRecorder(): void {
     metrics: createToolkitMetrics(),
     renders: commits,
     events: combineEvents(
-      createSpanEvents(onSpanEnd, (span) => Object.values(span.attributes).some((value) => typeof value === 'string' && value.startsWith(url))),
+      createSpanEvents(onSpanEnd, (span) => span.attributes['http.route'] === '/samples' || Object.values(span.attributes).some((value) => typeof value === 'string' && value.startsWith(url))),
       commits.events,
       createFrameStalls(),
     ),
