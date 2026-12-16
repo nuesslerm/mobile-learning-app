@@ -1,4 +1,4 @@
-//! `wf ci plan needs`: the tools one `core-tests` machine installs. The machine runs flow shard i beside typecheck shard `count + 1 - i`; the union of
+//! `wf ci plan needs`: the tools one `core-tests` machine, or one integration shard, installs. The machine runs flow shard i beside typecheck shard `count + 1 - i`; the union of
 //! what its units need (`data/test-needs.json`) is printed, and a unit the data does not list needs everything, so a missing entry costs time, never a red shard.
 use crate::infrastructure::ci_plan::github_output;
 use serde_json::{json, Value};
@@ -28,6 +28,20 @@ pub(crate) fn needs_in_plan(plan: &Value, index: usize, count: usize, map: &Valu
     tools
 }
 
+/// An integration shard always needs rust and the reference trees; Chromium only when it holds a unit not listed as browserless (`integration.browserless` of the data: an exact
+/// unit key, or a prefix ending in `*`), so a unit added tomorrow gets the browser and the mistake costs time, never a red shard.
+pub(crate) fn integration_needs_in_plan(plan: &Value, index: usize, count: usize, map: &Value) -> BTreeSet<&'static str> {
+    let browserless: Vec<&str> = map["integration"]["browserless"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let free = |key: &str| browserless.iter().any(|b| b.strip_suffix('*').map_or(key == *b, |prefix| key.starts_with(prefix)));
+    let mut tools = BTreeSet::from(["rust", "references"]);
+    for t in crate::infrastructure::test_plan::shard_in_plan("integration-tests", plan, index, count) {
+        if !free(&crate::infrastructure::test_plan::unit_key(&t)) {
+            tools.insert("playwright");
+        }
+    }
+    tools
+}
+
 pub(crate) fn run(args: &[String]) -> Option<i32> {
     use wf_kit::args::{parse_spec, Positional, Spec};
     let spec = Spec { values: &["stage", "shard", "count", "plan"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
@@ -36,9 +50,10 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
         println!("{}", json!({ "schema": "ci-plan/1", "ok": false, "error": error, "next": "wf ci plan needs --stage core --shard 1 --count 6 --plan plan.json", "warnings": [] }));
         Some(2)
     };
-    if p.val("stage") != Some("core") {
-        return refuse("needs wants --stage core");
-    }
+    let stage = p.val("stage").filter(|s| matches!(*s, "core" | "integration"));
+    let Some(stage) = stage else {
+        return refuse("needs wants --stage core or --stage integration");
+    };
     let (Some(plan_path), Some(shard), Some(count)) = (p.val("plan"), p.val("shard").and_then(|s| s.parse::<usize>().ok()), p.val("count").and_then(|s| s.parse::<usize>().ok())) else {
         return refuse("needs wants --plan, --shard and --count");
     };
@@ -49,7 +64,7 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
         Ok(plan) => plan,
         Err(e) => return refuse(&format!("cannot read the plan {plan_path}: {e}")),
     };
-    let tools = needs_in_plan(&plan, shard, count, &mapping());
+    let tools = if stage == "core" { needs_in_plan(&plan, shard, count, &mapping()) } else { integration_needs_in_plan(&plan, shard, count, &mapping()) };
     let pairs: Vec<(&str, String)> = TOOLS.iter().map(|k| (*k, tools.contains(k).to_string())).collect();
     println!("{}", Value::Object(pairs.iter().map(|(k, v)| (k.to_string(), json!(v == "true"))).collect()));
     if p.flag("github-output") {
@@ -58,4 +73,46 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
         }
     }
     Some(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn integration(crate_name: &str, group: Option<&str>) -> Value {
+        let mut t = json!({"kind": "integration", "crate": crate_name, "dir": format!("clis/{crate_name}"), "manifest": "clis/Cargo.toml", "why": ["all"]});
+        if let Some(g) = group {
+            t["group"] = json!(g);
+        }
+        t
+    }
+
+    fn tools(units: &[Value]) -> Vec<&'static str> {
+        integration_needs_in_plan(&json!({"sha": "abc", "stages": {"integration-tests": units}}), 1, 1, &mapping()).into_iter().collect()
+    }
+
+    #[test]
+    fn given_a_shard_of_only_replay_groups_when_asked_then_it_installs_no_chromium() {
+        // Given a shard holding two replay groups and a crate with no browser test
+        let units = [integration("t3-serve", Some("replay-t3-core-attachments")), integration("orca-serve", Some("replay-orca-map-git")), integration("conductor-serve", None)];
+        // When its tools are asked for
+        // Then rust and the reference trees stay and Chromium is left out
+        assert_eq!(tools(&units), vec!["references", "rust"]);
+    }
+
+    #[test]
+    fn given_a_shard_holding_the_ungrouped_orca_serve_suite_when_asked_then_chromium_is_installed() {
+        // Given a shard holding orca-serve's own tests, which include the browser rows
+        // When its tools are asked for
+        // Then Chromium is installed beside the rest
+        assert_eq!(tools(&[integration("orca-serve", None)]), vec!["playwright", "references", "rust"]);
+    }
+
+    #[test]
+    fn given_a_unit_the_data_does_not_list_when_asked_then_chromium_is_installed() {
+        // Given a crate added yesterday that nobody classified
+        // When its tools are asked for
+        // Then it gets the browser, so the mistake costs time and never a red shard
+        assert!(tools(&[integration("a-crate-added-yesterday", None)]).contains(&"playwright"));
+    }
 }

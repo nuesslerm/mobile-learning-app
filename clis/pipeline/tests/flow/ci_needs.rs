@@ -234,6 +234,48 @@ fn a_crate_or_package_whose_tests_spawn_a_tool_is_listed_with_it_so_a_new_chromi
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
+#[test]
+fn an_integration_unit_listed_as_browserless_starts_no_chromium_so_a_new_browser_test_cannot_lose_its_browser() {
+    // Given the integration units the data says need no Chromium, each with the files its tests live in
+    let map = mapping();
+    let listed: Vec<&str> = map["integration"]["browserless"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    let crates: Vec<&str> = listed.iter().filter_map(|k| k.split('/').next()?.strip_prefix("crate-")).collect();
+    let dirs = unit_dirs(&repo_root(), &crates);
+    let re = &guards().into_iter().find(|(k, _)| *k == "playwright").unwrap().1;
+    let mut hits = Vec::new();
+    // When those files are scanned for the strings that mean a browser is used
+    for key in listed.iter().filter(|k| k.starts_with("crate-")) {
+        let name = key.split('/').next().unwrap().trim_start_matches("crate-");
+        let dir = dirs.get(name).unwrap_or_else(|| panic!("{key} is listed as browserless but no Cargo.toml names {name}"));
+        let only = key.contains('*').then_some("replay_features.rs");
+        let mut files = Vec::new();
+        scan_all(&dir.join("tests"), &mut files);
+        for f in files.iter().filter(|f| f.components().any(|c| c.as_os_str().to_string_lossy().starts_with("integration")) && only.is_none_or(|o| f.ends_with(o))) {
+            if let Some(line) = spawns_any(f, re) {
+                hits.push(format!("{key} starts a browser ({}:{line}): take it out of integration.browserless in clis/pipeline/data/test-needs.json", f.display()));
+            }
+        }
+    }
+    // Then none does
+    assert!(hits.is_empty(), "{}", hits.join("\n"));
+}
+
+fn scan_all(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            scan_all(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn spawns_any(path: &Path, re: &Regex) -> Option<usize> {
+    let text = std::fs::read_to_string(path).ok()?;
+    text.lines().position(|l| !l.trim_start().starts_with(['/', '*', '#']) && re.is_match(l)).map(|i| i + 1)
+}
+
 /// The step "Which tools this shard needs" of core-tests, run as the runner runs it with a stub `wf` that does `body`; its step outputs and stdout.
 fn tools_step(body: &str) -> (std::collections::BTreeMap<String, String>, String) {
     use crate::workflow_steps::{read, step_script, Scratch};

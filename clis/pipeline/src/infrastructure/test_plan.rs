@@ -900,7 +900,7 @@ fn parse_shard(text: &str) -> Option<(usize, usize)> {
 
 /// The unit a test deals out as: a package (or crate) with all its kinds goes to one shard, so its tasks share the cache and the build, except the
 /// groups of a crate's flow, integration or e2e suite, which are slow tasks of their own and each deal out as a unit.
-fn unit_key(t: &Value) -> String {
+pub(crate) fn unit_key(t: &Value) -> String {
     let unit = t["package"].as_str().map(str::to_string).or_else(|| t["crate"].as_str().map(|c| format!("crate-{c}"))).unwrap_or_default();
     match (t["kind"].as_str(), t["group"].as_str()) {
         (Some("flow" | "contract" | "integration" | "e2e"), Some(group)) => format!("{unit}/{group}"),

@@ -8,7 +8,8 @@
   "java": "wf-harness flow/maestro.rs runs the selector patterns through java when it is on PATH",
   "rust": "every crate runs cargo test or clippy, and so does a package whose test script says cargo (the backend services, watchdog flow, service-kit, remote-chat-agent) ; pipeline is listed (it spawns git, pnpm, node and stubs, and the Nx contract only computes the graph and hashes)",
   "references": "orca-serve flow/status.rs, orca-map-agent src/attach.rs and mimic-drivers test/crawl.test.ts, corpus.test.ts and equivalence.test.ts read references/orca or references/t3code when present",
-  "opencode": "exec-testkit flow/model.rs runs the real `opencode run`; rca src/dispatch_run.rs spawns it (kept on)"
+  "opencode": "exec-testkit flow/model.rs runs the real `opencode run`; rca src/dispatch_run.rs spawns it (kept on)",
+  "integration-playwright": "orca-serve and t3-serve tests/integration browser.rs, workspace_tabs.rs start the executor Chromium (RCA_BROWSER); the replay groups (replay_features.rs) and the other integration crates name no browser"
  },
  "exempt": {
   "@app/remote-chat-agent": {
@@ -341,6 +342,20 @@
   ],
   "wf-tailnet": [
    "rust"
+  ]
+ },
+ "integration": {
+  "browserless": [
+   "crate-orca-serve/replay-*",
+   "crate-t3-serve/replay-*",
+   "crate-conductor-serve",
+   "crate-knowledge",
+   "crate-t3-store",
+   "crate-agent-api-attachments",
+   "crate-agent-api-proto",
+   "@app/leetcode-auth-cookie-capture",
+   "@app/leetcode-backend",
+   "@backend/reporting-service"
   ]
  }
 }

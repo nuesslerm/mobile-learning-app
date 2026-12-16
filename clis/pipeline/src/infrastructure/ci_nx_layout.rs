@@ -673,6 +673,16 @@ fn lanes_job(specs: &[Value], templates: &Value) -> Option<Value> {
     Some(json!({"id": LANES_JOB, "name": LANES_JOB, "runs_on": "ubuntu-24.04", "needs": ["plan", "wf-build"], "when": GENERATED_WHEN, "outputs": outputs, "steps": steps}))
 }
 
+/// Lanes whose shards install Chromium only when a unit they hold needs it (`wf ci plan needs --stage integration`).
+const SIZED_TOOLS: [&str; 1] = ["integration"];
+/// Reads the tools of the shard from the plan; a failed read, or one that prints no tool, installs every tool the lane would.
+const NEEDS_SCRIPT: &str = "ok=true\nwf ci plan needs --stage integration --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output || ok=false\nfor tool in playwright rust references; do grep -q \"^$tool=\" \"$GITHUB_OUTPUT\" 2>/dev/null || ok=false; done\nif [ \"$ok\" != true ]; then\n  echo \"::warning title=tools of this shard::wf ci plan needs failed or printed no tools; every tool is installed\"\n  for tool in playwright rust references; do echo \"$tool=true\" >> \"$GITHUB_OUTPUT\"; done\nfi\n";
+
+/// The Nx cache driver config for wf, and the Azure sign-in it needs on a push to dev.
+fn azure_nx_cache_step() -> Value {
+    json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "continue-on-error": true, "with": {"driver": "azure", "sccache-driver": "github-actions", "azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "account": "${{ vars.AZURE_NX_CACHE_ACCOUNT }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}})
+}
+
 /// One matrix job for a runtime lane: a shard per entry the `lanes` job wrote, each dealing the shared plan by measured seconds.
 fn lane_matrix_job(class_name: &str, stage: &str, templates: &Value) -> Value {
     let mut spec = stage_spec(class_name, stage, 0, 1, "", templates);
@@ -695,6 +705,8 @@ fn lane_matrix_job(class_name: &str, stage: &str, templates: &Value) -> Value {
         } else if step["name"] == stage {
             let lane = if class_name.starts_with("rust-") || class_name.starts_with("node-") { format!(" --lane {class_name}") } else { String::new() };
             step["run"] = json!(format!("wf test run --stage {stage}{lane} --plan \"$RUNNER_TEMP/plan.json\" --shard ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
+        } else if step["id"] == "needs" {
+            step["env"] = json!({"SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"});
         } else if step["with"]["job"].is_string() {
             step["with"]["job"] = json!(format!("{class_name}-${{{{ matrix.n }}}}"));
         } else if step["with"]["shard"].is_string() {
@@ -726,15 +738,41 @@ pub fn stage_spec(class_name: &str, stage: &str, index: usize, shards: usize, na
         setup.insert(k.clone(), v.clone());
     }
     let mut steps = vec![json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}), json!({"uses": "./.github/actions/setup-job", "with": setup})];
-    if template["tools"].as_object().is_some_and(|t| !t.is_empty()) {
-        steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": template["tools"]}));
+    let plan_step = json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"});
+    let mut tools = template["tools"].clone();
+    // a lane that sizes its browser from its shard reads the plan before the tools are installed
+    let sized = SIZED_TOOLS.contains(&class_name);
+    if sized {
+        steps.push(plan_step.clone());
+        steps.push(json!({"id": "needs", "name": "Which tools this shard needs", "env": {"SHARD": (index + 1).to_string(), "COUNT": shards.to_string()}, "run": NEEDS_SCRIPT}));
+        tools["playwright"] = json!("${{ steps.needs.outputs.playwright }}");
+    }
+    if tools.as_object().is_some_and(|t| !t.is_empty()) {
+        steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": tools}));
+    }
+    // the compiler cache and the Nx cache, as job_spec gives a cargo job: without them every shard compiles and runs every task cold
+    let sccache = template["sccache"].as_str().map(|_| {
+        let shard = (index + 1).to_string();
+        let step = |mode: &str| json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "continue-on-error": true, "with": {"driver": "github-actions", "mode": mode, "stage": lane_def(class_name).stage, "shard": shard}});
+        let mut save = step("save");
+        save["if"] = json!("${{ !cancelled() }}");
+        (step("restore"), save)
+    });
+    if let Some((restore, _)) = &sccache {
+        steps.push(restore.clone());
+        steps.push(azure_nx_cache_step());
     }
     for command in template["prepare"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         steps.push(json!({"name": command, "run": command}));
     }
-    steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"}));
+    if !sized {
+        steps.push(plan_step);
+    }
     let lane = if class_name.starts_with("rust-") || class_name.starts_with("node-") { format!(" --lane {class_name}") } else { String::new() };
     steps.push(json!({"name": stage, "run": format!("wf test run --stage {stage}{lane} --plan \"$RUNNER_TEMP/plan.json\" --shard {}/{shards}", index + 1)}));
+    if let Some((_, save)) = sccache {
+        steps.push(save);
+    }
     let build = if class_name == "macos" { "wf-build-arm" } else { "wf-build" };
     json!({"id": id, "name": format!("{class_name} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "needs": [build], "when": GENERATED_WHEN, "steps": steps})
 }
@@ -935,6 +973,27 @@ mod tests {
         let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
         assert_eq!(runs, vec!["wf test run --stage flow-tests --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"]);
         assert!(spec["steps"].as_array().unwrap().iter().any(|s| s["with"]["name"] == "test-plan"));
+    }
+
+    #[test]
+    fn given_the_integration_lane_when_its_job_is_built_then_the_compiler_and_nx_caches_wrap_the_tests_and_chromium_follows_the_shard() {
+        let templates: Value = serde_json::from_str(TEMPLATES).unwrap();
+        // When the integration lane job is built
+        let spec = lane_matrix_job("integration", "integration-tests", &templates);
+        let steps = spec["steps"].as_array().unwrap();
+        let at = |pred: &dyn Fn(&Value) -> bool| steps.iter().position(|s| pred(s)).unwrap_or_else(|| panic!("no such step in {steps:?}"));
+        let cache = |mode: &str| at(&|s| s["uses"] == "./.github/actions/sccache-cache" && s["with"]["mode"] == mode);
+        let tests = at(&|s| s["name"] == "integration-tests");
+        // Then the compiler cache of the shard is restored before the tests and saved after them, under the lane's own stage
+        assert!(cache("restore") < tests && tests < cache("save"));
+        assert_eq!((steps[cache("restore")]["with"]["stage"].clone(), steps[cache("restore")]["with"]["shard"].clone()), (json!("integration-tests"), json!("${{ matrix.n }}")));
+        // And the Nx cache is configured before the tests, so a task Nx already stored is replayed
+        assert!(at(&|s| s["uses"] == "./.github/actions/azure-nx-cache") < tests);
+        // And the shard's tools are read from the plan before they are installed, Chromium following the answer
+        let needs = at(&|s| s["id"] == "needs");
+        let deps = at(&|s| s["uses"] == "./.github/actions/install-test-deps");
+        assert!(at(&|s| s["name"] == "The test plan") < needs && needs < deps);
+        assert_eq!((steps[needs]["env"].clone(), steps[deps]["with"]["playwright"].clone()), (json!({"SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"}), json!("${{ steps.needs.outputs.playwright }}")));
     }
 
     #[test]

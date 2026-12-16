@@ -208,6 +208,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: typecheck-lint-unit-tests
+          shard: "${{ matrix.n }}"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -215,6 +232,15 @@ jobs:
           path: "${{ runner.temp }}"
       - name: typecheck-lint-unit-tests
         run: "wf test run --stage typecheck-lint-unit-tests --lane rust-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: typecheck-lint-unit-tests
+          shard: "${{ matrix.n }}"
+        if: "${{ !cancelled() }}"
   rust-flow:
     name: "${{ matrix.n && format('rust-flow {0}/{1}', matrix.n, matrix.of) || 'rust-flow' }}"
     needs:
@@ -242,6 +268,23 @@ jobs:
           playwright: "true"
           opencode: "true"
           bun: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: flow-tests
+          shard: "${{ matrix.n }}"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -249,6 +292,15 @@ jobs:
           path: "${{ runner.temp }}"
       - name: flow-tests
         run: "wf test run --stage flow-tests --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: flow-tests
+          shard: "${{ matrix.n }}"
+        if: "${{ !cancelled() }}"
   node-checks:
     name: "${{ matrix.n && format('node-checks {0}/{1}', matrix.n, matrix.of) || 'node-checks' }}"
     needs:
@@ -341,6 +393,23 @@ jobs:
           opencode: "true"
           rust: "true"
           browser-harness: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: cli-e2e-tests
+          shard: "${{ matrix.n }}"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -348,6 +417,15 @@ jobs:
           path: "${{ runner.temp }}"
       - name: cli-e2e-tests
         run: "wf test run --stage cli-e2e-tests --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: cli-e2e-tests
+          shard: "${{ matrix.n }}"
+        if: "${{ !cancelled() }}"
   integration:
     name: "${{ matrix.n && format('integration {0}/{1}', matrix.n, matrix.of) || 'integration' }}"
     needs:
@@ -371,18 +449,57 @@ jobs:
           tailnet: "true"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-          playwright: "true"
-          references: "true"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
           name: test-plan
           path: "${{ runner.temp }}"
+      - id: needs
+        name: "Which tools this shard needs"
+        env:
+          SHARD: "${{ matrix.n }}"
+          COUNT: "${{ matrix.of }}"
+        run: |
+          ok=true
+          wf ci plan needs --stage integration --shard "$SHARD" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output || ok=false
+          for tool in playwright rust references; do grep -q "^$tool=" "$GITHUB_OUTPUT" 2>/dev/null || ok=false; done
+          if [ "$ok" != true ]; then
+            echo "::warning title=tools of this shard::wf ci plan needs failed or printed no tools; every tool is installed"
+            for tool in playwright rust references; do echo "$tool=true" >> "$GITHUB_OUTPUT"; done
+          fi
+      - uses: ./.github/actions/install-test-deps
+        with:
+          rust: "true"
+          playwright: "${{ steps.needs.outputs.playwright }}"
+          references: "true"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: restore
+          stage: integration-tests
+          shard: "${{ matrix.n }}"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          driver: azure
+          sccache-driver: github-actions
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: integration-tests
         run: "wf test run --stage integration-tests --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: github-actions
+          mode: save
+          stage: integration-tests
+          shard: "${{ matrix.n }}"
+        if: "${{ !cancelled() }}"
   web-export:
     name: web-export
     needs:
