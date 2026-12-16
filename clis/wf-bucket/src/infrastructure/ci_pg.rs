@@ -64,7 +64,7 @@ fn pg_type(sqlite: &str) -> &'static str {
     }
 }
 
-/// `runs` narrows the run-keyed tables to those runs (the delta a merge adds); empty means every run of the window.
+/// `runs` narrows the run-keyed tables to those runs (the delta a merge adds; the report writes a run's `CI_JOB` rows itself, so the window cannot be read off them); empty means every run of the window.
 fn recent_filter(recent: &Recent, cutoff_s: i64, runs: &[String]) -> String {
     let runs = if runs.is_empty() {
         format!("(SELECT DISTINCT run_id FROM CI_JOB WHERE ts >= {cutoff_s})")
@@ -100,13 +100,8 @@ fn chrono_free_iso(secs: i64) -> String {
 }
 
 fn script(path: &std::path::Path, days: i64, only: &[String], runs: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
-    let cutoff = if runs.is_empty() {
-        let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
-        newest - days * 86_400
-    } else {
-        let list = runs.iter().map(|r| literal(&Value::String(r.clone()))).collect::<Vec<_>>().join(", ");
-        ci_db::query_file(path, &format!("SELECT MIN(ts) AS m FROM CI_JOB WHERE run_id IN ({list})"))?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds none of the runs")?
-    };
+    let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
+    let cutoff = newest - days * 86_400;
     let mut sql = String::from("BEGIN;\n");
     let mut counts = Vec::new();
     for (from, to, recent) in TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to)) {
