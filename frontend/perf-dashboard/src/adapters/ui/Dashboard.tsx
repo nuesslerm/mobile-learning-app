@@ -9,6 +9,9 @@ import { Timeline } from "./Timeline";
 import { TopFunctions } from "./TopFunctions";
 import { AtCursor } from "./AtCursor";
 import { Waterfall } from "./Waterfall";
+import { EventList } from "./EventList";
+import { Compare, Insights } from "./Insights";
+import { Playback } from "./Playback";
 import { colors, toneColor } from "./theme";
 
 function StatCard({ title, stat, unit, fps }: { title: string; stat: Stat; unit: string; fps?: boolean }) {
@@ -27,7 +30,7 @@ function StatCard({ title, stat, unit, fps }: { title: string; stat: Stat; unit:
 
 export function Dashboard({ feed }: { feed: PerfFeed }) {
   const store = useMemo(() => createStore(feed), [feed]);
-  const { series, summary, live, times, tops, events, cursor, selected } = useSyncExternalStore(store.subscribe, store.snapshot);
+  const { series, summary, live, times, tops, events, cursor, selected, playing, speed, baseline } = useSyncExternalStore(store.subscribe, store.snapshot);
   const copy = () => void navigator.clipboard.writeText(JSON.stringify(summary, null, 2));
 
   return (
@@ -44,10 +47,14 @@ export function Dashboard({ feed }: { feed: PerfFeed }) {
       <Card title="Timeline">
         <Timeline series={series} cursor={cursor} onHover={store.hover} />
       </Card>
+      <Playback length={times.length} cursor={cursor} playing={playing} speed={speed} onPlay={store.play} onPause={store.pause} onSpeed={store.setSpeed} onScrub={store.scrub} />
       <Waterfall events={events} times={times} tops={tops} selected={selected} cursor={cursor} onSelect={store.select} onHover={store.hover} />
       <AtCursor cursor={cursor} times={times} tops={tops} events={events} selected={selected} />
+      <EventList events={events} times={times} selected={selected} onSelect={store.select} />
       {summary ? (
         <>
+          <Insights summary={summary} events={events} />
+          <Compare baseline={baseline} summary={summary} onSave={store.saveBaseline} />
           <TopFunctions top={summary.top} />
           <StatCard title="JS thread" stat={summary.jsFps} unit="fps" fps />
           {summary.uiFps.max > 0 ? <StatCard title="UI thread" stat={summary.uiFps} unit="fps" fps /> : null}

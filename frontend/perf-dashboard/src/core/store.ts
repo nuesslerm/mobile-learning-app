@@ -17,16 +17,21 @@ export interface View {
   /** Index into the series arrays under the pointer or of the selected event. */
   cursor: number | null;
   selected: TraceEvent | null;
+  playing: boolean;
+  speed: number;
+  /** A saved summary to compare the current run against. */
+  baseline: Summary | null;
 }
 
 const SUMMARY_EVERY_MS = 1000;
 
 /** The dashboard's state as an external store: it follows the feed while something is subscribed and stops when nothing is. */
 export function createStore(feed: PerfFeed) {
-  let view: View = { series: emptySeries(), summary: null, live: false, times: [], tops: [], events: [], cursor: null, selected: null };
+  let view: View = { series: emptySeries(), summary: null, live: false, times: [], tops: [], events: [], cursor: null, selected: null, playing: false, speed: 1, baseline: null };
   const listeners = new Set<() => void>();
   let follower: Follower | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let player: ReturnType<typeof setInterval> | null = null;
 
   const absorb = (batch: Sample[]): Partial<View> => {
     let times = view.times;
@@ -54,7 +59,24 @@ export function createStore(feed: PerfFeed) {
     }, SUMMARY_EVERY_MS);
   };
 
+  const halt = () => {
+    if (player) clearInterval(player);
+    player = null;
+    if (view.playing) set({ playing: false });
+  };
+
+  /** One step is one second of the recording, spaced 1 s / speed apart; it stops at the newest second. */
+  const run = () => {
+    if (player) clearInterval(player);
+    player = setInterval(() => {
+      const next = (view.cursor ?? -1) + 1;
+      if (next >= view.times.length) return halt();
+      set({ cursor: next });
+    }, 1000 / view.speed);
+  };
+
   const stop = () => {
+    halt();
     follower?.stop();
     if (timer) clearInterval(timer);
     follower = null;
@@ -71,11 +93,28 @@ export function createStore(feed: PerfFeed) {
       };
     },
     snapshot: () => view,
-    hover: (cursor: number | null) => view.cursor !== cursor && set({ cursor }),
+    hover: (cursor: number | null) => !view.playing && view.cursor !== cursor && set({ cursor }),
     select: (selected: TraceEvent | null, cursor: number | null) => set({ selected, cursor }),
+    play() {
+      if (view.times.length === 0) return;
+      if (view.cursor === null || view.cursor >= view.times.length - 1) set({ cursor: 0 });
+      set({ playing: true });
+      run();
+    },
+    pause: halt,
+    setSpeed(speed: number) {
+      set({ speed });
+      if (view.playing) run();
+    },
+    scrub(cursor: number) {
+      halt();
+      set({ cursor: Math.max(0, Math.min(view.times.length - 1, cursor)) });
+    },
+    saveBaseline: () => set({ baseline: view.summary }),
     async clear() {
+      halt();
       await feed.clear();
-      set({ series: emptySeries(), summary: null, times: [], tops: [], events: [], cursor: null, selected: null });
+      set({ series: emptySeries(), summary: null, times: [], tops: [], events: [], cursor: null, selected: null, playing: false });
       follower?.restart();
     },
   };
