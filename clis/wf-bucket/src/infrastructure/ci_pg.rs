@@ -12,7 +12,6 @@ enum Recent {
     PerfChild,
     SecondsAt(&'static str),
     MillisAt(&'static str),
-    IsoAt(&'static str),
 }
 
 const TABLES: &[(&str, &str, Recent)] = &[
@@ -28,9 +27,6 @@ const TABLES: &[(&str, &str, Recent)] = &[
     ("CI_CACHE_EVENT", "cache_events", Recent::Runs("run_id")),
     ("CI_CONCURRENCY", "concurrency_samples", Recent::Runs("run_id")),
     ("CI_METRIC", "run_metrics", Recent::SecondsAt("ts")),
-    ("APP_REACT_METRICS", "app_react_metrics", Recent::Runs("run_id")),
-    ("APP_SCREEN_COMMITS", "app_screen_commits", Recent::Runs("run_id")),
-    ("APP_FRAME_METRICS", "app_frame_metrics", Recent::IsoAt("recorded_at")),
     ("PERF_RUN", "perf_runs", Recent::SecondsAt("recorded_at")),
     ("PERF_FRAMES", "perf_frames", Recent::PerfChild),
     ("PERF_PROFILE", "perf_profiles", Recent::PerfChild),
@@ -76,27 +72,7 @@ fn recent_filter(recent: &Recent, cutoff_s: i64, runs: &[String]) -> String {
         Recent::PerfChild => format!("WHERE perf_run_id IN (SELECT id FROM PERF_RUN WHERE recorded_at >= {cutoff_s})"),
         Recent::SecondsAt(col) => format!("WHERE {col} >= {cutoff_s}"),
         Recent::MillisAt(col) => format!("WHERE {col} >= {}", cutoff_s * 1000),
-        Recent::IsoAt(col) => {
-            let day = chrono_free_iso(cutoff_s);
-            format!("WHERE {col} >= '{day}'")
-        }
     }
-}
-
-/// An ISO-8601 UTC time of unix seconds, as `YYYY-MM-DDTHH:MM:SS`.
-fn chrono_free_iso(secs: i64) -> String {
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    let (z, era_shift) = (days + 719_468, 146_097);
-    let era = z.div_euclid(era_shift);
-    let doe = z.rem_euclid(era_shift);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
 fn script(path: &std::path::Path, days: i64, only: &[String], runs: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
@@ -205,7 +181,6 @@ fn pg_filter(recent: &Recent, cutoff_s: i64, run: Option<&str>) -> String {
         (Recent::PerfChild, _) => format!("WHERE perf_run_id IN (SELECT id FROM perf_runs WHERE recorded_at >= {cutoff_s})"),
         (Recent::SecondsAt(col), _) => format!("WHERE {col} >= {cutoff_s}"),
         (Recent::MillisAt(col), _) => format!("WHERE {col} >= {}", cutoff_s * 1000),
-        (Recent::IsoAt(col), _) => format!("WHERE {col} >= '{}'", chrono_free_iso(cutoff_s)),
     }
 }
 
@@ -253,12 +228,6 @@ pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn given_unix_seconds_when_written_as_iso_then_it_is_the_utc_time() {
-        assert_eq!(chrono_free_iso(0), "1970-01-01T00:00:00");
-        assert_eq!(chrono_free_iso(1_797_345_691), "2026-12-15T14:41:31");
-    }
 
     #[test]
     fn given_a_value_with_a_quote_when_made_a_literal_then_the_quote_is_doubled() {
