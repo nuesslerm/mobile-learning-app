@@ -48,7 +48,8 @@ export function Dashboard({ feed }: { feed: PerfFeed }) {
         <Timeline series={series} cursor={cursor} onHover={store.hover} />
       </Card>
       <Playback length={times.length} cursor={cursor} playing={playing} speed={speed} onPlay={store.play} onPause={store.pause} onSpeed={store.setSpeed} onScrub={store.scrub} />
-      <Waterfall events={events} times={times} tops={tops} selected={selected} highlight={highlight} cursor={cursor} onSelect={store.select} onHover={store.hover} />
+      {baseline ? <Waterfall title="Before (baseline)" events={baseline.events} times={baseline.times} tops={baseline.tops} selected={null} highlight={highlight} cursor={null} onSelect={() => {}} onHover={() => {}} /> : null}
+      <Waterfall title={baseline ? "Now" : "Trace waterfall"} events={events} times={times} tops={tops} selected={selected} highlight={highlight} cursor={cursor} onSelect={store.select} onHover={store.hover} />
       <AtCursor cursor={cursor} times={times} tops={tops} events={events} selected={selected} />
       <EventList events={events} times={times} selected={selected} onSelect={store.select} />
       {summary ? (

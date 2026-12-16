@@ -22,12 +22,13 @@ interface Props {
   tops: FunctionTime[][];
   selected: TraceEvent | null;
   highlight: string | null;
+  title?: string;
   cursor: number | null;
   onSelect: (event: TraceEvent | null, cursor: number | null) => void;
   onHover: (index: number | null) => void;
 }
 
-export function Waterfall({ events, times, tops, selected, highlight, cursor, onSelect, onHover }: Props) {
+export function Waterfall({ events, times, tops, selected, highlight, title = "Trace waterfall", cursor, onSelect, onHover }: Props) {
   const frame = frameOf(times);
   if (!frame) return null;
   const visible = inFrame(events, frame);
@@ -36,7 +37,7 @@ export function Waterfall({ events, times, tops, selected, highlight, cursor, on
   const heaviest = Math.max(1, ...tops.map((top) => top.reduce((n, f) => n + f.selfMs, 0)));
 
   return (
-    <Card title={`Trace waterfall · ${visible.length} events in the last ${WINDOW} s`}>
+    <Card title={`${title} · ${visible.length} events in the last ${WINDOW} s`}>
       <View style={styles.ruler}>
         {[0, 10, 20, 30, 40, 50, 60].map((s) => (
           <Text key={s} style={[styles.tick, { left: `${(s / WINDOW) * 100}%` }]}>{s === 60 ? "now" : `-${60 - s}s`}</Text>

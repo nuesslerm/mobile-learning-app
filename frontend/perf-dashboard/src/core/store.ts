@@ -6,6 +6,14 @@ import { merge } from "./trace";
 import { placeTops } from "./tops";
 import type { FunctionTime, Sample, Summary, TraceEvent } from "./types";
 
+/** A saved run: its summary and the waterfall data, so it can be drawn beside the live run on the same relative time axis. */
+export interface Baseline {
+  summary: Summary;
+  times: number[];
+  tops: FunctionTime[][];
+  events: TraceEvent[];
+}
+
 export interface View {
   series: Series;
   summary: Summary | null;
@@ -20,7 +28,7 @@ export interface View {
   playing: boolean;
   speed: number;
   /** A saved summary to compare the current run against. */
-  baseline: Summary | null;
+  baseline: Baseline | null;
   /** The event group (see `groupName`) marked in the waterfall, or null. */
   highlight: string | null;
 }
@@ -113,7 +121,7 @@ export function createStore(feed: PerfFeed) {
       set({ cursor: Math.max(0, Math.min(view.times.length - 1, cursor)) });
     },
     highlight: (highlight: string | null) => set({ highlight: view.highlight === highlight ? null : highlight }),
-    saveBaseline: () => set({ baseline: view.summary }),
+    saveBaseline: () => set({ baseline: view.summary ? { summary: view.summary, times: view.times, tops: view.tops, events: view.events } : null }),
     async clear() {
       halt();
       await feed.clear();

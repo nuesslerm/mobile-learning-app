@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { budgets } from "../../core/budgets";
 import { compare } from "../../core/compare";
 import { mostRepeated, slowest, type Ranked } from "../../core/rank";
+import type { Baseline } from "../../core/store";
 import type { Summary, TraceEvent } from "../../core/types";
 import { Card, Row } from "./Card";
 import { colors } from "./theme";
@@ -37,7 +38,7 @@ export function Insights({ summary, events, highlight, onHighlight }: { summary:
 }
 
 /** The current run against a summary saved earlier, so a compiler-off run and a compiler-on run read side by side. */
-export function Compare({ baseline, summary, onSave }: { baseline: Summary | null; summary: Summary; onSave: () => void }) {
+export function Compare({ baseline, summary, onSave }: { baseline: Baseline | null; summary: Summary; onSave: () => void }) {
   return (
     <Card title="Before / after">
       <Pressable accessibilityLabel="Save as baseline" onPress={onSave} style={styles.button}>
@@ -50,7 +51,7 @@ export function Compare({ baseline, summary, onSave }: { baseline: Summary | nul
             <Text style={[styles.num, styles.muted]}>before</Text>
             <Text style={[styles.num, styles.muted]}>now</Text>
           </View>
-          {compare(baseline, summary).map((d) => (
+          {compare(baseline.summary, summary).map((d) => (
             <View key={d.label} style={styles.head}>
               <Text style={styles.col}>{d.label}</Text>
               <Text style={styles.num}>{d.before.toFixed(1)}</Text>
