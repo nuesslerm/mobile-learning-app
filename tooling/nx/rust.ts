@@ -16,7 +16,7 @@ interface RustTask {
   inputs: Input[];
   outputs: string[];
   options: { cwd: string; command: string };
-  metadata?: { tags: string[] };
+  metadata?: { tags?: string[]; job?: string };
 }
 
 type Groups = Record<string, string[]>;
@@ -344,8 +344,16 @@ const ciTags = (target: string): string[] | null => {
   if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return ['run:integration'];
   return null;
 };
+// `build` is no lane: it is the `wf` build, keyed so its cache entry says when the binaries must be rebuilt
+// The binaries `install-wf` builds in one `cargo build` and puts beside `wf`
+const WF_BINARIES = ['t3-serve', 'conductor-serve', 'orca-serve', 'rca-exec', 'wf-mimic', 'wf'];
 const withCiTags = (targets: Record<string, RustTask | undefined>): Record<string, RustTask | undefined> =>
-  Object.fromEntries(Object.entries(targets).map(([name, task]) => [name, task && ciTags(name) ? { ...task, metadata: { tags: ciTags(name)! } } : task]));
+  Object.fromEntries(
+    Object.entries(targets).map(([name, task]) => [
+      name,
+      !task ? task : name === 'build' ? { ...task, metadata: { job: 'wf-build' } } : ciTags(name) ? { ...task, metadata: { tags: ciTags(name)! } } : task,
+    ])
+  );
 
 // package.json files are matched too, though only read: Nx re-runs a plugin when a file it matched changed, and a script's
 // `cargo -p <crate>` is a dependency
@@ -661,6 +669,27 @@ export const createNodes: CreateNodes = [
           ];
         })
       );
+      // `crate-wf:build` is the `build-wf` action's `cargo build` of `wf` and the binaries beside it, keyed by their sources and lockfile slice
+      const bins = c.name === 'wf' ? WF_BINARIES.map((n) => all.get(n)).filter((b): b is Crate => Boolean(b)) : [];
+      const build = bins.length
+        ? {
+            build: {
+              ...rustTask(
+                [
+                  'rustProduction',
+                  '^rustProduction',
+                  { externalDependencies: [] },
+                  ...tier,
+                  { input: 'rustProduction', projects: [...new Set(closure(bins).filter((b) => b.name !== c.name).map(projectOf))] },
+                  ...fileSets([], workspaceFiles(c.manifest)),
+                  lockSlice(c.manifest, bins.map((b) => b.name)),
+                ],
+                `cargo build --locked --profile deploy --manifest-path ${c.manifest} ${bins.map((b) => `-p ${b.name}`).join(' ')}`
+              ),
+              outputs: bins.map((b) => `{workspaceRoot}/${dirname(c.manifest)}/target/deploy/${b.name}`),
+            },
+          }
+        : {};
       const targets = {
         ...(flow ? { 'cargo-flow': flow } : {}),
         ...flowTargets,
@@ -679,7 +708,7 @@ export const createNodes: CreateNodes = [
         tags: ['rust'],
         namedInputs: NATIVE,
         implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
-        targets: withCiTags({ ...clippy, ...targets, ...unit }) as ProjectConfiguration['targets'],
+        targets: withCiTags({ ...clippy, ...targets, ...unit, ...build }) as ProjectConfiguration['targets'],
       };
     }
     // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too
