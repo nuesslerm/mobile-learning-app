@@ -739,3 +739,58 @@ fn the_ring_content_of_a_type_is_rendered_into_the_ast_grep_rule_and_a_stale_bod
     assert!(messages(&stale, "drift").iter().any(|m| m.contains("ast-grep-forbid")), "{stale}");
     assert!(written.contains("regex: '^tokio::'") && written.contains("regex: '^tokio$'"), "{written}");
 }
+
+fn planted_feature(root: &Path, base: &str, targets: Value) {
+    put(root, &format!("{base}/project.json"), &serde_json::json!({
+        "name": "feature-planted",
+        "arch": { "type": "ts-feature" },
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "targets": targets
+    }).to_string());
+    put(root, &format!("{base}/index.ts"), "");
+    for ring in ["domain", "data", "state", "ui", "di", "routes"] {
+        put(root, &format!("{base}/{ring}/index.ts"), "");
+    }
+}
+
+#[test]
+fn a_flow_test_planted_in_an_inner_ring_is_reported_with_its_path_and_the_rule_name() {
+    // Given a feature with a flow test in data/ and another in ui/
+    let dir = repo();
+    let root = dir.path();
+    let base = "frontend/app/features/planted";
+    planted_feature(root, base, serde_json::json!({}));
+    put(root, &format!("{base}/data/__tests__/Gateway.flow.test.tsx"), "");
+    put(root, &format!("{base}/ui/__tests__/Screen.flow.test.tsx"), "");
+    // When the layout check runs
+    let found = report(&run(root, &[]));
+    // Then only the data/ one is a flowPlacement finding, naming its path
+    let placed = messages(&found, "flowPlacement");
+    assert_eq!(placed.len(), 1, "{placed:?}");
+    assert!(placed[0].starts_with(&format!("{base}: data/__tests__/Gateway.flow.test.tsx is a flow test in the inner ring data")), "{placed:?}");
+}
+
+#[test]
+fn a_ring_target_that_reads_the_wrong_rings_or_lacks_its_ring_tag_is_a_triggers_finding() {
+    // Given a feature whose di unit target skips data/, whose ui flow target reads domain/, and whose lint:ui has no ring tag; a flow test in routes/ has no target
+    let dir = repo();
+    let root = dir.path();
+    let base = "frontend/app/features/planted";
+    planted_feature(root, base, serde_json::json!({
+        "test:unit:di": { "inputs": ["{projectRoot}/di/**/*", "{projectRoot}/state/**/*", "{projectRoot}/domain/**/*"], "metadata": { "tags": ["ring:di"] } },
+        "test:flow:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"], "metadata": { "tags": ["ring:ui"] } },
+        "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] }
+    }));
+    put(root, &format!("{base}/routes/__tests__/Route.flow.test.tsx"), "");
+    // When the layout check runs
+    let found = report(&run(root, &[]));
+    // Then each wrong or missing trigger is named, and nothing else
+    let mut triggers = messages(&found, "triggers");
+    triggers.sort();
+    assert_eq!(triggers, [
+        format!("{base}: lint:ui lacks the ring:ui tag"),
+        format!("{base}: ring routes holds flow tests but has no test:flow:routes target"),
+        format!("{base}: test:flow:ui reads the inner ring {{projectRoot}}/domain/: an inner-ring change must not rerun flow tests"),
+        format!("{base}: test:unit:di does not read {{projectRoot}}/data/, a ring di imports"),
+    ]);
+}

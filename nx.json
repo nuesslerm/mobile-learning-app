@@ -75,6 +75,9 @@
     "contract": [
       "production"
     ],
+    "outerRings": [
+      "production"
+    ],
     "rust": [
       "{projectRoot}/**/*",
       "!{projectRoot}/target/**",
@@ -182,7 +185,7 @@
       },
       "inputs": [
         "default",
-        "^contract",
+        "^outerRings",
         "^native"
       ]
     },
@@ -193,7 +196,7 @@
       },
       "inputs": [
         "default",
-        "^contract",
+        "^outerRings",
         "^native"
       ]
     },
@@ -204,7 +207,7 @@
       },
       "inputs": [
         "default",
-        "^contract",
+        "^outerRings",
         "^native"
       ]
     },
@@ -215,18 +218,7 @@
       },
       "inputs": [
         "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:leetcode": {
-      "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:flow"]
-      },
-      "inputs": [
-        "default",
-        "^contract",
+        "^outerRings",
         "^native"
       ]
     },

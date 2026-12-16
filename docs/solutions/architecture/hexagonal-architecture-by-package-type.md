@@ -347,6 +347,24 @@ At pre-commit a change runs lint and unit tests of the layer it touched, plus th
 - Doubles live with the port's owner, never in a production ring and never as an env switch in production code.
 - No `vi.mock` of a project module in a flow test (oxlint rejects it, `frontend/.oxlintrc.json:126-134`). The target adds oxlint bans on `vi.spyOn` in flow tests and on `vi.mock` in library tests; neither is checked today.
 
+### Which ring change triggers which check (TypeScript features)
+
+Nx targets of an in-app feature are scoped by ring, so a change reruns only the checks that can see it. Each ring-scoped target carries a `ring:<name>` tag beside its lane tags (`on:node`, `run:checks` or `run:flow`); a lane is the set of `on:*` and `run:*` tags only, so the ring tag never changes a lane. The rows are what `ringTrigger` in `clis/pipeline/data/package-types.json` says and what `wf check --layout` enforces (`triggers` and `flowPlacement` passes).
+
+| Change in | lint | unit (`test:unit:<ring>`) | flow (`test:flow:<ring>`) | e2e (browser, Android, iOS) | typecheck |
+| --- | --- | --- | --- | --- | --- |
+| domain | `lint:domain` | domain, data, state, ui, di | no | no | whole package |
+| data | `lint:data` | data, di | no | no | whole package |
+| state | `lint:state` | state, ui, di | no | no | whole package |
+| ui | `lint:ui` | ui, routes | `test:flow:ui`, `test:flow:routes` | yes | whole package |
+| di | `lint:di` | di, routes | `test:flow:di`, `test:flow:routes` | yes | whole package |
+| routes | `lint:routes` | routes | `test:flow:routes` | yes | whole package |
+| testing | `lint:testing` | data (and any ring that lists it) | the flow targets that list it | yes | whole package |
+
+What each unit target reads: `domain` reads domain; `data` reads data, domain, testing; `state` reads state, domain; `ui` reads ui, state, domain; `di` reads di, data, state, domain; `routes` reads routes, ui, di. A flow target reads outer rings only (ui, di, routes, and the doubles in `testing/`), never domain, data or state. The e2e targets read the feature through the named input `outerRings`, which each feature project defines as its production files minus its inner rings. Every target keeps `^production`, `^outerRings` or `^native` for dependency packages, so a library change still triggers it. `check:imports` reads every ring, and the typecheck (the app's `tsc`, a package feature's own) stays unsplit because types cross rings.
+
+The tradeoff: a domain, data or state change alone no longer reruns flow or e2e tests; the unit tests of those rings and of the rings above them are the net. A flow test is therefore a test of the outer rings: a `*.flow.test.*` file in `domain/`, `data/` or `state/` (or a sub-feature's) is a `flowPlacement` finding. One that renders moves under `ui/` (the moved ones sit in `ui/__tests__/<origin ring>/`); one that does not is renamed `*.test.*` and stays in its ring. A ring with flow tests but no `test:flow:<ring>` target is a `triggers` finding.
+
 ## Which rings still lack their tests, and the check that holds the line
 
 Each package type names the kind of test its rings need (`ringTests` in `clis/pipeline/data/package-types.json`, the same kinds as the tables above: `unit`, `contract`, `flow`). `wf check --layout` has a `tests` pass: a ring directory that exists and holds no test of its kind is a finding. TypeScript: a `*.test.*` file anywhere in the ring. Rust: a `#[test]` in the ring for `unit`; for `contract` and `flow` a `#[test]` in the ring or a file or folder of the crate's `tests/` named `contract*` (the older `integration*` counts) or `flow*`. The findings that existed when the pass was introduced (58, 2 Dec 2026) are recorded in `clis/pipeline/data/layout-known.json`; the file only shrinks, so a new ring without its test fails the check and a test that lands removes its entry. The commit that introduced the pass was allowed to record the existing gaps once (`passes` in the known file).

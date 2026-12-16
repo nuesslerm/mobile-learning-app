@@ -138,6 +138,21 @@ mod tests {
     }
 
     #[test]
+    fn given_a_ring_tag_on_a_target_when_a_lane_is_read_then_the_lane_and_its_template_are_unchanged() {
+        // Given the same flow task with and without a `ring:ui` tag
+        let doc = |ring: bool| json!({"graph": {"nodes": {"feature-a": {"data": {"tags": [], "targets": {"test:flow:ui": {"metadata": {"tags": if ring { json!(["on:node", "run:flow", "ring:ui"]) } else { json!(["on:node", "run:flow"]) }}}}}}}}});
+        let ids = vec!["feature-a:test:flow:ui".to_string()];
+        // When both are read
+        let (plain, ringed) = (read(&doc(false), &ids).unwrap(), read(&doc(true), &ids).unwrap());
+        // Then the ring tag takes no part: same lane, same name, same tags, and a ring-only task is still untagged
+        assert_eq!(plain, ringed);
+        assert_eq!(ringed["feature-a:test:flow:ui"].name, "node-flow");
+        assert!(Lane::from_tags(["ring:ui"]).is_none());
+        let templates = json!({"node": {"id": 1}});
+        assert_eq!(ringed["feature-a:test:flow:ui"].template(&templates).unwrap()["id"], 1);
+    }
+
+    #[test]
     fn given_a_package_with_two_kinds_of_target_when_read_then_it_has_two_lanes() {
         // Given one project with a checks target and a cli-e2e target
         let ids = vec!["crate-a:cargo-unit".to_string(), "crate-a:cargo-e2e".to_string()];

@@ -113,7 +113,8 @@ function project(root: string, file: string, fields: Record<string, string>, nam
         { env: 'WF_NATIVE_RUNTIME' },
         { env: 'WF_E2E_SHA' },
       ] : []),
-      '^production',
+      // an inner-ring change (domain, data, state) never reruns a browser or device test: the unit tests are the net for those rings
+      '^outerRings',
       // the app shell every screen runs in: the app's own routes, layouts and components, not the features or libraries
       { input: 'production', projects: ['mla-tamagui'] },
       // only the npm packages the features import (above), not every package of the lockfile

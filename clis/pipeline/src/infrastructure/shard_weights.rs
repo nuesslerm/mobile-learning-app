@@ -20,7 +20,7 @@ fn stage_of(job: &str, task: &str) -> Option<&'static str> {
     let base = job.split(" (").next().unwrap_or(job);
     if base == "core-tests" {
         let target = crate::infrastructure::nx_ledger::target_of(task);
-        return ["test:flow", "test:flow:orca", "test:flow:rn", "test:flow:shadcn", "test:flow:leetcode", "test:contract", "cargo-flow", "cargo-contract"].contains(&target).then_some("flow-tests");
+        return (target.starts_with("test:flow") || ["test:contract", "cargo-flow", "cargo-contract"].contains(&target)).then_some("flow-tests");
     }
     STAGES.into_iter().find(|s| *s == base)
 }
@@ -38,7 +38,7 @@ pub(crate) fn unit_of(kind: &str, task: &str) -> Option<String> {
     if kind == "flow" && project.starts_with("crate-") && target.starts_with("cargo-contract-") {
         return Some(format!("{project}/{}", &target["cargo-contract-".len()..]));
     }
-    if kind == "flow" && !project.starts_with("crate-") && matches!(target, "test:flow:orca" | "test:flow:rn" | "test:flow:shadcn" | "test:flow:leetcode") {
+    if kind == "flow" && !project.starts_with("crate-") && matches!(target, "test:flow:orca" | "test:flow:rn" | "test:flow:shadcn") {
         return Some(format!("{project}/{target}"));
     }
     if kind == "cli-e2e" && project.starts_with("crate-") && target.starts_with("cargo-e2e-") && target != "cargo-e2e-smoke" {

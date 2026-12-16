@@ -19,14 +19,12 @@ pub(crate) fn flow_script_targets() -> impl Iterator<Item = &'static str> {
 }
 
 /// Package scripts by stage and kind, in the order a stage runs them.
-const SCRIPTS: [(&str, &str, &str); 14] = [
+const SCRIPTS: [(&str, &str, &str); 13] = [
     ("flow-tests", "flow", "test:flow"),
     // one Nx task a skin, so a job packs them apart: the default skin is `test:flow`
     ("flow-tests", "flow-orca", "test:flow:orca"),
     ("flow-tests", "flow-rn", "test:flow:rn"),
     ("flow-tests", "flow-shadcn", "test:flow:shadcn"),
-    // the leetcode feature's flow tests, the biggest directory of the suite: `test:flow` leaves them out
-    ("flow-tests", "flow-leetcode", "test:flow:leetcode"),
     // no package defines this script: the stage runs the crates' `cargo-contract`, the Nx cache's contract suite
     ("flow-tests", "contract", "test:contract"),
     ("typecheck-lint-unit-tests", "typecheck", "typecheck"),
@@ -905,7 +903,7 @@ pub(crate) fn unit_key(t: &Value) -> String {
     match (t["kind"].as_str(), t["group"].as_str()) {
         (Some("flow" | "contract" | "integration" | "e2e"), Some(group)) => format!("{unit}/{group}"),
         // a package's skin-specific flow runs are independent vitest runs, each a unit of its own
-        (Some("flow-orca" | "flow-rn" | "flow-shadcn" | "flow-leetcode"), _) => format!("{unit}/{}", t["script"].as_str().unwrap_or_default()),
+        (Some("flow-orca" | "flow-rn" | "flow-shadcn"), _) => format!("{unit}/{}", t["script"].as_str().unwrap_or_default()),
         _ => unit,
     }
 }
@@ -1324,7 +1322,6 @@ mod tests {
         assert_eq!(super::unit_key(&entry("flow", "test:flow")), "mla-tamagui");
         assert_eq!(super::unit_key(&entry("flow-orca", "test:flow:orca")), "mla-tamagui/test:flow:orca");
         assert_eq!(super::unit_key(&entry("flow-shadcn", "test:flow:shadcn")), "mla-tamagui/test:flow:shadcn");
-        assert_eq!(super::unit_key(&entry("flow-leetcode", "test:flow:leetcode")), "mla-tamagui/test:flow:leetcode");
     }
 
     #[test]
