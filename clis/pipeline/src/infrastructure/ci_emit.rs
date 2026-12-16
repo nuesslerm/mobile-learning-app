@@ -141,8 +141,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
                 {"name": "Resources", "if": "!cancelled()", "timeout-minutes": 3, "env": {"WF_CI_RUNNER_STATS_DIR": "${{ runner.temp }}/runner-stats", "GITHUB_TOKEN": "${{ github.token }}", "GITHUB_REPOSITORY": "${{ github.repository }}", "GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci resources --send"},
                 {"name": "Concurrency", "if": "!cancelled()", "timeout-minutes": 3, "env": report_env.clone(), "run": "wf ci concurrency --phase end"},
                 {"name": "Cache misses", "if": "!cancelled()", "timeout-minutes": 3, "env": {"WF_CI_LEDGERS": "${{ runner.temp }}/ci-db", "GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci cache-misses --send"},
-                {"name": "CI database", "if": "!cancelled()", "timeout-minutes": 5, "run": "mapfile -t files < <(find \"$RUNNER_TEMP/ci-db\" \"$RUNNER_TEMP/wf-ci-db\" -name rows.sqlite 2>/dev/null)\n[ \"${#files[@]}\" -gt 0 ] || { echo \"no job kept CI database rows\"; exit 1; }\nwf ci db merge \"${files[@]}\"\n"},
-                {"name": "Postgres copies", "if": "!cancelled()", "timeout-minutes": 10, "run": "wf ci db pg-load --to SUPABASE_DB_URL\nwf ci db pg-load --to NEON_DATABASE_URL\n"},
+                {"name": "CI database", "if": "!cancelled()", "timeout-minutes": 10, "env": {"WF_CI_PG_SOURCE": "SUPABASE_DB_URL", "WF_CI_PG_MIRRORS": "NEON_DATABASE_URL", "WF_CI_PG_DAYS": "14"}, "run": "mapfile -t files < <(find \"$RUNNER_TEMP/ci-db\" \"$RUNNER_TEMP/wf-ci-db\" -name rows.sqlite 2>/dev/null)\n[ \"${#files[@]}\" -gt 0 ] || { echo \"no job kept CI database rows\"; exit 1; }\nwf ci db merge \"${files[@]}\"\n"},
                 {"name": "Shard report", "if": "!cancelled() && needs.browser.result != 'skipped'", "timeout-minutes": 3, "env": {"GITHUB_RUN_ID": "${{ github.run_id }}"}, "run": "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""}
             ]
         }),

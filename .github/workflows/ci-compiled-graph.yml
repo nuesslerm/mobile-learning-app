@@ -572,17 +572,15 @@ jobs:
         run: "wf ci cache-misses --send"
       - name: "CI database"
         if: "!cancelled()"
-        timeout-minutes: 5
+        timeout-minutes: 10
+        env:
+          WF_CI_PG_SOURCE: SUPABASE_DB_URL
+          WF_CI_PG_MIRRORS: NEON_DATABASE_URL
+          WF_CI_PG_DAYS: "14"
         run: |
           mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
           [ "${#files[@]}" -gt 0 ] || { echo "no job kept CI database rows"; exit 1; }
           wf ci db merge "${files[@]}"
-      - name: "Postgres copies"
-        if: "!cancelled()"
-        timeout-minutes: 10
-        run: |
-          wf ci db pg-load --to SUPABASE_DB_URL
-          wf ci db pg-load --to NEON_DATABASE_URL
       - name: "Shard report"
         if: "!cancelled() && needs.browser.result != 'skipped'"
         timeout-minutes: 3
