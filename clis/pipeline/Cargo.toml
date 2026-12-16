@@ -10,12 +10,13 @@ description = "The pipeline: which tests, deploy legs and gates a change needs (
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json", "../../nx.json", "../../.nxignore", "../../.gitignore", "../../tooling/nx/**/*", "../../e2e/*.lua", "../../**/package.json", "../../**/project.json", "../../**/Cargo.toml", "../../.github/**/*", "../../mise.toml"]
 
-# The Nx contract binary (tests/nx_contract.rs) holds most of the suite's test time: three of its modules are units the shards deal out (`crate-pipeline/<group>`)
+# The Nx contract binary (tests/nx_contract.rs) holds most of the suite's test time: four of its modules are units the shards deal out (`crate-pipeline/<group>`)
 # beside the rest, which skips them. A group lists the files only it reads, from the crate dir.
 [package.metadata.contract.groups]
 nx_cache = ["tests/flow/nx_cache.rs"]
 nx_crates = ["tests/flow/nx_crates.rs"]
 nx_hash = ["tests/flow/nx_hash.rs"]
+nx_plan = ["tests/flow/nx_plan.rs"]
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]

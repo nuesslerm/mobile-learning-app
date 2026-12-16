@@ -14,3 +14,5 @@ mod nx_cache;
 mod nx_crates;
 #[path = "flow/nx_hash.rs"]
 mod nx_hash;
+#[path = "flow/nx_plan.rs"]
+mod nx_plan;
