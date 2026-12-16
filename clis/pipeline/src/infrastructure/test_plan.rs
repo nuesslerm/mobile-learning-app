@@ -19,12 +19,8 @@ pub(crate) fn flow_script_targets() -> impl Iterator<Item = &'static str> {
 }
 
 /// Package scripts by stage and kind, in the order a stage runs them.
-const SCRIPTS: [(&str, &str, &str); 13] = [
+const SCRIPTS: [(&str, &str, &str); 10] = [
     ("flow-tests", "flow", "test:flow"),
-    // one Nx task a skin, so a job packs them apart: the default skin is `test:flow`
-    ("flow-tests", "flow-orca", "test:flow:orca"),
-    ("flow-tests", "flow-rn", "test:flow:rn"),
-    ("flow-tests", "flow-shadcn", "test:flow:shadcn"),
     // no package defines this script: the stage runs the crates' `cargo-contract`, the Nx cache's contract suite
     ("flow-tests", "contract", "test:contract"),
     ("typecheck-lint-unit-tests", "typecheck", "typecheck"),
@@ -909,8 +905,6 @@ pub(crate) fn unit_key(t: &Value) -> String {
     let unit = t["package"].as_str().map(str::to_string).or_else(|| t["crate"].as_str().map(|c| format!("crate-{c}"))).unwrap_or_default();
     match (t["kind"].as_str(), t["group"].as_str()) {
         (Some("flow" | "contract" | "integration" | "e2e"), Some(group)) => format!("{unit}/{group}"),
-        // a package's skin-specific flow runs are independent vitest runs, each a unit of its own
-        (Some("flow-orca" | "flow-rn" | "flow-shadcn"), _) => format!("{unit}/{}", t["script"].as_str().unwrap_or_default()),
         _ => unit,
     }
 }
@@ -1325,14 +1319,6 @@ mod tests {
         let none = super::Weights { units: Default::default(), default: 1 };
         let c = super::lane_shard_count("rust-flow", &rust, &none, 300, false).unwrap();
         assert_eq!((c.count, c.unmeasured.len()), (2, 2));
-    }
-
-    #[test]
-    fn given_a_packages_skin_flow_runs_when_keyed_then_each_script_is_a_unit_of_its_own_and_the_plain_flow_is_the_package() {
-        let entry = |kind: &str, script: &str| json!({"kind": kind, "package": "mla-tamagui", "script": script});
-        assert_eq!(super::unit_key(&entry("flow", "test:flow")), "mla-tamagui");
-        assert_eq!(super::unit_key(&entry("flow-orca", "test:flow:orca")), "mla-tamagui/test:flow:orca");
-        assert_eq!(super::unit_key(&entry("flow-shadcn", "test:flow:shadcn")), "mla-tamagui/test:flow:shadcn");
     }
 
     #[test]

@@ -25,6 +25,12 @@ fn stage_of(job: &str, task: &str) -> Option<&'static str> {
     STAGES.into_iter().find(|s| *s == base)
 }
 
+/// `test:flow:orca:2`: one vitest `--shard` of a skin's flow run, each its own unit so the lane deals the slices apart.
+fn is_skin_shard(target: &str) -> bool {
+    let Some(rest) = target.strip_prefix("test:flow:") else { return false };
+    rest.split_once(':').is_some_and(|(skin, n)| ["orca", "rn", "shadcn", "tamagui"].contains(&skin) && n.parse::<u32>().is_ok())
+}
+
 /// The unit a task counts for, as `wf ci plan tests` names them, by the kind of its lane (`flow`, `integration`, `cli-e2e`, `e2e`, `checks`): a crate's replay group is `crate-<crate>/<group task>`,
 /// a flow or e2e group `crate-<crate>/<group>`, everything else of a project is the project.
 pub(crate) fn unit_of(kind: &str, task: &str) -> Option<String> {
@@ -38,7 +44,7 @@ pub(crate) fn unit_of(kind: &str, task: &str) -> Option<String> {
     if kind == "flow" && project.starts_with("crate-") && target.starts_with("cargo-contract-") {
         return Some(format!("{project}/{}", &target["cargo-contract-".len()..]));
     }
-    if kind == "flow" && !project.starts_with("crate-") && matches!(target, "test:flow:orca" | "test:flow:rn" | "test:flow:shadcn") {
+    if kind == "flow" && !project.starts_with("crate-") && is_skin_shard(target) {
         return Some(format!("{project}/{target}"));
     }
     if kind == "cli-e2e" && project.starts_with("crate-") && target.starts_with("cargo-e2e-") && target != "cargo-e2e-smoke" {
@@ -317,6 +323,14 @@ mod tests {
 
     fn row(run: &str, job: &str, task: &str, ms: u64) -> Value {
         json!({"RUN_ID": run, "JOB": job, "TASK": task, "MS": ms})
+    }
+
+    #[test]
+    fn given_the_vitest_shards_of_a_skin_when_unit_of_is_read_then_each_shard_is_a_unit_and_the_plain_flow_is_not() {
+        assert_eq!(unit_of("flow", "mla-tamagui:test:flow:orca:2").as_deref(), Some("mla-tamagui/test:flow:orca:2"));
+        assert_eq!(unit_of("flow", "mla-tamagui:test:flow:tamagui:4").as_deref(), Some("mla-tamagui/test:flow:tamagui:4"));
+        assert_eq!(unit_of("flow", "feature-profile:test:flow:ui").as_deref(), Some("feature-profile"));
+        assert_eq!(unit_of("flow", "mla-tamagui:test:flow:orca").as_deref(), Some("mla-tamagui"));
     }
 
     #[test]

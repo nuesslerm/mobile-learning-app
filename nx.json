@@ -189,7 +189,7 @@
         "^native"
       ]
     },
-    "test:flow:orca": {
+    "test:flow:orca:*": {
       "cache": true,
       "metadata": {
         "tags": ["on:node", "run:flow"]
@@ -200,7 +200,7 @@
         "^native"
       ]
     },
-    "test:flow:rn": {
+    "test:flow:rn:*": {
       "cache": true,
       "metadata": {
         "tags": ["on:node", "run:flow"]
@@ -211,7 +211,18 @@
         "^native"
       ]
     },
-    "test:flow:shadcn": {
+    "test:flow:shadcn:*": {
+      "cache": true,
+      "metadata": {
+        "tags": ["on:node", "run:flow"]
+      },
+      "inputs": [
+        "default",
+        "^outerRings",
+        "^native"
+      ]
+    },
+    "test:flow:tamagui:*": {
       "cache": true,
       "metadata": {
         "tags": ["on:node", "run:flow"]
