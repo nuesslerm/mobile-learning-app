@@ -104,7 +104,8 @@ impl Drop for Rig {
 #[test]
 fn given_the_recorded_exchanges_of_the_family_when_replayed_then_each_response_is_what_was_recorded_and_no_browser_started() {
     let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
-    // Given the family's recorded exchanges and an executor that holds no page
+    // Given the family's recorded exchanges and an executor that holds no page, once an earlier test's browser has finished exiting
+    wait_until("an earlier test's browser to be gone", || chromium_processes() == 0);
     let dir = tempfile::tempdir().unwrap();
     let ex = LocalExecutor::new(dir.path()).unwrap();
     for fixture in exec_browser::testing::fixtures() {

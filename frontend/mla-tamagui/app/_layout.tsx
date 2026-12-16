@@ -4,6 +4,7 @@
 // simply being quiet. App #1 carries the same comment for the same reason.
 import '../lib/logger';
 import '../lib/tracing';
+import { onSpanEnd } from '../lib/tracing';
 // Second, so a throw while the imports below evaluate is still logged as app.crash.
 import '@lib/app-platform/crashHandlerBoot';
 
@@ -76,7 +77,7 @@ function observeAppChrome(tamagui: boolean) {
 }
 
 void configureMascotStorage(AsyncStorage);
-startPerfRecorder();
+startPerfRecorder(onSpanEnd);
 
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled

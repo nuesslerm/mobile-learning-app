@@ -23,7 +23,7 @@ describe('startPerfRecorder', () => {
   it('given a stream URL when the recorder starts and a second passes then one sample is posted to /samples', async () => {
     vi.stubEnv('EXPO_PUBLIC_PERF_STREAM_URL', 'http://127.0.0.1:8099');
     const { startPerfRecorder } = await import('../startPerfRecorder');
-    startPerfRecorder();
+    startPerfRecorder(() => () => undefined);
     await vi.advanceTimersByTimeAsync(1000);
     const sent = posted.filter((p) => p.url === 'http://127.0.0.1:8099/samples');
     expect(sent).toHaveLength(1);
@@ -33,7 +33,7 @@ describe('startPerfRecorder', () => {
   it('given no stream URL when the recorder starts and time passes then nothing is posted', async () => {
     vi.stubEnv('EXPO_PUBLIC_PERF_STREAM_URL', '');
     const { startPerfRecorder } = await import('../startPerfRecorder');
-    startPerfRecorder();
+    startPerfRecorder(() => () => undefined);
     await vi.advanceTimersByTimeAsync(3000);
     expect(posted).toHaveLength(0);
   });

@@ -1,17 +1,16 @@
 import { Logger } from '@lib/logging';
-import { onSpanEnd } from '@/lib/tracing';
 import { createCommitTally } from '../data/commitTally';
 import { createHttpSink } from '../data/httpSink';
 import { combineEvents } from '../data/combineEvents';
 import { createFrameStalls } from '../data/frameStalls';
-import { createSpanEvents } from '../data/spanEvents';
+import { createSpanEvents, type EndedSpan } from '../data/spanEvents';
 import { createToolkitMetrics } from '../data/toolkitMetrics';
 import { createRecorder } from '../state/recorder';
 
 let started = false;
 
-/** The composition root: wires the adapters to the recorder and starts it when EXPO_PUBLIC_PERF_STREAM_URL is set. */
-export function startPerfRecorder(): void {
+/** The composition root: wires the adapters to the recorder and starts it when EXPO_PUBLIC_PERF_STREAM_URL is set; the shell hands in where finished spans come from. */
+export function startPerfRecorder(onSpanEnd: (listener: (span: EndedSpan) => void) => () => void): void {
   const url = process.env.EXPO_PUBLIC_PERF_STREAM_URL;
   if (started || !url) return;
   started = true;
