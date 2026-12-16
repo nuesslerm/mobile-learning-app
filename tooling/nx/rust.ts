@@ -586,7 +586,7 @@ export const createNodes: CreateNodes = [
       // The same rule as `outside_the_contract` in `test_plan.rs`: only the modules that drive Nx or plan its tasks, the contract's own tests and their
       // support can move it. Every other module of the crate is not an input, so a change to one replays the suite from the cache (the weekly cold run is the backstop).
       const drivingModules = ['nx.rs', 'e2e_tests.rs', 'task_config.rs', 'test_plan.rs', 'verify.rs', 'lib.rs', 'main.rs'];
-      const drivingFlowTests = ['nx_cache.rs', 'nx_crates.rs', 'cache_contract.rs'];
+      const drivingFlowTests = ['nx_cache.rs', 'nx_crates.rs', 'nx_hash.rs', 'nx_plan.rs', 'cache_contract.rs'];
       const contractDriving: Input[] = [
         { fileset: '{projectRoot}/Cargo.*' },
         ...drivingModules.map((m) => ({ fileset: `{projectRoot}/src/**/${m}` })),

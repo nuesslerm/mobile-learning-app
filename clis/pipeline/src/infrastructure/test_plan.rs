@@ -342,7 +342,7 @@ fn outside_the_contract(file: &str) -> bool {
         return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "task_config.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
     }
     if file.contains("/tests/flow/") {
-        return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
+        return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "nx_hash.rs" | "nx_plan.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
     }
     false
 }
@@ -1433,6 +1433,8 @@ mod tests {
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/ci_comment.rs", "clis/pipeline/src/infrastructure/nx.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/test_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_cache.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_hash.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/Cargo.toml"]), "changed", dir), "a manifest moves what the suite builds");
         for other in ["clis/pipeline/src/infrastructure/legs.rs", "clis/pipeline/src/infrastructure/image_hash.rs", "clis/pipeline/src/brand_new_module.rs", "clis/pipeline/tests/flow/pipeline.rs"] {
             assert!(!contract_selected(&changed(&[other]), "changed", dir), "{other} does not touch Nx");
