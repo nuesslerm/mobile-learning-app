@@ -72,6 +72,33 @@ jobs:
       - plan
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')"
     runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: wf-build
+          wf-source: none
+          install: "false"
+          apt-packages: "build-essential musl-tools"
+          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
+          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - name: "This commit's wf"
+        uses: ./.github/actions/build-wf
+        with:
+          name: clis
+          upload: true
+          pin-weights: true
+          bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+  lanes:
+    name: lanes
+    needs:
+      - plan
+      - wf-build
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')"
+    runs-on: ubuntu-24.04
     outputs:
       rust_checks_count: "${{ steps.counts.outputs.rust_checks_count }}"
       rust_checks: "${{ steps.counts.outputs.rust_checks }}"
@@ -96,19 +123,10 @@ jobs:
           clean: false
       - uses: ./.github/actions/setup-job
         with:
-          job: wf-build
-          wf-source: none
+          job: lanes
           install: "false"
-          apt-packages: "build-essential musl-tools"
-          ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
-          ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - name: "This commit's wf"
-        uses: ./.github/actions/build-wf
-        with:
-          name: clis
-          upload: true
-          pin-weights: true
-          bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+          wf-source: artifact
+          tailnet: "false"
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
@@ -120,8 +138,6 @@ jobs:
           if-no-files-found: error
       - id: counts
         name: "Shards per lane"
-        env:
-          WF_SHARD_WEIGHTS_FILE: "${{ runner.temp }}/clis-bin/shard-weights.json"
         run: |
           set -eu
           trap 'cat "$RUNNER_TEMP/counts.jsonl" >&2' EXIT
@@ -155,13 +171,14 @@ jobs:
   rust-checks:
     name: "${{ matrix.n && format('rust-checks {0}/{1}', matrix.n, matrix.of) || 'rust-checks' }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.rust_checks_count != '0') && needs.plan.outputs.rust-checks == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.rust_checks_count != '0') && needs.plan.outputs.rust-checks == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.rust_checks) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.rust_checks) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -188,13 +205,14 @@ jobs:
   rust-flow:
     name: "${{ matrix.n && format('rust-flow {0}/{1}', matrix.n, matrix.of) || 'rust-flow' }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.rust_flow_count != '0') && needs.plan.outputs.rust-flow == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.rust_flow_count != '0') && needs.plan.outputs.rust-flow == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.rust_flow) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.rust_flow) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -221,13 +239,14 @@ jobs:
   node-checks:
     name: "${{ matrix.n && format('node-checks {0}/{1}', matrix.n, matrix.of) || 'node-checks' }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.node_checks_count != '0') && needs.plan.outputs.node-checks == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.node_checks_count != '0') && needs.plan.outputs.node-checks == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.node_checks) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.node_checks) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -252,13 +271,14 @@ jobs:
   node-flow:
     name: "${{ matrix.n && format('node-flow {0}/{1}', matrix.n, matrix.of) || 'node-flow' }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.node_flow_count != '0') && needs.plan.outputs.node-flow == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.node_flow_count != '0') && needs.plan.outputs.node-flow == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.node_flow) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.node_flow) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -283,13 +303,14 @@ jobs:
   cli-e2e:
     name: "${{ matrix.n && format('cli-e2e {0}/{1}', matrix.n, matrix.of) || 'cli-e2e' }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.cli_e2e_count != '0') && needs.plan.outputs.cli-e2e == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.cli_e2e_count != '0') && needs.plan.outputs.cli-e2e == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.cli_e2e) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.cli_e2e) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -317,13 +338,14 @@ jobs:
   integration:
     name: "${{ matrix.n && format('integration {0}/{1}', matrix.n, matrix.of) || 'integration' }}"
     needs:
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.integration_count != '0') && needs.plan.outputs.integration == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.integration_count != '0') && needs.plan.outputs.integration == 'true')"
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.integration) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.integration) }}"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -369,10 +391,11 @@ jobs:
   browser:
     name: "${{ matrix.n && format('browser {0}/{1}', matrix.n, matrix.of) || 'browser' }}"
     needs:
+      - lanes
       - plan
       - web-export
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.browser_count != '0') && needs.plan.outputs.browser == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.browser_count != '0') && needs.plan.outputs.browser == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -389,7 +412,7 @@ jobs:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.browser) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.browser) }}"
   eas-android:
     name: "eas-update · android e2e"
     needs:
@@ -440,9 +463,10 @@ jobs:
     name: "${{ matrix.n && format('android {0}/{1}', matrix.n, matrix.of) || 'android' }}"
     needs:
       - eas-android
+      - lanes
       - plan
       - wf-build
-    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.wf-build.outputs.android_count != '0') && needs.plan.outputs.android == 'true')"
+    if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.lanes.outputs.android_count != '0') && needs.plan.outputs.android == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
       actions: read
@@ -460,12 +484,13 @@ jobs:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
     strategy:
       fail-fast: false
-      matrix: "${{ fromJSON(needs.wf-build.outputs.android) }}"
+      matrix: "${{ fromJSON(needs.lanes.outputs.android) }}"
   ci-report:
     name: ci-report
     needs:
       - plan
       - wf-build
+      - lanes
       - rust-checks
       - rust-flow
       - node-checks
@@ -556,6 +581,7 @@ jobs:
     needs:
       - plan
       - wf-build
+      - lanes
       - rust-checks
       - rust-flow
       - node-checks
