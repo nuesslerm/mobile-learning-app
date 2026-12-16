@@ -26,7 +26,7 @@ pub fn up_script(w: u32, h: u32, dpi: u32, expo_go: bool) -> String {
     let apps = if expo_go {
         format!(
             "apk=\"${{RUNNER_TEMP:-/tmp}}/expo-go.apk\"\n\
-[ -s \"$apk\" ] || curl -fsSL -o \"$apk\" '{EXPO_GO_URL}'\n\
+[ -s \"$apk\" ] || curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -o \"$apk\" '{EXPO_GO_URL}'\n\
 adb -s {SERIAL} install -r \"$apk\" >/dev/null && echo 'Expo Go installed'\n"
         )
     } else {
