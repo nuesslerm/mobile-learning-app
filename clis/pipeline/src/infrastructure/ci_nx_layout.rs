@@ -51,7 +51,8 @@ const TEST_PLAN_ARTIFACT: &str = "test-plan";
 const DYNAMIC: [&str; 2] = ["rust-checks", "rust-flow"];
 // checkout 13 s, setup-job 91 s and test deps 35 s per runner, read from the steps of run 49385873455: the run-time packer weighs a runner by this
 const DYNAMIC_SETUP_S: f64 = 140.0;
-const DEFAULT_CAP: usize = 20;
+// the most jobs a hosted run was seen running at once (33, runs 49677283849 and 49689530633); the account plan (Pro 40, Team 60) is not readable yet
+const DEFAULT_CAP: usize = 33;
 const MACOS_CAP: usize = 5;
 const DEFAULT_SETUP_S: f64 = 30.0;
 const UNKNOWN_TASK_S: f64 = 5.0;
