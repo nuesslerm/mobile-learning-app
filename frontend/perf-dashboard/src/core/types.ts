@@ -13,6 +13,15 @@ export interface Sample {
   renders: number;
   renderMs: number;
   top: FunctionTime[];
+  events: TraceEvent[];
+}
+
+/** A finished span of the app on the samples' time axis. */
+export interface TraceEvent {
+  t: number;
+  durationMs: number;
+  name: string;
+  error: boolean;
 }
 
 export interface Stat {
@@ -35,4 +44,4 @@ export interface Summary {
   top: FunctionTime[];
 }
 
-export type SeriesKey = "jsFps" | "uiFps" | "cpu" | "memMb" | "commits" | "renderMs" | "msPerCommit";
+export type SeriesKey = "jsFps" | "uiFps" | "cpu" | "memMb" | "commits" | "msPerCommit";

@@ -9,6 +9,7 @@ function rig(overrides: { send?: (s: Sample[]) => Promise<void> } = {}) {
   const recorder = createRecorder({
     metrics: { read: () => ({ jsFps: 59, uiFps: 60, cpu: 12, memMb: 80 }) },
     renders: { drain: () => ({ commits: 2, renders: 9, renderMs: 3.5 }) },
+    events: { drain: () => [{ t: 1100, durationMs: 40, name: 'GET /api', error: false }] },
     sink: { send: overrides.send ?? (async (samples) => void sent.push(...samples)) },
     clock: { now: () => 1234 },
     scheduler: { every: (_ms, run) => { tickNow = run; return () => { stopped = true; }; } },
@@ -20,7 +21,7 @@ describe('recorder', () => {
   it('given the sources when a tick runs then one sample carries the metrics and the render totals', async () => {
     const { recorder, sent } = rig();
     await recorder.tick();
-    expect(sent).toEqual([{ t: 1234, jsFps: 59, uiFps: 60, cpu: 12, memMb: 80, commits: 2, renders: 9, renderMs: 3.5 }]);
+    expect(sent).toEqual([{ t: 1234, jsFps: 59, uiFps: 60, cpu: 12, memMb: 80, commits: 2, renders: 9, renderMs: 3.5, events: [{ t: 1100, durationMs: 40, name: 'GET /api', error: false }] }]);
   });
 
   it('given a sink that fails when a tick runs then the next tick still runs', async () => {

@@ -1,10 +1,10 @@
 import type { Sample, SeriesKey } from "./types";
 
 export const WINDOW = 60;
-export const KEYS: SeriesKey[] = ["jsFps", "uiFps", "cpu", "memMb", "commits", "renderMs", "msPerCommit"];
+export const KEYS: SeriesKey[] = ["jsFps", "uiFps", "cpu", "memMb", "commits", "msPerCommit"];
 export type Series = Record<SeriesKey, number[]>;
 
-export const emptySeries = (): Series => ({ jsFps: [], uiFps: [], cpu: [], memMb: [], commits: [], renderMs: [], msPerCommit: [] });
+export const emptySeries = (): Series => ({ jsFps: [], uiFps: [], cpu: [], memMb: [], commits: [], msPerCommit: [] });
 
 const read = (s: Sample, key: SeriesKey): number => (key === "msPerCommit" ? (s.commits > 0 ? s.renderMs / s.commits : 0) : s[key]);
 

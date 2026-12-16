@@ -7,6 +7,7 @@ import type { Stat } from "../../core/types";
 import { Card, Row } from "./Card";
 import { Timeline } from "./Timeline";
 import { TopFunctions } from "./TopFunctions";
+import { Waterfall } from "./Waterfall";
 import { colors, toneColor } from "./theme";
 
 function StatCard({ title, stat, unit, fps }: { title: string; stat: Stat; unit: string; fps?: boolean }) {
@@ -25,7 +26,7 @@ function StatCard({ title, stat, unit, fps }: { title: string; stat: Stat; unit:
 
 export function Dashboard({ feed }: { feed: PerfFeed }) {
   const store = useMemo(() => createStore(feed), [feed]);
-  const { series, summary, live } = useSyncExternalStore(store.subscribe, store.snapshot);
+  const { series, summary, live, times, events, cursor, selected } = useSyncExternalStore(store.subscribe, store.snapshot);
   const copy = () => void navigator.clipboard.writeText(JSON.stringify(summary, null, 2));
 
   return (
@@ -40,8 +41,9 @@ export function Dashboard({ feed }: { feed: PerfFeed }) {
         <Button label="Clear" onPress={() => void store.clear()} />
       </View>
       <Card title="Timeline">
-        <Timeline series={series} />
+        <Timeline series={series} cursor={cursor} onHover={store.hover} />
       </Card>
+      <Waterfall events={events} times={times} selected={selected} cursor={cursor} onSelect={store.select} />
       {summary ? (
         <>
           <TopFunctions top={summary.top} />

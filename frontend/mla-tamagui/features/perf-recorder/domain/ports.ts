@@ -1,4 +1,4 @@
-import type { MetricReading, RenderTotals, Sample } from './sample';
+import type { MetricReading, RenderTotals, Sample, TraceEvent } from './sample';
 
 export interface MetricSource {
   read(): MetricReading;
@@ -7,6 +7,11 @@ export interface MetricSource {
 /** Render work since the previous `drain`. */
 export interface RenderTally {
   drain(): RenderTotals;
+}
+
+/** Trace events since the previous `drain`. */
+export interface EventTally {
+  drain(): TraceEvent[];
 }
 
 export interface SampleSink {

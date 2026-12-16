@@ -39,6 +39,12 @@ const nowMs = () => (typeof performance !== 'undefined' && typeof performance.ti
 // Screens listen here for the end of their own data calls.
 const spanEndListeners = new Set<(span: FinishedSpan) => void>();
 
+/** Every span that ends, for a listener outside the tracer (the perf recorder). */
+export function onSpanEnd(listener: (span: FinishedSpan) => void): () => void {
+  spanEndListeners.add(listener);
+  return () => void spanEndListeners.delete(listener);
+}
+
 const sink = observing(batching(chain(exporters, reportFailure), { maxBatch: 50, flushAfterMs: 2000, setTimer: (run, ms) => setTimeout(run, ms), clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>) }), (span) => {
   for (const listener of spanEndListeners) listener(span);
 });

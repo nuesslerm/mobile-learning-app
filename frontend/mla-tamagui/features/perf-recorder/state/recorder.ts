@@ -1,10 +1,11 @@
 import { Logger } from '@lib/logging';
-import type { Clock, MetricSource, RenderTally, SampleSink, Scheduler } from '../domain/ports';
+import type { Clock, EventTally, MetricSource, RenderTally, SampleSink, Scheduler } from '../domain/ports';
 import type { Sample } from '../domain/sample';
 
 export interface RecorderDeps {
   metrics: MetricSource;
   renders: RenderTally;
+  events: EventTally;
   sink: SampleSink;
   clock: Clock;
   scheduler: Scheduler;
@@ -22,7 +23,7 @@ export function createRecorder(deps: RecorderDeps) {
     if (busy) return;
     busy = true;
     try {
-      const sample: Sample = { t: deps.clock.now(), ...deps.metrics.read(), ...deps.renders.drain() };
+      const sample: Sample = { t: deps.clock.now(), ...deps.metrics.read(), ...deps.renders.drain(), events: deps.events.drain() };
       await deps.sink.send([sample]);
     } catch (error) {
       Logger.warn('perf_recorder.tick_failed', { message: error instanceof Error ? error.message : String(error) });

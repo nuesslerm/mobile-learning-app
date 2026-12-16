@@ -3,7 +3,7 @@ import { follow } from "./follow";
 import type { PerfFeed } from "./ports";
 import type { Sample } from "./types";
 
-const sample = (t: number): Sample => ({ t, jsFps: 60, uiFps: 60, cpu: 1, memMb: 1, commits: 0, renders: 0, renderMs: 0, top: [] });
+const sample = (t: number): Sample => ({ t, jsFps: 60, uiFps: 60, cpu: 1, memMb: 1, commits: 0, renders: 0, renderMs: 0, top: [], events: [] });
 
 function scriptedFeed(batches: Sample[][]): PerfFeed & { fromValues: number[] } {
   const fromValues: number[] = [];

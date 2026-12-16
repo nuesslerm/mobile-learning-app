@@ -8,6 +8,15 @@ export interface Sample {
   commits: number;
   renders: number;
   renderMs: number;
+  events: TraceEvent[];
+}
+
+/** A finished span of the app (an HTTP call, a screen's load), placed on the samples' time axis. */
+export interface TraceEvent {
+  t: number;
+  durationMs: number;
+  name: string;
+  error: boolean;
 }
 
 export interface MetricReading {
