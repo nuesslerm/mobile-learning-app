@@ -30,7 +30,7 @@ import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
-import { startPerfRecorder } from '@/features/perf-recorder';
+import { recordRoute, startPerfRecorder } from '@/features/perf-recorder';
 
 import {
   NavigationTouchBoundary,
@@ -161,6 +161,7 @@ export default function RootLayout() {
         // A bare Expo Go update link can start at / without reaching +native-intent.
         if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route as Href);
       },
+      recordRoute,
     );
     return () => {
       stopLogging();

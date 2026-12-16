@@ -1,1 +1,1 @@
-export { startPerfRecorder } from './di/startPerfRecorder';
+export { recordRoute, startPerfRecorder } from './di/startPerfRecorder';
