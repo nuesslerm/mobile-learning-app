@@ -153,6 +153,14 @@ pub fn uri(secret: &str) -> Result<String, String> {
 
 /// The rows one SELECT returns from the Postgres whose URI is the secret `secret`, as JSON objects (alias a column in double quotes to keep its case).
 pub fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
+    // a heavy read can hit the server's statement timeout while its other reads run: once more, then the failure stands
+    match query_rows(secret, select) {
+        Err(e) if e.contains("statement timeout") => query_rows(secret, select),
+        other => other,
+    }
+}
+
+fn query_rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
     let wrapped = format!("SELECT COALESCE(json_agg(t), '[]'::json) FROM ({select}) t");
     let out = Command::new("psql")
         .args(["--no-psqlrc", "--quiet", "-At", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-c", &wrapped])
@@ -186,13 +194,14 @@ pub fn load(work: &Working, secret: &str, days: i64, only: &[String], runs: &[St
 }
 
 /// The rows of the Postgres table `to` that fall in the newest `days` days, as the same `Recent` rule `load` cuts the SQLite by, written for the Postgres names.
-fn pg_filter(recent: &Recent, cutoff_s: i64) -> String {
-    match recent {
-        Recent::Runs(col) => format!("WHERE {col} IN (SELECT DISTINCT run_id FROM jobs WHERE ts >= {cutoff_s})"),
-        Recent::PerfChild => format!("WHERE perf_run_id IN (SELECT id FROM perf_runs WHERE recorded_at >= {cutoff_s})"),
-        Recent::SecondsAt(col) => format!("WHERE {col} >= {cutoff_s}"),
-        Recent::MillisAt(col) => format!("WHERE {col} >= {}", cutoff_s * 1000),
-        Recent::IsoAt(col) => format!("WHERE {col} >= '{}'", chrono_free_iso(cutoff_s)),
+fn pg_filter(recent: &Recent, cutoff_s: i64, run: Option<&str>) -> String {
+    match (recent, run) {
+        (Recent::Runs(col), Some(run)) => format!("WHERE {col} = {}", literal(&Value::String(run.to_string()))),
+        (Recent::Runs(col), None) => format!("WHERE {col} IN (SELECT DISTINCT run_id FROM jobs WHERE ts >= {cutoff_s})"),
+        (Recent::PerfChild, _) => format!("WHERE perf_run_id IN (SELECT id FROM perf_runs WHERE recorded_at >= {cutoff_s})"),
+        (Recent::SecondsAt(col), _) => format!("WHERE {col} >= {cutoff_s}"),
+        (Recent::MillisAt(col), _) => format!("WHERE {col} >= {}", cutoff_s * 1000),
+        (Recent::IsoAt(col), _) => format!("WHERE {col} >= '{}'", chrono_free_iso(cutoff_s)),
     }
 }
 
@@ -205,17 +214,23 @@ pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
     ci_db::query_file(&work.path, "SELECT 1")?;
     let newest = rows(secret, "SELECT MAX(ts) AS m FROM jobs")?.first().and_then(|r| r["m"].as_i64()).ok_or("the Postgres copy holds no job")?;
     let cutoff = newest - days * 86_400;
+    // a reader that needs few tables names them (`WF_CI_PG_TABLES`, SQLite names) and may want one run (`WF_CI_PG_RUN`): the heavy tables stay in Postgres
+    let wanted: Vec<String> = std::env::var("WF_CI_PG_TABLES").unwrap_or_default().split(',').filter(|t| !t.is_empty()).map(str::to_string).collect();
+    let run = std::env::var("WF_CI_PG_RUN").ok().filter(|r| !r.is_empty());
+    let tables: Vec<&(&str, &str, Recent)> = TABLES.iter().filter(|(from, _, _)| wanted.is_empty() || wanted.iter().any(|w| w == from)).collect();
     // one psql round trip pair per table: fetched side by side, since each is mostly connection latency
     let fetched: Vec<Result<PulledTable, String>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = TABLES.iter().map(|(_, to, recent)| scope.spawn(move || {
+        let run = run.as_deref();
+        let handles: Vec<_> = tables.iter().map(|(_, to, recent)| scope.spawn(move || {
             let columns = rows(secret, &format!("SELECT column_name AS col, data_type AS typ FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{to}' ORDER BY ordinal_position"))?;
-            let data = rows(secret, &format!("SELECT * FROM {} {}", quote_ident(to), pg_filter(recent, cutoff)))?;
+            let data = rows(secret, &format!("SELECT * FROM {} {}", quote_ident(to), pg_filter(recent, cutoff, run)))?;
             Ok((columns, data))
         })).collect();
         handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("a Postgres read panicked".into()))).collect()
     });
     let conn = work.connect()?;
-    for ((from, _, _), table) in TABLES.iter().zip(fetched) {
+    for (def, table) in tables.iter().zip(fetched) {
+        let from = def.0;
         let (columns, rows) = table?;
         let defs: Vec<String> = columns.iter().map(|c| format!("{} {}", quote_ident(c["col"].as_str().unwrap_or_default()), match c["typ"].as_str() { Some("bigint") => "INTEGER", Some("double precision") => "REAL", _ => "TEXT" })).collect();
         conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {from} ({})", defs.join(", ")))?;

@@ -582,7 +582,7 @@ jobs:
           # only the e2e lanes keep rows, so a run that skipped them has nothing else to merge
           [ "${#files[@]}" -gt 0 ] || [ "$E2E_SKIPPED" = true ] || { echo "no job kept CI database rows"; exit 1; }
           if [ "${#files[@]}" -gt 0 ]; then
-            start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 wf ci db merge "${files[@]}"
+            start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 WF_CI_PG_TABLES=CI_RUN,CI_JOB,CI_TASK,CI_CACHE_EVENT wf ci db merge "${files[@]}"
             finish
           fi
           exit $failed
@@ -593,6 +593,8 @@ jobs:
           GITHUB_RUN_ID: "${{ github.run_id }}"
           WF_CI_PG_SOURCE: SUPABASE_DB_URL
           WF_CI_PG_DAYS: "14"
+          WF_CI_PG_TABLES: "CI_UNIT,CI_JOB"
+          WF_CI_PG_RUN: "${{ github.run_id }}"
         run: "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""
   ci-gate:
     name: ci-gate

@@ -140,7 +140,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
                 {"uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"pattern": "stats-*", "merge-multiple": true, "path": "${{ runner.temp }}/runner-stats"}},
                 {"uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"pattern": "ci-db-*", "path": "${{ runner.temp }}/ci-db"}},
                 {"name": "Report", "if": "!cancelled()", "timeout-minutes": 6, "env": {"GITHUB_TOKEN": "${{ github.token }}", "GITHUB_REPOSITORY": "${{ github.repository }}", "GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_RUNNER_STATS_DIR": "${{ runner.temp }}/runner-stats", "WF_CI_LEDGERS": "${{ runner.temp }}/ci-db", "E2E_SKIPPED": "${{ needs.browser.result == 'skipped' }}"}, "run": REPORT_SCRIPT},
-                {"name": "Shard report", "if": "!cancelled() && needs.browser.result != 'skipped'", "timeout-minutes": 3, "env": {"GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_PG_SOURCE": "SUPABASE_DB_URL", "WF_CI_PG_DAYS": "14"}, "run": "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""}
+                {"name": "Shard report", "if": "!cancelled() && needs.browser.result != 'skipped'", "timeout-minutes": 3, "env": {"GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_PG_SOURCE": "SUPABASE_DB_URL", "WF_CI_PG_DAYS": "14", "WF_CI_PG_TABLES": "CI_UNIT,CI_JOB", "WF_CI_PG_RUN": "${{ github.run_id }}"}, "run": "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""}
             ]
         }),
     );
@@ -179,7 +179,7 @@ mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name row
 # only the e2e lanes keep rows, so a run that skipped them has nothing else to merge
 [ "${#files[@]}" -gt 0 ] || [ "$E2E_SKIPPED" = true ] || { echo "no job kept CI database rows"; exit 1; }
 if [ "${#files[@]}" -gt 0 ]; then
-  start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 wf ci db merge "${files[@]}"
+  start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 WF_CI_PG_TABLES=CI_RUN,CI_JOB,CI_TASK,CI_CACHE_EVENT wf ci db merge "${files[@]}"
   finish
 fi
 exit $failed
