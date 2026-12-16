@@ -2,7 +2,7 @@
 platform: browser
 against: export
 timeout: 1000
-units: skin=tamagui; skin=orca
+units: skin=tamagui scheme=light; skin=tamagui scheme=dark; skin=orca scheme=light; skin=orca scheme=dark
 deal: units
 focus: true
 features: *
@@ -40,8 +40,10 @@ local function settled()
   end, timeout=15000, interval=150, label='the screen holds still'}
 end
 
+local schemes = env.scheme and {env.scheme} or {"light", "dark"}
+
 local function capture(skin, sections)
-  for _, scheme in ipairs({"light", "dark"}) do
+  for _, scheme in ipairs(schemes) do
     for _, section in ipairs(sections) do
       run_flow(("When the %s section opens in %s, then the %s skin draws it as its golden"):format(section, scheme, skin), function()
         device:open_link(("%s/ds-golden-tests?section=%s&scheme=%s&skin=%s"):format(base, section, scheme, skin))
@@ -56,7 +58,7 @@ end
 
 -- The session header opens its file explorer itself: no prop shows it, so this one is reached the way a person reaches it.
 local function capture_explorer(skin)
-  for _, scheme in ipairs({"light", "dark"}) do
+  for _, scheme in ipairs(schemes) do
     run_flow(("When the session's file explorer opens in %s, then the %s skin draws it as its golden"):format(scheme, skin), function()
       device:open_link(("%s/ds-golden-tests?section=chat&scheme=%s"):format(base, scheme))
       device:assert_visible({id='SkinGallery-chat'}, {timeout=60000})
@@ -69,7 +71,7 @@ local function capture_explorer(skin)
   end
 end
 
--- One unit per skin: the two together took 835 s of the 900 a run has on a hosted runner, and passed that once.
+-- One unit per skin and scheme: a skin alone took about 480 s, the two together 835 s of the 900 a run has on a hosted runner.
 local skins = env.skin and {env.skin} or {"tamagui", "orca"}
 for _, skin in ipairs(skins) do
   capture(skin, SECTIONS)
