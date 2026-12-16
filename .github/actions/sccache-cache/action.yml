@@ -57,6 +57,7 @@ runs:
         key: sccache-${{ inputs.stage }}${{ inputs.shard && format('-s{0}', inputs.shard) || '' }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.period }}-${{ hashFiles('backend/Cargo.lock', 'backend/leetcode-auth-cookie-capture/Cargo.lock', 'backend/leetcode-backend/Cargo.lock', 'backend/remote-chat-agent/Cargo.lock', 'backend/reporting-service/Cargo.lock', 'clis/Cargo.lock', 'libraries/logging/rust/Cargo.lock', 'clis/vnc-auth-capture/listener/Cargo.lock', 'libraries/Cargo.lock', 'libraries/agent-api/Cargo.lock') }}
         restore-keys: |
           sccache-${{ inputs.stage }}${{ inputs.shard && format('-s{0}', inputs.shard) || '' }}-${{ runner.os }}-${{ runner.arch }}-
+          sccache-${{ inputs.stage }}-
     - name: Compile through sccache
       if: ${{ inputs.mode == 'restore' && (inputs.driver == 'github-actions' || inputs.driver == 'disk') }}
       shell: bash
