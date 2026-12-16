@@ -35,6 +35,7 @@ exit 0"#;
 /// `nx run-many -t <target> -p <projects>`: logged; `lint` fails. An e2e target names every test as one to run when probed
 /// (`WF_E2E_PROBE`), and otherwise leaves each test's summary where the stage reads it, `shaky` failed.
 const NX: &str = r#"echo "$*" >> "$(dirname "$0")/nx.log"
+[ "$1" = graph ] && { printf '{"graph":{"nodes":{},"dependencies":{}}}'; exit 0; }
 target=$3; projects=$(echo "$5" | tr ',' ' ')
 [ "$target" = typecheck ] && { mkdir -p "$HOME/.nx/ws/cache"; printf '{"tasks":[{"taskId":"app:typecheck","hash":"42","startTime":"2026-10-30T10:00:00.000Z","endTime":"2026-10-30T10:00:02.000Z","cacheStatus":"cache-miss","status":0}]}' > "$HOME/.nx/ws/cache/run.json"; }
 case "$target" in lint) exit 1;; e2e-*) ;; *) exit 0;; esac
@@ -431,6 +432,18 @@ fn a_plan_whose_workspace_packages_cannot_be_listed_fails_and_says_so_instead_of
     // Then the plan fails and names the unreadable packages, rather than leaving a package's tests out
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
     assert!(r.stdout.contains("cannot plan: the workspace packages are unreadable"), "{}{}", r.stdout, r.stderr);
+}
+
+#[test]
+fn a_plan_without_a_readable_nx_graph_fails_and_says_so_instead_of_planning_on_the_manifests_alone() {
+    // Given a checkout whose Nx project graph cannot be read
+    let s = SlotSandbox::new("wf-flow-nograph-");
+    s.stub("pnpm", "printf '[]'");
+    // When the changed tests are planned
+    let r = s.run(&["ci", "plan", "tests", "--changed", "--base", "HEAD", "--json"], &[("WF_NX_GRAPH_FILE", "/nonexistent/nx-graph.json")]);
+    // Then the plan fails and names the Nx graph
+    assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("the Nx graph is unreadable"), "{}{}", r.stdout, r.stderr);
 }
 
 #[test]

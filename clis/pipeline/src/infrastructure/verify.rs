@@ -350,10 +350,7 @@ pub fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
 /// The packages with the Nx graph's edges added, for the plan of what a change reaches (a stage run or a gate needs no graph).
 pub fn planned_packages(root: &Path) -> Result<Vec<Package>, String> {
     let mut packages = workspace_packages(root)?;
-    match nx_edges(root) {
-        Ok(edges) => merge_edges(&mut packages, &edges),
-        Err(why) => eprintln!("wf: the Nx graph adds no edges ({why}); the manifests' alone are used"),
-    }
+    merge_edges(&mut packages, &nx_edges(root).map_err(|why| format!("the Nx graph is unreadable: {why}"))?);
     Ok(packages)
 }
 
@@ -363,13 +360,20 @@ pub(crate) fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
     EDGES.get_or_init(|| read_nx_edges(root)).clone()
 }
 
+/// `WF_NX_GRAPH_FILE` names a file holding `nx graph --print` made elsewhere (the CI plan job has the workspace installed, the job that sizes the lanes does not); without it Nx prints the graph.
 fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let nx = crate::infrastructure::nx::bin(root)?;
-    let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
-    if !out.status.success() {
-        return Err(format!("nx graph exited {}", out.status.code().unwrap_or(1)));
-    }
-    let graph: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))?;
+    let printed = match std::env::var("WF_NX_GRAPH_FILE") {
+        Ok(file) => std::fs::read(&file).map_err(|e| format!("cannot read WF_NX_GRAPH_FILE {file}: {e}"))?,
+        Err(_) => {
+            let nx = crate::infrastructure::nx::bin(root)?;
+            let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
+            if !out.status.success() {
+                return Err(format!("nx graph exited {}", out.status.code().unwrap_or(1)));
+            }
+            out.stdout
+        }
+    };
+    let graph: Value = serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))?;
     let roots: std::collections::HashMap<&str, &str> = graph["graph"]["nodes"].as_object().into_iter().flatten().filter_map(|(n, v)| Some((n.as_str(), v["data"]["root"].as_str()?))).collect();
     Ok(graph["graph"]["dependencies"]
         .as_object()

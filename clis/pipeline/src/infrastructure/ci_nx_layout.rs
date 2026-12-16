@@ -46,6 +46,8 @@ const DELEGATED: [&str; 1] = ["macos"];
 const RUNTIME_LANES: [&str; 8] = ["rust-checks", "rust-flow", "node-checks", "node-flow", "cli-e2e", "integration", "browser", "android"];
 const LANES_JOB: &str = "lanes";
 const TEST_PLAN_ARTIFACT: &str = "test-plan";
+/// The Nx project graph the `plan` job prints (it has the workspace installed) for the job that sizes the lanes (it has not).
+const NX_GRAPH_ARTIFACT: &str = "nx-graph";
 /// Classes whose runners are packed by the plan job from the affected set of the push, not once for the whole graph.
 const DYNAMIC: [&str; 2] = ["rust-checks", "rust-flow"];
 // checkout 13 s, setup-job 91 s and test deps 35 s per runner, read from the steps of run 49385873455: the run-time packer weighs a runner by this
@@ -557,6 +559,8 @@ fn plan_job(scopes: &[(String, Vec<String>)], dynamic: &[Dynamic]) -> Value {
         json!({"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}}),
         json!({"uses": "./.github/actions/mla-registry"}),
         json!({"name": "pnpm install", "run": "pnpm install --frozen-lockfile --prefer-offline --ignore-scripts"}),
+        json!({"name": "The Nx project graph", "run": "node_modules/.bin/nx graph --print > \"$RUNNER_TEMP/nx-graph.json\""}),
+        json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": NX_GRAPH_ARTIFACT, "path": "${{ runner.temp }}/nx-graph.json", "if-no-files-found": "error"}}),
         json!({"id": "affected", "name": "The affected projects", "env": {"BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"}, "run": script}),
     ];
     for d in dynamic {
@@ -661,7 +665,8 @@ fn lanes_job(specs: &[Value], templates: &Value) -> Option<Value> {
     let steps = vec![
         json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}),
         json!({"uses": "./.github/actions/setup-job", "with": setup}),
-        json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests ${{ needs.plan.outputs.affected == 'all' && '--all' || '--changed' }} --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"}),
+        json!({"name": "The Nx project graph", "uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"name": NX_GRAPH_ARTIFACT, "path": "${{ runner.temp }}"}}),
+        json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}", "WF_NX_GRAPH_FILE": "${{ runner.temp }}/nx-graph.json"}, "run": "wf ci plan tests ${{ needs.plan.outputs.affected == 'all' && '--all' || '--changed' }} --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
         json!({"id": "counts", "name": "Shards per lane", "run": script}),
     ];
@@ -914,7 +919,7 @@ mod tests {
         assert_eq!(spec["needs"], json!(["wf-build", "plan"]));
         assert_eq!(spec["when"], json!("(x) && needs.plan.outputs.rust-1 == 'true'"));
         assert_eq!(plan["outputs"]["rust-1"], json!("${{ steps.affected.outputs.rust-1 }}"));
-        assert!(plan["steps"][5]["run"].as_str().unwrap().contains("if hit crate-wf crate-rca; then echo \"rust-1=true\""));
+        assert!(plan["steps"][7]["run"].as_str().unwrap().contains("if hit crate-wf crate-rca; then echo \"rust-1=true\""));
     }
 
     #[test]

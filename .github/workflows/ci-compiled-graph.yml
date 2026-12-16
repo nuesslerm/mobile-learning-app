@@ -42,6 +42,13 @@ jobs:
       - uses: ./.github/actions/mla-registry
       - name: "pnpm install"
         run: "pnpm install --frozen-lockfile --prefer-offline --ignore-scripts"
+      - name: "The Nx project graph"
+        run: "node_modules/.bin/nx graph --print > \"$RUNNER_TEMP/nx-graph.json\""
+      - uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+        with:
+          name: nx-graph
+          path: "${{ runner.temp }}/nx-graph.json"
+          if-no-files-found: error
       - id: affected
         name: "The affected projects"
         env:
@@ -127,9 +134,15 @@ jobs:
           install: "false"
           wf-source: artifact
           tailnet: "false"
+      - name: "The Nx project graph"
+        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+        with:
+          name: nx-graph
+          path: "${{ runner.temp }}"
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
+          WF_NX_GRAPH_FILE: "${{ runner.temp }}/nx-graph.json"
         run: "wf ci plan tests ${{ needs.plan.outputs.affected == 'all' && '--all' || '--changed' }} --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"
       - uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
         with:

@@ -9,7 +9,8 @@ use serde_json::{json, Value};
 const KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
 /// `nx run-many -t typecheck -p app`: a libtest binary of four tests, one of them 1 s after the one before, one with a reported time, one failing.
-const NX_WITH_TESTS: &str = r#"[ "$3" = typecheck ] || exit 0
+const NX_WITH_TESTS: &str = r#"[ "$1" = graph ] && { printf '{"graph":{"nodes":{},"dependencies":{}}}'; exit 0; }
+[ "$3" = typecheck ] || exit 0
 echo "> nx run app:typecheck"
 echo "app:      Running tests/flow.rs (target/debug/deps/flow-0a1b)"
 echo "app: running 4 tests"
