@@ -661,11 +661,11 @@ fn lanes_job(specs: &[Value], templates: &Value) -> Option<Value> {
     let steps = vec![
         json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}),
         json!({"uses": "./.github/actions/setup-job", "with": setup}),
-        json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"}),
+        json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests ${{ needs.plan.outputs.affected == 'all' && '--all' || '--changed' }} --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
         json!({"id": "counts", "name": "Shards per lane", "run": script}),
     ];
-    Some(json!({"id": LANES_JOB, "name": LANES_JOB, "runs_on": "ubuntu-24.04", "needs": ["wf-build"], "when": GENERATED_WHEN, "outputs": outputs, "steps": steps}))
+    Some(json!({"id": LANES_JOB, "name": LANES_JOB, "runs_on": "ubuntu-24.04", "needs": ["plan", "wf-build"], "when": GENERATED_WHEN, "outputs": outputs, "steps": steps}))
 }
 
 /// One matrix job for a runtime lane: a shard per entry the `lanes` job wrote, each dealing the shared plan by measured seconds.

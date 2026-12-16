@@ -130,7 +130,7 @@ jobs:
       - name: "The test plan"
         env:
           GH_TOKEN: "${{ github.token }}"
-        run: "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"
+        run: "wf ci plan tests ${{ needs.plan.outputs.affected == 'all' && '--all' || '--changed' }} --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"
       - uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
         with:
           name: test-plan
