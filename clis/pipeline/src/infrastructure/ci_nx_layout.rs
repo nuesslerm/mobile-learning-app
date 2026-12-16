@@ -611,7 +611,7 @@ mod tests {
         assert_eq!(keys, ["affected", "macos", "rust-flow", "rust_flow_count", "rust_flow_matrix"]);
         // And wf is built and the pnpm install runs beside it, joined before the plan step
         let steps = job["steps"].as_array().unwrap();
-        let at = |f: &dyn Fn(&Value) -> bool| steps.iter().position(|s| f(s)).unwrap();
+        let at = |f: &dyn Fn(&Value) -> bool| steps.iter().position(f).unwrap();
         let (install, build, join, plan) = (at(&|s| s["name"] == "pnpm install, beside the wf build"), at(&|s| s["uses"] == "./.github/actions/build-wf"), at(&|s| s["name"] == "pnpm install, joined"), at(&|s| s["id"] == "plan"));
         assert!(install < build && build < join && join < plan);
         assert!(steps[install]["run"].as_str().unwrap().ends_with(") &"));
@@ -658,7 +658,7 @@ mod tests {
         // When the integration lane job is built
         let spec = lane_matrix_job("integration", &template_of(&["run:integration"]));
         let steps = spec["steps"].as_array().unwrap();
-        let at = |pred: &dyn Fn(&Value) -> bool| steps.iter().position(|s| pred(s)).unwrap_or_else(|| panic!("no such step in {steps:?}"));
+        let at = |pred: &dyn Fn(&Value) -> bool| steps.iter().position(pred).unwrap_or_else(|| panic!("no such step in {steps:?}"));
         let cache = |mode: &str| at(&|s| s["uses"] == "./.github/actions/sccache-cache" && s["with"]["mode"] == mode);
         let tests = at(&|s| s["name"] == "integration");
         // Then the compiler cache of the shard is restored before the tests and saved after them, under the template's cache key
