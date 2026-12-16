@@ -3,13 +3,15 @@ import { follow, type Follower } from "./follow";
 import type { PerfFeed } from "./ports";
 import { WINDOW, append, emptySeries, type Series } from "./series";
 import { merge } from "./trace";
-import type { Summary, TraceEvent } from "./types";
+import type { FunctionTime, Summary, TraceEvent } from "./types";
 
 export interface View {
   series: Series;
   summary: Summary | null;
   live: boolean;
   times: number[];
+  /** The function self times of each second in the window, aligned with `times`. */
+  tops: FunctionTime[][];
   events: TraceEvent[];
   /** Index into the series arrays under the pointer or of the selected event. */
   cursor: number | null;
@@ -20,7 +22,7 @@ const SUMMARY_EVERY_MS = 1000;
 
 /** The dashboard's state as an external store: it follows the feed while something is subscribed and stops when nothing is. */
 export function createStore(feed: PerfFeed) {
-  let view: View = { series: emptySeries(), summary: null, live: false, times: [], events: [], cursor: null, selected: null };
+  let view: View = { series: emptySeries(), summary: null, live: false, times: [], tops: [], events: [], cursor: null, selected: null };
   const listeners = new Set<() => void>();
   let follower: Follower | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -31,7 +33,7 @@ export function createStore(feed: PerfFeed) {
   };
 
   const start = () => {
-    follower = follow(feed, (batch) => set({ series: append(view.series, batch), times: [...view.times, ...batch.map((x) => x.t)].slice(-WINDOW), events: merge(view.events, batch.flatMap((x) => x.events ?? [])) }), (live) => view.live !== live && set({ live }));
+    follower = follow(feed, (batch) => set({ series: append(view.series, batch), times: [...view.times, ...batch.map((x) => x.t)].slice(-WINDOW), tops: [...view.tops, ...batch.map((x) => x.top ?? [])].slice(-WINDOW), events: merge(view.events, batch.flatMap((x) => x.events ?? [])) }), (live) => view.live !== live && set({ live }));
     timer = setInterval(() => {
       feed.summary().then(
         (summary) => set({ summary }),
@@ -61,7 +63,7 @@ export function createStore(feed: PerfFeed) {
     select: (selected: TraceEvent | null, cursor: number | null) => set({ selected, cursor }),
     async clear() {
       await feed.clear();
-      set({ series: emptySeries(), summary: null, times: [], events: [], cursor: null, selected: null });
+      set({ series: emptySeries(), summary: null, times: [], tops: [], events: [], cursor: null, selected: null });
       follower?.restart();
     },
   };

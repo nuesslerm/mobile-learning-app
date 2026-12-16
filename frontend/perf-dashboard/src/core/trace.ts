@@ -31,3 +31,25 @@ export function sampleIndexAt(t: number, frame: Frame, length: number): number |
 
 /** Where along the window (0 to 1) an instant sits; the waterfall and the chart slots share this axis. */
 export const fractionAt = (t: number, frame: Frame): number => Math.min(1, Math.max(0, (t - frame.startMs) / (WINDOW * SLOT_MS)));
+
+export type Kind = "request" | "screen" | "commit" | "stall";
+export const KINDS: { kind: Kind; label: string }[] = [
+  { kind: "request", label: "Requests" },
+  { kind: "screen", label: "Screens" },
+  { kind: "commit", label: "React commits" },
+  { kind: "stall", label: "JS stalls" },
+];
+
+export function kindOf(name: string): Kind {
+  if (name.startsWith("react.commit")) return "commit";
+  if (name.startsWith("js.stall")) return "stall";
+  if (name.startsWith("ui.")) return "screen";
+  return "request";
+}
+
+/** The events that overlap the one-second slot of a sample at the given index. */
+export function eventsInSecond(events: TraceEvent[], times: number[], index: number): TraceEvent[] {
+  const end = times[index];
+  if (end === undefined) return [];
+  return events.filter((e) => e.t < end && e.t + e.durationMs >= end - SLOT_MS);
+}

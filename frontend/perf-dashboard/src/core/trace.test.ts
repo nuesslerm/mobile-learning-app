@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fractionAt, frameOf, inFrame, merge, sampleIndexAt } from "./trace";
+import { eventsInSecond, fractionAt, frameOf, inFrame, kindOf, merge, sampleIndexAt } from "./trace";
 
 const ev = (t: number, durationMs = 10) => ({ t, durationMs, name: "GET /x", error: false });
 
@@ -26,5 +26,14 @@ describe("trace axis", () => {
 
   it("given events out of order when merged then they are sorted by start", () => {
     expect(merge([ev(5)], [ev(2)]).map((e) => e.t)).toEqual([2, 5]);
+  });
+
+  it("given event names when classified then each lands on its track", () => {
+    expect(["GET /api/x", "ui.screen.home", "react.commit ×3 · 9 renders · 2.0 ms", "js.stall"].map(kindOf)).toEqual(["request", "screen", "commit", "stall"]);
+  });
+
+  it("given a second at index 2 when events are asked for then those overlapping it are returned", () => {
+    const t = [1000, 2000, 3000];
+    expect(eventsInSecond([ev(1200), ev(2500), ev(2900, 300)], t, 2).map((e) => e.t)).toEqual([2500, 2900]);
   });
 });
