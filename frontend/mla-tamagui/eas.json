@@ -5,6 +5,7 @@
   },
   "build": {
     "simulator-dev": {
+      "env": { "DOCKER_BUILD": "true" },
       "developmentClient": true,
       "distribution": "internal",
       "ios": {
