@@ -35,4 +35,4 @@ export interface Summary {
   top: FunctionTime[];
 }
 
-export type SeriesKey = "jsFps" | "uiFps" | "cpu" | "memMb";
+export type SeriesKey = "jsFps" | "uiFps" | "cpu" | "memMb" | "commits" | "renderMs" | "msPerCommit";

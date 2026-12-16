@@ -220,3 +220,5 @@ repomix-output.md
 .agents/tmp/
 clis/target/
 .screenshots/
+**/target/
+**/node_modules/

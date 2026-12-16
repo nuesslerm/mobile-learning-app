@@ -6,6 +6,7 @@ import { createStore } from "../../core/store";
 import type { Stat } from "../../core/types";
 import { Card, Row } from "./Card";
 import { Timeline } from "./Timeline";
+import { TopFunctions } from "./TopFunctions";
 import { colors, toneColor } from "./theme";
 
 function StatCard({ title, stat, unit, fps }: { title: string; stat: Stat; unit: string; fps?: boolean }) {
@@ -43,17 +44,15 @@ export function Dashboard({ feed }: { feed: PerfFeed }) {
       </Card>
       {summary ? (
         <>
+          <TopFunctions top={summary.top} />
           <StatCard title="JS thread" stat={summary.jsFps} unit="fps" fps />
-          <StatCard title="UI thread" stat={summary.uiFps} unit="fps" fps />
+          {summary.uiFps.max > 0 ? <StatCard title="UI thread" stat={summary.uiFps} unit="fps" fps /> : null}
           <StatCard title="CPU usage" stat={summary.cpu} unit="%" />
           <StatCard title="Memory" stat={summary.memMb} unit="MB" />
           <Card title="Render commits">
             <Row label="Commits" value={String(summary.commits)} />
             <Row label="Component renders" value={String(summary.renders)} />
             <Row label="Render duration" value={`${summary.renderMs.toFixed(1)} ms`} />
-          </Card>
-          <Card title="JS Top · function self time">
-            {summary.top.length === 0 ? <Text style={styles.sub}>no function samples yet</Text> : summary.top.map((f) => <Row key={f.name} label={f.name} value={`${f.selfMs.toFixed(1)} ms`} />)}
           </Card>
         </>
       ) : null}
