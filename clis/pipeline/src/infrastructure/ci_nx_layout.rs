@@ -651,7 +651,7 @@ fn with_lane_counts(mut builds: Vec<Value>, specs: &[Value]) -> Vec<Value> {
     }
     script.push_str("{ echo '### Lane shards'; echo '```json'; cat \"$RUNNER_TEMP/counts.jsonl\"; echo '```'; } >> \"$GITHUB_STEP_SUMMARY\"\n");
     let steps = build["steps"].as_array_mut().expect("the wf-build job has steps");
-    steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""}));
+    steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"}));
     steps.push(json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}));
     steps.push(json!({"id": "counts", "name": "Shards per lane", "env": {"WF_SHARD_WEIGHTS_FILE": "${{ runner.temp }}/clis-bin/shard-weights.json"}, "run": script}));
     build["outputs"] = Value::Object(outputs);
@@ -717,7 +717,7 @@ pub fn stage_spec(class_name: &str, stage: &str, index: usize, shards: usize, na
     for command in template["prepare"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         steps.push(json!({"name": command, "run": command}));
     }
-    steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\""}));
+    steps.push(json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"}));
     let lane = if class_name.starts_with("rust-") || class_name.starts_with("node-") { format!(" --lane {class_name}") } else { String::new() };
     steps.push(json!({"name": stage, "run": format!("wf test run --stage {stage}{lane} --plan \"$RUNNER_TEMP/plan.json\" --shard {}/{shards}", index + 1)}));
     let build = if class_name == "macos" { "wf-build-arm" } else { "wf-build" };
