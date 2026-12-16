@@ -147,4 +147,4 @@ local warnings = {}
 for _, line in ipairs(device:get_logs()) do
   if not (line:find("Response body loading was aborted", 1, true) or line:find("falling back to ArrayBuffer instantiation", 1, true)) then warnings[#warnings + 1] = line end
 end
-assert_true(#warnings == 0, "JS warning: " .. tostring(warnings[1]))
+assert_true(#warnings == 0, ("%d JS warning(s): %s"):format(#warnings, table.concat(warnings, " | ")))
