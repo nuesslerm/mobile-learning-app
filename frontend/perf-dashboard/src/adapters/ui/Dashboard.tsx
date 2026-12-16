@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { PerfFeed } from "../../core/ports";
 import { fpsTone } from "../../core/series";
-import { createStore } from "../../core/store";
+import { createStore, type DashboardStore, type View as DashboardState } from "../../core/store";
 import type { Stat } from "../../core/types";
 import { Card, Row } from "./Card";
 import { Timeline } from "./Timeline";
@@ -30,7 +30,13 @@ function StatCard({ title, stat, unit, fps }: { title: string; stat: Stat; unit:
 
 export function Dashboard({ feed }: { feed: PerfFeed }) {
   const store = useMemo(() => createStore(feed), [feed]);
-  const { series, summary, live, times, tops, events, cursor, selected, playing, speed, baseline, highlight } = useSyncExternalStore(store.subscribe, store.snapshot);
+  const view = useSyncExternalStore(store.subscribe, store.snapshot);
+  return <DashboardView view={view} store={store} exportUrl={feed.exportUrl} />;
+}
+
+/** The page for one state of the store: everything it shows comes from `view`, everything it does goes through `store`. */
+export function DashboardView({ view, store, exportUrl }: { view: DashboardState; store: Pick<DashboardStore, "hover" | "select" | "play" | "pause" | "setSpeed" | "scrub" | "highlight" | "saveBaseline" | "clear">; exportUrl: string }) {
+  const { series, summary, live, times, tops, events, cursor, selected, playing, speed, baseline, highlight } = view;
   const copy = () => void navigator.clipboard.writeText(JSON.stringify(summary, null, 2));
 
   return (
@@ -41,7 +47,7 @@ export function Dashboard({ feed }: { feed: PerfFeed }) {
       </Text>
       <View style={styles.buttons}>
         <Button label="Copy summary" onPress={copy} />
-        <Button label="Export JSON" onPress={() => void Linking.openURL(feed.exportUrl)} />
+        <Button label="Export JSON" onPress={() => void Linking.openURL(exportUrl)} />
         <Button label="Clear" onPress={() => void store.clear()} />
       </View>
       <Card title="Timeline">
