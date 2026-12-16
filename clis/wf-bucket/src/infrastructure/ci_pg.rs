@@ -113,6 +113,10 @@ fn script(path: &std::path::Path, days: i64, only: &[String], runs: &[String]) -
     let mut counts = Vec::new();
     for (from, to, recent) in TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to)) {
         let columns = ci_db::query_file(path, &format!("SELECT name, type, pk FROM pragma_table_info('{from}') ORDER BY cid"))?;
+        if columns.is_empty() && !runs.is_empty() {
+            // a delta only holds the tables the merged files carried; the others were not pulled and have no new rows
+            continue;
+        }
         if columns.is_empty() {
             return Err(format!("the CI database has no table {from}"));
         }
