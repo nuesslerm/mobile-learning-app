@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const ciJobResourcesSchema = z.object({
   run_id: z.string(),
   job: z.string(),
+  area: z.string(),
   workflow: z.string().nullable(),
   runner: z.string().nullable(),
   cores: z.number().nullable(),

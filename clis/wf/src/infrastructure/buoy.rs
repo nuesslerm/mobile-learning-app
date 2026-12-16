@@ -20,6 +20,7 @@ const START_TIMEOUT: Duration = Duration::from_secs(90);
 pub fn run(args: &[String]) -> Option<i32> {
     let (sub, rest) = args.split_first()?;
     match sub.as_str() {
+        "start" => start(rest),
         "tools" => session(rest, Request::Tools),
         "devices" => session(rest, Request::Call("list_devices".into(), json!({}))),
         "doctor" => session(rest, Request::Call("buoy_doctor".into(), json!({}))),
@@ -37,6 +38,29 @@ pub fn run(args: &[String]) -> Option<i32> {
             run_request(&p, Request::Call(tool, arguments))
         }
         _ => None,
+    }
+}
+
+fn start(args: &[String]) -> Option<i32> {
+    let project = wf_kit::root::repo_root().join("frontend/mla-tamagui");
+    let mut metro = Command::new(project.join("node_modules/.bin/expo"));
+    metro.arg("start").args(args).current_dir(project);
+    let disabled = matches!(std::env::var("EXPO_PUBLIC_BUOY").as_deref(), Ok("off"))
+        || args.iter().any(|arg| matches!(arg.as_str(), "--web" | "-w"));
+    if disabled {
+        metro.env("EXPO_PUBLIC_BUOY", "off").env("EXPO_PUBLIC_BUOY_KEY", "");
+    } else {
+        let configured = std::env::var("BUOY_LICENSE_KEY").ok().filter(|value| !value.trim().is_empty());
+        let key = configured.or_else(|| secrets::secret("BUOY_LICENSE_KEY").ok().flatten());
+        let Some(key) = key.filter(|value| !value.trim().is_empty()) else {
+            return fail(1, "BUOY_LICENSE_KEY is required for native development with Buoy",
+                "Restore BUOY_LICENSE_KEY in the vault, or set EXPO_PUBLIC_BUOY=off for a Buoy-free session.");
+        };
+        metro.env("EXPO_PUBLIC_BUOY_KEY", key.trim());
+    }
+    match metro.status() {
+        Ok(status) => Some(status.code().unwrap_or(1)),
+        Err(_) => fail(1, "Could not start Expo", "Check pnpm and the app dependencies."),
     }
 }
 

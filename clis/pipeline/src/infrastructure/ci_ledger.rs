@@ -2,8 +2,8 @@
 //! (`CI_JOB`). `wf ci audit` judges runs against it: a task that ran although the same hash was already produced is a miss that
 //! should have been a hit, and a task's time under one hash is comparable run to run whatever the cache did.
 //!
-//! Two stores behind one port: HEALTH_RPT in the Always Free Autonomous Database through ORDS's SQL endpoint (the CI's), and a JSON
-//! lines file (`WF_CI_LEDGER_FILE`) for replaying a history offline.
+//! Two stores behind one port: the repo's sealed SQLite CI database (`wf_bucket::ci_db`, on the state ref), and a JSON lines file
+//! (`WF_CI_LEDGER_FILE`) for replaying a history offline. The Autonomous Database behind ORDS that held it before is retired.
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -65,16 +65,13 @@ pub trait Ledger {
     fn group_jobs(&self, since: i64) -> Result<Vec<GroupJob>, String>;
 }
 
-/// The store this environment names: a file when `WF_CI_LEDGER_FILE` is set, else the sealed CI database when `CI_DB_KEY` is readable,
-/// else HEALTH_RPT through ORDS.
+/// The store this environment names: a file when `WF_CI_LEDGER_FILE` is set, else the sealed CI database, which needs `CI_DB_KEY`.
 pub fn open() -> Result<Box<dyn Ledger>, String> {
     if let Some(path) = crate::infrastructure::ci_comment::var("WF_CI_LEDGER_FILE") {
         return Ok(Box::new(FileLedger { path: path.into() }));
     }
-    if wf_bucket::ci_db::key().is_ok() {
-        return Ok(Box::new(DbLedger::fetch()?));
-    }
-    Ok(Box::new(Ords::from_env()?))
+    wf_bucket::ci_db::key()?;
+    Ok(Box::new(DbLedger::fetch()?))
 }
 
 // ---- the sealed CI database ----
@@ -162,6 +159,14 @@ impl Ledger for DbLedger {
 
 fn observed(t: wf_bucket::ci_db::LedgerTask) -> Observed {
     Observed { run: t.run, sha: t.sha, ts: t.ts, job: t.job, task: t.task, hash: t.hash, outcome: t.outcome, ms: t.ms, passed: t.passed }
+}
+
+fn int(v: &Value, key: &str) -> i64 {
+    v[key].as_i64().or_else(|| v[key].as_f64().map(|f| f as i64)).unwrap_or(0)
+}
+
+fn text_of(v: &Value, key: &str) -> String {
+    v[key].as_str().unwrap_or_default().to_string()
 }
 
 fn group_job_of(r: &Value, run: &str, job: &str, key: &str, started: &str, secs: &str, conclusion: &str) -> GroupJob {
@@ -254,156 +259,6 @@ fn newest_runs<T>(rows: &[T], runs: usize, pick: impl Fn(&T) -> (String, i64, St
         .collect()
 }
 
-// ---- database ----
-
-pub const SCHEMA: [&str; 2] = [
-    "CREATE TABLE IF NOT EXISTS CI_TASKS (
-       RUN_ID VARCHAR2(40) NOT NULL, SHA VARCHAR2(40) NOT NULL, TS NUMBER(19) NOT NULL, JOB VARCHAR2(200) NOT NULL, TASK VARCHAR2(300) NOT NULL,
-       HASH VARCHAR2(40) NOT NULL, OUTCOME VARCHAR2(8) NOT NULL, MS NUMBER(19) NOT NULL, PASSED NUMBER(1) NOT NULL,
-       CONSTRAINT CI_TASKS_PK PRIMARY KEY (RUN_ID, TASK, HASH)
-     )",
-    "CREATE TABLE IF NOT EXISTS CI_JOBS (
-       RUN_ID VARCHAR2(40) NOT NULL, SHA VARCHAR2(40) NOT NULL, TS NUMBER(19) NOT NULL, KIND VARCHAR2(8) NOT NULL, JOB VARCHAR2(200) NOT NULL,
-       SECS NUMBER(19) NOT NULL, QUEUED NUMBER(19) NOT NULL,
-       CONSTRAINT CI_JOBS_PK PRIMARY KEY (RUN_ID, JOB)
-     )",
-];
-
-/// The SQL endpoint of the schema an auto-REST URL such as `https://host/ords/health/health_reports/` belongs to.
-pub fn sql_url(base_url: &str) -> Option<String> {
-    let (host, rest) = base_url.split_once("/ords/")?;
-    let alias = rest.split('/').next().filter(|a| !a.is_empty())?;
-    Some(format!("{host}/ords/{alias}/_/sql"))
-}
-
-/// A value as a SQL string literal: quotes doubled, and `&` replaced, which the SQL endpoint would read as a substitution variable.
-pub fn literal(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''").replace('&', "_"))
-}
-
-fn in_list(values: &[String]) -> String {
-    values.iter().map(|v| literal(v)).collect::<Vec<_>>().join(",")
-}
-
-/// One `MERGE` that inserts the rows a run has not stored yet (a task and hash is stored once per run).
-pub fn merge_tasks(rows: &[Observed]) -> Option<String> {
-    let mut seen = BTreeSet::new();
-    let selects: Vec<String> = rows
-        .iter()
-        .filter(|o| seen.insert((o.run.clone(), o.task.clone(), o.hash.clone())))
-        .map(|o| format!("SELECT {} RUN_ID, {} SHA, {} TS, {} JOB, {} TASK, {} HASH, {} OUTCOME, {} MS, {} PASSED FROM DUAL", literal(&o.run), literal(&o.sha), o.ts, literal(&o.job), literal(&o.task), literal(&o.hash), literal(&o.outcome), o.ms, i32::from(o.passed)))
-        .collect();
-    (!selects.is_empty()).then(|| {
-        format!(
-            "MERGE INTO CI_TASKS t USING ({}) s ON (t.RUN_ID = s.RUN_ID AND t.TASK = s.TASK AND t.HASH = s.HASH) WHEN NOT MATCHED THEN INSERT (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES (s.RUN_ID, s.SHA, s.TS, s.JOB, s.TASK, s.HASH, s.OUTCOME, s.MS, s.PASSED)",
-            selects.join(" UNION ALL ")
-        )
-    })
-}
-
-pub fn merge_jobs(rows: &[JobRow]) -> Option<String> {
-    let selects: Vec<String> = rows.iter().map(|j| format!("SELECT {} RUN_ID, {} SHA, {} TS, {} KIND, {} JOB, {} SECS, {} QUEUED FROM DUAL", literal(&j.run), literal(&j.sha), j.ts, literal(&j.kind), literal(&j.job), j.secs, j.queued)).collect();
-    (!selects.is_empty()).then(|| format!("MERGE INTO CI_JOBS t USING ({}) s ON (t.RUN_ID = s.RUN_ID AND t.JOB = s.JOB) WHEN NOT MATCHED THEN INSERT (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED) VALUES (s.RUN_ID, s.SHA, s.TS, s.KIND, s.JOB, s.SECS, s.QUEUED)", selects.join(" UNION ALL ")))
-}
-
-/// The rows of one ORDS SQL answer; a failure is told by `errorDetails` alone (`result` is the row count of a DML).
-pub fn rows_of(reply: &Value) -> Result<Vec<Value>, String> {
-    let item = reply["items"].get(0).ok_or("ords: the reply has no items")?;
-    if item.get("errorDetails").is_some() {
-        let text = item["errorDetails"].as_str().or_else(|| item["response"].get(0).and_then(Value::as_str)).unwrap_or("the statement failed");
-        return Err(format!("ords: {}", text.trim().lines().next().unwrap_or("the statement failed")));
-    }
-    Ok(item["resultSet"]["items"].as_array().cloned().unwrap_or_default())
-}
-
-pub struct Ords {
-    url: String,
-    password: String,
-}
-
-impl Ords {
-    pub fn new(base_url: &str, password: &str) -> Result<Ords, String> {
-        Ok(Ords { url: sql_url(base_url).ok_or_else(|| format!("not an ORDS auto-REST url: {base_url}"))?, password: password.to_string() })
-    }
-
-    /// From `HEALTH_REPORTS_ORDS_BASE_URL` and `HEALTH_REPORTS_ORDS_PASSWORD`: the environment, then the vault.
-    pub fn from_env() -> Result<Ords, String> {
-        let values = secrets::load_values(&["HEALTH_REPORTS_ORDS_BASE_URL", "HEALTH_REPORTS_ORDS_PASSWORD"]);
-        let get = |key: &str| values.get(key).cloned().flatten().ok_or_else(|| format!("{key} is not set and the vault has none"));
-        Ords::new(&get("HEALTH_REPORTS_ORDS_BASE_URL")?, &get("HEALTH_REPORTS_ORDS_PASSWORD")?)
-    }
-
-    pub fn query(&self, statement: &str) -> Result<Vec<Value>, String> {
-        let response = cli_http::Request::post(&self.url)
-            .basic_auth("health_rpt", &self.password)
-            .header("Content-Type", "application/sql")
-            .header("Accept", "application/json")
-            .body(statement.as_bytes().to_vec())
-            .timeout(std::time::Duration::from_secs(60))
-            .send()?;
-        if !response.ok() {
-            return Err(format!("ords answered {}", response.status));
-        }
-        rows_of(&serde_json::from_str(&response.text()).map_err(|e| format!("ords: not JSON ({e})"))?)
-    }
-}
-
-fn int(v: &Value, key: &str) -> i64 {
-    v[key].as_i64().or_else(|| v[key].as_f64().map(|f| f as i64)).unwrap_or(0)
-}
-
-fn text_of(v: &Value, key: &str) -> String {
-    v[key].as_str().unwrap_or_default().to_string()
-}
-
-impl Ledger for Ords {
-    fn ensure(&self) -> Result<(), String> {
-        SCHEMA.iter().try_for_each(|s| self.query(s).map(|_| ()))
-    }
-
-    fn record_tasks(&self, rows: &[Observed]) -> Result<(), String> {
-        rows.chunks(100).filter_map(merge_tasks).try_for_each(|s| self.query(&s).map(|_| ()))
-    }
-
-    fn record_jobs(&self, rows: &[JobRow]) -> Result<(), String> {
-        rows.chunks(100).filter_map(merge_jobs).try_for_each(|s| self.query(&s).map(|_| ()))
-    }
-
-    fn priors(&self, hashes: &[String], run: &str) -> Result<Vec<Observed>, String> {
-        let mut out = Vec::new();
-        for chunk in hashes.chunks(200) {
-            let sql = format!("SELECT RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED FROM CI_TASKS WHERE RUN_ID <> {} AND HASH IN ({})", literal(run), in_list(chunk));
-            out.extend(self.query(&sql)?.iter().map(|r| Observed { run: text_of(r, "run_id"), sha: text_of(r, "sha"), ts: int(r, "ts"), job: text_of(r, "job"), task: text_of(r, "task"), hash: text_of(r, "hash"), outcome: text_of(r, "outcome"), ms: int(r, "ms"), passed: int(r, "passed") == 1 }));
-        }
-        Ok(out)
-    }
-
-    fn ever_hit(&self, tasks: &[String]) -> Result<BTreeSet<String>, String> {
-        let mut out = BTreeSet::new();
-        for chunk in tasks.chunks(200) {
-            let sql = format!("SELECT DISTINCT TASK FROM CI_TASKS WHERE OUTCOME = 'hit' AND TASK IN ({})", in_list(chunk));
-            out.extend(self.query(&sql)?.iter().map(|r| text_of(r, "task")));
-        }
-        Ok(out)
-    }
-
-    fn previous(&self, run: &str) -> Result<Option<RunHashes>, String> {
-        let sql = format!("SELECT SHA, TASK, HASH FROM CI_TASKS WHERE TS = (SELECT MAX(TS) FROM CI_TASKS WHERE RUN_ID <> {})", literal(run));
-        let rows = self.query(&sql)?;
-        Ok(rows.first().map(|r| (text_of(r, "sha"), rows.iter().map(|r| (text_of(r, "task"), text_of(r, "hash"))).collect())))
-    }
-
-    fn cold_jobs(&self, runs: usize) -> Result<BTreeMap<String, Vec<i64>>, String> {
-        let sql = format!("SELECT RUN_ID, TS, JOB, SECS FROM CI_JOBS WHERE KIND = 'cold' AND TS IN (SELECT TS FROM (SELECT DISTINCT TS FROM CI_JOBS WHERE KIND = 'cold' ORDER BY TS DESC) WHERE ROWNUM <= {runs})");
-        let rows = self.query(&sql)?;
-        Ok(newest_runs(&rows, runs, |r| (text_of(r, "run_id"), int(r, "ts"), text_of(r, "job"), int(r, "secs"))))
-    }
-
-    fn group_jobs(&self, _since: i64) -> Result<Vec<GroupJob>, String> {
-        Err("the HEALTH_RPT ledger keeps no concurrency groups".to_string())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -468,38 +323,5 @@ mod tests {
         let job = |run: &str, ts: i64, secs: i64| JobRow { run: run.into(), sha: "s".into(), ts, kind: "cold".into(), job: "flow".into(), secs, queued: 0 };
         ledger.record_jobs(&[job("1", 1, 100), job("2", 2, 200), job("3", 3, 300)]).unwrap();
         assert_eq!(ledger.cold_jobs(2).unwrap()["flow"], [300, 200]);
-    }
-
-    #[test]
-    fn given_rows_and_replies_when_turned_into_sql_then_values_are_quoted_and_a_failure_is_told_by_its_error_alone() {
-        let merged = merge_tasks(&[row("1", "it's:lint", "h&1", "ran", 5), row("1", "it's:lint", "h&1", "ran", 5)]).unwrap();
-        assert!(merged.contains("'it''s:lint'") && merged.contains("'h_1'") && merged.matches("UNION ALL").count() == 0, "{merged}");
-        assert_eq!(sql_url("https://h/ords/health/health_reports/").as_deref(), Some("https://h/ords/health/_/sql"));
-        assert!(rows_of(&json!({ "items": [{ "result": 37, "response": ["37 rows"] }] })).unwrap().is_empty());
-        assert!(rows_of(&json!({ "items": [{ "result": 1, "errorDetails": "\nORA-00942: no table\nmore" }] })).unwrap_err().contains("ORA-00942"));
-    }
-
-    /// Against the real database (`cargo test -p pipeline --lib live_ledger -- --ignored`, with the vault readable): a round trip of every
-    /// call, then its own rows removed.
-    #[test]
-    #[ignore = "talks to the real autonomous database"]
-    fn live_ledger_round_trips_through_ords() {
-        let ords = Ords::from_env().expect("HEALTH_REPORTS_ORDS_* readable");
-        ords.ensure().unwrap();
-        let run = format!("live-{}", wf_kit::time::now_ms());
-        let task = format!("live:{run}");
-        let obs = |run: &str, outcome: &str, ts: i64| Observed { run: run.into(), sha: "live".into(), ts, job: "j".into(), task: task.clone(), hash: format!("h{run}"), outcome: outcome.into(), ms: 1500, passed: true };
-        let (older, newer) = (format!("{run}a"), format!("{run}b"));
-        ords.record_tasks(&[obs(&older, "hit", 10_000_000_000_000), obs(&newer, "ran", 10_000_000_000_001)]).unwrap();
-        ords.record_tasks(&[obs(&newer, "ran", 10_000_000_000_001)]).unwrap();
-        assert_eq!(ords.priors(&[format!("h{older}")], &newer).unwrap().len(), 1);
-        assert!(ords.ever_hit(std::slice::from_ref(&task)).unwrap().contains(&task));
-        let (sha, hashes) = ords.previous(&older).unwrap().unwrap();
-        assert_eq!((sha.as_str(), hashes.get(&task).map(String::as_str)), ("live", Some(format!("h{newer}").as_str())));
-        let job = JobRow { run: older.clone(), sha: "live".into(), ts: 10_000_000_000_000, kind: "cold".into(), job: task.clone(), secs: 77, queued: 0 };
-        ords.record_jobs(&[job]).unwrap();
-        assert_eq!(ords.cold_jobs(4).unwrap().get(&task).cloned(), Some(vec![77]));
-        ords.query(&format!("DELETE FROM CI_TASKS WHERE TASK = {}", literal(&task))).unwrap();
-        ords.query(&format!("DELETE FROM CI_JOBS WHERE JOB = {}", literal(&task))).unwrap();
     }
 }

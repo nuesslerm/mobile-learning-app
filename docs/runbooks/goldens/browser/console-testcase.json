@@ -4,7 +4,7 @@
   "last_action": "tap_on{id='ConsoleChip-3'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:8897/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgaWYgZ2xvYmFscygpLmdldCgnSEFORycpOgogICAgICAgICAgICB3aGlsZSBUcnVlOgogICAgICAgICAgICAgICAgcGFzcwogICAgICAgIHBhaXJzID0geycpJzogJygnLCAnXSc6ICdbJywgJ30nOiAneyd9CiAgICAgICAgc3RhY2sgPSBbXQogICAgICAgIGZvciBjIGluIHM6CiAgICAgICAgICAgIGlmIGMgaW4gcGFpcnM6CiAgICAgICAgICAgICAgICBpZiBub3Qgc3RhY2sgb3Igc3RhY2sucG9wKCkgIT0gcGFpcnNbY106CiAgICAgICAgICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICBzdGFjay5hcHBlbmQoYykKICAgICAgICByZXR1cm4gbm90IHN0YWNrCg",
+    "url": "http://127.0.0.1:53804/mla-tamagui/leetcode/valid-parentheses?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgaXNWYWxpZChzZWxmLCBzOiBzdHIpIC0-IGJvb2w6CiAgICAgICAgaWYgZ2xvYmFscygpLmdldCgnSEFORycpOgogICAgICAgICAgICB3aGlsZSBUcnVlOgogICAgICAgICAgICAgICAgcGFzcwogICAgICAgIHBhaXJzID0geycpJzogJygnLCAnXSc6ICdbJywgJ30nOiAneyd9CiAgICAgICAgc3RhY2sgPSBbXQogICAgICAgIGZvciBjIGluIHM6CiAgICAgICAgICAgIGlmIGMgaW4gcGFpcnM6CiAgICAgICAgICAgICAgICBpZiBub3Qgc3RhY2sgb3Igc3RhY2sucG9wKCkgIT0gcGFpcnNbY106CiAgICAgICAgICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICBzdGFjay5hcHBlbmQoYykKICAgICAgICByZXR1cm4gbm90IHN0YWNrCg",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
@@ -64,7 +64,9 @@
       "ConsoleFooterRun",
       "ConsoleFooterSubmit",
       "ConsoleSheetHandle",
-      "PyodideHostWebView"
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right"
     ],
     "text": "Unsaved\nPython3\nclass Solution:\n    def isValid(self, s: str) -> bool:\n        if globals().get('HANG'):\n            while True:\n                pass\n        pairs = {')': '(', ']': '[', '}': '{'}\n        stack = []\n        for c in s:\n            if c in pairs:\n                if not stack or stack.pop() != pairs[c]:\n                    return False\n            else:\n                stack.append("
   },
@@ -73,8 +75,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 9223,
-    "capture_ms": 553
+    "since_start_ms": 9548,
+    "capture_ms": 394
   },
   "tolerance": {
     "threshold": 0.1,

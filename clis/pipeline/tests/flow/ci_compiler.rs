@@ -76,3 +76,27 @@ fn given_a_directory_without_a_bundle_when_it_is_counted_then_the_command_says_w
     assert_eq!((r.exit_code, out["ok"].clone()), (1, json!(false)), "{}{}", r.stdout, r.stderr);
     assert!(out["error"].as_str().unwrap().contains("no .js file") && out["next"].as_str().unwrap().contains("--no-bytecode"), "{}", r.stdout);
 }
+
+#[test]
+fn given_a_bundle_with_a_source_map_when_its_compiler_output_is_counted_then_the_files_that_still_call_a_runtime_stack_are_listed() {
+    // Given a bundle whose first line holds both stacks, and a map that places that line in one source file
+    let dir = tempfile::tempdir().unwrap();
+    let js = dir.path().join("export/_expo/static/js/ios");
+    std::fs::create_dir_all(&js).unwrap();
+    std::fs::write(js.join("index-abc.js"), BUNDLE).unwrap();
+    std::fs::write(js.join("index-abc.js.map"), r#"{"version":3,"sources":["Screen.tsx"],"names":[],"mappings":"AAAA"}"#).unwrap();
+    let opts = RunOpts::default().env("CI_DB_KEY", KEY).env("WF_CI_DB", &dir.path().join("rows.sqlite").display().to_string()).env("GITHUB_RUN_ID", "78");
+
+    // When the directory is counted
+    let r = run_wf(&["ci", "compiler-output", &dir.path().join("export").display().to_string()], &opts);
+
+    // Then the file is named with its two runtime stacks
+    let out = last_json(&r);
+    assert_eq!(out["leftovers"], json!([{ "file": "Screen.tsx", "stacks": 2 }]), "{}", r.stdout);
+    // And the same file is a gauge of the job's database, which the dashboard lists per build
+    let sealed = dir.path().join("ci.sealed").display().to_string();
+    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &dir.path().join("rows.sqlite").display().to_string()], &opts);
+    assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
+    let q = run_wf(&["ci", "db", "query", "--sealed-file", &sealed, "SELECT NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' AND NAME LIKE 'leftover:%'"], &opts);
+    assert_eq!(last_json(&q)["rows"], json!([{ "name": "leftover:Screen.tsx", "value": 2.0 }]), "{}{}", q.stdout, q.stderr);
+}

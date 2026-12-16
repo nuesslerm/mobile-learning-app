@@ -16,6 +16,25 @@ mod workers;
 
 /// A pen lifts between strokes.
 const PEN_LIFT_MS: u64 = 300;
+const TEMPLATE_MAX_STEP_PX: f64 = 3.0;
+
+fn template_samples(points: &[(f64, f64)]) -> Res<Vec<(f64, f64)>> {
+    let [first, _, ..] = points else {
+        return Err("trace: a template stroke needs at least two points".into());
+    };
+    let mut samples = vec![*first];
+    for segment in points.windows(2) {
+        let ((x, y), (end_x, end_y)) = (segment[0], segment[1]);
+        let (dx, dy) = (end_x - x, end_y - y);
+        let divisions = (dx.hypot(dy) / TEMPLATE_MAX_STEP_PX).ceil() as usize;
+        samples.extend((1..divisions).map(|step| {
+            let progress = step as f64 / divisions as f64;
+            (x + dx * progress, y + dy * progress)
+        }));
+        samples.push((end_x, end_y));
+    }
+    Ok(samples)
+}
 
 enum Job {
     Status(mpsc::Sender<Value>),
@@ -438,12 +457,13 @@ impl Daemon {
             "screenshot" => self.screenshot(args),
             "browserActivity" => Ok(json!(self.find(args)?.page().activity())),
             "inspectHierarchy" => {
-                let interactive = args["interactive"] == true;
+                let paired = args["paired"] == true;
+                let interactive = !paired && args["interactive"] == true;
                 let b = self.find_app(args, true)?;
                 let (scope, elements) = if interactive {
                     ("interactive", b.page().interactive_controls()?)
                 } else {
-                    let expression = if args["markup"] == true {
+                    let expression = if paired || args["markup"] == true {
                         crate::infrastructure::driver::visible_hierarchy_with_markup()
                     } else {
                         crate::infrastructure::driver::visible_hierarchy()
@@ -451,6 +471,10 @@ impl Daemon {
                     let elements = b.page().eval(&expression)?;
                     ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
                 };
+                if paired {
+                    let accessibility = b.page().interactive_controls()?;
+                    return Ok(json!({ "platform": "browser", "scope": "paired", "dom": elements, "accessibility": accessibility }));
+                }
                 if args["diff"] != true {
                     return Ok(json!({ "platform": "browser", "scope": scope, "elements": elements }));
                 }
@@ -497,7 +521,17 @@ impl Daemon {
                     target["tapPoint"] = json!({ "x": x, "y": y });
                     let hit = b.page().eval(&crate::infrastructure::driver::finder(&target))?;
                     if let Some(blocker) = text(&hit, "blocker") {
-                        return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                        let blocked = || format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}");
+                        let alternate = &hit["alternatePoint"];
+                        let (ax, ay) = alternate["x"].as_f64().zip(alternate["y"].as_f64()).ok_or_else(blocked)?;
+                        if b.session.as_ref().is_some_and(|s| s.framed()) {
+                            let point = [ox + ax * scale, oy + ay * scale];
+                            let check = format!("{SHELL_TAP_POINT}({}, null)", json!(point));
+                            if text(&b.page().eval_page(&check)?, "blocker").is_some() {
+                                return Err(blocked());
+                            }
+                        }
+                        (x, y) = (ax, ay);
                     }
                 }
                 let (px, py, hold) = b.page().tap_point(ox + x * scale, oy + y * scale, touch)?;
@@ -527,7 +561,12 @@ impl Daemon {
                     let platform = b.session.as_ref().map_or_else(|| "ios".to_string(), |s| s.platform());
                     let page = b.page();
                     page.emulate_focus()?;
-                    if !page.ref_has_focus(&reference)? {
+                    let focused = if reference == ":focus" {
+                        page.focused_editable()?
+                    } else {
+                        page.ref_has_focus(&reference)?
+                    };
+                    if !focused {
                         return Err(format!("type --at-caret: focus is not in \"{reference}\" -- tap where the caret should go first"));
                     }
                     let mut starts: Vec<std::time::Instant> = Vec::new();
@@ -922,14 +961,23 @@ impl Daemon {
                 let framed = b.session.as_ref().is_some_and(|s| s.framed());
                 let page = b.page();
                 let main = page.main_frame().to_string();
-                let lines: Vec<String> = page
-                    .console_logs(clear)
-                    .into_iter()
+                let cursor = args.get("cursor").and_then(Value::as_u64);
+                let (buffered, next_cursor, dropped) = match cursor {
+                    Some(cursor) => {
+                        let (lines, next, dropped) = page.console_logs_since(cursor)?;
+                        (lines, Some(next), dropped)
+                    }
+                    None => (page.console_logs(clear), None, 0),
+                };
+                let lines: Vec<String> = buffered.into_iter()
                     .filter(|l| !(framed && l.frame.as_deref() == Some(main.as_str())))
                     .filter(|l| LEVELS.iter().position(|x| *x == l.level).unwrap_or(0) >= floor)
                     .map(|l| l.text)
                     .collect();
-                Ok(json!({ "count": lines.len(), "lines": lines, "cleared": clear }))
+                match next_cursor {
+                    Some(cursor) => Ok(json!({ "lines": lines, "cursor": cursor, "dropped": dropped })),
+                    None => Ok(json!({ "count": lines.len(), "lines": lines, "cleared": clear })),
+                }
             }
             "recordStart" => {
                 let path = PathBuf::from(text(args, "path").ok_or("path is required")?);
@@ -985,7 +1033,7 @@ impl Daemon {
                     let still = waits::wait_until("the trace pad holds still", Duration::from_secs(3), || {
                         let mut capture = || -> Res<Option<_>> {
                             let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
-                            let (png, vw) = page.viewport_png()?;
+                            let (png, vw) = page.template_viewport_png()?;
                             let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
                             if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
                                 return harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h]).map(Some);
@@ -1008,7 +1056,13 @@ impl Daemon {
                         waits::pace("the pen lifts between strokes", Duration::from_millis(PEN_LIFT_MS));
                     }
                     let on_page: Vec<(f64, f64)> = stroke.iter().map(|(x, y)| (bx + x, by + y)).collect();
-                    let drawn = if human { cdp::attached::human_stroke_samples(&on_page)? } else { cdp::attached::stroke_samples(&on_page, false, 12)? };
+                    let drawn = if human {
+                        cdp::attached::human_stroke_samples(&on_page)?
+                    } else if source == "guide" {
+                        cdp::attached::stroke_samples(&on_page, false, 12)?
+                    } else {
+                        template_samples(&on_page)?
+                    };
                     let moved = page.draw_samples(&drawn, if human { cdp::attached::FRAME_MS } else { 8.0 }, touch, human)?;
                     samples += drawn.len();
                     (sent, coalesced, max_move_ms) = (sent + moved.sent, coalesced + moved.moves - moved.sent, max_move_ms.max(moved.max_move_ms));

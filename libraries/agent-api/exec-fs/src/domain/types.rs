@@ -16,6 +16,9 @@ pub const SEARCH_ENTRIES: &str = "search_entries";
 pub const PUT_BLOB: &str = "put_blob";
 pub const PUT_TEMP: &str = "put_temp";
 pub const MAKE_DIR: &str = "make_dir";
+pub const REMOVE_PATH: &str = "remove_path";
+pub const APPEND_FILE: &str = "append_file";
+pub const WRITE_BYTES: &str = "write_bytes";
 pub const SECRET_FILE_PUT: &str = "secret_file_put";
 pub const ARTIFACT_STAT: &str = "artifact_stat";
 pub const ARTIFACT_READ: &str = "artifact_read";
@@ -127,6 +130,19 @@ pub const ACTIONS: &[Action] = &[
         about: "Write a pasted file into a new folder of the executor's temporary directory (never the workspace) and answer its absolute path: the name is one path segment (a separator, a control character or a leading dot is replaced), at most 10 MiB.",
         properties: &[Property { name: "name", kind: "string", about: "The file's name" }, Property { name: "data", kind: "string", about: "The bytes, base64 (standard alphabet, padded)" }],
         required: &["name", "data"],
+    },
+    Action { name: REMOVE_PATH, about: "Remove a file or a directory tree in the workspace, held to the root like every path; a path that is not there is not an error.", properties: &[PATH], required: &["path"] },
+    Action {
+        name: APPEND_FILE,
+        about: "Append bytes to a file in the workspace, creating it and its parent directories first.",
+        properties: &[PATH, Property { name: "data", kind: "string", about: "The bytes, base64 (standard alphabet, padded)" }],
+        required: &["path", "data"],
+    },
+    Action {
+        name: WRITE_BYTES,
+        about: "Write bytes to a file in the workspace, replacing it and making parent directories (at most 10 MiB).",
+        properties: &[PATH, Property { name: "data", kind: "string", about: "The bytes, base64 (standard alphabet, padded)" }],
+        required: &["path", "data"],
     },
     Action {
         name: MAKE_DIR,
@@ -534,6 +550,49 @@ pub struct MakeDirResult {
     pub created: bool,
 }
 
+/// `remove_path`: a file or a directory tree.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RemovePath {
+    pub path: String,
+}
+
+impl RemovePath {
+    pub fn parse(args: &Value) -> ExecResult<RemovePath> {
+        Ok(RemovePath { path: string(args, "path")? })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RemovePathResult {
+    pub path: String,
+    /// False when there was nothing at the path.
+    pub removed: bool,
+}
+
+/// `append_file` and `write_bytes`: base64 bytes to one file, added to its end or replacing it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BytesTo {
+    pub path: String,
+    /// Base64 of the bytes; the executor decodes it.
+    pub data: String,
+}
+
+impl BytesTo {
+    pub fn parse(args: &Value) -> ExecResult<BytesTo> {
+        let data = string(args, "data")?;
+        if data.len() as u64 > BLOB_MAX.div_ceil(3) * 4 {
+            return Err(ExecError::invalid_args(format!("`data` is longer than {BLOB_MAX} bytes")));
+        }
+        Ok(BytesTo { path: string(args, "path")?, data })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BytesToResult {
+    pub path: String,
+    pub bytes: u64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SkillScan {
     pub root: String,
@@ -898,6 +957,18 @@ mod tests {
     }
 
     #[test]
+    fn given_bytes_for_append_or_write_when_they_exceed_the_blob_limit_then_the_parse_is_refused_and_a_path_alone_removes() {
+        // Given base64 text longer than the limit allows and a plain path
+        let too_long = json!({"path": "a", "data": "A".repeat((BLOB_MAX.div_ceil(3) * 4 + 1) as usize)});
+        let fits = json!({"path": "a", "data": "aGk="});
+        // When each is parsed
+        // Then the oversized bytes are refused, the small ones kept as given, and remove_path needs only the path
+        assert!(BytesTo::parse(&too_long).is_err());
+        assert_eq!(BytesTo::parse(&fits).unwrap().data, "aGk=");
+        assert_eq!(RemovePath::parse(&json!({"path": "tmp/x"})).unwrap().path, "tmp/x");
+    }
+
+    #[test]
     fn given_the_required_arguments_of_each_action_when_one_is_missing_then_the_parse_fails_invalid_args() {
         // Given each action's table, and the minimal valid args built from its required list
         for action in ACTIONS {
@@ -915,6 +986,8 @@ mod tests {
                 PUT_BLOB => PutBlob::parse(args).map(drop),
                 PUT_TEMP => PutTemp::parse(args).map(drop),
                 MAKE_DIR => MakeDir::parse(args).map(drop),
+                REMOVE_PATH => RemovePath::parse(args).map(drop),
+                APPEND_FILE | WRITE_BYTES => BytesTo::parse(args).map(drop),
                 SECRET_FILE_PUT => SecretFilePut::parse(args).map(drop),
                 ARTIFACT_STAT => ArtifactStat::parse(args).map(drop),
                 ARTIFACT_READ => ArtifactRead::parse(args).map(drop),

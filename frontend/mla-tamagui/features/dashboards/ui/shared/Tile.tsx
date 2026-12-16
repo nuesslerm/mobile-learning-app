@@ -1,5 +1,5 @@
 import { useSkinTheme } from '@lib/skin';
-import { Text } from '@lib/skin/ui';
+import { Text } from '@lib/skin/layout';
 import { View } from 'react-native';
 
 /** A figure on the group surface: a muted label over its value. */

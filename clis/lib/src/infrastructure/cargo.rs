@@ -13,7 +13,7 @@ pub struct Packaged {
 }
 
 fn run(args: &[&str], scratch: &Path) -> Result<String, Failure> {
-    let out = Command::new("cargo").args(args).env("CARGO_TARGET_DIR", scratch).stdin(Stdio::null()).output().map_err(|e| Failure::new(format!("cargo {}: {e}", args[0])))?;
+    let out = waits::output(Command::new("cargo").args(args).env("CARGO_TARGET_DIR", scratch).stdin(Stdio::null()), std::time::Duration::from_secs(600)).map_err(|e| Failure::new(format!("cargo {}: {e}", args[0])))?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }

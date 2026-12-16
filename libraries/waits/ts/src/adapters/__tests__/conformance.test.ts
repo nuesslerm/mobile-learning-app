@@ -4,18 +4,21 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { parseDuration, retry, waitUntil } from '../../index';
+import { output, status } from '../process';
 
 type Case = {
   name: string;
-  op: 'until' | 'retry' | 'duration';
+  op: 'until' | 'retry' | 'duration' | 'output' | 'status';
+  argv?: string[];
+  input?: string;
   text?: string;
   what: string;
   withinMs?: number;
   attempts?: number;
   firstMs?: number;
   longestMs?: number;
-  script: number[];
-  expect: { ok: boolean; calls?: number; last?: number; message?: string; ms?: number };
+  script?: number[];
+  expect: { ok: boolean; calls?: number; last?: number; message?: string; ms?: number; code?: number; stdout?: string; stderr?: string; stdoutBytes?: number };
 };
 
 const cases: Case[] = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../cases.json', import.meta.url)), 'utf8'));
@@ -29,8 +32,23 @@ describe('waits conformance (libraries/waits/cases.json)', () => {
         if (c.expect.ms !== undefined) expect(ms).toBe(c.expect.ms);
         return;
       }
+      if (c.op === 'output' || c.op === 'status') {
+        const deadline = { deadlineMs: c.withinMs ?? 0, ...(c.input === undefined ? {} : { input: c.input }) };
+        const ran = await (c.op === 'output' ? output(c.argv ?? [], deadline) : status(c.argv ?? [], deadline).then((code) => ({ code, stdout: '', stderr: '' }))).then(
+          (r) => ({ ok: true, message: '', r }),
+          (error: Error) => ({ ok: false, message: error.message, r: { code: null, stdout: '', stderr: '' } }),
+        );
+        expect(ran.ok).toBe(c.expect.ok);
+        if (c.expect.message !== undefined) expect(ran.message).toBe(c.expect.message);
+        if (c.expect.code !== undefined) expect(ran.r.code).toBe(c.expect.code);
+        if (c.expect.stdout !== undefined) expect(ran.r.stdout).toBe(c.expect.stdout);
+        if (c.expect.stderr !== undefined) expect(ran.r.stderr).toBe(c.expect.stderr);
+        if (c.expect.stdoutBytes !== undefined) expect(ran.r.stdout.length).toBe(c.expect.stdoutBytes);
+        return;
+      }
+      const script = c.script ?? [0];
       let calls = 0;
-      const next = () => c.script[Math.min(calls++, c.script.length - 1)];
+      const next = () => script[Math.min(calls++, script.length - 1)];
       const outcome =
         c.op === 'until'
           ? await waitUntil(c.what, { deadlineMs: c.withinMs ?? 0 }, () => (next() === 0 ? true : undefined)).then(

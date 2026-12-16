@@ -27,7 +27,7 @@ Every other `wf rca` mode runs on the rca service (`POST /runs`, `GET /runs/log`
 - `runs.rs` returning the usage opencode reports per attempt, and writing it to the run-log row the way the local path did.
 - The agent-shell `vm-ledger` routes are unused by `wf` now and can go with the next vm-ops-api change (`/cooldowns` is gone).
 
-## Where a remote run still differs from `opencode run` (found by the compare e2e, `clis/rca/tests/e2e/compare*.rs`)
+## Where a remote run still differs from `opencode run` (findings from the retired parity suite)
 
 - A plugin or tool that writes with a relative path writes relative to the opencode server's working directory, not the project's: use the `directory` the plugin gets. Process environment (`{env:NAME}` in a config, `process.env`) is the service's, not the caller's.
 - A local MCP server is sent with the project only when it runs a script of the project with `node`, `bun`, `python3` or `sh`; one that installs a package first (`npx`) is dropped from the config the service gets. LSP servers and `OPENCODE_*` environment settings of the caller are not carried.

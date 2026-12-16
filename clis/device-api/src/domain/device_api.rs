@@ -365,6 +365,16 @@ pub static COMMANDS: &[Command] = &[
         doc: "The app's console lines since the session opened or the last clear_logs, at level or above.",
     },
     Command {
+        name: "get_logs_since",
+        maestro: None,
+        params: &[pos("cursor", Kind::Int, "previous cursor, or 0 to start at the beginning")],
+        platforms: Platforms::Browser("uses the browser session's console buffer"),
+        action: false,
+        surface: Surface::CliOnly,
+        result: "{lines, cursor, dropped}",
+        doc: "Reads new app console lines without clearing the buffer. CLI only. Reuse the returned cursor on the same device. Dropped counts browser console entries no longer buffered.",
+    },
+    Command {
         name: "clear_logs",
         maestro: None,
         params: &[OPTIONAL, LABEL],
@@ -680,7 +690,7 @@ mod tests {
         names.sort();
         names.dedup();
         assert_eq!(names.len(), COMMANDS.len());
-        assert_eq!(COMMANDS.iter().filter(|c| c.surface != Surface::LuaOnly).count(), 22, "22 device verbs on each CLI");
+        assert_eq!(COMMANDS.iter().filter(|c| c.surface != Surface::LuaOnly).count(), 23, "23 documented device verbs");
         assert_eq!(COMMANDS.iter().filter(|c| c.surface != Surface::CliOnly).count(), 24, "24 device methods in Lua");
         for c in COMMANDS {
             assert!(!c.doc.is_empty() && !c.result.is_empty() && c.params.iter().all(|p| !p.doc.is_empty()), "{}", c.name);
@@ -694,6 +704,9 @@ mod tests {
         }
         assert_eq!(by_verb("tap-on").map(|c| c.name), Some("tap_on"));
         assert!(by_verb("add-network-stub").is_none() && by_verb("tap").is_none());
+        let cursor = by_verb("get-logs-since").unwrap();
+        assert_eq!(cursor.absent_on("browser"), None);
+        assert!(cursor.absent_on("android").is_some());
         assert_eq!((find("back").unwrap().absent_on("browser").is_some(), find("back").unwrap().absent_on("android")), (true, None));
     }
 

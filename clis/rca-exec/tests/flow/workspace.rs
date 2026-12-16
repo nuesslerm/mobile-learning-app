@@ -318,6 +318,42 @@ fn put_blob_writes_bytes_exactly_into_new_files_and_refuses_traversal_links_over
 }
 
 #[test]
+fn write_bytes_replaces_append_file_adds_and_remove_path_takes_a_tree_without_leaving_the_root() {
+    // Given an executor over a root with a file, and a link to an outside directory holding a file
+    let r = rig();
+    std::fs::create_dir_all(r.outside.join("dir")).unwrap();
+    std::fs::write(r.outside.join("dir/keep.txt"), "keep").unwrap();
+    symlink(r.outside.join("dir"), r.root.join("out-dir")).unwrap();
+    let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
+    let bytes: Vec<u8> = (0..=255u8).collect();
+    // When binary bytes are written over a file and to a path whose parents are missing
+    let over = call(&r.ex, "write_bytes", json!({"path": "a.txt", "data": b64(&bytes)})).unwrap();
+    call(&r.ex, "write_bytes", json!({"path": "ask/x/one.bin", "data": b64(b"1")})).unwrap();
+    // Then the file holds exactly the new bytes and the parents were made
+    assert_eq!(over["bytes"], json!(256));
+    assert_eq!((std::fs::read(r.root.join("a.txt")).unwrap(), std::fs::read(r.root.join("ask/x/one.bin")).unwrap()), (bytes, b"1".to_vec()));
+    // When bytes are appended twice, the first time to a file that is not there
+    call(&r.ex, "append_file", json!({"path": "ask/log.txt", "data": b64(b"a")})).unwrap();
+    call(&r.ex, "append_file", json!({"path": "ask/log.txt", "data": b64(b"b")})).unwrap();
+    // Then they follow each other
+    assert_eq!(std::fs::read_to_string(r.root.join("ask/log.txt")).unwrap(), "ab");
+    // When a directory tree is removed, and then a path that is not there
+    let tree = call(&r.ex, "remove_path", json!({"path": "ask"})).unwrap();
+    let missing = call(&r.ex, "remove_path", json!({"path": "ask"})).unwrap();
+    // Then the first says it removed it, the second that nothing was there, and the tree is gone
+    assert_eq!((tree["removed"].clone(), missing["removed"].clone()), (json!(true), json!(false)));
+    assert!(!r.root.join("ask").exists());
+    // And every path out of the root, a link to the outside included, is refused with nothing outside touched
+    for bad in ["../escape.bin", "a/../../escape.bin", "out-dir"] {
+        assert_eq!(refused(call(&r.ex, "remove_path", json!({"path": bad}))), Code::PathOutsideRoot, "{bad}");
+        assert_eq!(refused(call(&r.ex, "write_bytes", json!({"path": bad, "data": b64(b"x")}))), Code::PathOutsideRoot, "{bad}");
+        assert_eq!(refused(call(&r.ex, "append_file", json!({"path": bad, "data": b64(b"x")}))), Code::PathOutsideRoot, "{bad}");
+    }
+    assert!(r.outside.join("dir/keep.txt").exists() && std::fs::symlink_metadata(r.root.join("out-dir")).is_ok());
+    assert_eq!(refused(call(&r.ex, "write_bytes", json!({"path": "bad.bin", "data": "***"}))), Code::InvalidArgs);
+}
+
+#[test]
 fn make_dir_claims_a_name_makes_the_parents_it_is_asked_for_and_refuses_every_way_out_of_the_root() {
     // Given an executor over a root with a file, and a link to a directory outside, a link to an outside file and a dangling link
     let r = rig();

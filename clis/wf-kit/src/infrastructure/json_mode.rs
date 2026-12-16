@@ -120,9 +120,8 @@ mod tests {
         let saved = save_descriptor(out.as_raw_fd()).unwrap();
         let flags = unsafe { libc::fcntl(saved.as_raw_fd(), libc::F_GETFD) };
         assert_eq!(flags & libc::FD_CLOEXEC, libc::FD_CLOEXEC);
-        let child = std::process::Command::new("/bin/sh")
-            .args(["-c", r#"test ! -e "/dev/fd/$1""#, "check-fd", &saved.as_raw_fd().to_string()])
-            .status().unwrap();
+        let child = waits::status(std::process::Command::new("/bin/sh")
+            .args(["-c", r#"test ! -e "/dev/fd/$1""#, "check-fd", &saved.as_raw_fd().to_string()]), std::time::Duration::from_secs(1800)).unwrap();
         assert!(child.success());
     }
 }

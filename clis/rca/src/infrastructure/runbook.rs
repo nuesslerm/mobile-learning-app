@@ -94,7 +94,7 @@ fn drive_claude(prompt: String) -> Result<Driven, String> {
     eprintln!("{}", wf_kit::logfmt::line("info", "runbook.agent.claude", "driving claude agent sdk", &[("model", model.to_string())]));
     let mut cmd = Command::new("claude");
     cmd.args(["-p", &prompt, "--model", model, "--output-format", "json"]).env_remove("ANTHROPIC_API_KEY").env_remove("ANTHROPIC_AUTH_TOKEN").stdin(Stdio::null());
-    let out = cmd.output().map_err(|e| format!("the claude CLI could not be started, so \"wf rca ask --runbook --runbook-cli claude\" cannot drive a turn: {e}"))?;
+    let out = waits::output(&mut cmd, std::time::Duration::from_secs(600)).map_err(|e| format!("the claude CLI could not be started, so \"wf rca ask --runbook --runbook-cli claude\" cannot drive a turn: {e}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let parsed: Value = serde_json::from_str(stdout.trim()).unwrap_or(Value::Null);
     let final_text = parsed["result"].as_str().map(str::to_string).unwrap_or_else(|| stdout.clone());

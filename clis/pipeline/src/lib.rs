@@ -49,7 +49,7 @@ pub fn run_test(rest: &[String]) -> Option<i32> {
 
 /// Every first word the router of `wf` routes, for the dead-reference scan in the thin binary (a flow test of `wf` keeps it equal to its table).
 pub const ROUTER_WORDS: &[&str] = &[
-    "check", "ship", "ask", "plan", "run", "flow", "fuzzer", "test", "ci", "android", "ios", "browser", "vm", "secret", "repo", "perf", "buoy", "bench", "knowledge", "content", "agent-config", "rca", "cache", "bucket", "lib", "rca-serve", "conductor-serve", "orca-serve", "t3", "exec", "mimic",
+    "check", "ship", "ask", "plan", "run", "flow", "fuzzer", "test", "ci", "android", "ios", "browser", "vm", "secret", "repo", "perf", "buoy", "bench", "knowledge", "content", "agent-config", "rca", "cache", "bucket", "lib", "conductor-serve", "orca-serve", "t3", "exec", "mimic",
     "help", "log", "worker", "browser-daemon", "mcp-guard", "build-sha",
 ];
 
@@ -70,7 +70,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pushed::run(rest)
     } else if modes.flag("staged") {
         verify::staged(rest, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("cargo-inputs") || modes.flag("task-config") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(rest)
     } else {
         None

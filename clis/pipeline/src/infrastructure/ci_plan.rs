@@ -85,7 +85,7 @@ fn tag(message: &str, name: &str) -> Vec<String> {
 }
 
 fn commit_message(sha: &str) -> Result<String, String> {
-    let out = Command::new("git").args(["log", "-1", "--format=%B", sha]).current_dir(wf_kit::root::repo_root()).output().map_err(|e| format!("git: {e}"))?;
+    let out = waits::output(Command::new("git").args(["log", "-1", "--format=%B", sha]).current_dir(wf_kit::root::repo_root()), std::time::Duration::from_secs(300)).map_err(|e| format!("git: {e}"))?;
     if !out.status.success() {
         return Err(format!("git log {sha}: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }

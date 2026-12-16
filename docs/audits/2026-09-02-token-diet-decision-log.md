@@ -5448,3 +5448,452 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 ## 2026-12-11 · Depth-first browser traversal
 
 - The three-edge fixture reached a two-action branch with one reset under DFS. Breadth-first visited the sibling first and required a fourth physical action to restore the branch in its resume test. Keep BFS as the CLI default and let flow runs opt into DFS.
+
+## 2026-12-12 · Browser gesture crawl
+
+- An anchored swipe needs one element lookup and one existing touch command. The focused real browser tour used seven swipes and three taps in 13.12 s. Keep the gesture targets in fixture data and preserve each saved graph’s action policy on resume.
+
+## 2026-12-12 · Browser eligibility and cross-root coverage
+
+- One modal fixture deferred a covered tap without dispatching it. A second root reused the verified dismissal and reached the same destination in a two-action replay. The named journey passed both visible assertions. Local evidence bundle `run-9b170a196aa48257` passed readback. Keep the fixture group opt-in.
+
+## 2026-12-12 · SQLite crawl import and resume
+
+- Re-importing seven real DFS graphs with 4,101 interactions took 1.24 s on the local Mac. The import reused all seven graph rows and added the previously recorded handwriting replay failure. A two-action browser replay restored from SQLite and passed both named completion checks. Local bundle `run-70e5446c7ac3f3f4` passed readback. Keep SQLite as an option on the existing crawl command so current graph directories can be imported in place.
+
+## 2026-12-12 · Element-level crawl invalidation
+
+- In a two-build browser fixture, the edited action was dispatched once during discovery. The unchanged action reused its outcome and was dispatched once in an explicit replay. The prior named journey recorded exactly one affected step. The app frame also reset correctly to its existing URL after navigation within the frame. Both recording files in bundle `run-8fb09b080afb5633` passed readback. Use the same coverage revision only for fixtures with equivalent reset data and side effects.
+
+## 2026-12-12 · Lossless crawl screenshot archives
+
+- Archived 264 real crawl screenshots. The original PNGs totaled 57,317,082 bytes and the tar with individually compressed WebP images and a manifest is 29,624,320 bytes. A Coding Agent PNG and its decoded WebP had the same RGBA payload hash. The SQLite readback smoke recovered the correct image through an artifact response double, and a repeated link left one archive row and two image rows. Keep image bytes in the tar and query them by source checksum and screen fingerprint.
+
+## 2026-12-12 · Seeded desktop journeys and gesture frames
+
+- Two read-only desktop fixtures used the real web export and reached their completion checks. The populated route required one action once nested label rows resolved like the browser harness. The handwriting route recorded one tap and one swipe, with visible stroke feedback. The editor receipt records three swipes. Keep before and after frames for same-fingerprint gestures when the catalog requests them. A one-step replay across two builds took 1,231 ms and 1,301 ms in one run each, with zero route detours.
+
+## 2026-12-12 · Browser taps on partially covered controls
+
+- The six-step Tamil replay stopped on the flashcard link when the dock covered the flashcard link's tap point. A fresh replay of the same six checkpoints passed after the harness selected an exposed point on the matched link. The real Chromium test also verified that a fully covered target dispatched zero clicks and a partially exposed target dispatched one. Keep the extra hit test on intercepted taps.
+
+## 2026-12-12 · Requeue a divergent replay step
+
+- A real DS Golden Tests scroll reached a different viewport checkpoint. The failed replay preserved its observed screenshot and the previous transition, and requeued the single scroll with seven dependent route records. A fixture with two controls then verified that resuming dispatched the changed action once and reused its verified sibling. Keep strict checkpoint assertions and put only the divergent action back on the frontier.
+
+## 2026-12-12 · Publish a resumed crawl archive
+
+- The combined index recovered screenshot references for 353 of 354 indexed snapshots. All snapshots have a hierarchy reference. One historical alphabet observation has no recorded route or image. Keep the fixture catalog and named checks beside the verified SQLite index so the source data can drive another recorded replay.
+
+- The live hosted archive reduced 88,425,750 PNG bytes to 44,298,240 tar bytes for 423 images. The first GitHub upload passed checksum verification. Local recall from that artifact returned a 1254 × 2748 screenshot with the expected hash. Use the same-run CLI artifact for hosted readback so the database command and checked-out crawler come from the same commit.
+
+## 2026-12-12 · Browser checkpoint matching and shorter restoration
+
+- The saved handwriting graph recovered three actions in 8, 8 and 6 actions from its fixture root. The saved DFS restoration routes including those actions were 20, 20 and 18 actions. The clean Chromium replay also restored four exact recorded steps using the saved hierarchies from the downloaded SQLite index. Keep DFS ordering for action discovery and prefer the shortest verified path for backtracking.
+
+## 2026-12-12 · Keep an exact live DFS checkpoint
+
+- The shorter-restore regression dispatched four actions before the fix, including a redundant second restore. The same fixture now dispatches three actions and verifies the same two frontier interactions. Its exact live fingerprint is sufficient to continue even when the stored DFS path and the route actually taken differ. This also keeps same-screen actions on the active branch.
+
+## 2026-12-12 · Replay fingerprints that already contain a route marker
+
+- The archived Tamil journey stopped at its starting checkpoint with zero actions after the browser driver started reporting the route in a separate field. The exact legacy fingerprint, which already contains the marker in the hierarchy, restored all six actions in 12.421 seconds with both checks passing. A changed route marker still fails before any action runs.
+
+## 2026-12-12 · DFS draws on the handwriting pad
+
+- The first fixture run rejected `draw-strokes-on` before dispatch. The browser now records and replays the four-action guided Tamil route to Practice complete. Replay took 12.780 s in the framed Chromium fixture, bundle `run-3a1b8cc4f14a0722`. The separate raster template trial produced seven strokes on discovery and nine on replay. The recorded checkpoint correctly reported the difference. Use the SVG guide for exact guided replay and retain the template trial as observed coverage.
+
+## 2026-12-12 · Reuse short verified routes during live DFS backtracking
+
+- A three-action regression fixture issued two resets before the change and one afterward. It dispatched the same four inputs, including a verified restore, with the same three frontier transitions. When the live route failed, DFS reset, replayed from the root, and verified the same outcomes. Exact checkpoint verification applies to both routes.
+
+## 2026-12-12 · DFS visits feature controls before shared shell controls
+
+- Four sidebar roots each spent their first root action on the global mascot. The three-transition fixture verified the same edges with feature controls ordered first and preserved DFS descent before its sibling. Known click targets without an accessibility role can also be declared by their exact browser test IDs. Live Chromium followed Settings Appearance and Dashboards Infrastructure in one action each after both targets had been omitted by accessibility-only discovery. Bundles `run-f424d7f5d4d1631b` and `run-9973197a1ef520f2`.
+
+## 2026-12-13 · Guard synthetic fixture text inputs
+
+- An empty-field guard keeps a single synthetic query from appending again on its result screen. Both Tamil All Topics search cases took one input action. Live Chromium exactly replayed a fruit match and the no-results state in bundles `run-5824e72f1c068906` and `run-83320067e118c79e`.
+
+## 2026-12-13 · Check both the empty pad and the visible template before drawing
+
+- Two dark-theme transitions tried to trace a deliberately hidden template. The persisted hierarchies contained `Show template` in both cases. With both visible prompts required, the real dark browser showed the template, drew, and reached Practice complete with zero blocks. Bundle `run-1419c550e679ae21`.
+
+## 2026-12-13 · Replay a drag by its containing row
+
+- The Symbol Bar exposes eight handles with the same test ID. A row-scoped swipe made one browser action eligible and dispatched one touch gesture. The gesture and hierarchy settlement took 8.536 seconds under the concurrent crawl. Discovery and clean replay both moved the same handle from above its neighbor to below it, with final centers at 490 px and 378 px. Bundle `run-ba31b6c5e8c5ddda`.
+
+## 2026-12-13 · Compress the crawl index in transit
+
+- The checkpoint SQLite index takes 55,746,560 bytes uncompressed and 4,573,927 bytes in its staged gzip form. The runner restores the original file and verifies its SHA-256. A local Git fixture accepted the old plain file and the compressed file, then rejected a compressed index with different contents.
+
+## 2026-12-13 · Scope a duplicate label to its panel
+
+- The drawer and the Coding Agent feed each exposed a control named Settings. The unscoped selector was ambiguous. Scoping the tap to the feed header reached Troubleshooting in two actions and checked the Connection row on discovery and exact replay. The recorded browser run took 58.013 seconds under the concurrent crawl. Bundle `run-e25853ef79536097`.
+
+## 2026-12-13 · Defer offscreen browser rows
+
+- The dashboards browser fixture exposed `TestsRow-13` to accessibility before it entered the viewport. The revised crawl deferred the tap, then opened the test detail after seven swipes. The instrumented check took 44.343 seconds under the concurrent crawl. Bundle `run-9b31130d165c16b8`.
+
+## 2026-12-13 · Stage large crawl evidence with an independent ref
+
+- The 47,155,200-byte screenshot tar needed four attempts against the shared state ref. Push attempts totaled 376.1 seconds. Staging the same archive with its already-transferred Git objects took 7.09 seconds on an evidence ref keyed to the source revision. A local Git fixture accepted an identical retry after shared state advanced and refused different bytes under the same evidence revision.
+
+## 2026-12-13 · Check the named outcome immediately after recovery
+
+- The first live model-assisted trial reached the scoped Coding Agent Settings screen in 945 ms of model time, then continued because the completion check ran only on ordinary transitions. A regression test reproduces the missed completion. In the isolated two-selector fixture, the recovered path satisfied its visible check after one action, left two actions pending, and replayed the same path successfully. The model decision took 2.185 seconds. Bundle `run-7f4938bb3d4d1607`.
+
+## 2026-12-13 · Discover distinct controls that share a browser test ID
+
+- The classic toolbar gave every Remove button the same test ID but a distinct accessibility label. A 150-node fixture returned six usable actions after the change, up from one ambiguous action. Median discovery time across three batches of 200 calls was 9.241 ms per observation with the change and 1.574 ms before it, while the live crawl was running. The real browser reached the toolbar editor through four swipes and removed only Dedent and Indent using the discovered labels. The 55.763-second recording is in bundle `run-5105c97bb21f8493`.
+
+## 2026-12-13 · Keep arbitrary editor text out of fixture screen identity
+
+- The raw editor fingerprint followed the same insert control for the 18-action probe and never opened the Unsaved changes dialog in 293.389 seconds. With the fixture policy set to `"fingerprintIgnoreText": {"ids": ["CodeEditorText"], "unlabeledFrames": ["editor"]}`, the crawler treated a second insertion into the dirty buffer as a self-loop and followed Done and Back. The visible dialog check passed after seven attempts in 119.768 seconds. The recorded path replays in six actions and passed the same check in 60.919 seconds. The saved hierarchy and screenshots retain the synthetic editor text. Discovery bundle `run-53367ba47122f058`, exact replay bundle `run-f3b39ad1e863f442`.
+
+## 2026-12-13 · Stage large crawl archives in bounded Git objects
+
+- The 834-fingerprint archive reached 78,632,960 bytes. The next checkpoint can exceed GitHub’s 100 MiB file limit, so staging divides large files into parts of at most 90 MiB. The hosted job joins the parts, verifies the original checksums, and uploads a single tar. A local Git fixture ran the actual workflow reader against six cases in 45.25 seconds while the crawl ran. Plain, gzip, isolated-ref and multipart inputs reproduced the source bytes. The reader rejected both a corrupted gzip payload and a missing part. [GitHub file size limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
+
+## 2026-12-13 · Start the settle window after the first hierarchy sample
+
+- The old five-second window expired after the first sample in a timed regression where hierarchy requests took six seconds. Two agreeing samples now establish the checkpoint. With a 6.008-second first sample in a real browser, the sidebar-to-Library crawl opened the New list sheet in four actions and verified its name field. The recorded run took 105.494 seconds with the other crawl workers active. Bundle `run-c92ea7b2f42e6f99`.
+
+## 2026-12-13 · Read both browser hierarchies in one CLI process
+
+- Launching the development `wf` binary took a median of 1.759 seconds across five help calls. Five paired browser measurements on the same Dashboards screen reduced median observation time from 2.471 to 1.536 seconds, a 38% reduction. Every pair returned identical DOM and accessibility payloads and the same replay fingerprint. The command uses the two existing harness reads through one CLI process. Bundle `run-17077bdbc7a680ef`.
+
+## 2026-12-13 · Mute browser playback during fuzzing
+
+- The mobile fixture opts into Chromium output muting when starting its browser. One phone-frame run launched in 2.080 seconds and finished in 13.616 seconds. The Chromium process received `--mute-audio` and the test clip still reached its playback-ended assertion at normal player volume. The option uses the existing launch, with no additional browser command per interaction. Bundle `run-642acf36bffd09ab`.
+
+## 2026-12-13 · Check reachability before browser Back
+
+- Nine prior Library checkpoints recorded a Back tap intercepted by the overflow menu. The browser fuzzer now applies the existing hit test to Back. In one real phone-frame run it deferred Back behind the menu, dismissed the menu, returned to the Library, and replayed the same two steps from a clean fixture with zero blocked actions. Discovery and replay took 124.855 seconds under the parallel crawl. Bundle `run-809fb0797e16b043`.
+
+## 2026-12-13 · Load a browser camera fixture
+
+- The browser CLI loaded one 516 × 516 QR image into two frames and granted camera permission for that session in 104 ms on the recorded replay. The real app decoded the QR, paired with the disposable server and opened the seeded workspace. Discovery and a clean two-action replay took 99.941 seconds under the parallel crawl, with zero blocked actions. Bundle `run-e8b2cdf79659da05`.
+
+## 2026-12-13 · Export fuzzer telemetry to Better Stack
+
+- One standard `wf fuzzer crawl` run opened the Coding Agent from the sidebar and reached Settings and About in four actions and 58.879 seconds. Better Stack readback found 16 spans and five metrics for `fuzz-9a0cd8594a2481d69399c59af98fce2c`. Both payloads are sent once at the end of the run. The browser continues to use its existing hierarchy and action commands.
+- The same journey against a credential-enabled browser export took 49.14 seconds. Better Stack returned 16 spans with zero trace errors, five metrics, and 24 app logs from the separate Mobile Learning App source. The navigation log entries shared run ID `fuzz-9755bc58c91386ab27e97ea5103d5504`.
+
+## 2026-12-13 · Type into a review field while the editor iframe is open
+
+- A real framed Chromium regression reproduced the caret refusal in 5.76 seconds. With the existing focused-editable check, the same test passed in 7.13 seconds. The review textarea received the text and the textarea in the background iframe kept its original value. Explicit element selectors still use their existing focus check.
+
+## 2026-12-13 · Forward logs from pinned browser crawl fixtures
+
+- Better Stack initially returned 24 fuzzer-tagged app events in the previous hour from one smoke run. A read-only recovery of the live browser consoles found 6,828 additional static app events across 13 crawl runs. Better Stack readback counted 6,852 fuzzer-tagged events across 14 runs afterwards.
+- One ordinary four-action crawl against the pinned Library export delivered 10 app events with no unsent entries and accepted both OTLP exports. One event-name-only capture runs at most once per 30 seconds during the crawl, followed by a final drain. The console request has a five-second timeout, and uploads run on one worker. Browser log arguments and message text stay local.
+
+## 2026-12-13 · Collect both browser hierarchies in one daemon request
+
+- On the same phone-framed Library fixture and browser session, 12 alternating measurements per mode took a median of 134.0 ms for two requests and 76.6 ms for one, a 42.8% reduction. Every read returned the same 75 DOM rows and 29 accessibility rows. The Chromium end-to-end test compared both trees with the separate reads. The rebuilt client also read an older daemon through the existing two-request path. A clean browser replayed six exact indexed actions and reached Unsaved changes. Bundle `run-c670d7c1da5d10e6`.
+
+## 2026-12-13 · Read empty-field guards in the browser snapshot
+
+- The saved DFS graphs contained 416 unique text-field checks across 18 graphs. On the same phone-framed Tamil search screen, 12 alternating measurements per mode took a median of 1,066.5 ms for the hierarchy plus an element lookup and 699.7 ms for the hierarchy with the emptiness flag, a 34.4% reduction. The browser test confirmed the DOM tree masks both empty and filled field contents. The crawler tests cover snapshots from current and previous daemons and preserve the original start fingerprint. A live DFS search and exact replay each reached the empty-results message with zero element lookups for the guard. Bundle `run-fba3848e97021025`.
+
+## 2026-12-13 · Checkpoint a crawl between actions
+
+- One framed Chromium run received SIGINT during a 32-action batch after tapping Coding Agent Settings. It returned in 6.99 seconds with one verified action and a checkpoint receipt stored in SQLite. The crawler resumed that graph and verified About in the same browser session. The stop check runs between actions and adds no browser commands. Bundle `run-fdc9e582e1544275`.
+
+## 2026-12-13 · Defer ambiguous browser actions
+
+- Compared both versions with the saved browser hierarchies from 60 ambiguous Symbol Bar actions across light and dark fixtures. The eligibility check went from offering all 60 ambiguous attempts to deferring all 60. The unique Settings button stayed eligible in every sample. The same action set still contributes to each checkpoint fingerprint. The check adds no browser commands.
+
+## 2026-12-13 · Normalize generated saved-list timestamps
+
+- Three captured Chromium checkpoints showed the same newly created Library list with a different timestamp in its element ID after each reset. The original fingerprinting produced three checkpoints. Masking the timestamp produced one. The list position and membership label still change the checkpoint, and discovery offers the unique visible label for replay. The check adds no browser commands.
+
+## 2026-12-13 · Bound repeated checkpoint drift within a crawl batch
+
+- The saved light Dashboard fixture finished two consecutive batches at 82 states and 264 verified actions while test-list scrolls alternated between adjacent viewports. In the focused nine-attempt regression, the previous loop retried the same action four times and never reached its independent sibling. With the new limit, two restore failures produced one retry and the sibling ran in the same batch. The changed edge remains pending and replay resumes it successfully in the next batch. All 76 fuzzer unit tests passed.
+
+## 2026-12-13 · Keep paired browser fixtures connected during replay
+
+- One idle loopback WebSocket was measured against each server. The previous fixture disconnected after 30.002 seconds. The changed fixture was still connected at 35.003 seconds, when the client ended the check. The change adds no requests or harness commands. All 77 fuzzer unit tests passed, including the loopback idle-connection regression.
+
+## 2026-12-13 · Preserve direct Appium recordings across commands
+
+- The native QR preflight recovered a 169-second clip by shutting down the disposable simulator after the separate stop command lost its recorder handle. A focused regression reproduced that failure and now saves the clip through one Appium session across separate CLI invocations. It verifies duplicate starts and mismatched recordings are refused. All 14 iOS flow tests passed. One disposable iPhone 17 simulator run recorded the Library drawer opening and saved an 11.12-second, 162-frame H.264 clip. Start took 2.413 seconds and stop took 2.158 seconds. Bundle `run-52cd1c94cb6a39a1`.
+
+## 2026-12-13 · Resume DFS after a browser scroll transport timeout
+
+- The recorded light Dashboard scroll timed out at the harness boundary, then matched the same destination in two clean replays. The focused regression confirms that the former behavior blocked the first timeout and the new behavior checkpoints it. The two injected cases took 0.383 seconds. A real Chromium fixture scrolled before the injected transport timeout, persisted a pending interaction in SQLite, reset, and performed one retry 9.016 seconds later. Bundle `run-eebde6bb05ea8d9c`. Keep one retry from the exact source checkpoint. A repeated timeout remains blocked.
+
+## 2026-12-13 · Preserve distinct scroll outcomes during DFS restoration
+
+- Four Dashboard lanes recorded 370 scroll deviations while replaying saved prefixes. The dark fixture sometimes revealed additional leaderboard controls at the same gesture boundary. In a Chromium fixture with two viewport outcomes, the previous restore path discarded the original outcome. The verified path kept both outcomes in SQLite, explored a control on the newly reached viewport, and still reported the deviation when exact replay expected the original. The discovery batch took 13.211 seconds and the continuation took 16.728 seconds. The 46.08-second recording is in bundle `run-e3333ea8b23d7a72`. Unframed recordings also exposed numbered gesture markers in the DOM. Removing their subtrees from observations kept the app content in the fingerprint and the markers in the recording.
+
+## 2026-12-13 · Suppress detached command-usage reports in DFS fixtures
+
+- Interleaved eight ordinary paired Chromium hierarchy reads and eight using the repository fixture setting `WF_USAGE=off`. All 16 returned one identical DOM and accessibility fingerprint. Median command time in this sample was 253 ms with the usage reporter enabled and 187 ms with it off. Eight active supervisors still used the detached reporter. Roll the fixture setting forward at saved checkpoints, keeping each supervisor's browser registry, worker count and Better Stack exporter. The pre-rollout hour measured 65 completed batches and 1,279 net verified actions across 42 fixtures.
+
+## 2026-12-13 · Cursor-based browser console collection
+
+A local Chromium fixture filled the 5,000-entry console buffer and then emitted two more identical events. A saved cursor returned both new events. An older cursor reported both evicted entries. Eight interleaved empty-delta reads and eight complete-buffer reads on the same device returned median response sizes of 152 and 180,109 bytes, respectively. Their median wall times were 435 ms and 293 ms during the concurrent crawl. Adopt the cursor for event fidelity and bounded transfer size. This sample provides no latency improvement.
+
+## 2026-12-13 · Sample raster template strokes by distance
+
+A pinned Tamil writing fixture replayed the same six saved checkpoints and drew seven strokes before and after the change. The gesture went from 2,419 pointer samples in 51.9 seconds to 490 samples in 30.8 seconds. Both runs reached the same destination fingerprint. Every blue ink pixel within the canvas in each screenshot was within six pixels horizontally and vertically of blue ink in the other screenshot. The public browser integration also checked that the dense synthetic template retained four strokes while staying under 180 samples. Use distance-based sampling for non-human raster tracing and retain every source vertex.
+
+## 2026-12-13 · Restore DFS collection checkpoints exactly
+
+A snapshot of the two LeetCode account fixtures held 182 collection-scroll restore deviations across light and dark. The focused regression reproduced losing a later verified transition after accepting a nearby viewport. It now retains that transition and visits available actions on both new and known alternate viewports. The existing five-step dark recording matched in three ordinary Chromium replays. In two controlled runs, a shorter second scroll produced two distinct fingerprints. DFS returned the exact three-step path to each observed viewport after two scrolls, so it did not attempt the remaining two scrolls or reset the device. Keep exact checkpoint matching during DFS discovery so a transition is attributed to the actual viewport.
+
+## 2026-12-13 · Exclude recording markers from raster template capture
+
+A paired Chromium fixture traced the same raster template with and without a visible recording marker. Before the change the clean trace produced four strokes and 33 points, and the marked trace produced eight strokes and 69 points. With the marker excluded from the template capture, both traces produced four strokes and 33 points. The Chromium integration verified the marker was restored on the visible page after sampling. Use the clean capture for handwriting recognition and leave the recording marker available to the rendered browser.
+
+## 2026-12-13 · Resume large DFS evidence uploads
+
+GitHub closed the connection to the first upload of a 415.93 MiB screenshot tar and its 65.70 MiB compressed SQLite index. The same staging tree was divided into six transfers at up to 95 MiB of new file content each. GitHub accepted and returned the first three 90 MiB commits individually. A local bare Git integration interrupted the second push, confirmed the first 16-byte part remained available and the publication ref was absent, and then resumed without resending the verified part. The reconstructed archive matched every original byte. Use an intermediate ref to resume large transfers and publish the completed tree through the normal evidence ref.
+
+## 2026-12-13 · Preserve alternate viewports from named swipes
+
+The saved DFS graphs held 514 named browser swipe deviations across 30 fixtures. The route, projected state and overlays were identical at the source and both destinations in all 514 cases. In a bounded two-iteration regression, DFS preserved both destinations and reached a control on the observed viewport. Replaying the original stored path still reported the mismatch and preserved the two verified outcomes. A swipe to another route continued to invalidate the stale transition. This check uses the existing checkpoint observations and adds no browser commands.
+
+## 2026-12-13 · Check the drawn shape in the raster template integration
+
+The original browser fixture put the zigzag under the simulated phone status bar. Its stroke-count assertion passed locally with four strokes and 32 pointer samples, while the pointer missed the zigzag and traced the status icons. Hosted Chromium returned six strokes and 51 samples for the same fixture. Moving the fixture below the status bar and rounding its zigzag corners isolated the intended template. At two local raster alignments the pointer visited all 17 interior turns and used 85 and 76 samples. Use the existing 180-sample budget and assert the pointer geometry. The production sampler stays the same.
+
+## 2026-12-13 · Defer a repeatedly missed viewport within one DFS batch
+
+Three saved light Tamil batches reported the same viewport mismatch 22, 24 and 25 times, respectively. A bounded regression spent all five iterations revisiting the alternate viewport and left an independent action untouched. The updated DFS deferred the missed outcome after two failed restores and verified the independent action within the same budget. The saved outcome remained in the graph and the next batch exercised its pending control when the original viewport returned. Use temporary outcome-level deferral when discovery already recorded the exact alternative.
+
+## 2026-12-13 · Use settled known viewports during DFS restoration
+
+Three paired Chromium restores from the same controlled fixture took a median of 7.651 seconds before reuse and 3.999 seconds after reuse. Discovery ended its wait after two settled observations of an existing viewport outcome from the exact gesture. Explicit replay continued to wait and reported the exact mismatch. Recordings `run-8009b915fa12bd8d` and `run-f3bb7567fe777160`. Three ten-iteration runs used the same saved light Tamil graph. The original run took 141.6 seconds with no newly verified actions, deferral alone took 272.5 seconds with no newly verified actions, and the early restore took 110.2 seconds with one newly verified action. Treat these live times as individual observations of a variable browser fixture.
+
+## 2026-12-13 · Activate mock keyboard keys on tap
+
+The recorded Library editor swipe from (210, 680) to (210, 330) typed one character on the original Chromium shell and matched the resulting historical fingerprint. With the updated shell, the same swipe left the exact editor fingerprint unchanged in one light and one dark trial. A tap at the same origin then reproduced the historical one-character edit in both trials. The check used three verified steps from reset in each trial. Original bundle `run-a24a624dda385937`, light fixed bundle `run-348af76323e46cc7`, dark fixed bundle `run-3df8baaa3d38e705`. Keep simulated key activation on click and retain pointer-down focus protection.
+
+## 2026-12-13 · Batch the crawler's SQLite path writes
+
+The saved dark editor payload has 1,016 paths, 17,674 ordered steps, and 240 snapshots. Two saves into existing copies took 21.304 and 20.935 seconds with the installed client. The same store command built against bulk path writes took 15.845 and 15.450 seconds. One fresh import took 24.434 seconds before and 15.269 seconds with bulk writes. Every stored row matched across the before and after databases, including path order, and all four compared databases passed the integrity and foreign-key checks. Migration version rows match and fresh import timestamps differ. Keep the two set-based writes inside the same transaction so repeated saves and historical paths retain their existing behavior.
+
+## 2026-12-13 · Record the mascot after it reaches the dock
+
+The two baseline Chromium swipes from the light DS Golden Tests fixture recorded the temporary landing pose, despite both reaching the left edge. The two updated swipes waited for the left-edge resting pose and added 0.660 and 0.251 seconds in those trials. The dark Design system fixture recorded the same settled left-edge fingerprint in both baseline trials and both updated trials. Keep the existing observation deadline and wait through landing or dangling only for discovery after a browser mascot swipe. Historical exact replay continues to match the recorded hierarchy. Browser bundles `run-0bad08eaeb5bd4e7` and `run-4278de523d628f6a`.
+
+## 2026-12-13 · Resume a stalled viewport search across DFS batches
+
+The light CI branch spent all 32 iterations of batch 37 on restore misses. In a paired Chromium trial from the same saved CI graph, both versions hit the same two restore misses before the batch ended. The baseline spent the next iteration on another restore miss. The updated crawl verified the sibling scroll on its first resumed iteration. Both copies retained the historical viewport and its pending controls. The isolated trials took 51.0 and 43.5 seconds, respectively. Their timings describe one paired trial. Carry repeatedly missed viewport outcomes into the next batch only while a browser DFS search is stalled and another candidate is reachable. Clear the carryover when an action resolves. Browser bundles `run-0ea6c7b520dbae23` and `run-8e120a34528fb121`.
+
+## 2026-12-13 · Match the saved mascot pose during exact replay
+
+The original Tamil ஆ replay stopped at step three of a five-step path because it observed the landing animation. An isolated replay that waited for the dock to settle matched all five recorded fingerprints. With the fuzzer change, the ordinary exact replay matched all five and reached Practice complete. Use the existing wait when the saved hierarchy contains a resting pose. The regression also verified exact replay of a historical landing pose. Browser bundles `run-7e4477700de5294a`, `run-477ac359426a4454`, and `run-7fb324b3b78d43b1`.
+
+## 2026-12-13 · Add a scroll at a saved browser checkpoint
+
+The light Tamil review fixture's normal 400-unit swipe returned a different saved handwriting viewport in a clean comparison. An 18-unit shorter swipe reached the expected fingerprint and Back returned to the alphabet review root. The fixture then declared that second swipe only at its source fingerprint. Chromium recorded all three actions and exactly replayed them after reset using the saved graph without redeclaring the swipe. The calibrated discovery swipe took 7.340 seconds and the full exact replay took 28.197 seconds in one run. The two scrolls remain distinct actions and the saved screens retain their original fingerprints. Comparison `run-31dbb094059908da` and exact replay `run-6cc279212d60be4c`.
+
+## 2026-12-13 · Encode fuzzer checkpoints before writing
+
+Three writes of each saved crawl graph into a buffered sink produced byte-identical JSON, including the final newline. Median CPU time fell from 114.0 to 31.7 ms for the 9.2 MB Library Account graph, from 26.2 to 7.5 ms for the 2.2 MB Dashboards graph, and from 7.1 to 1.9 ms for the 620 KB Toolbar graph. Use one encoded string per write. The temporary file and atomic replacement still persist each action. The encoded string lives only for the write.
+
+## 2026-12-13 · Resume DFS after a partly productive viewport batch
+
+A controlled crawl batch verified one action and missed the same historical viewport twice. The original next batch repeated both failed restores and verified zero actions. With the viewport deferred across the checkpoint, the next batch verified two actions with zero restore misses. A subsequent batch restored the original viewport and verified one of its pending actions. Keep this deferral only while an alternate action remains reachable. Exact replay and the saved outcome remain available.
+
+## 2026-12-13 · Size the evidence staging command budget
+
+The outer command stopped at 30 minutes as the ninth part of the 635.17 MiB screenshot archive reached GitHub. All nine parts were recoverable from the transfer ref. In a sparse-file regression using the archive and compressed index sizes, the wrapper budget increased from 1,800 to 14,152 seconds. The command sizes only staging from its selected transport files, including the compressed SQLite index when present. Git pushes keep their own per-part deadlines.
+
+## 2026-12-13 · Check for a stop request during frontier restoration
+
+A controlled crawl requested a stop after the first restored input on a two-step prefix. The original loop sent three inputs including the pending action. The updated loop sent one, checkpointed with the pending action intact, and emitted zero restore failures. A later batch replayed both saved inputs and completed the pending action. Use that checkpoint boundary for supervisor handoffs while retaining the existing recorded route.
+
+## 2026-12-13 · Calibrate a swipe at one saved browser checkpoint
+
+The dark Symbol Bar fixture moved group three to the first slot in both clean Chromium replays of the original swipe (0/2 exact archived destinations, 101.5 seconds combined). Ending the scoped swipe lower moved the same row to the second slot and matched the archived checkpoint twice (2/2 exact destinations, 108.8 seconds combined). Keep the calibrated swipe scoped to the saved screen so the original drag outcome and other fingerprints are preserved.
+
+## 2026-12-13 · Resolve generated browser IDs at replay time
+
+The dark Library proof selected each of two identically named saved rows by its live ID. Only the selected row showed the problem as already added. Discovery offered zero actions for the pair before the change. The focused regression with fresh timestamps exposes both actions with an explicit browser-ID pattern, replays both against their current raw IDs, and refuses a target when two live IDs normalize to the same value.
+
+## 2026-12-14 · Keep Impeccable on demand
+
+One local engine probe returned 0.1.42 in 38 ms. The skill description is 591 bytes. Keep the locked skill in the repository with manual invocation for UI review.
+
+## 2026-12-14 · Use shorter verified restores for the saved fuzzer frontier
+
+One Chromium probe per strategy started from the same exact archived Settings root and added one different, previously pending transition. DFS took 79.008 seconds and 59 inputs (42 taps and 17 swipes). Ranked traversal took 10.496 seconds and five taps. Both matched the stored root hierarchy and kept all 605 archived transitions. Keep ranked traversal as an explicit option for resumed sweeps. This pilot measures the next pending action, so the two strategies exercised different branches.
+
+## 2026-12-14 · Check the mounted child header during navigation replay
+
+On the same pinned Chromium export, Weekly Contest initially reported `child-back-missing` after 3.342 seconds while the screen was blank. The settled-header check recognized the accessible “Back to Library” button and reopened the Library drawer in 6.516 seconds. The Tamil All Topics round trip still passed, taking 5.968 seconds before and 6.092 seconds after. Keep the bounded observation for child routes.
+
+## 2026-12-14 · Compact screenshot archives using the saved SQLite references
+
+One local CLI run compacted the 15.77 MiB and 38.56 MiB recovery tars against a sample SQLite index of 341 exact screenshot references from the newer checkpoint. It verified the inputs and wrote a 38.56 MiB tar in 0.47 seconds. The output SHA-256 matched the newer input exactly. Keep the offline path so final publication drops superseded captures and reuses the already compressed WebP bytes.
+
+## 2026-12-14 · Reuse the live screen during ranked traversal
+
+Two Chromium runs started from the same exact Tamil checkpoint with 166 saved transitions and a 16-action budget. Root-ranked traversal took 75.084 seconds, 50 inputs, and 17 sidebar reset cycles. Live-checkpoint ranking took 51.540 seconds, 33 inputs, and five sidebar reset cycles. Both retained all 166 saved transitions, verified 16 additional transitions, and recorded zero restore misses. The runs chose different branches. Keep the live preference for browser runs without transition recording and periodically rank from the root to keep other branches moving.
+
+### December 14 · Scope replay drift to the failed destination
+
+Replayed the invalidation step from five previously recorded browser drift receipts with two known outcomes each. The baseline preserved 0 of 5 other destinations and flagged 539 dependent paths. The change preserved 5 of 5 other destinations and flagged 260 dependent paths. Processing took about 0.05 seconds per batch in both cases. The benchmark used copied graphs and recorded observations without starting Chromium or a model. Keep the failed destination in drift history and let traversal retry the action while preserving the other replay routes. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Prefer a verified checkpoint scroll on resume
+
+An archived Golden Tests viewport had the same accessibility tree as the current viewport, but the current DOM exposed an additional Onboarding row. Moving the scroll endpoint from y=330 to y=325 restored the archived fingerprint during independent Workspaces and Chat captures. The stock scroll matched once in an initial smoke run and missed three of three clean resets in the paired browser benchmark. The scoped scroll restored all three, and Source Control reached the same destination fingerprint each time. Use verified checkpoint-scoped scrolls for frontier restoration when they connect the same exact source and destination. The recorded gesture still drives explicit replay. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Test live route ranking and compress the staged index
+
+A live-shortcut ranking trial and the current ranker each verified 24 new Library transitions and made 45 browser inputs with zero restore misses. The trial took 64.36 seconds and the current ranker took 65.18 seconds. The paired run showed no input reduction, so the existing ranking remains in use.
+
+Staging the 1,592.12 MiB SQLite index as gzip reduced it to 156.17 MiB. Full decompression reproduced the original SHA-256. Use the existing compressed staging format for the next checkpoint. The hosted job expands and verifies the index before registering the screenshot archive. [Crawl archive checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Scope a duplicate text label to the only reachable browser control
+
+In separate light and dark Coding Agent browser runs, the original and updated fuzzer both reached the saved root fingerprint. The original fuzzer recorded zero new transitions and retained the blocked Settings action in each theme. The updated fuzzer recorded one new transition per theme and reached the same Coding Agent Settings fingerprint. The input logs show a tap scoped by the exact Settings text and the live DOM locator. Reopen an archived ambiguous-text failure when the new observation identifies exactly one reachable matching control. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Link published fuzzer recordings to a newer crawl index
+
+Importing 282 published browser bundles took 44.51 seconds on a copy of the reconciled SQLite index. The starting index had 1,240 run receipts and recording links. The import added 283 of each, including successful and failed replay receipts, and left all 434 saved graph rows byte-identical. A second import added zero rows. Use `dataset import --runs-only` when attaching recordings to a newer checkpoint.
+
+### December 14 · Compress the crawl index before staging
+
+On the exact checkpoint 08 SQLite file, gzip level 6 took 9.13 seconds and produced 111.33 MiB, down from 175.79 MiB at level 1. Decompression reproduced the staged SQLite SHA-256. Use level 6 for checkpoint 09 to reduce the Git evidence upload from three transfers to two.
+
+### December 14 · Wait for rendered Library collections
+
+A Chromium benchmark replayed the saved empty Library shell before observing the live collection. Without a readiness check, both topic inputs saved the same archived shell in 0.95 and 0.89 seconds. With the visible `AlgorithmsLibrary` marker required, they saved their distinct rendered collections in 2.19 and 2.17 seconds. Separate clean Chromium replays matched both rendered destinations. Test runs `run-969620dce3873657`, `run-1b4d2b70744e866c`, and `run-96e756b54d46fa02`.
+
+### December 14 · Rank detached actions from their archived witness paths
+
+The new SQLite query reproduced the independently enumerated first missing edges in three fixture graphs. It took **341 ms** for the classic toolbar, **360 ms** for Library, and **423 ms** for Settings. The leading exact witnesses account for **1,154**, **712**, and **275** pending actions, respectively. The query keeps branches without a rooted witness in the unresolved total. Candidate counts can overlap, so the attributed total deduplicates pending actions.
+
+### December 14 · Reattach an archived outcome after strict replay
+
+From a copy of checkpoint 10, Chromium replayed the three-step Tamil handwriting path twice and restored the exact historical outcome. The CLI run took 27.98 seconds including browser startup and recording. It reopened one saved screen with 21 eligible actions and kept all other outcomes on the source action. A separate Settings About recovery reached a different fingerprint. The saved graph stayed byte-identical and SQLite gained one failed replay receipt. Test runs `run-0d19aeb005d26a2d` and `run-b671e085e813003f`.
+
+### December 14 · Rank detached witnesses by actions one replay can reopen
+
+The same 73 checkpoint 15 browser graphs yielded 229 witnesses under both rankings. With one candidate per fixture, the sum of immediately reachable pending actions rose from **3,950 to 4,350**. Nine fixtures improved, and 13 candidates had zero immediately reachable pending actions. The ranking calls took **0.099 seconds** before the change and **0.095 seconds** after it in one local pass excluding SQLite reads. Lead with the immediate count and keep the historical dependent-action count and exact witness for further recovery. [Coverage checkpoint](https://github.com/nuesslerm/mobile-learning-app/issues/130).
+
+### December 14 · Resolve the Tamil course Back control in the static map
+
+The pinned export map scanned **51 routes and 126 interactions** in **3.21 seconds** before the change and **3.37 seconds** after it in one run per version. All candidate identifiers matched. Four default Tamil course headers now resolve to the rendered Back label. One custom header stays unresolved until its own control is identified. Chromium matched both resets for each default header using the rendered control. Three returned to Tamil and the task header returned to All Topics through its history. Test runs `run-a6a12735eb094740` and `run-4fe88b26567ba22f`.
+
+### December 14 · Rebuild a standalone archive in hosted CI
+
+The linked-archive compactor used checkpoint 17’s staged SQLite and screenshot supplement with 15 independently downloaded prior archives. It rebuilt **1,080,012,800 bytes** with **11,048 distinct images** in **11.28 seconds** from local files, matching the verified compact tar byte for byte. Hosted publication can use those same artifact references and check the expected compact SHA-256 before uploading. The compact tar no longer needs to travel through the evidence Git ref when the referenced archives are available.
+
+### December 14 · Print hosted screenshot readback receipts
+
+The original workflow hid a simulated link failure and stopped in **0.131 seconds**. The updated workflow exercised both the link and extraction failure paths in **0.145 seconds**. It printed each CLI receipt, preserved the receipt file, and exited nonzero in both cases. This local shell check used a stubbed CLI. The three real commands also linked, extracted, and decoded the fixture downloaded from the failed hosted job. Keep the receipt output visible so the hosted job identifies the failing command.
+
+### December 14 · Use verified paths from the current screen in ranked traversal
+
+On the same archived Coding Agent fixture, the previous ranker verified 20 transitions in **76.09 seconds** with **52 browser inputs** and **eight fixture resets**. The new ranker verified 20 transitions in **60.81 seconds** with **40 inputs** and **five resets**. Both matched the exact fixture root and recorded zero restore misses. On a separate Settings fixture, the two runs each verified **24 transitions** with six resets and zero restore misses in **48.85** and **48.73 seconds**. Keep the rooted witness for fallback, exclude skipped outcomes from both searches, and verify every checkpoint along the chosen path. Test runs `run-cccbfa19fb37376a`, `run-3e9ddcd70dbc2f2b`, `run-4e3e4c89281f8a01`, and `run-b73719c410a230f6`.
+
+
+### December 14 · Index verified frontier dispositions
+
+Importing 1,170 exact Calendar and Discuss records into a copy of the checkpoint 29 SQLite index took 3.87 s including the migration. Reimporting the same manifest took 0.37 s with the same 1,170 rows. The query resolved the exact Discuss action and found 1,167 active pending records across the corpus. Use the indexed action and observation match when resuming the frontier. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Replay a shorter verified approach to a detached edge
+
+On the same pinned Chromium Dashboards fixture, two clean resets reached the same archived destination in 32.70 seconds with eight steps each. The recorded approach also matched on two resets and took 89.18 seconds with 32 steps each. Try the shorter verified route first, require two exact replays of that route, and fall back to the recorded route after a mismatch. The Agent shortcut probe preserved the archived edge as pending when both approaches reached a different destination. Test runs `run-484ce728d62d7e35`, `run-731cb9e695893348`, and `run-0c142f61a3c63b7e`. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Port the static analyzer and check package languages
+
+One local run of each analyzer on the same checkout took **10.097 s** for CommonJS and **10.421 s** for strict TypeScript. Both emitted 147,405 bytes and identical parsed maps. The new Ruff, ty, TypeScript, and Python architecture gate took **3.380 s**. Keep the existing extractor semantics during the port and run the language gate once per hosted core run for the CLI area. [Issue #130](https://github.com/nuesslerm/mobile-learning-app/issues/130)
+
+### December 14 · Publish Pages when the interaction map changes
+
+The observed-paths build passed, then its publish step skipped because a newer analyzer commit changed its input. Local workflow validation took **0.022 s**. A four-path check matched the workflow, analyzer, and dashboard paths and excluded an audit-only change. Trigger Pages directly for these three inputs and keep the existing check against publishing superseded data. [Skipped deploy](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49371014589)
+
+### December 14 · Reduce API calls in the Pages build
+
+The Pages build hit the Actions installation rate limit while locating the CLI artifact. The one-request lookup selected the matching dev commit in **0.576 s**. The public release download took **0.622 s** for the 9.2 MB observed-path archive and matched its pinned SHA-256. Workflow validation took **0.021 s**. Use one artifact lookup and fetch the four public release assets directly. [Rate-limited build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/49376260616)
+
+### December 14 · Recreate the saved sidebar root during fixture reset
+
+Opening Home alone hit a root fingerprint mismatch and left the saved Tamil graph intact. The browser recording with fixture reset actions shows the menu tap at **1.566 s**, the Tamil sidebar tap at **2.104 s**, and the first ranked action from the verified root at **4.320 s**. Keep the explicit fixture tap and visibility steps outside the coverage budget and verify the resulting root before dispatching exploration actions.
+
+### December 14 · Verify compressed fuzzer evidence in CI
+
+One local read of the staged Dashboards bundle reproduced the missing compressed-file checksum failure. Keeping the compressed index alongside the decoded SQLite file verified all four checksums in 0.12 s after 3.18 s of decompression. The decoded index matched the recorded file byte for byte and passed SQLite integrity checking. Keep both files in runner scratch space through verification so the workflow supports both compressed and decoded checksum manifests.
+
+### December 14 · Tamagui compiler: list `@tamagui/stacks` and the DS primitives
+
+The production iOS bundle (`wf ci compiler-output`, single-skin tamagui) went from 74 + 72 to 52 + 48 stacks left to the runtime (146 to 100 counted by the CI gate), 168 to 214 hoisted styles and 31 to 40 theme-bound views after naming `@tamagui/stacks` and `@lib/tamagui-design-system/primitives` in `components`. Listing the whole DS barrel breaks the compile. The sim frame benchmark (`wf perf frames`, Appium driver, production Metro, iPhone 17 sim) did not give matched pairs: one journey per build passed (compiler off coding-agent 449 captured frames, new list settings 547), the others timed out, and the capture gap p95 (31.7 to 33.3 ms) is the recorder's floor, so it cannot tell the builds apart. Keep the bundle counts as the compiler evidence and the CI floors as the guard; a render-count comparison (`measure_renders`) is still open.
+
+### December 14 · Resolve the reorder destination from its visible row
+
+The archived Symbol Bar drag reached a different order with a fixed viewport endpoint. Two fresh Chromium resets using the destination row's live center reached the exact archived fingerprint and row order. Both full five-step setups plus the anchored swipes and verification took 30 s. Use a named destination for repeatable row drags and preserve the original coordinate recipe and its mismatch as evidence. Recording `run-1e39b8aa59cacd69`.
+
+### December 14 · Require the Buoy license for native development
+
+A dev update reached Expo without the Buoy key. With the vault lookup stubbed to fail, the old publisher reached export. The new preflight stopped before Metro in 0.43 s. Four export-policy checks took 1.48 s and verified license injection for a dev preview and exclusion for explicit opt-out and production. Keep the preflight so an unauthenticated Buoy menu never ships in a Buoy-enabled preview.
+
+### December 14 · Run the CI matrix packer as TypeScript
+
+Node 22.22.0 produced byte-identical matrices for all projects, two affected projects, and an empty selection. One run per case took 31–33 ms for JavaScript and 58–63 ms for TypeScript. Keep the TypeScript source and use Node's built-in type stripping in CI.
+
+### December 14 · Correction: the Tamagui plan cache made the `components` numbers stale
+
+Tamagui's Metro plugin keeps lowering plans in `frontend/mla-tamagui/node_modules/.cache/tamagui`, keyed by file content, not by the `components` list, so a changed list reuses old plans until that directory is deleted. Remeasured on a cleared cache (production iOS export, tamagui skin): `components: ['tamagui']` leaves 74 + 72 = 146 stacks, 438 hoisted styles, 64 theme-bound views; adding `@tamagui/stacks` and `@lib/tamagui-design-system/primitives` leaves 52 + 48 = 100 stacks, 484 hoisted, 73 theme-bound. The stack drop (146 to 100) holds; the earlier 168 to 214 hoisted and 31 to 40 theme-bound were stale-cache artifacts. The screens' layout boxes (`@lib/skin/layout`) are already flattened: Metro's redirect lets the compiler link them, and adding `@lib/tamagui-skin/layout` to `components` changes nothing (484 and 73 either way). CI starts without this cache, so its floors are now 430 hoisted, 60 theme-bound, at most 115 stacks.
+
+### December 15 · Keep the map publication eligible after a Metro cache change
+
+A Metro cache change superseded a Pages build even though the static analyzer and dashboard build do not use that config. Compared both guards against four local GitHub comparison receipts. One run per receipt took 8.9–10.2 ms before and 6.3–7.3 ms after. Only the Metro-only comparison changed from rejection to acceptance. Both guards still rejected a route edit and a route renamed to the Metro config path.
+
+## 2026-12-15 — D4b proof: static `styled(SizableText)` Text on one screen (FlowsTab, 42 Texts)
+- Clean-cache `wf ci compiler-output`: hoisted 484 → 499, theme-bound 73 → 88, stacks 100 → 100 (n=1).
+- Decision: the static Text compiles through the layout contract. Next: export `Text` from all four skins' layout modules, then codemod `Text` imports from `@lib/skin/ui` to `@lib/skin/layout` in batches, re-measuring each batch. Not committed yet: the other skins have no `Text` in layout.
+
+### December 15 · Refresh the observed paths archive from the hosted Library index
+
+One local checksum and extraction run per archive took 1.415 s for 53,251 paths in 9,232,323 bytes and 0.756 s for 54,392 paths in 9,581,307 bytes. The browser opened both Greedy → Maximum Subarray graph actions from the saved path and returned to Observed paths from the problem action. Use the refreshed checksum-pinned archive for Pages. Recording `run-03b577df4e667aaf`.
+
+### December 15 · Preserve the atomic design rules in a JSON lint configuration
+
+Dependency Cruiser checked the same 329 modules and 666 dependencies with zero violations before and after the config change. One local run took 1.22 s with CommonJS and 1.12 s with JSON. Use the JSON config so the existing command can keep enforcing the same rules without an edited JavaScript source file.
+
+### December 15 · Run hosted CI for evidence-only pushes
+
+An empty commit carrying a verified evidence ref skipped the evidence job because the hosted trigger counted zero changed files. Six local cases per caller changed only the exact `[fuzzer-evidence]` marker from skip to run. Backend and CLI callers took 143 and 128 ms before the fix and 115 and 124 ms after it. The generated caller passed the same six cases in 137 ms. Ordinary empty commits still skip. Use the existing evidence marker for publication without an unrelated code edit.
+
+## 2026-12-15 — D4b batch 1: every screen's Text through `@lib/skin/layout`; DS folders atoms/molecules/organisms
+- Probe (`// debug`, clean cache): a styled box with a bare `onPress` is NOT flattened (stays a runtime `Row`); the same box inside `Pressable`, a static box, and a box inside `ScrollView onScroll` all flatten. Rule: handlers on RN components are free, `onPress`/`pressStyle` on a styled box are not.
+- Clean-cache `wf ci compiler-output`: hoisted 484 → 614, theme-bound 73 → 207, stacks 100 → 105 (n=1). `selectable` Text stays on the runtime skin Text (2 sites).
+- Sim (n=3, `wf perf frames`, cpuMs median, before → after): coding-agent 2911 → 3128 ms, settings 4856 → 4933 ms; frames unchanged. No scroll-CPU gain, as with compiler on/off earlier.
+- Decision: keep (more output compiled, no regression beyond noise). The scroll journeys cannot show a compile gain; next measure mount and route-change cost, then convert ListItem/Button/Badge/Separator/Card as static styled shells with a thin pressable wrapper.
+
+### December 15 · Refresh the observed paths archive from the hosted Tamil index
+
+One checksum and extraction run per archive took 0.260 s for 54,392 paths in 9,581,307 bytes and 0.321 s for 54,490 paths in 9,638,326 bytes. Every previously published path ID remains. Desktop Chromium opened the recorded Library and Tamil actions and followed the Tamil Reveal action back to Observed paths. Use the refreshed checksum-pinned archive for Pages. Recording `run-1907ae7c8837c052`.
+
+### December 15 · Publish the newest successful Pages build
+
+The prior guard skipped the successful React ref map when a test-only app commit reached dev. Seven local cases against the deployment shell took 0.603 s. The guard now permits an older successful build that is still on dev, skips builds behind the published run or source revision, and fails closed if Pages cannot be read. The separate publish job still serializes deployments.
+
+## 2026-12-15 — D4b batch 1 correction: the earlier sim numbers were invalid; clean ones
+- The first before/after (coding-agent 2911 → 3128 ms, settings 4856 → 4933 ms) compared two baseline trees: a concurrent session's commit (1052af7e0) swept the benchmark's temporary baseline checkout into `dev` and reverted the Text codemod. Re-applied in 5b623ce55. Benchmarks no longer mutate the shared worktree: the baseline files are hidden with `git update-index --skip-worktree` while they are swapped.
+- Clean-cache compiler output with the codemod in place: hoisted 619, theme-bound 208, stacks 100 (baseline 484 / 73 / 100). The cold-cache and warm-cache numbers agree.
+- Sim, single-skin build (n=3, cpuMs median, before → after): settings 3657 → 3576, coding-agent 2577 → 2596; frames 558 → 580 and 447 → 445. Flat: the compiled Text does not change scroll CPU. The multi-skin lab build is slower than the single-skin build (settings 4856 vs 3657 ms), so lab and production numbers must not be compared.
+- The 105 stacks still at runtime sit in 70 files, the largest nine in classic-screen-header. Most carry `onPress` or `press:` styles (a bare `onPress` on a styled box does not flatten, probed). Moving the handler to a `Pressable` wrapper would swap Tamagui's tokenised press styles for RN's and gain one header per screen: not done.
+- `wf ci compiler-output --map` now lists the files behind the remaining stacks.
+
+### December 15 · Check Pages ancestry from Git history
+
+The Markdown note map built successfully, then the publish job received HTTP 403 while comparing commits through the GitHub REST API. The publish guard now fetches commit history into a temporary bare repository and compares revisions locally. Ten cases with a real filtered Git fetch and a local Pages response took **4.818 s** total. All cases passed with the REST client disabled, including a newer deployed source, branch divergence, and a missing published commit. Keep the Git check so one build can publish while another runs without spending REST requests on ancestry.
+
+## 2026-12-15 — D6: hosted CI measured the lab's plans; the compiler gate now agrees with a local cold build
+- Hosted `eas-update` failed its compiler gate on four pushes with 214 hoisted and 40 theme-bound (stacks 100), the lab build's numbers, although the step exports a single-skin bundle. Cause: the plugin's plan store `node_modules/.cache/tamagui/plans` is shared by every build (neither `--clear` nor `compilerCacheRoot` reaches it); the lab export before the step fills it with plans for a runtime skin pick. Reproduced locally by running a lab and a single-skin export in a row (214, 40, same bundle size as CI).
+- Fix (b24ed8694): the step deletes that directory first. Hosted result: 619 hoisted, 208 theme-bound, 52+48 stacks, identical to the local cold build; `eas-update` green. Floors 520 / 150 / at most 115 stay.
+- The run summary lists the ten files that still call a runtime stack (`wf ci compiler-output --map`).
+
+## 2026-12-15 · #134 D4b close-out: no more molecule shells
+
+Measured: static styled Text batch 484 → 619 hoisted, scroll cpuMs flat (settings 3657 → 3576, coding-agent 2577 → 2596). Pressable-wrapper shells for Button/Card/ListItem/Chip keep a runtime stack inside the wrapper (the compiler never inlines components) and Separator/Badge are plain boxes at 7 and 16 sites, so the expected gain is under the run-to-run spread. Decision: stop at Text; reopen only if a Buoy mount profile shows the skin on top.

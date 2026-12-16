@@ -1,9 +1,8 @@
-Usage: wf rca traffic <--serve t3|orca|conductor|rca | --exec | --service> --traffic-dir <dir>
+Usage: wf rca traffic <--serve t3|orca|conductor | --exec | --service> --traffic-dir <dir>
 
 Follow live traffic over a Unix socket in an owner-only directory. Start T3,
-Orca, Conductor or the executor with --traffic-dir <dir>. For the first-party
-gateway, use wf rca-serve serve --traffic-dir <dir> with --serve rca. For the
-RCA service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
+Orca, Conductor or the executor with --traffic-dir <dir>. For the RCA
+service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
 directory for each process. One reader can follow each socket at a time.
 
 The JSONL stream starts with ready. Traffic rows carry atMs, connection,

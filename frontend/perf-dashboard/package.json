@@ -1,0 +1,37 @@
+{
+  "name": "@tooling/perf-dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "lint": "oxlint -c ../.oxlintrc.json --deny-warnings"
+  },
+  "dependencies": {
+    "@lib/logging": "workspace:*",
+    "@lib/tracing": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-native-web": "~0.21.4"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "oxlint": "catalog:",
+    "react-native": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "arch": {
+    "type": "ts-tool",
+    "dirs": [
+      "index.html",
+      "vite.config.ts"
+    ]
+  }
+}

@@ -11,7 +11,7 @@ umask 077
 export DOCKER_CONTEXT=orbstack
 export TF_VAR_docker_socket="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
 test -f infra/local-rca/local.auto.tfvars.json || python3 -c \
-  'import json, secrets; print(json.dumps({key: secrets.token_hex(32) for key in ("rca_secret", "opencode_password")}))' \
+  'import json, secrets; print(json.dumps({key: secrets.token_hex(32) for key in ("rca_secret",)}))' \
   > infra/local-rca/local.auto.tfvars.json
 terraform -chdir=infra/local-rca init -input=false -lockfile=readonly
 terraform -chdir=infra/local-rca apply

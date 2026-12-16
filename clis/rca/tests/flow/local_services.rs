@@ -59,9 +59,9 @@ fn start_forwards_the_remaining_arguments_to_the_selected_binary() {
     std::fs::set_permissions(&executor, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     // When the executor is started with its workspace options
-    let output = Command::new(rca)
-        .env_remove("WF_RCA_LOCAL_LAUNCHER")
-        .args([
+    let output = loop {
+        let mut start = Command::new(&rca);
+        start.env_remove("WF_RCA_LOCAL_LAUNCHER").args([
             "rca",
             "start",
             "--exec",
@@ -69,9 +69,15 @@ fn start_forwards_the_remaining_arguments_to_the_selected_binary() {
             "repo",
             "--root",
             "/tmp/example",
-        ])
-        .output()
-        .unwrap();
+        ]);
+        // A sibling test forking while the copy was open for writing makes the first exec fail with ETXTBSY; the window closes once that fork execs.
+        match start.output() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::yield_now()
+            }
+            other => break other.unwrap(),
+        }
+    };
 
     // Then the selected executor receives its original serve arguments
     assert!(
@@ -97,7 +103,6 @@ fn traffic_follows_the_selected_target_and_preserves_every_line() {
         (&["--serve", "t3"][..], "t3-traffic/1"),
         (&["--serve", "orca"][..], "orca-traffic/1"),
         (&["--serve", "conductor"][..], "conductor-traffic/1"),
-        (&["--serve", "rca"][..], "rca-serve-traffic/1"),
         (&["--exec"][..], "exec-traffic/1"),
         (&["--service"][..], "rca-service-traffic/1"),
     ] {

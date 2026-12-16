@@ -106,11 +106,10 @@ fn with_transcription(row: &mut Row, result: &Transcription, audio_bytes: usize)
 
 fn with_plan(row: &mut Row, planned: &Planned, invalid_count: usize, code_chars: usize, language: &str) {
     let meta = &planned.meta;
-    let agent = meta.agent.as_deref().map(|a| format!("+{a}")).unwrap_or_default();
-    let usage = |pick: fn(&rca_service_core::application::one_shot::Usage) -> Option<f64>| meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
-    row.insert("planner_model".into(), json!(format!("{}@{}{agent}", meta.model, meta.variant)));
+    let usage = |pick: fn(&rca_service_core::application::thread_turns::Usage) -> Option<f64>| meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
+    row.insert("planner_model".into(), json!(format!("{}@{}", meta.model, meta.variant)));
     row.insert("planner_ms".into(), json!(meta.ms));
-    row.insert("session_reused".into(), json!(i32::from(meta.session_reused)));
+    row.insert("session_reused".into(), json!(0));
     row.insert("prompt_tokens".into(), usage(|u| u.input));
     row.insert("cache_read".into(), usage(|u| u.cache_read));
     row.insert("cache_write".into(), usage(|u| u.cache_write));
@@ -139,13 +138,12 @@ fn validated(planned: &Planned, code: &str, transcript: &str) -> (Vec<Value>, us
 }
 
 fn plan_log(event: &str, planned: &Planned, invalid: usize, extra: Vec<(&str, Value)>) {
-    let usage = |pick: fn(&rca_service_core::application::one_shot::Usage) -> Option<f64>| planned.meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
+    let usage = |pick: fn(&rca_service_core::application::thread_turns::Usage) -> Option<f64>| planned.meta.usage.as_ref().and_then(pick).map(num).unwrap_or(Value::Null);
     let mut meta = extra;
     meta.extend([
         ("alternativeCount", json!(planned.alternatives.len())),
         ("model", json!(planned.meta.model)),
-        ("sessionReused", json!(planned.meta.session_reused)),
-        ("promptTokens", usage(|u| u.input)),
+                ("promptTokens", usage(|u| u.input)),
         ("cacheRead", usage(|u| u.cache_read)),
         ("cacheWrite", usage(|u| u.cache_write)),
         ("invalidCount", json!(invalid)),

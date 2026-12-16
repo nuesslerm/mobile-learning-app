@@ -26,24 +26,24 @@ describe(`Design system showcase (${flowSkin})`, () => {
   // The mascot renderer loads on its own clock; load it up front so a test waits for drawing, not for a module.
   beforeAll(() => preloadMascotRenderer());
   afterEach(() => {
-    resetSkinSelection(flowSkin === 'orca' ? 'orca' : 'tamagui');
+    resetSkinSelection(flowSkin);
   });
 
-  it('given the showcase route, when it renders, then the first item shows the active skin and Expo UI versions', async () => {
+  it('given the showcase route, when it renders, then the first item shows the active skin only', async () => {
     await app.render('/showcase');
 
     expect((await screen.findByTestId('ShowcaseItemTitle')).textContent).toBe('Text');
     expect(screen.getByTestId('ShowcaseText-SkinLabel').textContent).toBe(
-      DESIGN_LABELS[flowSkin === 'orca' ? 'orca' : 'tamagui']
+      DESIGN_LABELS[flowSkin]
     );
-    expect(screen.getByTestId('ShowcaseText-ExpoUi')).toBeTruthy();
+    expect(screen.queryByTestId('ShowcaseText-ExpoUi')).toBeNull();
   });
 
   it('given a dev/lab build, when the inline skin switcher toggles between App and Orca, then Showcase previews switch cleanly', async () => {
     const session = await app.render('/showcase');
 
     expect(await screen.findByTestId('ShowcaseSkinSwitch')).toBeTruthy();
-    const other = flowSkin === 'orca' ? 'tamagui' : 'orca';
+    const other = flowSkin === 'orca' ? 'tamagui' : 'orca'; // any of the other three is a switch
     await session.tap(`ShowcaseSkinSwitch-${other}`);
 
     await waitFor(() => {
@@ -66,7 +66,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
     expect(screen.getByTestId('ShowcaseItem-diff-view')).toBeTruthy();
   });
 
-  it('given the open picker, when Button is chosen, then the sheet closes and the Button item shows the Expo UI buttons beside the DS ones', async () => {
+  it('given the open picker, when Button is chosen, then the sheet closes and the Button item shows the DS buttons', async () => {
     await app.render('/showcase');
     await pick('button');
 
@@ -74,18 +74,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
       expect(screen.getByTestId('ShowcaseItemTitle').textContent).toBe('Button');
     });
     expect(screen.getByTestId('ButtonDefault')).toBeTruthy();
-    expect(screen.getByTestId('ExpoButtonFilled')).toBeTruthy();
     expect(screen.queryByTestId('ShowcaseItemSheetHeader')).toBeNull();
-  });
-
-  it('given an item Expo UI has no counterpart for, when Badge is chosen, then the Expo UI section says so', async () => {
-    await app.render('/showcase');
-    await pick('badge');
-
-    expect(await screen.findByTestId('BadgePrimary')).toBeTruthy();
-    expect(screen.getByTestId('ShowcaseBadge-NoExpoUi').textContent).toBe(
-      'No Expo UI equivalent.'
-    );
   });
 
   it('given a link with an item id, when the route renders, then that item is shown', async () => {
@@ -197,20 +186,10 @@ describe(`Design system showcase (${flowSkin})`, () => {
     await userEvent.click(await screen.findByTestId('ShowcaseSheetOpenScroll'));
 
     expect(await screen.findByTestId('ShowcaseSheetScrollRow-Row 1')).toBeTruthy();
-    expect(screen.getByTestId('ShowcaseNavigationBack')).toBeTruthy();
+    expect(screen.getByTestId('ShowcaseNavigationMenu')).toBeTruthy();
     await userEvent.click(screen.getByTestId('ShowcaseSheetScrollHeaderClose'));
     await waitFor(() => expect(screen.queryByTestId('ShowcaseSheetScrollHeader')).toBeNull());
-    expect(screen.getByTestId('ShowcaseNavigationBack')).toBeTruthy();
-  });
-
-  it('given the bottom sheet item, when the Expo scrolling example is opened and closed, then its list appears and is dismissed', async () => {
-    await app.render('/showcase', { search: { item: 'sheet' } });
-    await userEvent.click(await screen.findByTestId('ShowcaseExpoSheetOpenScroll'));
-
-    expect(await screen.findByText('Row 24')).toBeTruthy();
-    await userEvent.click(screen.getByTestId('ShowcaseExpoSheetHeaderClose'));
-
-    await waitFor(() => expect(screen.queryByText('Row 24')).toBeNull());
+    expect(screen.getByTestId('ShowcaseNavigationMenu')).toBeTruthy();
   });
 
   it('given the alert dialog item, when Open AlertDialog is tapped, then the dialog shows', async () => {

@@ -47,12 +47,11 @@ fn facts(root: &Path, scope: Scope) -> WriteFacts {
             .collect(),
         None => vec!["git status failed".to_string()],
     };
-    let ancestor = if matches!(scope, Scope::Pushed) { Some(true) } else { Command::new("git")
+    let ancestor = if matches!(scope, Scope::Pushed) { Some(true) } else { waits::status(Command::new("git")
         .args(["merge-base", "--is-ancestor", "HEAD", "origin/dev"])
         .current_dir(root)
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
+        .stderr(Stdio::null()), std::time::Duration::from_secs(300))
         .ok()
         .and_then(|status| match status.code() {
             Some(0) => Some(true),
@@ -156,7 +155,7 @@ fn free_port() -> Option<u16> {
 }
 
 fn sccache_on_path() -> bool {
-    Command::new("sccache").arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+    waits::status(Command::new("sccache").arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(1800)).is_ok_and(|s| s.success())
 }
 
 /// Why the kill switch is on, if it is: the budget file's `enabled` or the `WF_BLOB_CACHE=off` of the environment.
@@ -317,15 +316,14 @@ fn compiles(stores: Stores, budget: &Budget, writes: &Writes, generation: Genera
 /// parallel crates asks first, and the others give up after five seconds of refused connections when the VM is busy (12 flow
 /// tasks failed at once on 30 Oct); started here, with the same settings, every compile finds it running.
 fn start_sccache(compiles: &Compiles) {
-    let started = Command::new("sccache")
+    let started = waits::status(Command::new("sccache")
         .arg("--start-server")
         .env("SCCACHE_SERVER_PORT", compiles.port.to_string())
         .env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url())
         .env("SCCACHE_WEBDAV_TOKEN", compiles.server.token())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+        .stderr(Stdio::null()), std::time::Duration::from_secs(1800));
     if !started.is_ok_and(|status| status.success()) {
         eprintln!("wf: the compile cache server did not start; the first compile will try to");
     }
@@ -334,7 +332,7 @@ fn start_sccache(compiles: &Compiles) {
 /// Stops the sccache server of this run and prints its own hit and miss counts, the numbers a cold-versus-warm comparison needs.
 fn stop_sccache(compiles: &Compiles) -> Vec<(&'static str, f64)> {
     let port = compiles.port.to_string();
-    let stats = Command::new("sccache").arg("--show-stats").env("SCCACHE_SERVER_PORT", &port).env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url()).stdin(Stdio::null()).output();
+    let stats = waits::output(Command::new("sccache").arg("--show-stats").env("SCCACHE_SERVER_PORT", &port).env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url()).stdin(Stdio::null()), std::time::Duration::from_secs(600));
     let mut counts = Vec::new();
     if let Ok(out) = stats {
         let text = String::from_utf8_lossy(&out.stdout);
@@ -343,7 +341,7 @@ fn stop_sccache(compiles: &Compiles) -> Vec<(&'static str, f64)> {
         eprintln!("wf: sccache {}", serde_json::json!({ "hits": hits, "misses": misses, "writeErrors": errors }));
         counts = vec![("hit", hits.parse().unwrap_or(0.0)), ("miss", misses.parse().unwrap_or(0.0)), ("write-error", errors.parse().unwrap_or(0.0))];
     }
-    let _ = Command::new("sccache").arg("--stop-server").env("SCCACHE_SERVER_PORT", &port).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let _ = waits::status(Command::new("sccache").arg("--stop-server").env("SCCACHE_SERVER_PORT", &port).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(1800));
     counts
 }
 

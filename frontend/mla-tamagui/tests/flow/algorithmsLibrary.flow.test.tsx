@@ -18,6 +18,17 @@ describe('Algorithms library journey', () => {
     expect(router.pushes()).toEqual([{ pathname: '/leetcode/[id]', params: { id: 'car-fleet', lang: 'javascript' } }]);
   });
 
+  it('Given a problem description opened from Library, When I repeatedly close it, Then history is popped once', async () => {
+    await app.render('/leetcode/car-fleet/problem');
+    const router = routerHarness();
+    const close = screen.getByRole('button', { name: 'Close problem' });
+
+    for (let press = 0; press < 5; press++) await userEvent.click(close);
+
+    expect(router.calls().filter(([action]) => action === 'back')).toEqual([['back']]);
+    expect(router.lastReplace()).toBeUndefined();
+  });
+
   it('Given a NeetCode problem beyond Blind 75, When I open its lesson, Then its video and worked approaches are available', async () => {
     const detail = await app.render('/leetcode/car-fleet/problem');
     await detail.tap('ProblemOpenLesson');

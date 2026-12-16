@@ -47,10 +47,9 @@ fn ffmpeg() -> String {
 }
 
 fn run(args: &[String]) -> Result<(Vec<u8>, String), String> {
-    let out = Command::new(ffmpeg())
+    let out = waits::output(Command::new(ffmpeg())
         .args(args)
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null()), std::time::Duration::from_secs(600))
         .map_err(|_| "video-check needs ffmpeg: install it or set FFMPEG_PATH".to_string())?;
     Ok((out.stdout, String::from_utf8_lossy(&out.stderr).into_owned()))
 }

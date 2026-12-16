@@ -1,0 +1,139 @@
+{
+  "forbidden": [
+    {
+      "name": "theme-imports-lib",
+      "comment": "theme may import lib",
+      "severity": "error",
+      "from": {
+        "path": "^src/core/theme(/|\\.tsx?$)",
+        "pathNot": [
+          "(/__tests__/|\\.test\\.tsx?$)"
+        ]
+      },
+      "to": {
+        "path": "^src/(core/primitives|core/icons|atoms|molecules|organisms)(/|\\.tsx?$)"
+      }
+    },
+    {
+      "name": "primitives-imports-theme-lib",
+      "comment": "primitives may import theme, lib",
+      "severity": "error",
+      "from": {
+        "path": "^src/core/primitives(/|\\.tsx?$)",
+        "pathNot": [
+          "(/__tests__/|\\.test\\.tsx?$)"
+        ]
+      },
+      "to": {
+        "path": "^src/(core/icons|atoms|molecules|organisms)(/|\\.tsx?$)"
+      }
+    },
+    {
+      "name": "icons-imports-lib",
+      "comment": "icons may import lib",
+      "severity": "error",
+      "from": {
+        "path": "^src/core/icons(/|\\.tsx?$)",
+        "pathNot": [
+          "(/__tests__/|\\.test\\.tsx?$)"
+        ]
+      },
+      "to": {
+        "path": "^src/(core/theme|core/primitives|atoms|molecules|organisms)(/|\\.tsx?$)"
+      }
+    },
+    {
+      "name": "atoms-imports-theme-primitives-icons-lib",
+      "comment": "atoms may import theme, primitives, icons, lib",
+      "severity": "error",
+      "from": {
+        "path": "^src/atoms(/|\\.tsx?$)",
+        "pathNot": [
+          "(/__tests__/|\\.test\\.tsx?$)"
+        ]
+      },
+      "to": {
+        "path": "^src/(molecules|organisms)(/|\\.tsx?$)"
+      }
+    },
+    {
+      "name": "molecules-imports-theme-primitives-icons-atoms-lib",
+      "comment": "molecules may import theme, primitives, icons, atoms, lib",
+      "severity": "error",
+      "from": {
+        "path": "^src/molecules(/|\\.tsx?$)",
+        "pathNot": [
+          "(/__tests__/|\\.test\\.tsx?$)"
+        ]
+      },
+      "to": {
+        "path": "^src/(organisms)(/|\\.tsx?$)"
+      }
+    },
+    {
+      "name": "organisms-imports-theme-primitives-icons-atoms-molecules-lib",
+      "comment": "organisms may import theme, primitives, icons, atoms, molecules, lib",
+      "severity": "error",
+      "from": {
+        "path": "^src/organisms(/|\\.tsx?$)",
+        "pathNot": [
+          "(/__tests__/|\\.test\\.tsx?$)"
+        ]
+      },
+      "to": {
+        "path": "^src/()(/|\\.tsx?$)"
+      }
+    },
+    {
+      "name": "lib-imports-nothing",
+      "comment": "lib may import no other layer",
+      "severity": "error",
+      "from": {
+        "path": "^src/core/lib(/|\\.tsx?$)",
+        "pathNot": [
+          "(/__tests__/|\\.test\\.tsx?$)"
+        ]
+      },
+      "to": {
+        "path": "^src/(core/theme|core/primitives|core/icons|atoms|molecules|organisms)(/|\\.tsx?$)"
+      }
+    },
+    {
+      "name": "library-does-not-import-the-app",
+      "comment": "no library imports frontend/mla-tamagui",
+      "severity": "error",
+      "from": {
+        "path": "^src/"
+      },
+      "to": {
+        "path": "(^|/)mla-tamagui/"
+      }
+    },
+    {
+      "name": "no-circular",
+      "comment": "a cycle is an error",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "circular": true
+      }
+    }
+  ],
+  "options": {
+    "doNotFollow": {
+      "path": "node_modules"
+    },
+    "tsPreCompilationDeps": true,
+    "tsConfig": {
+      "fileName": "tsconfig.json"
+    },
+    "enhancedResolveOptions": {
+      "extensions": [
+        ".ts",
+        ".tsx",
+        ".js",
+        ".json"
+      ]
+    }
+  }
+}

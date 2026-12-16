@@ -27,18 +27,6 @@ variable "rca_secret" {
   }
 }
 
-variable "opencode_password" {
-  description = "Local password for the internal OpenCode HTTP service."
-  type        = string
-  sensitive   = true
-  nullable    = false
-
-  validation {
-    condition     = length(var.opencode_password) >= 32
-    error_message = "Use a locally generated OpenCode password of at least 32 characters."
-  }
-}
-
 variable "device_bearers" {
   description = "Optional local RCA device bearers for the T3 and Orca client adapters."
   type        = object({ t3 = optional(string, ""), orca = optional(string, "") })

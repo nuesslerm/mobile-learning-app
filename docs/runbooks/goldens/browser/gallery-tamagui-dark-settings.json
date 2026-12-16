@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 35,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=settings&scheme=dark'}",
+  "step": 34,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=settings&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=settings&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=settings&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-settings",
@@ -19,17 +19,26 @@
       "skin-chat-size-larger",
       "skin-chat-spacing-compact",
       "skin-chat-spacing-default",
-      "skin-chat-spacing-relaxed"
+      "skin-chat-spacing-relaxed",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Settings\nA note explains the group beneath it.\nOpens a screen\nShows a value\nMenlo\nCarries a switch\nOffers an action\nUpdate\nPicked option\nOther option\nDisabled row\nText size\nDefault\nLine spacing\nCompact\nDefault\nRelaxed"
+    "text": "Settings\nA note explains the group beneath it.\nOpens a screen\nShows a value\nMenlo\nCarries a switch\nOffers an action\nUpdate\nPicked option\nOther option\nDisabled row\nText size\nDefault\nLine spacing\nCompact\nDefault\nRelaxed\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 88717,
-    "capture_ms": 106
+    "since_start_ms": 384961,
+    "capture_ms": 398
   },
   "tolerance": {
     "threshold": 0.1,

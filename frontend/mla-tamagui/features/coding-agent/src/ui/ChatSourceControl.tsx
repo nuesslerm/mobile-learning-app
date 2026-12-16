@@ -1,4 +1,5 @@
-import { Button, ScreenHeader, Spinner, Text } from '@lib/skin/ui';
+import { Text } from '@lib/skin/layout';
+import { Button, ScreenHeader, Spinner } from '@lib/skin/ui';
 import { useAgentNav, useAgentParams } from '../state/agentNav';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

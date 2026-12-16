@@ -9,8 +9,7 @@ features: leetcode
 -- opens with its dock at the bottom. Console opens a sheet that stops below the header; a tap on the editor strip above it closes it (the sheet
 -- is non-modal on the web too). Case 3 is picked from the chips and Run gives Accepted with the field's text on the Input card; the rail's Run
 -- above the keyboard lowers it and runs; a custom case answers "Custom case"; a run that never ends (HANG typed at the end of the code) shows the Pending overlay and then
--- Time Limit Exceeded; Submit shows a wrong answer with its counts; a solution that raises at line 3
--- shows the error and its Line button closes the sheet onto the marked line. Waits are on elements, log lines and bounds, never on a clock; no run
+-- Time Limit Exceeded; Submit shows a wrong answer with its counts. The error line and its Line button are the flow tests' (RunErrorLine.console.flow.test.tsx). Waits are on elements, log lines and bounds, never on a clock; no run
 -- reaches the backend (a stub counts the requests). The Android unit is the reduced one (open, chip, Run, result) and is proved only by the CI job.
 -- wf test run --platform browser console-run   (wf browser test e2e/console-run.lua --env base=http://127.0.0.1:8800/mla-tamagui)
 -- wf android test e2e/console-run.lua --env base=exp://u.expo.dev/<projectId>/group/<group>/--
@@ -38,7 +37,6 @@ local GOOD_BODY = "        pairs = {')': '(', ']': '[', '}': '{'}\n        stack
 local SEEDS = {
   good = HEAD .. "        if globals().get('HANG'):\n            while True:\n                pass\n" .. GOOD_BODY,
   wrong = HEAD .. "        return True\n",
-  raises = HEAD .. "        raise ValueError('boom')\n",
 }
 
 local function logged(needle, level)
@@ -181,7 +179,6 @@ local function assert_clean_log()
   assert_true(#warnings == 0, "JS warnings: " .. table.concat(warnings, " | "))
 end
 
-local function marked() return device:get_element({css='.cm-run-error-line'}) end
 
 local ok, failure = pcall(function()
   run_flow("choose this device", function() choose_device() end)
@@ -250,7 +247,7 @@ local ok, failure = pcall(function()
     device:extended_wait_until{condition=function() return count_logged('editor_v2.console.run_start') > starts end, timeout=15000, interval=250, label='the run started'}
     run_end(before)
     device:assert_not_visible({id='EditorHelperRails'})
-    assert_true(not device:get_device_state('keyboard').visible, "the keyboard is still up")
+    device:extended_wait_until{condition=function() return not device:get_device_state('keyboard').visible end, timeout=10000, interval=250, label='the keyboard is down'}
     device:extended_wait_until{visible={id='ConsoleSheet'}, timeout=15000, label='the sheet is back'}
     verdict('Accepted')
   end)
@@ -296,27 +293,6 @@ local ok, failure = pcall(function()
     assert_true(text('ConsoleResultOutput') ~= text('ConsoleResultExpected'), "Output equals Expected on a wrong answer")
     sheet_at_rest()
     device:assert_screenshot("console-submit-wrong-answer")
-    assert_clean_log()
-  end)
-
-  run_flow("an error at line 3 and its Line button", function()
-    open_editor(SEEDS.raises)
-    local before = count_logged('editor_v2.console.run_end')
-    device:tap_on({id='ConsoleBarRun'})
-    run_end(before, 240)
-    device:extended_wait_until{visible={id='ConsoleSheet'}, timeout=15000, label='the sheet'}
-    verdict('Runtime Error')
-    device:extended_wait_until{visible={id='ConsoleResultLine', text='Line 3.*'}, timeout=10000, label='Line 3'}
-    device:extended_wait_until{condition=function() return marked() ~= nil end, timeout=10000, label='the failing line is marked'}
-    sheet_at_rest()
-    device:assert_screenshot("console-result-error")
-    local sheet_top = bounds('ConsoleSheet').top
-    device:tap_on({id='ConsoleResultLine'})
-    device:extended_wait_until{not_visible={id='ConsoleSheet'}, timeout=15000, label='the sheet is gone'}
-    device:extended_wait_until{condition=function()
-      local line = marked()
-      return line and line.bounds.bottom <= sheet_top and line.bounds.top >= 0
-    end, timeout=15000, interval=250, label='the marked line sits above where the sheet was'}
     assert_clean_log()
   end)
 

@@ -1,24 +1,22 @@
-import { useSyncExternalStore } from 'react';
+import { create } from 'zustand';
 
 import type { PageElement } from '../domain/workspaceTabs/pageContext';
 
-let element: PageElement | null = null;
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+type PageContextState = {
+  element: PageElement | null;
+  selectElement: (element: PageElement | null) => void;
+  clear: () => void;
 };
 
 /** The element the phone tapped in the Browser tab, waiting to go with the next chat message. */
-export const pageContext = {
-  set(next: PageElement | null) {
-    element = next;
-    listeners.forEach((listener) => listener());
-  },
-  clear: () => pageContext.set(null),
-  get: () => element,
-};
+export const usePageContextStore = create<PageContextState>((set) => ({
+  element: null,
+  selectElement: (element) => set({ element }),
+  clear: () => set({ element: null }),
+}));
 
-export function usePageContext(): PageElement | null {
-  return useSyncExternalStore(subscribe, pageContext.get, pageContext.get);
-}
+export const pageContext = {
+  set: (element: PageElement | null) => usePageContextStore.getState().selectElement(element),
+  clear: () => usePageContextStore.getState().clear(),
+  get: () => usePageContextStore.getState().element,
+} as const;

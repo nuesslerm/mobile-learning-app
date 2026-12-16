@@ -16,7 +16,7 @@ testing = ["dep:wf-testkit", "dep:tempfile", "dep:ureq"]
 harness-core = { path = "../harness-core" }
 wf-kit = { path = "../wf-kit" }
 cdp = { path = "../cdp" }
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 rca-core = { version = "0.1", registry = "mla" }
 cli-http = { path = "../http" }
 serde_json = { version = "1", features = ["preserve_order"] }

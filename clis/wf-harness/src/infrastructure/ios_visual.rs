@@ -141,14 +141,13 @@ fn compare_reference(args: &Parsed, name: &str, reference: &Path, run: &Path, by
 }
 
 fn normalize(source: &Path, out: &Path, size: &golden::Image) -> Result<(), String> {
-    let output = Command::new("sips")
+    let output = waits::output(Command::new("sips")
         .args(["--matchTo", "/System/Library/ColorSync/Profiles/sRGB Profile.icc", "--resampleHeightWidth"])
         .arg(size.height.to_string())
         .arg(size.width.to_string())
         .arg(source)
         .arg("--out")
-        .arg(out)
-        .output()
+        .arg(out), std::time::Duration::from_secs(600))
         .map_err(|e| format!("cannot run sips to normalize the iOS capture or reference: {e}"))?;
     if !output.status.success() {
         return Err(format!("cannot normalize {}: {}", source.display(), String::from_utf8_lossy(&output.stderr).trim()));
@@ -173,10 +172,9 @@ fn rect(area: &str, width: usize, height: usize) -> Result<(usize, usize, usize,
 }
 
 fn idb(device: &str, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = Command::new("idb")
+    let output = waits::output(Command::new("idb")
         .args(args)
-        .args(["--udid", device])
-        .output()
+        .args(["--udid", device]), std::time::Duration::from_secs(600))
         .map_err(|err| format!("cannot run idb, the local iOS simulator driver: {err}"))?;
     if !output.status.success() {
         return Err(format!("idb {} failed: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));

@@ -1,9 +1,8 @@
-//! `wf check --waits`: a sleep, a timer promise or a literal test timeout outside the helpers fails, unless recorded in the shrink-only known file.
+//! `wf check --waits`: a sleep, a timer promise or a literal test timeout outside the helpers fails.
 use crate::support::{run_wf, RunOpts, RunResult};
 use std::path::Path;
 use std::process::Command;
 
-const KNOWN: &str = "clis/pipeline/data/waits-known.json";
 
 fn put(root: &Path, rel: &str, content: &str) {
     let path = root.join(rel);
@@ -58,25 +57,6 @@ fn a_bare_sleep_in_each_language_fails_naming_the_file_and_line() {
     for site in ["clis/a/src/lib.rs:2", "tooling/x/src/run.ts:1", "frontend/x/src/a.test.ts:3", "e2e/flow.lua:1", ".github/workflows/ci.yml:2"] {
         assert!(r.stderr.contains(site), "{site} missing from {}", r.stderr);
     }
-}
-
-#[test]
-fn a_recorded_site_passes_and_one_more_in_the_same_file_fails() {
-    // Given a file with one sleep recorded in the known file and committed
-    let dir = repo();
-    put(dir.path(), "clis/a/src/lib.rs", "fn f() { std::thread::sleep(d); }\n");
-    let wrote = run(dir.path(), &["--write-known"]);
-    assert_eq!(wrote.exit_code, 0, "{}", wrote.stderr);
-    git(dir.path(), &["add", "-A"]);
-    git(dir.path(), &["commit", "-qm", "known"]);
-    // When a second sleep is added to the same file
-    put(dir.path(), "clis/a/src/lib.rs", "fn f() { std::thread::sleep(d); }\nfn g() { std::thread::sleep(d); }\n");
-    let r = run(dir.path(), &[]);
-    // Then only the new one fails
-    assert_eq!(r.exit_code, 1, "{}", r.stdout);
-    assert!(r.stderr.contains("clis/a/src/lib.rs:2"), "{}", r.stderr);
-    assert!(!r.stderr.contains("clis/a/src/lib.rs:1"), "{}", r.stderr);
-    assert!(std::fs::read_to_string(dir.path().join(KNOWN)).unwrap().contains("clis/a/src/lib.rs|sleep#1"));
 }
 
 #[test]

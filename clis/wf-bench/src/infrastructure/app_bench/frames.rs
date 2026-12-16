@@ -97,6 +97,28 @@ fn physical_footprint(pid: i32) -> Res<f64> {
     Ok(unsafe { usage.assume_init() }.ri_phys_footprint as f64)
 }
 
+/// CPU time the process has used so far (user + system), in milliseconds.
+#[cfg(target_os = "macos")]
+#[allow(deprecated)] // libc deprecates mach_timebase_info for mach2; one call is not worth a new dependency
+fn cpu_time_ms(pid: i32) -> Res<f64> {
+    let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v2>::uninit();
+    // RUSAGE_INFO_V2 writes exactly a rusage_info_v2 on success.
+    let result = unsafe { libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V2, usage.as_mut_ptr().cast()) };
+    if result != 0 {
+        return Err(format!("cannot read CPU time for pid {pid}: {}", std::io::Error::last_os_error()));
+    }
+    let mut base = libc::mach_timebase_info { numer: 0, denom: 0 };
+    // mach_timebase_info fills the struct; the rusage times are in mach absolute time units, not nanoseconds.
+    unsafe { libc::mach_timebase_info(&mut base) };
+    let usage = unsafe { usage.assume_init() };
+    Ok((usage.ri_user_time + usage.ri_system_time) as f64 * f64::from(base.numer) / f64::from(base.denom) / 1e6)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn cpu_time_ms(_: i32) -> Res<f64> {
+    Err("iOS Simulator CPU time requires macOS".into())
+}
+
 #[cfg(not(target_os = "macos"))]
 fn physical_footprint(_: i32) -> Res<f64> {
     Err("iOS Simulator footprint requires macOS".into())
@@ -137,6 +159,10 @@ trait Target {
     fn begin_frames(&mut self, seconds: u64) -> Res<()>;
     fn end_frames(&mut self, dir: &Path) -> Res<Vec<(&'static str, &'static str, f64)>>;
     fn memory_bytes(&self) -> Res<f64>;
+    /// CPU time the app process has used so far, in ms; None where the platform has no reading.
+    fn cpu_ms(&self) -> Option<f64> {
+        None
+    }
 }
 
 struct Android {
@@ -197,6 +223,18 @@ impl Drop for Ios {
     }
 }
 
+impl Ios {
+    fn app_pid(&self) -> Res<i32> {
+        let process = sh("ps", &["-axo", "pid=,comm="])?;
+        let executable = format!("/{}.app/{}", self.app, self.app);
+        let device = format!("/{}/data/", self.udid);
+        process.lines().find(|line| line.ends_with(&executable) && line.contains(&device))
+            .and_then(|line| line.split_whitespace().next())
+            .ok_or("Expo Go is not running in the selected simulator")?
+            .parse().map_err(|_| "invalid simulator app PID".to_string())
+    }
+}
+
 impl Target for Ios {
     fn open(&self, route: &str) -> Res<()> {
         sh("wf", &["ios", "open-link", &format!("{}{route}", self.url), "--device", &self.udid]).map(|_| ())
@@ -240,13 +278,10 @@ impl Target for Ios {
         ])
     }
     fn memory_bytes(&self) -> Res<f64> {
-        let process = sh("ps", &["-axo", "pid=,comm="])?;
-        let executable = format!("/{}.app/{}", self.app, self.app);
-        let device = format!("/{}/data/", self.udid);
-        let pid = process.lines().find(|line| line.ends_with(&executable) && line.contains(&device))
-            .and_then(|line| line.split_whitespace().next())
-            .ok_or("Expo Go is not running in the selected simulator")?;
-        physical_footprint(pid.parse().map_err(|_| "invalid simulator app PID")?)
+        physical_footprint(self.app_pid()?)
+    }
+    fn cpu_ms(&self) -> Option<f64> {
+        self.app_pid().and_then(cpu_time_ms).ok()
     }
 }
 
@@ -315,7 +350,8 @@ fn review_sample(params: &Value, journey: &str, target: &mut dyn Target, recordi
     let settle = params["reviewSettleMs"].as_u64().unwrap_or(600);
     review_phase(params, journey, "prepare", None)?;
     pause(settle);
-    let frames = if params["platform"] == "ios" {
+    let cpu_before = target.cpu_ms();
+    let mut frames = if params["platform"] == "ios" {
         review_phase(params, journey, "scroll", Some(recording))?;
         video_frame_metrics(&recording.join("run.mp4"))?
     } else {
@@ -323,6 +359,9 @@ fn review_sample(params: &Value, journey: &str, target: &mut dyn Target, recordi
         review_phase(params, journey, "scroll", None)?;
         target.end_frames(&std::env::temp_dir())?
     };
+    if let (Some(before), Some(after)) = (cpu_before, target.cpu_ms()) {
+        frames.push(("cpuMs", "ms", after - before));
+    }
     let mut memory = Vec::new();
     for cycle in 0..=5 {
         if cycle > 0 {

@@ -2,7 +2,7 @@ import type { WorkspaceOptionGroup, WorkspaceOptionRow, WorkspaceOptionsProps } 
 import { Button, Icon, IconButton, InsetGroup, ListItem, Switch, Text } from '@lib/tamagui-design-system';
 import { Check, ChevronLeft, SlidersHorizontal } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet } from '@lib/tamagui-design-system/organisms/sheet';
 
 import { ScreenSheet } from '../sheet/ScreenSheet';
 

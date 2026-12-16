@@ -1,5 +1,6 @@
 import { tracedPort } from '@lib/tracing';
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
+import { ContextBoundary } from '@lib/app-platform';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { createJSONStorage } from 'zustand/middleware';
@@ -38,8 +39,10 @@ export function TamilWritingContainer({ children }: { children: ReactNode }) {
   // PROBE
   const { ports, client } = useMemo(() => ({ ports: createDefaultPorts(overrides), client: createTamilQueryClient() }), [overrides]);
   return (
-    <QueryClientProvider client={client}>
-      <TamilWritingPortsProvider value={ports}>{children}</TamilWritingPortsProvider>
-    </QueryClientProvider>
+    <ContextBoundary name="tamil-writing">
+      <QueryClientProvider client={client}>
+        <TamilWritingPortsProvider value={ports}>{children}</TamilWritingPortsProvider>
+      </QueryClientProvider>
+    </ContextBoundary>
   );
 }

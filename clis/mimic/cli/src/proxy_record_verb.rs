@@ -69,7 +69,7 @@ pub(super) fn masks(p: &Parsed) -> Result<Vec<(String, String)>, Fail> {
             out.push((text.to_string(), "/fixture/tmp".to_string()));
         }
     }
-    let host = std::process::Command::new("hostname").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let host = waits::output(&mut std::process::Command::new("hostname"), std::time::Duration::from_secs(120)).ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let user = std::env::var("USER").unwrap_or_default();
     for (name, stand_in) in [(host.as_str(), "fixture-host"), (host.split('.').next().unwrap_or_default(), "fixture-host"), (user.as_str(), "fixture-user")] {
         if name.len() >= 4 && !out.iter().any(|(have, _)| have == name) {

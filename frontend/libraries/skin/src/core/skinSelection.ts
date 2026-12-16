@@ -1,16 +1,18 @@
 import { useSyncExternalStore } from 'react';
 
-export type SkinId = 'tamagui' | 'orca';
+export type SkinId = 'tamagui' | 'orca' | 'rn' | 'shadcn';
 
-export const ALL_SKINS: readonly SkinId[] = ['tamagui', 'orca'] as const;
+export const ALL_SKINS: readonly SkinId[] = ['tamagui', 'orca', 'rn', 'shadcn'] as const;
 
 export const DESIGN_LABELS: Record<SkinId, string> = {
   tamagui: 'App',
   orca: 'Orca',
+  rn: 'React Native',
+  shadcn: 'shadcn',
 };
 
 export function defaultSkinForEnv(rawSkin: string | undefined): SkinId {
-  return rawSkin === 'orca' ? 'orca' : 'tamagui';
+  return ALL_SKINS.find((skin) => skin === rawSkin) ?? 'tamagui';
 }
 
 export function availableSkinsForBuild(options: {
@@ -23,6 +25,7 @@ export function availableSkinsForBuild(options: {
 
 let bootSkin: SkinId = 'tamagui';
 let switchHandler: ((next: SkinId) => void | Promise<void>) | null = null;
+let pendingSwitch = Promise.resolve();
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -48,11 +51,14 @@ export function registerSkinSwitchHandler(handler: ((next: SkinId) => void | Pro
   switchHandler = handler;
 }
 
-export async function switchAppSkin(next: SkinId, current: SkinId = bootSkin): Promise<void> {
-  if (current === next && bootSkin === next) return;
-  bootSkin = next;
-  notify();
-  if (switchHandler) await switchHandler(next);
+export function switchAppSkin(next: SkinId): Promise<void> {
+  const change = pendingSwitch.then(async () => {
+    if (getBootSkin() === next) return;
+    await switchHandler?.(next);
+    setBootSkin(next);
+  });
+  pendingSwitch = change.catch(() => undefined);
+  return change;
 }
 
 export function subscribeSkinSelection(listener: () => void): () => void {

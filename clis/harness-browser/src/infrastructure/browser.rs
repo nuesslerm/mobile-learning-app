@@ -357,7 +357,7 @@ const OWN_TEST_ONLY: &str = "only its own test called the verb; the daemon's RPC
 
 /// Verbs that are gone, each with why and what covers it (docs/plans/harness-api/spec.md, Dropped); their daemon RPC methods stay.
 pub(crate) const DROPPED: &[(&str, &str, &str)] = &[
-    ("camera-inject", "no screen uses a camera", ""),
+    ("camera-inject", "the browser camera input has a typed command", "wf browser set-camera-input"),
     ("check-clipping", OWN_TEST_ONLY, ""),
     ("clipboard", "nothing pastes", "wf browser get-element; wf browser press-key Backspace"),
     ("cookies", OWN_TEST_ONLY, ""),
@@ -454,6 +454,9 @@ fn start_device(p: &Args) -> Result<Value, Out> {
     if p.flag("headless") {
         m["headless"] = json!(true);
     }
+    if p.flag("mute-audio") {
+        m["launchArgs"] = json!(["--mute-audio"]);
+    }
     let Value::Object(m) = m else { return Err(failed("bad arguments", "")) };
     call_at(&url, "open", m).map_err(|e| failed(e, "wf browser list-devices"))
 }
@@ -477,6 +480,20 @@ fn list_devices() -> Value {
     let url = daemon_url(&slot_id("mla-tamagui")).filter(|u| healthy(u));
     let devices = url.as_deref().and_then(|u| call_at(u, "list", Map::new()).ok()).unwrap_or_else(|| json!([]));
     json!({ "daemon": { "running": url.is_some(), "url": url }, "devices": devices, "screens": self::devices() })
+}
+
+fn set_camera_input(name: &str, p: &Args) -> Result<Value, Out> {
+    let path = PathBuf::from(&p.positional[0]);
+    let absolute = path.canonicalize().map_err(|error| {
+        failed(format!("Cannot open camera input '{}': {error}", path.display()), "wf browser set-camera-input --help")
+    })?;
+    let client = crate::infrastructure::driver::DaemonClient::new(name.to_string(), false);
+    let next = "wf browser open-link <url>, then set-camera-input";
+    let result = client.call("cameraInject", json!({ "path": absolute })).map_err(|error| failed(error, next))?;
+    if p.flag("grant-permission") {
+        client.call("permission", json!({ "kind": "camera", "state": "granted" })).map_err(|error| failed(error, next))?;
+    }
+    Ok(result)
 }
 
 fn check_taps(p: &Args) -> Result<Value, Out> {
@@ -544,10 +561,11 @@ fn tailnet_forward(p: &Args) -> Result<Value, Out> {
 
 fn spec(verb: &str) -> Spec {
     let (values, flags, positional): (&'static [&'static str], &'static [&'static str], Positional) = match verb {
-        "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless"], Positional::None),
+        "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless", "mute-audio"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
-        "hierarchy" => (&["device"], &["interactive", "diff", "markup"], Positional::None),
+        "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),
+        "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),
@@ -576,8 +594,11 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
     if verb == "hierarchy" && p.flag("markup") && (p.flag("interactive") || p.flag("diff")) {
         return usage_error(verb, "--markup cannot be combined with --interactive or --diff");
     }
+    if verb == "hierarchy" && p.flag("paired") && (p.flag("markup") || p.flag("interactive") || p.flag("diff")) {
+        return usage_error(verb, "--paired cannot be combined with --markup, --interactive or --diff");
+    }
     // the verbs on one session resolve it first: --device, else the only open one that no running test owns
-    let on_session = matches!(verb, "hierarchy" | "set-breakpoint" | "debug-pause" | "debug-step" | "debug-eval" | "debug-resume");
+    let on_session = matches!(verb, "hierarchy" | "set-camera-input" | "set-breakpoint" | "debug-pause" | "debug-step" | "debug-eval" | "debug-resume");
     let device = match on_session.then(|| crate::infrastructure::driver::browser_session(p.val("device"))) {
         Some(Ok(name)) => Some(name),
         Some(Err((2, e))) => return usage_error(verb, &e),
@@ -592,9 +613,12 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
         "start-device" => start_device(&p),
         "stop-device" => stop_device(&p),
         "list-devices" => Ok(list_devices()),
+        "set-camera-input" => set_camera_input(&name, &p),
         "hierarchy" => {
             use harness_core::device::Device;
-            if p.flag("interactive") || p.flag("diff") || p.flag("markup") {
+            if p.flag("paired") {
+                crate::infrastructure::driver::DaemonClient::new(name, false).paired_hierarchy()
+            } else if p.flag("interactive") || p.flag("diff") || p.flag("markup") {
                 crate::infrastructure::driver::DaemonClient::new(name, false).call("inspectHierarchy", json!({
                     "interactive": p.flag("interactive"), "diff": p.flag("diff"), "markup": p.flag("markup")
                 }))

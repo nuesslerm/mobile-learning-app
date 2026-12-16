@@ -2,6 +2,89 @@ import { describe, expect, it, vi } from 'vitest';
 import { openConversation } from '../session';
 
 describe('T3 subscription and image requests', () => {
+  it('Given a held queue, when mobile moves a turn and resumes, then the conversation sends both commands and reflects the subsequent run events', async () => {
+    const outgoing = vi.fn();
+    const update = vi.fn();
+    const ws = { send: (raw: string) => outgoing(JSON.parse(raw)), close: vi.fn() } as unknown as WebSocket;
+    const chat = openConversation(ws, 'https://fixture.test', 'thread', update, vi.fn());
+    const receive = (frame: unknown) => ws.onmessage?.call(ws, { data: JSON.stringify(frame) } as MessageEvent);
+    const event = (sequence: number, payload: unknown) =>
+      receive({ _tag: 'Chunk', requestId: '1', values: [{ kind: 'event', sequence, event: { type: 'run.updated', payload } }] });
+    const accepted = () => {
+      const request = outgoing.mock.lastCall?.[0];
+      receive({ _tag: 'Exit', requestId: request.id, exit: { _tag: 'Success', value: {} } });
+      return request;
+    };
+    const first = { id: 'first', userMessageId: 'one', status: 'queued', queuePosition: 1, queueHeld: true };
+    const second = { id: 'second', userMessageId: 'two', status: 'queued', queuePosition: 2, queueHeld: true };
+    receive({ _tag: 'Chunk', requestId: '1', values: [{
+      kind: 'snapshot', snapshotSequence: 4, projection: {
+        thread: { id: 'thread', projectId: 'repo', title: 'Review' },
+        messages: [],
+        runs: [first, second],
+      },
+    }] });
+    expect(update.mock.lastCall?.[0].runs).toEqual([first, second]);
+
+    const moved = chat.reorderQueuedRun('move', 'second', 'first');
+    expect(accepted()).toMatchObject({ tag: 'orchestration.dispatchCommand', payload: {
+      type: 'queued-run.reorder', commandId: 'move', threadId: 'thread', runId: 'second', beforeRunId: 'first',
+    } });
+    await moved;
+    event(5, { ...second, queuePosition: 1 });
+    event(6, { ...first, queuePosition: 2 });
+    expect(update.mock.lastCall?.[0].runs).toEqual([
+      { ...first, queuePosition: 2 }, { ...second, queuePosition: 1 },
+    ]);
+
+    const resumed = chat.resumeQueue('resume');
+    expect(accepted()).toMatchObject({ tag: 'orchestration.dispatchCommand', payload: {
+      type: 'queue.resume', commandId: 'resume', threadId: 'thread',
+    } });
+    await resumed;
+    event(7, { ...second, status: 'running', queueHeld: false, queuePosition: null });
+    expect(update.mock.lastCall?.[0].runs).toContainEqual({
+      ...second, status: 'running', queueHeld: false, queuePosition: null,
+    });
+    chat.close();
+  });
+
+  it('Given a mobile conversation, when a message is sent, then T3 can queue it behind an active turn', async () => {
+    const outgoing = vi.fn();
+    const ws = { send: (raw: string) => outgoing(JSON.parse(raw)), close: vi.fn() } as unknown as WebSocket;
+    const chat = openConversation(ws, 'https://fixture.test', 'thread', vi.fn(), vi.fn());
+    ws.onmessage?.call(ws, {
+      data: JSON.stringify({
+        _tag: 'Chunk', requestId: '1', values: [{
+          kind: 'snapshot', snapshotSequence: 1, projection: {
+            thread: { id: 'thread', projectId: 'repo', title: 'Review' },
+            messages: [],
+          },
+        }],
+      }),
+    } as MessageEvent);
+
+    const sent = chat.send('follow-up', 'Continue with the tests');
+    const request = outgoing.mock.lastCall?.[0];
+    expect(request).toMatchObject({
+      tag: 'orchestration.dispatchCommand',
+      payload: {
+        type: 'message.dispatch',
+        threadId: 'thread',
+        commandId: 'follow-up',
+        messageId: 'follow-up',
+        text: 'Continue with the tests',
+        creationSource: 'mobile',
+        dispatchMode: { type: 'queue_after_active' },
+      },
+    });
+    ws.onmessage?.call(ws, {
+      data: JSON.stringify({ _tag: 'Exit', requestId: request.id, exit: { _tag: 'Success', value: {} } }),
+    } as MessageEvent);
+    await sent;
+    chat.close();
+  });
+
   it.each([
     [[{id: 'other', value: true}, {id: 'depth', value: 'low'}], [{id: 'other', value: true}, {id: 'depth', value: 'high'}]],
     [{other: true, depth: 'low'}, {other: true, depth: 'high'}],

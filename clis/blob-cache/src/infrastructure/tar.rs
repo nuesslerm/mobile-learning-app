@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 pub struct TarGz;
 
 fn run(mut command: Command, what: &str) -> Result<(), String> {
-    let output = command.stdin(Stdio::null()).output().map_err(|error| format!("tar did not start: {error}"))?;
+    let output = waits::output(command.stdin(Stdio::null()), std::time::Duration::from_secs(600)).map_err(|error| format!("tar did not start: {error}"))?;
     if output.status.success() {
         return Ok(());
     }

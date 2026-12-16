@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import { type IconName } from '@lib/skin';
-import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
-import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -88,6 +88,7 @@ export function DashboardsIndexScreen() {
           <DashboardRow icon="cpu" label="Infrastructure" href={'/dashboards/infra' as Href} testID="DashboardsRow-Infrastructure" />
           <DashboardRow icon="bot" label="Agents" href={'/dashboards/agents' as Href} testID="DashboardsRow-Agents" />
           <DashboardRow icon="clock" label="Performance" href={'/dashboards/perf' as Href} testID="DashboardsRow-Performance" />
+          <DashboardRow icon="network" label="Flows" href={'/dashboards/flows' as Href} testID="DashboardsRow-Flows" />
         </InsetGroup>
         <Text variant="muted" marginX="lg" testID="DashboardsIndexScreen-DataAgeLine">
           {dataAgeLine(dataAge)}

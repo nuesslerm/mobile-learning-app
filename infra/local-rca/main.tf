@@ -54,8 +54,8 @@ resource "docker_container" "rca" {
     "RCA_DEFAULT_CWD=/workspace/home",
     "WORKTREE_BASE_DIR=/workspace/worktrees",
     "OPENCODE_CWD=/workspace/worktrees",
-    "OPENCODE_SERVER_URL=http://rca-exec:4096",
-    "OPENCODE_SERVER_PASSWORD=${var.opencode_password}",
+    "RCA_ASK_EXECUTOR=${var.workspace}",
+    "RCA_ASK_ROOT=/workspace/project/rca-asks",
     "AGENT_PUBLIC_URL=http://127.0.0.1:${var.ports.rca}",
   ], var.browser ? ["RCA_BROWSER=1"] : [])
 
@@ -88,7 +88,6 @@ resource "docker_container" "exec" {
     "RCA_URL=http://rca-orchestrator:8787",
     "CHAT_AGENT_API_SECRET=${var.rca_secret}",
     "RCA_WORKSPACE=${var.workspace}",
-    "OPENCODE_SERVER_PASSWORD=${var.opencode_password}",
   ]
 
   networks_advanced {

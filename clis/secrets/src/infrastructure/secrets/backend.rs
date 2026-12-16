@@ -111,7 +111,7 @@ fn keychain_lookup_as(service: &str, account: Option<&str>) -> Result<Option<Str
     }
 }
 
-/// Backend bootstrap config: the environment wins, then the macOS keychain.
+/// The Bitwarden access tokens and server URL: the environment wins, then the macOS Keychain (the only thing the Keychain is read for).
 pub fn resolve_backend_config(
     env_var: &str,
     keychain_service: &str,
@@ -138,57 +138,6 @@ pub trait Backend {
     }
     fn store(&mut self, service: &str, value: &str) -> Result<(), String>;
     fn remove(&mut self, service: &str) -> Result<(), String>;
-}
-
-/// The Keychain first; a key it lacks is read from Bitwarden when a token is configured, so a local run needs no `--backend bitwarden`.
-#[derive(Default)]
-pub struct Macos {
-    vault: Option<Option<Bitwarden>>,
-}
-
-impl Backend for Macos {
-    fn name(&self) -> &str {
-        "macos"
-    }
-    fn resolve(&mut self, entry: &Entry) -> Result<Option<String>, String> {
-        if let Some(found) = keychain_lookup_any(&entry.service, &entry.env_var)? {
-            return Ok(Some(found));
-        }
-        if !cfg!(target_os = "macos") {
-            return Ok(None);
-        }
-        let vault = self.vault.get_or_insert_with(|| Bitwarden::new().ok());
-        Ok(vault.as_mut().and_then(|v| v.resolve(entry).ok().flatten()))
-    }
-    fn store(&mut self, service: &str, value: &str) -> Result<(), String> {
-        if !cfg!(target_os = "macos") {
-            return Ok(());
-        }
-        let status = Command::new("security")
-            .args(["add-generic-password", "-a", &account(), "-s", service, "-w", value, "-U"])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|e| e.to_string())?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("Command failed: security add-generic-password (exit {})", status.code().unwrap_or(-1)))
-        }
-    }
-    fn remove(&mut self, service: &str) -> Result<(), String> {
-        if cfg!(target_os = "macos") {
-            // An item that is not there is a no-op.
-            let _ = Command::new("security")
-                .args(["delete-generic-password", "-a", &account(), "-s", service])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-        }
-        Ok(())
-    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -424,25 +373,21 @@ impl Backend for Bitwarden {
     }
 }
 
-pub fn build(name: &str) -> Result<Box<dyn Backend>, String> {
-    match name {
-        "bitwarden" => Ok(Box::new(Bitwarden::new()?)),
-        _ => Ok(Box::new(Macos::default())),
-    }
-}
+const ONLY_BACKEND: &str = "bitwarden";
 
-pub fn default_backend_name() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "macos"
+/// Bitwarden Secrets Manager is the only source of a secret's value; the Keychain holds just the tokens that open it.
+pub fn build(name: &str) -> Result<Box<dyn Backend>, String> {
+    if name == ONLY_BACKEND {
+        Ok(Box::new(Bitwarden::new()?))
     } else {
-        "bitwarden"
+        Err(format!("unknown secrets backend \"{name}\": the only backend is \"{ONLY_BACKEND}\" (Bitwarden Secrets Manager); a value in the Keychain or a file is never read as a secret"))
     }
 }
 
 pub fn backend_name(flag: Option<&str>) -> String {
     flag.map(str::to_string)
-        .or_else(|| std::env::var("SECRETS_BACKEND").ok())
-        .unwrap_or_else(|| default_backend_name().to_string())
+        .or_else(|| std::env::var("SECRETS_BACKEND").ok().filter(|v| !v.is_empty()))
+        .unwrap_or_else(|| ONLY_BACKEND.to_string())
 }
 
 #[cfg(test)]

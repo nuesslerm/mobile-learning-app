@@ -3,7 +3,7 @@ import { realCiReportDocument } from '@db/ci-store/testing';
 import { ciReportEnvelopeSchema } from '@db/ci-store';
 import { describe, expect, it } from 'vitest';
 
-import { leaderboard, stepAggregatesOf, waterfallOf } from '../ci/ciView';
+import { compilerRows, leaderboard, stepAggregatesOf, waterfallOf } from '../ci/ciView';
 import { stripOf, tapBucket, windowOf, within } from '../timeWindow';
 
 const real = ciReportEnvelopeSchema.parse(realCiReportDocument);
@@ -69,5 +69,30 @@ describe('the time-window strip', () => {
 
     expect([100, 131, 199].filter((t) => within(t, window))).toEqual([199]);
     expect(strip.buckets.reduce((n, b) => n + b.count, 0)).toBe(3);
+  });
+});
+
+describe('the compiler card rows', () => {
+  const point = (runId: string, ts: number, skin: string, hoistedStyles: number) => ({ runId, ts, skin, runtimeStacks: 100, hoistedStyles, themeBoundViews: 208, bundleBytes: 14_000_000, leftovers: [] });
+
+  it('given two builds of tamagui and one of orca, when the rows are made, then each skin shows its newest build, tamagui with the change from the one before, in name order', () => {
+    const doc = { ...real, compiler: [point('1', 10, 'tamagui', 484), point('2', 20, 'tamagui', 619), point('2', 20, 'orca', 0)] };
+
+    const rows = compilerRows(doc);
+
+    expect(rows.map((r) => [r.skin, r.runId, r.hoistedStyles, r.hoistedChange])).toEqual([['orca', '2', 0, null], ['tamagui', '2', 619, 135]]);
+  });
+
+  it('given a build with seven leftover files, when the rows are made, then the row lists the five with the most stacks', () => {
+    const leftovers = Array.from({ length: 7 }, (_, i) => ({ file: `f${i}.tsx`, stacks: 7 - i }));
+    const doc = { ...real, compiler: [{ ...point('1', 10, 'tamagui', 619), leftovers }] };
+
+    const [row] = compilerRows(doc);
+
+    expect(row!.leftovers.map((l) => l.file)).toEqual(['f0.tsx', 'f1.tsx', 'f2.tsx', 'f3.tsx', 'f4.tsx']);
+  });
+
+  it('given a document without compiler readings, when the rows are made, then there are none', () => {
+    expect(compilerRows({ ...real, compiler: undefined })).toEqual([]);
   });
 });

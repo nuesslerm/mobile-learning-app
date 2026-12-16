@@ -107,10 +107,16 @@ pub struct LedgerTask {
     pub db_has_hash: Option<bool>,
 }
 
+/// The area whose jobs this process records: one run holds several, and a job name repeats across them.
+fn ci_area() -> String {
+    std::env::var("WF_CI_AREA").unwrap_or_default()
+}
+
 impl From<&LedgerTask> for CiTask {
     fn from(t: &LedgerTask) -> Self {
         CiTask {
             run_id: t.run.clone(),
+            area: ci_area(),
             task: t.task.clone(),
             hash: t.hash.clone(),
             sha: t.sha.clone(),
@@ -314,6 +320,7 @@ impl From<&JobRow> for CiJob {
     fn from(j: &JobRow) -> Self {
         CiJob {
             run_id: j.run.clone(),
+            area: ci_area(),
             job: j.job.clone(),
             sha: j.sha.clone(),
             ts: j.ts,
@@ -356,6 +363,7 @@ impl From<&JobResources> for CiJobResources {
         let named = |v: &str| Some(v.to_string()).filter(|v| !v.is_empty());
         CiJobResources {
             run_id: r.run.clone(),
+            area: ci_area(),
             job: r.job.clone(),
             workflow: named(&r.workflow),
             runner: named(&r.runner),
@@ -940,7 +948,11 @@ pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
                 Ok(rows.iter().filter_map(|r| r["name"].as_str().map(str::to_string)).collect())
             };
             let (theirs, ours) = (columns("other")?, columns("main")?);
-            let shared: Vec<String> = theirs.into_iter().filter(|c| ours.contains(c)).map(|c| format!("\"{c}\"")).collect();
+            // SQLite column names are case-insensitive: a table made as `RUN_ID` and one made as `run_id` are the same column
+            let shared: Vec<String> = theirs.into_iter().filter(|c| ours.iter().any(|o| o.eq_ignore_ascii_case(c))).map(|c| format!("\"{c}\"")).collect();
+            if shared.is_empty() {
+                continue;
+            }
             let list = shared.join(", ");
             copied += into.execute(&format!("INSERT OR IGNORE INTO main.\"{name}\" ({list}) SELECT {list} FROM other.\"{name}\""), &[])? as usize;
         }
@@ -948,6 +960,28 @@ pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
     })();
     into.execute("DETACH DATABASE other", &[])?;
     result
+}
+
+/// Runs whose rows stay in the sealed database; GitHub refuses a file over 100 MB on the state ref.
+pub const KEEP_RUNS: usize = 500;
+
+const RUN_TABLES: [&str; 7] = ["CI_STEP", "CI_COMMAND", "CI_UNIT", "CI_TEST", "CI_CACHE_EVENT", "CI_METRIC", "CI_RUN"];
+
+/// Drops the rows of every run but the newest `keep` (by run id) and compacts the file; returns the runs dropped.
+pub fn prune(db: &Connection, keep: usize) -> Result<usize, String> {
+    let kept = "SELECT run_id FROM CI_RUN ORDER BY CAST(run_id AS INTEGER) DESC LIMIT ?1";
+    let total = db.scalar("SELECT COUNT(*) FROM CI_RUN", &[])?.as_u64().unwrap_or(0) as usize;
+    if total <= keep {
+        return Ok(0);
+    }
+    for table in RUN_TABLES {
+        let has = db.scalar("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", &[Value::from(table)])?;
+        if has == serde_json::json!(1) {
+            db.execute(&format!("DELETE FROM {table} WHERE run_id NOT IN ({kept})"), &[Value::from(keep as i64)])?;
+        }
+    }
+    db.execute_batch("VACUUM")?;
+    Ok(total - keep)
 }
 
 /// The key `CI_DB_KEY` holds: 32 bytes as 64 hex characters, from the environment or the vault.
@@ -1003,12 +1037,21 @@ pub struct Working {
 impl Working {
     pub fn fetch() -> Result<Working, String> {
         use super::state;
+        if let Ok(secret) = std::env::var("WF_CI_PG_SOURCE") {
+            let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
+            return super::ci_pg::pull(&secret, days);
+        }
         let key = key()?;
         let bytes = state::read_bytes(STATE_PATH)?;
         let original_blob = bytes.as_deref().map(state::blob_id).transpose()?;
         let mut work = Working::from_sealed(key, bytes)?;
         work.original_blob = Some(original_blob);
         Ok(work)
+    }
+
+    /// An empty working copy that belongs to no state ref: what a reader fills from the Postgres copy.
+    pub fn detached() -> Result<Working, String> {
+        Working::from_sealed([0; 32], None)
     }
 
     pub fn from_sealed(key: [u8; 32], sealed: Option<Vec<u8>>) -> Result<Working, String> {
@@ -1078,6 +1121,41 @@ mod tests {
         let old = [MAGIC, &nonce, &body].concat();
         // When it is opened, Then the bytes are the database's
         assert_eq!(unseal(&key, &old).unwrap(), b"SQLite format 3");
+    }
+
+    #[test]
+    fn given_more_runs_than_the_cap_when_pruned_then_only_the_newest_runs_keep_their_rows() {
+        // Given three runs, each with a run row and a step row (ids compare as numbers: 9 is older than 10)
+        let dir = tempfile::tempdir().unwrap();
+        let conn = Connection::open(&dir.path().join("rows.sqlite")).unwrap();
+        conn.execute_batch("CREATE TABLE CI_RUN (run_id TEXT); CREATE TABLE CI_STEP (run_id TEXT);").unwrap();
+        for run in ["9", "10", "11"] {
+            conn.execute("INSERT INTO CI_RUN VALUES (?1)", &[json!(run)]).unwrap();
+            conn.execute("INSERT INTO CI_STEP VALUES (?1)", &[json!(run)]).unwrap();
+        }
+        // When the database is pruned to two runs
+        let dropped = prune(&conn, 2).unwrap();
+        // Then run 9 is gone from both tables and 10 and 11 stay
+        assert_eq!(dropped, 1);
+        assert_eq!(conn.scalar("SELECT group_concat(run_id) FROM (SELECT run_id FROM CI_STEP ORDER BY CAST(run_id AS INTEGER))", &[]).unwrap(), json!("10,11"));
+        assert_eq!(conn.scalar("SELECT COUNT(*) FROM CI_RUN", &[]).unwrap(), json!(2));
+    }
+
+    #[test]
+    fn given_a_sealed_table_with_upper_case_columns_when_a_job_database_with_lower_case_ones_is_merged_then_its_rows_are_kept() {
+        // Given the sealed database made its CI_CONCURRENCY with RUN_ID and the job database made it with run_id
+        let dir = tempfile::tempdir().unwrap();
+        let sealed = Connection::open(&dir.path().join("sealed.sqlite")).unwrap();
+        sealed.execute_batch("CREATE TABLE CI_CONCURRENCY (RUN_ID TEXT, BUSY INTEGER);").unwrap();
+        let job = dir.path().join("rows.sqlite");
+        let theirs = Connection::open(&job).unwrap();
+        theirs.execute_batch("CREATE TABLE CI_CONCURRENCY (run_id TEXT, busy INTEGER); INSERT INTO CI_CONCURRENCY VALUES ('7', 3);").unwrap();
+        drop(theirs);
+        // When the job database is merged
+        let merged = merge(&sealed, &job).unwrap();
+        // Then its row is in the sealed table instead of the merge failing on an empty column list
+        assert_eq!(merged, 1);
+        assert_eq!(sealed.scalar("SELECT BUSY FROM CI_CONCURRENCY WHERE RUN_ID = '7'", &[]).unwrap(), json!(3));
     }
 
     fn task(hash: &str) -> LedgerTask {

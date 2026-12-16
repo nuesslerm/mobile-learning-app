@@ -2,6 +2,11 @@ name: Native T3 record and replay
 
 on:
   workflow_call:
+    inputs:
+      artifact_suffix:
+        description: Appended to the name of every run artifact, so two callers in one run do not upload the same name
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -110,7 +115,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && steps.record.outcome != 'skipped' }}
         with:
-          name: native-t3-record-and-replay
+          name: native-t3-record-and-replay${{ inputs.artifact_suffix }}
           path: ${{ runner.temp }}/native-t3-bundles
           retention-days: 10
           if-no-files-found: ${{ steps.record.outcome == 'success' && 'error' || 'ignore' }}

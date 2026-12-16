@@ -22,7 +22,7 @@ fn run_bws(args: &[&str], token: &str, server_url: Option<&str>) -> Result<Strin
     if let Some(url) = server_url {
         cmd.env("BWS_SERVER_URL", url);
     }
-    match cmd.output() {
+    match waits::output(&mut cmd, std::time::Duration::from_secs(600)) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("ENOENT".into()),
         Err(e) => Err(e.to_string()),
         Ok(out) if out.status.success() => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),

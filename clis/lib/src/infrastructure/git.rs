@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn git(root: &Path, args: &[&str]) -> Result<String, Failure> {
-    let out = Command::new("git").arg("-C").arg(root).args(args).stdin(Stdio::null()).output().map_err(|e| Failure::new(format!("git {}: {e}", args.join(" "))))?;
+    let out = waits::output(Command::new("git").arg("-C").arg(root).args(args).stdin(Stdio::null()), std::time::Duration::from_secs(300)).map_err(|e| Failure::new(format!("git {}: {e}", args.join(" "))))?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }

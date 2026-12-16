@@ -44,6 +44,10 @@ pre-commit:
           # Through the lazy launcher: it builds the `wf` of the checked-out tree (cargo's own freshness), so the gate is never an older build on PATH.
           run: NODE_OPTIONS=--max-old-space-size=8192 ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --staged
 
+        - name: fuzzer-code
+          glob: '{*.py,**/*.py,clis/fuzzer/analysis/**,clis/fuzzer/python-known.json}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy fuzzer check-code
+
         - name: screen-budgets
           # A staged measurement database must not hold an app session whose screens are over their budgets (clis/app-bench/scenarios/app-screens.json) or slower than the session before.
           glob: 'clis/app-bench/{history.sqlite,scenarios/app-screens.json}'

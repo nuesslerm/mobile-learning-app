@@ -49,6 +49,7 @@ impl From<d::CiJob> for e::ci_job::ActiveModel {
     fn from(r: d::CiJob) -> Self {
         Self {
             run_id: Set(r.run_id),
+            area: Set(r.area),
             job: Set(r.job),
             sha: Set(r.sha),
             ts: Set(r.ts),
@@ -90,6 +91,7 @@ impl From<e::ci_job::Model> for d::CiJob {
     fn from(m: e::ci_job::Model) -> Self {
         Self {
             run_id: m.run_id,
+            area: m.area,
             job: m.job,
             sha: m.sha,
             ts: m.ts,
@@ -207,6 +209,7 @@ impl From<d::CiTask> for e::ci_task::ActiveModel {
     fn from(r: d::CiTask) -> Self {
         Self {
             run_id: Set(r.run_id),
+            area: Set(r.area),
             task: Set(r.task),
             hash: Set(r.hash),
             sha: Set(r.sha),
@@ -239,6 +242,7 @@ impl From<e::ci_task::Model> for d::CiTask {
     fn from(m: e::ci_task::Model) -> Self {
         Self {
             run_id: m.run_id,
+            area: m.area,
             task: m.task,
             hash: m.hash,
             sha: m.sha,

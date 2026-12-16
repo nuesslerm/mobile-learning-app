@@ -50,8 +50,8 @@ fn an_app_and_the_sidecars_its_compose_pulls_are_built_and_pushed_on_the_tag_to_
     assert_eq!(log[2], "buildx create --name ci-builder --driver docker-container --bootstrap");
     assert_eq!(log[3], "buildx use ci-builder");
     let pushed: Vec<&String> = log.iter().filter(|c| c.starts_with("buildx build")).collect();
-    assert_eq!(pushed.len(), 3);
-    for (call, image) in pushed.iter().zip(["remote-chat-agent", "remote-chat-agent-stt", "opencode-server"]) {
+    assert_eq!(pushed.len(), 2);
+    for (call, image) in pushed.iter().zip(["remote-chat-agent", "remote-chat-agent-stt"]) {
         assert!(call.contains(&format!("-t docker.io/nuesslerm/{image}:sha-abc1234 -t docker.io/nuesslerm/{image}:nx-{HASH}")) && call.contains("--push") && call.contains("--platform linux/arm64"), "{call}");
         assert!(!call.contains("--cache-to"), "a build without --cache-push only reads the cache: {call}");
         assert!(call.contains(&format!("--label wf.input-hash={HASH}")) && call.contains(&format!("--cache-from type=registry,ref=docker.io/nuesslerm/{image}:buildcache")), "{call}");
@@ -63,7 +63,7 @@ fn an_app_and_the_sidecars_its_compose_pulls_are_built_and_pushed_on_the_tag_to_
     let answer: serde_json::Value = serde_json::from_str(r.stdout.trim()).unwrap_or_else(|e| panic!("{e}: {}", r.stdout));
     assert_eq!((answer["app"].as_str(), answer["tag"].as_str()), (Some("remote-chat-agent"), Some("sha-abc1234")));
     let names: Vec<&str> = answer["images"].as_array().unwrap().iter().map(|i| i["image"].as_str().unwrap()).collect();
-    assert_eq!(names, ["remote-chat-agent", "remote-chat-agent-stt", "opencode-server"]);
+    assert_eq!(names, ["remote-chat-agent", "remote-chat-agent-stt"]);
 }
 
 #[test]
@@ -98,7 +98,6 @@ fn a_failed_push_stops_the_build_without_leaking_the_credential_and_a_bad_comman
     let r = build(&s, "remote-chat-agent", &[("DOCKER_FAIL_ON", "remote-chat-agent-stt"), ("WF_BUILD_RETRY_DELAY_MS", "1")]);
     assert_eq!(r.exit_code, 1);
     assert!(r.stderr.contains("docker buildx build failed with exit code 7"), "{}", r.stderr);
-    assert!(calls(&s).iter().all(|c| !c.contains("opencode-server")));
     assert!(!r.stdout.contains(TOKEN) && !r.stderr.contains(TOKEN));
 
     // Given no credential, an unknown app or an unsafe tag, Then it fails before any docker call
@@ -126,8 +125,8 @@ fn with_cache_push_each_built_image_exports_its_layer_cache_to_the_registry_ref_
     // Then every build reads and writes the same buildcache ref, in max mode, before it pushes
     assert_eq!(r.exit_code, 0, "{}", r.stderr);
     let built: Vec<String> = calls(&s).into_iter().filter(|c| c.starts_with("buildx build")).collect();
-    assert_eq!(built.len(), 3);
-    for (call, image) in built.iter().zip(["remote-chat-agent", "remote-chat-agent-stt", "opencode-server"]) {
+    assert_eq!(built.len(), 2);
+    for (call, image) in built.iter().zip(["remote-chat-agent", "remote-chat-agent-stt"]) {
         let cache = format!("type=registry,ref=docker.io/nuesslerm/{image}:buildcache");
         assert!(call.contains(&format!("--cache-from {cache} --cache-to {cache},mode=max --push")), "{call}");
     }
@@ -143,7 +142,7 @@ fn the_images_flag_names_what_an_app_builds_without_a_credential_or_a_docker_cal
     // Then it answers one JSON line with its images, and docker was never called
     let names = |r: &RunResult| serde_json::from_str::<serde_json::Value>(r.stdout.trim()).unwrap()["images"].clone();
     assert_eq!(with.exit_code, 0, "{}", with.stderr);
-    assert_eq!(names(&with), serde_json::json!(["remote-chat-agent", "remote-chat-agent-stt", "opencode-server"]));
+    assert_eq!(names(&with), serde_json::json!(["remote-chat-agent", "remote-chat-agent-stt"]));
     assert!(calls(&s).is_empty());
 }
 
@@ -157,7 +156,7 @@ fn promote(s: &Ship, args: &[&str], env: &[(&str, &str)]) -> RunResult {
 
 #[test]
 fn promoting_an_app_points_latest_of_each_of_its_images_at_the_tag_registry_to_registry_without_printing_the_credential() {
-    // Given an app whose images are remote-chat-agent, its stt sidecar and opencode-server, and a stub docker
+    // Given an app whose images are remote-chat-agent, its stt sidecar and a stub docker
     let s = Ship::new();
     fake_docker(&s);
 
@@ -174,7 +173,6 @@ fn promoting_an_app_points_latest_of_each_of_its_images_at_the_tag_registry_to_r
         [
             "buildx imagetools create -t docker.io/nuesslerm/remote-chat-agent:latest docker.io/nuesslerm/remote-chat-agent:sha-abc12345",
             "buildx imagetools create -t docker.io/nuesslerm/remote-chat-agent-stt:latest docker.io/nuesslerm/remote-chat-agent-stt:sha-abc12345",
-            "buildx imagetools create -t docker.io/nuesslerm/opencode-server:latest docker.io/nuesslerm/opencode-server:sha-abc12345",
         ]
     );
     assert!(log.iter().all(|c| !c.starts_with("buildx build")));
@@ -216,7 +214,7 @@ fn a_failed_promotion_fails_the_verb_and_leaves_the_later_images_alone() {
     // Then the exit code is 1 and the second image was not touched
     assert_eq!(r.exit_code, 1);
     assert!(r.stderr.contains("docker buildx imagetools failed"), "{}", r.stderr);
-    assert!(calls(&s).iter().all(|c| !c.contains("opencode-server")));
+    assert!(calls(&s).iter().all(|c| !c.contains("remote-chat-agent-stt:latest")));
 }
 
 #[test]
@@ -235,7 +233,7 @@ fn with_no_push_every_image_is_built_cold_and_nothing_is_pushed_tagged_or_cache_
     // Then each is built from its Dockerfile for the platform asked, to no output, with no push, no cache export and no registry lookup of its hash
     let all = calls(&s);
     let built: Vec<&String> = all.iter().filter(|c| c.starts_with("buildx build")).collect();
-    assert_eq!(built.len(), 3, "{all:?}");
+    assert_eq!(built.len(), 2, "{all:?}");
     for call in built {
         assert!(call.contains("--platform linux/amd64") && call.contains("--output type=cacheonly"), "{call}");
         assert!(!call.contains("--push") && !call.contains("--cache-to"), "{call}");
@@ -263,7 +261,7 @@ fn with_fresh_every_image_is_rebuilt_without_the_layer_cache_even_when_the_regis
     assert_eq!(r.exit_code, 0, "{}", r.stderr);
     let all = calls(&s);
     let built: Vec<&String> = all.iter().filter(|c| c.starts_with("buildx build")).collect();
-    assert_eq!(built.len(), 3, "{all:?}");
+    assert_eq!(built.len(), 2, "{all:?}");
     for call in built {
         assert!(call.contains("--no-cache") && call.contains("--push") && !call.contains("--cache-from"), "{call}");
     }

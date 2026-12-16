@@ -36,7 +36,6 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("cache", wf_bucket::cache::run),
     ("bucket", wf_bucket::bucket_run),
     ("lib", wf_lib::run),
-    ("rca-serve", external::mobile),
     ("conductor-serve", external::conductor),
     ("orca-serve", external::orca),
     ("t3", external::t3),
@@ -51,13 +50,51 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
 ];
 
 fn fuzzer(args: &[String]) -> Option<i32> {
+    if args.first().is_some_and(|verb| verb == "_dataset-store") {
+        return Some(super::fuzzer_store::run(&args[1..]));
+    }
     let binary = std::env::current_exe().ok()?;
-    let status = std::process::Command::new("python3")
-        .env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
+    let mut python = std::process::Command::new("python3");
+    let mode = std::env::var("WF_FUZZER_TELEMETRY").ok();
+    let telemetry = mode.as_deref() == Some("betterstack")
+        || (mode.is_none() && std::env::var("SECRETS_LOG_BETTERSTACK").as_deref() != Ok("false"));
+    let verb = args.first().map(String::as_str);
+    let operation = args.get(1).map(String::as_str);
+    if telemetry && !args.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h")) {
+        let run = verb == Some("crawl") || (verb == Some("queue") && operation == Some("run"));
+        let fixture = verb == Some("fixture") && operation == Some("serve");
+        let keys: &[&str] = if verb == Some("crawl") {
+            &["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN", "BETTERSTACK_INGEST_HOST",
+              "EXPO_PUBLIC_BETTERSTACK_TOKEN"]
+        } else if run {
+            &["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN"]
+        } else if fixture {
+            &["BETTERSTACK_INGEST_HOST"]
+        } else {
+            &[]
+        };
+        let loaded = if keys.is_empty() { Default::default() } else { secrets::load_values(keys) };
+        let otlp_configured = ["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN"].iter()
+            .all(|key| loaded.get(*key).is_some_and(Option::is_some));
+        if run && (mode.is_some() || otlp_configured) {
+            python.env("WF_FUZZER_TELEMETRY", "betterstack");
+            for (name, value) in loaded {
+                if let Some(value) = value {
+                    python.env(name, value);
+                }
+            }
+        } else if fixture {
+            if let Some(host) = std::env::var("EXPO_PUBLIC_BETTERSTACK_HOST").ok()
+                .or_else(|| loaded.get("BETTERSTACK_INGEST_HOST").cloned().flatten())
+            {
+                python.env("WF_FUZZER_TELEMETRY", "betterstack").env("EXPO_PUBLIC_BETTERSTACK_HOST", host);
+            }
+        }
+    }
+    let status = waits::status(python.env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
         .args(["-B", "-m", "fuzzer", "--wf"])
         .arg(binary)
-        .args(args)
-        .status();
+        .args(args), fuzzer_timeout(args));
     Some(match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -67,14 +104,34 @@ fn fuzzer(args: &[String]) -> Option<i32> {
     })
 }
 
+fn fuzzer_timeout(args: &[String]) -> std::time::Duration {
+    let standard = std::time::Duration::from_secs(1800);
+    let [verb, operation, options @ ..] = args else { return standard; };
+    if verb != "dataset" || operation != "stage" {
+        return standard;
+    }
+    let directory = options.iter().enumerate().rev().find_map(|(index, arg)| match arg.as_str() {
+        "--directory" => options.get(index + 1).map(String::as_str),
+        _ => arg.strip_prefix("--directory="),
+    });
+    let Some(directory) = directory.map(std::path::Path::new) else { return standard; };
+    let database = if directory.join("crawl.sqlite.gz").is_file() { "crawl.sqlite.gz" } else { "crawl.sqlite" };
+    let bytes = ["screenshots.tar", database, "fixtures.tar", "probe.json", "SHA256SUMS"].iter()
+        .filter_map(|file| directory.join(file).metadata().ok())
+        .filter(|file| file.is_file())
+        .map(|file| file.len())
+        .fold(0u64, u64::saturating_add);
+    // The stager bounds each Git push. Allow the wrapper enough time for their combined transfer.
+    standard + std::time::Duration::from_secs(bytes.div_ceil(64 * 1024))
+}
+
 fn content(args: &[String]) -> Option<i32> {
     if args.first().is_some_and(|verb| verb == "render-mascots") {
         let root = wf_kit::root::repo_root();
-        let status = std::process::Command::new("python3")
+        let status = waits::status(std::process::Command::new("python3")
             .arg(root.join("clis/mascot-render/render_mascots.py"))
             .arg(&root)
-            .args(&args[1..])
-            .status();
+            .args(&args[1..]), std::time::Duration::from_secs(1800));
         return Some(match status {
             Ok(status) => status.code().unwrap_or(1),
             Err(error) => {
@@ -88,12 +145,11 @@ fn content(args: &[String]) -> Option<i32> {
         return None;
     }
     let root = wf_kit::root::repo_root();
-    let status = std::process::Command::new("python3")
+    let status = waits::status(std::process::Command::new("python3")
         .arg(root.join("clis/anki-content/import_tamil.py"))
         .arg(deck)
         .arg(root.join("frontend/mla-tamagui/features/tamil-writing/data/lessons"))
-        .args(options)
-        .status();
+        .args(options), std::time::Duration::from_secs(1800));
     Some(match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -151,7 +207,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pipeline::pushed::run(&args)
     } else if modes.flag("staged") {
         verify::staged(&args, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("cargo-inputs") || modes.flag("task-config") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(&args)
     } else {
         None
@@ -162,10 +218,9 @@ fn check(rest: &[String]) -> Option<i32> {
 fn drift() -> i32 {
     let config = agent_config_sync::verb::run(&words(&["sync", "--check"], &[])).unwrap_or(2);
     let check = |package: &str, script: &str| {
-        std::process::Command::new("pnpm")
+        waits::status(std::process::Command::new("pnpm")
             .args(["--filter", package, "run", script])
-            .current_dir(wf_kit::root::repo_root())
-            .status()
+            .current_dir(wf_kit::root::repo_root()), std::time::Duration::from_secs(1800))
             .map_or(2, |s| s.code().unwrap_or(2))
     };
     let (keyboard, bundle, pyodide, js_runner) = (
@@ -184,7 +239,28 @@ fn test(rest: &[String]) -> Option<i32> {
             println!("wf test metrics is gone: `wf test publish <run dir>` uploads the run and posts its test_runs row in one call");
             return Some(2);
         }
-        Some("prepare") => return Some(export_site::run(&rest[1..])),
+        Some("prepare") => {
+            if std::env::var("WF_FUZZER_TELEMETRY").as_deref() == Ok("betterstack")
+                && rest.iter().any(|arg| arg == "--web") && !rest.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+            {
+                let pair = [("EXPO_PUBLIC_BETTERSTACK_HOST", "BETTERSTACK_INGEST_HOST"),
+                            ("EXPO_PUBLIC_BETTERSTACK_TOKEN", "EXPO_PUBLIC_BETTERSTACK_TOKEN")];
+                let missing: Vec<_> = pair.iter().filter(|(env, _)| std::env::var(env).map_or(true, |v| v.is_empty()))
+                    .map(|&(_, key)| key).collect();
+                if !missing.is_empty() {
+                    let loaded = secrets::load_values(&missing);
+                    for (env, key) in pair {
+                        if let Some(Some(value)) = loaded.get(key) {
+                            std::env::set_var(env, value);
+                        } else if missing.contains(&key) {
+                            println!("{}", serde_json::json!({"ok":false,"error":format!("Missing {key} for the Better Stack app export")}));
+                            return Some(1);
+                        }
+                    }
+                }
+            }
+            return Some(export_site::run(&rest[1..]));
+        }
         Some("export") => {
             println!("wf test export is now `wf test prepare --web`: it prepares what the browser e2e tests run against, which is not a test");
             return Some(2);
@@ -278,6 +354,35 @@ fn mcp_guard(rest: &[String]) -> Option<i32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_large_fuzzer_archive_when_staging_then_the_cli_has_time_for_all_parts() {
+        // Given a screenshot archive and both forms of SQLite evidence
+        let directory = tempfile::tempdir().unwrap();
+        let file = |name, bytes| {
+            std::fs::File::create(directory.path().join(name)).unwrap().set_len(bytes).unwrap();
+        };
+        let mib = 1024 * 1024;
+        file("screenshots.tar", 635 * mib);
+        file("crawl.sqlite", 1500 * mib);
+        file("crawl.sqlite.gz", 135 * mib);
+        file("fixtures.tar", 2 * mib);
+        let path = directory.path().to_str().unwrap();
+
+        // When the stage arguments are parsed
+        let stage = super::words(&["dataset", "stage", "--directory", path], &[]);
+        let stage_inline = super::words(&["dataset", "stage"], &[format!("--directory={path}")]);
+        let other = super::words(&["dataset", "verify", "--directory", path], &[]);
+
+        // Then only staging uses the size of the selected transport files
+        let budget = 1800 + 772 * 16;
+        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), budget);
+        assert_eq!(super::fuzzer_timeout(&stage_inline).as_secs(), budget);
+        assert_eq!(super::fuzzer_timeout(&other).as_secs(), 1800);
+
+        std::fs::remove_file(directory.path().join("crawl.sqlite.gz")).unwrap();
+        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), 1800 + 2137 * 16);
+    }
+
     #[test]
     fn the_thin_pipeline_binary_knows_every_word_the_router_routes() {
         // Given the router's table and the word list the thin binary scans dead references with

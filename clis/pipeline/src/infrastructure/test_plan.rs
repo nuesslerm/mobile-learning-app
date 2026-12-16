@@ -13,9 +13,20 @@ use std::time::Instant;
 /// The CI stages that run tests, in pipeline order.
 pub const STAGES: [&str; 8] = ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "deployment-verification-tests", "browser-e2e-tests", "android-e2e-tests", "ios-e2e-tests"];
 
+/// The flow scripts of the flow-tests stage, so a generated job can run each skin's as its own Nx task.
+pub(crate) fn flow_script_targets() -> impl Iterator<Item = &'static str> {
+    SCRIPTS.iter().filter(|(stage, _, _)| *stage == "flow-tests").map(|(_, _, script)| *script)
+}
+
 /// Package scripts by stage and kind, in the order a stage runs them.
-const SCRIPTS: [(&str, &str, &str); 10] = [
+const SCRIPTS: [(&str, &str, &str); 14] = [
     ("flow-tests", "flow", "test:flow"),
+    // one Nx task a skin, so a job packs them apart: the default skin is `test:flow`
+    ("flow-tests", "flow-orca", "test:flow:orca"),
+    ("flow-tests", "flow-rn", "test:flow:rn"),
+    ("flow-tests", "flow-shadcn", "test:flow:shadcn"),
+    // the leetcode feature's flow tests, the biggest directory of the suite: `test:flow` leaves them out
+    ("flow-tests", "flow-leetcode", "test:flow:leetcode"),
     // no package defines this script: the stage runs the crates' `cargo-contract`, the Nx cache's contract suite
     ("flow-tests", "contract", "test:contract"),
     ("typecheck-lint-unit-tests", "typecheck", "typecheck"),
@@ -133,7 +144,10 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
         in_scope.push((ROOT.to_string(), ".".to_string(), if matches!(scope, Scope::All) { "all" } else { "a file outside every package changed" }.to_string()));
     }
     in_scope.sort();
-    let projects = crate::infrastructure::check_projects::discover(root)?;
+    let mut projects = crate::infrastructure::check_projects::discover(root)?;
+    if let Ok(edges) = crate::infrastructure::verify::nx_edges(root) {
+        crate::infrastructure::check_projects::add_nx_edges(&mut projects, packages, &edges);
+    }
     let changed = match scope {
         Scope::Changed(files) => Some(files.as_slice()),
         _ => None,
@@ -211,7 +225,7 @@ struct ReplayFeature {
 /// Every crate of the repo's cargo workspaces, with its path dependencies, read from the manifests: the plan job has no
 /// Rust toolchain (18 Oct: `cargo metadata` failed there and every crate's flow test went unplanned).
 fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
-    let listed = std::process::Command::new("git").args(["ls-files", "*Cargo.toml"]).current_dir(root).output().map_err(|e| format!("git ls-files: {e}"))?;
+    let listed = waits::output(std::process::Command::new("git").args(["ls-files", "*Cargo.toml"]).current_dir(root), std::time::Duration::from_secs(300)).map_err(|e| format!("git ls-files: {e}"))?;
     let read = |file: &str| -> Result<toml::Table, String> {
         let text = std::fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"))?;
         text.parse::<toml::Table>().map_err(|e| format!("{file}: {e}"))
@@ -330,7 +344,7 @@ fn outside_the_contract(file: &str) -> bool {
         return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "task_config.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
     }
     if file.contains("/tests/flow/") {
-        return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
+        return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "nx_hash.rs" | "nx_plan.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
     }
     false
 }
@@ -734,7 +748,7 @@ pub fn github_output(plan: &Value) -> String {
 
 /// The write scope of a stage run: `wf check --pushed` sets `WF_PUSH_TO_DEV` for a push to `dev`, whose HEAD is about to be on
 /// origin/dev; every other run is a clean-tree run.
-fn stage_scope() -> wf_bucket::cache::Scope {
+pub(crate) fn stage_scope() -> wf_bucket::cache::Scope {
     if std::env::var_os("WF_PUSH_TO_DEV").is_some_and(|v| !v.is_empty()) { wf_bucket::cache::Scope::Pushed } else { wf_bucket::cache::Scope::Tree }
 }
 
@@ -743,6 +757,9 @@ fn stage_scope() -> wf_bucket::cache::Scope {
 /// the same as an earlier pass is replayed, the rest run.
 pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
     let tests = plan["stages"][stage].as_array().cloned().unwrap_or_default();
+    if rest.iter().any(|a| a == "--count") {
+        return print_lane_count(stage, &tests, rest);
+    }
     let root = tq::repo();
     let nx = match crate::infrastructure::nx::bin(&root) {
         Ok(nx) => nx,
@@ -772,17 +789,106 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
         },
         None => 4,
     };
+    let lane = rest.iter().position(|a| a == "--lane").and_then(|i| rest.get(i + 1)).map(String::as_str);
     let tests = match rest.iter().position(|a| a == "--shard") {
         Some(i) => match rest.get(i + 1).and_then(|v| parse_shard(v)) {
-            Some((index, count)) => shard_in_plan(stage, plan, index, count),
+            Some((index, count)) => match lane {
+                Some(lane) => shard_of(stage, &lane_tests(stage, lane, &tests), index, count),
+                None => shard_in_plan(stage, plan, index, count),
+            },
             None => {
                 println!("{}", json!({ "ok": false, "stage": stage, "error": "--shard wants <index>/<count> with 1 <= index <= count", "next": "--shard 2/4" }));
                 return 2;
             }
         },
-        None => tests,
+        None => lane.map_or(tests.clone(), |lane| lane_tests(stage, lane, &tests)),
     };
     run_package_stage(&nx, &root, stage, &tests, plan["sha"].as_str().unwrap_or_default(), parallel, rest.iter().any(|a| a == "--fresh"))
+}
+
+/// The seconds of work one shard of a lane is sized for.
+pub const SHARD_TARGET_S: u64 = 150;
+
+/// What a lane needs on this push: its live units' measured seconds over the target, rounded up, so the shards finish together, the units longer than the target, and the units with no measured
+/// weight yet. A new unit can only be measured by running, so each unmeasured unit is sized as one full shard of its own and listed for a warning. With `strict` a unit over the target fails;
+/// until the oversized units are split it is only reported and sets the shard size.
+#[derive(Debug)]
+pub struct LaneCount {
+    pub count: usize,
+    pub oversized: Vec<String>,
+    pub unmeasured: Vec<String>,
+}
+
+pub fn lane_shard_count(stage: &str, lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<LaneCount, String> {
+    let own = if matches!(stage, "typecheck-lint-unit-tests" | "flow-tests") { lane_tests(stage, lane, tests) } else { tests.to_vec() };
+    let by_name = matches!(stage, "browser-e2e-tests" | "android-e2e-tests" | "ios-e2e-tests");
+    let mut keys: Vec<String> = own.iter().map(|t| if by_name { t["name"].as_str().unwrap_or_default().to_string() } else { unit_key(t) }).collect();
+    keys.sort();
+    keys.dedup();
+    let (mut total, mut largest, mut oversized, mut unmeasured) = (0u64, 0u64, Vec::new(), Vec::new());
+    for key in &keys {
+        let Some(cost) = weights.units.get(key).copied() else {
+            unmeasured.push(key.clone());
+            continue;
+        };
+        if cost > target_s {
+            if strict {
+                return Err(format!("{key} of {lane} takes {cost} s, over the {target_s} s a shard is sized for: split the unit"));
+            }
+            oversized.push(format!("{key} ({cost} s)"));
+        }
+        total += cost;
+        largest = largest.max(cost);
+    }
+    let shard = target_s.max(largest).max(1);
+    let count = (total.div_ceil(shard) as usize) + unmeasured.len();
+    // one emulator at a time: the Android stage is one shard
+    let count = if stage == "android-e2e-tests" { count.min(1) } else { count };
+    Ok(LaneCount { count, oversized, unmeasured })
+}
+
+fn print_lane_count(stage: &str, tests: &[Value], rest: &[String]) -> i32 {
+    let value = |flag: &str| rest.iter().position(|a| a == flag).and_then(|i| rest.get(i + 1));
+    let Some(lane) = value("--lane") else {
+        println!("{}", json!({ "ok": false, "stage": stage, "error": "--count wants --lane <lane>", "next": "--lane rust-flow --count" }));
+        return 2;
+    };
+    let target = value("--target-s").and_then(|v| v.parse().ok()).unwrap_or(SHARD_TARGET_S);
+    match lane_shard_count(stage, lane, tests, &Weights::of_stage(stage), target, rest.iter().any(|a| a == "--strict")) {
+        Ok(c) => {
+            for key in &c.unmeasured {
+                eprintln!("::warning title=unmeasured unit::{key} of {lane} has no measured weight yet: it gets a shard of its own so this run measures it");
+            }
+            println!("{}", json!({ "ok": true, "stage": stage, "lane": lane, "count": c.count, "target_s": target, "oversized": c.oversized, "unmeasured": c.unmeasured }));
+            0
+        }
+        Err(error) => {
+            println!("{}", json!({ "ok": false, "stage": stage, "lane": lane, "error": error }));
+            1
+        }
+    }
+}
+
+/// The lane a plan entry of a package stage belongs to: the crates' clippy, unit, flow and contract tests run in the `rust-*` lanes, a package's scripts in the `node-*` ones,
+/// the checks or the flow half by stage. It is the lane the Nx target of the entry carries, so one stage can be dealt per toolchain.
+pub fn lane_of(stage: &str, test: &Value) -> Option<&'static str> {
+    let half = match stage {
+        "typecheck-lint-unit-tests" => "checks",
+        "flow-tests" => "flow",
+        _ => return None,
+    };
+    match (test["crate"].is_string(), test["package"].is_string(), half) {
+        (true, _, "checks") => Some("rust-checks"),
+        (true, _, _) => Some("rust-flow"),
+        (_, true, "checks") => Some("node-checks"),
+        (_, true, _) => Some("node-flow"),
+        _ => None,
+    }
+}
+
+/// The entries of `stage` that belong to `lane`.
+fn lane_tests(stage: &str, lane: &str, tests: &[Value]) -> Vec<Value> {
+    tests.iter().filter(|t| lane_of(stage, t) == Some(lane)).cloned().collect()
 }
 
 /// `--shard 2/4`: the second of four machines' parts of a package stage.
@@ -794,23 +900,43 @@ fn parse_shard(text: &str) -> Option<(usize, usize)> {
 
 /// The unit a test deals out as: a package (or crate) with all its kinds goes to one shard, so its tasks share the cache and the build, except the
 /// groups of a crate's flow, integration or e2e suite, which are slow tasks of their own and each deal out as a unit.
-fn unit_key(t: &Value) -> String {
+pub(crate) fn unit_key(t: &Value) -> String {
     let unit = t["package"].as_str().map(str::to_string).or_else(|| t["crate"].as_str().map(|c| format!("crate-{c}"))).unwrap_or_default();
     match (t["kind"].as_str(), t["group"].as_str()) {
         (Some("flow" | "contract" | "integration" | "e2e"), Some(group)) => format!("{unit}/{group}"),
+        // a package's skin-specific flow runs are independent vitest runs, each a unit of its own
+        (Some("flow-orca" | "flow-rn" | "flow-shadcn" | "flow-leetcode"), _) => format!("{unit}/{}", t["script"].as_str().unwrap_or_default()),
         _ => unit,
     }
 }
 
-/// What each unit of a stage costs on a shard, in seconds (`data/shard-weights.json`), and what one costs that is not listed.
+/// What each unit of a stage costs on a shard, in seconds (the pinned `shard-weights.json`), and what one costs that is not listed.
 pub struct Weights {
     pub units: std::collections::BTreeMap<String, u64>,
     pub default: u64,
 }
 
+/// The weights a run deals from: the file the run's first job pinned (`wf ci plan shard-weights --pin`), named by `WF_SHARD_WEIGHTS_FILE` or lying beside the `wf` binary, so every shard
+/// deals from one snapshot of what the CI database measured. There is no other source: a job without them fails rather than deal by a guess.
+#[cfg(not(test))]
+pub(crate) const PINNED_WEIGHTS: &str = "shard-weights.json";
+
+fn pinned_weights() -> Value {
+    #[cfg(test)]
+    return serde_json::from_str(include_str!("../../data/shard-weights.fixture.json")).expect("the weights fixture parses");
+    #[cfg(not(test))]
+    {
+        let named = std::env::var_os("WF_SHARD_WEIGHTS_FILE").map(PathBuf::from);
+        let beside = || std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join(PINNED_WEIGHTS)));
+        let path = named.or_else(beside).expect("no path for the pinned shard weights");
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("no pinned shard weights at {}: {e}; the run's build step pins them with `wf ci plan shard-weights --pin`", path.display()));
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("the pinned shard weights at {} do not parse: {e}", path.display()))
+    }
+}
+
 impl Weights {
     pub fn of_stage(stage: &str) -> Weights {
-        let all: Value = serde_json::from_str(include_str!("../../data/shard-weights.json")).expect("shard-weights.json parses");
+        let all = pinned_weights();
         let at = &all["stages"][stage];
         let units = at["units"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_u64()?))).collect()).unwrap_or_default();
         Weights { units, default: at["default"].as_u64().unwrap_or(1).max(1) }
@@ -852,7 +978,7 @@ fn fnv(text: &str) -> u64 {
 
 /// The git object id of `path` (a directory or a file) at `sha`; empty when git does not know it.
 fn object_id(repo: &Path, sha: &str, path: &str) -> String {
-    let out = std::process::Command::new("git").args(["rev-parse", "--verify", "-q", &format!("{sha}:{path}")]).current_dir(repo).output();
+    let out = waits::output(std::process::Command::new("git").args(["rev-parse", "--verify", "-q", &format!("{sha}:{path}")]).current_dir(repo), std::time::Duration::from_secs(300));
     out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
 }
 
@@ -1159,6 +1285,46 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_lane_s_live_units_when_counted_then_shards_are_the_work_over_the_target_and_an_unmeasured_unit_fails() {
+        // Given a flow stage with one crate unit and one package unit, weighed by the fixture
+        let tests = vec![json!({"crate": "pipeline", "kind": "flow", "group": "nx_cache"}), json!({"crate": "deploy", "kind": "flow"})];
+        let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
+        // When counted against a 300 s target, then the oversized unit sets the shard size and is reported
+        let c = super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, false).unwrap();
+        assert_eq!((c.count, c.oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
+        // Then strict mode fails on it, and a lane with no live unit needs no shard
+        assert!(super::lane_shard_count("flow-tests", "rust-flow", &tests, &weights, 300, true).unwrap_err().contains("split the unit"));
+        assert_eq!(super::lane_shard_count("flow-tests", "node-flow", &tests, &weights, 300, true).unwrap().count, 0);
+        // And a unit without a measured weight gets a shard of its own and is listed
+        let none = super::Weights { units: Default::default(), default: 1 };
+        let c = super::lane_shard_count("flow-tests", "rust-flow", &tests, &none, 300, false).unwrap();
+        assert_eq!((c.count, c.unmeasured.len()), (2, 2));
+    }
+
+    #[test]
+    fn given_a_packages_skin_flow_runs_when_keyed_then_each_script_is_a_unit_of_its_own_and_the_plain_flow_is_the_package() {
+        let entry = |kind: &str, script: &str| json!({"kind": kind, "package": "mla-tamagui", "script": script});
+        assert_eq!(super::unit_key(&entry("flow", "test:flow")), "mla-tamagui");
+        assert_eq!(super::unit_key(&entry("flow-orca", "test:flow:orca")), "mla-tamagui/test:flow:orca");
+        assert_eq!(super::unit_key(&entry("flow-shadcn", "test:flow:shadcn")), "mla-tamagui/test:flow:shadcn");
+        assert_eq!(super::unit_key(&entry("flow-leetcode", "test:flow:leetcode")), "mla-tamagui/test:flow:leetcode");
+    }
+
+    #[test]
+    fn given_a_stage_shared_by_two_toolchains_when_dealt_by_lane_then_each_lane_holds_only_its_own_units() {
+        // Given the typecheck stage holding a crate's clippy and a package's lint, and the flow stage a crate's and a package's flow test
+        let clippy = json!({ "kind": "clippy", "crate": "wf" });
+        let lint = json!({ "kind": "lint", "package": "@app/x" });
+        let crate_flow = json!({ "kind": "flow", "crate": "wf", "group": "a" });
+        let package_flow = json!({ "kind": "flow", "package": "@app/x" });
+        // When each is asked for its lane
+        let lanes = [super::lane_of("typecheck-lint-unit-tests", &clippy), super::lane_of("typecheck-lint-unit-tests", &lint), super::lane_of("flow-tests", &crate_flow), super::lane_of("flow-tests", &package_flow), super::lane_of("integration-tests", &crate_flow)];
+        // Then rust and node entries never share a lane, and a stage with no lanes yields none
+        assert_eq!(lanes, [Some("rust-checks"), Some("node-checks"), Some("rust-flow"), Some("node-flow"), None]);
+        assert_eq!(super::lane_tests("flow-tests", "rust-flow", &[crate_flow.clone(), package_flow]), vec![crate_flow]);
+    }
+
     fn dealt(stage: &str, names: &[&str]) -> (Vec<String>, Vec<String>) {
         use super::{shard_names, Weights};
         let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
@@ -1251,7 +1417,7 @@ mod tests {
 
     #[test]
     fn the_files_that_shape_the_nx_graph_are_its_config_plugins_test_headers_and_manifests() {
-        for f in ["nx.json", ".nxignore", "tooling/nx/e2e-tests.js", "e2e/voice-edit.lua", "frontend/mla-tamagui/features/settings/package.json", "frontend/mla-tamagui/features/leetcode/project.json", "backend/Cargo.toml"] {
+        for f in ["nx.json", ".nxignore", "tooling/nx/lua.ts", "e2e/voice-edit.lua", "frontend/mla-tamagui/features/settings/package.json", "frontend/mla-tamagui/features/leetcode/project.json", "backend/Cargo.toml"] {
             assert!(shapes_the_nx_graph(f), "{f}");
         }
         for f in ["docs/plan.md", "clis/wf/src/main.rs", "e2e/README.md", "frontend/mla-tamagui/app/_layout.tsx"] {
@@ -1270,6 +1436,8 @@ mod tests {
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/ci_comment.rs", "clis/pipeline/src/infrastructure/nx.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/test_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_cache.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_hash.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/Cargo.toml"]), "changed", dir), "a manifest moves what the suite builds");
         for other in ["clis/pipeline/src/infrastructure/legs.rs", "clis/pipeline/src/infrastructure/image_hash.rs", "clis/pipeline/src/brand_new_module.rs", "clis/pipeline/tests/flow/pipeline.rs"] {
             assert!(!contract_selected(&changed(&[other]), "changed", dir), "{other} does not touch Nx");

@@ -176,5 +176,96 @@
     "expect": {
       "ok": false
     }
+  },
+  {
+    "name": "output returns what the program printed on both streams and its exit code",
+    "op": "output",
+    "what": "the child to exit",
+    "argv": [
+      "sh",
+      "-c",
+      "printf hi; printf err >&2; exit 3"
+    ],
+    "withinMs": 5000,
+    "expect": {
+      "ok": true,
+      "code": 3,
+      "stdout": "hi",
+      "stderr": "err"
+    }
+  },
+  {
+    "name": "output reads a large stdout without stalling the child",
+    "op": "output",
+    "what": "the child to exit",
+    "argv": [
+      "sh",
+      "-c",
+      "head -c 300000 /dev/zero | tr '\\000' x"
+    ],
+    "withinMs": 10000,
+    "expect": {
+      "ok": true,
+      "code": 0,
+      "stdoutBytes": 300000
+    }
+  },
+  {
+    "name": "output kills a program that outlives its deadline and names the wait",
+    "op": "output",
+    "what": "the child to exit",
+    "argv": [
+      "sleep",
+      "5"
+    ],
+    "withinMs": 100,
+    "expect": {
+      "ok": false,
+      "message": "the child to exit did not happen within 100 ms"
+    }
+  },
+  {
+    "name": "status returns the exit code of the program",
+    "op": "status",
+    "what": "the child to exit",
+    "argv": [
+      "sh",
+      "-c",
+      "exit 4"
+    ],
+    "withinMs": 5000,
+    "expect": {
+      "ok": true,
+      "code": 4
+    }
+  },
+  {
+    "name": "status kills a program that outlives its deadline and names the wait",
+    "op": "status",
+    "what": "the child to exit",
+    "argv": [
+      "sleep",
+      "5"
+    ],
+    "withinMs": 100,
+    "expect": {
+      "ok": false,
+      "message": "the child to exit did not happen within 100 ms"
+    }
+  },
+  {
+    "name": "output feeds the input to the child's stdin and closes it",
+    "op": "output",
+    "what": "the child to exit",
+    "argv": [
+      "cat"
+    ],
+    "input": "hello",
+    "withinMs": 5000,
+    "expect": {
+      "ok": true,
+      "code": 0,
+      "stdout": "hello"
+    }
   }
 ]

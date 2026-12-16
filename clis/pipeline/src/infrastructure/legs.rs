@@ -53,12 +53,11 @@ fn in_repo(program: &str, dir: Option<&Path>) -> Command {
 }
 
 fn git_ok(dir: Option<&Path>, args: &[&str]) -> bool {
-    in_repo("git", dir)
+    waits::status(in_repo("git", dir)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
+        .stderr(Stdio::null()), std::time::Duration::from_secs(300))
         .is_ok_and(|s| s.success())
 }
 
@@ -69,13 +68,12 @@ const NOT_SHIPPED: &[&str] = &["**/__tests__/**", "**/*.test.*", "**/*.md"];
 /// switch to (`manage-package-manager-versions`): the one installed is the pinned one, and the check is 0.4 s of every call.
 fn affected_since(dir: Option<&Path>, sha: &str) -> Result<Vec<String>, String> {
     let ignore = NOT_SHIPPED.iter().map(|p| format!("--changed-files-ignore-pattern={p}"));
-    let out = in_repo("pnpm", dir)
+    let out = waits::output(in_repo("pnpm", dir)
         .env("npm_config_manage_package_manager_versions", "false")
         .args(["--filter".to_string(), format!("...[{sha}]")])
         .args(ignore)
         .args(["list", "--depth", "-1", "--json"])
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null()), std::time::Duration::from_secs(600))
         .map_err(|e| format!("cannot run pnpm: {e}"))?;
     let (text, errors) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     // a pnpm that fails prints an error object (or nothing) and must never read as "nothing changed"
@@ -115,7 +113,7 @@ impl Reasons {
         let mut args = vec!["diff", "--name-only", sha.as_str(), "HEAD", "--"];
         args.extend(extra);
         args.push(lockfile);
-        let out = in_repo("git", dir).args(&args).stdin(Stdio::null()).output().map_err(|e| format!("cannot run git: {e}"))?;
+        let out = waits::output(in_repo("git", dir).args(&args).stdin(Stdio::null()), std::time::Duration::from_secs(300)).map_err(|e| format!("cannot run git: {e}"))?;
         if !out.status.success() {
             return Err(format!("git diff {sha} HEAD failed: {}", String::from_utf8_lossy(&out.stderr).trim().chars().take(200).collect::<String>()));
         }
@@ -317,13 +315,13 @@ mod changed_images_tests {
     fn given_the_hashes_of_three_images_when_one_moved_and_one_cannot_be_hashed_then_those_two_are_named() {
         // Given three images, the second moved between the two commits and the third cannot be hashed at the running one
         let then = |image: &str| if image == "stt" { Err("no Dockerfile".to_string()) } else { Ok(format!("{image}-1")) };
-        let now = |image: &str| Ok(if image == "opencode-server" { "opencode-server-2".to_string() } else { format!("{image}-1") });
+        let now = |image: &str| Ok(if image == "mla-map" { "mla-map-2".to_string() } else { format!("{image}-1") });
 
         // When the changed images are listed
-        let moved = changed_images(&["remote-chat-agent", "opencode-server", "stt"], &then, &now);
+        let moved = changed_images(&["remote-chat-agent", "mla-map", "stt"], &then, &now);
 
         // Then the moved one and the one that cannot be shown unchanged are named, in order
-        assert_eq!(moved, ["opencode-server", "stt"]);
+        assert_eq!(moved, ["mla-map", "stt"]);
     }
 }
 

@@ -30,7 +30,7 @@ export function createSettingsPortDoubles(
 ): SettingsPortDoubles {
   let chatText: ChatTextPreference | null = null;
   const recorded: SettingsPortDoubles['recorded'] = {
-    appearance: 'system',
+    appearance: 'dark',
     notificationsEnabled: false,
     lastUpdateCheckAt: null,
     checks: 0,

@@ -104,7 +104,7 @@
   {
    "name": "upgrade",
    "status": "not-applicable",
-   "note": "the service's opencode version is its image's (backend/remote-chat-agent/opencode-server/Dockerfile)"
+   "note": "the service's opencode version is its image's (infra/rca-exec/Dockerfile)"
   },
   {
    "name": "uninstall",

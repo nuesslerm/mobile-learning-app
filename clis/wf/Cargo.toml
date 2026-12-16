@@ -18,8 +18,11 @@ path = "src/main.rs"
 wf-kit = { path = "../wf-kit" }
 rca = { path = "../rca" }
 wf-bench = { path = "../wf-bench" }
+perf-stream = { path = "../perf-stream" }
 knowledge = { path = "../knowledge" }
 wf-bucket = { path = "../wf-bucket" }
+fuzzer-store = { version = "0.1.5", registry = "mla" }
+tokio = { version = "1", features = ["rt"] }
 wf-lib = { path = "../lib" }
 wf-harness = { path = "../wf-harness" }
 harness-flow = { path = "../harness-flow" }
@@ -33,7 +36,7 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 agent-config-sync = { path = "../agent-config-sync" }
 cli-http = { path = "../http" }
 telemetry = { version = "0.1", registry = "mla", features = ["cli"] }
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 tempfile = "3"
 
 [dev-dependencies]

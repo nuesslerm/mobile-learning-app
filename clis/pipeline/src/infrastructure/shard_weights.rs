@@ -1,4 +1,4 @@
-//! `wf ci plan shard-weights [--write] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]`: the cost of each flow, typecheck, integration, cli-e2e,
+//! `wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--send]] [--sealed-file <path>]`: `--pin` writes the weights the database measures beside the run's `wf` binary so every shard of the run deals from one snapshot; the cost of each flow, typecheck, integration, cli-e2e,
 //! browser and Android unit as the CI database measured it, in the format of `data/shard-weights.json`, so the shard split follows what the stages took and not a
 //! guess. The measure is the shard runner's own span of the unit (`CI_UNIT`); a unit it has none for falls back to its Nx tasks (`CI_TASK`: the milliseconds of
 //! every task that ran). A unit's cost in one run is that sum; its weight is the median over the runs, in seconds. `--report` sets the split of one run against
@@ -20,7 +20,7 @@ fn stage_of(job: &str, task: &str) -> Option<&'static str> {
     let base = job.split(" (").next().unwrap_or(job);
     if base == "core-tests" {
         let target = crate::infrastructure::nx_ledger::target_of(task);
-        return ["test:flow", "test:contract", "cargo-flow", "cargo-contract"].contains(&target).then_some("flow-tests");
+        return ["test:flow", "test:flow:orca", "test:flow:rn", "test:flow:shadcn", "test:flow:leetcode", "test:contract", "cargo-flow", "cargo-contract"].contains(&target).then_some("flow-tests");
     }
     STAGES.into_iter().find(|s| *s == base)
 }
@@ -36,6 +36,9 @@ pub(crate) fn unit_of(stage: &str, task: &str) -> Option<String> {
     }
     if stage == "flow-tests" && project.starts_with("crate-") && target.starts_with("cargo-contract-") {
         return Some(format!("{project}/{}", &target["cargo-contract-".len()..]));
+    }
+    if stage == "flow-tests" && !project.starts_with("crate-") && matches!(target, "test:flow:orca" | "test:flow:rn" | "test:flow:shadcn" | "test:flow:leetcode") {
+        return Some(format!("{project}/{target}"));
     }
     if stage == "cli-e2e-tests" && project.starts_with("crate-") && target.starts_with("cargo-e2e-") && target != "cargo-e2e-smoke" {
         return Some(format!("{project}/{}", &target["cargo-e2e-".len()..]));
@@ -94,21 +97,59 @@ pub fn preferring_units(spans: BTreeMap<String, BTreeMap<String, u64>>, tasks: B
 }
 
 /// The weights file with the measured units replaced and the rest kept, units longest first.
-pub fn merged(existing: &Value, measured: &BTreeMap<String, BTreeMap<String, u64>>, runs: usize) -> Value {
-    let mut file = existing.clone();
-    for (stage, units) in measured {
-        let slot = &mut file["stages"][stage.as_str()];
-        let mut all: BTreeMap<String, u64> = slot["units"].as_object().map(|m| m.iter().filter_map(|(k, v)| v.as_u64().map(|n| (k.clone(), n))).collect()).unwrap_or_default();
-        all.extend(units.iter().map(|(k, v)| (k.clone(), *v)));
-        let mut ordered: Vec<(String, u64)> = all.into_iter().collect();
-        ordered.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        slot["units"] = Value::Object(ordered.into_iter().map(|(k, v)| (k, json!(v))).collect::<Map<_, _>>());
+/// What `measure` read: the seconds per stage and unit, and how many runs, unit rows and task rows they come from.
+pub struct Measured {
+    pub seconds: BTreeMap<String, BTreeMap<String, u64>>,
+    pub runs: usize,
+    pub unit_rows: usize,
+    pub task_rows: usize,
+}
+
+/// The weights the CI database measures: per stage and unit, the median seconds over its runs (a unit's span, else its Nx tasks that ran), with the runs, unit rows and task rows read.
+pub fn measure(db: &std::path::Path) -> Result<Measured, String> {
+    let ran_tasks = ci_db::tasks_in(db, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>())?;
+    let units = ci_db::ran_unit_rows_at(db)?;
+    let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
+    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
+}
+
+/// `measure` over the Postgres copy of the CI database (`wf ci db pg-load` keeps it current), whose URI is the secret `secret`.
+pub fn measure_pg(secret: &str) -> Result<Measured, String> {
+    use wf_bucket::ci_pg::rows;
+    let ran_tasks = rows(secret, "SELECT run_id AS \"RUN_ID\", job AS \"JOB\", task AS \"TASK\", ms AS \"MS\" FROM nx_tasks WHERE outcome = 'ran'")?;
+    let units = rows(secret, "SELECT run_id AS \"RUN_ID\", stage AS \"STAGE\", unit AS \"UNIT\", ms AS \"MS\" FROM shard_units WHERE outcome = 'ran'")?;
+    let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
+    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
+}
+
+/// The weights a run deals from, measured from the CI database: per stage the median seconds of each unit over its runs, and the stage's median as the default for a unit not measured yet. A stage
+/// the database holds no measurement for is an error: there is nothing to deal by, and a guess would only hide that the database lost its history.
+fn weights_of(measured: &BTreeMap<String, BTreeMap<String, u64>>) -> Result<Value, String> {
+    let mut stages = Map::new();
+    for stage in STAGES {
+        let units = measured.get(stage).filter(|u| !u.is_empty()).ok_or_else(|| format!("the CI database holds no measured unit of {stage}"))?;
+        let mut seconds: Vec<u64> = units.values().copied().collect();
+        seconds.sort_unstable();
+        let mut ordered: Vec<(&String, &u64)> = units.iter().collect();
+        ordered.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+        stages.insert(stage.to_string(), json!({"default": seconds[seconds.len() / 2].max(FLOOR_S), "units": ordered.into_iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>()}));
     }
-    let note = format!("Measured units regenerated from CI_UNIT, else CI_TASK (median of the ran spans over {runs} run(s)) by `wf ci plan shard-weights --write`.");
-    let about = file["about"].as_str().unwrap_or_default();
-    let base = about.split(" Measured units regenerated").next().unwrap_or(about);
-    file["about"] = json!(format!("{base} {note}").trim().to_string());
-    file
+    Ok(json!({"schema": 1, "stages": stages}))
+}
+
+/// `--pin <path>`: write the weights the CI database measures to `path`, which the run's jobs read from beside their `wf` binary; an error when the database cannot give them.
+fn pin_to(measured: Result<Measured, String>, path: &str) -> Option<i32> {
+    let weights = match measured.and_then(|m| weights_of(&m.seconds)) {
+        Ok(w) => w,
+        Err(e) => return fail(e, "the CI database needs the measured runs `wf ci db merge` and `wf ci db pg-load` keep"),
+    };
+    match std::fs::write(path, format!("{}\n", serde_json::to_string_pretty(&weights).unwrap_or_default())) {
+        Ok(()) => {
+            println!("{}", json!({"ok": true, "pinned": path, "stages": weights["stages"].as_object().map_or(0, |m| m.len())}));
+            Some(0)
+        }
+        Err(e) => fail(format!("{path}: {e}"), "--pin <path>"),
+    }
 }
 
 fn fail(error: impl Into<String>, next: &str) -> Option<i32> {
@@ -188,22 +229,26 @@ pub fn shard_counts<'a>(jobs: impl IntoIterator<Item = &'a str>) -> BTreeMap<Str
 }
 
 fn flags_help() -> &'static str {
-    "wf ci plan shard-weights [--write] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]"
+    "wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--send]] [--sealed-file <path>]"
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
-    let (mut write, mut report_mode, mut send, mut sealed, mut out, mut run_id) = (false, false, false, None, None, None);
+    let (mut report_mode, mut send, mut sealed, mut run_id) = (false, false, None, None);
+    let (mut pin, mut from) = (None, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--write" => write = true,
+            "--pin" => pin = it.next().cloned(),
+            "--from" => from = it.next().cloned(),
             "--report" => report_mode = true,
             "--send" => send = true,
             "--run" => run_id = it.next().cloned(),
             "--sealed-file" => sealed = it.next().cloned(),
-            "--out" => out = it.next().cloned(),
             other => return fail(format!("unknown argument {other}"), flags_help()),
         }
+    }
+    if let (Some(path), Some(secret)) = (&pin, &from) {
+        return pin_to(measure_pg(secret), path);
     }
     let work = match &sealed {
         None => Working::fetch(),
@@ -213,25 +258,17 @@ pub fn run(args: &[String]) -> Option<i32> {
         Ok(w) => w,
         Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
+    if let Some(path) = pin {
+        return pin_to(measure(&work.path), &path);
+    }
     if report_mode {
         return report_run(&work, run_id, send);
     }
-    let ran_tasks = ci_db::tasks_in(&work.path, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>());
-    let (tasks, units) = match (ran_tasks, ci_db::ran_unit_rows_at(&work.path)) {
-        (Ok(t), Ok(u)) => (t, u),
-        (Err(e), _) | (_, Err(e)) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+    let Measured { seconds: measured, runs, unit_rows, task_rows } = match measure(&work.path) {
+        Ok(m) => m,
+        Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
-    let runs = tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    let measured = preferring_units(costs_of_units(&units), costs(&tasks));
-    let path = out.map(std::path::PathBuf::from).unwrap_or_else(|| wf_kit::root::repo_root().join("clis/pipeline/data/shard-weights.json"));
-    let existing: Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| json!({"schema": 1, "stages": {}}));
-    let next = merged(&existing, &measured, runs);
-    if write {
-        if let Err(e) = std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&next).unwrap_or_default())) {
-            return fail(format!("{}: {e}", path.display()), "--out <path>");
-        }
-    }
-    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": units.len(), "nx_tasks": tasks.len()}, "written": write.then(|| path.display().to_string()), "weights": next["stages"]}));
+    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": weights_of(&measured).ok().map(|w| w["stages"].clone())}));
     Some(0)
 }
 
@@ -338,17 +375,18 @@ mod tests {
     }
 
     #[test]
-    fn given_a_weights_file_when_measured_units_are_merged_then_they_replace_the_old_ones_and_the_others_stay_longest_first() {
-        let existing = json!({"schema": 1, "about": "Seeded.", "stages": {"flow-tests": {"default": 40, "units": {"crate-a": 300, "crate-b": 10}}}});
-        let mut measured = BTreeMap::new();
-        measured.insert("flow-tests".to_string(), BTreeMap::from([("crate-b".to_string(), 500u64), ("crate-c".to_string(), 20u64)]));
-
-        let file = merged(&existing, &measured, 3);
-
-        let units: Vec<(&String, &Value)> = file["stages"]["flow-tests"]["units"].as_object().unwrap().iter().collect();
-        assert_eq!(units.iter().map(|(k, v)| (k.as_str(), v.as_u64().unwrap())).collect::<Vec<_>>(), vec![("crate-b", 500), ("crate-a", 300), ("crate-c", 20)]);
-        assert_eq!(file["stages"]["flow-tests"]["default"], 40);
-        assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNIT, else CI_TASK"));
-        assert_eq!(merged(&file, &measured, 3)["about"], file["about"]);
+    fn given_measured_units_when_the_weights_are_made_then_each_stage_defaults_to_its_median_and_a_stage_without_a_measurement_is_an_error() {
+        // Given every stage measured with three units of 10, 20 and 300 s but one stage left out
+        let units = || BTreeMap::from([("a".to_string(), 10u64), ("b".to_string(), 20), ("c".to_string(), 300)]);
+        let mut measured: BTreeMap<String, BTreeMap<String, u64>> = STAGES.iter().map(|s| (s.to_string(), units())).collect();
+        measured.remove("android-e2e-tests");
+        // When the weights are made
+        let missing = weights_of(&measured);
+        measured.insert("android-e2e-tests".to_string(), units());
+        let complete = weights_of(&measured).unwrap();
+        // Then the missing stage is named in an error, and a complete set defaults each stage to the median 20 s with its units longest first
+        assert!(missing.unwrap_err().contains("android-e2e-tests"));
+        assert_eq!(complete["stages"]["browser-e2e-tests"]["default"], 20);
+        assert_eq!(complete["stages"]["browser-e2e-tests"]["units"].as_object().unwrap().keys().next().unwrap(), "c");
     }
 }

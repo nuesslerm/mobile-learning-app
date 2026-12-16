@@ -1,6 +1,6 @@
 import { act, createSession, renderScreen, waitFor } from '@lib/flow-test-harness';
 import { SegmentedControl } from '@lib/tamagui-design-system';
-import { thumbGeometry } from '@lib/tamagui-design-system/ui/segmented-control';
+import { thumbGeometry } from '@lib/tamagui-design-system/molecules/segmented-control';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 

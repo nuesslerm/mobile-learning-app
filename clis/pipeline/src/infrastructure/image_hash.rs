@@ -6,9 +6,8 @@ use crate::infrastructure::copy_closure::{copy_sources, path_closure_by};
 use crate::domain::docker_ignore::DockerIgnore;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 pub struct Image {
     pub name: &'static str,
@@ -27,7 +26,6 @@ const fn image(name: &'static str, dockerfile: &'static str, context: &'static s
 pub const IMAGES: &[Image] = &[
     image("remote-chat-agent", "backend/remote-chat-agent/Dockerfile", ".", &["backend/remote-chat-agent/service"]),
     image("remote-chat-agent-stt", "backend/remote-chat-agent/stt/Dockerfile", "backend/remote-chat-agent/stt", &[]),
-    image("opencode-server", "backend/remote-chat-agent/opencode-server/Dockerfile", ".", &[]),
     image("leetcode-backend", "backend/leetcode-backend/Dockerfile", ".", &["backend/leetcode-backend/service"]),
     image("leetcode-auth-cookie-capture", "backend/leetcode-auth-cookie-capture/Dockerfile", ".", &["backend/leetcode-auth-cookie-capture/service"]),
     image("reporting-service", "backend/reporting-service/Dockerfile", ".", &["backend/reporting-service/service"]),
@@ -45,7 +43,7 @@ const COMPOSE_DIRS: &[(&str, &str)] = &[];
 /// Images a release needs besides the app's own: the sidecars its compose file pulls on the same tag.
 pub fn release_companions(app: &str) -> &'static [&'static str] {
     match app {
-        "remote-chat-agent" => &["remote-chat-agent-stt", "opencode-server"],
+        "remote-chat-agent" => &["remote-chat-agent-stt"],
         _ => &[],
     }
 }
@@ -64,7 +62,7 @@ const fn service_image(service: &'static str, container: &'static str, image: &'
 /// The compose services of `app` that run an image of their own, the app's own service first (a gradual redeploy always moves that one). A
 /// service whose image inputs did not change is left on the tag it runs; a service listed here is one the redeploy request may tag alone.
 pub fn service_images(app: &str) -> &'static [ServiceImage] {
-    const RCA: [ServiceImage; 3] = [service_image("agent", "remote-chat-agent", "remote-chat-agent"), service_image("opencode", "remote-chat-agent-opencode", "opencode-server"), service_image("stt", "remote-chat-agent-stt", "remote-chat-agent-stt")];
+    const RCA: [ServiceImage; 2] = [service_image("agent", "remote-chat-agent", "remote-chat-agent"), service_image("stt", "remote-chat-agent-stt", "remote-chat-agent-stt")];
     match app {
         "remote-chat-agent" => &RCA,
         _ => &[],
@@ -89,11 +87,7 @@ impl Tree<'_> {
         if let Some(dir) = self.dir {
             cmd.current_dir(dir);
         }
-        let mut child = cmd.args(args).stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("cannot run git: {e}"))?;
-        if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-            pipe.write_all(text.as_bytes()).map_err(|e| format!("git {args:?}: {e}"))?;
-        }
-        let out = child.wait_with_output().map_err(|e| format!("git {args:?}: {e}"))?;
+        let out = waits::output_with_input(cmd.args(args), stdin.map(str::as_bytes), std::time::Duration::from_secs(300)).map_err(|e| format!("git {args:?}: {e}"))?;
         if !out.status.success() {
             return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim().chars().take(200).collect::<String>()));
         }

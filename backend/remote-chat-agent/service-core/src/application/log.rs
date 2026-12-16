@@ -20,6 +20,10 @@ pub struct Tail {
 /// A field that holds a credential is kept out of the tail whatever the call site passed.
 fn secret_key(key: &str) -> bool {
     let key = key.to_ascii_lowercase();
+    // `prompt_tokens`, `cache_read_tokens`: counts of what a model used, not a credential
+    if key.ends_with("_tokens") {
+        return false;
+    }
     ["token", "secret", "password", "authorization", "cookie", "bearer", "credential", "api_key", "apikey"].iter().any(|word| key.contains(word))
 }
 
@@ -150,6 +154,16 @@ pub fn error(event: &str, meta: &[(&str, Value)]) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn given_a_token_count_and_a_token_when_an_event_is_kept_then_the_count_is_shown_and_the_token_is_not() {
+        // Given an event with a model's token counts and a credential
+        let tail = Tail::new(4);
+        tail.record(Level::Info, "x", &[("prompt_tokens", json!(100)), ("cache_read_tokens", json!(5)), ("refresh_token", json!("abc")), ("token", json!("def"))]);
+        // When it is read back, Then the counts are the numbers and both credentials are hidden
+        let meta = tail.recent(1, Level::Info).0[0].meta.clone();
+        assert_eq!(meta, json!({ "prompt_tokens": 100, "cache_read_tokens": 5, "refresh_token": "<redacted>", "token": "<redacted>" }));
+    }
 
     #[test]
     fn given_more_events_than_it_keeps_when_read_then_the_newest_come_back_oldest_first_filtered_by_level_and_a_credential_field_is_never_kept() {

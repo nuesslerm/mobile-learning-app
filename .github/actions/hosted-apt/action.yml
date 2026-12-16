@@ -21,6 +21,8 @@ runs:
         if [ -z "$missing" ]; then echo "apt: nothing to install ($PACKAGES)"; exit 0; fi
         sudo dpkg --configure -a
         getent hosts archive.ubuntu.com >/dev/null || { echo "::error::no Ubuntu mirror resolves from this runner"; exit 1; }
+        # packages.microsoft.com answers 403 from some runners and fails every apt-get update; nothing here installs from it.
+        sudo grep -lE 'packages\.microsoft\.com' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
         opts=(-o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
         # The runner's default mirror (a mirror+file: list) is the one that has answered 400 or timed out for minutes on end: after the first failure the sources point at one
         # mirror directly, and each later attempt at another.

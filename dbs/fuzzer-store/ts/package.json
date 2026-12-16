@@ -1,0 +1,39 @@
+{
+  "name": "@db/fuzzer-store",
+  "arch": {
+    "type": "db-ts"
+  },
+  "version": "0.0.0",
+  "private": true,
+  "description": "Schemas for recorded fuzzer journeys and crawl evidence.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint -c ../../../frontend/.oxlintrc.json --deny-warnings",
+    "generate": "wf check --db-drift --write",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@typescript/native": "catalog:"
+  }
+}

@@ -2,7 +2,7 @@
 //! device-emulation flags, the context options as CDP overrides, the page bindings and init scripts, the harness page
 //! (`/_mcp/device-frame`) with its `__shell` bridge, the mock keyboard, and the safe-area and identity overrides the
 //! Node daemon applies after every navigation. Not reproduced: video, the audio file, the tailnet proxy, platform fonts.
-use cdp::attached::{device_frame_url, fitted_shell_size, Attached};
+use cdp::attached::{device_frame_url, fitted_shell_size, Attached, Frame};
 use cdp::launch::{find_chromium, launch, Launched};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -251,23 +251,23 @@ impl Session {
     }
 
     /// The committed URL of the harness's app frame, if it exists yet.
-    fn app_frame_url(&mut self) -> Option<String> {
-        self.page.frames().ok()?.into_iter().find(|f| f.name == "device-frame-app").map(|f| f.url)
+    fn app_frame(&mut self) -> Option<Frame> {
+        self.page.frames().ok()?.into_iter().find(|f| f.name == "device-frame-app")
     }
 
     /// Waits until the app frame has committed a document other than `before` and finished loading, so what follows a
     /// navigation sees the page and not a blank or the previous frame. `Page.navigate` and the bridge's `setTarget` return
     /// before that. A frame that never leaves `before` is an error: the navigation did not happen.
-    fn wait_app_loaded(&mut self, before: Option<String>, url: &str) -> Res<()> {
+    fn wait_app_loaded(&mut self, before: Option<&str>, marked: bool, url: &str) -> Res<()> {
         let started = Instant::now();
-        let mut arrived = before.as_deref().is_none_or(|b| b == url);
+        let mut arrived = before.is_none();
         let mut shown = "no app frame".to_string();
         let loaded = waits::wait_until("the app frame loads", NAVIGATION_WAIT, || {
             let frame = self.page.find_frame_named("device-frame-app", Duration::from_millis(200)).ok().flatten()?;
-            arrived = arrived || before.as_deref() != Some(frame.url.as_str());
-            if arrived && frame.url != "about:blank" {
-                let state = self.page.eval_in_frame(&frame.id, "document.readyState").ok();
-                if started.elapsed() >= LOAD_WAIT || state.as_ref().and_then(Value::as_str) == Some("complete") {
+            if frame.url != "about:blank" {
+                let state = self.page.eval_in_frame(&frame.id, "({ leaving: Boolean(window.__wfLeaving), ready: document.readyState })").ok();
+                arrived = arrived || before != Some(frame.url.as_str()) || (marked && state.as_ref().is_some_and(|s| s["leaving"] == false));
+                if arrived && (started.elapsed() >= LOAD_WAIT || state.as_ref().is_some_and(|s| s["ready"] == "complete")) {
                     return Some(());
                 }
             }
@@ -297,9 +297,16 @@ impl Session {
             return self.emulate_device();
         }
         if self.device.shell_ready {
-            let before = self.app_frame_url();
-            self.page.eval_page(&format!("window.__shell?.setTarget({})", json!(url)))?;
-            self.wait_app_loaded(before, url)?;
+            let before = self.app_frame();
+            let marked = before.as_ref().is_some_and(|frame| self.page.eval_in_frame(&frame.id, "window.__wfLeaving = true").is_ok());
+            let accepted = self.page.eval_page(&format!(
+                "(() => {{ const url = {}; const frame = document.querySelector('iframe[name=device-frame-app]'); const sameSource = frame && frame.src === new URL(url, location.href).href; if (!window.__shell?.setTarget(url)) return false; if (sameSource) frame.src = url; return true; }})()",
+                json!(url)
+            ))?;
+            if accepted != true {
+                return Err(format!("the app frame refused {url}"));
+            }
+            self.wait_app_loaded(before.as_ref().map(|frame| frame.url.as_str()), marked, url)?;
             return self.emulate_device();
         }
         let d = &self.device;
@@ -319,7 +326,7 @@ impl Session {
         if self.device.keyboard_mock {
             self.device.polling = true;
         }
-        self.wait_app_loaded(None, url)
+        self.wait_app_loaded(None, false, url)
     }
 
     /// Points `eval` and what is built on it at the app frame (or the editable frame inside it), as `getAppTarget` does.

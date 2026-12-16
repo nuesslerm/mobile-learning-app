@@ -39,7 +39,7 @@ fn installed(root: &Path, bin: &str, path: Option<&OsStr>) -> String {
     if let Some(path) = path {
         command.env("PATH", path);
     }
-    let out = command.arg("--version").current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success());
+    let out = waits::output(command.arg("--version").current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(600)).ok().filter(|o| o.status.success());
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let mut words = text.split_whitespace();
     let word = if bin == "rustc" { words.nth(1) } else { words.next() };
@@ -76,9 +76,9 @@ pub fn pinned_path(root: &Path) -> Option<OsString> {
                 return None;
             }
             let spec = format!("{tool}@{version}");
-            let where_ = || Command::new("mise").args(["where", &spec]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success());
+            let where_ = || waits::output(Command::new("mise").args(["where", &spec]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(120)).ok().filter(|o| o.status.success());
             // Install the pinned version when mise lacks it (a `where` of a missing one fails), then ask again.
-            let out = where_().or_else(|| Command::new("mise").args(["install", "-y", &spec]).current_dir(root).stdin(Stdio::null()).stdout(Stdio::null()).status().ok().filter(|s| s.success()).and_then(|_| where_()))?;
+            let out = where_().or_else(|| waits::status(Command::new("mise").args(["install", "-y", &spec]).current_dir(root).stdin(Stdio::null()).stdout(Stdio::null()), std::time::Duration::from_secs(120)).ok().filter(|s| s.success()).and_then(|_| where_()))?;
             let dir = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()).join("bin");
             dir.is_dir().then_some(dir)
         })

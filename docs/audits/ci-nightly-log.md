@@ -225,3 +225,48 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48599087308 (2026-12-10 16:56 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings; the `waits` registry break of the audit run.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-12
+
+- No new verdict for the second night: the scheduled audit run 48847284601 (2026-12-11 18:26 UTC) failed after 1 min with the same error as 2026-12-11, `no matching package named 'waits' found` (build of `wf` from the `mla` registry), so no `ci-audit` artifact exists. The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 110 hard), now 3 days old.
+- Fixes landed: none. Owner item unchanged: the scheduled runs build from `main`, which does not hold `dev`'s registry changes (`waits`, and today `fuzzer-store` in the index); merge `dev` to `main`, or publish the crates to `mla` before `main` names them.
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15; the newest run 48846026964 (2026-12-11 18:19 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings; the `waits` registry break of the audit run (second night).
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-13
+
+- No new verdict for the third night: the scheduled audit run 49001423666 (2026-12-12 17:04 UTC) failed after 1 min 20 s with `error: no matching package named 'fuzzer-store' found` (earlier nights: `waits`). The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 110 hard), now 4 days old.
+- Cause confirmed: each night a different crate that `dev` added to the `mla` registry index (`registry/index/...`) is missing where the scheduled run builds, because schedules build from `main`, and `main` (head 25c896ec, 2026-12-12 02:34 +0100) is 51 commits behind `dev`. The standing `dev → main` PR is #132 (open, not draft, updated 2026-12-13 04:43 UTC): merging it is the fix for the audit and for `track-contracts`. Owner item: merge #132.
+- Fixes landed: none (merging `dev` into `main` is the owner's decision).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.16; the newest run 49000817265 (2026-12-12 16:58 UTC) again refused the default marker (`11 sets named: at most 8 per commit`; this check runs on `main`, so it also lags).
+- Owner items (still open): merge #132 `dev → main`; the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session; overlapping push runs behind the `should-have-hit` findings.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-14
+
+- No new verdict for the fourth night: two scheduled audit runs failed on 2026-12-13 (49133120756 at 16:17 UTC after 55 s, 49146241254 at 18:21 UTC after 1 min 6 s) with `error: no matching package named 'fuzzer-store' found`. The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 255 findings, 110 hard), now 5 days old.
+- State of the gap: `origin/main` is now 191 commits behind `origin/dev` (the count I recorded on 2026-12-13, 51, came from a stale `origin/main` ref fetched before that check). The standing `dev → main` PR #132 is still open (updated 2026-12-14 04:41 UTC). `dev` keeps adding registry crates (`model-call` today), so every night one more is missing on `main`. Owner item: merge #132.
+- Fixes landed: none (the merge is the owner's decision).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.16; run 49132097665 (2026-12-13 16:08 UTC, 5 min 18 s) again refused the default marker (`11 sets named: at most 8 per commit`); that also runs on `main`.
+- Sandbox notes: `actionlint` was missing here, which made the pre-commit `ci-graph` gate fail (6 violations); `mise install actionlint` fixes it but the binary is not on `PATH` (`/root/.local/share/mise/installs/actionlint/1.7.7`), so commits need `PATH` extended. `bws` stays uninstallable: `mise.toml` pins `ubi:bitwarden/sdk-sm`, and the `ubi` backend was removed from mise (replacement: `github:bitwarden/sdk-sm`; same for `ubi:mozilla/sccache`). That is why this session has had no vault access since 2026-11-14 (`wf ci audit`, `wf vm stock`). Owner item: update `mise.toml` to the `github:` backend.
+- Owner items (still open): merge #132; `mise.toml` `ubi:` to `github:`; the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; overlapping push runs behind the `should-have-hit` findings.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-14, library update check (weekly tick, `docs/runbooks/library-update-check.md`)
+
+- `wf check --library-versions`: green (0 violations; 3 known baseline entries: `clis/wf-kit` and `clis/wf-login` unregistered, `mimic-script-host` 0.1.8 to 0.1.10 skipped a release).
+- `wf lib outdated --json`: 39 libraries, 6 with lagging consumers, 0 manifest mismatches. Lagging: `service-kit` 0.1.7 (4 backend services on 0.1.6), `telemetry` 0.1.6 (`clis` and `vnc-auth-capture/listener` on 0.1.4), `waits` 0.3.1 (10 consumers on 0.2.2 / 0.2.3 / 0.3.0, three releases behind for the backend services), `agent-api-service` and `agent-api-client` 0.1.2 (`clis` on 0.1.1), `exec-testkit` 0.1.3 (`backend/remote-chat-agent` and `clis` on 0.1.2). Consumers raised this tick: none. Raising them needs each consumer's tests to pass (cargo in several workspaces) and a `Cargo.lock` commit; not started in this session (the `waits` jump is three releases and `waits` appeared in the registry only this week, so it needs a test run first). Third-party `cargo outdated` (step 3): not run (no round-robin state kept; next tick starts with `backend`).
+
+## 2026-12-15
+
+- No new verdict for the fifth night: the scheduled audit run 49351450136 (2026-12-14 17:44 UTC, 1 min 3 s) failed again with `error: no matching package named 'fuzzer-store' found`. The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 255 findings, 110 hard), now 6 days old.
+- The gap keeps widening: `origin/main` is 445 commits behind `origin/dev` (191 on 2026-12-14). PR #132 `dev → main` is still open (updated 2026-12-15 04:40 UTC). Owner item: merge #132; until then the scheduled audit and tracker run on a `main` that lacks the registry index entries of `dev`.
+- Fixes landed: none.
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.16; run 49349752990 (2026-12-14 17:36 UTC, 6 min 46 s) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): merge #132; `mise.toml` `ubi:` to `github:`; the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; overlapping push runs behind the `should-have-hit` findings; the library lag listed on 2026-12-14.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).

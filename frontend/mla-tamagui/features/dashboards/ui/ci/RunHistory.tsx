@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
 import type { CiReportRun } from '@db/ci-store';
-import { Row, Stack } from '@lib/skin/layout';
-import { Button, Card, CardContent, ListItem, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Button, Card, CardContent, ListItem } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 

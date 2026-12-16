@@ -39,7 +39,7 @@ fn fill_upsert(table: &str, columns: &[&str], keys: &[&str], filled: &[&str], re
 
 fn job_values(j: &CiJob) -> Vec<Value> {
     vec![
-        j.run_id.clone().into(), j.job.clone().into(), j.sha.clone().into(), j.ts.into(), j.kind.clone().into(), j.secs.into(), j.queued.into(), j.conclusion.clone().into(), j.started.into(), j.group_key.clone().into(), j.step.clone().into(),
+        j.run_id.clone().into(), j.job.clone().into(), j.area.clone().into(), j.sha.clone().into(), j.ts.into(), j.kind.clone().into(), j.secs.into(), j.queued.into(), j.conclusion.clone().into(), j.started.into(), j.group_key.clone().into(), j.step.clone().into(),
         j.excerpt.clone().into(), j.queued_s.into(), j.runner.clone().into(), j.workflow.clone().into(), j.cores.into(), j.samples.into(), j.cpu_avg.into(), j.cpu_p95.into(), j.cpu_max.into(), j.iowait_avg.into(), j.mem_avg_mb.into(),
         j.mem_peak_mb.into(), j.mem_total_mb.into(), j.swap_peak_mb.into(), j.load1_max.into(), j.psi_cpu_max.into(), j.psi_mem_max.into(), j.psi_io_max.into(), j.read_mb.into(), j.write_mb.into(), j.duration_s.into(), j.idle_s.into(),
         j.saturated_s.into(),
@@ -47,7 +47,7 @@ fn job_values(j: &CiJob) -> Vec<Value> {
 }
 
 fn job_columns() -> Vec<&'static str> {
-    ["run_id", "job"].into_iter().chain(JOB_REQUIRED).chain(JOB_FILLED.into_iter().filter(|c| !c.is_empty())).collect()
+    ["run_id", "job", "area"].into_iter().chain(JOB_REQUIRED).chain(JOB_FILLED.into_iter().filter(|c| !c.is_empty())).collect()
 }
 
 fn run_values(r: &CiRun) -> Vec<Value> {
@@ -71,17 +71,17 @@ impl SqliteCiStore {
 impl CiJobWriter for SqliteCiStore {
     async fn record_jobs(&self, jobs: &[CiJob]) -> Result<(), StoreError> {
         let columns = job_columns();
-        let statement = fill_upsert("CI_JOB", &columns, &["run_id", "job"], &JOB_FILLED, &JOB_REQUIRED);
+        let statement = fill_upsert("CI_JOB", &columns, &["run_id", "job", "area"], &JOB_FILLED, &JOB_REQUIRED);
         self.run_each(&statement, jobs.iter().map(job_values).collect()).await
     }
 
     async fn set_job_resources(&self, rows: &[CiJobResources]) -> Result<(), StoreError> {
-        let columns: Vec<&str> = ["run_id", "job"].into_iter().chain(JOB_REQUIRED).chain(JOB_SAMPLED).collect();
+        let columns: Vec<&str> = ["run_id", "job", "area"].into_iter().chain(JOB_REQUIRED).chain(JOB_SAMPLED).collect();
         let sampled = JOB_SAMPLED.iter().map(|c| format!("{c} = COALESCE(excluded.{c}, CI_JOB.{c})")).collect::<Vec<_>>().join(", ");
-        let statement = format!("INSERT INTO CI_JOB ({}) VALUES (?, ?, '', 0, '', 0, 0, {}) ON CONFLICT (run_id, job) DO UPDATE SET {sampled}", columns.join(", "), marks(JOB_SAMPLED.len()));
+        let statement = format!("INSERT INTO CI_JOB ({}) VALUES (?, ?, ?, '', 0, '', 0, 0, {}) ON CONFLICT (run_id, job, area) DO UPDATE SET {sampled}", columns.join(", "), marks(JOB_SAMPLED.len()));
         let values = rows.iter().map(|r| {
             vec![
-                r.run_id.clone().into(), r.job.clone().into(), r.workflow.clone().into(), r.runner.clone().into(), r.cores.into(), r.samples.into(), r.cpu_avg.into(), r.cpu_p95.into(), r.cpu_max.into(), r.iowait_avg.into(),
+                r.run_id.clone().into(), r.job.clone().into(), r.area.clone().into(), r.workflow.clone().into(), r.runner.clone().into(), r.cores.into(), r.samples.into(), r.cpu_avg.into(), r.cpu_p95.into(), r.cpu_max.into(), r.iowait_avg.into(),
                 r.mem_avg_mb.into(), r.mem_peak_mb.into(), r.mem_total_mb.into(), r.swap_peak_mb.into(), r.load1_max.into(), r.psi_cpu_max.into(), r.psi_mem_max.into(), r.psi_io_max.into(), r.read_mb.into(), r.write_mb.into(),
                 r.duration_s.into(), r.idle_s.into(), r.saturated_s.into(),
             ]
@@ -181,6 +181,7 @@ mod tests {
 
     fn job(run: &str, name: &str) -> CiJob {
         CiJob {
+            area: String::new(),
             run_id: run.into(), job: name.into(), sha: "abc".into(), ts: 100, kind: "push".into(), secs: 9, queued: 1, conclusion: Some("success".into()), started: Some(50), group_key: None, step: None, excerpt: None, queued_s: Some(2),
             runner: Some("gh-1".into()), workflow: None, cores: None, samples: None, cpu_avg: None, cpu_p95: None, cpu_max: None, iowait_avg: None, mem_avg_mb: None, mem_peak_mb: None, mem_total_mb: None, swap_peak_mb: None,
             load1_max: None, psi_cpu_max: None, psi_mem_max: None, psi_io_max: None, read_mb: None, write_mb: None, duration_s: None, idle_s: None, saturated_s: None,

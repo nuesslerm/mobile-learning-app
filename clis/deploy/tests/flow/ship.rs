@@ -51,7 +51,7 @@ impl Ship {
     }
 
     fn opts(&self, env: &[(&str, &str)]) -> RunOpts {
-        let mut opts = RunOpts::default().clean_env().env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false").env("WF_PREFLIGHT", "off").env("WF_TAILNET_SOCKS", "127.0.0.1:1").bin_dir(&self.dir.path().join("bin")).cwd(self.dir.path()).timeout(Duration::from_secs(120)).env("STUB_DIR", &self.dir.path().display().to_string()).env("REAL_REPO", &repo_root().display().to_string()).env("WF_DEPLOY_POLL_MS", "10").env("WF_DEPLOY_RETRY_MS", "10").env("WF_EAS_POINTER_DIR", &self.pointers.display().to_string());
+        let mut opts = RunOpts::default().clean_env().env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false").env("WF_PREFLIGHT", "off").env("WF_TAILNET_SOCKS", "127.0.0.1:1").bin_dir(&self.dir.path().join("bin")).cwd(self.dir.path()).timeout(Duration::from_secs(120)).env("STUB_DIR", &self.dir.path().display().to_string()).env("REAL_REPO", &repo_root().display().to_string()).env("WF_DEPLOY_POLL_MS", "10").env("WF_DEPLOY_RETRY_MS", "10").env("WF_EAS_POINTER_DIR", &self.pointers.display().to_string());
         for (key, value) in env {
             opts = opts.env(key, value);
         }
@@ -114,7 +114,7 @@ impl Eas {
     fn run(&self, bin: &Path, cwd: &Path, args: &[&str], token: Option<&str>, env: &[(&str, &str)]) -> (RunResult, Vec<String>) {
         let mut full = vec!["ship", "eas"];
         full.extend_from_slice(args);
-        let mut opts = RunOpts::default().bin_dir(bin).cwd(cwd).clean_env().env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false")
+        let mut opts = RunOpts::default().bin_dir(bin).cwd(cwd).clean_env().env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false")
             .env("WF_EAS_POINTER_DIR", &self.dir.path().display().to_string())
             .env("WF_EAS_UPDATES_URL", &format!("http://127.0.0.1:{}", self.updates.port));
         if let Some(token) = token {
@@ -362,18 +362,25 @@ fn an_update_eas_never_serves_is_reported_as_not_served_and_still_stored() {
 #[test]
 fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_times_export_and_upload() {
     let eas = Eas::new();
-    with_stubs(&[("pnpm", PNPM_RUNS_THE_SCRIPT), ("npx", NPX_EXPORTS_AND_UPLOADS)], |ctx| {
+    with_stubs(&[("pnpm", PNPM_RUNS_THE_SCRIPT), ("npx", NPX_EXPORTS_AND_UPLOADS), ("wf", "#!/bin/sh\nexit 1\n")], |ctx| {
         // Given the app's real publish script, with expo and eas-cli doubled
         with_app_config(&ctx.cwd, "mla-tamagui");
         let scripts = ctx.cwd.join("frontend/mla-tamagui/scripts");
         std::fs::create_dir_all(&scripts).unwrap();
         std::fs::copy(repo_root().join("frontend/mla-tamagui/scripts/publish-eas-update.cts"), scripts.join("publish-eas-update.cts")).unwrap();
+        let (missing, _) = eas.run(&ctx.bin_dir, &ctx.cwd, &["--branch", "dev", "--message", "m"], Some("tok"), &[
+            ("BUOY_LICENSE_KEY", ""), ("EXPO_PUBLIC_APP_ENV", "staging"), ("EXPO_PUBLIC_BUOY", "on"),
+        ]);
+        assert_ne!(missing.exit_code, 0);
+        assert!(format!("{}{}", missing.stdout, missing.stderr).contains("BUOY_LICENSE_KEY is required"));
+        assert!(!ctx.bin_dir.join("npx.log").exists());
         // When CI publishes one group for every platform, with the device lab's env and a backend token
         let archive = ctx.cwd.join("sealed-maps");
         let archive_dir = archive.display().to_string();
         let key_hex = "2a".repeat(32);
         let env = [
             ("EXPO_PUBLIC_DEVICE_LAB", "1"),
+            ("BUOY_LICENSE_KEY", "fixture-buoy-key"),
             ("EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "http://leetcode-backend-prod:8789"),
             ("EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN", "flow-token-value"),
             ("WF_EAS_MAPS_DIR", &archive_dir),
@@ -393,7 +400,7 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
         let (export, upload) = (summary["timing"]["exportS"].as_f64().unwrap_or(-1.0), summary["timing"]["uploadS"].as_f64().unwrap_or(-1.0));
         assert!((0.3..10.0).contains(&export) && (0.2..10.0).contains(&upload), "{summary}");
         let names: Vec<&str> = summary["env"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-        for name in ["EXPO_PUBLIC_APP_ENV", "EXPO_PUBLIC_DEVICE_LAB", "EXPO_PUBLIC_INITIAL_ROUTE", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN"] {
+        for name in ["EXPO_PUBLIC_APP_ENV", "EXPO_PUBLIC_BUOY_KEY", "EXPO_PUBLIC_DEVICE_LAB", "EXPO_PUBLIC_INITIAL_ROUTE", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN"] {
             assert!(names.contains(&name), "{name}: {summary}");
         }
         assert_eq!(summary["hosts"], json!(["leetcode-backend-prod"]), "{summary}");
@@ -406,6 +413,7 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
         // And no value is published: the token is in neither the line nor the stored pointer
         let stored = eas.stored("latest-dev.json").expect("the dev pointer is written");
         assert!(!r.stdout.contains("flow-token-value") && !stored.to_string().contains("flow-token-value"), "{}", r.stdout);
+        assert!(!r.stdout.contains("fixture-buoy-key") && !stored.to_string().contains("fixture-buoy-key"), "{}", r.stdout);
     });
 }
 
@@ -561,9 +569,9 @@ fn an_app_serves_the_commit_its_own_image_was_built_from_when_only_a_sidecar_ima
     assert!(status.success());
     let unchanged = |rev: &str, image: &str| pipeline::image_hash::unchanged_between(Some(clone.path()), "HEAD", rev, image);
 
-    // When only the opencode image's Dockerfile changes, Then remote-chat-agent's own image is unchanged and opencode's is not
-    let opencode = commit_touching(clone.path(), "backend/remote-chat-agent/opencode-server/Dockerfile");
-    assert_eq!((unchanged(&opencode, "remote-chat-agent"), unchanged(&opencode, "opencode-server")), (true, false));
+    // When only the stt image's Dockerfile changes, Then remote-chat-agent's own image is unchanged and stt's is not
+    let stt_change = commit_touching(clone.path(), "backend/remote-chat-agent/stt/Dockerfile");
+    assert_eq!((unchanged(&stt_change, "remote-chat-agent"), unchanged(&stt_change, "remote-chat-agent-stt")), (true, false));
 
     // When the app's own Dockerfile changes, Then its own image is changed
     let own = commit_touching(clone.path(), "backend/remote-chat-agent/Dockerfile");

@@ -42,6 +42,11 @@ pub fn run(rest: &[String]) -> Option<i32> {
     }
 }
 
+/// `wf rca pair --service`: a five-minute single-use code a device redeems at `POST /agent/v1/pair/redeem` for its own bearer.
+pub fn invite() -> i32 {
+    ask("invite", "POST", "/agent/v1/pair/invites", Some(json!({})), 201, |answer| json!({"ok": true, "code": answer["code"], "expiresAt": answer["expiresAt"], "next": "the device posts {code} to /agent/v1/pair/redeem and keeps the token it gets back"}))
+}
+
 /// One request to the service: its answer shaped by `shown` when its status is `expected`, else the failure that names what to do.
 fn ask(verb: &str, method: &str, path: &str, body: Option<Value>, expected: u16, shown: impl Fn(&Value) -> Value) -> i32 {
     match rca_client::send(method, path, body.as_ref(), TIMEOUT) {

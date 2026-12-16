@@ -7,10 +7,16 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fuzzer.driver import DriverError
-from fuzzer.feature_test import run_cases
-from fuzzer.paths import PathStore
-from fuzzer.planner import choose_tap
+from fuzzer.infrastructure.driver import DriverError
+from functools import partial
+from fuzzer.application.feature_test import run_cases as run_feature_cases
+from fuzzer.infrastructure.command_trace import CommandTrace
+from fuzzer.infrastructure.validators import Validation
+
+from fuzzer.infrastructure.paths import PathStore, read_document
+from fuzzer.infrastructure.planner import choose_tap
+
+run_cases = partial(run_feature_cases, validation_factory=Validation, trace_factory=CommandTrace, read_catalog=read_document)
 
 
 class Fixture:
@@ -133,7 +139,7 @@ class FeatureTest(unittest.TestCase):
             self.assertEqual(len(calls), 2)
 
     def test_given_a_single_model_timeout_when_selecting_a_control_then_it_retries_the_isolated_request(self):
-        with patch("fuzzer.planner.ask", side_effect=[subprocess.TimeoutExpired("opencode", 1), {"choice": 1}]) as ask:
+        with patch("fuzzer.infrastructure.planner.ask", side_effect=[subprocess.TimeoutExpired("opencode", 1), {"choice": 1}]) as ask:
             answer = choose_tap("Expand the options", ["Cancel", "Options"], "fixture-key", timeout=1)
         self.assertEqual(answer, "Options")
         self.assertEqual(ask.call_count, 2)
@@ -141,7 +147,7 @@ class FeatureTest(unittest.TestCase):
     def test_given_a_queued_action_when_the_provider_times_out_once_then_the_direct_reply_is_validated(self):
         body = {"choices": [{"message": {"content": '{"choice":1}', "reasoning_content": "ignored"}}]}
         reply = BytesIO(json.dumps(body).encode())
-        with patch("fuzzer.planner.http_request.urlopen", side_effect=[TimeoutError(), reply]) as send:
+        with patch("fuzzer.infrastructure.planner.http_request.urlopen", side_effect=[TimeoutError(), reply]) as send:
             answer = choose_tap("Expand the options", ["Cancel", "Options"], "fixture-key", direct=True)
         self.assertEqual(answer, "Options")
         self.assertEqual(send.call_count, 2)

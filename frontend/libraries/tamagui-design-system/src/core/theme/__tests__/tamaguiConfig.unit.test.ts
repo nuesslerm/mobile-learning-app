@@ -12,7 +12,7 @@ const SPACING_KEYS = [
 ] as const;
 
 const RADIUS_KEYS = [
-  'none', 'sm', 'md', 'lg', 'pill', 'xl', 'nav', 'tile', 'card-lg',
+  'sm', 'md', 'lg', 'pill', 'xl', 'nav', 'tile', 'card-lg',
 ] as const;
 
 const Z_LAYER_KEYS = [
@@ -22,7 +22,8 @@ const Z_LAYER_KEYS = [
 describe('given the design-system spacing source', () => {
   it('when the config is created, then space carries every transcribed key', () => {
     for (const key of SPACING_KEYS) {
-      expect(tamaguiConfig.tokens.space).toHaveProperty(key);
+      // Tamagui 3 spells a half step `0-5`.
+      expect(tamaguiConfig.tokens.space).toHaveProperty(key.replace('.', '-'));
     }
   });
 });

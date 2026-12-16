@@ -19,7 +19,7 @@ Commands:
   status                   Inspect the local service, executor, and mappers
   start                    Start a local executor or mapper
   stop                     Stop the selected local service, executor, or mapper
-  pair                     Mint a T3 or Orca pairing link
+  pair                     Mint a pairing code (service) or a T3 or Orca link
   traffic                  Follow live traffic from a local RCA process
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,

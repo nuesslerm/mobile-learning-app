@@ -284,25 +284,6 @@ fn scope_check_of_the_repository_names_every_declared_job_and_prints_the_same_re
 }
 
 #[test]
-fn scope_check_of_the_repository_classifies_the_trigger_of_every_hosted_workflow_as_open_and_keyless() {
-    // Given the repository's six hosted CI workflows, each with a `trigger` job
-    let files = ["ci-hosted-backend-core.yml", "ci-hosted-mobile-core.yml", "ci-hosted-cli-core.yml", "ci-hosted-cli-build.yml", "ci-hosted-backend-build.yml", "ci-hosted-mobile-build.yml"];
-
-    // When the scopes are checked
-    let r = run_wf(&["secret", "scope-check", "--json"], &RunOpts::default().clean_env().cwd(&repo_root()));
-    let report: Value = serde_json::from_str(&r.stdout).unwrap_or_else(|e| panic!("{e}: {}", r.stdout));
-
-    // Then every trigger is a declared open job and none is reported as unclassified or undeclared
-    for file in files {
-        let id = format!("{file}:trigger");
-        let entry = report["jobs"].as_array().unwrap().iter().find(|j| j["id"] == json!(id)).unwrap_or_else(|| panic!("{id} missing from {}", r.stdout));
-        assert_eq!(entry["class"], "open", "{entry}");
-    }
-    let text = report["violations"].to_string();
-    assert!(!text.contains("ci-hosted"), "{text}");
-}
-
-#[test]
 fn scope_check_lets_a_deploy_job_verify_a_group_whose_vm_only_key_it_never_reads() {
     // Given a deploy job that verifies the group of the VM host (which carries VM_PROVISION_GITHUB_TOKEN for the VM), and one that names the key itself
     let planted = Planted::new(
@@ -352,7 +333,7 @@ fn one_project_serves_both_scopes_to_the_one_ci_token_and_verify_reports_exactly
     let env = push_to_dev();
     let open: Vec<String> = scope_keys("ci-open").into_iter().map(|(k, _)| k).collect();
     let deploy: Vec<String> = scope_keys("ci-deploy").into_iter().map(|(k, _)| k).collect();
-    assert_eq!(open.len(), 9);
+    assert_eq!(open.len(), 7);
 
     // When every ci-open key is read in GitHub Actions with both tokens set
     for key in &open {

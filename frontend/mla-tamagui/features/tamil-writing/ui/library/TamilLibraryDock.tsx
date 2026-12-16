@@ -10,10 +10,12 @@ const tabs = [
   { label: 'Handwriting', icon: 'pencil', path: '/tamil/handwriting' },
 ] as const;
 
-export function TamilLibraryDock({ selected }: { selected?: typeof tabs[number]['label'] }) {
+export function TamilLibraryDock({ selected, inFlow = false }: { selected?: typeof tabs[number]['label']; inFlow?: boolean }) {
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
-  return <FloatingBar style={{ left: 21, right: 21 }} bottom={dockBottomPadding(bottom)}>
+  const bottomPadding = dockBottomPadding(bottom);
+  return <FloatingBar bottom={inFlow ? 0 : bottomPadding}
+    style={inFlow ? { position: 'relative', left: 0, right: 0, marginHorizontal: 21, marginBottom: bottomPadding } : { left: 21, right: 21 }}>
     <FloatingSurface tone="overlay" style={{ flex: 1, flexDirection: 'row', borderRadius: 32, padding: 6 }}>
       {tabs.map((tab) => {
         const active = tab.label === selected;

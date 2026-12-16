@@ -2,11 +2,13 @@ mod m0001_init;
 mod m0002_row_tables;
 mod m0003_drop_legacy;
 mod m0004_test_detail;
+mod m0005_area;
 
 pub use m0001_init::M0001Init;
 pub use m0002_row_tables::M0002RowTables;
 pub use m0003_drop_legacy::M0003DropLegacy;
 pub use m0004_test_detail::M0004TestDetail;
+pub use m0005_area::M0005Area;
 use sea_orm_migration::prelude::{Alias, DynIden, IntoIden, MigrationTrait, MigratorTrait};
 
 pub struct Migrator;
@@ -19,6 +21,6 @@ impl MigratorTrait for Migrator {
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M0001Init), Box::new(M0002RowTables), Box::new(M0003DropLegacy), Box::new(M0004TestDetail)]
+        vec![Box::new(M0001Init), Box::new(M0002RowTables), Box::new(M0003DropLegacy), Box::new(M0004TestDetail), Box::new(M0005Area)]
     }
 }

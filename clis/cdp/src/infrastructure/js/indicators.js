@@ -59,6 +59,7 @@ const tap = ({ x, y, n, color, durationMs, max, lingerMs, fadeMs }) => {
   dot.style.cssText = `position:fixed;left:${x - 13}px;top:${y - 13}px;width:26px;height:26px;border-radius:50%;background:${color};opacity:0.92;border:2px solid #fff;box-shadow:${SHADOW};pointer-events:none;z-index:${Z + 1};display:flex;align-items:center;justify-content:center;color:#fff;font:${FONT};box-sizing:border-box`;
   if (n) dot.textContent = String(n);
   const ripple = document.createElement("div");
+  ripple.setAttribute("data-wf-tap-ripple", "");
   ripple.style.cssText = `position:fixed;left:${x - 13}px;top:${y - 13}px;width:26px;height:26px;border-radius:50%;border:2px solid ${color};pointer-events:none;z-index:${Z};opacity:0.8;box-sizing:border-box`;
   document.body.appendChild(ripple);
   document.body.appendChild(dot);

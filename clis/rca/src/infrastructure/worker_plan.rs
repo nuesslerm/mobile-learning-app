@@ -202,7 +202,7 @@ pub(crate) struct Git<'a> {
 
 impl Git<'_> {
     pub(crate) fn raw(&self, args: &[&str]) -> (i32, String, String) {
-        match Command::new("git").args(args).current_dir(self.cwd).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null()).output() {
+        match waits::output(Command::new("git").args(args).current_dir(self.cwd).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null()), std::time::Duration::from_secs(300)) {
             Ok(o) => (o.status.code().unwrap_or(1), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned()),
             Err(e) => (1, String::new(), e.to_string()),
         }

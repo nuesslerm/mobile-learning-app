@@ -35,13 +35,13 @@ export interface OrcaSettingsExternalItem {
 }
 
 /** The menu's first group: the settings screens themselves. */
-export const ORCA_SETTINGS_MENU: readonly OrcaSettingsMenuItem[] = [
+export const ORCA_SETTINGS_MENU = [
   { id: 'appearance', label: 'Appearance', icon: 'appearance', destination: '/coding-agent/appearance-settings' },
   { id: 'nativeChat', label: 'Chat UI', icon: 'chatUi', destination: '/coding-agent/native-chat-settings' },
   { id: 'notifications', label: 'Notifications', icon: 'notifications', destination: '/coding-agent/notifications' },
   { id: 'troubleshooting', label: 'Troubleshooting', icon: 'troubleshooting', destination: '/coding-agent/troubleshoot' },
   { id: 'about', label: 'About', icon: 'about', destination: '/coding-agent/about' },
-];
+] as const satisfies readonly OrcaSettingsMenuItem[];
 
 /**
  * The menu's last group: the links that leave the app.
@@ -49,7 +49,7 @@ export const ORCA_SETTINGS_MENU: readonly OrcaSettingsMenuItem[] = [
  * They are Orca's own destinations; an MLA release needs its own privacy
  * policy and support address.
  */
-export const ORCA_SETTINGS_EXTERNAL: readonly OrcaSettingsExternalItem[] = [
+export const ORCA_SETTINGS_EXTERNAL = [
   { id: 'privacyPolicy', label: 'Privacy Policy', icon: 'privacyPolicy', url: 'https://orca.dev/privacy' },
   { id: 'support', label: 'Support', icon: 'support', url: 'https://github.com/stablyai/orca/issues' },
-];
+] as const satisfies readonly OrcaSettingsExternalItem[];

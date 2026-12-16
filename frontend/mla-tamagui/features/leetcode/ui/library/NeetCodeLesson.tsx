@@ -14,7 +14,7 @@ function LessonLink({ label, url }: { label: string; url: string }) {
   </Pressable>;
 }
 
-function LessonVideo({ url, title }: { url: string; title: string }) {
+function LessonVideo({ url, title }: { url: NonNullable<LibraryLesson['video']>; title: string }) {
   const colors = useSkinTheme().compact;
   const [opened, setOpened] = useState(false);
   const videoId = /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(url)?.[1];

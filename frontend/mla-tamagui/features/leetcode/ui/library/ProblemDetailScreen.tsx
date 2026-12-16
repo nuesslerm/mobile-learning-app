@@ -1,7 +1,7 @@
 import { useSkinTheme } from '@lib/skin';
 import { CompactHeader, CompactIconButton, CompactTabs, FloatingBar, Icon, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../useRouteAction';
-import { Link, useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,7 +41,7 @@ export function ProblemDetailScreen({ id }: { id: string }) {
   useFocusEffect(useCallback(() => {
     if (hasProblem) void actions.openProblem(id);
   }, [actions, hasProblem, id]));
-  const editorRoute = useMemo(() => ({ pathname: '/leetcode/[id]' as const, params: { id, lang: 'javascript' } }), [id]);
+  const editorRoute = { pathname: '/leetcode/[id]', params: { id, lang: 'javascript' } } satisfies Href;
   usePrefetchEditor(hasProblem ? id : undefined);
 
   return <View testID="AlgorithmsProblemDetail" style={{ flex: 1, backgroundColor: colors.background, paddingTop: top }}>

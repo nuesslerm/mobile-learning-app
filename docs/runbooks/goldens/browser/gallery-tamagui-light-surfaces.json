@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 27,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=surfaces&scheme=light'}",
+  "step": 25,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=surfaces&scheme=light&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=surfaces&scheme=light",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=surfaces&scheme=light&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-surfaces",
@@ -16,17 +16,26 @@
       "gallery-note-info",
       "AdmonitionUi-Title",
       "AdmonitionUi-Body",
-      "gallery-note-error"
+      "gallery-note-error",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Runs per day\nThe last seven days\nA card holds one topic under its header.\nAccent\nWarning\nDanger\n42\nRUNS\n1.8 s\nMEDIAN\nHeads up\nThe desktop answers again.\nDeploy failed\nThe image did not start."
+    "text": "Runs per day\nThe last seven days\nA card holds one topic under its header.\nAccent\nWarning\nDanger\n42\nRUNS\n1.8 s\nMEDIAN\nHeads up\nThe desktop answers again.\nDeploy failed\nThe image did not start.\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 68845,
-    "capture_ms": 113
+    "since_start_ms": 286858,
+    "capture_ms": 389
   },
   "tolerance": {
     "threshold": 0.1,

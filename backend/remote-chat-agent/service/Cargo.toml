@@ -57,7 +57,7 @@ serde_json.workspace = true
 service-kit = { version = "0.1", registry = "mla", features = ["outbound"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt-multi-thread", "signal"] }
-tokio-stream.workspace = true
+tokio-stream = { workspace = true, features = ["sync"] }
 tokio-util.workspace = true
 tower-http.workspace = true
 tower_governor.workspace = true
@@ -82,10 +82,11 @@ rca-group-accounts = { path = "../group-accounts" }
 rca-group-gateway = { path = "../group-gateway" }
 agent-api-accounts = { version = "0.1", registry = "mla" }
 agent-api-proto = { version = "0.1", registry = "mla" }
+exec-fs = { version = "0.1", registry = "mla" }
+exec-proc = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
 waits = { version = "0.2", registry = "mla", features = ["tokio"] }
-remote-chat-agent-opencode = { path = "../opencode", features = ["testing"] }
 rca-service-core = { path = "../service-core", features = ["testing"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 remote-chat-agent-core = { path = "../core", features = ["testing"] }

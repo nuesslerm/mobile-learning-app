@@ -18,5 +18,5 @@ test = false
 type = "rust-cli"
 
 [dependencies]
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 serde_json = "1"

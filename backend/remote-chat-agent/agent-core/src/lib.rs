@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 
 pub use domain::bearers::{bearer_token, token_digest, Bearer, DeviceBearers, Minted};
+pub use domain::invites::Invites;
 pub use domain::connection::{Connection, EventSink, Following, Job};
 
 /// What a method needs of the service beyond the executor actions it names. It decides whether the MCP tools count as used.

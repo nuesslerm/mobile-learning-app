@@ -8,6 +8,7 @@ import type { SourceCommit, SourceFile } from '../ports/SourceControl';
 import type { DiffFile } from '../ports/Surfaces';
 import { useSkin } from './SkinContext';
 import { useSkinTheme } from './SkinThemeContext';
+import { DESIGN_LABELS, type SkinId } from './skinSelection';
 
 const noop = () => undefined;
 const resolved = async () => undefined;
@@ -1076,10 +1077,10 @@ function Overlay({ section, topInset, bottomInset }: Insets & { section: Gallery
   }
 }
 
-function Index({ onOpen, topInset, onBack }: { onOpen: (section: GallerySection) => void; topInset: number; onBack?: () => void }) {
+function Index({ onOpen, topInset, onBack, onMenu }: Pick<GalleryProps, 'onOpen' | 'topInset' | 'onBack' | 'onMenu'>) {
   const skin = useSkin();
   return (
-    <skin.HomeSettingsScreen title="DS golden tests" topInset={topInset} onBack={onBack ?? noop}>
+    <skin.HomeSettingsScreen title="DS golden tests" topInset={topInset} onBack={onBack ?? noop} onMenu={onMenu}>
       <skin.HomeSettingsNote>Every entry of the skin contract, drawn by the selected skin.</skin.HomeSettingsNote>
       <skin.HomeSettingsGroup separatorInset={16}>
         {GALLERY_SECTIONS.map((section) => (
@@ -1091,20 +1092,52 @@ function Index({ onOpen, topInset, onBack }: { onOpen: (section: GallerySection)
 }
 
 /** One section of the gallery with fixed props, or the list of sections when none is named. */
-type GalleryProps = Insets & { section?: string; onOpen: (section: GallerySection) => void; onBack?: () => void };
+type GalleryProps = Insets & { skins?: { available: readonly SkinId[]; active: SkinId; onSelect: (id: SkinId) => void }; section?: string; onOpen: (section: GallerySection) => void; onBack?: () => void; onMenu?: () => void };
 
 export function SkinGallery(props: GalleryProps) {
   return <SkinGalleryQueries><Gallery {...props} /></SkinGalleryQueries>;
 }
 
-function Gallery({ section, topInset, bottomInset, onOpen, onBack }: GalleryProps) {
+function SkinSelector({ skins, bottomInset }: { skins: NonNullable<GalleryProps['skins']>; bottomInset: number }) {
+  const skin = useSkin();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: bottomInset + 8 }}>
+        <skin.Button
+          label={`Skin: ${DESIGN_LABELS[skins.active]}`}
+          emphasis="secondary"
+          shape="pill"
+          testID="GallerySkinSwitch"
+          onPress={() => setOpen(true)}
+        />
+      </View>
+      {open ? (
+        <skin.OptionSheet
+          title="Skin"
+          dismissLabel="Dismiss Skin"
+          bottomInset={bottomInset}
+          options={skins.available.map((id) => ({ id, label: DESIGN_LABELS[id], selected: id === skins.active }))}
+          onSelect={(id) => {
+            const selected = skins.available.find((skinId) => skinId === id);
+            if (selected) skins.onSelect(selected);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Gallery({ section, skins, topInset, bottomInset, onOpen, onBack, onMenu }: GalleryProps) {
   const { colors } = useSkinTheme();
   const insets = { topInset, bottomInset };
   const known = GALLERY_SECTIONS.find((candidate) => candidate === section);
   let body: ReactNode;
   switch (known) {
     case undefined:
-      body = <Index onOpen={onOpen} topInset={topInset} onBack={onBack} />;
+      body = <Index onOpen={onOpen} topInset={topInset} onBack={onBack} onMenu={onMenu} />;
       break;
     case 'settings':
       body = <Settings topInset={topInset} />;
@@ -1178,6 +1211,7 @@ function Gallery({ section, topInset, bottomInset, onOpen, onBack }: GalleryProp
   return (
     <View testID={`SkinGallery-${known ?? 'index'}`} style={{ flex: 1, paddingTop: ownsTopInset ? 0 : topInset, backgroundColor: colors.bgBase }}>
       {body}
+      {skins && skins.available.length > 1 ? <SkinSelector skins={skins} bottomInset={bottomInset} /> : null}
     </View>
   );
 }

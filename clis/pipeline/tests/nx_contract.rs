@@ -12,3 +12,7 @@ mod cache_contract;
 mod nx_cache;
 #[path = "flow/nx_crates.rs"]
 mod nx_crates;
+#[path = "flow/nx_hash.rs"]
+mod nx_hash;
+#[path = "flow/nx_plan.rs"]
+mod nx_plan;

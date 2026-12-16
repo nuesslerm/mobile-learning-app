@@ -48,7 +48,8 @@ describe('given the raw preset color records', () => {
     for (const [id, preset] of Object.entries(PRESET_COLORS)) {
       for (const [appearance, colors] of Object.entries(preset)) {
         const name = `${id}_${appearance}`;
-        for (const key of Object.keys(colors)) {
+        // `transparent` stays the CSS keyword, never a theme key (see themes.ts).
+        for (const key of Object.keys(colors).filter((color) => color !== 'transparent')) {
           const value = themes[name][key];
           const isRgb = RGB_CSS_PATTERN.test(value);
           const isKeyword = ['transparent', 'currentColor', 'inherit'].includes(value);

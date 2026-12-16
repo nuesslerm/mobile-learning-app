@@ -44,12 +44,31 @@ export type T3TurnItem = {
   output?: unknown;
   status?: string;
 };
+export type T3Run = {
+  id: string;
+  status: string;
+  userMessageId?: string | null;
+  queuePosition?: number | null;
+  queueHeld?: boolean;
+};
 export type T3Snapshot = {
   thread: T3Thread;
   messages: T3Message[];
+  runs?: T3Run[];
   turnItems?: T3TurnItem[];
   toolTextOffsets?: Record<string, number>;
 };
+export type HeldTurn = { run: T3Run; message?: T3Message };
+
+export function heldTurns(snapshot: T3Snapshot): HeldTurn[] {
+  const held = snapshot.runs?.filter(run => run.status === 'queued' && run.queueHeld) ?? [];
+  if (!held.length) return [];
+  const messages = new Map(snapshot.messages.map(message => [message.id, message]));
+  const position = (run: T3Run) => run.queuePosition ?? Number.MAX_SAFE_INTEGER;
+  held.sort((a, b) => position(a) - position(b));
+  return held.map(run => ({ run, message: run.userMessageId ? messages.get(run.userMessageId) : undefined }));
+}
+
 export type SessionContext = { workspace: string | null; sessions: { id: string; title: string; needsProjection?: boolean }[] };
 export type T3Shell = {
   projects: { id: string; title: string }[];
@@ -72,6 +91,8 @@ export interface T3Conversation {
   setRuntimeMode(commandId: string, runtimeMode: T3RuntimeMode): Promise<void>;
   openTab(tabId: string): Promise<void>;
   send(commandId: string, text: string): Promise<void>;
+  reorderQueuedRun(commandId: string, runId: string, beforeRunId: string): Promise<void>;
+  resumeQueue(commandId: string): Promise<void>;
   resolveImage(attachment: T3Attachment): Promise<T3ImageSource>;
   close(): void;
 }

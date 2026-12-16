@@ -1,0 +1,15 @@
+[package]
+name = "perf-stream"
+version = "0.1.0"
+edition = "2021"
+description = "Receives the app's perf samples and streams them live to a local page: a pure summary core behind a store port, served over tiny_http"
+publish = false
+
+[dependencies]
+cdp = { path = "../cdp" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny_http = "0.12"
+
+[package.metadata.arch]
+type = "rust-cli"

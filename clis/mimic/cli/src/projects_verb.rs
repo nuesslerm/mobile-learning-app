@@ -47,13 +47,12 @@ impl Gh {
                 cmd.env(name, v);
             }
         }
-        let out = cmd
+        let out = waits::output(cmd
             .env("GH_TOKEN", &self.token)
             .env("GH_PROMPT_DISABLED", "1")
             .env("GH_NO_UPDATE_NOTIFIER", "1")
             .env("NO_COLOR", "1")
-            .stdin(Stdio::null())
-            .output()
+            .stdin(Stdio::null()), std::time::Duration::from_secs(600))
             .map_err(|e| format!("{} did not start: {e}", self.program.display()))?;
         Ok(Output { code: out.status.code().unwrap_or(-1), stdout: self.scrub(&String::from_utf8_lossy(&out.stdout)), stderr: self.scrub(&String::from_utf8_lossy(&out.stderr)) })
     }

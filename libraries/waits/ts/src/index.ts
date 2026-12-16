@@ -1,6 +1,7 @@
 // Waiting for an event, never for a guessed duration (issue 128). Every wait names what it waits for and the deadline
 // by which it must have happened; the polling an event without a notification needs stays in here, the only place
-// `wf check --waits` lets a timer stand in for an event.
+// `wf check --waits` lets a timer stand in for an event. Running a child program is in `./adapters/process`: a browser bundle of this file must not
+// reach `node:child_process`.
 
 const FIRST_POLL_MS = 1;
 const LONGEST_POLL_MS = 50;

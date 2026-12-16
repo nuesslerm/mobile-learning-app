@@ -19,6 +19,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 
 pub mod agent;
 pub mod bearers;
+pub mod pair;
 pub mod caller;
 pub mod control;
 pub mod convert;
@@ -211,6 +212,8 @@ pub fn router_with_inventory(app: Arc<App>, mut registered: impl FnMut(&'static 
         "/api/edit-stats" => post(edit_stats::post);
         "/agent/v1/bearers" => post(bearers::mint).get(bearers::list);
         "/agent/v1/bearers/{id}" => delete(bearers::revoke);
+        "/agent/v1/pair/invites" => post(pair::invites);
+        "/agent/v1/pair/redeem" => post(pair::redeem);
         "/hooks/v1/schedules/{id}/{token}" => post(schedules::webhook) [DefaultBodyLimit::max(schedules::BODY_LIMIT)];
         "/runs" => post(runs::post);
         "/runs/log" => get(runs::log);

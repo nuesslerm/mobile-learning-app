@@ -1,5 +1,5 @@
-import { Stack } from '@lib/skin/layout';
-import { Card, CardContent, CardHeader, Spinner, Text } from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
+import { Card, CardContent, CardHeader, Spinner } from '@lib/skin/ui';
 import type { ReactNode } from 'react';
 
 import type { ReportingResult } from '../../domain/ports';

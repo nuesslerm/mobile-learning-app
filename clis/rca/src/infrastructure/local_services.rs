@@ -24,6 +24,9 @@ pub fn run(action: &str, args: &[String]) -> Option<i32> {
     if action == "traffic" {
         return traffic(args);
     }
+    if action == "pair" && args == ["--service"] {
+        return Some(crate::infrastructure::bearers::invite());
+    }
     if matches!(action, "start" | "pair") {
         return Some(launch(action, args));
     }
@@ -86,10 +89,9 @@ fn traffic(args: &[String]) -> Option<i32> {
         (["t3"], []) => "t3-traffic/1",
         (["orca"], []) => "orca-traffic/1",
         (["conductor"], []) => "conductor-traffic/1",
-        (["rca"], []) => "rca-serve-traffic/1",
         ([], [flag]) if *flag == "exec" => "exec-traffic/1",
         ([], [flag]) if *flag == "service" => "rca-service-traffic/1",
-        _ => return Some(usage("traffic", "Supply exactly one of --serve t3|orca|conductor|rca, --exec, or --service.")),
+        _ => return Some(usage("traffic", "Supply exactly one of --serve t3|orca|conductor, --exec, or --service.")),
     };
     if parsed.values("traffic-dir").len() != 1 {
         return Some(usage("traffic", "Supply one --traffic-dir."));
@@ -176,7 +178,7 @@ fn launch(action: &str, args: &[String]) -> i32 {
         ("pair", _) => {
             return usage(
                 action,
-                "Pairing is available with --serve t3 or --serve orca.",
+                "Pairing is available with --service, --serve t3, or --serve orca.",
             )
         }
         _ => return usage(action, "Start with --exec or --serve t3|orca|conductor."),

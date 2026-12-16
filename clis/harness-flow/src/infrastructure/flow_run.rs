@@ -57,7 +57,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             cmd.env("FLOW_GOLDENS", "1");
         }
         let vitest = wf_kit::performance::HarnessSpan::begin("flow", "vitest");
-        let status = cmd.status();
+        let status = waits::status(&mut cmd, std::time::Duration::from_secs(1800));
         vitest.finish(if status.as_ref().is_ok_and(|s| s.success()) { "ok" } else { "error" });
         drop(vitest);
         let status = match status {
@@ -108,7 +108,7 @@ fn check_goldens(dir: &Path, theme: &str, snapshots: &Path, goldens_dir: &str, m
     if one_file {
         cmd.arg("--keep-unused");
     }
-    let code = cmd.status().map_or(1, |s| s.code().unwrap_or(1));
+    let code = waits::status(&mut cmd, std::time::Duration::from_secs(1800)).map_or(1, |s| s.code().unwrap_or(1));
     println!("goldens ({theme}): {}", report.display());
     code
 }

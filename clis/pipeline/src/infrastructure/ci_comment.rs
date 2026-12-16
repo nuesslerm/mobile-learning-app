@@ -200,14 +200,21 @@ pub(crate) fn list_jobs(env: &Env) -> Result<Vec<Value>, String> {
     list_jobs_of(env, &env.run)
 }
 
+/// Whether a job belongs to the area a run of several areas reports for (`WF_CI_AREA`): its own `<area> / ...` jobs and the shared `ci / ...` ones.
+fn in_area(job: &Value, area: Option<&str>) -> bool {
+    let Some(area) = area else { return true };
+    job["name"].as_str().is_some_and(|n| n.starts_with(&format!("{area} / ")) || n.starts_with("ci / "))
+}
+
 pub(crate) fn list_jobs_of(env: &Env, run: &str) -> Result<Vec<Value>, String> {
+    let area = if run == env.run { var("WF_CI_AREA") } else { None };
     let mut jobs: Vec<Value> = Vec::new();
     for page in 1..=10 {
         let url = format!("{}/repos/{}/actions/runs/{run}/jobs?per_page=100&page={page}", env.api, env.repo);
         let body = json_of(send(env, "GET", &url, None)?, "listing the jobs")?;
         let got = body["jobs"].as_array().cloned().unwrap_or_default();
         let (empty, total) = (got.is_empty(), body["total_count"].as_u64().unwrap_or(0) as usize);
-        jobs.extend(got.into_iter().map(|mut job| {
+        jobs.extend(got.into_iter().filter(|job| in_area(job, area.as_deref())).map(|mut job| {
             // a matrix job that was skipped before it expanded keeps its template as its name
             let name = job["name"].as_str().map(|n| n.replace("${{ matrix.app }}", "services"));
             if let Some(name) = name {
@@ -1424,11 +1431,14 @@ pub fn run(args: &[String]) -> Option<i32> {
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),
         "tidy" => return crate::infrastructure::ci_tidy::run(rest),
+        "run-targets" => return crate::infrastructure::ci_run_targets::run(rest),
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
         "proven" => return crate::infrastructure::ci_proven::run(verb, rest),
         "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
+        "generate" => return crate::infrastructure::ci_emit::run(verb, rest),
+        "layout" => return crate::infrastructure::ci_nx_layout::run(verb, rest),
         _ => {}
     }
     if verb != "comment" {
@@ -1476,5 +1486,18 @@ mod tests {
         assert!(!excerpt.contains("nx why"), "{excerpt}");
         assert!(!excerpt.contains("failed_steps"), "{excerpt}");
         assert!(!excerpt.contains("react-performance (tamagui): Measure screen commits"), "{excerpt}");
+    }
+
+    #[test]
+    fn a_run_of_several_areas_reports_the_jobs_of_its_own_area_and_the_shared_ones() {
+        // Given jobs of two areas and the shared build
+        let job = |n: &str| json!({ "name": n });
+
+        // When the jobs of cli_core are picked
+        let kept: Vec<bool> = ["cli_core / plan", "mobile_core / plan", "ci / wf-build", "cli_core / ios-e2e-tests / simulator"].iter().map(|n| super::in_area(&job(n), Some("cli_core"))).collect();
+
+        // Then its own and the shared ones stay, and without an area every job does
+        assert_eq!(kept, [true, false, true, true]);
+        assert!(super::in_area(&job("mobile_core / plan"), None));
     }
 }

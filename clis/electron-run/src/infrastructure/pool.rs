@@ -76,7 +76,7 @@ impl Runner {
         if self.dry_run {
             return Ok(String::new());
         }
-        let out = Command::new(program).args(args).output().map_err(|e| format!("{program}: {e}"))?;
+        let out = waits::output(Command::new(program).args(args), std::time::Duration::from_secs(600)).map_err(|e| format!("{program}: {e}"))?;
         if !out.status.success() {
             return Err(format!("{program} {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
         }
@@ -96,11 +96,11 @@ impl Runner {
 }
 
 pub fn user_exists(name: &str) -> bool {
-    Command::new("dscl").args([".", "-read", &format!("/Users/{name}")]).output().map(|o| o.status.success()).unwrap_or(false)
+    waits::output(Command::new("dscl").args([".", "-read", &format!("/Users/{name}")]), std::time::Duration::from_secs(600)).map(|o| o.status.success()).unwrap_or(false)
 }
 
 fn taken_uids() -> Vec<u32> {
-    let out = Command::new("dscl").args([".", "-list", "/Users", "UniqueID"]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let out = waits::output(Command::new("dscl").args([".", "-list", "/Users", "UniqueID"]), std::time::Duration::from_secs(600)).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     out.lines().filter_map(|l| l.split_whitespace().last()?.parse().ok()).collect()
 }
 
@@ -180,5 +180,10 @@ mod tests {
         assert!(user(3).ends_with('3') || user(3).contains('3'));
         assert!(label(3).contains('3'));
         assert_ne!(user(1), user(2));
+    }
+
+    #[test]
+    fn given_two_slots_when_their_listener_ports_are_asked_then_they_differ() {
+        assert_ne!(listener_port(1), listener_port(2));
     }
 }

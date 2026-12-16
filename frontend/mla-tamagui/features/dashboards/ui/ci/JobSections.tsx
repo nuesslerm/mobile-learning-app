@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, Icon, ListItem, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, Icon, ListItem } from '@lib/skin/ui';
 import { useState } from 'react';
 
 import { slowestJob, type Waterfall, type WaterfallStep } from '../../domain/ci/ciView';
@@ -10,12 +10,13 @@ import { dotStatusOf, StatusDot } from '../shared/StatusDot';
 import { StepPanel } from './StepPanel';
 
 /** On a phone: each job a section that opens to its steps, the slowest one open; a picked step shows its detail under it. */
-export function JobSections({ waterfall, commandsKept, selected, onSelect, testsOf, openedJob = null }: {
+export function JobSections({ waterfall, commandsKept, selected, onSelect, testsLabelOf, onOpenTests, openedJob = null }: {
   waterfall: Waterfall;
   commandsKept: boolean;
   selected: string | null;
   onSelect: (key: string | null) => void;
-  testsOf?: (step: WaterfallStep) => { label: string; onPress: () => void } | null;
+  testsLabelOf?: (step: WaterfallStep) => string | null;
+  onOpenTests?: (step: WaterfallStep) => void;
   openedJob?: string | null;
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([openedJob ?? slowestJob(waterfall) ?? '']));
@@ -61,7 +62,7 @@ export function JobSections({ waterfall, commandsKept, selected, onSelect, tests
                         <Text variant="small" testID={`CiStep-${step.key}-Duration`}>{formatDuration(step.durationS)}</Text>
                       </Row>
                     </ListItem>
-                    {step.key === selected ? <Stack paddingX="sm" paddingBottom="sm"><StepPanel step={step} commandsKept={commandsKept} tests={testsOf?.(step) ?? null} testID="CiStepPanel" /></Stack> : null}
+                    {step.key === selected ? <Stack paddingX="sm" paddingBottom="sm"><StepPanel step={step} commandsKept={commandsKept} testsLabel={testsLabelOf?.(step) ?? null} onOpenTests={onOpenTests ? () => onOpenTests(step) : undefined} testID="CiStepPanel" /></Stack> : null}
                   </Stack>
                 ))}
               </Stack>

@@ -60,7 +60,7 @@ signal-hook = "0.4"
 socket2 = "0.6"
 tempfile = "3"
 toml = { version = "0.8", default-features = false, features = ["parse"] }
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 
 # The pre-push gate runs the flow test without features: the self dev-dependency builds the toy for it.
 [dev-dependencies]

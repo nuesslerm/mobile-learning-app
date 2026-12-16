@@ -1,10 +1,14 @@
 import { act, flowSkin, renderScreen, screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { OrcaThemeProvider } from '@lib/orca-skin';
+import { RnThemeProvider } from '@lib/rn-skin';
+import { ShadcnThemeProvider } from '@lib/shadcn-skin';
 import { ActiveSkinThemeProvider, SkinThemeBoundary } from '@lib/skin';
 import { BarChart, LineChart, RangePills, SegmentedControl, Sparkline, Tabs } from '@lib/skin/ui';
 import { TamaguiThemeProvider } from '@lib/tamagui-skin';
 import { useState, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+
+const themeProviderFor = { tamagui: TamaguiThemeProvider, orca: OrcaThemeProvider, rn: RnThemeProvider, shadcn: ShadcnThemeProvider } as const;
 
 const SECTIONS = [{ value: 'perf', label: 'Perf' }, { value: 'ci', label: 'CI' }];
 const RANGES = [{ value: '1d', label: '1D' }, { value: '1w', label: '1W' }, { value: 'all', label: 'All' }];
@@ -13,7 +17,7 @@ const ms = (v: number) => `${v.toFixed(1)} ms`;
 /** The skin's theme the app root would mount, so the charts read the skin's colors. */
 function render(ui: ReactElement) {
   return renderScreen(
-    <ActiveSkinThemeProvider value={flowSkin === 'orca' ? OrcaThemeProvider : TamaguiThemeProvider}>
+    <ActiveSkinThemeProvider value={themeProviderFor[flowSkin]}>
       <SkinThemeBoundary>{ui}</SkinThemeBoundary>
     </ActiveSkinThemeProvider>,
   );

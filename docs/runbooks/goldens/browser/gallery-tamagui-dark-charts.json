@@ -1,10 +1,10 @@
 {
   "platform": "browser",
   "step": 66,
-  "last_action": "open_link{link='http://127.0.0.1:56316/mla-tamagui/ds-golden-tests?section=charts&scheme=dark&skin=tamagui'}",
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=charts&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:56316/mla-tamagui/ds-golden-tests?section=charts&scheme=dark&skin=tamagui",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=charts&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-charts",
@@ -40,20 +40,25 @@
       "gallery-pie-Legend-Item-2-Row",
       "gallery-pie-Legend-Item-2-Swatch",
       "gallery-pie-Legend-Item-2-Label",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
       "AgentPullZone",
       "AgentMascot",
       "AgentMascot-edge-right",
       "AgentMascot-pose-leaning"
     ],
-    "text": "0\n25\n50\n75\n100\napi\nweb\njobs\ndocs\n4 bars, from 99 to 100; low 61, high 100.\n0\n2\n4\n6\n8\n10\n8 points, from 3 to 6; low 1, high 9.\n60\n25\n15\ninfo (60)\nwarn (25)\nerror (15)"
+    "text": "0\n25\n50\n75\n100\napi\nweb\njobs\ndocs\n4 bars, from 99 to 100; low 61, high 100.\n0\n2\n4\n6\n8\n10\n8 points, from 3 to 6; low 1, high 9.\n60\n25\n15\ninfo (60)\nwarn (25)\nerror (15)\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 749735,
-    "capture_ms": 397
+    "since_start_ms": 745190,
+    "capture_ms": 408
   },
   "tolerance": {
     "threshold": 0.1,

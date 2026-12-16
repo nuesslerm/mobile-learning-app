@@ -171,5 +171,5 @@ export const orcaSkin: Skin = {
   OptionSheet,
 };
 
-export { OrcaThemeProvider } from './adapters/OrcaThemeProvider';
+export { OrcaNativeAppearance, OrcaThemeProvider, useOrcaSkinTheme } from './adapters/OrcaThemeProvider';
 export { OrcaRootProvider } from './adapters/OrcaRootProvider';

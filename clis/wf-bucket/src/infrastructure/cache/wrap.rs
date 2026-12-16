@@ -14,7 +14,7 @@ pub fn run(verb: &str, rest: &[String], layers: Layers) -> Option<i32> {
     let root = wf_kit::root::repo_root();
     let shim = Shim::start_with(&root, Scope::Tree, layers);
     let since = std::time::SystemTime::now();
-    let status = Command::new(program.as_str()).args(args.iter().map(|a| a.as_str())).envs(super::env_of(&shim)).stdin(Stdio::inherit()).status();
+    let status = waits::status(Command::new(program.as_str()).args(args.iter().map(|a| a.as_str())).envs(super::env_of(&shim)).stdin(Stdio::inherit()), std::time::Duration::from_secs(1800));
     drop(shim);
     if why {
         explain_misses(&root, since);

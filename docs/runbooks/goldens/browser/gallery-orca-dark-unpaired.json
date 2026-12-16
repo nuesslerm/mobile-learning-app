@@ -1,27 +1,36 @@
 {
   "platform": "browser",
-  "step": 61,
-  "last_action": "open_link{link='http://127.0.0.1:65442/mla-tamagui/gallery?section=unpaired&scheme=dark'}",
+  "step": 36,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=unpaired&scheme=dark&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:65442/mla-tamagui/gallery?section=unpaired&scheme=dark",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=unpaired&scheme=dark&skin=orca",
     "title": "",
     "testids": [
-      "SkinGallery-unpaired"
+      "SkinGallery-unpaired",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Connect your desktop\nPair with your computer to check on your agents and drive work from your phone.\n1\nOpen the desktop app\nGo to Settings, then Mobile, and generate a pairing code.\n2\nScan the code\nTap Pair desktop below and point your camera at the code.\n3\nYou're connected\nYour desktop appears here.\nPair desktop"
+    "text": "Connect your desktop\nPair with your computer to check on your agents and drive work from your phone.\n1\nOpen the desktop app\nGo to Settings, then Mobile, and generate a pairing code.\n2\nScan the code\nTap Pair desktop below and point your camera at the code.\n3\nYou're connected\nYour desktop appears here.\nPair desktop\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 158705,
-    "capture_ms": 102
+    "since_start_ms": 447072,
+    "capture_ms": 401
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.050000000000000044,
+    "max_ratio": 0.07999999999999996,
     "ignore": []
   },
   "name": "gallery-orca-dark-unpaired",

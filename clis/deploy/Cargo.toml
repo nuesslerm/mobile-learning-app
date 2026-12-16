@@ -10,6 +10,10 @@ description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `s
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json", "../vnc-auth-capture/Dockerfile", "../vnc-auth-capture/listener/Cargo.toml", "../wf-login/Cargo.toml", "../cdp/Cargo.toml", "../telemetry/Cargo.toml", "../../frontend/mla-tamagui/app.config.ts", "../../frontend/mla-tamagui/scripts/publish-eas-update.cts"]
 
+[package.metadata.flow.groups]
+ship = []
+tailnet = []
+
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
 test = false
@@ -22,7 +26,7 @@ path = "src/bin/deploy.rs"
 test = false
 
 [dependencies]
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }

@@ -1,16 +1,69 @@
 import { FloatingDevTools } from '@buoy-gg/core';
-import { useProAccess } from '@buoy-gg/license';
+import { LicenseManager, useProAccess } from '@buoy-gg/license';
 import {
   AccountSetupButton,
   BuoyNeedsPlanCard,
   BuoySignInCard,
+  NightButton,
+  NightFootnote,
   useSignInState,
 } from '@buoy-gg/shared-ui';
-import { useMemo, useRef, useState } from 'react';
+import { ReportingBoundary } from '@lib/app-platform';
+import { Logger } from '@lib/logging';
+import { useOpenSheetStore } from '@lib/navigation';
+import { ALL_SKINS, DESIGN_LABELS, switchAppSkin, useSkinSelection, type SkinId } from '@lib/skin';
+import { debugStores } from '@lib/skin/ui';
+import { useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useOpenSheetStore } from '@lib/navigation';
-import { debugStores } from '@lib/skin/ui';
+
+import { LAB_SKINS } from './skin/labSkins';
+
+function BuoySkinPicker() {
+  const activeSkin = useSkinSelection();
+  const switching = useRef(false);
+  const [status, setStatus] = useState<'ready' | 'switching' | 'failed'>('ready');
+
+  async function selectSkin(next: SkinId) {
+    if (switching.current || next === activeSkin) return;
+    switching.current = true;
+    setStatus('switching');
+    try {
+      await switchAppSkin(next);
+      setStatus('ready');
+    } catch (error) {
+      Logger.withError(error).warn('shell.buoy_skin.switch_failed', { skin: next });
+      setStatus('failed');
+    } finally {
+      switching.current = false;
+    }
+  }
+
+  return (
+    <View style={styles.skinPicker}>
+      {ALL_SKINS.map((id) => (
+        <NightButton
+          key={id}
+          testID={`buoy-skin-${id}`}
+          label={id === activeSkin ? `${DESIGN_LABELS[id]} (current)` : DESIGN_LABELS[id]}
+          disabled={id === activeSkin || status === 'switching'}
+          fullWidth
+          onPress={() => void selectSkin(id)}
+        />
+      ))}
+      {status === 'failed' && <NightFootnote tone="danger">Couldn’t switch skins. Try again.</NightFootnote>}
+    </View>
+  );
+}
+
+const apps: ComponentProps<typeof FloatingDevTools>['apps'] = LAB_SKINS ? [{
+  id: 'mla-skin',
+  name: 'Skin',
+  icon: 'SKIN',
+  component: BuoySkinPicker,
+  modal: { subtitle: 'Preview a skin on the current page.' },
+  singleton: true,
+}] : undefined;
 
 const stores = { ...debugStores, sheets: useOpenSheetStore };
 // What Buoy Desktop may do in a preview build: it measures (renders, frames), and to do so it taps and changes the route.
@@ -65,12 +118,44 @@ function BuoyAccountControl() {
   );
 }
 
+export class BuoyLicenceError extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'transport' | 'verdict' | null,
+  ) {
+    super(message);
+    this.name = 'BuoyLicenceError';
+  }
+}
+
+function licenceFailure(): string | null {
+  const { error, errorKind } = LicenseManager.getState();
+  return error ? `${errorKind ?? 'unknown'}: ${error}` : null;
+}
+
+const subscribeLicence = (onChange: () => void) => LicenseManager.subscribe(onChange);
+
+/**
+ * Buoy keeps a failed licence check in its own state and retries, and throws nothing: without this the app shows a
+ * "Sign in" pill and nothing is logged. Rendering the failure as a throw hands it to the boundary around this watcher.
+ */
+function LicenceWatch({ failure }: { failure: string | null }) {
+  if (failure) throw new BuoyLicenceError(failure, LicenseManager.getState().errorKind);
+  return null;
+}
+
 export function BuoyPreviewTools() {
   const { isLicensed } = useProAccess();
   const accountOnly = !__DEV__ && !isLicensed;
+  const failure = useSyncExternalStore(subscribeLicence, licenceFailure, licenceFailure);
   return (
     <>
+      {/* A failed licence is reported and the watcher is dropped; a different failure recovers it and is reported again. */}
+      <ReportingBoundary name="buoy.licence" resetKey={failure}>
+        <LicenceWatch failure={failure} />
+      </ReportingBoundary>
       <FloatingDevTools
+        apps={apps}
         licenseKey={process.env.EXPO_PUBLIC_BUOY_KEY || undefined}
         signIn={!__DEV__}
         headless={accountOnly}
@@ -85,5 +170,6 @@ export function BuoyPreviewTools() {
 }
 
 const styles = StyleSheet.create({
+  skinPicker: { gap: 8, padding: 16 },
   scrim: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.65)' },
 });

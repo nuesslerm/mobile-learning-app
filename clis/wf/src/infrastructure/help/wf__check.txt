@@ -75,13 +75,20 @@ Options:
   --waits            JSON report of arbitrary waits (a sleep, a timer promise or
                      a literal test timeout) outside the helpers in libraries/waits
                      (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
-                     Fails on one not in clis/pipeline/data/waits-known.json
-                     (the list only shrinks; --write-known rewrites it)
+                     Fails on any: there is no allowance list
   --unbounded        JSON report of calls with no deadline (a reqwest client, a
                      cli_http request, a child process waited on, a fetch, a curl)
                      in Rust, TS and shell. Fails on one not in clis/pipeline/
                      data/unbounded-known.json (the list only shrinks;
                      --write-known rewrites it)
+  --ci-graph         the compiled CI areas (clis/pipeline/data/ci-graph-areas.json):
+                     each is regenerated and compared with its workflow file,
+                     goes through actionlint, and its simulated critical path
+                     (costs from the committed snapshot) must stay inside its
+                     budget; --write regenerates the workflow files
+  --graph-parity     the crate edges the Cargo manifests declare equal the crate
+                     edges of the Nx project graph (runs `nx graph`, or reads
+                     --nx-graph <file>); fails on an edge only one side has
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
                      generated-region drift, as JSON; --strict exits 1 on a

@@ -23,10 +23,9 @@ impl AzureStore {
     fn authenticated(&self) -> Result<&HttpStore, StoreError> {
         self.store
             .get_or_init(|| {
-                let out = Command::new("az")
+                let out = waits::output(Command::new("az")
                     .args(["account", "get-access-token", "--resource", "https://storage.azure.com/", "--query", "accessToken", "-o", "tsv", "--only-show-errors"])
-                    .stdin(Stdio::null())
-                    .output()
+                    .stdin(Stdio::null()), std::time::Duration::from_secs(600))
                     .map_err(|_| "the az CLI is not available".to_string())?;
                 let token = String::from_utf8_lossy(&out.stdout).trim().to_string();
                 if out.status.success() && !token.is_empty() {

@@ -59,9 +59,17 @@ const turnItemSchema = z.object({
   output: z.unknown().optional(),
   status: z.string().optional(),
 });
+const runSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  userMessageId: z.string().nullish(),
+  queuePosition: z.number().nullish(),
+  queueHeld: z.boolean().optional(),
+});
 const snapshotSchema = z.object({
   thread: threadSchema,
   messages: z.array(messageSchema),
+  runs: z.array(runSchema).optional(),
   turnItems: z.array(turnItemSchema).optional(),
 });
 export const boundedSchema = z.object({
@@ -169,6 +177,11 @@ export function openConversation(
             snapshot.messages,
             messageSchema.parse(item.event.payload)
           ),
+        };
+      } else if (item.event?.type === 'run.created' || item.event?.type === 'run.updated') {
+        snapshot = {
+          ...snapshot,
+          runs: upsert(snapshot.runs ?? [], runSchema.parse(item.event.payload)),
         };
       } else if (item.event?.type === 'turn-item.updated') {
         const row = turnItemSchema.parse(item.event.payload);
@@ -315,6 +328,14 @@ export function openConversation(
     async openTab(tabId) {
       await call('mobile.session.openTab', { threadId, tabId });
     },
+    async reorderQueuedRun(commandId, runId, beforeRunId) {
+      await call('orchestration.dispatchCommand', {
+        type: 'queued-run.reorder', commandId, threadId, runId, beforeRunId,
+      });
+    },
+    async resumeQueue(commandId) {
+      await call('orchestration.dispatchCommand', { type: 'queue.resume', commandId, threadId });
+    },
     async send(commandId, text) {
       await call('orchestration.dispatchCommand', {
         type: 'message.dispatch',
@@ -324,6 +345,7 @@ export function openConversation(
         text,
         createdBy: 'user',
         creationSource: 'mobile',
+        dispatchMode: { type: 'queue_after_active' },
       });
     },
     async resolveImage(attachment) {

@@ -114,7 +114,7 @@ fn the_visual_tier_screenshots_changed_routes_and_judges_them_against_baselines(
     };
     let judge_env = vec![
         ("VITEST", "true".to_string()),
-        ("SECRETS_BACKEND", "macos".to_string()),
+        ("SECRETS_BACKEND", "bitwarden".to_string()),
         ("SECRETS_LOG_BETTERSTACK", "false".to_string()),
         ("OPENCODE_DISPATCH_RUN_LOG", work.join("runs.jsonl").display().to_string()),
         ("OPENCODE_POOL_LEDGER", work.join("pool.json").display().to_string()),

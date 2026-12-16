@@ -2,7 +2,7 @@ import type { SourceControlProps } from '@lib/skin';
 import { Button, Icon, InsetGroup, Spinner, Text } from '@lib/tamagui-design-system';
 import { Check } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet } from '@lib/tamagui-design-system/organisms/sheet';
 
 import { ScreenSheet } from '../sheet/ScreenSheet';
 

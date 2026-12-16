@@ -1,0 +1,2305 @@
+{
+  "note": "Per-task cost from the CI database (`wf ci layout --refresh`): [seconds of one run, share of pushes that ran it]. Refreshed on purpose, never read live, so `wf ci layout --check` is deterministic.",
+  "tasks": {
+    "@app/leetcode-auth-cookie-capture:test:flow": [
+      36.0,
+      0.63
+    ],
+    "@app/leetcode-auth-cookie-capture:test:integration": [
+      55.0,
+      0.63
+    ],
+    "@app/leetcode-backend:lint": [
+      1.0,
+      0.29
+    ],
+    "@app/leetcode-backend:test:flow": [
+      36.3,
+      0.36
+    ],
+    "@app/leetcode-backend:test:integration": [
+      66.7,
+      0.32
+    ],
+    "@app/leetcode-backend:typecheck": [
+      1.2,
+      0.25
+    ],
+    "@app/remote-chat-agent-contracts:lint": [
+      2.5,
+      0.83
+    ],
+    "@app/remote-chat-agent-contracts:test:unit": [
+      2.5,
+      0.83
+    ],
+    "@app/remote-chat-agent-contracts:typecheck": [
+      1.3,
+      0.83
+    ],
+    "@app/remote-chat-agent:lint": [
+      0.9,
+      0.24
+    ],
+    "@app/remote-chat-agent:test:flow": [
+      90.6,
+      0.68
+    ],
+    "@app/remote-chat-agent:test:unit": [
+      69.3,
+      0.39
+    ],
+    "@app/remote-chat-agent:typecheck": [
+      0.8,
+      0.4
+    ],
+    "@backend/reporting-service:test:flow": [
+      52.4,
+      1.0
+    ],
+    "@backend/reporting-service:test:integration": [
+      23.6,
+      0.8
+    ],
+    "@db/ci-store:lint": [
+      1.1,
+      0.6
+    ],
+    "@db/ci-store:test:unit": [
+      1.9,
+      0.55
+    ],
+    "@db/ci-store:typecheck": [
+      0.7,
+      0.55
+    ],
+    "@db/fuzzer-store:lint": [
+      1.4,
+      0.8
+    ],
+    "@db/fuzzer-store:test:unit": [
+      2.0,
+      0.8
+    ],
+    "@db/fuzzer-store:typecheck": [
+      0.7,
+      0.8
+    ],
+    "@db/perf-store:lint": [
+      1.4,
+      0.75
+    ],
+    "@db/perf-store:test:unit": [
+      2.3,
+      0.75
+    ],
+    "@db/perf-store:typecheck": [
+      1.0,
+      0.75
+    ],
+    "@feature/coding-agent:lint": [
+      5.8,
+      0.16
+    ],
+    "@feature/coding-agent:lint:domain": [
+      0.8,
+      0.2
+    ],
+    "@feature/coding-agent:lint:state": [
+      0.9,
+      0.33
+    ],
+    "@feature/coding-agent:lint:ui": [
+      1.2,
+      0.36
+    ],
+    "@feature/coding-agent:test:flow": [
+      118.8,
+      0.34
+    ],
+    "@feature/coding-agent:test:unit": [
+      8.9,
+      0.22
+    ],
+    "@feature/coding-agent:test:unit:domain": [
+      2.7,
+      0.4
+    ],
+    "@feature/coding-agent:test:unit:state": [
+      1.7,
+      0.67
+    ],
+    "@feature/coding-agent:test:unit:ui": [
+      0.4,
+      0.36
+    ],
+    "@feature/coding-agent:typecheck": [
+      5.0,
+      0.22
+    ],
+    "@feature/shell:lint": [
+      3.7,
+      0.12
+    ],
+    "@feature/shell:lint:ui": [
+      1.2,
+      0.18
+    ],
+    "@feature/shell:test:unit:ui": [
+      1.4,
+      0.36
+    ],
+    "@feature/shell:typecheck": [
+      4.6,
+      0.25
+    ],
+    "@lib/app-config:lint": [
+      2.5,
+      0.11
+    ],
+    "@lib/app-config:lint:adapters": [
+      0.3,
+      1.0
+    ],
+    "@lib/app-config:test:unit": [
+      3.1,
+      0.08
+    ],
+    "@lib/app-config:test:unit:adapters": [
+      0.7,
+      1.0
+    ],
+    "@lib/app-config:typecheck": [
+      1.1,
+      0.08
+    ],
+    "@lib/app-di:lint": [
+      2.0,
+      0.83
+    ],
+    "@lib/app-di:test:unit": [
+      2.4,
+      0.83
+    ],
+    "@lib/app-di:typecheck": [
+      0.9,
+      0.83
+    ],
+    "@lib/app-platform:lint": [
+      2.0,
+      0.09
+    ],
+    "@lib/app-platform:test:unit": [
+      1.9,
+      0.07
+    ],
+    "@lib/app-platform:typecheck": [
+      1.2,
+      0.07
+    ],
+    "@lib/browser-client:lint": [
+      1.2,
+      1.0
+    ],
+    "@lib/browser-client:test:unit": [
+      2.9,
+      0.8
+    ],
+    "@lib/browser-client:typecheck": [
+      1.2,
+      0.8
+    ],
+    "@lib/code-editor-api:lint": [
+      2.5,
+      0.17
+    ],
+    "@lib/code-editor-api:test:unit": [
+      14.5,
+      0.09
+    ],
+    "@lib/code-editor-api:typecheck": [
+      1.1,
+      0.09
+    ],
+    "@lib/device-frame:lint": [
+      2.2,
+      0.21
+    ],
+    "@lib/device-frame:test:unit": [
+      2.6,
+      0.21
+    ],
+    "@lib/device-frame:typecheck": [
+      1.0,
+      0.21
+    ],
+    "@lib/effects:lint": [
+      1.8,
+      0.83
+    ],
+    "@lib/effects:test:unit": [
+      3.1,
+      0.83
+    ],
+    "@lib/effects:typecheck": [
+      0.9,
+      0.83
+    ],
+    "@lib/flow-test-harness:lint": [
+      3.6,
+      0.14
+    ],
+    "@lib/flow-test-harness:lint:adapters": [
+      1.0,
+      0.25
+    ],
+    "@lib/flow-test-harness:test:unit": [
+      31.8,
+      0.13
+    ],
+    "@lib/flow-test-harness:test:unit:adapters": [
+      18.8,
+      0.38
+    ],
+    "@lib/flow-test-harness:typecheck": [
+      3.1,
+      0.13
+    ],
+    "@lib/gesture-geometry:lint": [
+      1.8,
+      0.86
+    ],
+    "@lib/gesture-geometry:lint:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/gesture-geometry:test:unit": [
+      2.2,
+      0.71
+    ],
+    "@lib/gesture-geometry:test:unit:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/gesture-geometry:typecheck": [
+      0.9,
+      0.71
+    ],
+    "@lib/hook-runtime:lint": [
+      1.5,
+      1.0
+    ],
+    "@lib/hook-runtime:test:unit": [
+      4.7,
+      1.0
+    ],
+    "@lib/keyboard:lint": [
+      2.4,
+      0.09
+    ],
+    "@lib/keyboard:test:unit": [
+      2.4,
+      0.06
+    ],
+    "@lib/keyboard:typecheck": [
+      1.2,
+      0.06
+    ],
+    "@lib/lint-rules:lint": [
+      1.6,
+      0.86
+    ],
+    "@lib/lint-rules:lint:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/lint-rules:test:unit": [
+      6.0,
+      0.71
+    ],
+    "@lib/lint-rules:test:unit:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/lint-rules:typecheck": [
+      1.1,
+      0.71
+    ],
+    "@lib/logging:lint": [
+      2.1,
+      0.5
+    ],
+    "@lib/logging:lint:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/logging:test:unit": [
+      3.1,
+      0.4
+    ],
+    "@lib/logging:test:unit:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/logging:typecheck": [
+      1.0,
+      0.4
+    ],
+    "@lib/mock-keyboard:check:bundle": [
+      1.6,
+      1.0
+    ],
+    "@lib/mock-keyboard:lint": [
+      1.8,
+      0.21
+    ],
+    "@lib/mock-keyboard:test:unit": [
+      2.8,
+      0.21
+    ],
+    "@lib/mock-keyboard:typecheck": [
+      1.0,
+      0.21
+    ],
+    "@lib/navigation:lint": [
+      2.5,
+      0.09
+    ],
+    "@lib/navigation:test:unit": [
+      2.2,
+      0.07
+    ],
+    "@lib/navigation:typecheck": [
+      1.2,
+      0.07
+    ],
+    "@lib/orca-skin:lint:adapters": [
+      0.8,
+      0.29
+    ],
+    "@lib/orca-skin:test:unit": [
+      2.9,
+      0.16
+    ],
+    "@lib/orca-skin:test:unit:adapters": [
+      0.0,
+      0.0
+    ],
+    "@lib/orca-skin:typecheck": [
+      1.9,
+      0.16
+    ],
+    "@lib/rn-skin:lint:adapters": [
+      0.0,
+      0.0
+    ],
+    "@lib/rn-skin:test:unit": [
+      2.3,
+      0.5
+    ],
+    "@lib/rn-skin:test:unit:adapters": [
+      0.0,
+      0.0
+    ],
+    "@lib/rn-skin:typecheck": [
+      1.5,
+      0.4
+    ],
+    "@lib/service-kit:test:flow": [
+      23.3,
+      0.44
+    ],
+    "@lib/shadcn-skin:lint:adapters": [
+      0.0,
+      0.0
+    ],
+    "@lib/shadcn-skin:test:unit": [
+      2.6,
+      0.5
+    ],
+    "@lib/shadcn-skin:test:unit:adapters": [
+      0.0,
+      0.0
+    ],
+    "@lib/shadcn-skin:typecheck": [
+      2.0,
+      0.4
+    ],
+    "@lib/skin:lint": [
+      1.5,
+      0.19
+    ],
+    "@lib/skin:lint:core": [
+      0.7,
+      0.5
+    ],
+    "@lib/skin:lint:ports": [
+      0.4,
+      0.29
+    ],
+    "@lib/skin:test:unit": [
+      3.1,
+      0.17
+    ],
+    "@lib/skin:test:unit:core": [
+      1.3,
+      0.5
+    ],
+    "@lib/skin:typecheck": [
+      1.2,
+      0.16
+    ],
+    "@lib/tamagui-design-system:lint": [
+      5.1,
+      0.1
+    ],
+    "@lib/tamagui-design-system:lint:ui": [
+      0.0,
+      0.0
+    ],
+    "@lib/tamagui-design-system:test:unit": [
+      3.8,
+      0.08
+    ],
+    "@lib/tamagui-design-system:typecheck": [
+      3.2,
+      0.08
+    ],
+    "@lib/tamagui-skin:lint:adapters": [
+      1.5,
+      0.43
+    ],
+    "@lib/tamagui-skin:test:unit": [
+      1.8,
+      0.17
+    ],
+    "@lib/tamagui-skin:test:unit:adapters": [
+      0.6,
+      0.14
+    ],
+    "@lib/tamagui-skin:typecheck": [
+      3.5,
+      0.17
+    ],
+    "@lib/tracing:lint": [
+      2.1,
+      0.78
+    ],
+    "@lib/tracing:lint:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/tracing:test:unit": [
+      3.2,
+      0.56
+    ],
+    "@lib/tracing:test:unit:core": [
+      0.0,
+      0.0
+    ],
+    "@lib/tracing:typecheck": [
+      1.3,
+      0.56
+    ],
+    "@lib/waits:lint": [
+      1.9,
+      0.39
+    ],
+    "@lib/waits:lint:adapters": [
+      0.2,
+      0.33
+    ],
+    "@lib/waits:test:unit": [
+      2.3,
+      0.32
+    ],
+    "@lib/waits:test:unit:adapters": [
+      1.0,
+      0.33
+    ],
+    "@lib/waits:typecheck": [
+      1.0,
+      0.32
+    ],
+    "@lib/webview-rpc:lint": [
+      2.6,
+      0.16
+    ],
+    "@lib/webview-rpc:test:unit": [
+      4.3,
+      0.08
+    ],
+    "@lib/webview-rpc:typecheck": [
+      0.9,
+      0.1
+    ],
+    "@tooling/browser-harness:lint": [
+      1.2,
+      0.45
+    ],
+    "@tooling/browser-harness:test:unit": [
+      1.8,
+      0.55
+    ],
+    "@tooling/browser-harness:typecheck": [
+      0.9,
+      0.55
+    ],
+    "@tooling/ci-dashboard:lint": [
+      1.2,
+      1.0
+    ],
+    "@tooling/ci-dashboard:test:unit": [
+      3.0,
+      0.75
+    ],
+    "@tooling/ci-dashboard:typecheck": [
+      1.2,
+      0.75
+    ],
+    "@tooling/device-frame-ui:lint": [
+      1.8,
+      0.34
+    ],
+    "@tooling/device-frame-ui:test:unit": [
+      4.1,
+      0.37
+    ],
+    "@tooling/device-frame-ui:typecheck": [
+      0.9,
+      0.34
+    ],
+    "crate-agent-api-accounts:cargo-clippy": [
+      0.4,
+      0.67
+    ],
+    "crate-agent-api-accounts:cargo-unit": [
+      0.9,
+      0.67
+    ],
+    "crate-agent-api-agent:cargo-clippy": [
+      2.7,
+      0.67
+    ],
+    "crate-agent-api-agent:cargo-unit": [
+      3.3,
+      0.67
+    ],
+    "crate-agent-api-attachments:cargo-clippy": [
+      1.2,
+      0.67
+    ],
+    "crate-agent-api-attachments:cargo-integration": [
+      84.6,
+      0.53
+    ],
+    "crate-agent-api-attachments:cargo-unit": [
+      3.0,
+      0.67
+    ],
+    "crate-agent-api-browser:cargo-clippy": [
+      0.6,
+      0.67
+    ],
+    "crate-agent-api-browser:cargo-unit": [
+      0.7,
+      0.67
+    ],
+    "crate-agent-api-catalog:cargo-clippy": [
+      1.9,
+      0.44
+    ],
+    "crate-agent-api-catalog:cargo-unit": [
+      3.1,
+      0.33
+    ],
+    "crate-agent-api-client:cargo-clippy": [
+      4.3,
+      0.71
+    ],
+    "crate-agent-api-client:cargo-flow": [
+      13.8,
+      0.71
+    ],
+    "crate-agent-api-client:cargo-unit": [
+      7.2,
+      0.71
+    ],
+    "crate-agent-api-git:cargo-clippy": [
+      2.2,
+      0.67
+    ],
+    "crate-agent-api-git:cargo-unit": [
+      4.5,
+      0.67
+    ],
+    "crate-agent-api-hosted:cargo-clippy": [
+      2.5,
+      0.47
+    ],
+    "crate-agent-api-hosted:cargo-unit": [
+      4.2,
+      0.47
+    ],
+    "crate-agent-api-preview:cargo-clippy": [
+      0.5,
+      0.67
+    ],
+    "crate-agent-api-preview:cargo-unit": [
+      1.2,
+      0.67
+    ],
+    "crate-agent-api-proto:cargo-clippy": [
+      1.1,
+      0.67
+    ],
+    "crate-agent-api-proto:cargo-integration": [
+      77.0,
+      0.53
+    ],
+    "crate-agent-api-proto:cargo-unit": [
+      3.3,
+      0.67
+    ],
+    "crate-agent-api-runs:cargo-clippy": [
+      1.0,
+      0.63
+    ],
+    "crate-agent-api-runs:cargo-unit": [
+      2.8,
+      0.63
+    ],
+    "crate-agent-api-schedules:cargo-clippy": [
+      0.7,
+      0.67
+    ],
+    "crate-agent-api-schedules:cargo-unit": [
+      2.5,
+      0.67
+    ],
+    "crate-agent-api-service:cargo-clippy": [
+      1.2,
+      0.6
+    ],
+    "crate-agent-api-service:cargo-unit": [
+      1.6,
+      0.5
+    ],
+    "crate-agent-api-state:cargo-clippy": [
+      0.2,
+      0.67
+    ],
+    "crate-agent-api-state:cargo-unit": [
+      0.4,
+      0.67
+    ],
+    "crate-agent-api-terminal:cargo-clippy": [
+      1.4,
+      0.67
+    ],
+    "crate-agent-api-terminal:cargo-unit": [
+      2.7,
+      0.67
+    ],
+    "crate-agent-api-workspace:cargo-clippy": [
+      0.8,
+      0.67
+    ],
+    "crate-agent-api-workspace:cargo-unit": [
+      1.6,
+      0.67
+    ],
+    "crate-agent-config-sync:cargo-clippy": [
+      18.0,
+      0.38
+    ],
+    "crate-agent-config-sync:cargo-flow": [
+      31.6,
+      0.33
+    ],
+    "crate-agent-config-sync:cargo-unit": [
+      38.1,
+      0.38
+    ],
+    "crate-blob-cache:cargo-clippy": [
+      29.6,
+      0.33
+    ],
+    "crate-blob-cache:cargo-flow": [
+      47.3,
+      0.27
+    ],
+    "crate-blob-cache:cargo-unit": [
+      17.5,
+      0.29
+    ],
+    "crate-cdp:cargo-clippy": [
+      55.6,
+      0.43
+    ],
+    "crate-cdp:cargo-flow": [
+      26.7,
+      0.43
+    ],
+    "crate-cdp:cargo-unit": [
+      18.8,
+      0.47
+    ],
+    "crate-ci-store:cargo-clippy": [
+      22.2,
+      0.73
+    ],
+    "crate-ci-store:cargo-unit": [
+      43.8,
+      0.71
+    ],
+    "crate-cli-http:cargo-clippy": [
+      22.7,
+      0.67
+    ],
+    "crate-cli-http:cargo-flow": [
+      20.3,
+      0.67
+    ],
+    "crate-cli-http:cargo-unit": [
+      17.3,
+      0.67
+    ],
+    "crate-conductor-serve:cargo-clippy": [
+      37.9,
+      0.61
+    ],
+    "crate-conductor-serve:cargo-flow": [
+      45.5,
+      0.51
+    ],
+    "crate-conductor-serve:cargo-integration": [
+      83.1,
+      0.6
+    ],
+    "crate-conductor-serve:cargo-unit": [
+      45.1,
+      0.49
+    ],
+    "crate-deploy:cargo-clippy": [
+      40.0,
+      0.59
+    ],
+    "crate-deploy:cargo-flow": [
+      286.5,
+      0.58
+    ],
+    "crate-deploy:cargo-unit": [
+      64.5,
+      0.57
+    ],
+    "crate-device-api:cargo-clippy": [
+      16.2,
+      0.2
+    ],
+    "crate-device-api:cargo-unit": [
+      13.5,
+      0.2
+    ],
+    "crate-electron-run:cargo-clippy": [
+      9.5,
+      0.33
+    ],
+    "crate-electron-run:cargo-flow": [
+      17.3,
+      0.27
+    ],
+    "crate-electron-run:cargo-unit": [
+      11.8,
+      0.31
+    ],
+    "crate-exec-browser:cargo-clippy": [
+      0.7,
+      0.67
+    ],
+    "crate-exec-browser:cargo-unit": [
+      3.4,
+      0.67
+    ],
+    "crate-exec-fs:cargo-clippy": [
+      1.5,
+      0.44
+    ],
+    "crate-exec-fs:cargo-unit": [
+      3.2,
+      0.33
+    ],
+    "crate-exec-git:cargo-clippy": [
+      1.5,
+      0.67
+    ],
+    "crate-exec-git:cargo-unit": [
+      3.4,
+      0.67
+    ],
+    "crate-exec-hosted:cargo-clippy": [
+      3.9,
+      0.84
+    ],
+    "crate-exec-hosted:cargo-flow": [
+      7.7,
+      0.47
+    ],
+    "crate-exec-hosted:cargo-unit": [
+      9.0,
+      0.53
+    ],
+    "crate-exec-preview:cargo-clippy": [
+      1.8,
+      0.67
+    ],
+    "crate-exec-preview:cargo-unit": [
+      7.5,
+      0.67
+    ],
+    "crate-exec-proc:cargo-clippy": [
+      1.6,
+      0.67
+    ],
+    "crate-exec-proc:cargo-unit": [
+      5.0,
+      0.67
+    ],
+    "crate-exec-proto:cargo-clippy": [
+      0.6,
+      0.67
+    ],
+    "crate-exec-proto:cargo-unit": [
+      3.3,
+      0.67
+    ],
+    "crate-exec-pty:cargo-clippy": [
+      0.8,
+      0.67
+    ],
+    "crate-exec-pty:cargo-unit": [
+      0.8,
+      0.67
+    ],
+    "crate-exec-testkit:cargo-clippy": [
+      4.1,
+      0.74
+    ],
+    "crate-exec-testkit:cargo-flow": [
+      143.5,
+      0.69
+    ],
+    "crate-exec-testkit:cargo-unit": [
+      7.8,
+      0.58
+    ],
+    "crate-fuzzer-store:cargo-clippy": [
+      18.3,
+      0.5
+    ],
+    "crate-fuzzer-store:cargo-unit": [
+      42.1,
+      0.5
+    ],
+    "crate-harness-android:cargo-clippy": [
+      57.4,
+      0.4
+    ],
+    "crate-harness-android:cargo-unit": [
+      65.1,
+      0.38
+    ],
+    "crate-harness-browser:cargo-clippy": [
+      50.2,
+      0.42
+    ],
+    "crate-harness-browser:cargo-unit": [
+      54.9,
+      0.42
+    ],
+    "crate-harness-core:cargo-clippy": [
+      51.3,
+      0.41
+    ],
+    "crate-harness-core:cargo-unit": [
+      60.9,
+      0.4
+    ],
+    "crate-harness-flow:cargo-clippy": [
+      34.8,
+      0.4
+    ],
+    "crate-harness-flow:cargo-e2e": [
+      61.7,
+      0.44
+    ],
+    "crate-harness-flow:cargo-e2e-smoke": [
+      47.6,
+      0.58
+    ],
+    "crate-harness-flow:cargo-flow": [
+      56.6,
+      0.39
+    ],
+    "crate-harness-flow:cargo-unit": [
+      52.4,
+      0.41
+    ],
+    "crate-knowledge:cargo-clippy": [
+      29.1,
+      0.31
+    ],
+    "crate-knowledge:cargo-flow": [
+      30.2,
+      0.28
+    ],
+    "crate-knowledge:cargo-integration": [
+      28.7,
+      0.42
+    ],
+    "crate-knowledge:cargo-unit": [
+      36.3,
+      0.24
+    ],
+    "crate-mimic-core:cargo-clippy": [
+      12.9,
+      0.67
+    ],
+    "crate-mimic-core:cargo-flow": [
+      23.0,
+      0.67
+    ],
+    "crate-mimic-core:cargo-unit": [
+      21.7,
+      0.67
+    ],
+    "crate-mimic-coverage-core:cargo-clippy": [
+      6.2,
+      0.67
+    ],
+    "crate-mimic-coverage-core:cargo-unit": [
+      10.6,
+      0.67
+    ],
+    "crate-mimic-plan-core:cargo-clippy": [
+      5.7,
+      0.67
+    ],
+    "crate-mimic-plan-core:cargo-unit": [
+      95.5,
+      0.67
+    ],
+    "crate-mimic-proxy-core:cargo-clippy": [
+      8.6,
+      0.67
+    ],
+    "crate-mimic-proxy-core:cargo-unit": [
+      60.0,
+      0.67
+    ],
+    "crate-mimic-script-core:cargo-clippy": [
+      5.8,
+      1.0
+    ],
+    "crate-mimic-script-core:cargo-flow": [
+      21.5,
+      1.0
+    ],
+    "crate-mimic-script-core:cargo-unit": [
+      9.1,
+      1.0
+    ],
+    "crate-mimic-script-host:cargo-clippy": [
+      2.8,
+      0.67
+    ],
+    "crate-mimic-script-host:cargo-flow": [
+      5.8,
+      0.64
+    ],
+    "crate-mimic-script-host:cargo-unit": [
+      6.6,
+      0.62
+    ],
+    "crate-mimic-script-net:cargo-clippy": [
+      9.1,
+      0.38
+    ],
+    "crate-mimic-script-net:cargo-flow": [
+      21.5,
+      0.38
+    ],
+    "crate-mimic-script-net:cargo-unit": [
+      14.2,
+      0.43
+    ],
+    "crate-mimic-script-orca:cargo-clippy": [
+      4.5,
+      0.67
+    ],
+    "crate-mimic-script-orca:cargo-flow": [
+      15.6,
+      0.67
+    ],
+    "crate-model-call:cargo-clippy": [
+      7.5,
+      0.67
+    ],
+    "crate-orca-core:cargo-clippy": [
+      16.2,
+      0.67
+    ],
+    "crate-orca-core:cargo-flow": [
+      14.1,
+      0.67
+    ],
+    "crate-orca-core:cargo-unit": [
+      19.9,
+      0.67
+    ],
+    "crate-orca-crypto:cargo-clippy": [
+      7.6,
+      1.0
+    ],
+    "crate-orca-crypto:cargo-flow": [
+      17.8,
+      1.0
+    ],
+    "crate-orca-crypto:cargo-unit": [
+      20.2,
+      1.0
+    ],
+    "crate-orca-map-accounts:cargo-clippy": [
+      6.4,
+      0.43
+    ],
+    "crate-orca-map-accounts:cargo-flow": [
+      33.7,
+      0.38
+    ],
+    "crate-orca-map-accounts:cargo-unit": [
+      8.7,
+      0.43
+    ],
+    "crate-orca-map-agent:cargo-clippy": [
+      22.6,
+      0.43
+    ],
+    "crate-orca-map-agent:cargo-flow": [
+      29.8,
+      0.46
+    ],
+    "crate-orca-map-agent:cargo-unit": [
+      25.4,
+      0.46
+    ],
+    "crate-orca-map-browser:cargo-clippy": [
+      10.8,
+      0.56
+    ],
+    "crate-orca-map-browser:cargo-flow": [
+      17.6,
+      0.56
+    ],
+    "crate-orca-map-browser:cargo-unit": [
+      19.4,
+      0.63
+    ],
+    "crate-orca-map-git:cargo-clippy": [
+      15.3,
+      0.56
+    ],
+    "crate-orca-map-git:cargo-flow": [
+      15.7,
+      0.5
+    ],
+    "crate-orca-map-git:cargo-unit": [
+      11.5,
+      0.63
+    ],
+    "crate-orca-map-hosted:cargo-clippy": [
+      26.3,
+      0.56
+    ],
+    "crate-orca-map-hosted:cargo-flow": [
+      19.8,
+      0.56
+    ],
+    "crate-orca-map-hosted:cargo-unit": [
+      25.7,
+      0.63
+    ],
+    "crate-orca-map-mobile:cargo-clippy": [
+      5.7,
+      1.0
+    ],
+    "crate-orca-map-mobile:cargo-flow": [
+      173.4,
+      0.48
+    ],
+    "crate-orca-map-mobile:cargo-unit": [
+      22.8,
+      1.0
+    ],
+    "crate-orca-map-schedules:cargo-clippy": [
+      16.4,
+      0.43
+    ],
+    "crate-orca-map-schedules:cargo-flow": [
+      20.8,
+      0.43
+    ],
+    "crate-orca-map-schedules:cargo-unit": [
+      22.0,
+      0.46
+    ],
+    "crate-orca-map-settings:cargo-clippy": [
+      36.8,
+      0.56
+    ],
+    "crate-orca-map-settings:cargo-unit": [
+      23.9,
+      0.63
+    ],
+    "crate-orca-map-state:cargo-clippy": [
+      19.7,
+      0.56
+    ],
+    "crate-orca-map-state:cargo-flow": [
+      21.8,
+      0.56
+    ],
+    "crate-orca-map-state:cargo-unit": [
+      14.4,
+      0.56
+    ],
+    "crate-orca-map-terminal:cargo-clippy": [
+      34.0,
+      0.43
+    ],
+    "crate-orca-map-terminal:cargo-flow": [
+      25.1,
+      0.38
+    ],
+    "crate-orca-map-terminal:cargo-unit": [
+      21.8,
+      0.43
+    ],
+    "crate-orca-map-workspace:cargo-clippy": [
+      9.6,
+      0.56
+    ],
+    "crate-orca-map-workspace:cargo-flow": [
+      9.7,
+      0.56
+    ],
+    "crate-orca-map-workspace:cargo-unit": [
+      8.1,
+      0.71
+    ],
+    "crate-orca-serve:cargo-clippy": [
+      35.8,
+      0.66
+    ],
+    "crate-orca-serve:cargo-flow": [
+      96.2,
+      0.54
+    ],
+    "crate-orca-serve:cargo-integration": [
+      176.1,
+      0.26
+    ],
+    "crate-orca-serve:cargo-unit": [
+      63.1,
+      0.56
+    ],
+    "crate-orca-serve:replay-orca-core": [
+      157.1,
+      0.58
+    ],
+    "crate-orca-serve:replay-orca-map-accounts": [
+      27.0,
+      0.59
+    ],
+    "crate-orca-serve:replay-orca-map-agent": [
+      37.7,
+      0.59
+    ],
+    "crate-orca-serve:replay-orca-map-browser": [
+      28.5,
+      0.6
+    ],
+    "crate-orca-serve:replay-orca-map-git": [
+      25.7,
+      0.59
+    ],
+    "crate-orca-serve:replay-orca-map-hosted": [
+      30.0,
+      0.59
+    ],
+    "crate-orca-serve:replay-orca-map-mobile": [
+      82.8,
+      0.59
+    ],
+    "crate-orca-serve:replay-orca-map-schedules": [
+      22.5,
+      0.57
+    ],
+    "crate-orca-serve:replay-orca-map-settings": [
+      151.9,
+      0.59
+    ],
+    "crate-orca-serve:replay-orca-map-state": [
+      23.6,
+      0.6
+    ],
+    "crate-orca-serve:replay-orca-map-terminal": [
+      30.6,
+      0.58
+    ],
+    "crate-orca-serve:replay-orca-map-workspace": [
+      88.8,
+      0.59
+    ],
+    "crate-perf-store:cargo-clippy": [
+      20.1,
+      0.59
+    ],
+    "crate-perf-store:cargo-unit": [
+      38.4,
+      0.59
+    ],
+    "crate-pipeline-architecture:cargo-clippy": [
+      16.4,
+      0.34
+    ],
+    "crate-pipeline-architecture:cargo-unit": [
+      24.0,
+      0.31
+    ],
+    "crate-pipeline-reporting:cargo-clippy": [
+      4.7,
+      0.67
+    ],
+    "crate-pipeline-reporting:cargo-unit": [
+      6.4,
+      0.67
+    ],
+    "crate-pipeline:cargo-clippy": [
+      44.3,
+      0.59
+    ],
+    "crate-pipeline:cargo-contract": [
+      5.8,
+      0.48
+    ],
+    "crate-pipeline:cargo-contract-nx_cache": [
+      461.5,
+      0.62
+    ],
+    "crate-pipeline:cargo-contract-nx_crates": [
+      203.8,
+      0.51
+    ],
+    "crate-pipeline:cargo-flow": [
+      102.4,
+      0.78
+    ],
+    "crate-pipeline:cargo-unit": [
+      61.4,
+      0.57
+    ],
+    "crate-rca-code:cargo-clippy": [
+      2.2,
+      0.83
+    ],
+    "crate-rca-code:cargo-flow": [
+      11.3,
+      0.83
+    ],
+    "crate-rca-code:cargo-unit": [
+      3.7,
+      0.83
+    ],
+    "crate-rca-core:cargo-clippy": [
+      3.1,
+      0.67
+    ],
+    "crate-rca-core:cargo-flow": [
+      10.5,
+      0.67
+    ],
+    "crate-rca-core:cargo-unit": [
+      6.9,
+      0.67
+    ],
+    "crate-rca-exec:cargo-clippy": [
+      27.2,
+      0.52
+    ],
+    "crate-rca-exec:cargo-flow": [
+      120.0,
+      0.6
+    ],
+    "crate-rca-exec:cargo-unit": [
+      32.5,
+      0.46
+    ],
+    "crate-rca-ladder:cargo-clippy": [
+      2.5,
+      0.67
+    ],
+    "crate-rca-ladder:cargo-flow": [
+      10.8,
+      0.67
+    ],
+    "crate-rca-ladder:cargo-unit": [
+      6.5,
+      0.67
+    ],
+    "crate-rca-mobile-core:cargo-clippy": [
+      7.9,
+      1.0
+    ],
+    "crate-rca-mobile-core:cargo-unit": [
+      39.3,
+      1.0
+    ],
+    "crate-rca-serve:cargo-clippy": [
+      45.8,
+      0.49
+    ],
+    "crate-rca-serve:cargo-flow": [
+      42.3,
+      0.41
+    ],
+    "crate-rca-serve:cargo-unit": [
+      69.3,
+      0.43
+    ],
+    "crate-rca:cargo-clippy": [
+      29.6,
+      0.53
+    ],
+    "crate-rca:cargo-e2e-ask": [
+      347.5,
+      0.42
+    ],
+    "crate-rca:cargo-e2e-compare": [
+      586.5,
+      0.48
+    ],
+    "crate-rca:cargo-e2e-compare_capabilities": [
+      858.3,
+      0.48
+    ],
+    "crate-rca:cargo-e2e-compare_features": [
+      796.6,
+      0.67
+    ],
+    "crate-rca:cargo-flow": [
+      173.5,
+      0.53
+    ],
+    "crate-rca:cargo-unit": [
+      43.5,
+      0.48
+    ],
+    "crate-secrets:cargo-clippy": [
+      21.8,
+      0.39
+    ],
+    "crate-secrets:cargo-flow": [
+      27.1,
+      0.51
+    ],
+    "crate-secrets:cargo-unit": [
+      23.8,
+      0.36
+    ],
+    "crate-serve-lifecycle:cargo-clippy": [
+      40.5,
+      0.68
+    ],
+    "crate-serve-lifecycle:cargo-unit": [
+      27.7,
+      0.43
+    ],
+    "crate-t3-contracts:cargo-clippy": [
+      17.4,
+      0.67
+    ],
+    "crate-t3-contracts:cargo-unit": [
+      35.1,
+      0.67
+    ],
+    "crate-t3-core:cargo-clippy": [
+      25.8,
+      0.33
+    ],
+    "crate-t3-core:cargo-unit": [
+      17.6,
+      0.38
+    ],
+    "crate-t3-http:cargo-clippy": [
+      34.7,
+      0.49
+    ],
+    "crate-t3-http:cargo-unit": [
+      30.2,
+      0.44
+    ],
+    "crate-t3-serve:cargo-clippy": [
+      61.3,
+      0.54
+    ],
+    "crate-t3-serve:cargo-flow": [
+      151.7,
+      0.49
+    ],
+    "crate-t3-serve:cargo-integration": [
+      301.0,
+      0.61
+    ],
+    "crate-t3-serve:replay-t3-core-attachments": [
+      194.8,
+      0.58
+    ],
+    "crate-t3-serve:replay-t3-core-core": [
+      709.9,
+      0.59
+    ],
+    "crate-t3-serve:replay-t3-core-core_command": [
+      278.8,
+      1.0
+    ],
+    "crate-t3-serve:replay-t3-core-core_http": [
+      199.2,
+      0.8
+    ],
+    "crate-t3-serve:replay-t3-core-core_orchestration": [
+      402.6,
+      0.8
+    ],
+    "crate-t3-serve:replay-t3-core-core_server": [
+      186.8,
+      0.8
+    ],
+    "crate-t3-serve:replay-t3-core-preview": [
+      55.5,
+      0.58
+    ],
+    "crate-t3-serve:replay-t3-core-pull_requests": [
+      318.8,
+      0.59
+    ],
+    "crate-t3-serve:replay-t3-core-schedules": [
+      38.9,
+      0.58
+    ],
+    "crate-t3-serve:replay-t3-core-terminal": [
+      41.2,
+      0.59
+    ],
+    "crate-t3-serve:replay-t3-core-vcs": [
+      69.4,
+      0.59
+    ],
+    "crate-t3-serve:replay-t3-core-workspace": [
+      69.7,
+      0.59
+    ],
+    "crate-t3-store:cargo-clippy": [
+      23.2,
+      0.35
+    ],
+    "crate-t3-store:cargo-integration": [
+      25.2,
+      0.54
+    ],
+    "crate-telemetry:cargo-clippy": [
+      6.1,
+      0.83
+    ],
+    "crate-telemetry:cargo-flow": [
+      27.1,
+      0.83
+    ],
+    "crate-telemetry:cargo-unit": [
+      16.4,
+      0.83
+    ],
+    "crate-waits:cargo-clippy": [
+      5.8,
+      0.5
+    ],
+    "crate-wf-bench:cargo-clippy": [
+      35.3,
+      0.5
+    ],
+    "crate-wf-bench:cargo-e2e": [
+      60.5,
+      0.75
+    ],
+    "crate-wf-bench:cargo-e2e-smoke": [
+      55.4,
+      0.61
+    ],
+    "crate-wf-bench:cargo-flow": [
+      64.3,
+      0.47
+    ],
+    "crate-wf-bench:cargo-unit": [
+      56.2,
+      0.49
+    ],
+    "crate-wf-bucket:cargo-clippy": [
+      55.5,
+      0.41
+    ],
+    "crate-wf-bucket:cargo-flow": [
+      81.0,
+      0.44
+    ],
+    "crate-wf-bucket:cargo-unit": [
+      64.6,
+      0.4
+    ],
+    "crate-wf-harness:cargo-clippy": [
+      41.7,
+      0.44
+    ],
+    "crate-wf-harness:cargo-e2e": [
+      143.5,
+      0.76
+    ],
+    "crate-wf-harness:cargo-e2e-smoke": [
+      138.0,
+      0.58
+    ],
+    "crate-wf-harness:cargo-flow": [
+      67.2,
+      0.43
+    ],
+    "crate-wf-harness:cargo-unit": [
+      53.1,
+      0.45
+    ],
+    "crate-wf-kit:cargo-clippy": [
+      12.0,
+      0.33
+    ],
+    "crate-wf-kit:cargo-unit": [
+      77.1,
+      0.29
+    ],
+    "crate-wf-lazy:cargo-clippy": [
+      11.0,
+      0.31
+    ],
+    "crate-wf-lazy:cargo-flow": [
+      8.0,
+      0.27
+    ],
+    "crate-wf-lib:cargo-clippy": [
+      18.9,
+      0.4
+    ],
+    "crate-wf-lib:cargo-flow": [
+      52.8,
+      0.38
+    ],
+    "crate-wf-lib:cargo-unit": [
+      44.4,
+      0.34
+    ],
+    "crate-wf-login:cargo-clippy": [
+      42.9,
+      0.43
+    ],
+    "crate-wf-login:cargo-e2e": [
+      23.7,
+      0.5
+    ],
+    "crate-wf-login:cargo-e2e-smoke": [
+      30.1,
+      0.47
+    ],
+    "crate-wf-login:cargo-flow": [
+      43.2,
+      0.36
+    ],
+    "crate-wf-login:cargo-unit": [
+      41.5,
+      0.38
+    ],
+    "crate-wf-mimic:cargo-clippy": [
+      42.9,
+      0.54
+    ],
+    "crate-wf-mimic:cargo-flow": [
+      114.5,
+      0.6
+    ],
+    "crate-wf-mimic:cargo-unit": [
+      119.9,
+      0.51
+    ],
+    "crate-wf-tailnet:cargo-clippy": [
+      32.3,
+      0.38
+    ],
+    "crate-wf-tailnet:cargo-flow": [
+      34.2,
+      0.36
+    ],
+    "crate-wf-tailnet:cargo-unit": [
+      30.4,
+      0.35
+    ],
+    "crate-wf-testkit:cargo-clippy": [
+      22.3,
+      0.33
+    ],
+    "crate-wf-testkit:cargo-unit": [
+      27.1,
+      0.4
+    ],
+    "crate-wf:cargo-clippy": [
+      37.8,
+      0.68
+    ],
+    "crate-wf:cargo-e2e": [
+      73.3,
+      0.81
+    ],
+    "crate-wf:cargo-e2e-smoke": [
+      72.7,
+      0.7
+    ],
+    "crate-wf:cargo-flow": [
+      98.4,
+      0.74
+    ],
+    "crate-wf:cargo-unit": [
+      73.1,
+      0.66
+    ],
+    "e2e-app-routes:e2e-browser": [
+      16.3,
+      0.3
+    ],
+    "e2e-block-view:e2e-browser": [
+      22.6,
+      0.26
+    ],
+    "e2e-console-run:e2e-browser": [
+      41.4,
+      0.32
+    ],
+    "e2e-editor-cold-start:e2e-browser": [
+      26.5,
+      0.27
+    ],
+    "e2e-editor-completion:e2e-browser": [
+      13.8,
+      0.27
+    ],
+    "e2e-editor-language:e2e-browser": [
+      26.4,
+      0.29
+    ],
+    "e2e-editor-settings:e2e-browser": [
+      21.8,
+      0.28
+    ],
+    "e2e-editor-typing:e2e-browser": [
+      143.0,
+      0.43
+    ],
+    "e2e-js-local-run:e2e-browser": [
+      34.5,
+      0.29
+    ],
+    "e2e-leetcode-native:e2e-android": [
+      163.5,
+      1.0
+    ],
+    "e2e-leetcode-native:e2e-ios": [
+      723.4,
+      1.0
+    ],
+    "e2e-local-run:e2e-browser": [
+      68.0,
+      0.33
+    ],
+    "e2e-rca-native:e2e-android": [
+      95.5,
+      1.0
+    ],
+    "e2e-rca-native:e2e-ios": [
+      417.5,
+      1.0
+    ],
+    "e2e-run-error-line:e2e-browser": [
+      23.1,
+      0.32
+    ],
+    "e2e-sidebar-navigation:e2e-browser": [
+      21.9,
+      0.33
+    ],
+    "e2e-skin-gallery--skin-orca:e2e-browser": [
+      475.3,
+      0.63
+    ],
+    "e2e-skin-gallery--skin-tamagui:e2e-browser": [
+      528.7,
+      0.63
+    ],
+    "e2e-skin-gallery:e2e-browser": [
+      782.5,
+      0.59
+    ],
+    "e2e-tamil-flash-cards:e2e-browser": [
+      7.9,
+      0.29
+    ],
+    "e2e-tamil-native:e2e-android": [
+      81.8,
+      1.0
+    ],
+    "e2e-tamil-native:e2e-ios": [
+      565.1,
+      1.0
+    ],
+    "e2e-tamil-writing:e2e-browser": [
+      108.6,
+      0.31
+    ],
+    "expo-hello-world-app-2-workspace:typecheck": [
+      0.7,
+      0.66
+    ],
+    "feature-about:check:imports": [
+      2.7,
+      0.2
+    ],
+    "feature-about:lint": [
+      1.8,
+      0.11
+    ],
+    "feature-about:lint:domain": [
+      0.9,
+      0.5
+    ],
+    "feature-about:test:unit": [
+      1.1,
+      0.15
+    ],
+    "feature-about:test:unit:data": [
+      0.3,
+      0.5
+    ],
+    "feature-about:test:unit:domain": [
+      0.6,
+      0.5
+    ],
+    "feature-appearance:check:imports": [
+      2.8,
+      0.2
+    ],
+    "feature-appearance:lint": [
+      1.8,
+      0.11
+    ],
+    "feature-appearance:test:unit": [
+      1.1,
+      0.18
+    ],
+    "feature-dashboards:check:imports": [
+      2.6,
+      0.27
+    ],
+    "feature-dashboards:lint": [
+      2.1,
+      0.15
+    ],
+    "feature-dashboards:lint:data": [
+      1.3,
+      0.11
+    ],
+    "feature-dashboards:lint:di": [
+      0.0,
+      0.0
+    ],
+    "feature-dashboards:lint:domain": [
+      1.1,
+      0.3
+    ],
+    "feature-dashboards:lint:routes": [
+      1.2,
+      0.3
+    ],
+    "feature-dashboards:lint:state": [
+      0.0,
+      0.0
+    ],
+    "feature-dashboards:lint:ui": [
+      1.5,
+      0.3
+    ],
+    "feature-dashboards:test:unit": [
+      3.5,
+      0.2
+    ],
+    "feature-dashboards:test:unit:data": [
+      1.0,
+      0.36
+    ],
+    "feature-dashboards:test:unit:di": [
+      0.5,
+      0.14
+    ],
+    "feature-dashboards:test:unit:domain": [
+      1.2,
+      0.35
+    ],
+    "feature-dashboards:test:unit:state": [
+      1.8,
+      0.14
+    ],
+    "feature-dashboards:test:unit:ui": [
+      0.4,
+      0.33
+    ],
+    "feature-leetcode:check:bundle:editor": [
+      0.2,
+      0.12
+    ],
+    "feature-leetcode:check:bundle:javascript": [
+      0.1,
+      0.11
+    ],
+    "feature-leetcode:check:bundle:pyodide": [
+      0.1,
+      0.11
+    ],
+    "feature-leetcode:check:imports": [
+      2.8,
+      0.22
+    ],
+    "feature-leetcode:lint": [
+      3.4,
+      0.15
+    ],
+    "feature-leetcode:lint:data": [
+      0.0,
+      0.0
+    ],
+    "feature-leetcode:lint:ui": [
+      2.1,
+      0.17
+    ],
+    "feature-leetcode:test:unit": [
+      42.8,
+      0.19
+    ],
+    "feature-leetcode:test:unit:data": [
+      3.1,
+      0.4
+    ],
+    "feature-leetcode:test:unit:judge": [
+      0.0,
+      0.0
+    ],
+    "feature-leetcode:test:unit:ui": [
+      1.7,
+      0.33
+    ],
+    "feature-notifications:check:imports": [
+      2.4,
+      0.2
+    ],
+    "feature-notifications:lint": [
+      1.7,
+      0.11
+    ],
+    "feature-notifications:test:unit": [
+      1.1,
+      0.15
+    ],
+    "feature-profile:check:imports": [
+      2.4,
+      0.2
+    ],
+    "feature-profile:lint": [
+      1.4,
+      0.11
+    ],
+    "feature-profile:test:unit": [
+      1.0,
+      0.15
+    ],
+    "feature-storage:check:imports": [
+      2.8,
+      0.2
+    ],
+    "feature-storage:lint": [
+      1.7,
+      0.11
+    ],
+    "feature-storage:test:unit": [
+      1.0,
+      0.15
+    ],
+    "feature-tamil-writing:check:imports": [
+      3.0,
+      0.2
+    ],
+    "feature-tamil-writing:lint": [
+      2.6,
+      0.12
+    ],
+    "feature-tamil-writing:lint:ui": [
+      0.0,
+      0.0
+    ],
+    "feature-tamil-writing:test:unit": [
+      6.6,
+      0.16
+    ],
+    "feature-tamil-writing:test:unit:ui": [
+      1.1,
+      0.25
+    ],
+    "mimic-drivers:lint": [
+      1.2,
+      0.38
+    ],
+    "mimic-drivers:test:flow": [
+      18.5,
+      0.5
+    ],
+    "mimic-drivers:test:unit": [
+      0.9,
+      0.46
+    ],
+    "mimic-drivers:typecheck": [
+      1.3,
+      0.5
+    ],
+    "mla-tamagui:lint": [
+      7.5,
+      1.0
+    ],
+    "mla-tamagui:lint:affected": [
+      5.2,
+      0.19
+    ],
+    "mla-tamagui:test:flow": [
+      457.6,
+      0.39
+    ],
+    "mla-tamagui:test:flow:orca": [
+      254.5,
+      0.53
+    ],
+    "mla-tamagui:test:flow:rn": [
+      242.2,
+      0.5
+    ],
+    "mla-tamagui:test:flow:shadcn": [
+      251.7,
+      0.67
+    ],
+    "mla-tamagui:test:layer-coverage": [
+      14.2,
+      0.28
+    ],
+    "mla-tamagui:test:unit": [
+      5.5,
+      0.3
+    ],
+    "mla-tamagui:typecheck": [
+      6.9,
+      0.3
+    ]
+  },
+  "stages": {
+    "android-e2e-tests": {
+      "leetcode-native": 143.0,
+      "rca-native": 79.0,
+      "tamil-native": 66.0
+    },
+    "browser-e2e-tests": {
+      "app-routes": 17.0,
+      "block-view": 21.0,
+      "console-run": 38.0,
+      "editor-cold-start": 29.0,
+      "editor-completion": 12.0,
+      "editor-language": 25.0,
+      "editor-settings": 19.0,
+      "editor-typing": 135.0,
+      "js-local-run": 38.0,
+      "local-run": 63.0,
+      "run-error-line": 21.0,
+      "sidebar-navigation": 23.0,
+      "skin-gallery": 867.0,
+      "skin-gallery--skin-orca": 463.0,
+      "skin-gallery--skin-tamagui": 507.0,
+      "tamil-flash-cards": 7.0,
+      "tamil-writing": 108.0
+    },
+    "cli-e2e-tests": {
+      "crate-harness-flow": 43.0,
+      "crate-rca/ask": 418.0,
+      "crate-rca/compare": 703.0,
+      "crate-rca/compare_capabilities": 867.0,
+      "crate-rca/compare_features": 792.0,
+      "crate-wf": 75.0,
+      "crate-wf-bench": 52.0,
+      "crate-wf-harness": 154.0,
+      "crate-wf-login": 27.0
+    },
+    "flow-tests": {
+      "@app/leetcode-auth-cookie-capture": 35.0,
+      "@app/leetcode-backend": 71.0,
+      "@app/remote-chat-agent": 101.0,
+      "@backend/reporting-service": 52.0,
+      "@feature/coding-agent": 107.0,
+      "@lib/service-kit": 23.0,
+      "crate-agent-api-client": 19.0,
+      "crate-agent-config-sync": 33.0,
+      "crate-blob-cache": 49.0,
+      "crate-cdp": 18.0,
+      "crate-cli-http": 24.0,
+      "crate-conductor-serve": 26.0,
+      "crate-deploy": 265.0,
+      "crate-electron-run": 15.0,
+      "crate-exec-hosted": 8.0,
+      "crate-exec-testkit": 232.0,
+      "crate-harness-flow": 44.0,
+      "crate-knowledge": 36.0,
+      "crate-mimic-core": 34.0,
+      "crate-mimic-script-core": 20.0,
+      "crate-mimic-script-host": 17.0,
+      "crate-mimic-script-net": 23.0,
+      "crate-mimic-script-orca": 18.0,
+      "crate-orca-core": 18.0,
+      "crate-orca-crypto": 19.0,
+      "crate-orca-map-accounts": 34.0,
+      "crate-orca-map-agent": 26.0,
+      "crate-orca-map-browser": 13.0,
+      "crate-orca-map-git": 17.0,
+      "crate-orca-map-hosted": 29.0,
+      "crate-orca-map-mobile": 166.0,
+      "crate-orca-map-schedules": 26.0,
+      "crate-orca-map-state": 38.0,
+      "crate-orca-map-terminal": 24.0,
+      "crate-orca-map-workspace": 12.0,
+      "crate-orca-serve": 95.0,
+      "crate-pipeline": 99.0,
+      "crate-pipeline/nx_cache": 487.0,
+      "crate-pipeline/nx_crates": 220.0,
+      "crate-rca": 196.0,
+      "crate-rca-code": 8.0,
+      "crate-rca-core": 13.0,
+      "crate-rca-exec": 138.0,
+      "crate-rca-ladder": 13.0,
+      "crate-rca-serve": 25.0,
+      "crate-secrets": 20.0,
+      "crate-t3-serve": 149.0,
+      "crate-telemetry": 38.0,
+      "crate-wf": 100.0,
+      "crate-wf-bench": 60.0,
+      "crate-wf-bucket": 100.0,
+      "crate-wf-harness": 58.0,
+      "crate-wf-lazy": 10.0,
+      "crate-wf-lib": 75.0,
+      "crate-wf-login": 36.0,
+      "crate-wf-mimic": 128.0,
+      "crate-wf-tailnet": 20.0,
+      "mimic-drivers": 22.0,
+      "mla-tamagui": 701.0
+    },
+    "integration-tests": {
+      "@app/leetcode-auth-cookie-capture": 37.0,
+      "@app/leetcode-backend": 49.0,
+      "@backend/reporting-service": 20.0,
+      "crate-agent-api-attachments": 110.0,
+      "crate-agent-api-proto": 85.0,
+      "crate-conductor-serve": 81.0,
+      "crate-knowledge": 33.0,
+      "crate-orca-serve": 320.0,
+      "crate-orca-serve/replay-orca-core": 255.0,
+      "crate-orca-serve/replay-orca-map-accounts": 27.0,
+      "crate-orca-serve/replay-orca-map-agent": 38.0,
+      "crate-orca-serve/replay-orca-map-browser": 31.0,
+      "crate-orca-serve/replay-orca-map-git": 27.0,
+      "crate-orca-serve/replay-orca-map-hosted": 32.0,
+      "crate-orca-serve/replay-orca-map-mobile": 217.0,
+      "crate-orca-serve/replay-orca-map-schedules": 23.0,
+      "crate-orca-serve/replay-orca-map-settings": 35.0,
+      "crate-orca-serve/replay-orca-map-state": 25.0,
+      "crate-orca-serve/replay-orca-map-terminal": 32.0,
+      "crate-orca-serve/replay-orca-map-workspace": 38.0,
+      "crate-t3-serve": 252.0,
+      "crate-t3-serve/replay-t3-core-attachments": 118.0,
+      "crate-t3-serve/replay-t3-core-core": 752.0,
+      "crate-t3-serve/replay-t3-core-core_command": 279.0,
+      "crate-t3-serve/replay-t3-core-core_http": 310.0,
+      "crate-t3-serve/replay-t3-core-core_orchestration": 417.0,
+      "crate-t3-serve/replay-t3-core-core_server": 131.0,
+      "crate-t3-serve/replay-t3-core-preview": 59.0,
+      "crate-t3-serve/replay-t3-core-pull_requests": 204.0,
+      "crate-t3-serve/replay-t3-core-schedules": 41.0,
+      "crate-t3-serve/replay-t3-core-terminal": 42.0,
+      "crate-t3-serve/replay-t3-core-vcs": 72.0,
+      "crate-t3-serve/replay-t3-core-workspace": 72.0,
+      "crate-t3-store": 23.0
+    },
+    "typecheck-lint-unit-tests": {
+      "@app/leetcode-backend": 5.0,
+      "@app/remote-chat-agent": 56.0,
+      "@app/remote-chat-agent-contracts": 6.0,
+      "@db/ci-store": 5.0,
+      "@db/fuzzer-store": 5.0,
+      "@db/perf-store": 6.0,
+      "@feature/coding-agent": 20.0,
+      "@feature/shell": 5.0,
+      "@lib/app-config": 12.0,
+      "@lib/app-di": 5.0,
+      "@lib/app-platform": 6.0,
+      "@lib/browser-client": 7.0,
+      "@lib/code-editor-api": 20.0,
+      "@lib/device-frame": 6.0,
+      "@lib/effects": 6.0,
+      "@lib/flow-test-harness": 30.0,
+      "@lib/gesture-geometry": 5.0,
+      "@lib/hook-runtime": 7.0,
+      "@lib/keyboard": 7.0,
+      "@lib/lint-rules": 11.0,
+      "@lib/logging": 10.0,
+      "@lib/mock-keyboard": 5.0,
+      "@lib/navigation": 6.0,
+      "@lib/orca-skin": 6.0,
+      "@lib/rn-skin": 7.0,
+      "@lib/shadcn-skin": 6.0,
+      "@lib/skin": 5.0,
+      "@lib/tamagui-design-system": 19.0,
+      "@lib/tamagui-skin": 10.0,
+      "@lib/tracing": 7.0,
+      "@lib/waits": 8.0,
+      "@lib/webview-rpc": 12.0,
+      "@tooling/browser-harness": 5.0,
+      "@tooling/ci-dashboard": 6.0,
+      "@tooling/device-frame-ui": 5.0,
+      "crate-agent-api-accounts": 5.0,
+      "crate-agent-api-agent": 10.0,
+      "crate-agent-api-attachments": 10.0,
+      "crate-agent-api-browser": 5.0,
+      "crate-agent-api-catalog": 10.0,
+      "crate-agent-api-client": 15.0,
+      "crate-agent-api-git": 12.0,
+      "crate-agent-api-hosted": 8.0,
+      "crate-agent-api-preview": 5.0,
+      "crate-agent-api-proto": 7.0,
+      "crate-agent-api-runs": 5.0,
+      "crate-agent-api-schedules": 6.0,
+      "crate-agent-api-service": 5.0,
+      "crate-agent-api-state": 5.0,
+      "crate-agent-api-terminal": 5.0,
+      "crate-agent-api-workspace": 5.0,
+      "crate-agent-config-sync": 92.0,
+      "crate-blob-cache": 26.0,
+      "crate-cdp": 94.0,
+      "crate-ci-store": 80.0,
+      "crate-cli-http": 53.0,
+      "crate-conductor-serve": 100.0,
+      "crate-deploy": 101.0,
+      "crate-device-api": 44.0,
+      "crate-electron-run": 10.0,
+      "crate-exec-browser": 9.0,
+      "crate-exec-fs": 5.0,
+      "crate-exec-git": 5.0,
+      "crate-exec-hosted": 19.0,
+      "crate-exec-preview": 19.0,
+      "crate-exec-proc": 14.0,
+      "crate-exec-proto": 9.0,
+      "crate-exec-pty": 5.0,
+      "crate-exec-testkit": 13.0,
+      "crate-fuzzer-store": 56.0,
+      "crate-harness-android": 109.0,
+      "crate-harness-browser": 73.0,
+      "crate-harness-core": 84.0,
+      "crate-harness-flow": 106.0,
+      "crate-knowledge": 46.0,
+      "crate-mimic-core": 41.0,
+      "crate-mimic-coverage-core": 18.0,
+      "crate-mimic-plan-core": 195.0,
+      "crate-mimic-proxy-core": 111.0,
+      "crate-mimic-script-core": 16.0,
+      "crate-mimic-script-host": 22.0,
+      "crate-mimic-script-net": 34.0,
+      "crate-mimic-script-orca": 6.0,
+      "crate-model-call": 9.0,
+      "crate-orca-core": 50.0,
+      "crate-orca-crypto": 28.0,
+      "crate-orca-map-accounts": 17.0,
+      "crate-orca-map-agent": 70.0,
+      "crate-orca-map-browser": 41.0,
+      "crate-orca-map-git": 22.0,
+      "crate-orca-map-hosted": 49.0,
+      "crate-orca-map-mobile": 13.0,
+      "crate-orca-map-schedules": 23.0,
+      "crate-orca-map-settings": 19.0,
+      "crate-orca-map-state": 56.0,
+      "crate-orca-map-terminal": 38.0,
+      "crate-orca-map-workspace": 37.0,
+      "crate-orca-serve": 57.0,
+      "crate-perf-store": 61.0,
+      "crate-pipeline": 83.0,
+      "crate-pipeline-architecture": 84.0,
+      "crate-pipeline-reporting": 14.0,
+      "crate-rca": 92.0,
+      "crate-rca-code": 5.0,
+      "crate-rca-core": 18.0,
+      "crate-rca-exec": 50.0,
+      "crate-rca-ladder": 12.0,
+      "crate-rca-mobile-core": 48.0,
+      "crate-rca-serve": 87.0,
+      "crate-secrets": 41.0,
+      "crate-serve-lifecycle": 57.0,
+      "crate-t3-contracts": 70.0,
+      "crate-t3-core": 42.0,
+      "crate-t3-http": 38.0,
+      "crate-t3-serve": 117.0,
+      "crate-t3-store": 20.0,
+      "crate-telemetry": 25.0,
+      "crate-waits": 8.0,
+      "crate-wf": 106.0,
+      "crate-wf-bench": 83.0,
+      "crate-wf-bucket": 139.0,
+      "crate-wf-harness": 98.0,
+      "crate-wf-kit": 98.0,
+      "crate-wf-lazy": 5.0,
+      "crate-wf-lib": 83.0,
+      "crate-wf-login": 48.0,
+      "crate-wf-mimic": 133.0,
+      "crate-wf-tailnet": 97.0,
+      "crate-wf-testkit": 60.0,
+      "expo-hello-world-app-2-workspace": 5.0,
+      "feature-about": 5.0,
+      "feature-appearance": 5.0,
+      "feature-dashboards": 7.0,
+      "feature-leetcode": 39.0,
+      "feature-notifications": 5.0,
+      "feature-profile": 5.0,
+      "feature-storage": 6.0,
+      "feature-tamil-writing": 10.0,
+      "mimic-drivers": 5.0,
+      "mla-tamagui": 20.0
+    }
+  }
+}

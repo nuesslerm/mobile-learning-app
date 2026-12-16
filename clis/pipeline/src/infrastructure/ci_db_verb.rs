@@ -28,7 +28,47 @@ fn working(sealed_file: &Option<String>) -> Result<Working, String> {
     }
 }
 
+/// The rows a read-only statement returns from the sealed database on `refs/wf/state`.
+pub(crate) fn rows(statement: &str) -> Result<Vec<Value>, String> {
+    working(&None).and_then(|work| ci_db::query_file(&work.path, statement))
+}
+
+/// Rows per table of the database, so a merge can say exactly what it added and dropped.
+fn row_counts(conn: &ci_db::Connection) -> Result<std::collections::BTreeMap<String, i64>, String> {
+    let mut counts = std::collections::BTreeMap::new();
+    for table in conn.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")? {
+        let Some(name) = table["name"].as_str() else { continue };
+        counts.insert(name.to_string(), conn.scalar(&format!("SELECT COUNT(*) FROM \"{name}\""), &[])?.as_i64().unwrap_or(0));
+    }
+    Ok(counts)
+}
+
+/// The commit message of a merge: what it merged, then each table's row change, the runs pruned and the runs it covers. The state ref keeps one snapshot, so the message is the record of the change.
+fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTreeMap<String, i64>, after: &std::collections::BTreeMap<String, i64>, pruned: usize) -> String {
+    let changes: Vec<String> = after.iter().filter_map(|(table, n)| {
+        let was = before.get(table).copied().unwrap_or(0);
+        (*n != was).then(|| format!("{table}: {was} -> {n} ({:+})", n - was))
+    }).collect();
+    let mut message = format!("ci db: {merged} rows from {} run(s)\n\n", runs.len());
+    message.push_str(&format!("runs: {}\n", if runs.is_empty() { "none".to_string() } else { runs.join(", ") }));
+    message.push_str(&format!("pruned runs: {pruned}\n"));
+    message.push_str(&if changes.is_empty() { "tables: no row changed\n".to_string() } else { format!("tables:\n  {}\n", changes.join("\n  ")) });
+    message
+}
+
+/// The Postgres copies a run writes to: the one it reads (`WF_CI_PG_SOURCE`) and the mirrors (`WF_CI_PG_MIRRORS`, comma separated). Empty when the database is still the sealed file.
+fn postgres_targets() -> Vec<String> {
+    let Ok(source) = std::env::var("WF_CI_PG_SOURCE") else { return Vec::new() };
+    let mirrors = std::env::var("WF_CI_PG_MIRRORS").unwrap_or_default();
+    std::iter::once(source).chain(mirrors.split(',').filter(|m| !m.is_empty()).map(str::to_string)).collect()
+}
+
 fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<Value, String> {
+    let targets = postgres_targets();
+    if !targets.is_empty() {
+        let sent: Vec<Value> = targets.iter().map(|t| wf_bucket::ci_pg::load(work, t, 2, &[])).collect::<Result<_, _>>()?;
+        return Ok(json!({ "postgres": targets, "message": message, "sent": sent }));
+    }
     match sealed_file {
         None => work.publish(message).map(|commit| json!(commit)),
         Some(path) => std::fs::write(path, work.sealed()?).map(|()| Value::Null).map_err(|e| format!("{path}: {e}")),
@@ -237,6 +277,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
             let merge = || working(&sealed_file).and_then(|work| {
                 let conn = work.connect()?;
+                let before = row_counts(&conn)?;
                 let mut merged = 0;
                 let mut skipped = Vec::new();
                 for file in rest.iter().filter(|f| std::path::Path::new(f).is_file()) {
@@ -257,9 +298,11 @@ pub fn run(args: &[String]) -> Option<i32> {
                         Err(e) => unclassified.push(json!({ "run": run, "error": e })),
                     }
                 }
+                let pruned = ci_db::prune(&conn, ci_db::KEEP_RUNS)?;
+                let after = row_counts(&conn)?;
                 drop(conn);
-                let published = save(&work, &sealed_file, &format!("ci db: {merged} rows"))?;
-                Ok(json!({ "ok": true, "merged": merged, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
+                let published = save(&work, &sealed_file, &merge_message(merged, &runs, &before, &after, pruned))?;
+                Ok(json!({ "ok": true, "merged": merged, "prunedRuns": pruned, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
             });
             let mut outcome = merge();
             for _ in 0..2 {
@@ -350,6 +393,24 @@ pub fn run(args: &[String]) -> Option<i32> {
                     0
                 }
                 Err(e) => fail(e, "check the OpenCode route and CI ledger"),
+            }
+        }
+        "pg-load" => {
+            let only: Vec<String> = match take(&mut rest, "--tables") {
+                Ok(t) => t.map(|t| t.split(',').map(str::to_string).collect()).unwrap_or_default(),
+                Err(e) => return Some(fail(e, "wf ci db --help")),
+            };
+            let (to, days) = match (take(&mut rest, "--to"), take(&mut rest, "--days")) {
+                (Ok(Some(to)), Ok(days)) => (to, days.map_or(Ok(1), |d| d.parse::<i64>().map_err(|e| e.to_string()))),
+                (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db --help")),
+                _ => return Some(fail("pg-load wants --to <SECRET>", "wf ci db pg-load --to SUPABASE_DB_URL")),
+            };
+            match days.and_then(|days| working(&sealed_file).and_then(|work| wf_bucket::ci_pg::load(&work, &to, days, &only))) {
+                Ok(done) => {
+                    println!("{done}");
+                    0
+                }
+                Err(e) => fail(e, "check the secret, psql and CI_DB_KEY"),
             }
         }
         "query" => {

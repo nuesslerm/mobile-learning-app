@@ -122,23 +122,18 @@ fn the_html_page_draws_every_job_of_the_workflow() {
 }
 
 #[test]
-fn two_workflows_merge_side_by_side_and_a_shared_job_is_kept_once() {
+fn two_workflows_merge_side_by_side_into_one_graph() {
     // Given two hosted workflows that call the same pipeline
     let root = workflows();
     let dir = root.path().join(".github/workflows");
     std::fs::copy(dir.join("ci-hosted-core.yml"), dir.join("ci-hosted-other.yml")).unwrap();
-    let jobs = |extra: &[&str]| {
-        let mut argv = vec!["ci", "graph", "--dir", dir.to_str().unwrap(), "ci-hosted-core.yml", "ci-hosted-other.yml", "--merge"];
-        argv.extend_from_slice(extra);
-        let r = run_wf(&argv, &RunOpts::default().clean_env());
-        serde_json::from_str::<serde_json::Value>(r.stdout.lines().last().unwrap()).unwrap()["graphs"][0]["metrics"]["jobs"].as_u64()
-    };
 
-    // When they are merged without and with the plan job shared
-    let (apart, shared) = (jobs(&[]), jobs(&["--share", "plan"]));
+    // When they are merged
+    let r = run_wf(&["ci", "graph", "--dir", dir.to_str().unwrap(), "ci-hosted-core.yml", "ci-hosted-other.yml", "--merge"], &RunOpts::default().clean_env());
+    let jobs = serde_json::from_str::<serde_json::Value>(r.stdout.lines().last().unwrap()).unwrap()["graphs"][0]["metrics"]["jobs"].as_u64();
 
-    // Then side by side holds both copies and sharing keeps one plan
-    assert_eq!((apart, shared), (Some(10), Some(9)));
+    // Then both copies of every job are in the union
+    assert_eq!(jobs, Some(10));
 }
 
 #[test]
@@ -149,7 +144,7 @@ fn the_simulation_runs_a_chain_by_the_table_and_a_matrix_job_takes_its_shards_of
     let table = root.path().join("costs.json");
     std::fs::write(
         &table,
-        r#"{"default_s":0,"workflows":{"core":{"trigger":{"p50_s":1,"shards":1},"plan":{"p50_s":10,"shards":1},"core-tests":{"p50_s":100,"shards":2},"report":{"p50_s":5,"shards":1},"dashboard":{"p50_s":4,"shards":1}}}}"#,
+        r#"{"default_s":0,"workflows":{"core":{"trigger":{"expected_s":1,"shards":1},"plan":{"expected_s":10,"shards":1},"core-tests":{"expected_s":100,"shards":2},"report":{"expected_s":5,"shards":1},"dashboard":{"expected_s":4,"shards":1}}}}"#,
     )
     .unwrap();
 

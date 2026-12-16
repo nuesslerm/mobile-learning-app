@@ -26,6 +26,9 @@ pub struct CiRun {
 #[ts(export)]
 pub struct CiJob {
     pub run_id: String,
+    /// The area of a run that holds several (`cli_core`); empty for a run of one.
+    #[serde(default)]
+    pub area: String,
     pub job: String,
     pub sha: String,
     pub ts: i64,
@@ -99,6 +102,8 @@ pub struct CiCommand {
 #[ts(export)]
 pub struct CiTask {
     pub run_id: String,
+    #[serde(default)]
+    pub area: String,
     pub task: String,
     pub hash: String,
     pub sha: String,

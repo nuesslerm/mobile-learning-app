@@ -131,7 +131,7 @@
         "command": [
           "npx",
           "-y",
-          "@buoy-gg/mcp@7.0.107"
+          "@buoy-gg/mcp@7.0.113"
         ]
       },
       "opencode": {
@@ -140,7 +140,7 @@
         "command": [
           "npx",
           "-y",
-          "@buoy-gg/mcp@7.0.107"
+          "@buoy-gg/mcp@7.0.113"
         ]
       },
       "claude": {
@@ -148,14 +148,14 @@
         "command": "npx",
         "args": [
           "-y",
-          "@buoy-gg/mcp@7.0.107"
+          "@buoy-gg/mcp@7.0.113"
         ]
       },
       "codex": {
         "command": "npx",
         "args": [
           "-y",
-          "@buoy-gg/mcp@7.0.107"
+          "@buoy-gg/mcp@7.0.113"
         ]
       }
     },

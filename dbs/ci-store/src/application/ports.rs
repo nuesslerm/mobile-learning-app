@@ -76,6 +76,7 @@ mod tests {
     #[test]
     fn given_a_report_with_a_job_when_checked_then_it_is_not_empty() {
         let job = CiJob {
+            area: String::new(),
             run_id: "1".into(), job: "j".into(), sha: "s".into(), ts: 0, kind: "k".into(), secs: 1, queued: 0, conclusion: None, started: None, group_key: None, step: None, excerpt: None, queued_s: None,
             runner: None, workflow: None, cores: None, samples: None, cpu_avg: None, cpu_p95: None, cpu_max: None, iowait_avg: None, mem_avg_mb: None, mem_peak_mb: None, mem_total_mb: None,
             swap_peak_mb: None, load1_max: None, psi_cpu_max: None, psi_mem_max: None, psi_io_max: None, read_mb: None, write_mb: None, duration_s: None, idle_s: None, saturated_s: None,

@@ -122,6 +122,8 @@ fn isolate(command: &mut Command) {
     for skip in ["NX_SKIP_NX_CACHE", "NX_DISABLE_NX_CACHE"] {
         command.env_remove(skip);
     }
+    // a job of a combined run names its area; a fixture's run is of one
+    command.env_remove("WF_CI_AREA");
     // CI's e2e job exports a speed; only a test that sets one runs faster than a user
     command.env_remove("WF_TEST_SPEED");
     // Fixture stores are selected by the test, independently of the outer job's cache configuration.
@@ -131,7 +133,7 @@ fn isolate(command: &mut Command) {
     command.env("WF_CACHE_DEFAULT", "blob");
     // inside a hosted job a fixture's `wf` would write its usage rows into that job's real CI database
     command.env("WF_CI_DB", "off");
-    command.env("WF_TAILNET_SOCKS", "127.0.0.1:1").env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false");
+    command.env("WF_TAILNET_SOCKS", "127.0.0.1:1").env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false");
     // the developer's ~/.config/wf/.env holds real keys; a test that wants one gives wf its own HOME
     let real = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".into()));
     command.env("CARGO_HOME", std::env::var_os("CARGO_HOME").map_or_else(|| real.join(".cargo"), PathBuf::from));
@@ -200,6 +202,8 @@ pub fn run_wf(args: &[&str], opts: &RunOpts) -> RunResult {
     }
     // The vault copy is off unless a test opts in, so no test reads or writes the real one and each sees its own fixture;
     // likewise no run posts a test-metrics row unless the test names a stub ORDS.
+    // The shard weights a run pins are the fixture's, so a verb that deals shards reads them in a test as it reads the run's pinned file in CI.
+    command.env("WF_SHARD_WEIGHTS_FILE", crate::repo_root().join("clis/pipeline/data/shard-weights.fixture.json"));
     command.env("WF_SECRETS_CACHE", "off").env("TEST_RUNS_ORDS_BASE_URL", "").env("WF_USAGE", "off").envs(&opts.env);
     if let Some(cwd) = &opts.cwd {
         command.current_dir(cwd);

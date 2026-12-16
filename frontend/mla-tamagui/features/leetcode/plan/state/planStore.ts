@@ -55,15 +55,12 @@ function newStep(text: string, origin: PlanStepOrigin = 'text'): PlanStep {
   return { id: createId(), text, status: 'pending', lines: null, origin };
 }
 
-function updateSteps(
-  set: (fn: (state: PlanState) => Partial<PlanState>) => void,
-  get: () => PlanState,
+function replaceSteps(
+  plans: PlanState['plans'],
   problemId: string,
-  fn: (steps: PlanStep[]) => PlanStep[]
-): void {
-  set((state) => ({
-    plans: { ...state.plans, [problemId]: fn(state.plans[problemId] ?? []) },
-  }));
+  update: (steps: PlanStep[]) => PlanStep[]
+): PlanState['plans'] {
+  return { ...plans, [problemId]: update(plans[problemId] ?? []) };
 }
 
 export const usePlanStore = create<PlanState>()(
@@ -77,87 +74,103 @@ export const usePlanStore = create<PlanState>()(
         const block = text.trim();
         if (!problemId || block.length === 0) return;
         Logger.info('leetcode.plan.add_block', { problemId, origin });
-        updateSteps(set, get, problemId, (steps) => [
-          ...steps,
-          newStep(block, origin),
-        ]);
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) => [
+            ...steps,
+            newStep(block, origin),
+          ]),
+        }));
       },
 
       setStepText: (problemId, id, text) => {
-        updateSteps(set, get, problemId, (steps) =>
-          steps.map((s) => (s.id === id ? { ...s, text } : s))
-        );
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) =>
+            steps.map((s) => (s.id === id ? { ...s, text } : s))
+          ),
+        }));
       },
 
       splitStep: (problemId, id) => {
-        updateSteps(set, get, problemId, (steps) => {
-          const index = steps.findIndex((s) => s.id === id);
-          if (index === -1) return steps;
-          const parts = splitBlock(steps[index].text);
-          if (parts.length < 2) return steps;
-          const splitSteps = parts.map((part) =>
-            newStep(part, steps[index].origin)
-          );
-          // Keep the original id on the first fragment so callers holding it
-          // (e.g. a highlighted step) stay pointed at the same sentence.
-          splitSteps[0] = { ...splitSteps[0], id };
-          return [
-            ...steps.slice(0, index),
-            ...splitSteps,
-            ...steps.slice(index + 1),
-          ];
-        });
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) => {
+            const index = steps.findIndex((s) => s.id === id);
+            if (index === -1) return steps;
+            const parts = splitBlock(steps[index].text);
+            if (parts.length < 2) return steps;
+            const splitSteps = parts.map((part) =>
+              newStep(part, steps[index].origin)
+            );
+            // Keep the original id on the first fragment so callers holding it
+            // (e.g. a highlighted step) stay pointed at the same sentence.
+            splitSteps[0] = { ...splitSteps[0], id };
+            return [
+              ...steps.slice(0, index),
+              ...splitSteps,
+              ...steps.slice(index + 1),
+            ];
+          }),
+        }));
       },
 
       mergeWithNext: (problemId, id) => {
-        updateSteps(set, get, problemId, (steps) => {
-          const index = steps.findIndex((s) => s.id === id);
-          if (index === -1 || index === steps.length - 1) return steps;
-          const next = steps[index + 1];
-          return [
-            ...steps.slice(0, index),
-            { ...steps[index], text: `${steps[index].text} ${next.text}` },
-            ...steps.slice(index + 2),
-          ];
-        });
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) => {
+            const index = steps.findIndex((s) => s.id === id);
+            if (index === -1 || index === steps.length - 1) return steps;
+            const next = steps[index + 1];
+            return [
+              ...steps.slice(0, index),
+              { ...steps[index], text: `${steps[index].text} ${next.text}` },
+              ...steps.slice(index + 2),
+            ];
+          }),
+        }));
       },
 
       moveStep: (problemId, id, direction) => {
-        updateSteps(set, get, problemId, (steps) => {
-          const index = steps.findIndex((s) => s.id === id);
-          const target = index + direction;
-          if (index === -1 || target < 0 || target >= steps.length) {
-            return steps;
-          }
-          const moved = [...steps];
-          [moved[index], moved[target]] = [moved[target], moved[index]];
-          return moved;
-        });
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) => {
+            const index = steps.findIndex((s) => s.id === id);
+            const target = index + direction;
+            if (index === -1 || target < 0 || target >= steps.length) {
+              return steps;
+            }
+            const moved = [...steps];
+            [moved[index], moved[target]] = [moved[target], moved[index]];
+            return moved;
+          }),
+        }));
       },
 
       removeStep: (problemId, id) => {
-        updateSteps(set, get, problemId, (steps) =>
-          steps.filter((s) => s.id !== id)
-        );
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) =>
+            steps.filter((s) => s.id !== id)
+          ),
+        }));
       },
 
       markRealized: (problemId, id, lines) => {
         Logger.info('leetcode.plan.mark_realized', { problemId, id, lines });
-        updateSteps(set, get, problemId, (steps) =>
-          steps.map((s) =>
-            s.id === id ? { ...s, status: 'realized', lines } : s
-          )
-        );
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) =>
+            steps.map((s) =>
+              s.id === id ? { ...s, status: 'realized', lines } : s
+            )
+          ),
+        }));
       },
 
       markStaleFrom: (problemId, index) => {
-        updateSteps(set, get, problemId, (steps) =>
-          steps.map((s, i) =>
-            i >= index && s.status === 'realized'
-              ? { ...s, status: 'stale' }
-              : s
-          )
-        );
+        set(({ plans }) => ({
+          plans: replaceSteps(plans, problemId, (steps) =>
+            steps.map((s, i) =>
+              i >= index && s.status === 'realized'
+                ? { ...s, status: 'stale' }
+                : s
+            )
+          ),
+        }));
       },
 
       clearPlan: (problemId) => {

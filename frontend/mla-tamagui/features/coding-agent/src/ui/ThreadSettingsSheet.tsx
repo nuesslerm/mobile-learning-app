@@ -1,7 +1,7 @@
 import type { ThreadId } from '@app/remote-chat-agent-contracts/orchestration';
 import { Logger } from '@lib/logging';
-import { Stack } from '@lib/skin/layout';
-import { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, Text, TextField } from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
+import { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, TextField } from '@lib/skin/ui';
 import { useState } from 'react';
 import { View } from 'react-native';
 

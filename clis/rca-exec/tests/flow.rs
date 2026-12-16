@@ -495,7 +495,8 @@ fn the_serve_verb_attaches_to_rca_for_its_workspace_executes_a_request_and_ends_
     let mut ws = accept(&listener, &seen);
     let socket = UnixStream::connect(&socket_path).unwrap();
     socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    let mut monitor = BufReader::new(socket).lines().map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap());
+    // the handshake's own http events reach a monitor that connects before the client has read the upgrade response, so only the channel's frames are asserted
+    let mut monitor = BufReader::new(socket).lines().map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap()).filter(|event| event["protocol"] != "http");
     assert_eq!(monitor.next().unwrap()["event"], "ready");
     let request = r#"{ "id":"w1", "tool":"write_file", "args":{"path":"made.txt","content":"by rca"} }"#;
     ws.send(Message::text(request)).unwrap();

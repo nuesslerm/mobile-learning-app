@@ -30,7 +30,7 @@ fn is_next(a: (u64, u64, u64), b: (u64, u64, u64)) -> bool {
 }
 
 fn manifest(root: &Path, dir: &str) -> Option<Value> {
-    std::fs::read_to_string(root.join(dir).join("Cargo.toml")).ok()?.parse().ok()
+    crate::infrastructure::manifests::read_dir(root, Path::new(dir))
 }
 
 /// The `[package] version`, resolved through `version.workspace = true` to the nearest workspace root above.

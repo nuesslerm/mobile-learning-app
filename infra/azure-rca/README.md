@@ -26,7 +26,7 @@ Use the commit tags `[images:azure-rca] [services:remote-chat-agent,t3-serve,orc
 
 ## Deploy or update an approved VM
 
-After applying the reviewed Terraform plan, prepare a private dotenv file for the VM from the RCA app's configuration. Supply a reusable tagged tailnet key (`TS_VM_AUTH_KEY`) whose ACL lets the three nodes reach each other and your devices reach the services. Include `CHAT_AGENT_API_SECRET`, the existing RCA Telegram and model credentials, and `OPENCODE_SERVER_PASSWORD`. Use a private Docker authentication JSON if the selected registry images require it. Store these input files outside Git with restricted permissions.
+After applying the reviewed Terraform plan, prepare a private dotenv file for the VM from the RCA app's configuration. Supply a reusable tagged tailnet key (`TS_VM_AUTH_KEY`) whose ACL lets the three nodes reach each other and your devices reach the services. Include `CHAT_AGENT_API_SECRET`, the existing RCA Telegram and model credentials, and `RCA_ASK_EXECUTOR` (the workspace of the executor that answers asks and runs opencode). Use a private Docker authentication JSON if the selected registry images require it. Store these input files outside Git with restricted permissions.
 
 From the repository root, set `RCA_VM_ID` and `RCA_VM_LOCATION` to the VM's Azure resource ID and region, `SOURCE_COMMIT` and `WF_SHA256` to the verified release inputs, and `RCA_ENV_FILE` to the private dotenv file. Set `RCA_DOCKER_CONFIG` to a protected Docker authentication JSON file when required. Use a distinct Run Command resource name per attempt.
 

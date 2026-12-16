@@ -1,3 +1,4 @@
+import { highlightForOverlay } from '../editor/overlayHighlight';
 import type { EditAlternative } from './commands';
 
 /**
@@ -24,11 +25,19 @@ const RENAME_PATTERNS: RegExp[] = [
   /\bcall\s+(?:the\s+)?(?:variable\s+|symbol\s+)?["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s+["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s+instead\b/i,
 ];
 
-/** Offset of `name` as a whole word in `code`, or -1. */
-function findIdentifier(code: string, name: string): number {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = new RegExp(`\\b${escaped}\\b`).exec(code);
-  return match ? match.index : -1;
+function codeIdentifiers(code: string, language: string): Map<string, number> {
+  const positions = new Map<string, number>();
+  let offset = 0;
+  for (const token of highlightForOverlay(code, language.startsWith('python') ? 'python' : 'javascript')) {
+    if (token.kind === 'text' || token.kind === 'function' || token.kind === 'type') {
+      for (const match of token.text.matchAll(/[A-Za-z_$][\w$]*/g)) {
+        const name = match[0];
+        if (!positions.has(name)) positions.set(name, offset + match.index);
+      }
+    }
+    offset += token.text.length;
+  }
+  return positions;
 }
 
 const NOT_RENAMEABLE = new Set([
@@ -78,11 +87,10 @@ function editDistance(a: string, b: string): number {
 }
 
 /** The one buffer name that sounds like `heard`, within two edits; ambiguity goes to the planner. */
-function soundAlikeIdentifier(code: string, heard: string): string | null {
+function soundAlikeIdentifier(identifiers: Map<string, number>, heard: string): string | null {
   const key = soundKey(heard);
   const lower = heard.toLowerCase();
-  const names = new Set(code.match(/\b[A-Za-z_][A-Za-z0-9_]*\b/g) ?? []);
-  const matches = [...names].filter(
+  const matches = [...identifiers.keys()].filter(
     (name) => !NOT_RENAMEABLE.has(name) && soundKey(name) === key && editDistance(name.toLowerCase(), lower) <= 2
   );
   return matches.length === 1 ? matches[0] : null;
@@ -91,34 +99,38 @@ function soundAlikeIdentifier(code: string, heard: string): string | null {
 const TRAILING_FILLER = new Set(['everywhere', 'instead', 'please', 'now', 'too', 'again', 'there', 'here', 'throughout']);
 
 /** Whisper splits compounds ("lookup" comes back as "look up"): one bare word closing the sentence belongs to the name. */
-function joinedTail(transcript: string, match: RegExpExecArray): string {
+function joinedTail(suffix: string, match: RegExpExecArray): string {
   if (/["']$/.test(match[0])) return '';
-  const tail = /^\s+([a-z]+)\s*[.!?]?\s*$/.exec(transcript.slice(match.index + match[0].length));
+  const tail = /^\s+([a-z]+)\s*[.!?]?\s*$/.exec(suffix);
   return tail && !TRAILING_FILLER.has(tail[1]) ? tail[1] : '';
 }
 
 /** The buffer name a heard phrase stands for: "max area" is `max_area` or `maxArea`; one word may be a homophone. */
-function spokenIdentifier(code: string, heard: string): string | null {
+function spokenIdentifier(identifiers: Map<string, number>, heard: string): string | null {
   const words = heard.trim().split(/\s+/);
-  if (words.length === 1) return findIdentifier(code, heard) !== -1 ? heard : soundAlikeIdentifier(code, heard);
+  if (words.length === 1) return identifiers.has(heard) ? heard : soundAlikeIdentifier(identifiers, heard);
   const camel = words[0] + words.slice(1).map((w) => w[0].toUpperCase() + w.slice(1)).join('');
-  return [words.join('_'), camel, words.join('')].find((name) => findIdentifier(code, name) !== -1) ?? null;
+  return [words.join('_'), camel, words.join('')].find((name) => identifiers.has(name)) ?? null;
 }
 
 export function parseLocalEdit(
   transcript: string,
-  code: string
+  code: string,
+  language = 'python3',
 ): EditAlternative | null {
   for (const pattern of RENAME_PATTERNS) {
     const match = pattern.exec(transcript);
     if (!match) continue;
     const [, heardName, spokenName] = match;
     if (!heardName || !spokenName) continue;
-    const newName = spokenName + joinedTail(transcript, match);
+    const suffix = transcript.slice(match.index + match[0].length);
+    if (/^\s*[,;]?\s*(?:and|then)\b/i.test(suffix)) continue;
+    const newName = spokenName + joinedTail(suffix, match);
     // The symbol has to be in the buffer, or the fast path is a silent no-op; a homophone of it counts.
-    const oldName = spokenIdentifier(code, heardName);
-    if (!oldName || oldName === newName) continue;
-    const position = findIdentifier(code, oldName);
+    const identifiers = codeIdentifiers(code, language);
+    const oldName = spokenIdentifier(identifiers, heardName);
+    const position = oldName ? identifiers.get(oldName) : undefined;
+    if (!oldName || oldName === newName || position === undefined) continue;
 
     return {
       id: 'local-rename',

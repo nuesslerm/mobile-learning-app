@@ -31,7 +31,7 @@ Keys reach a job in one of five ways:
 - A step runs `wf secret get <KEY>` (the BetterStack pair in `eas-update` and the browser export, `GCLOUD_DRIVE_CREDENTIALS_DB_B64` in the Gem sync).
 - A step reads the runner's own environment (`VM_GATEWAY_AUTH_SEED` in `eas-update` and the browser export).
 - `bitwarden/sm-action` fetches keys by id with the CI-read token (the three `tailscale-*` workflows, which run on `ubuntu-latest`, so that token already reaches GitHub-hosted runners today).
-- Test code calls `wf secret get` itself (`backend/service-kit/src/infrastructure/e2e.rs`, `clis/orca-serve/tests/deployed_verification.rs`, `clis/rca/tests/e2e/compare.rs`).
+- Test code calls `wf secret get` itself (`backend/service-kit/src/infrastructure/e2e.rs` and `clis/orca-serve/tests/deployed_verification.rs`).
 
 `wf test run` strips `BWS_*`, `GITHUB_TOKEN`, `GH_TOKEN` and every registered env var from the processes of its fixtures (`clis/wf-testkit/src/testing/run.rs:95-115`), and sets `WF_USAGE=off` for them, so a fixture's own `wf` reads nothing. The deployed-verification suites above are the exception that matters, because they ask the vault by name.
 
@@ -66,7 +66,7 @@ Events. `deploy.yml` runs on `push` to `dev` (paths filter) and `workflow_dispat
 | `CI` / clis | none: a `GITHUB_TOKEN` with `contents: write` and the vault token blanked in the job's env; publishes the `wf-latest` release after a secret-shape scan (the VM's `clis-sync` container installs it) | open | push `dev` (via `deploy.yml`), dispatch | no | no |
 | `CI` / deploy (matrix, one leg per changed service) | leg verify of the leg's group plus `DOCKERHUB_TOKEN` (names in the per-leg table); relay pair; cache pair (image layer cache export); usage pair | deploy | push `dev`, dispatch | yes: image cache export | no (a failure comment uses `github.token`); but `VM_PROVISION_GITHUB_TOKEN` is read by the legs `vm-ops-api` and `reporting-service` (optional group key, live-checked against GitHub) |
 | `CI` / integration-tests | cache pair; ledger pair; test-run pair; metrics pair; bundle URL (publish step); usage pair; no model key today. Planned, not wired: the opt-in real-CLI chain (started through `wf mimic exec --clis real[:claude,codex,opencode] --cli-dir <dir> -- <test command>`, default scripted) would need `CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_OAUTH_JSON_B64`, `OPENCODE_GO_API_KEY` in this job's scope in `job-scopes.json` and the launcher, which scans the output itself before `wf test publish` (it fails without a mode); add the scope with that wiring. The rig, run locally, hands the one executor both env keys, so a real CLI can read the other's (per-CLI isolation holds in `child_env`, not in the chain) | open keys plus the cache write URL | push `dev`, dispatch | yes: cache and bundles | no |
-| `CI` / cli-e2e-tests | same as integration-tests, plus `OPENCODE_GO_API_KEY` (`clis/rca/tests/e2e/compare.rs:24`); no publish step in the job; no tailnet join (`tailnet: 'false'`, no `TS_HOSTED_OAUTH_*`): rca e2e runs its own rca-service and opencode on the runner | open keys plus the cache write URL, plus a model key | push `dev`, dispatch | yes: cache | no |
+| `CI` / cli-e2e-tests | same as integration-tests, plus `OPENCODE_GO_API_KEY` (for the live OpenCode backend); no publish step in the job; no tailnet join (`tailnet: 'false'`, no `TS_HOSTED_OAUTH_*`): rca e2e runs its own rca-service and opencode on the runner | open keys plus the cache write URL, plus a model key | push `dev`, dispatch | yes: cache | no |
 | `CI` / deployment-verification-tests | cache pair; ledger pair; test-run pair; usage pair; and by the suites' own `wf secret get`: `CHAT_AGENT_API_SECRET`, `CH_BACKEND_HOST`, `CH_BACKEND_USER`, `CH_BACKEND_PASSWORD`, `CH_BACKEND_TABLE`, `ORCA_VERIFY_PAIR_URL` | deploy-type (service secrets, a database password) | push `dev`, dispatch | yes: cache | no |
 | `CI` / eas-update | `EXPO_TOKEN`; `VM_GATEWAY_AUTH_SEED` (runner env, baked into the bundle as the backend token); `EXPO_PUBLIC_BETTERSTACK_TOKEN` (vault name `BETTERSTACK_SOURCE_TOKEN`), `BETTERSTACK_INGEST_HOST`; bundle URL (source maps); relay pair (`wf vm ops stats`); cache pair (pnpm, Metro); usage pair | deploy | push `dev`, dispatch | yes: cache and source maps | no |
 | `CI` / browser-e2e-tests (`e2e-tests.yml`) | cache pair (pnpm, Metro, Nx); ledger pair; test-run pair; bundle URL (`WF_TEST_PUBLISH=1`); relay pair (`wf vm ops probe`, `stats`); `VM_GATEWAY_AUTH_SEED` (runner env, baked into the export); BetterStack pair as in eas-update; usage pair | deploy (seed, relay pair) | push `dev` (workflow_call), dispatch of any ref | yes: cache and every test's bundle | no; but `secrets: inherit` (`deploy.yml:931`) passes every repo secret to the called workflow |
@@ -96,7 +96,7 @@ Events. `deploy.yml` runs on `push` to `dev` (paths filter) and `workflow_dispat
 | --- | --- | --- |
 | `vm-ops-api` | 6 | `VM_OPS_API_AUTH_TOKEN` (the admin seed), `VM_OPS_API_CI_AUTH_TOKEN` (the CI port's seed, added by U1.6), `TS_VM_AUTH_KEY`, `VM_PROVISION_GITHUB_TOKEN` |
 | `leetcode-backend` | 7 | `LEETCODE_BACKEND_ADMIN_SECRET`, `LEETCODE_CAPTURE_TRIGGER_SECRET`, `VM_GATEWAY_AUTH_SEED` |
-| `remote-chat-agent` | 19 | `TELEGRAM_BOT_TOKEN`, `OPENCODE_GO_API_KEY`, `MINIMAX_API_KEY`, `KIMI_API_KEY`, `GROQ_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `HEALTH_REPORTS_ORDS_PASSWORD`, `EDIT_STATS_ORDS_BASE_URL`, `POOL_COOLDOWNS_ORDS_BASE_URL` |
+| `remote-chat-agent` | 16 | `TELEGRAM_BOT_TOKEN`, `OPENCODE_GO_API_KEY`, `MINIMAX_API_KEY`, `KIMI_API_KEY`, `GROQ_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
 | `leetcode-auth-cookie-capture` | 7 | `TELEGRAM_NOTIFY_SECRET` |
 | `vnc-auth-session` | 10 | `VNC_AUTH_*` (4), `VM_OPS_API_AUTH_TOKEN` |
 | `reporting-service` | 9 | `HEALTH_REPORTS_ORDS_*` (2), `BETTERSTACK_*` (5), `VM_PROVISION_GITHUB_TOKEN` |
@@ -115,7 +115,7 @@ Against the plan's target scopes:
 
 | Bucket | Count | Keys |
 | --- | --- | --- |
-| In the plan's `ci-open` list and read by a job | 7 | `BUILD_CACHE_READ_PAR_URL`, `HEALTH_REPORTS_ORDS_BASE_URL`, `TEST_RUNS_ORDS_BASE_URL`, `WF_USAGE_ORDS_BASE_URL`, `EDIT_STATS_ORDS_BASE_URL`, `POOL_COOLDOWNS_ORDS_BASE_URL`, `VERIFICATION_ARTIFACTS_PAR_URL` |
+| In the plan's `ci-open` list and read by a job | 5 | `BUILD_CACHE_READ_PAR_URL`, `HEALTH_REPORTS_ORDS_BASE_URL`, `TEST_RUNS_ORDS_BASE_URL`, `WF_USAGE_ORDS_BASE_URL`, `VERIFICATION_ARTIFACTS_PAR_URL` |
 | In the plan's `ci-deploy` list and read by a job | 11 | `VM_GATEWAY_REQUEST_SIGNING_PRIVATE_KEY`, `VM_GATEWAY_AUTH_SEED`, `VM_OPS_API_AUTH_TOKEN`, `DOCKERHUB_TOKEN`, `EXPO_TOKEN`, `BUILD_CACHE_WRITE_PAR_URL`, the five Tailscale keys above |
 | Read by a job, in neither list | 34 | see below |
 
@@ -127,7 +127,7 @@ The 34 keys the plan does not place in a scope:
 - Baked into the app by `eas-update` and the browser export (2), which U2.4 turns into repo variables: `EXPO_PUBLIC_BETTERSTACK_TOKEN` (vault name `BETTERSTACK_SOURCE_TOKEN`), `BETTERSTACK_INGEST_HOST`.
 - Read by test code in the verification jobs (7): `CHAT_AGENT_API_SECRET`, `CH_BACKEND_HOST`, `CH_BACKEND_USER`, `CH_BACKEND_PASSWORD`, `CH_BACKEND_TABLE`, `ORCA_VERIFY_PAIR_URL`, `OPENCODE_GO_API_KEY`.
 - Read by the Gem sync (2): `GCLOUD_DRIVE_CREDENTIALS_DB_B64`, `VM_HOST` (the latter also by any `wf rca ask --live`).
-- Read only because a deploy leg verifies its service's group from the runner (20): `TS_VM_AUTH_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_NOTIFY_SECRET`, `LEETCODE_BACKEND_ADMIN_SECRET`, `LEETCODE_CAPTURE_TRIGGER_SECRET`, `VNC_AUTH_TRIGGER_SECRET`, `VNC_AUTH_OWNER_CHAT_ID`, `VNC_AUTH_DESKTOP_PASSWORD`, `VNC_AUTH_OWNER_NOTIFY_SECRET`, `T3_RCA_BEARER`, `ORCA_RCA_BEARER`, `CLAUDE_CODE_OAUTH_TOKEN`, `GROQ_API_KEY`, `KIMI_API_KEY`, `MINIMAX_API_KEY`, `OPENCODE_SERVER_PASSWORD`, `BETTERSTACK_OTLP_HOST`, `BETTERSTACK_OTLP_TOKEN`, `BETTERSTACK_HEARTBEAT_URL`, `VM_PROVISION_GITHUB_TOKEN`.
+- Read only because a deploy leg verifies its service's group from the runner (20): `TS_VM_AUTH_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_NOTIFY_SECRET`, `LEETCODE_BACKEND_ADMIN_SECRET`, `LEETCODE_CAPTURE_TRIGGER_SECRET`, `VNC_AUTH_TRIGGER_SECRET`, `VNC_AUTH_OWNER_CHAT_ID`, `VNC_AUTH_DESKTOP_PASSWORD`, `VNC_AUTH_OWNER_NOTIFY_SECRET`, `T3_RCA_BEARER`, `ORCA_RCA_BEARER`, `CLAUDE_CODE_OAUTH_TOKEN`, `GROQ_API_KEY`, `KIMI_API_KEY`, `MINIMAX_API_KEY`, `BETTERSTACK_OTLP_HOST`, `BETTERSTACK_OTLP_TOKEN`, `BETTERSTACK_HEARTBEAT_URL`, `VM_PROVISION_GITHUB_TOKEN`.
 
 Does the union equal what the plan says (deploy-read 75 keys, CI-read 18 keys)? No, and it cannot be checked fully from the repo:
 

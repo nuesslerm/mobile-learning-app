@@ -70,7 +70,7 @@ fn given_a_log_cut_mid_append_when_it_is_read_then_the_fragment_is_dropped() {
 #[test]
 fn given_the_hosts_when_one_is_named_as_a_port_then_it_is_a_run_hosts() {
     fn port(_: &dyn RunHosts) {}
-    port(&crate::Hosts);
+    port(&crate::Hosts::default());
 }
 
 async fn run_script(script: &str, dir: &Path) -> (Vec<String>, Result<(), String>, Duration) {

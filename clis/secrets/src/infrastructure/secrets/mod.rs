@@ -532,7 +532,7 @@ fn registry_sync() -> i32 {
         err(&format!("{e}\n"));
         return 1;
     }
-    match std::process::Command::new("cargo").args(["build", "--release", "-p", "wf", "--manifest-path"]).arg(root.join("clis/Cargo.toml")).status() {
+    match waits::status(std::process::Command::new("cargo").args(["build", "--release", "-p", "wf", "--manifest-path"]).arg(root.join("clis/Cargo.toml")), std::time::Duration::from_secs(1800)) {
         Ok(status) if status.success() => {}
         Ok(status) => return status.code().unwrap_or(1),
         Err(e) => {
@@ -540,9 +540,8 @@ fn registry_sync() -> i32 {
             return 1;
         }
     }
-    std::process::Command::new(root.join("clis/target/release/wf"))
-        .args(["secret", "doctor", "--backend", "bitwarden", "--if-available"])
-        .status()
+    waits::status(std::process::Command::new(root.join("clis/target/release/wf"))
+        .args(["secret", "doctor", "--backend", "bitwarden", "--if-available"]), std::time::Duration::from_secs(1800))
         .map_or(1, |s| s.code().unwrap_or(1))
 }
 

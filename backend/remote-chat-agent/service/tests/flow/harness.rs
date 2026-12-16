@@ -55,6 +55,14 @@ impl Env {
         env
     }
 
+    /// Where an ask (a one-shot ladder run) keeps its staging directories, run log and pool ledger: under this flow's home.
+    pub fn ask_ready(&self) {
+        self.set("RCA_ASK_ROOT", &self.home.join("asks").to_string_lossy());
+        self.set("OPENCODE_DISPATCH_RUN_LOG", &self.home.join("runs.jsonl").to_string_lossy());
+        self.set("OPENCODE_POOL_LEDGER", &self.home.join("pools.json").to_string_lossy());
+        self.set("OPENCODE_LADDER_IGNORE_STATS", "1");
+    }
+
     /// A map environment for a flow that only reads the tables of the groups the service registers.
     pub fn detached() -> Self {
         Self::new(&[])
@@ -111,6 +119,10 @@ pub struct Options {
     pub ledger_error: Option<&'static str>,
     /// The workspace files the routes read; the host's own files when none.
     pub files: Option<Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>>,
+    /// The files of the one-shot ladder; `files` when none.
+    pub ask_files: Option<Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>>,
+    /// Runs one-shot attempts as thread turns, as `RCA_ASK_EXECUTOR` does in production.
+    pub ask_threads: Option<Arc<dyn rca_service_core::application::thread_turns::ThreadTurns>>,
     /// The CLI of a turn runs at the workspace host through the executor, as in production; otherwise the flow's spawner starts it.
     pub at_workspace: bool,
     /// The `browser` group answers instead of refusing.
@@ -126,7 +138,7 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None }
+        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, ask_files: None, ask_threads: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None }
     }
 }
 
@@ -185,7 +197,7 @@ pub fn agent_api_with(env: &Env, config: &Config, launcher: Arc<dyn CliLauncher>
 /// The groups the service registers, for the flows that read the table and answer nothing.
 pub fn agent_api(env: &Env) -> AgentApi {
     let home = env.home.to_string_lossy().into_owned();
-    let config = Config { port: 0, allowed_origins: Vec::new(), api_secret: Some(SECRET.into()), commit: "flow-sha".into(), default_cwd: home.clone(), hard_timeout_ms: 1_500, state_dir: None, exec_root: home, heartbeat: Duration::from_secs(15), requests_per_minute: 120, edit_stats_flush: Duration::from_millis(50), state_seq_base: 0, agent_public_url: None, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), opencode_models: None, browser: false };
+    let config = Config { port: 0, allowed_origins: Vec::new(), api_secret: Some(SECRET.into()), commit: "flow-sha".into(), default_cwd: home.clone(), hard_timeout_ms: 1_500, state_dir: None, exec_root: home, heartbeat: Duration::from_secs(15), requests_per_minute: 120, state_seq_base: 0, agent_public_url: None, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), opencode_models: None, browser: false };
     agent_api_for(env, &config)
 }
 
@@ -200,9 +212,8 @@ pub fn service_over(env: &Env, options: Options, opencode: Arc<FakeOpencode>, co
     build(env, options, opencode, transport, commands, outbound)
 }
 
-/// The service whose opencode is a real HTTP server on a loopback port (`Loopback`), reached through the production transport.
-pub fn service_over_loopback(env: &Env, options: Options, url: &str) -> Service {
-    let transport = Arc::new(remote_chat_agent_opencode::Http::new(url, None));
+/// The service whose opencode is reached through `transport` (an executor's bridge), the other ports doubled.
+pub fn service_over_transport(env: &Env, options: Options, transport: Arc<dyn remote_chat_agent_core::application::ports::Opencode>) -> Service {
     build(env, options, FakeOpencode::new(), transport, FakeCommands::new(), FakeOutbound::new())
 }
 
@@ -227,7 +238,6 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
         exec_root: default_cwd.clone(),
         heartbeat: options.heartbeat,
         requests_per_minute: options.requests_per_minute,
-        edit_stats_flush: Duration::from_millis(50),
         state_seq_base: 0,
         agent_public_url: None,
         codex_idle: options.codex_idle,
@@ -250,7 +260,9 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
     let settings = env.source().settings();
     let client = rca_service::compose::opencode_client(transport, env.source());
     let (orch, gateway) = rca_service::compose::orchestration(&config, &client, env.source().as_ref());
-    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port, outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), hosts: Arc::new(remote_chat_agent_host::Hosts), env: env.source() };
+    let threads_slot = Arc::new(rca_service_core::application::thread_turns::ThreadSlot::default());
+    threads_slot.bind(options.ask_threads.clone().unwrap_or_else(|| Arc::new(crate::doubles::FakeThreads(opencode.clone()))));
+    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts::with_threads(threads_slot)), env: env.source() };
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();
     Service { router: router(Arc::clone(&app)), app, opencode, commands, outbound, spawner, models, clock }

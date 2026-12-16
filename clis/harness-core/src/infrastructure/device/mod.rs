@@ -231,6 +231,9 @@ pub trait Device {
     }
     /// The app's console lines at `level` or above, `'<level>: <message>'`.
     fn get_logs(&self, level: Level) -> Result<Vec<String>, String>;
+    fn get_logs_since(&self, _cursor: u64) -> Result<Value, String> {
+        Err("get-logs-since requires a browser session".into())
+    }
     fn browser_activity(&self) -> Vec<Value> {
         Vec::new()
     }

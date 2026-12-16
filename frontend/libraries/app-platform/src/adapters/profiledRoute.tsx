@@ -1,6 +1,9 @@
 import { useLifetime } from '@lib/effects';
 import { startScreenTrace, type ScreenTrace, type ScreenTraceDeps } from '@lib/tracing';
-import { Profiler, useRef, type ComponentType } from 'react';
+import React, { Profiler, useRef, type ComponentType } from 'react';
+
+import { FailureNotice } from './failureNotice';
+import { ReportingBoundary } from './reportingBoundary';
 
 export type RenderCommit = { id: string; phase: 'mount' | 'update' | 'nested-update'; actualDuration: number };
 
@@ -19,7 +22,11 @@ export function configureScreenTrace(deps: ScreenTraceDeps | undefined): void {
   screenTrace = deps;
 }
 
-/** A route or feature root wrapped in a React Profiler named `<owner>/<route file>`; React drops the callback from production builds. */
+/**
+ * A route or feature root wrapped in a React Profiler named `<owner>/<route file>`; React drops the callback from production builds.
+ * It is also the route's own error boundary, named by the same id: a throw below it is reported as `app.render_crash` and
+ * replaces this route alone, so the screens around it, the drawer and the other features keep running.
+ */
 export function profiledRoute<P extends object>(id: string, Component: ComponentType<P>): ComponentType<P> {
   const Profiled = (props: P) => {
     const trace = useRef<ScreenTrace | undefined>(undefined);
@@ -36,7 +43,9 @@ export function profiledRoute<P extends object>(id: string, Component: Component
           for (const listener of listeners) listener({ id, phase, actualDuration });
         }}
       >
-        <Component {...props} />
+        <ReportingBoundary name={id} fallback={(recover) => <FailureNotice onRetry={recover} />}>
+          <Component {...props} />
+        </ReportingBoundary>
       </Profiler>
     );
   };

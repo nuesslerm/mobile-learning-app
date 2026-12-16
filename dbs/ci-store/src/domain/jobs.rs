@@ -7,6 +7,7 @@ use ts_rs::TS;
 pub struct CiJobResources {
     pub run_id: String,
     pub job: String,
+    pub area: String,
     pub workflow: Option<String>,
     pub runner: Option<String>,
     pub cores: Option<i64>,

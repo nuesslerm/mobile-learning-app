@@ -287,7 +287,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
- "waits",
+ "waits 0.3.0",
 ]
 
 [[package]]
@@ -299,7 +299,7 @@ dependencies = [
  "mimic-script-core",
  "serde_json",
  "tungstenite",
- "waits",
+ "waits 0.2.2",
 ]
 
 [[package]]
@@ -566,6 +566,12 @@ name = "waits"
 version = "0.2.2"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
 checksum = "7571826200fb5f00eb240669c8e6d4e83c72d525ef28cdc1ba1492102a57f061"
+
+[[package]]
+name = "waits"
+version = "0.3.0"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "5df0bf8e9d55881ff877b9c9c7e19bf7c3664274025fb0fc4d1f58c679e6ecc0"
 
 [[package]]
 name = "windows-link"

@@ -5,43 +5,16 @@
 
 use super::{respond, truthy, Call};
 use remote_chat_agent_render::tamil;
-use rca_service_core::application::environment::Environment;
 use rca_service_core::domain::util::js_string;
-use remote_chat_agent_core::application::ports::WorkspaceFiles;
 use rca_service_core::domain::voice_dsl::is_js_space;
-use rca_service_core::application::one_shot::{self, Turn};
+use rca_service_core::application::ask::Question;
+use rca_service_core::application::runs::AttachedFile;
 use rca_service_core::application::log;
 use axum::response::Response;
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine as _;
 use serde_json::{json, Value};
-use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const MAX_SVG_CHARS: usize = 2_000_000;
-
-fn marker_model(env: &dyn Environment) -> (String, String) {
-    let raw = env.settings().opencode_tamil_marker_model;
-    match raw.find('/').filter(|&i| i >= 1) {
-        Some(i) => (raw[..i].to_string(), raw[i + 1..].to_string()),
-        None => ("opencode-go".into(), "gpt-6-luna".into()),
-    }
-}
-
-/// An empty directory for the marking turn to live in. Marking a picture needs no workspace, and the default (this process's own
-/// directory) is a tree the gateway's directory probe has to walk. When opencode runs in its own container the directory has to exist at
-/// the same path there, so production points `TAMIL_CHECK_SCRATCH_DIR` at the shared workspace volume.
-fn marking_cwd(env: &dyn Environment, files: &dyn WorkspaceFiles) -> Result<String, String> {
-    static CWD: Mutex<Option<String>> = Mutex::new(None);
-    let mut held = CWD.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(dir) = held.as_ref() {
-        return Ok(dir.clone());
-    }
-    let base = env.settings().tamil_check_scratch_dir.unwrap_or_else(|| env.temp_dir());
-    let dir = files.temp_dir(&base, "tamil-check-")?.to_string_lossy().into_owned();
-    *held = Some(dir.clone());
-    Ok(dir)
-}
 
 pub async fn check(Call { app, body, .. }: Call) -> Response {
     let body = body.unwrap_or_else(|| json!({}));
@@ -61,23 +34,21 @@ pub async fn check(Call { app, body, .. }: Call) -> Response {
     let character_id = field("characterId");
     let started = Instant::now();
     let marked = async {
-        let cwd = marking_cwd(app.env.as_ref(), app.files.as_ref())?;
-        let (vector, glyph_for_png) = (svg.to_string(), glyph.clone());
+                let (vector, glyph_for_png) = (svg.to_string(), glyph.clone());
         let png = tokio::task::spawn_blocking(move || tamil::rasterise(&vector, &glyph_for_png)).await.map_err(|e| e.to_string())??;
         let transliteration = field("transliteration").map(js_string).unwrap_or_default();
         let question = tamil::prompt(&glyph, &transliteration, tamil::is_word(character_id));
-        let turn = Turn {
-            cwd,
-            model: Some(marker_model(app.env.as_ref())),
-            file_part: Some(json!({
-                "type": "file",
-                "mime": "image/png",
-                "filename": format!("{}.png", character_id.map_or_else(|| "letter".to_string(), js_string)),
-                "url": format!("data:image/png;base64,{}", STANDARD.encode(&png)),
-            })),
-            ..Turn::default()
+        let name = format!("{}.png", character_id.map_or_else(|| "letter".to_string(), js_string));
+        let question = Question {
+            prompt: format!("{question}\n\nThe handwriting is the attached image file {name}."),
+            files: vec![AttachedFile { path: name.clone(), content: png }],
+            attach: vec![name],
+            shape: "judge:vision".into(),
+            models: Vec::new(),
+            caller: "tamil-check".into(),
+            deadline: Duration::from_secs(120),
         };
-        let reply = one_shot::run(&app.opencode, &question, &turn, None).await.map_err(|f| f.message())?;
+        let reply = app.ask.ask(question).await.map_err(|f| f.message())?;
         tamil::parse_verdict(reply.text.trim())
     }
     .await;

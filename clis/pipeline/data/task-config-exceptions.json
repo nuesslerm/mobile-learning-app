@@ -3,7 +3,9 @@
   "@backend/reporting-service": "This manifest wraps deployment and Cargo test commands. Dedicated lint is deferred for the wrapped Rust service.",
   "@cli/vnc-auth-capture": "This manifest wraps device setup. Dedicated lint is deferred for the wrapped Rust listener.",
   "@lib/orca-skin": "The skin has a typecheck target. Lint coverage for this skin is tracked as an exception.",
+  "@lib/rn-skin": "The skin runs Oxlint through its lint:core and lint:adapters targets.",
   "@lib/service-kit": "This manifest wraps the Cargo flow suites. Dedicated lint is deferred for the wrapped Rust library.",
+  "@lib/shadcn-skin": "The skin runs Oxlint through its lint:core and lint:adapters targets.",
   "@lib/tamagui-skin": "The skin has a typecheck target. Lint coverage for this skin is tracked as an exception.",
   "feature-kit": "The feature tooling has a unit target. Dedicated lint is deferred because frontend files are outside the root lint target."
 }

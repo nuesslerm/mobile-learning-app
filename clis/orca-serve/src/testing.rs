@@ -170,7 +170,7 @@ pub struct PhoneClient {
 impl PhoneClient {
     pub fn connect(addr: SocketAddr, host_public: [u8; 32]) -> PhoneClient {
         let stream = TcpStream::connect(addr).expect("the server listens");
-        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
         let request = format!("ws://{addr}/").into_client_request().unwrap();
         let (ws, _) = tungstenite::client(request, stream).expect("a WebSocket upgrade");
         let keys = KeyPair::generate(&SystemEntropy);

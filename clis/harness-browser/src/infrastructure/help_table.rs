@@ -5,6 +5,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("browser", false, include_str!("help/wf__browser.txt")),
     ("browser test", false, include_str!("help/wf__browser__test.txt")),
     ("browser start-device", false, include_str!("help/wf__browser__start-device.txt")),
+    ("browser set-camera-input", false, include_str!("help/wf__browser__set-camera-input.txt")),
     ("browser stop-device", false, include_str!("help/wf__browser__stop-device.txt")),
     ("browser list-devices", false, include_str!("help/wf__browser__list-devices.txt")),
     ("browser hierarchy", false, include_str!("help/wf__browser__hierarchy.txt")),

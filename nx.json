@@ -14,7 +14,7 @@
     ],
     "browser": [
       {
-        "runtime": "node tooling/nx/chromium-build.js"
+        "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"
       }
     ],
     "nativeToolchain": [
@@ -72,6 +72,9 @@
       "!{projectRoot}/.dependency-cruiser.cjs",
       "!{projectRoot}/.flow-goldens*/**"
     ],
+    "contract": [
+      "production"
+    ],
     "rust": [
       "{projectRoot}/**/*",
       "!{projectRoot}/target/**",
@@ -85,12 +88,15 @@
     ]
   },
   "plugins": [
-    "./tooling/nx/e2e-tests.js",
-    "./tooling/nx/cargo-crates.js"
+    "./tooling/nx/lua.ts",
+    "./tooling/nx/rust.ts"
   ],
   "targetDefaults": {
     "lint": {
       "cache": true,
+      "metadata": {
+        "lane": "node-checks"
+      },
       "inputs": [
         "default",
         "archRules"
@@ -98,9 +104,12 @@
     },
     "typecheck": {
       "cache": true,
+      "metadata": {
+        "lane": "node-checks"
+      },
       "inputs": [
         "default",
-        "^production"
+        "^contract"
       ],
       "outputs": [
         "{projectRoot}/node_modules/.cache/app-build/tsc"
@@ -148,6 +157,7 @@
         { "env": "EXPO_EXPORT_PLATFORM_FLAGS" },
         { "env": "EXPO_PUBLIC_INITIAL_ROUTE" },
         { "env": "EXPO_PUBLIC_APP_ENV" },
+        { "env": "EXPO_PUBLIC_BUOY" },
         { "env": "EXPO_PUBLIC_BUOY_KEY" },
         { "env": "TAMAGUI_COMPILER" }
       ],
@@ -157,21 +167,74 @@
     },
     "test:unit": {
       "cache": true,
+      "metadata": {
+        "lane": "node-checks"
+      },
       "inputs": [
         "default",
-        "^production"
+        "^contract"
       ]
     },
     "test:flow": {
       "cache": true,
+      "metadata": {
+        "lane": "node-flow"
+      },
       "inputs": [
         "default",
-        "^production",
+        "^contract",
+        "^native"
+      ]
+    },
+    "test:flow:orca": {
+      "cache": true,
+      "metadata": {
+        "lane": "node-flow"
+      },
+      "inputs": [
+        "default",
+        "^contract",
+        "^native"
+      ]
+    },
+    "test:flow:rn": {
+      "cache": true,
+      "metadata": {
+        "lane": "node-flow"
+      },
+      "inputs": [
+        "default",
+        "^contract",
+        "^native"
+      ]
+    },
+    "test:flow:shadcn": {
+      "cache": true,
+      "metadata": {
+        "lane": "node-flow"
+      },
+      "inputs": [
+        "default",
+        "^contract",
+        "^native"
+      ]
+    },
+    "test:flow:leetcode": {
+      "cache": true,
+      "metadata": {
+        "lane": "node-flow"
+      },
+      "inputs": [
+        "default",
+        "^contract",
         "^native"
       ]
     },
     "test:integration": {
       "cache": true,
+      "metadata": {
+        "lane": "integration"
+      },
       "inputs": [
         "default",
         "^production",
@@ -180,6 +243,9 @@
     },
     "check:editor-bundle": {
       "cache": true,
+      "metadata": {
+        "lane": "node-checks"
+      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
@@ -211,6 +277,9 @@
     },
     "check:pyodide": {
       "cache": true,
+      "metadata": {
+        "lane": "node-checks"
+      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
@@ -234,6 +303,9 @@
     },
     "check:js-runner": {
       "cache": true,
+      "metadata": {
+        "lane": "node-checks"
+      },
       "inputs": [
         {
           "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
@@ -260,6 +332,26 @@
           ]
         }
       ]
+    },
+    "lint:*": {
+      "metadata": {
+        "lane": "node-checks"
+      }
+    },
+    "test:unit:*": {
+      "metadata": {
+        "lane": "node-checks"
+      }
+    },
+    "test:layer-coverage": {
+      "metadata": {
+        "lane": "node-checks"
+      }
+    },
+    "check:*": {
+      "metadata": {
+        "lane": "node-checks"
+      }
     }
   },
   "pluginsConfig": {

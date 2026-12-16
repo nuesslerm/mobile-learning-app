@@ -35,3 +35,16 @@ Use a single `📍 Currently here` label on the active bullet. If no item is bei
 - Honor the issue's own evidence requirements. Where local evidence is the acceptance gate, CI can provide supplemental comparison. Record a hosted gate on the exact revision where the issue calls for it.
 - When work stops, record the last verified result and what remains. A blocker names what was tried and the smallest action that unblocks it. Mark the issue complete only when its required work has been verified.
 - Edit the body only. Re-read it immediately before writing, preserve concurrent edits, then verify the saved body.
+
+## Rules of Agentic Work
+
+Every open issue starts with this section, above all other content. Keep it verbatim and re-add it if an edit drops it.
+
+```markdown
+## Rules of Agentic Work
+
+- Follow `docs/solutions/workflow/work-tracking-issue.md`: checklist bullets with inline status, one `📍 Currently here` marker, re-read the body before editing it, edit the body only.
+- Order the issue by order of work, top to bottom: sections first, and the todos inside each section.
+- Use subagents whenever useful to speed up independent work in parallel.
+- Work trunk-based on `dev`: no new sub workspaces or worktrees. Commit small and often so the trunk stays as clean as possible.
+```

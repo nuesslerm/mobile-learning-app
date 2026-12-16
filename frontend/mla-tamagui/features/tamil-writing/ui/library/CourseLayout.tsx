@@ -15,11 +15,9 @@ export function CourseLayout({ title, children, testID, onBack, header, leading,
   title: string;
   children: ReactNode;
   testID: string;
-  onBack: () => void;
-  header?: ReactNode;
   leading?: ReactNode;
   trailing?: ReactNode;
-}) {
+} & ({ header: ReactNode; onBack?: never } | { header?: never; onBack: () => void })) {
   const colors = useSkinTheme().compact;
   const { top } = useSafeAreaInsets();
   const keyboard = useKeyboardFrame();
@@ -30,7 +28,7 @@ export function CourseLayout({ title, children, testID, onBack, header, leading,
         paddingTop: header ? 0 : top,
         paddingBottom: Platform.OS === 'web' ? keyboard.height : 0,
       }]} testID={testID}>
-      {header ?? <CompactHeader onClose={onBack} closeIcon="chevron-left" title={title} leading={leading} trailing={trailing} />}
+      {onBack ? <CompactHeader onClose={onBack} closeIcon="chevron-left" title={title} leading={leading} trailing={trailing} /> : header}
       {children}
     </KeyboardAvoidingView>
   );

@@ -2,6 +2,8 @@
 # Waiting for an event, never for a guessed duration (issue 128). Source this file; it needs nothing else.
 #   waits_until <what> --within <d> [--every <d>] -- <probe...>      the probe is run until it exits 0
 #   waits_retry <what> --attempts <n> --first <d> [--longest <d>] -- <operation...>
+#   waits_status <what> --within <d> -- <command...>      the command's exit code; killed at the deadline (exit 124)
+#   waits_output <what> --within <d> -- <command...>      the same; the command keeps the caller's stdin (`< /dev/null` closes it, a pipe feeds it) and its streams are captured with $(...)
 # <d> is 500ms, 30s or 2m. A miss names what never happened; the command's own output passes through.
 # The sleeps in here are the only ones `wf check --waits` allows: a probe is a process, so it runs at most once per --every.
 
@@ -84,4 +86,28 @@ waits_retry() {
     pause=$((pause * 2))
     [ "$pause" -gt "$longest" ] && pause=$longest
   done
+}
+
+waits_status() {
+  local what=$1 within slept=0 pid
+  shift
+  waits_split "$@" || return 2
+  within=$(waits_option within) && within=$(waits_ms "$within") || { echo "waits: --within takes 500ms, 30s or 2m" >&2; return 2; }
+  "${WAITS_COMMAND[@]}" <&0 &
+  pid=$!
+  while kill -0 "$pid" 2> /dev/null; do
+    if [ "$slept" -ge "$within" ]; then
+      kill -9 "$pid" 2> /dev/null
+      wait "$pid" 2> /dev/null
+      echo "waits: $what did not happen within $within ms" >&2
+      return 124
+    fi
+    waits_pause 10
+    slept=$((slept + 10))
+  done
+  wait "$pid"
+}
+
+waits_output() {
+  waits_status "$@"
 }

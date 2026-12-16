@@ -14,7 +14,7 @@ let root: Root;
 
 const mount = (visible: boolean, at: typeof anchor | null = anchor) => act(() => root.render(<MockKeyboard visible={visible} anchor={at} onKey={sent} />));
 const key = (name: string) => host.querySelector<HTMLButtonElement>(`[data-mcp-key="${name}"]`)!;
-const press = (name: string) => act(() => void key(name).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+const press = (name: string) => act(() => key(name).click());
 
 describe('the mock keyboard', () => {
   beforeEach(() => {
@@ -48,6 +48,18 @@ describe('the mock keyboard', () => {
     press('q');
 
     expect(sent).toHaveBeenCalledWith(JSON.stringify({ k: 'text', v: 'q' }));
+  });
+
+  it('given a gesture starts on a key and ends outside the keyboard, then it sends no text', () => {
+    mount(true);
+
+    act(() => {
+      key('g').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      host.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
+      host.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    });
+
+    expect(sent).not.toHaveBeenCalled();
   });
 
   it('given shift, when a letter is pressed, then it is typed uppercase once and the next one is lowercase', () => {

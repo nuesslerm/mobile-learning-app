@@ -18,10 +18,10 @@ const app = createFlowApp({
 describe('AppearanceSettingsScreen', () => {
   afterEach(() => {
     registerSkinSwitchHandler(null);
-    resetSkinSelection(flowSkin === 'orca' ? 'orca' : 'tamagui');
+    act(() => resetSkinSelection(flowSkin));
   });
 
-  it('Given a multi-skin dev/lab build, When a user picks the other skin on Appearance, Then it persists and restarts into it', async () => {
+  it('Given a multi-skin dev/lab build, When a user picks the other skin on Appearance, Then it shows the new skin on the same page', async () => {
     const onSwitch = vi.fn();
     registerSkinSwitchHandler(onSwitch);
 
@@ -31,15 +31,14 @@ describe('AppearanceSettingsScreen', () => {
     });
 
     expect(screen.getByTestId('AppearanceSettingsScreen-DesignName').textContent).toBe(
-      DESIGN_LABELS[flowSkin === 'orca' ? 'orca' : 'tamagui']
+      DESIGN_LABELS[flowSkin]
     );
     expect(screen.getByTestId('AppearanceSettingsScreen-SkinControl')).toBeTruthy();
 
     const targetSkin = flowSkin === 'orca' ? 'tamagui' : 'orca';
-    await act(async () => {
-      await session.tap(`AppearanceSettingsScreen-SkinControl-${targetSkin}`);
-    });
+    await session.tap(`AppearanceSettingsScreen-SkinControl-${targetSkin}`);
 
     expect(onSwitch).toHaveBeenCalledWith(targetSkin);
+    expect(screen.getByTestId('AppearanceSettingsScreen-DesignName').textContent).toBe(DESIGN_LABELS[targetSkin]);
   });
 });

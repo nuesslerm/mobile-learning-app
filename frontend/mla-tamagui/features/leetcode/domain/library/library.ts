@@ -41,9 +41,9 @@ export function putInList(list: SavedProblemList, problemId: string): SavedProbl
 }
 
 export interface LibraryLesson {
-  url: string;
-  video: string | null;
-  prerequisites: { title: string; url: string }[];
+  url: `https://neetcode.io/${string}`;
+  video: `https://www.youtube.com/${string}` | null;
+  prerequisites: { title: string; url: LibraryLesson['url'] }[];
   blocks: { kind: 'h2' | 'h3' | 'p' | 'li' | 'pre'; text: string }[];
 }
 

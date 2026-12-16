@@ -80,6 +80,16 @@ impl DaemonClient {
         out
     }
 
+    pub(crate) fn paired_hierarchy(&self) -> Result<Value, String> {
+        let visible = self.call("inspectHierarchy", json!({ "markup": true, "paired": true }))?;
+        if visible["scope"] == "paired" {
+            return Ok(visible);
+        }
+        // A running daemon from before paired reads still returns the markup tree.
+        let interactive = self.call("inspectHierarchy", json!({ "interactive": true }))?;
+        Ok(json!({ "platform": "browser", "scope": "paired", "dom": visible["elements"], "accessibility": interactive["elements"] }))
+    }
+
     /// A page expression's value: `outer` in the app's frame, else in the device frame's own page.
     fn eval(&self, app: bool, expression: &str) -> Result<Value, String> {
         let r = self.call(if app { "outerEval" } else { "shellEval" }, json!({ "expression": expression }))?;
@@ -543,6 +553,13 @@ impl Device for BrowserDevice {
         };
         let r = self.client.call("consoleLogs", json!({ "level": name }))?;
         Ok(r["lines"].as_array().into_iter().flatten().filter_map(|l| l.as_str().map(str::to_string)).collect())
+    }
+
+    fn get_logs_since(&self, cursor: u64) -> Result<Value, String> {
+        if !self.opened.get() {
+            return Ok(json!({ "lines": [], "cursor": cursor, "dropped": 0 }));
+        }
+        self.client.call("consoleLogs", json!({ "cursor": cursor }))
     }
 
     fn clear_logs(&self) -> Result<usize, String> {

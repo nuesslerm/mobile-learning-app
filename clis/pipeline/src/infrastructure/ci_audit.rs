@@ -263,7 +263,7 @@ fn other_runs(env: &Env) -> Vec<(i64, i64)> {
 fn affected_projects(base: &str, head: &str) -> Option<BTreeSet<String>> {
     let root = crate::infrastructure::e2e_tests::repo();
     let nx = crate::infrastructure::nx::bin(&root).ok()?;
-    let out = std::process::Command::new(nx).args(["show", "projects", "--affected", &format!("--base={base}"), &format!("--head={head}")]).current_dir(&root).env("NX_DAEMON", "false").env("NX_NO_CLOUD", "true").env("NX_TUI", "false").stdin(std::process::Stdio::null()).output().ok()?;
+    let out = waits::output(std::process::Command::new(nx).args(["show", "projects", "--affected", &format!("--base={base}"), &format!("--head={head}")]).current_dir(&root).env("NX_DAEMON", "false").env("NX_NO_CLOUD", "true").env("NX_TUI", "false").stdin(std::process::Stdio::null()), std::time::Duration::from_secs(600)).ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect())
 }
 
@@ -456,15 +456,8 @@ pub fn is_cold(event: &str, head_message: &str) -> bool {
     matches!(event, "workflow_dispatch" | "schedule") || head_message.contains("[cache:no]")
 }
 
-/// The workflows whose runs are judged, as (file, runs on a GitHub-hosted machine): the six one push to `dev` starts.
-const WORKFLOWS: [(&str, bool); 6] = [
-    ("ci-hosted-backend-core.yml", true),
-    ("ci-hosted-mobile-core.yml", true),
-    ("ci-hosted-cli-core.yml", true),
-    ("ci-hosted-cli-build.yml", true),
-    ("ci-hosted-backend-build.yml", true),
-    ("ci-hosted-mobile-build.yml", true),
-];
+/// The workflows whose runs are judged, as (file, runs on a GitHub-hosted machine): the one workflow a push to `dev` starts.
+const WORKFLOWS: [(&str, bool); 1] = [("ci-compiled-graph.yml", true)];
 
 /// A completed run to judge: its id, head sha, whether it is cold, and whether it ran on GitHub-hosted machines.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

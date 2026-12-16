@@ -15,7 +15,7 @@ pub async fn post(Call { app, body, .. }: Call) -> Response {
             let field = |name: &str| body.get(name).cloned().unwrap_or(Value::Null);
             log::info!("edit_stats.client_turn", editId = field("editId"), editSource = field("source"), outcome = field("outcome"), transcribeWallMs = field("transcribeWallMs"), planWallMs = field("planWallMs"), postConfirmWaitMs = field("postConfirmWaitMs"), speculativeHit = field("speculativeHit"), localFastPath = field("localFastPath"));
             app.edit_stats.record(row);
-            respond(202, &json!({ "ok": true, "stored": app.edit_stats.enabled() }))
+            respond(202, &json!({ "ok": true, "stored": true }))
         }
     }
 }

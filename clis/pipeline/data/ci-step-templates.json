@@ -1,0 +1,76 @@
+{
+  "rust": {
+    "runs_on": "ubuntu-24.04",
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "false"
+    },
+    "tools": {
+      "rust": "true",
+      "playwright": "true",
+      "opencode": "true",
+      "bun": "true"
+    },
+    "sccache": "flow-tests"
+  },
+  "node": {
+    "runs_on": "ubuntu-24.04",
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "false"
+    },
+    "tools": {
+      "playwright": "true",
+      "references": "true"
+    }
+  },
+  "browser": {
+    "runs_on": "ubuntu-24.04",
+    "reusable": "./.github/workflows/e2e-tests.yml",
+    "platform": "browser"
+  },
+  "android": {
+    "runs_on": "ubuntu-24.04",
+    "reusable": "./.github/workflows/e2e-tests.yml",
+    "platform": "android"
+  },
+  "macos": {
+    "runs_on": "xcode-27",
+    "setup": {
+      "wf-source": "artifact",
+      "artifact": "clis-arm",
+      "tailnet": "false"
+    },
+    "tools": {}
+  },
+  "cli-e2e": {
+    "runs_on": "ubuntu-24.04",
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "false"
+    },
+    "tools": {
+      "playwright": "true",
+      "ffmpeg": "true",
+      "opencode": "true",
+      "rust": "true",
+      "browser-harness": "true"
+    },
+    "sccache": "cli-e2e-tests"
+  },
+  "integration": {
+    "runs_on": "ubuntu-24.04",
+    "setup": {
+      "wf-source": "artifact",
+      "tailnet": "true",
+      "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}",
+      "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+    },
+    "tools": {
+      "rust": "true",
+      "playwright": "true",
+      "references": "true"
+    },
+    "sccache": "integration-tests"
+  }
+}

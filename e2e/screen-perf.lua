@@ -58,7 +58,7 @@ local screens = {
     route = "/settings",
     ready = {text="Appearance"},
     cycle_route = "/settings/appearance",
-    cycle_ready = {text="Native headers"},
+    cycle_ready = {id="AppearanceSettingsScreen-DesignLabel"},
   },
 }
 

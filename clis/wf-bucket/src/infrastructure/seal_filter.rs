@@ -68,7 +68,7 @@ pub fn smudge(key: Option<&[u8; 32]>, bytes: &[u8]) -> (Vec<u8>, Option<String>)
 /// `required` makes git stop a commit when the clean step fails, so a missing key can never commit the plain database.
 pub fn install(root: &Path, wf: &str, path: &str) -> Result<(), String> {
     let git = |args: &[&str]| -> Result<(), String> {
-        let status = Command::new("git").arg("-C").arg(root).args(args).status().map_err(|e| e.to_string())?;
+        let status = waits::status(Command::new("git").arg("-C").arg(root).args(args), std::time::Duration::from_secs(300)).map_err(|e| e.to_string())?;
         status.success().then_some(()).ok_or_else(|| format!("git {} failed", args.join(" ")))
     };
     git(&["config", &format!("filter.{FILTER}.clean"), &format!("{wf} perf seal clean")])?;

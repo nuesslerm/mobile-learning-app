@@ -1,6 +1,6 @@
 import { useSkinTheme, type SkinColors } from '@lib/skin';
-import { Stack } from '@lib/skin/layout';
-import { PlacedText, Sheet, SheetHeader, SheetScroll, Text } from '@lib/skin/ui';
+import { Stack, Text } from '@lib/skin/layout';
+import { PlacedText, Sheet, SheetHeader, SheetScroll } from '@lib/skin/ui';
 import { View } from 'react-native';
 import type { Blind75Problem } from '../domain';
 import type { ReactNode } from 'react';

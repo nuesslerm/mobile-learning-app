@@ -1,0 +1,179 @@
+[
+  {
+    "arm": "plain-dfs",
+    "budgetS": 45,
+    "elapsedS": 40.652,
+    "browserTaps": 19,
+    "firstRegressionS": 40.652,
+    "regressionsReproduced": 1,
+    "distinctFindings": 1,
+    "completedContracts": 1,
+    "passedContracts": 0,
+    "outcomes": {
+      "root-menu-replaced-by-back": 1
+    },
+    "crawlCoverage": {
+      "states": 8,
+      "attempted": 7,
+      "blocked": 0,
+      "pending": 32,
+      "deferredOccluded": 24
+    },
+    "checks": [
+      {
+        "contract": "8a7293109eb92a7b6265f8768792e8447e0521b81d58b289083239b192a801a6",
+        "route": "/dashboards",
+        "child": "/dashboards/agents",
+        "entrySelector": "DrawerItemDashboards",
+        "childSelector": "DashboardsRow-Agents",
+        "candidateIds": [
+          "a5c560852860692e3a635763",
+          "8c8af1447e0f362ecb18cac5"
+        ],
+        "opened": "/dashboards",
+        "openedChild": "/dashboards/agents",
+        "returnedTo": "/dashboards",
+        "rootBackLandedOn": "/",
+        "outcome": "root-menu-replaced-by-back",
+        "passed": false,
+        "durationMs": 7602,
+        "elapsedS": 40.652
+      }
+    ]
+  },
+  {
+    "arm": "depth-two",
+    "budgetS": 45,
+    "elapsedS": 42.018,
+    "browserTaps": 19,
+    "firstRegressionS": 42.018,
+    "regressionsReproduced": 1,
+    "distinctFindings": 1,
+    "completedContracts": 1,
+    "passedContracts": 0,
+    "outcomes": {
+      "root-menu-replaced-by-back": 1
+    },
+    "crawlCoverage": {
+      "states": 8,
+      "attempted": 7,
+      "blocked": 0,
+      "pending": 32,
+      "deferredOccluded": 24
+    },
+    "checks": [
+      {
+        "contract": "8a7293109eb92a7b6265f8768792e8447e0521b81d58b289083239b192a801a6",
+        "route": "/dashboards",
+        "child": "/dashboards/agents",
+        "entrySelector": "DrawerItemDashboards",
+        "childSelector": "DashboardsRow-Agents",
+        "candidateIds": [
+          "a5c560852860692e3a635763",
+          "8c8af1447e0f362ecb18cac5"
+        ],
+        "opened": "/dashboards",
+        "openedChild": "/dashboards/agents",
+        "returnedTo": "/dashboards",
+        "rootBackLandedOn": "/",
+        "outcome": "root-menu-replaced-by-back",
+        "passed": false,
+        "durationMs": 8040,
+        "elapsedS": 42.018
+      }
+    ]
+  },
+  {
+    "arm": "ranked",
+    "budgetS": 45,
+    "elapsedS": 34.2,
+    "browserTaps": 20,
+    "firstRegressionS": 13.37,
+    "regressionsReproduced": 4,
+    "distinctFindings": 1,
+    "completedContracts": 4,
+    "passedContracts": 0,
+    "outcomes": {
+      "root-menu-replaced-by-back": 4
+    },
+    "crawlCoverage": null,
+    "checks": [
+      {
+        "contract": "9f9fa34ec6925e97323f6ff1cbefaa576b4c65415f500f58503b1c4e516960c8",
+        "route": "/dashboards",
+        "child": "/dashboards/infra",
+        "entrySelector": "DrawerItemDashboards",
+        "childSelector": "DashboardsRow-Infrastructure",
+        "candidateIds": [
+          "a5c560852860692e3a635763",
+          "e31e3fce8525c5aee8695a60"
+        ],
+        "opened": "/dashboards",
+        "openedChild": "/dashboards/infra",
+        "returnedTo": "/dashboards",
+        "rootBackLandedOn": "/",
+        "outcome": "root-menu-replaced-by-back",
+        "passed": false,
+        "durationMs": 7162,
+        "elapsedS": 13.37
+      },
+      {
+        "contract": "b96937c905bc8ff4da4481061e2d18073778c9b0c4a9e1e6c85dc97db01af769",
+        "route": "/dashboards",
+        "child": "/dashboards/perf",
+        "entrySelector": "DrawerItemDashboards",
+        "childSelector": "DashboardsRow-Performance",
+        "candidateIds": [
+          "a5c560852860692e3a635763",
+          "ec407b2ab7082b66ecb3c2ba"
+        ],
+        "opened": "/dashboards",
+        "openedChild": "/dashboards/perf",
+        "returnedTo": "/dashboards",
+        "rootBackLandedOn": "/",
+        "outcome": "root-menu-replaced-by-back",
+        "passed": false,
+        "durationMs": 7002,
+        "elapsedS": 20.372
+      },
+      {
+        "contract": "8a7293109eb92a7b6265f8768792e8447e0521b81d58b289083239b192a801a6",
+        "route": "/dashboards",
+        "child": "/dashboards/agents",
+        "entrySelector": "DrawerItemDashboards",
+        "childSelector": "DashboardsRow-Agents",
+        "candidateIds": [
+          "a5c560852860692e3a635763",
+          "8c8af1447e0f362ecb18cac5"
+        ],
+        "opened": "/dashboards",
+        "openedChild": "/dashboards/agents",
+        "returnedTo": "/dashboards",
+        "rootBackLandedOn": "/",
+        "outcome": "root-menu-replaced-by-back",
+        "passed": false,
+        "durationMs": 6945,
+        "elapsedS": 27.318
+      },
+      {
+        "contract": "dd56efb66c65b48c2a602c75908d5318cc8a9cfa7036f054cea296a133bdb897",
+        "route": "/dashboards",
+        "child": "/dashboards/flows",
+        "entrySelector": "DrawerItemDashboards",
+        "childSelector": "DashboardsRow-Flows",
+        "candidateIds": [
+          "a5c560852860692e3a635763",
+          "a841f9df0f8daca489b74cca"
+        ],
+        "opened": "/dashboards",
+        "openedChild": "/dashboards/flows",
+        "returnedTo": "/dashboards",
+        "rootBackLandedOn": "/",
+        "outcome": "root-menu-replaced-by-back",
+        "passed": false,
+        "durationMs": 6882,
+        "elapsedS": 34.2
+      }
+    ]
+  }
+]

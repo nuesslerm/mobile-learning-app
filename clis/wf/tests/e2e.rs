@@ -5,3 +5,6 @@ mod support;
 
 #[path = "e2e/browser.rs"]
 mod browser;
+
+#[path = "e2e/fuzzer.rs"]
+mod fuzzer;

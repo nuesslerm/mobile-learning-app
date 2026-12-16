@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 90,
-  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=lists&scheme=light'}",
+  "step": 26,
+  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=lists&scheme=light&skin=orca'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=lists&scheme=light",
+    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=lists&scheme=light&skin=orca",
     "title": "",
     "testids": [
       "SkinGallery-lists",
@@ -12,17 +12,26 @@
       "gallery-row-appearance",
       "gallery-row-notifications",
       "gallery-row-account",
-      "gallery-row-standalone"
+      "gallery-row-standalone",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Appearance\nNotifications\nAccount\nA row of its own"
+    "text": "Appearance\nNotifications\nAccount\nA row of its own\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 221995,
-    "capture_ms": 102
+    "since_start_ms": 331126,
+    "capture_ms": 362
   },
   "tolerance": {
     "threshold": 0.1,

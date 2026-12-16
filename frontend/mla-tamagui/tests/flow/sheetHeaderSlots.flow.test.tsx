@@ -1,6 +1,6 @@
 import { fireEvent, renderScreen, waitFor, within } from '@lib/flow-test-harness';
 import { Text } from '@lib/tamagui-design-system';
-import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
+import { Sheet, SheetHeader } from '@lib/tamagui-design-system/organisms/sheet';
 import { Pressable } from 'react-native';
 import { describe, expect, it } from 'vitest';
 

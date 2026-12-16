@@ -40,7 +40,8 @@ fn page_targets() -> usize {
     let prefix = format!("wf-browser-{}-", std::process::id());
     let port = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&prefix)).find_map(|e| std::fs::read_to_string(e.path().join("DevToolsActivePort")).ok()).and_then(|t| t.lines().next().and_then(|l| l.parse::<u16>().ok()));
     let Some(port) = port else { return 0 };
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    // A refused connection is the browser already gone: no page targets.
+    let Ok(mut stream) = std::net::TcpStream::connect(("127.0.0.1", port)) else { return 0 };
     std::io::Write::write_all(&mut stream, format!("GET /json/list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
     stream.set_read_timeout(Some(Duration::from_millis(700))).unwrap();
     let mut raw = Vec::new();
@@ -103,7 +104,8 @@ impl Drop for Rig {
 #[test]
 fn given_the_recorded_exchanges_of_the_family_when_replayed_then_each_response_is_what_was_recorded_and_no_browser_started() {
     let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
-    // Given the family's recorded exchanges and an executor that holds no page
+    // Given the family's recorded exchanges and an executor that holds no page, once an earlier test's browser has finished exiting
+    wait_until("an earlier test's browser to be gone", || chromium_processes() == 0);
     let dir = tempfile::tempdir().unwrap();
     let ex = LocalExecutor::new(dir.path()).unwrap();
     for fixture in exec_browser::testing::fixtures() {

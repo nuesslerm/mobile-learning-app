@@ -1,3 +1,4 @@
+import { ContextBoundary } from '@lib/app-platform';
 import { tracedPort } from '@lib/tracing';
 import { createWorkspaceTabsApi } from '../data/t3/workspaceTabs';
 import { ChatTextGate } from './ChatTextGate';
@@ -87,15 +88,17 @@ export function CodingAgentContainer({ children }: { children: ReactNode }) {
     queryClient: createCodingAgentQueryClient(),
   }), [overrides]);
   return (
-    <CodingAgentPortsProvider value={ports}>
-      <QueryClientProvider client={queryClient}>
-        <AppearanceGate>
-          <ChatTextGate>
-            <SkinGate>{children}</SkinGate>
-          </ChatTextGate>
-        </AppearanceGate>
-      </QueryClientProvider>
-    </CodingAgentPortsProvider>
+    <ContextBoundary name="coding-agent">
+      <CodingAgentPortsProvider value={ports}>
+        <QueryClientProvider client={queryClient}>
+          <AppearanceGate>
+            <ChatTextGate>
+              <SkinGate>{children}</SkinGate>
+            </ChatTextGate>
+          </AppearanceGate>
+        </QueryClientProvider>
+      </CodingAgentPortsProvider>
+    </ContextBoundary>
   );
 }
 

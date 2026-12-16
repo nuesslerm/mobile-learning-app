@@ -29,7 +29,7 @@ fn vm_logs_queries_betterstack_over_https_and_prints_one_line_per_row() {
         let mut opts = RunOpts::default().cwd(dir.path()).clean_env();
         let ca = ch.ca.display().to_string();
         for (key, value) in [
-            ("SECRETS_BACKEND", "macos"),
+            ("SECRETS_BACKEND", "bitwarden"),
             ("SECRETS_LOG_BETTERSTACK", "false"),
             ("SSL_CERT_FILE", ca.as_str()),
             ("CH_BACKEND_HOST", host.as_str()),

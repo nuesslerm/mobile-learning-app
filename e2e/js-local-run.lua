@@ -134,8 +134,16 @@ local ok, failure = pcall(function()
   end)
 
   run_flow("a printed line shows in the card", function()
+    -- run_seed opens the editor, which clears the logs: every run_end the buffer holds afterwards is this run's own, so wait for one, not for a count above one taken before the clear
+    local function run_ended()
+      for _, l in ipairs(device:get_logs{level='info'}) do
+        if l:find('editor_v2.console.run_end', 1, true) then return true end
+      end
+    end
     run_seed("two-sum", SEEDS.printing, ACCEPTED, nil, 'ConsoleBarRun')
-    device:scroll_until_visible{element={id='ConsoleResultStdout'}, direction='DOWN', from={id='ConsoleSheet'}, timeout=10000}
+    device:extended_wait_until{condition=run_ended, timeout=30000, interval=250, label='the printing run ended'}
+    -- the result list is virtualized: the Stdout card is in the hierarchy only once scrolled to. The swipe starts in the list (ConsoleBody), not on the sheet, whose own vertical drag can take it
+    device:scroll_until_visible{element={id='ConsoleResultStdout'}, direction='DOWN', from={id='ConsoleBody'}, timeout=15000}
     local printed = device:get_element({id='ConsoleResultStdout'})
     assert_true(printed and (printed.text or ""):find("hello from js", 1, true), "the printed line is not in the Stdout card: " .. tostring(printed and printed.text))
   end)

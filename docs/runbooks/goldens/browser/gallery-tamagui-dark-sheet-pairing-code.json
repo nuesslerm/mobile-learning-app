@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 79,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=sheet-pairing-code&scheme=dark'}",
+  "step": 77,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-pairing-code&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=sheet-pairing-code&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=sheet-pairing-code&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-sheet-pairing-code",
@@ -13,17 +13,26 @@
       "MobilePairCode",
       "skin-pairing-code-cancel",
       "skin-pairing-code-save",
-      "skin-pairing-codeHandle"
+      "skin-pairing-codeHandle",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Paste pairing code\nCopy the code shown under the QR on your computer.\nCancel\nSave"
+    "text": "Paste pairing code\nCopy the code shown under the QR on your computer.\nCancel\nSave\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 193090,
-    "capture_ms": 117
+    "since_start_ms": 835787,
+    "capture_ms": 376
   },
   "tolerance": {
     "threshold": 0.1,

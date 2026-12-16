@@ -38,6 +38,26 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.getByTestId('CiCacheCard')).toBeTruthy();
   });
 
+  it('given runs that reported what the compiler left in their bundle, when the CI tab opens, then the compiler card shows the newest build with its change, and says so when no run has reported', async () => {
+    const point = (runId: string, ts: number, hoistedStyles: number) => ({ runId, ts, skin: 'tamagui', runtimeStacks: 100, hoistedStyles, themeBoundViews: 208, bundleBytes: 14_000_000, leftovers: runId === '2' ? [{ file: 'tamagui-skin/chrome/Header.tsx', stacks: 4 }, { file: 'tamagui-skin/rows/SourceRow.tsx', stacks: 2 }] : [] });
+    await open({ ...real, compiler: [point('1', 10, 484), point('2', 20, 619)] });
+
+    await waitFor(() => expect(screen.getByTestId('CiCompilerCard')).toBeTruthy());
+
+    expect(text('CiCompiler-tamagui-Hoisted')).toBe('619 hoisted');
+    expect(text('CiCompiler-tamagui-Change')).toBe('+135');
+    expect(text('CiCompiler-tamagui-Rest')).toBe('208 theme-bound views, 100 stacks left to the runtime');
+    expect(text('CiCompiler-tamagui-File-0')).toBe('tamagui-skin/chrome/Header.tsx');
+    expect(text('CiCompiler-tamagui-File-0-Stacks')).toBe('4');
+    expect(text('CiCompiler-tamagui-File-1')).toBe('tamagui-skin/rows/SourceRow.tsx');
+  });
+
+  it('given a report without compiler readings, when the CI tab opens, then the compiler card says no run has reported yet', async () => {
+    await open({ ...real, compiler: undefined });
+
+    await waitFor(() => expect(screen.getByTestId('CiCompilerCard-Empty')).toBeTruthy());
+  });
+
   it('given the step aggregates, when the leaderboard sorts by change, then the step that moved most leads with its previous to current p50 and a trend line', async () => {
     viewport(1280);
     await open(real);
@@ -170,6 +190,85 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(screen.getByTestId('DashboardsTabs-ci').getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('DashboardsTabs-perf').getAttribute('aria-selected')).toBe('false');
     expect(screen.queryByTestId('PerfTab-Content')).toBeNull();
+  });
+
+  it('given two paths to the same screen, when searched by action, then the chosen path opens its screenshot and before/after fingerprints', async () => {
+    const source = {
+      name: 'Dashboards', fingerprint: 'a'.repeat(64), preview: null, route: '/dashboards',
+      platform: 'browser', visible: 20, actions: 3, overlays: [], landmarks: [], fields: [], match: true, parts: null,
+    };
+    const destination = { ...source, name: 'Agents overview', fingerprint: 'b'.repeat(64), preview: 'c'.repeat(64), route: '/dashboards/agents' };
+    await app.render('/dashboards/ci', { overrides: { dashboards: {
+      ciGateway: createFixtureCiGateway(real),
+      flowGateway: {
+        getCatalog: async () => ({ status: 'ready', data: { fixtures: [
+          { id: 1, name: 'test-fixture', area: 'Dashboards', theme: 'dark' },
+          { id: 2, name: 'ci-steps-in-preview', area: 'Dashboards', theme: 'light' },
+        ] } }),
+        getFixture: async () => ({ status: 'ready', data: { start: 0, screens: [source, destination], edges: [[0, 'Tap Agents', 1], [0, 'Open token chart bar 0 segment 1', 1], [0, 'Open token chart bar 1 segment 0', 1], [1, 'Inspect chart total', 1]],
+          paths: [[false, 1, [0]], [false, 1, [1]], [false, 1, [2]], [false, 1, [0, 3]]] } }),
+      },
+    } } });
+    await userEvent.click(await screen.findByTestId('DashboardsTabs-flows'));
+    await userEvent.click(await screen.findByTestId('Flows-ChooseFixture'));
+    await userEvent.type(await screen.findByTestId('Flows-FixtureSearch'), 'ci steps');
+    expect(screen.queryByTestId('Flows-Fixture-1')).toBeNull();
+    await userEvent.click(screen.getByTestId('Flows-Fixture-2'));
+    expect(await screen.findByText('light recording')).toBeTruthy();
+
+    const search = await screen.findByTestId('Flows-PathSearch');
+    await userEvent.type(search, 'segment 1');
+    expect(screen.queryByTestId('Flows-Path-0')).toBeNull();
+    expect(screen.queryByTestId('Flows-Path-2')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /open token chart.*segment 1.*to agents overview/i }));
+    expect((await screen.findByTestId('Flows-CurrentAction')).textContent).toBe('Open token chart bar 0 segment 1');
+
+    await userEvent.click(screen.getByTestId('Flows-EnlargeScreenshot'));
+    expect(await screen.findByTestId('Flows-LargeScreenshot')).toBeTruthy();
+    await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
+
+    await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
+    expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(destination.fingerprint);
+    await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
+    await userEvent.click(screen.getByTestId('Flows-Before'));
+    expect(screen.getByTestId('Flows-CaptureSide').textContent).toBe('Before');
+    await userEvent.click(screen.getByTestId('Flows-InspectFingerprint'));
+    expect((await screen.findByTestId('Flows-FingerprintHash')).textContent).toBe(source.fingerprint);
+    await userEvent.click(screen.getByTestId('Flows-Replay-Back'));
+    await userEvent.click(screen.getByTestId('Flows-Replay-Close'));
+
+    await userEvent.clear(await screen.findByTestId('Flows-PathSearch'));
+    await userEvent.click(await screen.findByTestId('Flows-Path-0,3'));
+    expect((await screen.findByTestId('Flows-StepCounter')).textContent).toContain('01 / 02');
+    await userEvent.click(screen.getByTestId('Flows-Frame-2'));
+    expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Inspect chart total');
+    expect(screen.getByTestId('Flows-StepCounter').textContent).toContain('02 / 02');
+    expect(screen.getByTestId('Flows-CaptureSide').textContent).toBe('After');
+    await userEvent.click(screen.getByTestId('Flows-Frame-1'));
+    expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Open Agents');
+    await userEvent.click(screen.getByTestId('Flows-Frame-0'));
+    expect(screen.getByTestId('Flows-CurrentAction').textContent).toBe('Starting screen');
+    await userEvent.click(screen.getByTestId('Flows-Replay-Close'));
+
+    await userEvent.click(screen.getByTestId('Flows-Layout-timeline'));
+    expect(await screen.findByText('light recording')).toBeTruthy();
+    await userEvent.click(await screen.findByTestId('Flows-Path-1'));
+    const timeline = await screen.findByTestId('Flows-TimelineStep-1');
+    expect(within(timeline).getByTestId('Flows-CurrentAction').textContent).toBe('Open token chart bar 0 segment 1');
+
+    await userEvent.click(screen.getByTestId('Flows-Layout-branches'));
+    expect((await screen.findByTestId('Flows-BranchScreen')).textContent).toBe('Dashboards');
+    await userEvent.click(screen.getByTestId('Flows-Branch-1'));
+    expect(screen.getByTestId('Flows-BranchScreen').textContent).toBe('Agents overview');
+    expect(screen.getByTestId('Flows-BranchAction').textContent).toBe('Open token chart bar 0 segment 1');
+    await userEvent.click(screen.getByTestId('Flows-BranchBack'));
+    expect(screen.getByTestId('Flows-BranchScreen').textContent).toBe('Dashboards');
+
+    await userEvent.click(screen.getByTestId('Flows-StartTrial'));
+    expect(screen.queryByTestId('Flows-Layout')).toBeNull();
+    expect(await screen.findByTestId('Flows-EndTrial')).toBeTruthy();
+    await userEvent.click(screen.getByTestId('Flows-EndTrial'));
+    expect(await screen.findByTestId('Flows-Layout')).toBeTruthy();
   });
 });
 

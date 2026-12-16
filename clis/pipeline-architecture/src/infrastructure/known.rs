@@ -22,7 +22,7 @@ pub fn entries(doc: &Json) -> Vec<(String, String)> {
 }
 
 fn committed(root: &Path, file: &str) -> Option<Json> {
-    let out = std::process::Command::new("git").args(["show", &format!("HEAD:{file}")]).current_dir(root).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok().filter(|o| o.status.success())?;
+    let out = waits::output(std::process::Command::new("git").args(["show", &format!("HEAD:{file}")]).current_dir(root).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()), std::time::Duration::from_secs(300)).ok().filter(|o| o.status.success())?;
     serde_json::from_slice(&out.stdout).ok()
 }
 

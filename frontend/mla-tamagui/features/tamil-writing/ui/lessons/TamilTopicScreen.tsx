@@ -3,7 +3,6 @@ import { DenseActionRow, Icon, PlacedText, SearchPill } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { exerciseCount, matchesTask, nextTask, reviewExercises } from '../../domain/lessons/course';
 import { useCourse } from '../../state/lessons/useCourse';
@@ -13,7 +12,6 @@ import { TamilLibraryDock } from '../library/TamilLibraryDock';
 
 export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sectionId?: string }) {
   const colors = useSkinTheme().compact;
-  const { bottom } = useSafeAreaInsets();
   const { course, error, reload, open } = useCourse();
   const [query, setQuery] = useState('');
   const opening = useRef(false);
@@ -50,11 +48,12 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
             <SearchPill value={query} onChangeText={setQuery} onSubmit={Keyboard.dismiss}
               onCancel={query ? () => { setQuery(''); Keyboard.dismiss(); } : undefined} testID="TamilTaskSearch" />
           </View>
-          <FlatList data={filtered} keyExtractor={({ task }) => task.id} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: bottom + 100 }]}
+          <FlatList data={filtered} keyExtractor={({ task }) => task.id} keyboardShouldPersistTaps="handled"
+            style={styles.list} contentContainerStyle={styles.content}
             ListHeaderComponent={(
             <View style={styles.hero}>
               <View style={[styles.artwork, { backgroundColor: colors.surface }]}>
-                <Icon name="book-open" color={colors.gold} size={34} />
+                <Icon name="book-open" color={colors.gold} size={24} />
               </View>
               <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</PlacedText>
               <PlacedText style={{ color: colors.muted }}>{completed}/{tasks.length} tasks completed · {exerciseCount(topics).toLocaleString('en-US')} exercises</PlacedText>
@@ -92,16 +91,17 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
           />
         </>
       )}
-      <TamilLibraryDock selected={topicId || sectionId ? undefined : 'All Topics'} />
+      <TamilLibraryDock inFlow selected={topicId || sectionId ? undefined : 'All Topics'} />
     </CourseLayout>
   );
 }
 
 const styles = StyleSheet.create({
   search: { paddingHorizontal: 18, paddingVertical: 4 },
-  content: { paddingHorizontal: 18 },
-  hero: { alignItems: 'center', paddingVertical: 16, gap: 9 },
-  artwork: { width: 72, height: 72, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  list: { flex: 1 },
+  content: { paddingHorizontal: 18, paddingBottom: 8 },
+  hero: { alignItems: 'center', paddingVertical: 8, gap: 6 },
+  artwork: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '700' },
   track: { width: 160, height: 4, borderRadius: 2, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

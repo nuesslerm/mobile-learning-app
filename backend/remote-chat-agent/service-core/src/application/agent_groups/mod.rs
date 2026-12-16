@@ -13,7 +13,8 @@ pub mod panes;
 pub mod runs;
 mod engine_lifecycle;
 pub mod engine_threads;
-pub mod attachment_staging;
+pub mod ask_threads;
+mod attachment_staging;
 pub mod schedule_trigger;
 pub mod service;
 
@@ -23,6 +24,7 @@ pub use activity::{ActivityClock, ActivityGroup};
 pub use notifications::{Notifications, NotificationsGroup};
 pub use runs::{RunsGroup, RunsPort};
 pub use panes::{MemoryPanes, PaneRecord, PaneStore, Panes, PanesGroup};
+pub use ask_threads::ThreadAsk;
 pub use attachment_staging::StagesAttachments;
 pub use rca_group_attachments::{Attachments, AttachmentsGroup, BlobStore, Clock as AttachmentClock, Ids as AttachmentIds, Put as BlobPut};
 pub use rca_group_catalog::{CatalogGroup, Catalog, Clock as CatalogClock, Speech as CatalogSpeech};
@@ -189,8 +191,8 @@ mod tests {
         contract.iter().filter(|m| !served.iter().any(|s| s.method == **m)).map(|m| m.name()).collect()
     }
 
-    /// The executor actions only the accounts group calls: the service root registers that group, so this registry lacks its rows (`rca-group-accounts` checks that its rows name each of these).
-    const CALLED_BY_ROOT_GROUPS: [&str; 8] = ["login_start", "login_send", "login_status", "login_cancel", "logout", "cli_update", "codex_app_server_request", "claude_account_request"];
+    /// The executor actions only the service root calls: the accounts group's (this registry lacks its rows; `rca-group-accounts` checks that its rows name them) and the ask path's file writes (`ExecFiles`).
+    const CALLED_BY_ROOT_GROUPS: [&str; 11] = ["login_start", "login_send", "login_status", "login_cancel", "logout", "cli_update", "codex_app_server_request", "claude_account_request", "remove_path", "append_file", "write_bytes"];
 
     /// Actions unused by both the method exchanges and any CLI they start.
     fn unused<'a>(actions: impl Iterator<Item = &'a str>, served: &[Served], cli_actions: &[&str]) -> Vec<&'a str> {

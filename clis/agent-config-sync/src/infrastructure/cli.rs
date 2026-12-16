@@ -13,9 +13,8 @@ pub struct Outcome {
 }
 
 fn project_root() -> String {
-    Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .output()
+    waits::output(Command::new("git")
+        .args(["rev-parse", "--show-toplevel"]), std::time::Duration::from_secs(300))
         .ok()
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())

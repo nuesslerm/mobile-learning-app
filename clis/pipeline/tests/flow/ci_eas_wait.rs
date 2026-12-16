@@ -18,11 +18,19 @@ fn given_an_android_release_when_eas_finishes_then_its_result_is_passed_to_the_d
 
 #[test]
 fn given_a_completed_eas_job_when_a_device_test_is_configured_then_it_downloads_the_pointer_from_that_run() {
+    let pipeline = workflow("pipeline.yml");
+    let upload = pipeline["jobs"]["eas-update-e2e"]["steps"].as_vec().unwrap().iter()
+        .find(|step| step["uses"].as_str().is_some_and(|action| action.starts_with("actions/upload-artifact@"))
+            && step["with"]["path"].as_str() == Some("${{ runner.temp }}/eas-pointer"))
+        .expect("EAS pointer upload");
+    let artifact = upload["with"]["name"].as_str().expect("EAS pointer artifact name");
     let e2e = workflow("e2e-tests.yml");
+    assert_eq!(e2e["on"]["workflow_call"]["inputs"]["artifact_suffix"]["default"].as_str(), Some(""));
     let android = &e2e["jobs"]["e2e-tests"];
     assert_eq!(android["env"]["WF_EAS_UPDATE_RESULT"].as_str(), Some("${{ inputs.eas_update }}"));
     let download = android["steps"].as_vec().unwrap().iter()
         .find(|step| step["id"].as_str() == Some("eas_pointer")).expect("EAS pointer download");
     assert_eq!(download["if"].as_str(), Some("${{ inputs.eas_update == 'success' }}"));
-    assert_eq!(download["with"]["name"].as_str(), Some("eas-pointer"));
+    let expected = [artifact, "${{ inputs.artifact_suffix }}"].concat();
+    assert_eq!(download["with"]["name"].as_str(), Some(expected.as_str()));
 }

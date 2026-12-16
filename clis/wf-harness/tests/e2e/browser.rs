@@ -157,13 +157,21 @@ fn given_a_covered_control_when_tapped_by_selector_then_no_input_reaches_the_ove
     assert_eq!(point.exit_code, 0, "{}{}", point.stdout, point.stderr);
     assert_eq!(hits(), json!(["overlay"]));
 
+    // When the preferred point is covered but some of the button remains visible.
+    s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').style.width = '27px'" }));
+    s.rpc("tap", json!({
+        "name": "tap-target", "selector": "id=run", "x": 28.0, "y": 45.0,
+        "tapTarget": {"mode": "one", "id": ["^run$", "i"], "center": {"x": 70.0, "y": 55.0}}
+    }));
+    assert_eq!(hits(), json!(["overlay", "run"]));
+
     // When the overlay is removed, then both the button and its nested label activate the button.
     s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').remove()" }));
     for target in ["run", "run-label"] {
         let tapped = tap(&["--id", target]);
         assert_eq!(tapped.exit_code, 0, "{}{}", tapped.stdout, tapped.stderr);
     }
-    assert_eq!(hits(), json!(["overlay", "run", "run"]));
+    assert_eq!(hits(), json!(["overlay", "run", "run", "run"]));
 
     let measure = |check: bool| {
         let mut args = json!({ "name": "tap-target", "x": 40.0, "y": 40.0, "mouse": true });
@@ -211,7 +219,8 @@ fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then
     // Given visible controls named using native labels, ARIA and the contents of a button.
     let page = r#"<!doctype html><label for="query">Search query</label><input id="query" data-testid="query">
 <h2 id="title">Delete exercise</h2><button aria-labelledby="title" data-testid="delete">Remove</button>
-<button data-testid="save">Save</button><button data-testid="unnamed"></button>"#;
+<button data-testid="save">Save</button><button data-testid="unnamed"></button>
+<textarea data-testid="filled">seeded form text</textarea>"#;
     let s = browser_session("wf-browser-interactive-tree-", &serve_page(page));
     s.open("controls", json!({}));
     s.result(&["open-link", &s.base, "--device", "controls"]);
@@ -224,6 +233,9 @@ fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then
     let default = s.result(&["hierarchy", "--device", "controls"]);
     eprintln!("four-control hierarchy fixture: visible {} ms, interactive {interactive_ms} ms", started.elapsed().as_millis());
     let save = s.result(&["get-element", "--id", "save", "--device", "controls"]);
+    let markup = s.result(&["hierarchy", "--markup", "--device", "controls"]);
+    let pair = s.call("inspectHierarchy", json!({ "name": "controls", "markup": true, "paired": true })).unwrap();
+    let cli_pair = s.result(&["hierarchy", "--paired", "--device", "controls"]);
 
     // Then roles and computed names are present (also for the unlabeled button), and default reads still work.
     for (id, role, name) in [
@@ -236,6 +248,17 @@ fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then
     }
     assert!(default["elements"].as_array().unwrap().iter().any(|row| row["id"] == "save" && row["bounds"].is_object() && row.get("role").is_none()), "{default}");
     assert_eq!(save["text"], "Save");
+
+    assert_eq!(pair, json!({
+        "platform": "browser", "scope": "paired", "dom": markup["elements"], "accessibility": result["elements"]
+    }));
+    assert_eq!(cli_pair, pair);
+    let rows = pair["dom"].as_array().unwrap();
+    for (id, empty) in [("query", true), ("filled", false)] {
+        let field = rows.iter().find(|row| row["id"] == id).unwrap();
+        assert_eq!(field["inputEmpty"], empty);
+        assert_eq!(field["text"], "");
+    }
 }
 
 #[test]
@@ -327,6 +350,24 @@ fn given_two_devices_when_one_waits_then_other_reads_run_while_its_own_commands_
 }
 
 const PHONE_PAGE: &str = "<!doctype html><title>app</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0\"><button id=b style=\"margin:20px;padding:10px 20px\">Go</button><input id=i placeholder=\"name\" style=\"margin:20px\"><div id=d style=\"width:100px;height:60px;background:red;margin:20px\"></div><p>hello</p><script>window.log=[];for (const t of ['click','touchstart','touchend','mousedown','mouseup']) addEventListener(t, e => log.push(t + ':' + (e.target.id||e.target.tagName)));addEventListener('keydown', e => log.push('key:' + e.key));window.strokes=[];for (const t of ['touchstart','touchmove','touchend']) addEventListener(t, e => { if (!window.slow) return; if (t === 'touchmove') { const t0 = performance.now(); while (performance.now() - t0 < 50); } strokes.push([t[5], e.touches[0] ? e.touches[0].clientX : null]); }, { passive: false });</script></body>";
+
+#[test]
+fn given_a_framed_fixture_when_its_reset_url_is_opened_again_then_the_document_resets() {
+    let page = r#"<!doctype html><a data-testid="next" href="?next=1">Next</a><script>window.fixture = 'fresh';</script>"#;
+    let s = browser_session("wf-browser-reset-", &serve_page(page));
+    s.open("reset", json!({}));
+    let reset = || s.result(&["open-link", &s.base, "--device", "reset"]);
+    reset();
+
+    s.rpc("outerEval", json!({"name": "reset", "expression": "window.fixture = 'changed'"}));
+    reset();
+    assert_eq!(s.eval_json("reset", "JSON.stringify(window.fixture)"), "fresh");
+
+    s.result(&["tap-on", "--id", "next", "--device", "reset"]);
+    assert_eq!(s.eval_json("reset", "JSON.stringify(location.search)"), "?next=1");
+    reset();
+    assert_eq!(s.eval_json("reset", "JSON.stringify(location.search)"), "");
+}
 
 const STATE: &str = "JSON.stringify({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, tp: navigator.maxTouchPoints, plat: navigator.platform, coarse: matchMedia(\"(pointer:coarse)\").matches, dark: matchMedia(\"(prefers-color-scheme: dark)\").matches })";
 
@@ -694,6 +735,29 @@ const FINDER_PAGE: &str = "<!doctype html><title>finder</title><meta name=viewpo
 <script>window.log = []; console.info('loaded'); console.warn('while loading');</script></body>";
 
 #[test]
+fn typing_follows_the_focused_field_outside_an_editable_iframe() {
+    // Given a review field beside an editor that has its own frame
+    let page = r#"<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <textarea data-testid="ReviewText" style="display:block;width:250px;height:60px"></textarea>
+        <iframe title="Background editor" srcdoc="<textarea aria-label='Background editor'>unchanged</textarea>"></iframe>"#;
+    let s = browser_session("wf-browser-caret-frame-", &serve_page(page));
+    s.wf(&["start-device", "--device", "t", "--headless"]);
+    s.wf(&["open-link", &s.base, "--device", "t"]);
+
+    // When the user taps the review field and types
+    s.wf(&["tap-on", "--id", "ReviewText", "--device", "t"]);
+    let typed = s.wf(&["input-text", "review", "--device", "t"]);
+
+    // Then only the field that received the tap gets the text
+    assert_eq!(typed.exit_code, 0, "{}{}", typed.stdout, typed.stderr);
+    let values = s.rpc("outerEval", json!({
+        "name": "t",
+        "expression": "[document.querySelector('textarea').value, document.querySelector('iframe').contentDocument.querySelector('textarea').value]"
+    }));
+    assert_eq!(parse(values["result"].as_str().unwrap()), json!(["review", "unchanged"]));
+}
+
+#[test]
 fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it() {
     let s = browser_session("wf-flow-browser-finder-", &serve_page(FINDER_PAGE));
     s.wf(&["start-device", "--device", "t"]);
@@ -779,6 +843,18 @@ fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it()
     assert!(info.as_array().unwrap().iter().any(|l| l == "info: loaded"), "{info}");
     assert_eq!(result(&["clear-logs"])["cleared"].as_u64().map(|n| n >= 2), Some(true));
     assert_eq!(result(&["get-logs", "--level", "debug"]), json!([]));
+
+    // Given a cleared console, when two identical messages arrive after a read, then both are returned once.
+    let baseline = result(&["get-logs-since", "0"]);
+    let cursor = baseline["cursor"].as_u64().unwrap().to_string();
+    app("JSON.stringify((console.info('repeated'), console.info('repeated'), true))");
+    let page = result(&["get-logs-since", &cursor]);
+    let lines = page["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 2, "{page}");
+    assert!(lines.iter().all(|line| line.as_str().unwrap().starts_with("info: repeated")), "{page}");
+    assert_eq!(page["dropped"], 0);
+    assert_eq!(result(&["get-logs-since", &page["cursor"].as_u64().unwrap().to_string()])["lines"], json!([]));
+    assert_eq!(result(&["get-logs", "--level", "info"]), page["lines"]);
 
     // When the end of a row that scrolls sideways, 400 px down the screen, is scrolled into view by touch
     let (scrolled, end) = verb(&["scroll-until-visible", "--element-id", "End", "--from-id", "Row", "--direction", "RIGHT", "--device", "t"]);
@@ -1598,6 +1674,77 @@ fn an_attached_session_proxies_stubs_and_forwards_network_and_feeds_fake_media()
     // Then each fails with its own message
     assert!(unknown.as_ref().unwrap_err().contains("cannot guess a media type for \".xyz\""), "{unknown:?}");
     assert!(missing.as_ref().unwrap_err().contains("audio-inject file not found: /nope.wav"), "{missing:?}");
+}
+
+#[test]
+fn given_a_dense_template_when_traced_then_short_turns_do_not_oversample() {
+    // Given a template below the device frame's simulated status bar
+    let vertices: Vec<_> = (0..19).map(|i| (f64::from(12 + i * 8), if i % 2 == 0 { 25.0 } else { 33.0 })).collect();
+    let points = vertices.iter().map(|(x, y)| format!("{x},{y}")).collect::<Vec<_>>().join(" ");
+    let page = format!(r##"<!doctype html><svg id="pad" data-testid="pad" width="180" height="100"
+      style="display:block;margin:100px 24px;background:white;touch-action:none">
+      <polyline points="{points}" fill="none" stroke="#999" stroke-width="3" stroke-linejoin="round"/>
+    </svg><output id="drawn" data-testid="drawn"></output><script>
+      const points = [];
+      function record(event) {{
+        const box = pad.getBoundingClientRect();
+        points.push([event.clientX - box.left, event.clientY - box.top]);
+      }}
+      addEventListener('pointerdown', record);
+      addEventListener('pointermove', event => {{ if (event.buttons) record(event); }});
+      addEventListener('pointerup', event => {{ record(event); drawn.textContent = JSON.stringify(points); }});
+    </script>"##);
+    let browser = browser_session("wf-browser-template-density-", &serve_page(&page));
+    browser.wf(&["start-device", "--headless", "--device", "template"]);
+    browser.wf(&["open-link", &browser.base, "--device", "template"]);
+
+    // When the browser traces the raster template
+    let run = browser.wf(&["draw-strokes-on", "--id", "pad", "--source", "template", "--human=false", "--device", "template"]);
+
+    // Then it visits every turn within the sample budget
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let result = &line(&run)["result"];
+    assert!(matches!(result["points"].as_u64(), Some(1..=180)), "{result}");
+    let drawn = browser.wf(&["get-element", "--id", "drawn", "--device", "template"]);
+    assert_eq!(drawn.exit_code, 0, "{}{}", drawn.stdout, drawn.stderr);
+    let drawn: Vec<[f64; 2]> = serde_json::from_str(line(&drawn)["result"]["text"].as_str().unwrap()).unwrap();
+    for &(x, y) in &vertices[1..vertices.len() - 1] {
+        assert!(drawn.iter().any(|[dx, dy]| (dx - x).hypot(dy - y) <= 6.0),
+                "the trace missed the turn at ({x}, {y}): {drawn:?}");
+    }
+}
+
+#[test]
+fn given_a_recording_marker_when_tracing_a_template_then_only_the_template_is_drawn() {
+    let page = r#"<!doctype html><style>
+      body { margin: 0; background: white; }
+      #pad { position: relative; width: 260px; height: 220px; margin: 20px; background: white; }
+      .line { position: absolute; background: #aaa; }
+      #marker { position: absolute; left: 168px; top: 42px; width: 26px; height: 26px; border-radius: 50%;
+        background: #2f7dff; color: white; border: 2px solid white; box-shadow: 0 1px 3px #0007;
+        pointer-events: none; display: grid; place-items: center; }
+    </style><div id="pad" data-testid="pad">
+      <div class="line" style="left:35px;top:30px;width:14px;height:130px"></div>
+      <div class="line" style="left:35px;top:146px;width:106px;height:14px"></div>
+    </div><script>
+      if (location.search) pad.insertAdjacentHTML('beforeend', '<div id="marker" data-testid="wf-browser-tap-indicator">3</div>');
+    </script>"#;
+    let browser = browser_session("wf-browser-template-marker-", &serve_page(page));
+    browser.wf(&["start-device", "--headless", "--device", "template"]);
+    let trace = |url: &str| {
+        browser.wf(&["open-link", url, "--device", "template"]);
+        let run = browser.wf(&["draw-strokes-on", "--id", "pad", "--source", "template", "--human=false", "--device", "template"]);
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+        line(&run)["result"].clone()
+    };
+
+    let clean = trace(&browser.base);
+    let marked = trace(&format!("{}?marker=1", browser.base));
+    let marker = browser.wf(&["get-element", "--id", "wf-browser-tap-indicator", "--device", "template"]);
+
+    assert_eq!(marked, clean);
+    assert_eq!(marker.exit_code, 0, "{}{}", marker.stdout, marker.stderr);
+    assert!(!line(&marker)["result"].is_null(), "{}", marker.stdout);
 }
 
 #[test]

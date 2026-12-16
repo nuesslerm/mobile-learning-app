@@ -25,6 +25,7 @@ fn command(program: &Path, key: &str, config: &Path, inline: Option<&str>, home:
         .env("OPENCODE_CONFIG", config)
         .env("npm_config_cache", std::env::temp_dir().join("exec-testkit-opencode-npm-cache"))
         .current_dir(home)
+        .env("PWD", home)
         .stdin(Stdio::null());
     if program == Path::new("opencode") {
         command.env("XDG_CONFIG_HOME", config_home());
@@ -103,13 +104,15 @@ fn install(config: &Path) {
     let home = tempfile::Builder::new().prefix("opencode-seed-").tempdir().expect("a home for the seeding opencode");
     let log = std::fs::File::create(home.path().join("opencode.log")).expect("a log file");
     let mut child = Command::new("opencode")
-        .args(["run", "-m", "opencode-go/deepseek-v4.1-flash", "seed"])
+        .args(["run", "--print-logs", "--log-level", "DEBUG", "-m", "opencode-go/deepseek-v4.1-flash", "seed"])
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", config)
         .env("OPENCODE_API_KEY", SCRIPTED_KEY)
         .env("OPENCODE_CONFIG_CONTENT", scripted_config(&model.base_url()))
         .env("npm_config_cache", std::env::temp_dir().join("exec-testkit-opencode-npm-cache"))
         .current_dir(home.path())
+        // opencode resolves its project directory from PWD, which `current_dir` leaves at the repository: its `.opencode` plugins would install over the network
+        .env("PWD", home.path())
         .stdin(Stdio::null())
         .stdout(log.try_clone().expect("a log handle"))
         .stderr(log)

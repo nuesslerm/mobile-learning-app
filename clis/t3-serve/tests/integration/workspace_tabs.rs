@@ -242,6 +242,9 @@ fn live_preview_shows_a_changed_file_after_reload_and_names_the_element_under_a_
         assert_eq!((element["route"].as_str(), element["tag"].as_str(), element["label"].as_str(), element["text"].as_str()), (Some("/"), Some("button"), Some("Buy"), Some("Buy now")));
         // When a file changes on disk and the phone reloads, then the next frame differs
         chain.repo.write("index.html", &page("Buy later, bigger"));
+        // python's http.server answers a reload with 304 when the mtime is in the second of the first copy's: move it on so the reload cannot be answered from the old page
+        let file = std::fs::OpenOptions::new().write(true).open(chain.repo.path().join("index.html")).unwrap();
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5)).unwrap();
         ws.send(Message::text(json!({"type":"reload"}).to_string())).unwrap();
         ws.send(Message::text(json!({"type":"ack"}).to_string())).unwrap();
         let changed = waits::wait_until("the frame to change after the file did", std::time::Duration::from_secs(60), || {

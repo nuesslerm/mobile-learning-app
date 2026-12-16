@@ -3,6 +3,7 @@
 //! an invalid case, so a rule that checks nothing or a baseline that grows fails the commit.
 use regex::Regex;
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -13,7 +14,7 @@ pub struct Finding {
 }
 
 fn git(root: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git").args(args).current_dir(root).stdin(Stdio::null()).output().ok()?;
+    let out = waits::output(Command::new("git").args(args).current_dir(root).stdin(Stdio::null()), std::time::Duration::from_secs(300)).ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).to_string())
 }
 
@@ -55,6 +56,35 @@ fn baseline(text: &str) -> Vec<String> {
 
 fn entries(rel: &str, text: &str) -> Vec<String> {
     if rel.ends_with(".json") { baseline(text) } else { ignores(text) }
+}
+
+fn repository_javascript(root: &Path, out: &mut Vec<Finding>) {
+    let registry = "clis/pipeline/data/package-javascript-known.json";
+    let paths = |body: &str| serde_json::from_str::<BTreeMap<String, String>>(body).unwrap_or_default();
+    let known = paths(&git(root, &["show", &format!(":{registry}")]).unwrap_or_default());
+    if let Some(base) = git(root, &["merge-base", "HEAD", "origin/dev"]) {
+        if let Some(previous) = git(root, &["show", &format!("{}:{registry}", base.trim())]) {
+            let previous = paths(&previous);
+            for (file, digest) in &known {
+                if previous.get(file) != Some(digest) {
+                    out.push(Finding { file: registry.into(), kind: "grew", detail: file.clone() });
+                }
+            }
+        }
+    }
+    let files = git(root, &["ls-files", "-z", "--stage"]).unwrap_or_default();
+    for entry in files.split('\0') {
+        let Some((metadata, file)) = entry.split_once('\t') else { continue };
+        let extension = Path::new(file).extension().and_then(|ext| ext.to_str()).map(str::to_ascii_lowercase);
+        if !matches!(extension.as_deref(), Some("js" | "jsx" | "cjs" | "mjs")) { continue; }
+        let digest = metadata.split_ascii_whitespace().nth(1);
+        if known.get(file).map(String::as_str) != digest {
+            out.push(Finding {
+                file: file.into(), kind: "plain-javascript",
+                detail: "Write source in TypeScript (.ts, .tsx, .mts, or .cts)".into(),
+            });
+        }
+    }
 }
 
 fn ratchet(root: &Path, files: &[String], out: &mut Vec<Finding>) {
@@ -118,6 +148,7 @@ pub fn scan(root: &Path) -> Vec<Finding> {
         .cloned()
         .collect();
     ratchet(root, &ratcheted, &mut out);
+    repository_javascript(root, &mut out);
     for config in all.iter().filter(|f| f.ends_with("sgconfig.yml")) {
         tested(root, &all, config, &mut out);
     }
@@ -138,4 +169,40 @@ pub fn run(root: &Path) -> i32 {
     let findings = scan(root);
     println!("{}", report(&findings));
     i32::from(!findings.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn javascript_gate_freezes_old_source_and_rejects_new_source_anywhere() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        assert!(git(root, &["init", "--quiet"]).is_some());
+        // Given a legacy script and new TypeScript tooling.
+        std::fs::write(root.join("legacy.cjs"), "exports.run = () => true;\n").unwrap();
+        std::fs::write(root.join("tools.mts"), "export const test = true;\n").unwrap();
+        assert!(git(root, &["add", "legacy.cjs", "tools.mts"]).is_some());
+        let hash = git(root, &["rev-parse", ":legacy.cjs"]).unwrap();
+        std::fs::create_dir_all(root.join("clis/pipeline/data")).unwrap();
+        std::fs::write(
+            root.join("clis/pipeline/data/package-javascript-known.json"),
+            json!({"legacy.cjs": hash.trim()}).to_string(),
+        ).unwrap();
+        assert!(git(root, &["add", "clis/pipeline/data/package-javascript-known.json"]).is_some());
+        assert!(scan(root).is_empty());
+
+        // When the legacy file is edited and a new root JavaScript file is added.
+        std::fs::write(root.join("legacy.cjs"), "exports.run = () => false;\n").unwrap();
+        std::fs::write(root.join("new.js"), "export const test = true;\n").unwrap();
+        assert!(git(root, &["add", "legacy.cjs", "new.js"]).is_some());
+
+        // Then both staged JavaScript changes are rejected.
+        let findings = scan(root);
+        assert_eq!(
+            findings.iter().map(|finding| (finding.file.as_str(), finding.kind)).collect::<Vec<_>>(),
+            [("legacy.cjs", "plain-javascript"), ("new.js", "plain-javascript")],
+        );
+    }
 }

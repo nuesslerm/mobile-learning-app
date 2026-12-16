@@ -1,0 +1,50 @@
+[
+  {
+    "name": "a run that passed comes back whole, after one attempt",
+    "options": { "attempts": 3 },
+    "script": [{ "run": { "ok": true, "output": { "text": "hi" } } }],
+    "expect": { "ok": true, "calls": 1, "run": { "ok": true, "output": { "text": "hi" } } }
+  },
+  {
+    "name": "a run that did not pass is an answer and is not asked again",
+    "options": { "attempts": 3 },
+    "script": [{ "run": { "ok": false, "reason": "every model on the ladder failed" } }],
+    "expect": { "ok": true, "calls": 1, "run": { "ok": false, "reason": "every model on the ladder failed" } }
+  },
+  {
+    "name": "a socket that never opened is tried again",
+    "options": { "attempts": 3 },
+    "script": [{ "error": { "code": "CONNECT", "message": "refused" } }, { "run": { "ok": true } }],
+    "expect": { "ok": true, "calls": 2, "run": { "ok": true } }
+  },
+  {
+    "name": "a dropped socket is tried again until the attempts are spent",
+    "options": { "attempts": 2 },
+    "script": [{ "error": { "code": "DISCONNECTED", "message": "closed" } }],
+    "expect": { "ok": false, "calls": 2, "code": "DISCONNECTED", "message": "runs.ask failed 2 times, last: DISCONNECTED: closed" }
+  },
+  {
+    "name": "an answer that did not come in time is not asked again",
+    "options": { "attempts": 3 },
+    "script": [{ "error": { "code": "TIMEOUT", "message": "no answer within 90000 ms" } }],
+    "expect": { "ok": false, "calls": 1, "code": "TIMEOUT", "message": "no answer within 90000 ms" }
+  },
+  {
+    "name": "a refused bearer is not asked again",
+    "options": { "attempts": 3 },
+    "script": [{ "error": { "code": "UNAUTHORIZED", "message": "bearer refused" } }],
+    "expect": { "ok": false, "calls": 1, "code": "UNAUTHORIZED", "message": "bearer refused" }
+  },
+  {
+    "name": "an error the service answered with is not asked again",
+    "options": { "attempts": 3 },
+    "script": [{ "error": { "code": "LEDGER_UNAVAILABLE", "message": "no ledger" } }],
+    "expect": { "ok": false, "calls": 1, "code": "LEDGER_UNAVAILABLE", "message": "no ledger" }
+  },
+  {
+    "name": "zero attempts still asks once",
+    "options": { "attempts": 0 },
+    "script": [{ "run": { "ok": true } }],
+    "expect": { "ok": true, "calls": 1, "run": { "ok": true } }
+  }
+]

@@ -22,6 +22,22 @@ pub struct E2eTest {
     pub units: Vec<Vec<String>>,
     /// `focus: true`: the only runbooks that run anywhere; to run another one, focus it.
     pub focus: bool,
+    /// `deal: units`: every unit is a test of its own (`<test>--<unit>`), so the shards deal the units, not the whole script to one machine.
+    pub deal_units: bool,
+}
+
+/// The name of one unit dealt on its own: the test and the unit's `k=v` pairs (`skin-gallery--skin-tamagui`), which is also its Nx project's name without `e2e-`.
+pub fn unit_test_name(test: &str, pairs: &[String]) -> String {
+    let tail: String = pairs.iter().map(|a| a.replace(['=', '/', ' '], "-")).collect::<Vec<_>>().join("-");
+    format!("{test}--{tail}")
+}
+
+/// A `deal: units` test with several units becomes one test per unit; any other test stays as it is.
+fn per_unit(t: E2eTest) -> Vec<E2eTest> {
+    if !t.deal_units || t.units.len() < 2 {
+        return vec![t];
+    }
+    t.units.iter().map(|unit| E2eTest { name: unit_test_name(&t.name, unit), units: vec![unit.clone()], ..t.clone() }).collect()
 }
 
 /// An e2e test from its file: the `--[[--- ... ---]]` header at the top of `e2e/<name>.lua` (one `key: value` a line); a
@@ -45,6 +61,7 @@ fn parse_test(path: &str, text: &str, include_candidates: bool) -> Option<E2eTes
         against: get("against").unwrap_or_default(),
         timeout_s: get("timeout").and_then(|v| v.parse().ok()),
         focus: get("focus").is_some_and(|v| v == "true"),
+        deal_units: get("deal").is_some_and(|v| v == "units"),
         units,
     })
 }
@@ -77,6 +94,7 @@ pub fn read_e2e_tests(include_candidates: bool) -> Vec<E2eTest> {
         .filter(|e| e.path().extension().is_some_and(|x| x == "lua"))
         .filter_map(|e| parse_test(&format!("e2e/{}", e.file_name().to_string_lossy()), &std::fs::read_to_string(e.path()).ok()?, include_candidates))
         .flat_map(per_platform)
+        .flat_map(per_unit)
         .collect();
     out.sort_by(|a, b| (&a.name, &a.platform).cmp(&(&b.name, &b.platform)));
     out
@@ -163,10 +181,9 @@ pub(crate) fn resolve_base(raw: Option<&str>, sha: &str) -> String {
     }
 }
 
-/// The workflow file this run belongs to (the caller's, `GITHUB_WORKFLOW_REF` names it): each workflow of a push has its own last green, or a mobile run would skip the tests a
-/// mobile run left red because the backend run of the same commit passed. `ci-hosted-backend-core.yml` outside Actions.
+/// The workflow file this run belongs to (the caller's, `GITHUB_WORKFLOW_REF` names it): the one hosted workflow's last green is the last run in which every area passed. `ci-compiled-graph.yml` outside Actions.
 fn workflow_file(reference: Option<&str>) -> String {
-    reference.and_then(|r| r.split_once(".github/workflows/")).and_then(|(_, rest)| rest.split('@').next()).filter(|f| f.starts_with("ci-hosted") && f.ends_with(".yml")).map_or_else(|| "ci-hosted-backend-core.yml".to_string(), str::to_string)
+    reference.and_then(|r| r.split_once(".github/workflows/")).and_then(|(_, rest)| rest.split('@').next()).filter(|f| f.starts_with("ci-compiled") && f.ends_with(".yml")).map_or_else(|| "ci-compiled-graph.yml".to_string(), str::to_string)
 }
 
 fn last_green(sha: &str) -> Option<String> {
@@ -211,11 +228,23 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
     } else if p.flag("all") {
         crate::infrastructure::test_plan::Scope::All
     } else if p.flag("changed") {
-        crate::infrastructure::test_plan::Scope::Changed(git(&["diff", "--name-only", "--no-renames", "-z", &base, &sha]).unwrap_or_default().split_terminator('\0').map(str::to_string).collect())
+        match git(&["diff", "--name-only", "--no-renames", "-z", &base, &sha]) {
+            Some(out) => crate::infrastructure::test_plan::Scope::Changed(out.split_terminator('\0').map(str::to_string).collect()),
+            None => {
+                println!("{}", json!({ "error": format!("cannot plan: git diff {base} {sha} failed") }));
+                return 1;
+            }
+        }
     } else {
         crate::infrastructure::test_plan::Scope::Named(Vec::new())
     };
-    let packages = crate::infrastructure::verify::workspace_packages(&repo()).unwrap_or_default();
+    let packages = match crate::infrastructure::verify::planned_packages(&repo()) {
+        Ok(v) => v,
+        Err(e) => {
+            println!("{}", json!({ "error": format!("cannot plan: the workspace packages are unreadable: {e}") }));
+            return 1;
+        }
+    };
     let mut planned = match crate::infrastructure::test_plan::plan(&repo(), &sha, p.flag("changed").then_some(base.as_str()), &scope, &books, &packages) {
         Ok(v) => v,
         Err(e) => {
@@ -301,7 +330,7 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
         None => {
             let sha = head_sha();
             let files: Vec<String> = git(&["diff", "--name-only", "HEAD~1", &sha]).unwrap_or_default().lines().map(str::to_string).collect();
-            let packages = crate::infrastructure::verify::workspace_packages(&repo()).unwrap_or_default();
+            let packages = crate::infrastructure::verify::planned_packages(&repo()).unwrap_or_default();
             match crate::infrastructure::test_plan::plan(&repo(), &sha, Some("HEAD~1"), &crate::infrastructure::test_plan::Scope::Changed(files), &e2e_tests(), &packages) {
                 Ok(v) => v,
                 Err(e) => {
@@ -319,13 +348,10 @@ mod workflow_file_tests {
     use super::workflow_file;
 
     #[test]
-    fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_each_ci_workflow_is_its_own_and_anything_else_is_the_default() {
-        for file in ["ci-hosted-backend-core.yml", "ci-hosted-mobile-core.yml", "ci-hosted-cli-core.yml", "ci-hosted-cli-build.yml", "ci-hosted-backend-build.yml", "ci-hosted-mobile-build.yml"] {
-            assert_eq!(workflow_file(Some(&format!("o/r/.github/workflows/{file}@refs/heads/dev"))), file);
-        }
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-hosted-backend-core.yml@refs/heads/dev")), "ci-hosted-backend-core.yml");
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-hosted-backend-core.yml");
-        assert_eq!(workflow_file(None), "ci-hosted-backend-core.yml");
+    fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_the_hosted_workflow_is_its_own_and_anything_else_is_the_default() {
+        assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-compiled-graph.yml@refs/heads/dev")), "ci-compiled-graph.yml");
+        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-compiled-graph.yml");
+        assert_eq!(workflow_file(None), "ci-compiled-graph.yml");
     }
 }
 
@@ -339,5 +365,27 @@ mod case_selection_tests {
         let suite = |include_candidates| parse_test("native.lua", header, include_candidates).unwrap().units;
         assert_eq!(suite(false), [vec!["case=core"], vec!["case=retained"]]);
         assert_eq!(suite(true), [vec!["case=core"], vec!["case=retained"], vec!["case=extra"]]);
+    }
+}
+
+#[cfg(test)]
+mod deal_units_tests {
+    use super::{parse_test, per_unit};
+
+    fn expand(header: &str) -> Vec<(String, usize)> {
+        let test = parse_test("skins.lua", header, false).unwrap();
+        per_unit(test).into_iter().map(|t| (t.name, t.units.len())).collect()
+    }
+
+    #[test]
+    fn given_deal_units_when_the_catalog_is_read_then_each_unit_is_a_test_of_its_own() {
+        let names = expand("--[[---\nunits: skin=tamagui; skin=orca\ndeal: units\n---]]");
+        assert_eq!(names, [("skins--skin-tamagui".to_string(), 1), ("skins--skin-orca".to_string(), 1)]);
+    }
+
+    #[test]
+    fn given_no_deal_header_when_the_catalog_is_read_then_the_test_stays_whole() {
+        let names = expand("--[[---\nunits: skin=tamagui; skin=orca\n---]]");
+        assert_eq!(names, [("skins".to_string(), 2)]);
     }
 }

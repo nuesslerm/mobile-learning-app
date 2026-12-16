@@ -122,15 +122,19 @@ const exportEnv = {
 
 // An explicit empty value also takes precedence over Expo's local dotenv files.
 exportEnv.EXPO_PUBLIC_BUOY_KEY = '';
-// Any preview branch gets the key, not only dev: without it the app shows "Sign in to Buoy" and never joins the desktop. A production publish never does.
-if (['development', 'staging'].includes(appEnv) && (process.env.EAS_UPDATE_ENVIRONMENT || 'preview') !== 'production') {
+const preview = ['development', 'staging'].includes(appEnv)
+  && (process.env.EAS_UPDATE_ENVIRONMENT || 'preview') !== 'production';
+if (preview && exportEnv.EXPO_PUBLIC_BUOY !== 'off') {
   const lookup = (args) => spawnSync('wf', ['secret', 'get', 'BUOY_LICENSE_KEY', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  // the vault first (CI's token cannot read it, then the preview ships without automatic Buoy activation), then this Mac's keychain
-  const found = process.env.BUOY_LICENSE_KEY
-    ? process.env.BUOY_LICENSE_KEY
-    : [['--backend', 'bitwarden'], []].map(lookup).find((r) => r.status === 0 && r.stdout.trim())?.stdout.trim();
-  if (found) exportEnv.EXPO_PUBLIC_BUOY_KEY = found;
-  else console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}no BUOY_LICENSE_KEY in the environment, the vault or the keychain, so this preview ships without automatic Buoy activation (docs/runbooks/buoy.md)`);
+  const found = process.env.BUOY_LICENSE_KEY?.trim() || [['--backend', 'bitwarden'], []]
+    .map(lookup).find((result) => result.status === 0 && result.stdout?.trim())?.stdout.trim();
+  if (!found) {
+    console.error(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}BUOY_LICENSE_KEY is required for previews with Buoy. Restore access to the key or set EXPO_PUBLIC_BUOY=off for a Buoy-free update.`);
+    process.exit(1);
+  }
+  exportEnv.EXPO_PUBLIC_BUOY_KEY = found;
+} else {
+  exportEnv.EXPO_PUBLIC_BUOY = 'off';
 }
 
 console.log(`[publish:eas] cold-start initial route: ${initialRoute}`);

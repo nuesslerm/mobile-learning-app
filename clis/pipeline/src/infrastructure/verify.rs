@@ -170,6 +170,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &unbounded {
         wf_kit::wf_err!("wf: {found}");
     }
+    let ci_graph = super::ci_graph_gate::check(root, false).findings;
+    for found in &ci_graph {
+        wf_kit::wf_err!("wf: ci graph ({found})");
+    }
     let hook_launcher = crate::hook_launcher::check(root).findings;
     for found in &hook_launcher {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
@@ -225,10 +229,12 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
         // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
         Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
-        // No arbitrary waits: a sleep or literal test timeout outside the helpers fails unless recorded in the shrink-only waits-known.json (issue 128).
+        // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
         Budget { name: "unbounded-calls", value: unbounded.len(), limit: 0, gated: true },
+        // The compiled CI areas equal their spec, pass actionlint and keep their simulated critical path inside the budget (`ci_graph_gate`).
+        Budget { name: "ci-graph-violations", value: ci_graph.len(), limit: 0, gated: true },
         // Nx hashes the installed npm layout into a cargo-only task unless it pins `externalDependencies: []`, and the layout differs by CPU (`cargo_inputs`).
         Budget { name: "cargo-task-npm-inputs", value: cargo_inputs.len(), limit: 0, gated: true },
         // A library is taken from its registry at a pinned version: a path dependency would put its source back into every consumer's inputs.
@@ -339,6 +345,55 @@ pub fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
         packages.push(Package { name: name.to_string(), dir: rel.to_string_lossy().into_owned(), deps });
     }
     Ok(packages)
+}
+
+/// The packages with the Nx graph's edges added, for the plan of what a change reaches (a stage run or a gate needs no graph).
+pub fn planned_packages(root: &Path) -> Result<Vec<Package>, String> {
+    let mut packages = workspace_packages(root)?;
+    merge_edges(&mut packages, &nx_edges(root).map_err(|why| format!("the Nx graph is unreadable: {why}"))?);
+    Ok(packages)
+}
+
+/// The project edges of the Nx graph as (dependent root, dependency root): it follows imports no `package.json` declares, which the manifests miss.
+pub(crate) fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
+    static EDGES: std::sync::OnceLock<Result<Vec<(String, String)>, String>> = std::sync::OnceLock::new();
+    EDGES.get_or_init(|| read_nx_edges(root)).clone()
+}
+
+/// `WF_NX_GRAPH_FILE` names a file holding `nx graph --print` made elsewhere (the CI plan job has the workspace installed, the job that sizes the lanes does not); without it Nx prints the graph.
+fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let printed = match std::env::var("WF_NX_GRAPH_FILE") {
+        Ok(file) => std::fs::read(&file).map_err(|e| format!("cannot read WF_NX_GRAPH_FILE {file}: {e}"))?,
+        Err(_) => {
+            let nx = crate::infrastructure::nx::bin(root)?;
+            let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
+            if !out.status.success() {
+                return Err(format!("nx graph exited {}", out.status.code().unwrap_or(1)));
+            }
+            out.stdout
+        }
+    };
+    let graph: Value = serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))?;
+    let roots: std::collections::HashMap<&str, &str> = graph["graph"]["nodes"].as_object().into_iter().flatten().filter_map(|(n, v)| Some((n.as_str(), v["data"]["root"].as_str()?))).collect();
+    Ok(graph["graph"]["dependencies"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(from, deps)| deps.as_array().into_iter().flatten().filter_map(|d| Some((roots.get(from.as_str())?.to_string(), roots.get(d["target"].as_str()?)?.to_string()))).collect::<Vec<_>>())
+        .collect())
+}
+
+/// Adds the edges between two workspace packages that the manifests do not state: a package whose dependency is imported, not declared, is affected with it.
+fn merge_edges(packages: &mut [Package], edges: &[(String, String)]) {
+    let names: std::collections::HashMap<String, String> = packages.iter().map(|p| (p.dir.clone(), p.name.clone())).collect();
+    for (from, to) in edges {
+        let (Some(dep), Some(_)) = (names.get(to), names.get(from)) else { continue };
+        if let Some(p) = packages.iter_mut().find(|p| &p.dir == from) {
+            if &p.name != dep && !p.deps.contains(dep) {
+                p.deps.push(dep.clone());
+            }
+        }
+    }
 }
 
 pub(crate) fn owning_dir<'a>(file: &str, dirs: &[&'a str]) -> &'a str {
@@ -769,7 +824,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "ci-graph", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -801,9 +856,6 @@ pub fn budget(args: &[String]) -> Option<i32> {
         return Some(i32::from(!report.findings.is_empty()));
     }
     if p.flag("waits") {
-        if p.flag("write-known") {
-            crate::waits::write_known(&root);
-        }
         let report = crate::waits::check(&root);
         println!("{}", report.json);
         for found in &report.findings {
@@ -819,6 +871,23 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: {found}");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("graph-parity") {
+        let given = p.val("nx-graph").map(std::path::PathBuf::from);
+        let report = pipeline_architecture::graph_parity::check(&root, given.as_deref());
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: graph parity ({found})");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("ci-graph") {
+        let report = super::ci_graph_gate::check(&root, p.flag("write"));
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: ci graph ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }
@@ -874,5 +943,29 @@ pub fn budget(args: &[String]) -> Option<i32> {
             wf_kit::wf_err!("wf: {}", unreadable_input(&root));
             Some(1)
         }
+    }
+}
+
+#[cfg(test)]
+mod nx_edge_tests {
+    use super::*;
+
+    fn pkg(name: &str, dir: &str, deps: &[&str]) -> Package {
+        Package { name: name.into(), dir: dir.into(), deps: deps.iter().map(|d| d.to_string()).collect() }
+    }
+
+    #[test]
+    fn given_an_import_the_manifests_do_not_declare_when_the_nx_edges_are_merged_then_the_importer_is_affected_with_its_dependency() {
+        // Given a feature that imports a database package without declaring it
+        let mut packages = vec![pkg("@feature/dashboards", "features/dashboards", &[]), pkg("@db/ci-store", "dbs/ci-store", &[]), pkg("@lib/logging", "libs/logging", &[])];
+        let edges = vec![("features/dashboards".to_string(), "dbs/ci-store".to_string()), ("features/dashboards".to_string(), "crates/not-a-package".to_string())];
+
+        // When the Nx edges are merged and the database package changes
+        merge_edges(&mut packages, &edges);
+        let affected = affected(&["dbs/ci-store/bindings/CiJob.ts".to_string()], &packages);
+
+        // Then the feature is affected, and the edge to a project that is no package is ignored
+        assert_eq!(packages[0].deps, vec!["@db/ci-store".to_string()]);
+        assert_eq!(affected, vec!["@feature/dashboards".to_string(), "@db/ci-store".to_string()]);
     }
 }

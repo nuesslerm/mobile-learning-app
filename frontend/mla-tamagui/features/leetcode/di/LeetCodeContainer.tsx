@@ -1,3 +1,4 @@
+import { ContextBoundary } from '@lib/app-platform';
 import { tracedPort } from '@lib/tracing';
 import { useDependencyOverrides } from '@lib/app-di';
 import { appConfig } from '@lib/app-config';
@@ -84,8 +85,10 @@ function LeetCodePortsFromOverrides({ children }: { children: ReactNode }) {
 
 export function LeetCodeLiveContainer({ children }: { children: ReactNode }) {
   return (
-    <ExpoAudioRecorderProvider>
-      <LeetCodePortsFromOverrides>{children}</LeetCodePortsFromOverrides>
-    </ExpoAudioRecorderProvider>
+    <ContextBoundary name="leetcode">
+      <ExpoAudioRecorderProvider>
+        <LeetCodePortsFromOverrides>{children}</LeetCodePortsFromOverrides>
+      </ExpoAudioRecorderProvider>
+    </ContextBoundary>
   );
 }

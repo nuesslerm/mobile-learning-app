@@ -94,7 +94,7 @@ fn identity(root: &Path) -> (String, String, &'static str, i64) {
 }
 
 fn git(root: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git").args(args).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let out = waits::output(Command::new("git").args(args).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(300)).ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).to_string())
 }
 

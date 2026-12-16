@@ -9,6 +9,7 @@ description = "Repository package layout, dependency boundaries, and rule checks
 doctest = false
 
 [dependencies]
+waits = { version = "0.3", registry = "mla" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 serde_json = "1"
 toml = { version = "0.8", default-features = false, features = ["parse"] }

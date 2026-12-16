@@ -6,6 +6,7 @@ export function observeRouteChanges(
   readRoute: () => ObservedRoute | undefined,
   subscribe: (listener: () => void) => () => void,
   onInitialPath: (pathname: string) => void,
+  onChange?: (to: string, from: string | undefined) => void,
 ): () => void {
   let previous: ObservedRoute | undefined;
   function report() {
@@ -14,6 +15,7 @@ export function observeRouteChanges(
     const { pathname, unmatched } = route;
     if (pathname !== previous?.pathname) {
       Logger.info('route.change', { to: pathname, from: previous?.pathname });
+      onChange?.(pathname, previous?.pathname);
     }
     if (unmatched && (pathname !== previous?.pathname || !previous?.unmatched)) {
       Logger.warn('nav.unmatched', { pathname });

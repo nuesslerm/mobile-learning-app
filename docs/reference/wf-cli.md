@@ -808,6 +808,32 @@ Result: {resumed, paused: false}
 
 </details>
 
+### `wf browser set-camera-input`
+
+Loads a test image or video into the current browser page's simulated camera. Open the app page first. Supported formats are PNG, JPEG, WebP, WebM and MP4. Load the source again after a full navigation. `--grant-permission` grants camera access in the selected browser session after the source loads.
+
+Usage: `wf browser set-camera-input <file> [--grant-permission] [--device N]`
+
+Examples:
+
+```sh
+wf browser set-camera-input qr.png --grant-permission
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf browser set-camera-input <file> [--grant-permission] [--device N]
+
+Loads a test image or video into the current browser page's simulated camera. Open the app page first.
+Supported formats are PNG, JPEG, WebP, WebM and MP4. Load the source again after a full navigation.
+--grant-permission grants camera access in the selected browser session after the source loads.
+
+Result: {path, width, height, frames}
+```
+
+</details>
+
 ### `wf browser tailnet-forward`
 
 Forwards one tailnet host:port to a local port through the daemon's tailnet access, so a page in the device frame can reach it; a second forward to the same target reuses the first. The daemon starts when none runs.
@@ -2377,6 +2403,47 @@ Options:
 
 </details>
 
+### `wf ci generate`
+
+One GitHub workflow from a job spec, the YAML the CI graph compiler commits
+
+Usage: `wf ci generate --spec <file> [--name <workflow>] [--out <path>]`
+
+Examples:
+
+```sh
+wf ci generate --spec jobs.json --out .github/workflows/ci.yml
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci generate --spec <file> [--name <workflow>] [--out <path>]
+
+One GitHub workflow from a job spec: the YAML the CI graph compiler commits. The spec file is a JSON array of jobs
+{id, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}; one of them is `plan`, the root every other job needs.
+`needs:` of a job are `plan` and the producer of every artifact it consumes; the download and upload steps of those artifacts
+are added around its steps; a job with `shards: n` gets a matrix `shard: [1..n]`; `when` is ANDed into the skip-safe guard
+`!cancelled() && !contains(needs.*.result, 'failure')`, so a job runs when its dependencies succeeded or were skipped; `ci-gate`
+needs every job and is the one required check. The output is deterministic: the same spec gives the same bytes.
+
+The spec may instead be {jobs, artifacts}: an artifact declared with a `key` (an expression over the inputs it is built from, such as
+a hashFiles of clis/) is built once per key. `plan` looks the key up (cache lookup-only) and exposes `<artifact>_cached`, the
+producer is skipped when the key exists and otherwise saves it, and every consumer restores it and fails on a miss, so no workflow
+rebuilds what another already built. An artifact without a key travels as a run artifact.
+
+Prints the YAML, or with --out writes it and prints {ok, out, jobs}. A consumed artifact no job produces, or a spec without
+`plan`, prints {ok: false, error, next} and exits 1.
+
+Options:
+  --spec <file>            the job specs (JSON array)
+  --name <workflow>        the workflow's name (default ci)
+  --out <path>             write the YAML here instead of printing it
+  -h, --help               display help for command
+```
+
+</details>
+
 ### `wf ci graph`
 
 The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
@@ -2393,7 +2460,7 @@ wf ci graph ci-hosted-mobile-core.yml --format mermaid
 
 ```text
 Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
-                   [--merge [--share <job,...>]] [--simulate [--costs <file>] [--cap <n>]]
+                   [--merge] [--simulate [--cold] [--costs <file>] [--cap <n>] [--setup <s>]]
        wf ci graph --diff <before.json> <after.json>
 
 The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
@@ -2408,20 +2475,25 @@ critical_path} (depth and the critical path count jobs, not time). `--format mer
 drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff` reads two saved JSON outputs and prints
 {ok, before, after, delta, workflows}: the metrics summed over the workflows (depth and width: the largest) and per workflow.
 
-`--merge` draws the workflows as one graph (their jobs prefixed `<workflow>: `); `--share wf-build,plan` keeps the named jobs
-once, joined to every workflow's neighbours. `--simulate` adds metrics.simulation: a list schedule of the graph under the
-runner cap (default 20), longest remaining chain first, from the median job durations in data/ci-graph-costs.json (or
---costs): {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does not list was not
-run in the recent green runs and costs 0; it is named under `uncosted`.
+`--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
+optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
+(default 20), longest remaining chain first, with the job costs read from the sealed CI database (or --costs):
+expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
+runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
+costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
+not list had no green run and costs 0; it is named under `uncosted`. metrics.layout is what the layout function (shards cut
+to what pays for --setup seconds of runner setup, chain links run in one runner) would make of the graph: {setup_s, jobs_before,
+jobs_after, makespan_before_s, makespan_after_s}.
 
 Options:
   --format <json|mermaid|html>  the output (default json)
   --diff                   compare two saved outputs (two files)
   --merge                  one graph of all the workflows
-  --share <jobs>           with --merge: jobs kept once, by name (wf-build,plan,report)
   --simulate               add the predicted run time and runner time
-  --costs <file>           the job durations (default data/ci-graph-costs.json)
+  --cold                   with --simulate: cost a job by its cache-miss p75
+  --costs <file>           a cost table file instead of the CI database
   --cap <n>                concurrent runner slots (default 20)
+  --setup <s>              seconds of setup a runner pays before its work (default 30)
   --dir <path>             the workflows directory (default .github/workflows)
   --keep-inactive          keep the jobs that are false for their inputs
   -h, --help               display help for command
@@ -2676,7 +2748,7 @@ wf ci compiler-output "$RUNNER_TEMP/compiler-export"
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>]
+Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>] [--map <file.map>]
 
 What Tamagui's compiler left in an iOS bundle exported without bytecode
 (`expo export --platform ios --no-bytecode`): a report, never a gate.
@@ -2690,13 +2762,15 @@ Counted as call sites in the JavaScript:
 
 <export-dir> is searched for its largest .js file. --skin (default tamagui)
 labels the build the bundle came from (EXPO_PUBLIC_SKIN).
+--map (default <bundle>.map, from `expo export --dump-sourcemap`) names the source
+files that still call a runtime stack, most first, as `leftovers`.
 
 The counts also go to the job's log as one line (`compiler.output`), which the
 run comment shows under the job, and to CI_METRIC as ci.compiler.output{skin,
 measure} (the job-local database, merged by `wf ci db merge`).
 
 Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
-hoistedStyles, stableStyleViews, bundleBytes}; exit 1 with {ok:false, error,
+hoistedStyles, stableStyleViews, bundleBytes, leftovers:[{file, stacks}]}; exit 1 with {ok:false, error,
 next} when the path holds no bundle.
 
 Example:
@@ -2732,6 +2806,7 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            and push it (the report job); a row already held is
                            kept once; each task that ran in the merged runs is
                            given its reason (CI_TASK.miss_reason, MISS_DETAIL)
+                           keeps the newest 500 runs' rows (GitHub refuses the file at 100 MB), then compacts
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
@@ -2857,8 +2932,8 @@ checks.
 Environment: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID and
 GITHUB_SHA (the audit's own run; the judged runs come from the listing);
 optional GITHUB_STEP_SUMMARY, GITHUB_API_URL, WF_CI_LEDGER_FILE,
-HEALTH_REPORTS_ORDS_BASE_URL and HEALTH_REPORTS_ORDS_PASSWORD (the environment,
-then the vault), WF_PNPM_SAVE_JOB and WF_NX_BIN.
+CI_DB_KEY (the environment, then the vault; it opens the sealed
+ledger on the state ref), WF_PNPM_SAVE_JOB and WF_NX_BIN.
 
 Output, one JSON line (schema 1):
   {schema, ok, since, runs: [{run, sha, cold, judged, reason, tasks, cpuSeconds,
@@ -3266,7 +3341,16 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs] [--from-build ID | --replay-to FINGERPRINT] [--recover]
+       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
+       wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
+       wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf fuzzer dataset stage --directory DIRECTORY --revision SHA
+       wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
+       wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
+       wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
+       wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
@@ -3300,14 +3384,74 @@ uniquely selectable controls in the viewport. excludeLabels lists exact
 labels to skip during visible-control discovery. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
-browser and iOS. Scroll takes from and to viewport coordinate pairs. The crawl
+browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
+catalogs also accept swipe actions with an exact id or text selector, to as
+two viewport percentages (1–99), and optional duration in milliseconds.
+A browser tap or id swipe can use within with a containing test ID to
+target a repeated label or drag handle inside a specific panel or row.
+The swipe starts at the current center of the visible target, so the same
+recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
 resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
 --replay-to verifies the shortest saved path to the specified fingerprint.
+--recover-to takes a destination from dataset detached. It restores the archived
+edge only after the rooted witness reaches the exact same fingerprints on two
+fresh resets. A failed recovery keeps the existing crawl edges.
+The optional journeys map gives each name a completion-plan path relative
+to the catalog. --journey checks that plan during discovery and verifies it
+again on replay. A previously verified named journey keeps its exact route.
+Browser controls covered by a sheet or mock keyboard remain pending and are
+counted in deferredOccluded. Set coverageGroup on equivalent fixture roots
+with the same reset origin and action policy to reuse verified transitions.
+Run roots sequentially within a group so later roots can read earlier coverage.
+Use a new fixture identity if its data or side effects change.
+For cross-build reuse, set the same coverageRevision on catalogs with the
+same reset data and action side effects, then use --from-build. The crawler
+uses stable element IDs and signatures to reopen changed actions and retain
+other verified actions on the same screen. Set interactionVersions as
+{"element-id": {"tap-on": "v2"}} when the expected behavior changes
+without an accessible change. A stale receipt lists the recorded path steps
+that require re-verification. The old graph retains its original evidence.
 --recover offers available fixture actions to the planner after a rejection.
 The catalog can name landmarks, terminalLandmarks, a fixture-scoped state
 projection, screenshots, and a sanitized Mimic trace. Screenshots include
 the starting checkpoint and each reached screen.
+Use routeReadyIds to wait for visible browser test IDs before saving a screen.
+Each key is an exact route path. Each value lists the IDs that must be visible.
+
+Give crawl --database to save the frontier, verified paths and run receipts
+in SQLite. If the fixture's graph file is absent, crawl restores it from the
+database. The existing graph directory still holds observations and screenshots.
+Use dataset import to add saved crawls and their recording receipts. A repeated
+import of the same graph reuses its existing database rows. Add --runs-only to
+link published recordings to a newer index while preserving its saved crawl
+graphs. Dataset journey
+returns the saved ordered steps and completion checks for an exact fixture,
+platform and build.
+
+Dataset detached ranks missing edges by the pending actions behind their
+archived paths. Each candidate includes a rooted witness for replay. A pending
+action can have several witnesses. The attributed total counts each action once.
+
+Dataset archive compresses each screenshot losslessly and writes a tar with
+its manifest. Dataset stage pushes screenshots.tar, crawl.sqlite or
+crawl.sqlite.gz, fixtures.tar, probe.json and SHA256SUMS to an immutable
+evidence ref for the supplied source revision. The hosted evidence workflow
+checks the checksums and publishes the tar and SQLite index.
+Link-artifact downloads it, verifies the files and records the archive and
+image references in SQLite. Screenshot reads the saved reference and writes
+the verified WebP file.
+
+Dataset compare reports ordered steps, the shortest verified route, recorded
+action timing, time to completion on an exact replay, and replay deviations.
+To save exact before and after frames even when the hierarchy fingerprint is
+unchanged, enable captureTransitions in the crawl fixture.
+
+Fixture serve uses the local web export and prints paths for desktop-empty
+and desktop-populated. Both use a read-only loopback backend and a mock paired
+desktop session. Use the generated catalog with --journey desktop-workspaces.
+The empty fixture reaches the empty workspace view. The populated fixture
+opens a seeded review chat.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths
@@ -3760,6 +3904,30 @@ Commands:
 
 </details>
 
+### `wf buoy start`
+
+Start Expo in `frontend/mla-tamagui` with Buoy's license key in the environment. A native session requires `BUOY_LICENSE_KEY` (from the environment or the vault), which Metro receives as `EXPO_PUBLIC_BUOY_KEY`; `EXPO_PUBLIC_BUOY=off` starts a deliberately Buoy-free session, and web needs no key.
+
+Usage: `wf buoy start [expo options]`
+
+Examples:
+
+```sh
+wf buoy start --ios
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy start [expo options]
+
+Start Expo in frontend/mla-tamagui. A native session requires BUOY_LICENSE_KEY
+from the environment or the vault. Metro receives it as EXPO_PUBLIC_BUOY_KEY.
+Use EXPO_PUBLIC_BUOY=off for a deliberately Buoy-free session. Web needs no key.
+```
+
+</details>
+
 ### `wf buoy tools`
 
 List the tools the pinned Buoy MCP server offers, each with the first line of its description.
@@ -4006,6 +4174,16 @@ wf test prepare-ios --device "$UDID"
 ```
 
 The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `android-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
+
+### `wf perf stream`
+
+Receive one sample per second from the app's perf recorder and serve them live; prints one JSON line with the address, then runs until stopped.
+
+```text
+wf perf stream [--port 8099] [--log <samples.jsonl>] [--site <dashboard dist dir>] [--host-process <name>] [--functions-from <metro host:port>]
+```
+
+Routes: `POST /samples`, `GET /poll?from=N`, `GET /summary.json`, `GET /export.json`, `POST /clear`. `--log` appends every sample to a JSONL file, `--site` serves the built dashboard, `--host-process` fills a zero CPU or memory reading from the host's reading of matching processes, `--functions-from` samples the JS thread over Hermes' debugger protocol through Metro's inspector for per-function self time.
 
 ### `wf perf history`
 
@@ -4379,7 +4557,7 @@ Commands:
   status                   Inspect the local service, executor, and mappers
   start                    Start a local executor or mapper
   stop                     Stop the selected local service, executor, or mapper
-  pair                     Mint a T3 or Orca pairing link
+  pair                     Mint a pairing code (service) or a T3 or Orca link
   traffic                  Follow live traffic from a local RCA process
   mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
@@ -4422,21 +4600,23 @@ to see those options.
 ### `wf rca pair`
 
 ```text
-Usage: wf rca pair --serve <t3|orca> [options]
+Usage: wf rca pair --service
+       wf rca pair --serve <t3|orca> [options]
 
-Mint a pairing link through the selected T3 or Orca mapper. Put the selector
-first, followed by that program's pairing options.
+--service mints a five-minute single-use code on the rca service; the device
+redeems it at POST /agent/v1/pair/redeem for its own bearer.
+--serve mints a pairing link through the selected T3 or Orca mapper. Put the
+selector first, followed by that program's pairing options.
 ```
 
 ### `wf rca traffic`
 
 ```text
-Usage: wf rca traffic <--serve t3|orca|conductor|rca | --exec | --service> --traffic-dir <dir>
+Usage: wf rca traffic <--serve t3|orca|conductor | --exec | --service> --traffic-dir <dir>
 
 Follow live traffic over a Unix socket in an owner-only directory. Start T3,
-Orca, Conductor or the executor with --traffic-dir <dir>. For the first-party
-gateway, use wf rca-serve serve --traffic-dir <dir> with --serve rca. For the
-RCA service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
+Orca, Conductor or the executor with --traffic-dir <dir>. For the RCA
+service, set RCA_TRAFFIC_DIR=<dir> when starting rca-service. Choose a new
 directory for each process. One reader can follow each socket at a time.
 
 The JSONL stream starts with ready. Traffic rows carry atMs, connection,
@@ -7113,7 +7293,7 @@ drift — a registered key the backend cannot resolve, or a vault secret nothing
 maps to
 
 Options:
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   --if-available    exit 0 with a skip notice when no vault credential is
                     present at all, instead of failing — for `arch`/CI, where a
                     contributor or a fork has no vault access and a hard failure
@@ -7165,7 +7345,7 @@ exposed) with names only. Exits 1 on any missing or exposed key.
 Options:
   --for <app>       the app whose secrets to check (a `sync-env --for` group)
   --scope <scope>   check a CI vault project instead: ci-open | ci-deploy
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   -h, --help        display help for command
 ```
 
@@ -7197,7 +7377,7 @@ Usage: wf secret env [options]
 Print KEY=value lines for all available secrets (eval-safe)
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   --keys <list>     only these registry keys (or env var names), comma-separated
   -h, --help        display help for command
 ```
@@ -7229,7 +7409,7 @@ Usage: wf secret get [options] <KEY>
 Print raw value (exits 1 if missing)
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   -h, --help        display help for command
 ```
 
@@ -7260,7 +7440,7 @@ Usage: wf secret list [options]
 Show all registered secrets and their sources
 
 Options:
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   -h, --help        display help for command
 ```
 
@@ -7668,7 +7848,7 @@ Options:
   --json            accepted; the output is always JSON
   --nonce <text>    the key to hash with, at least 16 characters (default: a
                     random one for this run, printed in the output)
-  --backend <name>  override the active backend (macos | bitwarden)
+  --backend <name>  override the active backend (only: bitwarden)
   -h, --help        display help for command
 ```
 
@@ -7812,7 +7992,7 @@ Options:
                     leetcode-auth-cookie-capture, vm-gateway, vnc-auth-session,
                     vm-ops-api, agent-shell, vm-jobs, reporting-service,
                     oracle-terraform
-  --backend <name>  macos | bitwarden
+  --backend <name>  only: bitwarden
   --out <file>      write to this file instead of stdout
   --base <file>     non-secret base to merge under the resolved secrets
                     (default: .env.defaults in cwd if present)
@@ -8408,21 +8588,19 @@ Actions:
                          plain URLs and flags as they are and anything else as set:<8 hex of its hash>, memory is the build's largest
                          process; or {ok: false, error, next}. `wf test run` refuses
                          an export whose inputs differ from the tree's; a run's result names the baked keys and a digest, never the values.
-  backends up [--only stt,opencode-server,rca-service,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--opencode-port <n>]
+  backends up [--only stt,rca-service,rca-exec,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>]
   backends down [--dir <dir>]
                          the services the e2e tests need, on this machine, so no test reaches a deployed one. up builds rca-service
                          and leetcode-backend-rs (`cargo build --locked` into <CARGO_TARGET_DIR or target>/<name>-build; RCA_SERVICE_BIN or
                          LEETCODE_BACKEND_BIN names a prebuilt one, --no-build refuses to build), starts each detached in its own process group
                          on a free loopback port (or --rca-port / --leetcode-port) with secrets made for this run, waits up to --wait (default 60) s for
-                         its GET /health, and prints {ok, dir, backends:[{name, url, host, port, pid, health, bin, log, env}]} (start order: stt, opencode-server, rca-service, leetcode-backend); env is
+                         its GET /health, and prints {ok, dir, backends:[{name, url, host, port, pid, health, bin, log, env}]} (start order: stt, rca-service, rca-exec, leetcode-backend); env is
                          what a test or an app export is pointed at it with (RCA_HOST, RCA_PORT, CHAT_AGENT_API_SECRET, WF_TAILNET_SOCKS, SECRETS_BACKEND,
-                         EXPO_PUBLIC_AGENT_BASE_URL; EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL and _TOKEN; E2E_LEETCODE_BEARER names the token instead of a random one, for an update baked before the backend started). rca-service reaches an opencode server only
-                         through OPENCODE_SERVER_URL (and _PASSWORD): a bare up takes them from the caller's environment and starts neither of the two below; --only
-                         names them. opencode-server is `opencode serve` of the PATH (OPENCODE_BIN) with the config of backend/remote-chat-agent/opencode-server and
-                         OPENCODE_GO_API_KEY of the caller's environment as its only key (given to the child alone, never printed or written; a missing one fails
-                         naming it), asked at /app; stt is the faster-whisper sidecar (STT_SERVER names the script, STT_PYTHON the python that has its
-                         requirements, STT_MODEL the model, default tiny.en). Started before rca-service, they are the OPENCODE_SERVER_URL, OPENCODE_CWD and
-                         STT_URL it is started with. agent-desktop is a desktop a phone pairs with: the chain of clis/t3-serve/examples/chain.rs
+                         EXPO_PUBLIC_AGENT_BASE_URL; EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL and _TOKEN; E2E_LEETCODE_BEARER names the token instead of a random one, for an update baked before the backend started). rca-service answers asks and runs opencode only through an executor (RCA_ASK_EXECUTOR=e2e): a bare up starts neither of the two below; --only
+                         names them. rca-exec is `rca-exec serve` (RCA_EXEC_BIN, else the one beside wf, else built) attached to the rca-service started before it as workspace e2e,
+                         rooted at that service's home, with OPENCODE_GO_API_KEY of the caller's environment as its only key (given to the child alone, never printed or written; a missing one fails
+                         naming it), ready when it prints attached; stt is the faster-whisper sidecar (STT_SERVER names the script, STT_PYTHON the python that has its
+                         requirements, STT_MODEL the model, default tiny.en), started before rca-service, which gets its STT_URL. agent-desktop is a desktop a phone pairs with: the chain of clis/t3-serve/examples/chain.rs
                          (t3-serve over an rca service and executor of its own, AGENT_DESKTOP_BIN names a built one), whose Claude answers every
                          message with one fixed text, so a chat needs no model. It picks its port, keeps the caller's environment (it builds what
                          T3_SERVE_BIN, RCA_SERVICE_BIN, RCA_EXEC_BIN and EXEC_TESTKIT_CLI do not name; t3-serve and rca-exec are taken from beside wf,

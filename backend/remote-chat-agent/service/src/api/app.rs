@@ -3,10 +3,11 @@
 //! since the orchestrators and the edit-stats writer spawn tasks.
 
 use super::{cors, ws};
-use rca_service_core::application::edit_stats::{self, EditStats};
+use rca_service_core::application::edit_stats::EditStats;
 use rca_service_core::application::environment::Environment;
 use rca_service_core::application::ports::{Gateway, Ports};
 use remote_chat_agent_core::application::ports::{Commands, DocumentText, Ledgers, Outbound, SpeechToText};
+use rca_service_core::application::ask::Ask;
 use rca_service_core::application::voice_planner::Planner;
 use rca_service_core::application::opencode_client::Client;
 use crate::ports::{AgentSocketPort, ExecutorSocketPort, McpAddress};
@@ -30,6 +31,8 @@ pub struct AgentApi {
     /// The tools of a thread's MCP server that the service answers itself (`approval_prompt`, `ask_user`).
     pub tools: Arc<dyn ServiceTools>,
     pub groups: rca_agent_core::AgentApi,
+    /// A model turn run on the thread backend: the agent group's methods, the lifecycle group that deletes the thread afterwards, and the engine whose log they write.
+    pub ask_threads: (Arc<rca_group_agent::AgentThreadsGroup>, Arc<rca_group_agent::AgentLifecycleGroup>, Arc<dyn rca_group_agent::port::ThreadEngine>),
     /// The schedules the `schedules` groups answer for, which the clock tick and the webhook route reach too.
     pub schedules: Arc<rca_service_core::application::agent_groups::Schedules>,
     /// The model gateway `/gateway` answers for.
@@ -52,8 +55,6 @@ pub struct Config {
     pub exec_root: String,
     /// How often a WebSocket connection is pinged.
     pub heartbeat: Duration,
-    /// How long an edit-latency row may wait for others to share its flush.
-    pub edit_stats_flush: Duration,
     /// Requests one caller may make per minute.
     pub requests_per_minute: u32,
     /// Where the state streams' `seq` counts from: above any `seq` an earlier run gave out, so a follower of one is reset.
@@ -84,7 +85,6 @@ impl Config {
             state_dir: s.state_dir,
             exec_root: s.exec_root,
             heartbeat: ws::HEARTBEAT_INTERVAL,
-            edit_stats_flush: edit_stats::FLUSH_EVERY,
             requests_per_minute: crate::api::routes::REQUESTS_PER_MINUTE,
             agent_public_url: s.agent_public_url,
             codex_idle: Duration::from_secs(s.codex_idle_secs),
@@ -109,6 +109,9 @@ pub struct App {
     /// The shared pool cooldowns a one-shot run reads and writes.
     pub ledgers: Arc<dyn Ledgers>,
     pub files: Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>,
+    /// What the one-shot ladder reads and writes its staging, run log and ledger files with, and runs its diff stat with.
+    pub ask_files: Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>,
+    pub ask_commands: Arc<dyn Commands>,
     pub hosts: Arc<dyn rca_service_core::application::runs::RunHosts>,
     /// Text out of the PDFs, Word documents and pictures the routes and attachments read.
     pub documents: Arc<dyn DocumentText>,
@@ -121,6 +124,8 @@ pub struct App {
     pub gateway: Arc<dyn Gateway>,
     /// The voice-edit planner and the opencode sessions it holds between turns.
     pub planner: Planner,
+    /// One question to a model through the ladder.
+    pub ask: Ask,
     /// `/exec/v2`: the executor channel open for each workspace.
     pub executors: Arc<Registry>,
     /// The sockets executors connect on, each the channel of its workspace in `executors`.
@@ -131,6 +136,8 @@ pub struct App {
     pub schedules: Arc<rca_service_core::application::agent_groups::Schedules>,
     /// The device bearers that open `/agent/v1/socket`, and that the service secret mints and revokes.
     pub bearers: Arc<dyn DeviceBearers>,
+    /// The pairing codes open for redeeming.
+    pub invites: Arc<rca_agent_core::Invites>,
     /// What answers the MCP tools that wait for a person.
     pub service_tools: Arc<dyn ServiceTools>,
     /// The model gateway the CLIs of API-key turns call (`/gateway/{provider}`).
@@ -149,10 +156,11 @@ impl App {
     pub fn new(config: Config, ports: Ports, agent_api: AgentApi) -> Self {
         let client = ports.client;
         let orch = ports.orch;
-        let planner = Planner::new(client.clone());
+        let ask = Ask::new(client.clone(), Arc::clone(&ports.ask_commands), Arc::clone(&ports.ledgers), Arc::clone(&ports.ask_files), Arc::clone(&ports.hosts), orch.engine.ids());
+        let planner = Planner::new(client.clone(), ask.clone());
         let ws = Arc::new(ws::Context { orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
-        let edit_stats = EditStats::new(&ports.env.settings(), Arc::clone(&ports.outbound), config.edit_stats_flush, rca_service_core::application::edit_stats::host_name(ports.files.as_ref()), client.clone());
-        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, hosts: ports.hosts, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
+        let edit_stats = EditStats::new(rca_service_core::application::edit_stats::host_name(ports.files.as_ref()));
+        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, ask_files: ports.ask_files, ask_commands: ports.ask_commands, hosts: ports.hosts, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, invites: Arc::default(), service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
     }
 
     /// Loads the threads on disk and interrupts the turns a crash left running.

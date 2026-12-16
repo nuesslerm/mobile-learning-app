@@ -4,8 +4,10 @@ use std::collections::BTreeMap;
 use super::ports::StoreError;
 use super::store::CiStore;
 pub use crate::domain::breakdown::{CiChildAggregate, CiReportChild};
+pub use crate::domain::compiler_report::{CiCompilerLeftover, CiCompilerPoint};
 pub use crate::domain::report::{CiReportCommand, CiReportDocument, CiReportJob, CiReportPeriod, CiReportRun, CiReportStep, CiStepAggregate, CiStepPoint};
 use crate::domain::breakdown::{attach_units, uncovered, LONG_STEP_S};
+use crate::domain::compiler_report::compiler_points;
 use crate::domain::report::{period, step_aggregates};
 pub use crate::domain::tests_report::{CiTestEntry, CiTestFailure, CiTestFlake, CiTestJobCount, CiTestKindReport, CiTestPlace, CiTestRunSummary, CiTestStepEntry, CiTestsReport};
 use crate::domain::tests_report::tests_report;
@@ -67,6 +69,11 @@ pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> R
     attach_units(&mut out, &store.units(None).await?);
     let ids: Vec<String> = out.iter().map(|r| r.run.run_id.clone()).collect();
     let tests = tests_report(&out, &store.tests_of(&ids).await?, &store.test_steps_of(&ids).await?, &store.test_totals_of(&ids).await?);
+    let mut readings = Vec::new();
+    for id in ids.iter().take(HIT_RATE_RUNS as usize) {
+        readings.extend(store.metrics_of_run(id).await?);
+    }
+    let compiler = compiler_points(&readings);
     let aggregates = step_aggregates(&out);
     Ok(CiReportDocument {
         schema: SCHEMA,
@@ -79,5 +86,6 @@ pub async fn document(store: &dyn CiStore, generated_at: i64, source: &str) -> R
         runs: out,
         job_hit_rates: store.job_hit_rates(HIT_RATE_RUNS).await?,
         tests: Some(tests),
+        compiler: if compiler.is_empty() { None } else { Some(compiler) },
     })
 }

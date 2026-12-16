@@ -2,8 +2,8 @@ import { Logger } from '@lib/logging';
 import { useBreakpoint, useSkinTheme } from '@lib/skin';
 import { backTo } from '@lib/navigation';
 import type { CiReportDocument, CiReportRun } from '@db/ci-store';
-import { Row, Stack } from '@lib/skin/layout';
-import { Badge, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
+import { Row, Stack, Text } from '@lib/skin/layout';
+import { Badge, ListItem, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -126,9 +126,15 @@ function RunBody({ doc, run, focus }: { doc: CiReportDocument; run: CiReportRun;
   const [selected, setSelected] = useState<string | null>(focus && focus.stepNo !== null ? `${focus.job}#${focus.stepNo}` : null);
   const waterfall = waterfallOf(run);
   const step = waterfall.jobs.flatMap((j) => j.steps).find((s) => s.key === selected) ?? null;
-  const testsOf = (s: { job: string; stepNo: number }) => {
+  const testsLabelOf = (s: { job: string; stepNo: number }) => {
     const found = testsOfStep(doc, run.run.run_id, s.job, s.stepNo);
-    return found ? { label: `${found.count} ${found.kind} tests ran in this step`, onPress: () => { Logger.info('dashboards.ci_run.step_tests_opened', { job: s.job, stepNo: s.stepNo }); router.push(testsHref({ kind: found.kind, runId: run.run.run_id, job: s.job }) as Href); } } : null;
+    return found ? `${found.count} ${found.kind} tests ran in this step` : null;
+  };
+  const openTestsOf = (s: { job: string; stepNo: number }) => {
+    const found = testsOfStep(doc, run.run.run_id, s.job, s.stepNo);
+    if (!found) return;
+    Logger.info('dashboards.ci_run.step_tests_opened', { job: s.job, stepNo: s.stepNo });
+    router.push(testsHref({ kind: found.kind, runId: run.run.run_id, job: s.job }) as Href);
   };
   return (
     <Stack gap="md">
@@ -141,11 +147,11 @@ function RunBody({ doc, run, focus }: { doc: CiReportDocument; run: CiReportRun;
         <Row gap="md" align="start">
           <Stack fill><WaterfallChart waterfall={waterfall} selected={selected} onSelect={setSelected} /></Stack>
           <View style={{ width: PANEL_W, position: 'sticky', top: 0 } as never}>
-            <StepPanel step={step} commandsKept={run.commandsKept} tests={step ? testsOf(step) : null} testID="CiStepPanel" />
+            <StepPanel step={step} commandsKept={run.commandsKept} testsLabel={step ? testsLabelOf(step) : null} onOpenTests={step ? () => openTestsOf(step) : undefined} testID="CiStepPanel" />
           </View>
         </Row>
       ) : (
-        <JobSections waterfall={waterfall} commandsKept={run.commandsKept} selected={selected} onSelect={setSelected} testsOf={testsOf} openedJob={focus?.job ?? null} />
+        <JobSections waterfall={waterfall} commandsKept={run.commandsKept} selected={selected} onSelect={setSelected} testsLabelOf={testsLabelOf} onOpenTests={openTestsOf} openedJob={focus?.job ?? null} />
       )}
     </Stack>
   );

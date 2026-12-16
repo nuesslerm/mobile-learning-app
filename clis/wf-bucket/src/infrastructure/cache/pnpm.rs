@@ -23,7 +23,7 @@ pub const SPEC: Spec = Spec { positional: Positional::Exactly(1), ..Spec::NONE }
 
 /// Where the store is and which layout it is, from pnpm itself, so `npm_config_store_dir` and the default agree with the install.
 fn locate(root: &Path) -> Result<(PathBuf, Layout), String> {
-    let output = Command::new("pnpm").args(["store", "path"]).current_dir(root).stdin(Stdio::null()).output().map_err(|e| format!("pnpm did not start: {e}"))?;
+    let output = waits::output(Command::new("pnpm").args(["store", "path"]).current_dir(root).stdin(Stdio::null()), std::time::Duration::from_secs(600)).map_err(|e| format!("pnpm did not start: {e}"))?;
     if !output.status.success() {
         return Err(format!("pnpm store path failed ({})", output.status));
     }

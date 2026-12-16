@@ -15,7 +15,7 @@ const diameter = 44;
 const inset = 12;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
-export function FullscreenControl(props: Props) {
+export function FullscreenControl({ toggle, ...props }: Props) {
   const { scrim } = useSkinTheme().tabs;
   const [position, setPosition] = useState({ x: 1, y: 1 });
   const spanX = Math.max(0, props.viewport.width - diameter - 2 * inset);
@@ -67,7 +67,7 @@ export function FullscreenControl(props: Props) {
         accessibilityHint="Drag to move the button"
         onPressIn={props.hold}
         onPressOut={props.release}
-        onPress={props.toggle}
+        onPress={toggle}
         style={{
           width: diameter,
           height: diameter,

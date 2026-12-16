@@ -25,7 +25,7 @@ const stub = (name: string): string => {
 
 const DRAWER_STUB = path.resolve(here, '..', 'stubs', 'expo-router-drawer.ts');
 // A build carries one skin, and so does a test run: FLOW_SKIN names it, as EXPO_PUBLIC_SKIN does for the bundler.
-const SKIN_ADAPTERS = path.resolve(here, '..', '..', '..', '..', `${process.env.FLOW_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`, 'src', 'adapters');
+const SKIN_ADAPTERS = path.resolve(here, '..', '..', '..', '..', `${(['orca', 'rn', 'shadcn'] as const).find((skin) => skin === process.env.FLOW_SKIN) ?? 'tamagui'}-skin`, 'src', 'adapters');
 
 export const FLOW_TEST_GLOB = '{src,tests}/**/*.flow.test.{ts,tsx}';
 

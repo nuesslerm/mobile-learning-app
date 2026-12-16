@@ -16,9 +16,8 @@ impl Agent {
         let uid = super::processes::uid();
         for domain in ["gui", "user"] {
             let target = format!("{domain}/{uid}/{}", self.label);
-            Command::new("/bin/launchctl")
-                .args(["bootout", &target])
-                .output()?;
+            waits::output(Command::new("/bin/launchctl")
+                .args(["bootout", &target]), std::time::Duration::from_secs(600))?;
             if find(self.label, None)?.is_none() {
                 return Ok(());
             }
@@ -31,7 +30,7 @@ pub(super) fn find(label: &'static str, only: Option<i32>) -> io::Result<Option<
     if !cfg!(target_os = "macos") {
         return Ok(None);
     }
-    let output = Command::new("/bin/launchctl").arg("list").output()?;
+    let output = waits::output(Command::new("/bin/launchctl").arg("list"), std::time::Duration::from_secs(600))?;
     if !output.status.success() {
         return Err(io::Error::other("Could not list macOS launch agents"));
     }

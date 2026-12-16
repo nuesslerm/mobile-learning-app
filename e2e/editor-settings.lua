@@ -51,6 +51,8 @@ local function open_editor(path, wait_for)
   -- the web editor autofocuses and its keyboard rises over the header row: a person lowers it with Done first
   -- only the first load autofocuses the editor; later opens are client-side navigations and the menu button sits above any keyboard
   if first and device:extended_wait_until{condition=function() return device:get_device_state('keyboard').visible end, timeout=8000, optional=true} then
+    -- the keyboard state flips before the rail above it has laid out; scrolling needs the rail on screen
+    device:assert_visible({id='EditorActionToolbar'}, {timeout=10000})
     device:scroll_until_visible{element={id='EditorAction-Done'}, direction='RIGHT', from={id='EditorActionToolbar'}}
     device:tap_on({id='EditorAction-Done'})
     device:extended_wait_until{condition=function() return not device:get_device_state('keyboard').visible end, timeout=10000, label='the keyboard is down'}
@@ -145,4 +147,4 @@ local warnings = {}
 for _, line in ipairs(device:get_logs()) do
   if not (line:find("Response body loading was aborted", 1, true) or line:find("falling back to ArrayBuffer instantiation", 1, true)) then warnings[#warnings + 1] = line end
 end
-assert_true(#warnings == 0, "JS warning: " .. tostring(warnings[1]))
+assert_true(#warnings == 0, ("%d JS warning(s): %s"):format(#warnings, table.concat(warnings, " | ")))

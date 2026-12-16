@@ -73,6 +73,12 @@ impl SlotSandbox {
     pub fn run_within(&self, args: &[&str], env: &[(&str, &str)], limit: Option<std::time::Duration>) -> RunResult {
         let mut opts = RunOpts::default().bin_dir(&self.bin_dir).cwd(&self.repo).env("WF_REGISTRY_DIR", &self.reg_dir.display().to_string()).env("ANDROID_SERIAL", "emulator-5554");
         opts.timeout = limit;
+        // the sandbox has no installed workspace, so no Nx to print the project graph: its graph is an empty one, unless the case brings its own graph file or an `nx` double
+        if !env.iter().any(|(key, _)| *key == "WF_NX_GRAPH_FILE") && !self.bin_dir.join("nx").exists() {
+            let graph = self.reg_dir.join("nx-graph.json");
+            std::fs::write(&graph, r#"{"graph":{"nodes":{},"dependencies":{}}}"#).expect("the sandbox's empty Nx graph is written");
+            opts = opts.env("WF_NX_GRAPH_FILE", &graph.display().to_string());
+        }
         for (key, value) in env {
             opts = opts.env(key, value);
         }

@@ -2,15 +2,18 @@ import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { useSkinTheme } from '@lib/skin';
 import { availableMascotStyles, mascotRig, useMascotChoice } from '@lib/skin/mascot';
-import { Stack } from '@lib/skin/layout';
-import { InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
-import { router } from 'expo-router';
+import { Stack, Text } from '@lib/skin/layout';
+import { InsetGroup, ScreenHeader, ScreenScroll } from '@lib/skin/ui';
+import { router, useLocalSearchParams, useNavigationContainerRef } from 'expo-router';
 
+import { drawerKey } from '../../state/drawerHistory';
 import { SettingsRow } from './SettingsRow';
 
 export function SettingsIndexScreen() {
   const { appearanceName } = useSkinTheme();
   const choice = useMascotChoice();
+  const { entry } = useLocalSearchParams<{ entry?: string }>();
+  const navigation = useNavigationContainerRef();
   const mascotName = `${mascotRig(choice.id).name}${availableMascotStyles().length > 1 ? ` · ${choice.style === 'rendered' ? 'Rendered' : 'Vector'}` : ''}`;
 
   return (
@@ -20,8 +23,13 @@ export function SettingsIndexScreen() {
         overContent
         testID="SettingsIndexScreenHeader"
         title="Settings"
+        leading={entry === 'sidebar' ? 'drawer' : undefined}
         onBack={() => {
           Logger.info('settings.index.back', { to: '/' });
+          if (entry === 'sidebar') {
+            const target = drawerKey(navigation.getRootState());
+            if (target) navigation.dispatch({ type: 'OPEN_DRAWER', target });
+          }
           if (router.canGoBack()) router.back();
           else backTo('/');
         }}

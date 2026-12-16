@@ -169,6 +169,14 @@ mod tests {
     }
 
     #[test]
+    fn given_a_meter_when_received_bytes_are_counted_then_the_total_includes_them() {
+        let mut meter = Meter::new(Budget::committed());
+        meter.admit(1, 10).unwrap();
+        meter.received(5);
+        assert_eq!((meter.requests(), meter.bytes()), (1, 15));
+    }
+
+    #[test]
     fn given_a_meter_when_a_request_would_pass_a_limit_then_it_is_refused_and_nothing_is_charged() {
         let mut meter = Meter::new(&Budget::parse(&edited(|v| {
             v["requestsPerRun"] = json!(2);

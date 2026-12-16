@@ -1,7 +1,7 @@
 import { useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
-import { Row } from '@lib/skin/layout';
-import { Badge, Button, IconButton, PlacedInput, PlacedText, Text } from '@lib/skin/ui';
+import { Row, Text } from '@lib/skin/layout';
+import { Badge, Button, IconButton, PlacedInput, PlacedText } from '@lib/skin/ui';
 import type { PlanStep } from '../../domain/voice/planSteps';
 import { useOnUnmount } from '@lib/effects';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';

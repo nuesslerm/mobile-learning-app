@@ -387,7 +387,7 @@ pub(crate) fn tee<R: Read, W: Write>(mut out: R, mut sink: W, capture: &Mutex<Ca
     }
 }
 
-/// A test runs alone when its target is one of the `--test-threads=1` suites (`tooling/nx/cargo-crates.js`): then the time since the previous result is its own.
+/// A test runs alone when its target is one of the `--test-threads=1` suites (`tooling/nx/rust.ts`): then the time since the previous result is its own.
 fn serial(task: &str) -> bool {
     let target = crate::infrastructure::nx_ledger::target_of(task);
     ["integration", "e2e", "verify", "replay-"].iter().any(|k| target.contains(k))
@@ -395,6 +395,10 @@ fn serial(task: &str) -> bool {
 
 /// The rows of a stage's stream: the slow tests and every failed one (and a passing one that replaces a failed row of an earlier call), each in the unit its Nx task
 /// belongs to. A task Nx replayed from its cache printed old results: it has none. The same test twice keeps the failed one, else the longer.
+/// The outcome of a test that failed earlier in the same job and passed on a later call: a bug in the test or the product (owner rule: no flaky tests), never a green row.
+pub(crate) const FLAKY: &str = "flaky";
+const FLAKY_NOTE: &str = "passed after failing earlier in this job: root-cause it, never rerun it";
+
 pub(crate) fn rows(run: &str, stage: &str, target: &str, seen: &[Seen], replayed: &[&str], failed_before: &[(String, String, String)]) -> Vec<TestRow> {
     let job = crate::infrastructure::ci_units::row_job_of(stage);
     let first = target.split(',').next().unwrap_or_default();
@@ -412,13 +416,15 @@ pub(crate) fn rows(run: &str, stage: &str, target: &str, seen: &[Seen], replayed
         }
         let basis = if s.reported { "reported" } else if serial(&task) { "serial" } else { "gap" };
         let f = s.failure.clone().filter(|_| !s.passed).unwrap_or_default();
+        let flaky = s.passed && failed_before.contains(&key);
+        let outcome = if flaky { FLAKY } else if s.passed { "ok" } else { "failed" };
         let row = TestRow {
-            run: run.to_string(), job: job.clone(), stage: stage.to_string(), unit, suite: s.suite.clone(), test: s.test.clone(), ms: s.ms, outcome: if s.passed { "ok" } else { "failed" }.to_string(),
-            basis: basis.to_string(), failure: (!f.message.is_empty()).then_some(f.message), location: f.location, stack: f.stack,
+            run: run.to_string(), job: job.clone(), stage: stage.to_string(), unit, suite: s.suite.clone(), test: s.test.clone(), ms: s.ms, outcome: outcome.to_string(),
+            basis: basis.to_string(), failure: if flaky { Some(FLAKY_NOTE.to_string()) } else { (!f.message.is_empty()).then_some(f.message) }, location: f.location, stack: f.stack,
         };
         match at.get(&key) {
-            Some(&i) if out[i].outcome == "failed" && row.outcome == "ok" => {}
-            Some(&i) if out[i].outcome == "ok" && row.outcome == "failed" || row.ms > out[i].ms => out[i] = row,
+            Some(&i) if out[i].outcome == "failed" && row.outcome != "failed" => {}
+            Some(&i) if out[i].outcome != "failed" && row.outcome == "failed" || row.ms > out[i].ms => out[i] = row,
             Some(_) => {}
             None => {
                 at.insert(key, out.len());
@@ -637,11 +643,27 @@ mod tests {
     }
 
     #[test]
-    fn given_a_failed_row_of_an_earlier_call_when_the_retry_passes_fast_then_it_replaces_the_failed_row() {
+    fn given_a_failed_row_of_an_earlier_call_when_the_retry_passes_fast_then_it_is_recorded_as_flaky_not_ok() {
         let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... ok")]);
         let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
         let rows = rows("1", "flow-tests", "cargo-flow", &seen, &[], &failed);
-        assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), ["ok"]);
+        assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), [FLAKY]);
+    }
+
+    #[test]
+    fn given_a_failed_row_of_an_earlier_call_when_the_retry_fails_again_then_it_stays_failed_not_flaky() {
+        let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... FAILED")]);
+        let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
+        let rows = rows("1", "flow-tests", "cargo-flow", &seen, &[], &failed);
+        assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), ["failed"]);
+    }
+
+    #[test]
+    fn given_a_retry_that_passes_after_a_failure_when_the_row_is_made_then_it_says_to_root_cause_it() {
+        let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... ok")]);
+        let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
+        let rows = rows("1", "flow-tests", "cargo-flow", &seen, &[], &failed);
+        assert_eq!(rows[0].failure.as_deref(), Some(FLAKY_NOTE));
     }
 
     #[test]

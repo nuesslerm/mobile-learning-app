@@ -23,7 +23,7 @@ const APPEARANCES: readonly AppearancePreference[] = ['system', 'light', 'dark']
 type KeyValueStorage = Pick<typeof AsyncStorage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function appearance(value: string | null): AppearancePreference {
-  return APPEARANCES.find((candidate) => candidate === value) ?? 'system';
+  return APPEARANCES.find((candidate) => candidate === value) ?? 'dark';
 }
 
 /** The device's own settings, kept beside the coding agent's other state. */

@@ -9,7 +9,7 @@ import {
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { LogLayer, type LogLayerTransport, type LogLayerTransportParams } from 'loglayer';
-import { appLogFields, buoyEnabled } from '@lib/app-platform';
+import { appLogFields, buoyEnabled, captureRunId } from '@lib/app-platform';
 
 type AppLogEntry = {
   level: string;
@@ -53,6 +53,9 @@ function serialize(p: LogLayerTransportParams): AppLogEntry {
 // Static references, so Expo inlines them into the bundle; a dynamic read finds nothing on a device.
 const betterStackToken = process.env.EXPO_PUBLIC_BETTERSTACK_TOKEN;
 const betterStackHost = process.env.EXPO_PUBLIC_BETTERSTACK_HOST;
+if (typeof window !== 'undefined' && window.location?.href) {
+  captureRunId(window.location.href);
+}
 
 const manifest = Updates.manifest;
 const metadata = manifest && 'metadata' in manifest ? manifest.metadata : undefined;

@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
-from fuzzer.checkpoints import CheckpointError, candidates, capture_route, remember, restore_route, restore_state, save_state
+from fuzzer.application.checkpoints import CheckpointError, restore_route, restore_state, save_state
+from fuzzer.domain.checkpoints import candidates, capture_route, remember
 
 
 class CheckpointTests(unittest.TestCase):

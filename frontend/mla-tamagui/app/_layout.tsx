@@ -4,16 +4,18 @@
 // simply being quiet. App #1 carries the same comment for the same reason.
 import '../lib/logger';
 import '../lib/tracing';
+import { onSpanEnd } from '../lib/tracing';
 // Second, so a throw while the imports below evaluate is still logged as app.crash.
 import '@lib/app-platform/crashHandlerBoot';
 
 import { useLifetime } from '@lib/effects';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
-import { RootProvider, skinName } from '@lib/skin/ui';
+import { getBootSkin, subscribeSkinSelection } from '@lib/skin';
+import { RootProvider } from '@lib/skin/ui';
 import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
+import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
 import { useRef, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
@@ -22,12 +24,13 @@ import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
-import { buoyEnabled } from '@lib/app-platform';
+import { buoyEnabled, ContextBoundary, FailureNotice, ReportingBoundary, reportRenderCrash } from '@lib/app-platform';
 import { AgentDock } from '@feature/coding-agent/AgentDock';
 import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
+import { recordRoute, startPerfRecorder } from '@/features/perf-recorder';
 
 import {
   NavigationTouchBoundary,
@@ -61,11 +64,10 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
  * with no ScreenHeader at all), which is the right answer there anyway.
  */
 // Reanimated on web only runs predefined entering/exiting animations; sonner's custom worklets log a warning.
-const systemTheme = { getSnapshot: () => 'system' as const, subscribe: () => () => undefined };
-
-function observeAppChrome() {
+function observeAppChrome(tamagui: boolean) {
   if (Platform.OS !== 'ios') return;
-  if (skinName === 'orca') return observeNativeChrome(systemTheme);
+  // Under every other skin the skin's own OrcaNativeAppearance owns the native scheme; a second writer would fight it.
+  if (!tamagui) return;
 
   const { usePresetThemeStore } = require('@lib/tamagui-design-system/theme') as typeof import('@lib/tamagui-design-system/theme');
   return observeNativeChrome({
@@ -75,6 +77,7 @@ function observeAppChrome() {
 }
 
 void configureMascotStorage(AsyncStorage);
+startPerfRecorder(onSpanEnd);
 
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled
@@ -111,6 +114,12 @@ function HeaderClearToaster() {
   );
 }
 
+/** Expo Router renders this in place of a route that threw; it is reported there and the route can be retried. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useLifetime(() => reportRenderCrash('route', error));
+  return <FailureNotice onRetry={() => void retry()} />;
+}
+
 export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
 
@@ -120,7 +129,15 @@ export default function RootLayout() {
   const initialPathHandled = useRef(false);
   // The route tree is the build's own and the navigation ref never changes: both are read once, as the root appears.
   useLifetime(() => {
-    const stopChrome = observeAppChrome();
+    let tamagui = getBootSkin() === 'tamagui';
+    let stopChrome = observeAppChrome(tamagui);
+    const stopSkin = subscribeSkinSelection(() => {
+      const next = getBootSkin() === 'tamagui';
+      if (next === tamagui) return;
+      tamagui = next;
+      stopChrome?.();
+      stopChrome = observeAppChrome(tamagui);
+    });
     const stopBuoy = PreviewTools ? registerBuoyRouteTree(buoyRouteTree) : undefined;
     const stopLogging = observeRouteChanges(
       () => {
@@ -142,29 +159,32 @@ export default function RootLayout() {
         initialPathHandled.current = true;
         const route = appConfig.initialRoute;
         // A bare Expo Go update link can start at / without reaching +native-intent.
-        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route);
+        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route as Href);
       },
+      recordRoute,
     );
     return () => {
       stopLogging();
       stopBuoy?.();
+      stopSkin();
       stopChrome?.();
     };
   });
 
   return (
+    <ReportingBoundary name="root" fallback={(recover) => <FailureNotice onRetry={recover} />}>
     <SafeAreaProvider>
       <NavigationTouchBoundary>
-        <RootProvider>
+        <ContextBoundary name="root-provider"><RootProvider>
             {/* Headers are ON here. The leetcode routes set their own titles
                 and header buttons via Stack.Screen -- the editor's Info button
                 is the only way into the problem description. Only the drawer
                 group hides its header, because its screens carry their own. */}
-            <SkinRoot>
+            <ContextBoundary name="skin-root"><SkinRoot>
             <DeviceRunnerRoot>
-            <PreparedEditorPages getSource={editorPageSource}>
+            <ContextBoundary name="editor-pages"><PreparedEditorPages getSource={editorPageSource}>
             <ThemeProvider value={navigationTheme}>
-            <AgentDock Container={CodingAgentContainer} Overlay={MascotOverlay}>
+            <ContextBoundary name="agent-dock"><AgentDock Container={CodingAgentContainer} Overlay={MascotOverlay}>
             <Stack screenOptions={{ orientation: 'portrait' }}>
               {/* `title` even though the header is hidden: a child route's
                   back button labels itself from its PARENT's title, so without
@@ -193,11 +213,11 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
-            </AgentDock>
+            </AgentDock></ContextBoundary>
             </ThemeProvider>
-            </PreparedEditorPages>
+            </PreparedEditorPages></ContextBoundary>
             </DeviceRunnerRoot>
-            </SkinRoot>
+            </SkinRoot></ContextBoundary>
             {/* Defaults, deliberately -- including `fullWindowOverlay`, which
                 sonner sets true and which renders the toasts into a separate
                 iOS UIWindow above every presented view controller. That is the
@@ -207,10 +227,17 @@ export default function RootLayout() {
             {/* sonner-native ships `enableStacking: false`
                   (src/constants.ts), so its own default is a plain vertical
                   list -- not the stacked pile sonner is known for. Opt in. */}
-            <HeaderClearToaster />
-            {PreviewTools && <BuoyDevTools />}
-        </RootProvider>
+            <ContextBoundary name="toaster" optional>
+              <HeaderClearToaster />
+            </ContextBoundary>
+            {PreviewTools && (
+              <ContextBoundary name="buoy" optional>
+                <BuoyDevTools />
+              </ContextBoundary>
+            )}
+        </RootProvider></ContextBoundary>
       </NavigationTouchBoundary>
     </SafeAreaProvider>
+    </ReportingBoundary>
   );
 }

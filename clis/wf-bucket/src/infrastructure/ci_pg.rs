@@ -1,0 +1,225 @@
+//! The Postgres copy of the CI database (Neon, Supabase). `load` writes it, `pull` reads it into a working copy.
+//! `wf ci db pg-load --to <SECRET> [--days N]`: copy the table schemas and the newest days of rows of the CI database into a Postgres (Neon, Supabase)
+//! under readable table names. The connection URI is the secret `<SECRET>` (the environment first, else the vault). Re-running adds only rows not held.
+use serde_json::Value;
+use std::io::Write;
+use std::process::{Command, Stdio};
+use super::ci_db::{self, Working};
+
+/// (SQLite table, Postgres table, which rows are "recent"). `Runs` are the tables keyed by a run of the last days; the others carry their own time.
+enum Recent {
+    Runs(&'static str),
+    PerfChild,
+    SecondsAt(&'static str),
+    MillisAt(&'static str),
+    IsoAt(&'static str),
+}
+
+const TABLES: &[(&str, &str, Recent)] = &[
+    ("CI_RUN", "runs", Recent::Runs("run_id")),
+    ("CI_JOB", "jobs", Recent::Runs("run_id")),
+    ("CI_STEP", "steps", Recent::Runs("run_id")),
+    ("CI_COMMAND", "commands", Recent::Runs("run_id")),
+    ("CI_TASK", "nx_tasks", Recent::Runs("run_id")),
+    ("CI_UNIT", "shard_units", Recent::Runs("run_id")),
+    ("CI_TEST", "tests", Recent::Runs("run_id")),
+    ("CI_TEST_STEP", "test_steps", Recent::Runs("run_id")),
+    ("CI_TEST_TOTAL", "test_totals", Recent::Runs("run_id")),
+    ("CI_CACHE_EVENT", "cache_events", Recent::Runs("run_id")),
+    ("CI_CONCURRENCY", "concurrency_samples", Recent::Runs("run_id")),
+    ("CI_METRIC", "run_metrics", Recent::SecondsAt("ts")),
+    ("APP_REACT_METRICS", "app_react_metrics", Recent::Runs("run_id")),
+    ("APP_SCREEN_COMMITS", "app_screen_commits", Recent::Runs("run_id")),
+    ("APP_FRAME_METRICS", "app_frame_metrics", Recent::IsoAt("recorded_at")),
+    ("PERF_RUN", "perf_runs", Recent::SecondsAt("recorded_at")),
+    ("PERF_FRAMES", "perf_frames", Recent::PerfChild),
+    ("PERF_PROFILE", "perf_profiles", Recent::PerfChild),
+    ("PERF_REGRESSION", "perf_regressions", Recent::PerfChild),
+    ("PERF_RESOURCES", "perf_resources", Recent::PerfChild),
+    ("PERF_SPAN", "perf_spans", Recent::PerfChild),
+    ("TEST_RESULTS", "harness_results", Recent::MillisAt("ts")),
+    ("WF_USAGE", "wf_usage", Recent::MillisAt("ts")),
+    ("HEALTH_REPORTS", "health_reports", Recent::MillisAt("ts")),
+];
+
+fn quote_ident(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+fn literal(value: &Value) -> String {
+    match value {
+        Value::Null => "NULL".into(),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => (if *b { "1" } else { "0" }).into(),
+        Value::String(s) => format!("'{}'", s.replace('\'', "''")),
+        other => format!("'{}'", other.to_string().replace('\'', "''")),
+    }
+}
+
+fn pg_type(sqlite: &str) -> &'static str {
+    match sqlite.to_ascii_uppercase().as_str() {
+        "INTEGER" => "bigint",
+        "REAL" | "DOUBLE" => "double precision",
+        _ => "text",
+    }
+}
+
+fn recent_filter(recent: &Recent, cutoff_s: i64) -> String {
+    let runs = format!("(SELECT DISTINCT run_id FROM CI_JOB WHERE ts >= {cutoff_s})");
+    match recent {
+        Recent::Runs(col) => format!("WHERE {col} IN {runs}"),
+        Recent::PerfChild => format!("WHERE perf_run_id IN (SELECT id FROM PERF_RUN WHERE recorded_at >= {cutoff_s})"),
+        Recent::SecondsAt(col) => format!("WHERE {col} >= {cutoff_s}"),
+        Recent::MillisAt(col) => format!("WHERE {col} >= {}", cutoff_s * 1000),
+        Recent::IsoAt(col) => {
+            let day = chrono_free_iso(cutoff_s);
+            format!("WHERE {col} >= '{day}'")
+        }
+    }
+}
+
+/// An ISO-8601 UTC time of unix seconds, as `YYYY-MM-DDTHH:MM:SS`.
+fn chrono_free_iso(secs: i64) -> String {
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (z, era_shift) = (days + 719_468, 146_097);
+    let era = z.div_euclid(era_shift);
+    let doe = z.rem_euclid(era_shift);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+fn script(path: &std::path::Path, days: i64, only: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
+    let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
+    let cutoff = newest - days * 86_400;
+    let mut sql = String::from("BEGIN;\n");
+    let mut counts = Vec::new();
+    for (from, to, recent) in TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to)) {
+        let columns = ci_db::query_file(path, &format!("SELECT name, type, pk FROM pragma_table_info('{from}') ORDER BY cid"))?;
+        if columns.is_empty() {
+            return Err(format!("the CI database has no table {from}"));
+        }
+        let names: Vec<String> = columns.iter().map(|c| c["name"].as_str().unwrap_or_default().to_ascii_lowercase()).collect();
+        let mut keys: Vec<(i64, String)> = columns.iter().zip(&names).filter(|(c, _)| c["pk"].as_i64().unwrap_or(0) > 0).map(|(c, n)| (c["pk"].as_i64().unwrap_or(0), n.clone())).collect();
+        keys.sort();
+        let cols: Vec<String> = columns.iter().zip(&names).map(|(c, n)| format!("{} {}", quote_ident(n), pg_type(c["type"].as_str().unwrap_or("")))).collect();
+        let pk = if keys.is_empty() { String::new() } else { format!(", PRIMARY KEY ({})", keys.iter().map(|(_, n)| quote_ident(n)).collect::<Vec<_>>().join(", ")) };
+        sql.push_str(&format!("CREATE TABLE IF NOT EXISTS {} ({}{pk});\n", quote_ident(to), cols.join(", ")));
+        let rows = ci_db::query_file(path, &format!("SELECT * FROM {from} {}", recent_filter(recent, cutoff)))?;
+        let head = format!("INSERT INTO {} ({}) VALUES ", quote_ident(to), names.iter().map(|n| quote_ident(n)).collect::<Vec<_>>().join(", "));
+        for chunk in rows.chunks(400) {
+            let values: Vec<String> = chunk
+                .iter()
+                .map(|row| format!("({})", columns.iter().map(|c| literal(&row[c["name"].as_str().unwrap_or_default()])).collect::<Vec<_>>().join(", ")))
+                .collect();
+            sql.push_str(&format!("{head}{} ON CONFLICT DO NOTHING;\n", values.join(", ")));
+        }
+        counts.push((to.to_string(), rows.len()));
+    }
+    sql.push_str("COMMIT;\n");
+    Ok((sql, counts))
+}
+
+pub fn uri(secret: &str) -> Result<String, String> {
+    if let Ok(v) = std::env::var(secret) {
+        if !v.is_empty() {
+            return Ok(v);
+        }
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let out = Command::new(exe).args(["secret", "get", secret]).output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("{secret} is neither in the environment nor in the vault"));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// The rows one SELECT returns from the Postgres whose URI is the secret `secret`, as JSON objects (alias a column in double quotes to keep its case).
+pub fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
+    let wrapped = format!("SELECT COALESCE(json_agg(t), '[]'::json) FROM ({select}) t");
+    let out = Command::new("psql")
+        .args(["--no-psqlrc", "--quiet", "-At", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-c", &wrapped])
+        .output()
+        .map_err(|e| format!("psql did not start: {e}; install the postgres client"))?;
+    if !out.status.success() {
+        return Err(format!("psql failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    match serde_json::from_slice::<Value>(&out.stdout).map_err(|e| format!("psql answered something that is not JSON: {e}"))? {
+        Value::Array(rows) => Ok(rows),
+        other => Err(format!("psql answered {other}, not rows")),
+    }
+}
+
+pub fn load(work: &Working, secret: &str, days: i64, only: &[String]) -> Result<Value, String> {
+    let (sql, counts) = script(&work.path, days, only)?;
+    let mut psql = Command::new("psql")
+        .args(["--no-psqlrc", "--quiet", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-f", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("psql did not start: {e}; install the postgres client"))?;
+    psql.stdin.take().ok_or("psql has no stdin")?.write_all(sql.as_bytes()).map_err(|e| e.to_string())?;
+    let out = psql.wait_with_output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("psql failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Ok(serde_json::json!({ "ok": true, "target": secret, "days": days, "rows_sent": counts.iter().map(|(t, n)| (t.clone(), serde_json::json!(n))).collect::<serde_json::Map<_, _>>() }))
+}
+
+/// The rows of the Postgres table `to` that fall in the newest `days` days, as the same `Recent` rule `load` cuts the SQLite by, written for the Postgres names.
+fn pg_filter(recent: &Recent, cutoff_s: i64) -> String {
+    match recent {
+        Recent::Runs(col) => format!("WHERE {col} IN (SELECT DISTINCT run_id FROM jobs WHERE ts >= {cutoff_s})"),
+        Recent::PerfChild => format!("WHERE perf_run_id IN (SELECT id FROM perf_runs WHERE recorded_at >= {cutoff_s})"),
+        Recent::SecondsAt(col) => format!("WHERE {col} >= {cutoff_s}"),
+        Recent::MillisAt(col) => format!("WHERE {col} >= {}", cutoff_s * 1000),
+        Recent::IsoAt(col) => format!("WHERE {col} >= '{}'", chrono_free_iso(cutoff_s)),
+    }
+}
+
+/// A working copy holding the newest `days` days of the Postgres copy under the tables and names the readers know, so every reader of the CI database works on it unchanged.
+pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
+    let work = Working::detached()?;
+    ci_db::query_file(&work.path, "SELECT 1")?;
+    let newest = rows(secret, "SELECT MAX(ts) AS m FROM jobs")?.first().and_then(|r| r["m"].as_i64()).ok_or("the Postgres copy holds no job")?;
+    let cutoff = newest - days * 86_400;
+    let conn = work.connect()?;
+    for (from, to, recent) in TABLES {
+        let columns = rows(secret, &format!("SELECT column_name AS col, data_type AS typ FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{to}' ORDER BY ordinal_position"))?;
+        let defs: Vec<String> = columns.iter().map(|c| format!("{} {}", quote_ident(c["col"].as_str().unwrap_or_default()), match c["typ"].as_str() { Some("bigint") => "INTEGER", Some("double precision") => "REAL", _ => "TEXT" })).collect();
+        conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {from} ({})", defs.join(", ")))?;
+        let rows = rows(secret, &format!("SELECT * FROM {} {}", quote_ident(to), pg_filter(recent, cutoff)))?;
+        let Some(first) = rows.first() else { continue };
+        let names: Vec<String> = first.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        let head = format!("INSERT OR IGNORE INTO {from} ({}) VALUES ", names.iter().map(|n| quote_ident(n)).collect::<Vec<_>>().join(", "));
+        for chunk in rows.chunks(400) {
+            let values: Vec<String> = chunk.iter().map(|row| format!("({})", names.iter().map(|n| literal(&row[n])).collect::<Vec<_>>().join(", "))).collect();
+            conn.execute_batch(&format!("{head}{};", values.join(", ")))?;
+        }
+    }
+    drop(conn);
+    Ok(work)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_unix_seconds_when_written_as_iso_then_it_is_the_utc_time() {
+        assert_eq!(chrono_free_iso(0), "1970-01-01T00:00:00");
+        assert_eq!(chrono_free_iso(1_797_345_691), "2026-12-15T14:41:31");
+    }
+
+    #[test]
+    fn given_a_value_with_a_quote_when_made_a_literal_then_the_quote_is_doubled() {
+        assert_eq!(literal(&serde_json::json!("it's")), "'it''s'");
+        assert_eq!(literal(&Value::Null), "NULL");
+    }
+}

@@ -1,8 +1,9 @@
 --[[---
 platform: browser
 against: export
-timeout: 900
-units: skin=tamagui; skin=orca
+timeout: 1000
+units: skin=tamagui scheme=dark part=1; skin=tamagui scheme=dark part=2; skin=tamagui scheme=dark part=3; skin=tamagui scheme=dark part=4; skin=orca scheme=dark part=1; skin=orca scheme=dark part=2; skin=orca scheme=dark part=3; skin=orca scheme=dark part=4
+deal: units
 focus: true
 features: *
 ---]]
@@ -39,9 +40,16 @@ local function settled()
   end, timeout=15000, interval=150, label='the screen holds still'}
 end
 
-local function capture(skin, sections)
-  for _, scheme in ipairs({"light", "dark"}) do
-    for _, section in ipairs(sections) do
+local schemes = env.scheme and {env.scheme} or {"light", "dark"}
+
+local PARTS = 4
+local part = tonumber(env.part)
+local function mine(index) return part == nil or index % PARTS == part % PARTS end
+
+local function capture(skin, sections, whole)
+  for _, scheme in ipairs(schemes) do
+    for index, section in ipairs(sections) do
+      if whole or mine(index) then
       run_flow(("When the %s section opens in %s, then the %s skin draws it as its golden"):format(section, scheme, skin), function()
         device:open_link(("%s/ds-golden-tests?section=%s&scheme=%s&skin=%s"):format(base, section, scheme, skin))
         device:assert_visible({id='SkinGallery-' .. section}, {timeout=60000})
@@ -49,13 +57,14 @@ local function capture(skin, sections)
         -- recorded on macOS, replayed on the Linux runners: a screen of large text differs by a little over the default 5 % there
         device:assert_screenshot(("gallery-%s-%s-%s"):format(skin, scheme, section), {threshold_percentage=92})
       end)
+      end
     end
   end
 end
 
 -- The session header opens its file explorer itself: no prop shows it, so this one is reached the way a person reaches it.
 local function capture_explorer(skin)
-  for _, scheme in ipairs({"light", "dark"}) do
+  for _, scheme in ipairs(schemes) do
     run_flow(("When the session's file explorer opens in %s, then the %s skin draws it as its golden"):format(scheme, skin), function()
       device:open_link(("%s/ds-golden-tests?section=chat&scheme=%s"):format(base, scheme))
       device:assert_visible({id='SkinGallery-chat'}, {timeout=60000})
@@ -68,10 +77,11 @@ local function capture_explorer(skin)
   end
 end
 
--- One unit per skin: the two together took 835 s of the 900 a run has on a hosted runner, and passed that once.
+-- A push runs dark only (the default look); light stays runnable by hand with --env scheme=light and keeps its goldens. One unit per skin and scheme: a skin alone took about 480 s, the two together 835 s of the 900 a run has on a hosted runner.
 local skins = env.skin and {env.skin} or {"tamagui", "orca"}
 for _, skin in ipairs(skins) do
   capture(skin, SECTIONS)
-  capture_explorer(skin)
+  if mine(PARTS + 1) then capture_explorer(skin) end
 end
-for _, skin in ipairs(skins) do capture(skin, WITH_KEYBOARD) end
+-- the keyboard stays up for every later page: these run last, in the part that holds them
+if mine(PARTS) then for _, skin in ipairs(skins) do capture(skin, WITH_KEYBOARD, true) end end

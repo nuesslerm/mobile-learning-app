@@ -19,16 +19,16 @@
     "checks:post-land": "lefthook run post-land --all-files"
   },
   "devDependencies": {
-    "@typescript/native": "catalog:",
-    "@types/react": "catalog:",
     "@ast-grep/cli": "^0.45.3",
     "@babel/core": "catalog:",
     "@babel/traverse": "catalog:",
     "@lib/lint-rules": "workspace:*",
     "@ls-lint/ls-lint": "^2.3.1",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@typescript/native": "catalog:",
     "lefthook": "^2.1.6",
-    "nx": "23.2.1",
+    "nx": "24.1.1",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
@@ -42,5 +42,9 @@
     "vitest": "catalog:",
     "yaml": "^2.9.0"
   },
-  "nx": {}
+  "nx": {},
+  "dependencies": {
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23"
+  }
 }

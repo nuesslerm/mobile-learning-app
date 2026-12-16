@@ -1,24 +1,33 @@
 {
   "platform": "browser",
-  "step": 58,
-  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=more-controls&scheme=dark'}",
+  "step": 57,
+  "last_action": "open_link{link='http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=more-controls&scheme=dark&skin=tamagui'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=more-controls&scheme=dark",
+    "url": "http://127.0.0.1:55185/mla-tamagui/ds-golden-tests?section=more-controls&scheme=dark&skin=tamagui",
     "title": "",
     "testids": [
       "SkinGallery-more-controls",
-      "SegmentedThumb"
+      "SegmentedThumb",
+      "GallerySkinSwitch",
+      "GallerySkinSwitch-tamagui",
+      "GallerySkinSwitch-orca",
+      "GallerySkinSwitch-rn",
+      "GallerySkinSwitch-shadcn",
+      "AgentPullZone",
+      "AgentMascot",
+      "AgentMascot-edge-right",
+      "AgentMascot-pose-leaning"
     ],
-    "text": "Neutral\nAccent\nMuted\nOutline\nPassed\nSlow\nFailed\nArrays\nGraphs\nThinking\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly"
+    "text": "Neutral\nAccent\nMuted\nOutline\nPassed\nSlow\nFailed\nArrays\nGraphs\nThinking\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nApp\nOrca\nReact Native\nshadcn"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 148794,
-    "capture_ms": 100
+    "since_start_ms": 645416,
+    "capture_ms": 375
   },
   "tolerance": {
     "threshold": 0.1,

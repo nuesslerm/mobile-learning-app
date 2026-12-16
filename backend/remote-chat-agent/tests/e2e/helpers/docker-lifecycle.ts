@@ -38,10 +38,6 @@ export function targetKind(): string {
 }
 
 export async function startServices(): Promise<void> {
-  // The compose stack runs a real opencode, which needs its provider key; without it every turn fails authentication.
-  if (target.kind === 'compose' && !process.env['OPENCODE_GO_API_KEY']) {
-    throw new Error('OPENCODE_GO_API_KEY is unset: the compose target needs it (OPENCODE_GO_API_KEY="$(wf secret get OPENCODE_GO_API_KEY)")');
-  }
   running = await startTarget(target);
 }
 

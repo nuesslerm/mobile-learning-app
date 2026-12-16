@@ -30,8 +30,8 @@ fn e2e_command(platform: &str) -> String {
     std::fs::create_dir_all(dir.path().join("e2e")).unwrap();
     std::fs::write(dir.path().join("e2e/probe.lua"), format!("--[[---\nplatform: {platform}\nfeatures: *\n---]]\nprint('x')\n")).unwrap();
     let script = format!(
-        "const g = require({:?}); const [, fn] = g.createNodes; const out = fn(['e2e/probe.lua'], {{}}, {{ workspaceRoot: {:?} }}); const p = Object.values(out[0][1].projects)[0]; process.stdout.write(JSON.stringify({{ target: p.targets['e2e-{platform}'] }}));",
-        repo_root().join("tooling/nx/e2e-tests.js"),
+        "const g = require({:?}); const [, fn] = g.createNodesV2; const out = fn(['e2e/probe.lua'], {{}}, {{ workspaceRoot: {:?} }}); const p = Object.values(out[0][1].projects)[0]; process.stdout.write(JSON.stringify({{ target: p.targets['e2e-{platform}'] }}));",
+        repo_root().join("tooling/nx/lua.ts"),
         dir.path()
     );
     let out = Command::new("node").arg("-e").arg(script).output().expect("node runs");

@@ -21,7 +21,7 @@ pub(crate) fn serial_or_env(given: Option<&str>) -> Option<String> {
 fn adb_passthrough(rest: &[String]) -> i32 {
     let mut args: Vec<String> = env_serial().map(|s| vec!["-s".to_string(), s]).unwrap_or_default();
     args.extend(rest.iter().cloned());
-    match Command::new("adb").args(&args).stdin(Stdio::null()).status() {
+    match waits::status(Command::new("adb").args(&args).stdin(Stdio::null()), std::time::Duration::from_secs(1800)) {
         Ok(s) => s.code().unwrap_or(1),
         Err(e) => {
             wf_kit::wf_err!("wf: cannot run adb: {e}");

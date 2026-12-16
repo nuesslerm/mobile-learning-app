@@ -2,7 +2,7 @@
 use std::time::Duration;
 
 use serde_json::Value;
-use waits::{parse_duration, retry, wait_until, Backoff};
+use waits::{output_with_input, parse_duration, retry, status, wait_until, Backoff};
 
 fn cases() -> Vec<Value> {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../cases.json")).expect("cases.json");
@@ -20,6 +20,41 @@ fn given_the_shared_cases_when_run_then_each_outcome_is_the_one_the_spec_names()
             assert_eq!(parsed.is_some(), expect["ok"].as_bool().unwrap(), "{name}");
             if let Some(ms) = expect["ms"].as_u64() {
                 assert_eq!(parsed.unwrap().as_millis() as u64, ms, "{name}");
+            }
+            continue;
+        }
+        if case["op"] == "output" || case["op"] == "status" {
+            let argv: Vec<&str> = case["argv"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            let within = Duration::from_millis(case["withinMs"].as_u64().unwrap());
+            let mut command = std::process::Command::new(argv[0]);
+            command.args(&argv[1..]);
+            let expect = &case["expect"];
+            let ran = if case["op"] == "output" {
+                output_with_input(&mut command, case["input"].as_str().map(str::as_bytes), within).map(|o| (o.status.code(), String::from_utf8_lossy(&o.stdout).to_string(), String::from_utf8_lossy(&o.stderr).to_string()))
+            } else {
+                status(&mut command, within).map(|s| (s.code(), String::new(), String::new()))
+            };
+            assert_eq!(ran.is_ok(), expect["ok"].as_bool().unwrap(), "{name}");
+            match ran {
+                Ok((code, stdout, stderr)) => {
+                    if let Some(want) = expect["code"].as_i64() {
+                        assert_eq!(code.map(i64::from), Some(want), "{name}: code");
+                    }
+                    if let Some(want) = expect["stdout"].as_str() {
+                        assert_eq!(stdout, want, "{name}: stdout");
+                    }
+                    if let Some(want) = expect["stderr"].as_str() {
+                        assert_eq!(stderr, want, "{name}: stderr");
+                    }
+                    if let Some(want) = expect["stdoutBytes"].as_u64() {
+                        assert_eq!(stdout.len() as u64, want, "{name}: stdout bytes");
+                    }
+                }
+                Err(e) => {
+                    if let Some(want) = expect["message"].as_str() {
+                        assert_eq!(e.to_string(), want, "{name}: message");
+                    }
+                }
             }
             continue;
         }

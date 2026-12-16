@@ -4,6 +4,7 @@ packages:
   - clis/harness-browser/plugins/device-frame-ui
   - dbs/*/ts
   - frontend/ci-dashboard
+  - frontend/perf-dashboard
   - frontend/feature-kit
   - frontend/mla-tamagui
   - frontend/mla-tamagui/features/coding-agent
@@ -12,6 +13,8 @@ packages:
   - frontend/libraries/app-config
   - frontend/libraries/skin
   - frontend/libraries/orca-skin
+  - frontend/libraries/rn-skin
+  - frontend/libraries/shadcn-skin
   - frontend/libraries/tamagui-skin
   - frontend/libraries/app-di
   - frontend/libraries/app-platform

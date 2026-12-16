@@ -1,33 +1,25 @@
 import {readFile} from "node:fs/promises";
-const delay = () => new Promise(resolve => setTimeout(resolve, 100));
+import {waitUntil} from "../../../../../libraries/waits/ts/src/index.ts";
 
 export async function connectRenderer(portFile) {
-  const readyBy = Date.now() + 45000;
-  let port;
-  while (!port && Date.now() < readyBy) {
+  const port = await waitUntil("the renderer port file", {deadlineMs: 45000}, async () => {
     try {
-      port = (await readFile(portFile, "utf8")).split("\n")[0];
+      return (await readFile(portFile, "utf8")).split("\n")[0] || undefined;
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    if (!port) await delay();
-  }
+  });
   if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error("Missing renderer port");
   const origin = new URL("http://127.0.0.1:" + port);
-  const deadline = Date.now() + 10000;
-  let target;
-  while (!target && Date.now() < deadline) {
+  const target = await waitUntil("the isolated Conductor page", {deadlineMs: 10000}, async () => {
     try {
       const response = await fetch(new URL("/json/list", origin), {signal: AbortSignal.timeout(1000)});
       const targets = await response.json();
-      target = targets.find(row => row.type === "page" && row.url.startsWith("tauri://localhost/"));
+      return targets.find(row => row.type === "page" && row.url.startsWith("tauri://localhost/"));
     } catch (error) {
       if (error.name !== "TimeoutError" && error.cause?.code !== "ECONNREFUSED") throw error;
-      if (Date.now() >= deadline) throw error;
     }
-    if (!target) await delay();
-  }
-  if (!target) throw new Error("Missing isolated Conductor page");
+  });
   const endpoint = new URL(target.webSocketDebuggerUrl);
   if (endpoint.protocol !== "ws:" || endpoint.host !== origin.host) throw new Error("Expected loopback browser target");
   const socket = new WebSocket(endpoint);

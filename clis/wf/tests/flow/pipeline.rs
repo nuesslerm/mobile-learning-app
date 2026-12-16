@@ -36,6 +36,7 @@ exit 0"#;
 /// `nx run-many -t <target> -p <projects>`: logged; `lint` fails. An e2e target names every test as one to run when probed
 /// (`WF_E2E_PROBE`), and otherwise leaves each test's summary where the stage reads it, `shaky` failed.
 const NX: &str = r#"echo "$*" >> "$(dirname "$0")/nx.log"
+[ "$1" = graph ] && { printf '{"graph":{"nodes":{},"dependencies":{}}}'; exit 0; }
 target=$3; projects=$(echo "$5" | tr ',' ' ')
 case "$target" in lint) exit 1;; e2e-*) ;; *) exit 0;; esac
 for p in $projects; do t=${p#e2e-}

@@ -50,6 +50,16 @@ mod agent_claude;
 mod agent_codex;
 #[path = "flow/agent_opencode.rs"]
 mod agent_opencode;
+#[path = "flow/ask_executor.rs"]
+mod ask_executor;
+#[path = "flow/ask_executor_files.rs"]
+mod ask_executor_files;
+#[path = "flow/ask_executor_run.rs"]
+mod ask_executor_run;
+#[path = "flow/agent_pair.rs"]
+mod agent_pair;
+#[path = "flow/ask_threads.rs"]
+mod ask_threads;
 #[path = "flow/agent_threads.rs"]
 mod agent_threads;
 #[path = "flow/agent_workspace.rs"]
@@ -66,12 +76,8 @@ mod exec_remote;
 mod documents;
 #[path = "flow/runs.rs"]
 mod runs;
-#[path = "flow/runs_loopback.rs"]
-mod runs_loopback;
 #[path = "flow/source_control.rs"]
 mod source_control;
-#[path = "flow/front_door.rs"]
-mod front_door;
 #[path = "flow/inventory.rs"]
 mod inventory;
 #[path = "flow/settings.rs"]

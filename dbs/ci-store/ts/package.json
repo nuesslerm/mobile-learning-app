@@ -37,5 +37,15 @@
   },
   "devDependencies": {
     "@typescript/native": "catalog:"
+  },
+  "nx": {
+    "namedInputs": {
+      "contract": [
+        "{projectRoot}/src/**/*",
+        "!{projectRoot}/src/testing/**",
+        "!{projectRoot}/src/**/__tests__/**",
+        "!{projectRoot}/src/**/*.test.*"
+      ]
+    }
   }
 }

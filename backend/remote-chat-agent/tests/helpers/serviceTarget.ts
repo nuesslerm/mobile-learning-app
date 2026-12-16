@@ -9,14 +9,11 @@
  *             DEPLOYED agent on the OCI VM (`wf check` sets it to the tailnet
  *             name, or `wf browser tunnel` exports it).
  *   compose   opt in with REMOTE_CHAT_AGENT_TEST_TARGET=compose — build the
- *             production image and run it beside a real opencode, the only
- *             target that exercises the image itself.
+ *             production image, the only target that exercises the image itself.
  *   process   the default — spawn the release binary (built on demand, or
- *             named by RCA_SERVICE_BIN) against the opencode server at
- *             OPENCODE_SERVER_URL.
+ *             named by RCA_SERVICE_BIN).
  *
- * There is no mock gateway: the far end is always a real opencode, so
- * `stubbedAgent` is false for every target unless the caller says an existing
+ * There is no mock gateway, so `stubbedAgent` is false for every target unless the caller says an existing
  * instance is stubbed. A suite must not assert on canned text, only on protocol
  * invariants (SSE framing, status codes).
  */
