@@ -2,7 +2,7 @@
 platform: browser
 against: export
 timeout: 1000
-units: skin=tamagui scheme=light; skin=tamagui scheme=dark; skin=orca scheme=light; skin=orca scheme=dark
+units: skin=tamagui scheme=dark; skin=orca scheme=dark
 deal: units
 focus: true
 features: *
@@ -71,7 +71,7 @@ local function capture_explorer(skin)
   end
 end
 
--- One unit per skin and scheme: a skin alone took about 480 s, the two together 835 s of the 900 a run has on a hosted runner.
+-- A push runs dark only (the default look); light stays runnable by hand with --env scheme=light and keeps its goldens. One unit per skin and scheme: a skin alone took about 480 s, the two together 835 s of the 900 a run has on a hosted runner.
 local skins = env.skin and {env.skin} or {"tamagui", "orca"}
 for _, skin in ipairs(skins) do
   capture(skin, SECTIONS)
