@@ -239,7 +239,3 @@ fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_rec
         vec![json!({ "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
     );
 }
-
-fn rows_of_local(db: &str, sql: &str) -> Vec<Value> {
-    Connection::open(Path::new(db)).unwrap().query(sql).unwrap()
-}
