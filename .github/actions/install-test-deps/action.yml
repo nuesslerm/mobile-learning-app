@@ -63,7 +63,7 @@ runs:
       id: refs-key
       if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
       shell: bash
-      run: echo "key=refs-$(git ls-tree HEAD references/orca references/t3code | sha1sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      run: echo "key=refs-sparse-$(git ls-tree HEAD .gitmodules references/orca references/t3code | sha1sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
     - name: Restore the reference trees' git objects
       id: refs-cache
       if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
@@ -84,12 +84,32 @@ runs:
     - name: Reference trees
       if: ${{ inputs.references == 'true' }}
       shell: bash
+      env:
+        REFERENCE_CACHE_HIT: ${{ steps.refs-cache.outputs.cache-hit }}
       run: |
-        # an automatic gc rewrites a pack while the cache save archives it (the bench save failed on that)
+        references=(references/orca references/t3code)
         git config --global gc.auto 0
         git config --global maintenance.auto false
-        git submodule update --init --recommend-shallow --depth 1 --filter=blob:none references/orca references/t3code
-        pnpm run submodule:trim
+        if [[ "$REFERENCE_CACHE_HIT" == true ]]; then
+          GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git submodule update --init --no-fetch -- "${references[@]}"
+          exit 0
+        fi
+        git submodule init -- "${references[@]}"
+        for reference in "${references[@]}"; do
+          store=$(git rev-parse --path-format=absolute --git-path "modules/$reference")
+          url=$(git config --get "submodule.$reference.url")
+          pin=$(git rev-parse --verify "HEAD:$reference")
+          sparse=$(git config -f .gitmodules --get "submodule.$reference.sparse")
+          read -r -a paths <<< "$sparse"
+          mkdir -p "$(dirname "$store")"
+          git init --quiet --separate-git-dir "$store" "$reference"
+          git -C "$reference" config remote.origin.url "$url"
+          git -C "$reference" config remote.origin.promisor true
+          git -C "$reference" config remote.origin.partialclonefilter blob:none
+          git -C "$reference" sparse-checkout set --cone -- "${paths[@]}"
+          git -C "$reference" fetch --no-tags --depth 1 --filter=blob:none origin "$pin"
+          git -C "$reference" checkout --quiet --detach "$pin"
+        done
     - name: Save the reference trees' git objects
       if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') && steps.refs-cache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
