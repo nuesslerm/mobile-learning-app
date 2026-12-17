@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 pub const SCHEMA: &str = "ci-lanes/1";
 /// The time a lane's slowest shard job should stay under.
 pub const TARGET_S: i64 = 300;
+const EXTENDED_CEILING_S: i64 = 600;
 const RUNS: usize = 12;
 /// A unit whose weight moved less than this many seconds, or less than half, does not disagree with its last run.
 const DISAGREE_S: f64 = 20.0;
@@ -28,6 +29,7 @@ fn quoted(runs: &[String]) -> String {
 
 /// The lane a job belongs to and its shard count: `rust-flow 3/5` and the older `browser-e2e-tests (1/8)` are shards, a job named like a stage is a lane of one.
 fn lane_of_job(job: &str) -> Option<(String, i64)> {
+    let job = job.split_once(" / ").map_or(job, |(caller, _)| caller);
     let tail = |s: &str| s.split_once('/').and_then(|(n, of)| Some((n.trim().parse::<i64>().ok()?, of.trim().parse::<i64>().ok()?)));
     if let Some((head, inner)) = job.strip_suffix(')').and_then(|j| j.rsplit_once(" (")) {
         return tail(inner).and_then(|(_, of)| of_label(head, "").map(|lane| (lane, of)));
@@ -38,6 +40,14 @@ fn lane_of_job(job: &str) -> Option<(String, i64)> {
         }
     }
     of_stage(job, false).map(|lane| (lane.name(), 1))
+}
+
+fn lane_budget(lane: &str) -> (i64, i64) {
+    match lane {
+        "android" => (EXTENDED_CEILING_S, EXTENDED_CEILING_S),
+        "browser" | "rust-flow" | "integration" | "cli-e2e" => (TARGET_S, EXTENDED_CEILING_S),
+        _ => (TARGET_S, TARGET_S),
+    }
 }
 
 /// A step that is not the lane's own work: runner start and stop, checkout, the setup and install actions.
@@ -110,6 +120,9 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
     for lane in names {
         let mut out = Map::new();
         out.insert("lane".into(), json!(lane));
+        let (target, ceiling) = lane_budget(lane);
+        out.insert("targetS".into(), json!(target));
+        out.insert("ceilingS".into(), json!(ceiling));
         if let Some((run, of, list)) = shards.get(lane.as_str()) {
             let slowest = list.iter().max_by_key(|s| s.secs).expect("a lane's run has a job");
             let of_job = |job: &str| steps.iter().filter(|r| text(r, "run_id") == run && text(r, "job") == job).map(|r| (text(r, "step"), r["duration_s"].as_f64().unwrap_or(0.0))).fold((0.0, 0.0), |(setup, work), (name, s)| if is_setup(name) { (setup + s, work) } else { (setup, work + s) });
@@ -125,7 +138,8 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
             out.insert("shards".into(), json!(list.len().max(*of as usize)));
             out.insert("slowestJob".into(), json!(slowest.job));
             out.insert("slowestS".into(), json!(slowest.secs));
-            out.insert("overTarget".into(), json!(slowest.secs > TARGET_S));
+            out.insert("overTarget".into(), json!(slowest.secs > target));
+            out.insert("overCeiling".into(), json!(slowest.secs > ceiling));
             out.insert("setupS".into(), json!(setup.round()));
             out.insert("workS".into(), json!(work.round()));
             out.insert("avgSetupS".into(), json!((split.iter().map(|s| s.0).sum::<f64>() / measured).round()));
@@ -233,6 +247,8 @@ mod tests {
                 json!({"run_id": "200", "job": "rust-flow 2/3", "secs": 250}),
                 json!({"run_id": "200", "job": "rust-flow 3/3", "secs": 240}),
                 json!({"run_id": "200", "job": "ci-gate", "secs": 4}),
+                json!({"run_id": "200", "job": "android 1/1 / android-e2e-tests", "secs": 590}),
+                json!({"run_id": "200", "job": "integration 1/1", "secs": 601}),
                 json!({"run_id": "100", "job": "browser-e2e-tests (1/2)", "secs": 120}),
                 json!({"run_id": "100", "job": "browser-e2e-tests (2/2)", "secs": 100}),
                 json!({"run_id": "100", "job": "rust-flow 1/3", "secs": 999}),
@@ -272,6 +288,11 @@ mod tests {
         assert_eq!(flow["slowestJob"], "rust-flow 1/3");
         let browser = lane("browser");
         assert_eq!((browser["run"].as_str(), browser["shards"].as_i64(), browser["overTarget"].as_bool()), (Some("100"), Some(2), Some(false)));
+        assert_eq!((browser["targetS"].as_i64(), browser["ceilingS"].as_i64()), (Some(300), Some(600)));
+        let android = lane("android");
+        assert_eq!((android["targetS"].as_i64(), android["ceilingS"].as_i64(), android["overTarget"].as_bool()), (Some(600), Some(600), Some(false)));
+        assert_eq!(flow["overCeiling"], false);
+        assert_eq!(lane("integration")["overCeiling"], true);
         // And a job that belongs to no lane (the gate) is not one
         assert!(!snap["lanes"].as_array().unwrap().iter().any(|l| l["lane"] == "ci-gate"));
         assert_eq!((snap["schema"].as_str(), snap["window"]["newestRun"].as_str(), snap["targetS"].as_i64()), (Some("ci-lanes/1"), Some("200"), Some(300)));

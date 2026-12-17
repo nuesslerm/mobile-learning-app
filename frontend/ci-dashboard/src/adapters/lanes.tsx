@@ -10,14 +10,14 @@ async function readLanes(signal: AbortSignal): Promise<LaneSnapshot> {
   return parseLanes(await readJson(lanesUrl, signal));
 }
 
-function Row({ lane, targetS }: { lane: Lane; targetS: number }) {
+function Row({ lane }: { lane: Lane }) {
   const units = lane.oversizedUnits.map((u) => `${u.unit} ${seconds(u.weightS)}`);
   const moved = lane.disagreeingUnits.map((u) => `${u.unit} ${seconds(u.weightS)} → ${seconds(u.lastS)}`);
   return (
     <tr>
       <td>{lane.lane}</td>
       <td>{lane.shards ?? "—"}</td>
-      <td className={lane.overTarget ? "bad" : undefined} title={lane.slowestJob ?? undefined}>{seconds(lane.slowestS)} / {seconds(targetS)}</td>
+      <td className={lane.overCeiling ? "bad" : undefined} title={lane.slowestJob ?? undefined}>{seconds(lane.slowestS)} / {seconds(lane.targetS)}{lane.ceilingS > lane.targetS ? ` · ${seconds(lane.ceilingS)} ceiling` : ""}</td>
       <td>{seconds(lane.setupS)} setup · {seconds(lane.workS)} work</td>
       <td>{rateLabel(lane.sccacheHitRate)} / {rateLabel(lane.nxHitRate)}</td>
       <td title={units.join(", ")}>{lane.oversizedUnits.length || "—"}</td>
@@ -34,7 +34,7 @@ export function LanesPanel() {
   return (
     <section className="panel">
       <div className="panel-heading">
-        <div><h2>Lanes against the {value ? seconds(value.targetS) : "5m"} target</h2><p>Shard count, slowest shard job, setup against work seconds of that job, sccache and Nx hit rates, units over {value ? seconds(value.unitLimitS) : "150s"} and units whose weight moved from their last run</p></div>
+        <div><h2>Lane timing budgets</h2><p>Slowest shard against its target, including setup. Red means it exceeded its ceiling.</p></div>
         <span className="counter">{value ? `run ${value.window.newestRun}` : "—"}</span>
       </div>
       {unavailable && !value ? <p className="table-empty">Lane data is not published for this build.</p> : null}
@@ -43,7 +43,7 @@ export function LanesPanel() {
         <div className="table-scroll">
           <table className="table-compact">
             <thead><tr><th>Lane</th><th>Shards</th><th>Slowest shard</th><th>Its setup / work</th><th>sccache / Nx hits</th><th>Oversized units</th><th>Weight moved</th></tr></thead>
-            <tbody>{value.lanes.map((lane) => <Row key={lane.lane} lane={lane} targetS={value.targetS} />)}</tbody>
+            <tbody>{value.lanes.map((lane) => <Row key={lane.lane} lane={lane} />)}</tbody>
           </table>
         </div>
       ) : null}

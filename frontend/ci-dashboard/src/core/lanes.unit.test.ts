@@ -29,6 +29,18 @@ describe("dashboard lanes", () => {
     expect(lanesOverTarget(parseLanes(snapshot)).map((l) => l.lane)).toEqual(["rust-flow", "node-flow"]);
   });
 
+  it("Given lane-specific budgets, when parsed, then Android meets its target and a slower browser can still meet its ceiling", () => {
+    const parsed = parseLanes({ ...snapshot, lanes: [
+      { lane: "android", slowestS: 590, targetS: 600, ceilingS: 600, overTarget: false, overCeiling: false },
+      { lane: "browser", slowestS: 510, targetS: 300, ceilingS: 600, overTarget: true, overCeiling: false },
+      snapshot.lanes[0],
+    ] });
+    expect(parsed.lanes.map((lane) => [lane.targetS, lane.ceilingS, lane.overCeiling])).toEqual([
+      [600, 600, false], [300, 600, false], [300, 300, true],
+    ]);
+    expect(lanesOverTarget(parsed).map((lane) => lane.lane)).toEqual(["browser", "rust-flow"]);
+  });
+
   it("Given a missing rate and a half, when labelled, then the first is a dash and the second 50%", () => {
     expect([rateLabel(null), rateLabel(0.5)]).toEqual(["—", "50%"]);
   });

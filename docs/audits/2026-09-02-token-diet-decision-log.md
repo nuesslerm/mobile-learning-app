@@ -6019,3 +6019,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Hosted Android run 50040573934 spent 154 s building RCA binaries and 89 s bringing up backends. Direct Nx and backend startup had the checkout's sccache wrapper but never started the configured blob shims. Device lanes now run the RCA target with shared Nx and sccache, and backend startup with shared sccache. The static check rejects those CI build commands when their wrappers are missing.
 - Five static flow tests passed, including planted CI commands with missing wrappers. A loopback cold/warm compile verified the nested wrappers expose both endpoints, keep one stored object, and return a warm compiler hit on a fresh process (3.734 s cold, 2.823 s warm, one sample each). This is reuse evidence rather than a hosted lane timing comparison. Android also spent 260 s running tests, which the compiler cache cannot shorten.
+
+### 2026-12-17 — #131 lane timing budgets
+
+- Keep the ordinary lane target at 300 s. Android uses a 600 s target and ceiling. Browser, Rust flow, direct integration and CLI e2e keep the 300 s target with an explicit 600 s ceiling. Other lanes use 300 s for both. The dashboard reads both values from the ledger export; older published snapshots still parse with their published budget.
+- Hosted run 50047815970 passed. Android completed in 502 s versus 634 s in run 50040573934 (one sample each). Its RCA task hit Nx and took 14 s versus 154 s. Backend startup took 139 s versus 89 s despite 380 shared compiler hits and 72 misses; the tests took 224 s versus 260 s. The overall run meets the new Android budget. The browser lane did not execute on 50047815970.
+- Six Rust observatory tests and 37 dashboard tests passed, including modern reusable-workflow job names and differing targets and ceilings. Dashboard typecheck, lint and production build passed. The published prior dashboard already exposes B2 Native usage and setup's compiler counts.
