@@ -37,7 +37,4 @@ export default flowTestConfig({
       ),
     },
   ],
-}).then((config) => {
-  const owned = process.env.WF_FLOW_TEST_PATHS;
-  return owned ? { ...config, test: { ...config.test, include: JSON.parse(owned) as string[], exclude: configDefaults.exclude } } : config;
 });

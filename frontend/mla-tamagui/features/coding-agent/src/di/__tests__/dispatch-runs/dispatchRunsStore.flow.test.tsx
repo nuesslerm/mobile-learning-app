@@ -3,11 +3,11 @@ import { FlowProviders, renderHook, waitFor } from '@lib/flow-test-harness';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CodingAgentContainer } from '../../src/di/CodingAgentContainer';
-import { DispatchRunsGatewayError, type DispatchRunsGateway } from '../../src/domain/ports';
-import { useDispatchRun, useDispatchRuns } from '../../src/state/useDispatchRuns';
-import { createFixtureDispatchRunsGateway, FIXTURE_DISPATCH_RUN_IDS } from '../../src/testing';
-import { SkinHarness } from '../../src/testing/SkinHarness';
+import { CodingAgentContainer } from '../../CodingAgentContainer';
+import { DispatchRunsGatewayError, type DispatchRunsGateway } from '../../../domain/ports';
+import { useDispatchRun, useDispatchRuns } from '../../../state/useDispatchRuns';
+import { createFixtureDispatchRunsGateway, FIXTURE_DISPATCH_RUN_IDS } from '../../../testing';
+import { SkinHarness } from '../../../testing/SkinHarness';
 
 function wrapperFor(gateway: DispatchRunsGateway) {
   const overrides = { 'coding-agent': { dispatchRuns: { gateway } } };

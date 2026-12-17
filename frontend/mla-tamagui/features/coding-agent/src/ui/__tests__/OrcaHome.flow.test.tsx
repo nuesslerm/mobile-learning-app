@@ -6,7 +6,7 @@ import {
 } from '@lib/flow-test-harness';
 import { BackHandler, Platform } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { app } from '../../__tests__/flowApp';
+import { app } from '../../testing/flowApp';
 
 describe('The default Orca home', () => {
   beforeEach(() => {

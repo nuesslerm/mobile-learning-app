@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { defineConfig, mergeConfig, type UserConfig } from 'vitest/config';
+import { configDefaults, defineConfig, mergeConfig, type UserConfig } from 'vitest/config';
 
 import { FlowReporter } from './flowReporter';
 
@@ -313,7 +313,9 @@ export async function flowTestConfig(
   // mergeConfig's overloads are keyed on the record types it is given; passing
   // defineConfig's return union collapses the second parameter to `never`, so
   // both sides are narrowed to UserConfig for the merge.
-  return options.overrides
+  const config = options.overrides
     ? (mergeConfig(base as UserConfig, options.overrides) as UserConfig)
     : (base as UserConfig);
+  const owned = process.env.WF_FLOW_TEST_PATHS;
+  return owned ? { ...config, test: { ...config.test, include: JSON.parse(owned) as string[], exclude: configDefaults.exclude } } : config;
 }

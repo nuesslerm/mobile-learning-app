@@ -227,33 +227,6 @@
           "ring:testing"
         ]
       }
-    },
-    "test:flow": {
-      "inputs": [
-        "{projectRoot}/src/ui/**/*",
-        "{projectRoot}/src/di/**/*",
-        "{projectRoot}/src/routes/**/*",
-        "{projectRoot}/src/testing/**/*",
-        "{projectRoot}/src/__tests__/**/*",
-        "{projectRoot}/tests/**/*",
-        "{projectRoot}/vitest*.ts",
-        "{projectRoot}/package.json",
-        "{projectRoot}/tsconfig.json",
-        "unitShared",
-        "{workspaceRoot}/frontend/libraries/{skin,tamagui-skin,rn-skin,orca-skin,shadcn-skin,flow-test-harness}/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/tests/flow/mascotRenderer.setup.ts",
-        "{workspaceRoot}/frontend/mla-tamagui/lib/webview/ReactNativeWebView.web.tsx",
-        "^outerRings",
-        "^native"
-      ],
-      "metadata": {
-        "tags": [
-          "on:node",
-          "run:flow",
-          "ring:ui"
-        ]
-      },
-      "cache": true
     }
   }
 }

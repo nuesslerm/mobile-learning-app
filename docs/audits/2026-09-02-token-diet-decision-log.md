@@ -6198,3 +6198,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The pre-migration binary listed 47 flow tests and ran in 3.32 s wall time with compilation warm. The new graph pins 11 cached testing-layer tasks. One Nx run executed the same 47 cases exactly once in 4.62 s. A warm replay hit all 11 entries in 1.26 s. The separate unit run passed 16 tests, and strict Clippy and workflow drift checks passed.
 - The fake program host resolves one exact libtest entry name from its catalog. The flow suite hosts it in the CLI module, and the unit suite exercises the original root-level entry. Both ran with the real fake process protocol.
+
+### 2026-12-17 — #131 infer package-local feature flows for each skin
+
+- Coding-agent's existing Vitest catalog listed 14 files in each of Tamagui and Orca. The generated plan schedules those 28 file and skin pairs exactly once through 12 independently cached targets. All 226 tests passed in 97.87 s wall time at parallelism two. Every target wrote its report. All 12 replayed in 2.65 s. The package typecheck, lint, generated workflow drift and layout checks passed.
+- The package's existing skin dev dependencies drive the matrix. The static check rejects a missing skin dependency, a hand-authored target and distinct module paths that would produce the same target name.

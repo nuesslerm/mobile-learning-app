@@ -1,7 +1,7 @@
 import { routerHarness, screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { app } from '../../__tests__/flowApp';
+import { app } from '../../testing/flowApp';
 import { createMobileDouble } from '../../testing/mobilePort';
 import { createSettingsPortDoubles } from '../../testing/settingsPorts';
 
