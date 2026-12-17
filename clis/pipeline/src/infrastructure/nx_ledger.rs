@@ -129,9 +129,8 @@ fn report(scope: super::ci_units::RunScope<'_>, target: &str, tasks: &[TaskRun],
         *total
     };
     let ratio = if stage_ran + stage_hit == 0 { 1.0 } else { stage_hit as f64 / (stage_ran + stage_hit) as f64 };
-    let mut fields = vec![("stage", scope.stage.to_string()), ("target", target.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))];
-    if let Some((name, lane)) = scope.lane {
-        fields.push(("lane", name.to_string()));
+    let mut fields = vec![(scope.label_key(), stage.to_string()), ("target", target.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))];
+    if let Some(lane) = scope.lane {
         fields.push(("seed_expected", (!lane.has("android") && !lane.has("macos")).to_string()));
     }
     event("info", "nx.stage.summary", &fields);

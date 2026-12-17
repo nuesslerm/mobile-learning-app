@@ -8,25 +8,33 @@ use wf_bucket::ci_metrics::Gauges;
 
 #[derive(Clone, Copy)]
 pub(crate) struct RunScope<'a> {
-    pub stage: &'a str,
-    pub lane: Option<(&'a str, &'a super::ci_lanes::Lane)>,
+    label: &'a str,
+    pub lane: Option<&'a super::ci_lanes::Lane>,
 }
 
 impl<'a> RunScope<'a> {
     pub fn stage(stage: &'a str) -> Self {
-        Self { stage, lane: None }
+        Self { label: stage, lane: None }
+    }
+
+    pub fn lane(name: &'a str, definition: &'a super::ci_lanes::Lane) -> Self {
+        Self { label: name, lane: Some(definition) }
+    }
+
+    pub fn label_key(self) -> &'static str {
+        if self.lane.is_some() { "lane" } else { "stage" }
     }
 
     pub fn label(self) -> &'a str {
-        self.lane.map_or(self.stage, |(name, _)| name)
+        self.label
     }
 
     pub fn weighted(self) -> bool {
-        super::shard_weights::weighted(self.stage)
+        self.lane.map_or_else(|| super::shard_weights::weighted(self.label), super::ci_nx_layout::runtime)
     }
 
     pub fn unit_of(self, task: &str) -> Option<String> {
-        super::shard_weights::unit_of(self.lane.map_or(self.stage, |(_, lane)| lane.kind()), task)
+        super::shard_weights::unit_of(self.lane.map_or(self.label, super::ci_lanes::Lane::kind), task)
     }
 }
 

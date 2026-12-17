@@ -781,7 +781,7 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
             };
             names = shard_names(&names, index, count, &Weights::of_stage(stage));
         }
-        return run_e2e_stage(&nx, &root, RunScope::stage(stage), &names, rest);
+        return run_e2e_stage(&nx, &root, RunScope::stage(stage), stage.trim_end_matches("-e2e-tests"), &names, rest);
     }
     let parallel = match parallelism(rest) {
         Ok(n) => n,
@@ -843,7 +843,11 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
         },
     };
     if tests.is_empty() {
-        println!("{}", json!({"ok": true, "lane": lane, "kinds": []}));
+        if rest.iter().any(|a| a == "--probe") {
+            println!("{}", json!({"ok": true, "lane": lane, "ran": [], "cached": []}));
+        } else {
+            println!("{}", json!({"ok": true, "lane": lane, "kinds": []}));
+        }
         return 0;
     }
     let root = tq::repo();
@@ -855,11 +859,10 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     if tests.iter().any(|test| test["platform"].as_str() != platform) {
         return fail("a lane must use one test runner");
     }
+    let scope = RunScope::lane(lane, &definition);
     if let Some(platform) = platform {
         let names = tests.iter().filter_map(|test| test["name"].as_str().map(str::to_string)).collect::<Vec<_>>();
-        let stage = format!("{platform}-e2e-tests");
-        let scope = RunScope { stage: &stage, lane: Some((lane, &definition)) };
-        return run_e2e_stage(&nx, &root, scope, &names, rest);
+        return run_e2e_stage(&nx, &root, scope, platform, &names, rest);
     }
     if rest.iter().any(|a| a == "--fresh") {
         return fail("--fresh is only supported by device and browser tests");
@@ -868,20 +871,9 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
         Ok(n) => n,
         Err(error) => return fail(error),
     };
-    let selected: HashSet<&str> = tests.iter().filter_map(|test| test["nxTask"].as_str()).collect();
-    let mut groups = Vec::new();
-    for (stage, tests) in plan["stages"].as_object().into_iter().flatten() {
-        let tests: Vec<Value> = tests.as_array().into_iter().flatten().filter(|test| test["nxTask"].as_str().is_some_and(|id| selected.contains(id))).cloned().collect();
-        if !tests.is_empty() {
-            let scope = RunScope { stage, lane: Some((lane, &definition)) };
-            groups.push(run_package_stage(&nx, &root, scope, &tests, plan["sha"].as_str().unwrap_or_default(), parallel));
-        }
-    }
-    let ok = groups.iter().all(|result| result["ok"] == true);
-    let mut summary = if groups.len() == 1 { groups.remove(0) } else { json!({"ok": ok, "groups": groups}) };
-    summary["lane"] = json!(lane);
+    let summary = run_package_stage(&nx, &root, scope, &tests, plan["sha"].as_str().unwrap_or_default(), parallel);
     println!("{summary}");
-    i32::from(!ok)
+    i32::from(summary["ok"] != true)
 }
 
 /// The seconds of work one shard of a lane is sized for.
@@ -1008,8 +1000,10 @@ pub fn stage_of_lane(lane: &str) -> Option<&'static str> {
 pub fn lane_entries(plan: &Value, lane: &str) -> Vec<Value> {
     if plan["lanes"].is_object() {
         let mut seen = HashSet::new();
-        return plan["stages"].as_object().into_iter().flatten().flat_map(|(_, tests)| tests.as_array().into_iter().flatten())
-            .filter(|test| test["lane"] == lane && test["nxTask"].as_str().is_some_and(|id| seen.insert(id))).cloned().collect();
+        let legacy = plan["stages"].as_object();
+        let flat = plan["tests"].as_array().filter(|_| legacy.is_none());
+        return legacy.into_iter().flat_map(|stages| stages.values()).flat_map(|tests| tests.as_array().into_iter().flatten())
+            .chain(flat.into_iter().flatten()).filter(|test| test["lane"] == lane && test["nxTask"].as_str().is_some_and(|id| seen.insert(id))).cloned().collect();
     }
     let Some(stage) = stage_of_lane(lane) else { return Vec::new() };
     lane_tests(stage, lane, plan["stages"][stage].as_array().map_or(&[][..], Vec::as_slice))
@@ -1326,10 +1320,11 @@ fn shard_onto(tests: &[Value], index: usize, count: usize, weights: &Weights, ba
 /// The deployment verification stage tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the
 /// pushed `sha` unless the push left the service's graph alone, when it still runs the commit its image was built from.
 fn run_package_stage(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value], sha: &str, parallel: usize) -> Value {
-    let stage = scope.stage;
+    let stage = scope.label();
+    let key = scope.label_key();
     let shim = match wf_bucket::cache::Shim::start(root, stage_scope()) {
         Ok(shim) => shim,
-        Err(error) => return json!({ "ok": false, "stage": stage, "error": error }),
+        Err(error) => return json!({ "ok": false, (key): stage, "error": error }),
     };
     let mut env: Vec<(&str, String)> = wf_bucket::cache::env_of(&shim);
     let expected = if stage == "deployment-verification-tests" { {
@@ -1362,7 +1357,7 @@ fn run_package_stage(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value
         run_stage_targets(stage, tests, parallel, run);
     }
     let ok = wf_bucket::cache::finish(shim, i32::from(!kinds.iter().all(|k| k["verdict"] == "pass"))) == 0;
-    let mut summary = json!({ "ok": ok, "stage": stage, "kinds": kinds });
+    let mut summary = json!({ "ok": ok, (key): stage, "kinds": kinds });
     if !expected.is_empty() {
         summary["expectedRevisions"] = json!(expected);
     }
@@ -1429,14 +1424,14 @@ fn run_stage_targets(stage: &str, tests: &[Value], parallel: usize, mut run: imp
 /// `--probe` only says which would run, so the job boots the device only for them. Run flags (`-- --update-goldens`) and an
 /// `E2E-Fresh: <platform>` (or `all`) trailer on the commit always run fresh: the trailer buys repeated CI measurements. A fresh run
 /// hands the tests a nonce they hash (`WF_E2E_FRESH`), so they miss and run while Nx and the shared build cache stay on.
-fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], rest: &[String]) -> i32 {
-    let stage = scope.stage;
-    let platform = stage.trim_end_matches("-e2e-tests");
+fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, names: &[String], rest: &[String]) -> i32 {
+    let stage = scope.label();
+    let key = scope.label_key();
     let split = rest.iter().position(|a| a == "--").unwrap_or(rest.len());
     let (own, flags) = (&rest[..split], rest.get(split + 1..).unwrap_or_default());
     let value = |key: &str| own.iter().position(|a| a == key).and_then(|i| own.get(i + 1)).cloned();
     if names.is_empty() {
-        println!("{}", json!({ "ok": true, "stage": stage, "units": [], "ran": [], "cached": [], "note": "the plan has no tests for this stage" }));
+        println!("{}", json!({ "ok": true, (key): stage, "units": [], "ran": [], "cached": [], "note": "the plan has no selected tests" }));
         return 0;
     }
     let sha = value("--sha").unwrap_or_else(tq::head_sha);
@@ -1445,7 +1440,7 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], 
     let fresh = benchmark || !flags.is_empty() || own.iter().any(|a| a == "--fresh") || trailer.lines().map(str::trim).any(|v| v == platform || v == "all");
     let shim = match wf_bucket::cache::Shim::start(root, stage_scope()) {
         Ok(shim) => shim,
-        Err(error) => { println!("{}", json!({ "ok": false, "stage": stage, "error": error })); return 1; }
+        Err(error) => { println!("{}", json!({ "ok": false, (key): stage, "error": error })); return 1; }
     };
     let shim_env = wf_bucket::cache::env_of(&shim);
     // a native test is keyed by the commit whose update it loads: Nx must hash the probe with the commit the run will carry
@@ -1454,7 +1449,7 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], 
         match crate::infrastructure::nx::e2e_misses(nx, root, platform, names, &probe_env) {
             Ok(m) => m,
             Err(e) => {
-                println!("{}", json!({ "ok": false, "stage": stage, "error": e }));
+                println!("{}", json!({ "ok": false, (key): stage, "error": e }));
                 return 1;
             }
         }
@@ -1466,7 +1461,7 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], 
         let ids: Vec<String> = misses.iter().map(|t| format!("e2e-{t}:e2e-{platform}")).collect();
         let why = if fresh || ids.is_empty() { Value::Null } else { wf_bucket::nx_why::probe(root, &ids) };
         let code = wf_bucket::cache::finish(shim, 0);
-        println!("{}", json!({ "ok": code == 0, "stage": stage, "fresh": fresh, "ran": misses, "cached": hits, "why": why }));
+        println!("{}", json!({ "ok": code == 0, (key): stage, "fresh": fresh, "ran": misses, "cached": hits, "why": why }));
         return code;
     }
     let out = value("--out").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".agents/tmp/device-runs").join(&sha[..sha.len().min(9)]));
@@ -1475,8 +1470,8 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], 
     // each test's own run is this wf; WF_E2E_BIN already set (a test's double) is kept
     let me = std::env::var("WF_E2E_BIN").ok().or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string())).unwrap_or_default();
     let mut env = vec![("WF_E2E_BIN", me), ("WF_E2E_SHA", sha.clone()), ("WF_E2E_OUT", out.display().to_string()), ("WF_E2E_STATE", out.join("warm.json").display().to_string()), ("WF_E2E_FLAGS", flags.join(" "))];
-    if let Some((lane, _)) = scope.lane {
-        env.push(("WF_CI_LANE", lane.to_string()));
+    if scope.lane.is_some() {
+        env.push(("WF_CI_LANE", stage.to_string()));
     }
     if fresh {
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
@@ -1501,7 +1496,7 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], 
         warms.extend(s["warms"].as_array().cloned().unwrap_or_default());
     }
     ok = wf_bucket::cache::finish(shim, i32::from(!ok)) == 0;
-    let summary = json!({ "ok": ok, "stage": stage, "sha": sha, "fresh": fresh, "out": out.display().to_string(), "cached": hits, "ran": misses, "units": units, "warms": warms });
+    let summary = json!({ "ok": ok, (key): stage, "sha": sha, "fresh": fresh, "out": out.display().to_string(), "cached": hits, "ran": misses, "units": units, "warms": warms });
     let _ = std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap_or_default());
     println!("{summary}");
     i32::from(!ok)

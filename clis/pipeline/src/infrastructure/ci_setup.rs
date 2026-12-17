@@ -48,46 +48,43 @@ fn planned_task(test: &Value, roots: &BTreeMap<&str, &str>) -> Option<String> {
 fn pin_lanes(plan: &mut Value, graph: &Value, lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>) -> Result<(), String> {
     let nodes = graph["graph"]["nodes"].as_object().ok_or("the Nx graph has no projects")?;
     let roots = nodes.iter().filter_map(|(name, node)| Some((node["data"]["root"].as_str()?, name.as_str()))).collect();
-    let stages = plan["stages"].as_object_mut().ok_or("the test plan has no test lists")?;
-    let mut tasks = Vec::new();
-    for (stage, tests) in stages.iter_mut().filter(|(stage, _)| *stage != "deployment-verification-tests") {
-        let tests = tests.as_array_mut().ok_or_else(|| format!("{stage} is not a test list"))?;
-        for mut test in std::mem::take(tests) {
+    let stages = plan.as_object_mut().and_then(|plan| plan.remove("stages")).ok_or("the test plan has no test lists")?;
+    let stages = stages.as_object().ok_or("the test plan's test lists must be an object")?;
+    let mut tasks = BTreeMap::new();
+    for (stage, tests) in stages.iter().filter(|(stage, _)| *stage != "deployment-verification-tests") {
+        let tests = tests.as_array().ok_or_else(|| format!("{stage} is not a test list"))?;
+        for test in tests {
             let id = planned_task(&test, &roots).ok_or_else(|| format!("cannot identify the Nx task for {test}"))?;
             let (project, target) = id.split_once(':').expect("planned task has a project and target");
             let targets = nodes.get(project).and_then(|node| node["data"]["targets"].as_object()).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
             let config = targets.get(target).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
             if config["metadata"]["job"] == "none" {
-                let before = tests.len();
                 let prefix = format!("{target}:");
-                for part in targets.keys().filter(|key| key.strip_prefix(&prefix).is_some_and(|suffix| suffix.rsplit(':').next().is_some_and(|n| n.parse::<u32>().is_ok()))) {
-                    let mut slice = test.clone();
-                    let id = format!("{project}:{part}");
-                    slice["nxTask"] = json!(id);
-                    slice["script"] = json!(part);
-                    tasks.push(id);
-                    tests.push(slice);
-                }
-                if tests.len() == before {
+                let mut parts = targets.keys().filter(|key| key.strip_prefix(&prefix).is_some_and(|suffix| suffix.rsplit(':').next().is_some_and(|n| n.parse::<u32>().is_ok()))).peekable();
+                if parts.peek().is_none() {
                     return Err(format!("local aggregate {id} has no numbered CI targets in the Nx graph"));
                 }
+                for part in parts {
+                    let mut slice = test.clone();
+                    slice["script"] = json!(part);
+                    tasks.entry(format!("{project}:{part}")).or_insert(slice);
+                }
             } else {
-                test["nxTask"] = json!(id);
-                tasks.push(id);
-                tests.push(test);
+                tasks.entry(id).or_insert_with(|| test.clone());
             }
         }
     }
-    tasks.sort();
-    tasks.dedup();
-    let assigned = super::ci_lanes::read(graph, &tasks)?;
-    for test in stages.values_mut().filter_map(Value::as_array_mut).flatten() {
-        let Some(id) = test["nxTask"].as_str() else { continue };
-        let lane = assigned.get(id).ok_or_else(|| format!("planned test {id} has no lane"))?;
-        let unit = super::ci_nx_layout::unit_of_task(lane, id).ok_or_else(|| format!("planned test {id} has no shard unit"))?;
+    let assigned = super::ci_lanes::read(graph, &tasks.keys().cloned().collect::<Vec<_>>())?;
+    let mut tests = Vec::with_capacity(tasks.len());
+    for (id, mut test) in tasks {
+        let lane = assigned.get(&id).ok_or_else(|| format!("planned test {id} has no lane"))?;
+        let unit = super::ci_nx_layout::unit_of_task(lane, &id).ok_or_else(|| format!("planned test {id} has no shard unit"))?;
+        test["nxTask"] = json!(id);
         test["lane"] = json!(lane.name());
         test["unit"] = json!(unit);
+        tests.push(test);
     }
+    plan["tests"] = json!(tests);
     plan["lanes"] = json!(lanes.iter().map(|(name, (lane, _))| (name, &lane.tags)).collect::<BTreeMap<_, _>>());
     Ok(())
 }
@@ -282,6 +279,8 @@ mod tests {
         let weights = Weights { units: BTreeMap::from([("crate-a".into(), 5)]), default: SHARD_TARGET_S };
         // Then the old lane is empty and the new lane owns one identified task and weighted unit
         assert!(lane_entries(&plan, "rust-flow").is_empty());
+        assert!(plan.get("stages").is_none());
+        assert_eq!(plan["tests"].as_array().unwrap().len(), 1);
         assert_eq!(checks.len(), 1);
         assert_eq!(checks[0]["nxTask"], "crate-a:cargo-flow");
         assert_eq!(checks[0]["unit"], "crate-a");

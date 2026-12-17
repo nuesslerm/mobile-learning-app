@@ -6063,3 +6063,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - [Full run 50062274835](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50062274835) uploaded ten ledgers across setup, browser and Android. The six non-device lanes started the sampler but had no final upload. They now use the same upload action with the generated lane and shard index in each artifact name. The existing report job can merge those rows into Postgres.
 - The [Android shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50062274835/job/154342554853) spent 3 s in the existing action and produced a 25,588-byte ledger archive. This is one hosted reference sample. Ten generator unit tests passed, regeneration produced zero drift, and the emitted workflow added one final upload per non-device lane without adding jobs or changing their dependencies.
+
+### 2026-12-17 — #131 direct lane execution
+
+- The full local plan had the same 478 exact tasks, nine lane labels, unit identities and ordered shard assignments with the same weights. The new artifact has a single test list and uses 190,582 bytes versus 197,734 bytes before. One local full setup sample took 5.36 s with saved weights.
+- Pinned runners use their selected tasks directly. Tests with the same project set can share one Nx call, and different project sets keep their exact targets. The probe passes the explicit platform to Nx. Lane labels now control timing capture for graph-backed jobs, including Android. Existing local stage callers and historical plans retain read compatibility. All 164 pipeline units and the 30 planning flows passed.
