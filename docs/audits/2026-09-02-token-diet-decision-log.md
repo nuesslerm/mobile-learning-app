@@ -6217,3 +6217,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 ### 2026-12-17 — #131 default developer cache wrappers to the shared profile
 
 - The no-config flow passed in 2.25 s. A clean developer home read an Nx result from its shared blob store. The existing disk-only fixture still ran locally when explicitly selected. The default now consults the same vault-backed profile as hosted CI, where R2 is enabled.
+
+### 2026-12-17 — #131 cache Orca mobile-bundle flow modules independently
+
+- One local sample with warm compiler outputs after the baseline took 10.57 s from a fresh Nx cache, including 3.8 s for the three tasks. All four original tests passed. Replaying all three targets took 4.51 s wall time, including 113 ms for Nx task replay. The baseline ran all four tests in 47.06 s with a colder compiler state. These samples verify cache behavior under different build conditions.
+- A temporary edit to the generated-bundle test module executed that target alone and replayed the recorded-manifest and wire-replay targets. The pinned planner listed each owner once. The graph includes the recorded manifest among the inputs.

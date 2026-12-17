@@ -12,7 +12,7 @@ doctest = false
 # `wf-mimic` replays it against examples/mimic_orca_bundle.rs, the host's chunk window behind a mimic-driver/1 process.
 [package.metadata.flow]
 uses = ["wf-mimic"]
-inputs = ["fixtures/**", "examples/**"]
+inputs = ["fixtures/**", "examples/**", "../cassettes/orca-v1.4.259-recorded/interactions.jsonl"]
 
 [features]
 # The recorded set as test data, and the bundle files generated from it.
