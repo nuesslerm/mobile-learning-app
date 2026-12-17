@@ -14,7 +14,7 @@ use blob_cache::stores::{self, ConfigError, BUILD_CACHE};
 use blob_cache::Stores;
 use blob_cache::domain::{self, Budget, Generation, Kind, Pins, Refusal, WriteFacts};
 use blob_cache::domain::Stats;
-use blob_cache::{Cache, NxServer, SccacheServer, Writes};
+use blob_cache::{placement, Cache, NxServer, SccacheServer, Writes};
 use crate::infrastructure::ci_metrics::{self, Gauges};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -24,7 +24,27 @@ use std::time::Instant;
 /// The build cache's stores from the environment, then the vault: `Ok(None)` is no store declared, a run with no shared cache.
 pub fn open_stores(write: bool) -> Result<Option<Stores>, ConfigError> {
     let values = secrets::load_values(&stores::keys(&BUILD_CACHE, write));
-    stores::open(&BUILD_CACHE, write, &|key| values.get(key).cloned().flatten(), cli_http::Via::Environment)
+    Ok(stores::open(&BUILD_CACHE, write, &|key| values.get(key).cloned().flatten(), cli_http::Via::Environment)?.map(placed))
+}
+
+/// `WF_CACHE_WRITE_COPIES` sets how many stores a write lands on; `WF_CACHE_USAGE`, a file holding a `wf ci cost` line, weighs the stores
+/// with each provider's use this month. Every job of a run must see the same values (or none), or their orders differ and reads cost more.
+fn placed(mut stores: Stores) -> Stores {
+    if let Ok(text) = std::env::var("WF_CACHE_WRITE_COPIES") {
+        match text.trim().parse::<usize>() {
+            Ok(copies) if copies > 0 => stores = stores.with_copies(copies),
+            _ => eprintln!("wf: WF_CACHE_WRITE_COPIES is not a whole number above 0; the committed writeCopies applies"),
+        }
+    }
+    if let Some(path) = std::env::var_os("WF_CACHE_USAGE").filter(|p| !p.is_empty()) {
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let costs = serde_json::from_str::<serde_json::Value>(&text).ok().or_else(|| text.lines().rev().find_map(|line| serde_json::from_str(line).ok()));
+        match costs {
+            Some(costs) => stores = stores.with_usage(&placement::used_from_costs(&costs)),
+            None => eprintln!("wf: WF_CACHE_USAGE names no readable `wf ci cost` line; the stores are weighed by list price alone"),
+        }
+    }
+    stores
 }
 
 /// What counts as a change when the guard asks whether the tree is clean.
@@ -196,9 +216,9 @@ impl Shim {
         let mut shim = Shim { server: None, cache: None, compiles: None, disk_compiles, started: Instant::now() };
         if blob_nx || blob_compiles {
             if let Some((stores, writes)) = blob_store(root, scope, budget) {
-                let cache = Arc::new(Cache::open(stores.clone(), budget.clone(), writes.clone()));
+                let cache = Arc::new(Cache::open(stores.with_own_counts(), budget.clone(), writes.clone()));
                 if blob_compiles {
-                    shim.compiles = compiles(stores, budget, &writes, cache.generation());
+                    shim.compiles = compiles(stores.with_own_counts(), budget, &writes, cache.generation());
                 }
                 if blob_nx {
                     shim.serve_nx(cache.clone());

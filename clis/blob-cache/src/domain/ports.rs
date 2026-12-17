@@ -1,6 +1,6 @@
 //! What the cache needs from a blob store. Two ports, so the credential that runs on every push can read and write but never
 //! list or delete: `BlobStore` is the data plane, `BlobAdmin` the operator's.
-use crate::domain::Key;
+use crate::domain::{Key, StoreSplit};
 use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
@@ -77,6 +77,11 @@ pub trait BlobStore: Send + Sync {
     fn requests_per_put(&self, _if_absent: bool) -> u64 {
         1
     }
+
+    /// What each store of a list has answered so far, for the run's stats; a single store has no split.
+    fn split(&self) -> Vec<StoreSplit> {
+        Vec::new()
+    }
 }
 
 impl<T: BlobStore + ?Sized> BlobStore for Arc<T> {
@@ -102,6 +107,10 @@ impl<T: BlobStore + ?Sized> BlobStore for Arc<T> {
 
     fn requests_per_put(&self, if_absent: bool) -> u64 {
         (**self).requests_per_put(if_absent)
+    }
+
+    fn split(&self) -> Vec<StoreSplit> {
+        (**self).split()
     }
 }
 

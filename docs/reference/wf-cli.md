@@ -1179,12 +1179,20 @@ list, and one entry names one store by its URL scheme:
 A credential is never part of a URL (one that is gets the entry refused) and never
 printed. region defaults to auto; path_style=1 puts the bucket in the path instead
 of the host name; plain http is accepted only for a loopback host.
-With several entries every one is a real member: a read tries them in order and
-returns the first hit, a write goes to every one. The write list names the same
-stores in the same order as the read list, and it resolves only where a write is
-allowed (a push to dev). A store that fails is passed over: a read comes from the
-stores that answer, a write counts when any store took it, and a store that fails
-five calls in a row is left out for the rest of the run (one stderr line says so).
+With several entries each key has its own order of the stores, the same on every
+machine: weighted rendezvous hashing of the key over the stores, each weighted by
+what a GB of cache costs a month on its provider (clis/blob-cache/data/store-prices.json:
+list prices with the free tier used first; R2, B2 and Azure are priced, any other
+store gets the mean weight). A write goes to the first store of the key's order
+(placement.writeCopies in that file, or WF_CACHE_WRITE_COPIES, for more copies), a
+read asks the stores in the key's order and returns the first hit, and the
+generation pointer is written to every store. WF_CACHE_USAGE, a file holding a
+`wf ci cost` line, weighs the stores with each provider's use this month; every job
+of a run must see the same file, or none. The write list names the same stores in
+the same order as the read list, and it resolves only where a write is allowed (a
+push to dev). A store that fails is passed over: the key's next store takes the
+write, a read comes from the stores that answer, and a store that fails five calls
+in a row is left out for the rest of the run (one stderr line says so).
 Only when no store answers is it an error, and that error names the store. A list
 of one store therefore fails as before. `wf ci preflight` probes each store and
 fails only when none answers; with some down it warns and names them.
@@ -1205,7 +1213,8 @@ Every run ends with one stderr line, `wf: build cache <json>`:
    "lastFailure": null | {"class": "unreachable" | "credential" | "rejected" | "quota-exceeded", "status": n | null},
    "requests": n, "bytes": n,
    "degraded": null | "unreachable" | "credential" | "budget",
-   "latencyMs": {"get": T, "put": T, "exists": T}}   T = {"n", "sumMs", "maxMs"}
+   "latencyMs": {"get": T, "put": T, "exists": T},   T = {"n", "sumMs", "maxMs"}
+   "stores": {"<name>": {"share", "calls", "hits", "puts", "failures", "bytesRead", "bytesWritten"}}}
 hits and misses count reads, puts the entries written, skipped the calls that
 sent nothing (cold, read-only, too large, or an entry already there), quotaExceeded
 the writes the tenancy's full Object Storage refused (HTTP 400 StorageQuotaExceeded;
@@ -1217,6 +1226,9 @@ them, their total and the slowest, in milliseconds (a put is the whole call,
 with its existence check). droppedPuts counts the writes that were wanted and did
 not land (a read-only run is not one: its refusal has its own event), lastFailure the
 class and HTTP status of the last store call that failed, never the store's words.
+stores is there only for a list of several: each store by a short name (provider and
+bucket, never an endpoint), the share of keys it comes first for, and what this run
+sent it.
 
 Each operation also leaves one structured event on stderr (logfmt, source `ci-cache`):
 `cache.restore` / `cache.save` (pnpm, metro, with `error_class` and `error_status` when
@@ -1226,7 +1238,8 @@ run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `gate.seeding`, `nx.stage.summary`, `drift.report`. The same steps send gauges to the
 Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
 (labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
-ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
+ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
+ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
 ci.gate.seeded{stage}, ci.drift.tasks_drifted. Best effort: at most 2 seconds, never
 a failed run; WF_CI_METRICS=off turns them off.
 

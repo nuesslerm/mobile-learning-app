@@ -229,7 +229,7 @@ impl<S: BlobStore> Cache<S> {
 
     pub fn stats(&self) -> Stats {
         let state = self.lock();
-        Stats { requests: state.meter.requests(), bytes: state.meter.bytes(), degraded: state.breaker.open(), ..state.stats.clone() }
+        Stats { requests: state.meter.requests(), bytes: state.meter.bytes(), degraded: state.breaker.open(), stores: self.store.split(), ..state.stats.clone() }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
