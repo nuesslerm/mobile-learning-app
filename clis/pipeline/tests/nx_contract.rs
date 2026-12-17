@@ -1,5 +1,5 @@
 //! The Nx cache's contract (owner, 18 Oct): a task runs again exactly when one of its inputs changed and is replayed exactly when none did,
-//! proved against the real Nx on a copy of this repository (`flow/nx_cache.rs`) and on a fixture of cargo workspaces (`flow/nx_crates.rs`),
+//! proved against the real Nx on a copy of this repository and on a fixture of cargo workspaces (`flow/nx_crates.rs`),
 //! and the build cache shim's own contract with Nx (`flow/cache_contract.rs`). It is its own test binary, the `cargo-contract` task of this crate, because it takes minutes (real Nx
 //! runs over a hundred projects, dozens of times): `wf ci plan tests` runs it when a file that can move the contract changed, and the
 //! pipeline's other flow tests (`flow.rs`) run on every change to the crate.
@@ -10,6 +10,19 @@ mod support;
 mod cache_contract;
 #[path = "flow/nx_cache.rs"]
 mod nx_cache;
+
+#[path = "nx_contract/e2e_fresh.rs"]
+mod e2e_fresh;
+
+#[path = "nx_contract/integration_replay.rs"]
+mod integration_replay;
+
+#[path = "nx_contract/cli_e2e_selection.rs"]
+mod cli_e2e_selection;
+
+#[path = "nx_contract/service_check_replay.rs"]
+mod service_check_replay;
+
 #[path = "flow/nx_crates.rs"]
 mod nx_crates;
 #[path = "flow/nx_hash.rs"]

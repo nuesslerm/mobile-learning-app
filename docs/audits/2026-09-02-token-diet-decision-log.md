@@ -6125,3 +6125,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The first deployment split declared `deploy_legs.rs` as a group-owned file. Nx therefore excluded it from the bare flow target even though that target runs its tests. The Docker-build tests also shared a fixture declared inside the independently cached shipping test module. Both files now sit in the shared input set or the common support directory.
 - The real Nx shared-input and replay flow passed in 41.14 s. Fourteen `ci_build` tests took 5.81 s and the pointer flow took 2.35 s on the Mac. The generated job graph stayed the same, and the per-group inputs now explicitly include the common fixture and case helper.
+
+### 2026-12-17 — #131 measure the four Nx cache contracts independently
+
+- The old `nx_cache` group took 152.805 s in hosted run 50090410052, including 84.37 s in the test binary. Setup pinned its historical weight at 459 s in run 50093980409, where it replayed. Give the four cases fresh unit IDs so the planner can measure each one and pack the units independently.
+- All four flow tests passed on the Mac in 63.33 s, 43.57 s, 46.77 s and 97.95 s in declaration order. These local test spans exclude compilation. The exact test list still contains 35 cases, and the pinned plan names the four new `rust-flow` targets once each. The graph excludes sibling case files and includes the shared fixture across all consumers. Strict Clippy, actionlint and the workflow drift check passed.

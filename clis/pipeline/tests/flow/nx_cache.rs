@@ -1,8 +1,4 @@
-//! The Nx cache's contract (owner, 18 Oct): a task runs again exactly when one of its inputs changed, and is replayed exactly
-//! when none did. The workspace is a copy of this repository's files with its real `nx.json`, the plugins in `tooling/nx` and
-//! the real Nx; only the work is doubled: the `wf` an e2e target calls, the package scripts and `cargo test` write the task
-//! they ran to a log (a replay prints the same output, so the log, not the output, says what ran). Each case edits one file,
-//! runs the pinned lane through `wf test run --lane`, compares what ran with what must, and puts the file back.
+//! The contract tests use a copy of the real Nx workspace. Task doubles write a log so tests can distinguish execution from replay.
 use crate::support::{lane_plan, lane_task, repo_root, run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -199,7 +195,7 @@ pub(crate) fn package_plan(w: &Workspace) -> PathBuf {
     w.plan("node-checks", &["on:node", "run:checks"], checks(&HARNESS))
 }
 
-fn checks(projects: &[&str]) -> Vec<Value> {
+pub(crate) fn checks(projects: &[&str]) -> Vec<Value> {
     projects.iter().flat_map(|project| [("typecheck", "typecheck"), ("lint", "lint"), ("unit", "test:unit")]
         .map(|(kind, target)| lane_task(kind, &format!("{project}:{target}"), project))).collect()
 }
@@ -214,130 +210,6 @@ pub(crate) fn ran(lines: &[String]) -> BTreeSet<String> {
     lines.iter().cloned().collect()
 }
 
-#[test]
-fn an_e2e_fresh_trailer_runs_the_stage_fresh() {
-    let w = Workspace::copy();
-    // Given a copy that is a git repository from the start (Nx honours .gitignore only inside one, so the hashes move with it)
-    w.commit("The copy");
-    // And every focused test passed once on each harness, so nothing would run
-    for platform in ["browser", "android"] {
-        let (r, _) = w.run_lane(platform, &w.e2e_plan(platform), &[]);
-        assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
-    }
-    assert_eq!((w.would_run("browser"), w.would_run("android")), (set(&[]), set(&[])));
-    // And when the browser job builds the web export into the app's dist before its tests (git ignores it), nothing would run: a
-    // built export is a product of the inputs the tests are keyed on, not one of them
-    w.with_edit("frontend/mla-tamagui/dist/index.html", || assert_eq!((w.would_run("browser"), w.would_run("android")), (set(&[]), set(&[])), "a built export is no input"));
-    w.with_edit("frontend/mla-tamagui/dist/wf-export.json", || assert_eq!(w.would_run("browser"), set(&[]), "its stamp is no input"));
-
-    // When the head commit carries `E2E-Fresh: android` and changes nothing
-    let sha = w.commit("Measure the Android units again\n\nE2E-Fresh: android");
-    // Then the Android probe names every test, and the browser stage stays replayed: the trailer names one platform
-    assert_eq!((w.would_run("browser"), w.would_run_at("android", &sha)), (set(&[]), set(&ANDROID)));
-    // When the Android stage runs at that commit, Then every test ran though its inputs are unchanged, and the summary says why
-    let (r, did) = w.run_lane_at("android", &w.e2e_plan("android"), &sha, &[]);
-    assert_eq!((r.exit_code, did), (0, ANDROID.iter().map(|t| format!("e2e android {t}")).collect()), "{}", r.stdout);
-    assert_eq!(last_line(&r)["fresh"], json!(true), "{}", r.stdout);
-
-    // When the trailer says `all`, Then both stages run fresh
-    let all = w.commit("Measure everything\n\nE2E-Fresh: all");
-    assert_eq!((w.would_run_at("browser", &all), w.would_run_at("android", &all)), (set(&BROWSER), set(&ANDROID)));
-    // And at a later commit without it the browser tests are replayed again, and the Android ones run: each loads the update of its own commit
-    let later = w.commit("An ordinary commit");
-    assert_eq!((w.would_run_at("browser", &later), w.would_run_at("android", &later)), (set(&[]), set(&ANDROID)));
-}
-
-#[test]
-fn integration_scripts_are_planned_in_the_integration_stage_run_through_nx_and_replayed_when_nothing_changed() {
-    let w = Workspace::copy();
-    // Given a service package whose test:integration only logs its run; the `cargo -p` it names is what links it to a crate
-    let (name, root) = w.roots(&["@app/remote-chat-agent"]).remove(0);
-    let manifest = w.path(&format!("{root}/package.json"));
-    let mut m: Value = serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
-    m["scripts"]["test:integration"] = json!(format!("echo '{name} test:integration' >> \"$RAN_LOG\" # cargo test --locked -p rca-core"));
-    std::fs::write(&manifest, serde_json::to_string_pretty(&m).unwrap()).unwrap();
-    // And a copy that is a git repository, so a change is a commit to plan from
-    let base = w.commit("The copy");
-    let source = format!("{root}/rs/src/main.rs");
-    let only = set(&[format!("{name} test:integration").as_str()]);
-
-    w.with_edit(&source, || {
-        // When a file of that package changes in a commit
-        assert!(crate::support::git_command().args(["add", &source]).current_dir(w.dir.path()).status().unwrap().success());
-        let sha = w.commit("Change the service");
-        let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
-        assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
-        let plan = last_line(&r);
-        // Then the plan lists one integration task for the package's script.
-        let integration: Vec<Value> = plan["tasks"].as_array().unwrap().iter().filter(|task| task["kind"] == "integration")
-            .map(|task| json!({ "package": task["package"], "script": task["script"], "why": task["why"] })).collect();
-        assert_eq!(integration, [json!({ "package": name, "script": "test:integration", "why": ["changed"] })], "{plan}");
-        // And the integration lane runs it.
-        let planned = w.plan("integration", &["run:integration"], vec![lane_task("integration", &format!("{name}:test:integration"), &name)]);
-        let (r, did) = w.run_lane_at("integration", &planned, &sha, &[]);
-        assert_eq!((r.exit_code, did), (0, only.clone()), "{}\n{}", r.stdout, r.stderr);
-        assert_eq!(last_line(&r)["kinds"].as_array().unwrap().iter().map(|k| (k["kind"].clone(), k["target"].clone())).collect::<Vec<_>>(), vec![(json!("integration"), json!("test:integration"))], "{}", r.stdout);
-
-        // When the stage runs again with nothing changed, Then Nx replays it: the log shows no second run
-        let (r, did) = w.run_lane_at("integration", &planned, &sha, &[]);
-        assert_eq!((r.exit_code, did), (0, ran(&[])), "{}\n{}", r.stdout, r.stderr);
-        // When the crate its script names changes, Then it runs again: the plugin links every script's crates
-        w.with_edit("libraries/rca-core/src/file_store.rs", || assert_eq!(w.run_lane_at("integration", &planned, &sha, &[]).1, only.clone()));
-        // And once the crate is back, it is replayed again
-        assert_eq!(w.run_lane_at("integration", &planned, &sha, &[]).1, ran(&[]));
-    });
-}
-
-#[test]
-fn a_crate_with_an_e2e_binary_has_distinct_e2e_and_flow_tasks() {
-    let w = Workspace::copy();
-    // Given the copy's files tracked (crates are found through the manifests git lists) and a commit that changes a crate holding
-    // both tests/flow.rs and tests/e2e.rs
-    w.commit("The copy");
-    assert!(crate::support::git_command().args(["add", "-A"]).current_dir(w.dir.path()).status().unwrap().success());
-    let base = w.commit("The copy, tracked");
-    let source = "clis/wf-bench/src/infrastructure/bench.rs";
-    w.with_edit(source, || {
-        assert!(crate::support::git_command().args(["add", source]).current_dir(w.dir.path()).status().unwrap().success());
-        let sha = w.commit("Change the bench");
-        // When the changed tests are planned
-        let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
-        assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
-        let plan = last_line(&r);
-        // Then the plan selects both binaries as separate tasks for the crate.
-        let count = |kind: &str| plan["tasks"].as_array().unwrap().iter().filter(|task| task["kind"] == kind && task["crate"] == "wf-bench").count();
-        assert_eq!((count("e2e"), count("flow"), count("e2e-smoke")), (1, 1, 0), "{plan}");
-    });
-}
-
 pub(crate) fn last_line(r: &RunResult) -> Value {
     serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap_or_else(|_| panic!("{}", r.stdout))
-}
-
-#[test]
-fn a_change_to_only_a_service_s_container_files_or_docs_reruns_none_of_its_typecheck_lint_or_unit_tests() {
-    let w = Workspace::copy();
-    let plan = w.plan("node-checks", &["on:node", "run:checks"], checks(&["@app/remote-chat-agent", "@app/leetcode-backend"]));
-    let all = |name: &str, scripts: &[&str]| -> BTreeSet<String> { scripts.iter().map(|s| format!("{name} {s}")).collect() };
-    let agent = all("@app/remote-chat-agent", &["typecheck", "lint", "test:unit"]);
-
-    // Given every task passed once
-    let (r, did) = w.run_lane("node-checks", &plan, &[]);
-    assert_eq!(r.exit_code, 0, "{}", r.stderr);
-    assert_eq!(did, agent.union(&all("@app/leetcode-backend", &["typecheck", "lint", "test:unit"])).cloned().collect::<BTreeSet<_>>());
-    // When only a Dockerfile, a compose file or a doc of the package changes, Then none of them runs again
-    let replayed = [
-        ("the agent's Dockerfile", "backend/remote-chat-agent/Dockerfile"),
-        ("the executor image's Dockerfile", "infra/rca-exec/Dockerfile"),
-        ("the agent's compose file", "backend/remote-chat-agent/docker-compose.prod.yml"),
-        ("a doc beside the sources", "backend/remote-chat-agent/core/NOTES.md"),
-        ("the backend's Dockerfile", "backend/leetcode-backend/Dockerfile"),
-        ("the backend's compose file", "backend/leetcode-backend/docker-compose.yml"),
-    ];
-    for (what, file) in replayed {
-        w.with_edit(file, || assert_eq!(w.run_lane("node-checks", &plan, &[]).1, ran(&[]), "{what}: {file}"));
-    }
-    // And when a source or a test of the package changes, Then its tasks run again
-    w.with_edit("backend/remote-chat-agent/tests/e2e/added.ts", || assert_eq!(w.run_lane("node-checks", &plan, &[]).1, agent, "a TypeScript test"));
-    w.with_edit("backend/remote-chat-agent/core/src/lib.rs", || assert_eq!(w.run_lane("node-checks", &plan, &[]).1, set(&["@app/remote-chat-agent typecheck", "@app/remote-chat-agent test:unit"]), "a source of a crate the package runs: its dependency, not the package's own file"));
 }
