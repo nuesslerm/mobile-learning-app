@@ -1891,7 +1891,7 @@ Usage: wf ci [options] [command]
 What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
 request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
-everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci proven` names the shards that already passed on the same inputs, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
+everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
 keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-lane snapshot of the CI Observatory.
 
 Options:
@@ -1916,8 +1916,6 @@ Commands:
   graph [options] [workflow...]
                        The job graph of workflow files, reusable workflows
                        expanded and stage-gated jobs dropped.
-  proven [options]     The shards of a stage that already passed on the same
-                       inputs, so they need no runner.
   cost                 Postgres and blob billing, usage and explicit estimates,
                        with a separate conservative cache-placement snapshot.
   cache-health [options]
@@ -1962,7 +1960,7 @@ wf ci plan mimic --file - --github-output < message.txt
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci plan <tags|tests|shard-keys|needs|shard-weights|legs|mimic> [options]
+Usage: wf ci plan <tags|tests|setup|needs|shard-weights|legs|mimic> [options]
 
 Everything the pipeline decides before its jobs run, in one place; the setup job of
 ci-compiled-graph.yml calls it. Each
@@ -1978,11 +1976,6 @@ its jobs read to $GITHUB_OUTPUT.
   shard-weights --report [--run <id>] [--plan <path>] [--send] [--db-file <path>]
                          compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
                          observations are null. Reports without a plan reconstruct historical stages. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
-  shard-keys --stage <s> --count <n> --plan <file> [--units]
-                         one key per shard (a JSON array) from the crates it runs, the same in every commit that plans the same crates: the
-                         integration shards' concurrency group: the crates plus a fingerprint of their inputs, so a later commit with the same crates and inputs queues
-                         behind the earlier one and a changed crate starts at once. [--repo <dir>] for the repository. --units prints each shard's unit names instead
-                         (a JSON array of arrays), so the shards' union can be set against the plan's whole list.
   needs --stage core --shard <i> --count <n> --plan <file> [--github-output]
                          the tools the core-tests machine of shard i installs, {playwright, ffmpeg, restic-sqlite, bun, java, rust, references, opencode,
                          browser-harness} as booleans: the union over the units of flow shard i and typecheck-lint-unit-tests shard count+1-i (data/test-needs.json);
@@ -2533,46 +2526,6 @@ Options:
   --dir <path>             the workflows directory (default .github/workflows)
   --keep-inactive          keep the jobs that are false for their inputs
   -h, --help               display help for command
-```
-
-</details>
-
-### `wf ci proven`
-
-The shards of a stage that already passed on the same inputs
-
-Usage: `wf ci proven --stage <stage> --count <n> --plan <file> [--fresh] [--no-lookup] [--github-output]`
-
-Examples:
-
-```sh
-wf ci proven --stage integration-tests --count 4 --plan plan.json --github-output
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci proven --stage <stage> --count <n> --plan <file> [--fresh] [--no-lookup] [--github-output]
-
-Which shards of a test stage already passed on the same inputs, so the workflow gives them no runner. A shard passed when a job marked it: the
-marker is a GitHub Actions cache entry named `proven-<stage>-<fingerprint>` that the shard's job saves after it passed (never a push of the
-state ref, which a job cannot do), and this verb asks the Actions cache API for it, on the run's own ref (GITHUB_REF). The fingerprint is the shard's
-key (its crates, what they depend on, the lock file) and the git object ids of what every test reads (.github, nx.json, mise.toml,
-rust-toolchain.toml, tooling, e2e). A shard of packages, a shard with no unit and a shard of a crate that declares `package.metadata.flow` inputs always run:
-their key does not cover what they read. --fresh (a run with the caches off) and --no-lookup prove nothing. An unreadable API proves nothing either.
-Prints one JSON line {schema: "ci-proven/1", ok, stage, count, run: [shards to run], proven: [shards to skip], shards: [{shard, key, proven, why}], warnings}.
-With --github-output it appends <stage_with_underscores>_run_shards=<json list> and <stage_with_underscores>_proof_keys=<json list, "" first so the 1-based
-matrix shard indexes it, "" for a shard that cannot be marked> to $GITHUB_OUTPUT. The repository and token are the run's own (GITHUB_REPOSITORY, GITHUB_TOKEN).
-
-Options:
-  --stage <stage>      the stage whose shards are asked about (integration-tests, cli-e2e-tests, ...)
-  --count <n>          how many shards the stage is dealt over
-  --plan <file>        the plan (`wf ci plan tests --json`)
-  --repo <dir>         the checkout the fingerprints are read from (default the current repository)
-  --fresh              prove nothing: every shard runs
-  --no-lookup          prove nothing, but still print the keys
-  --github-output      also write the step outputs
-  -h, --help           display help for command
 ```
 
 </details>

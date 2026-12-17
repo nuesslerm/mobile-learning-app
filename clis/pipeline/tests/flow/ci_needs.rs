@@ -77,19 +77,13 @@ fn a_machine_needs_the_union_of_its_flow_shard_and_the_mirrored_typecheck_shard_
     let flows = [flow("rca-exec"), flow("deploy"), flow("wf-kit"), flow("secrets")];
     let units = [unit("wf-kit"), unit("exec-testkit"), unit("secrets"), json!({"kind": "unit", "package": "@lib/logging", "dir": "libraries/logging/ts", "script": "test:unit", "why": ["all"]})];
     let map = mapping();
-    let names = |stage: &str, i: usize| -> Vec<String> {
-        let dir = tempfile::tempdir().unwrap();
-        let plan = dir.path().join("plan.json");
-        std::fs::write(&plan, json!({"sha": "abc", "stages": {"flow-tests": flows, "typecheck-lint-unit-tests": units}}).to_string()).unwrap();
-        let r = run_wf(&["ci", "plan", "shard-keys", "--stage", stage, "--count", "2", "--plan", &plan.display().to_string(), "--units"], &RunOpts::default());
-        serde_json::from_str::<Vec<Vec<String>>>(r.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", r.stdout, r.stderr))[i - 1].clone()
-    };
+    let held = [vec!["deploy", "@lib/logging", "secrets"], vec!["rca-exec", "secrets", "wf-kit", "exec-testkit"]];
     for shard in [1usize, 2] {
         // When the verb is asked for one machine
         let n = needs(&flows, &units, shard, 2);
         // Then each tool is on exactly when a unit of flow shard i or typecheck shard 3 - i is listed with it
-        let held: Vec<String> = names("flow-tests", shard).into_iter().chain(names("typecheck-lint-unit-tests", 3 - shard)).map(|k| k.trim_start_matches("crate-").to_string()).collect();
-        let want: Vec<&str> = TOOLS.iter().copied().filter(|t| held.iter().any(|h| map["units"][h.as_str()].as_array().is_some_and(|l| l.iter().any(|x| x == t)))).collect();
+        let held = &held[shard - 1];
+        let want: Vec<&str> = TOOLS.iter().copied().filter(|t| held.iter().any(|h| map["units"][*h].as_array().is_some_and(|l| l.iter().any(|x| x == t)))).collect();
         assert_eq!(on(&n), want, "shard {shard} holds {held:?}");
     }
     // And the two machines together cover every tool the units use

@@ -310,7 +310,7 @@ Regenerate the facts, then diff them against the tables above.
 ```
 wf ci plan tests --all --json
 wf ci plan tests --changed --base <sha> --sha <sha> --json
-wf ci plan shard-keys --help
+wf ci plan tests --all --lanes --json
 wf ci plan legs --help
 wf test run --help
 wf mimic coverage --help

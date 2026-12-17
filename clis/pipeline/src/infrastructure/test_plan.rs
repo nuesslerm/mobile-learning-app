@@ -1124,130 +1124,6 @@ pub fn assign_onto(keys: &[String], count: usize, weights: &Weights, base: &[u64
     at
 }
 
-fn fnv(text: &str) -> u64 {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
-}
-
-/// The git object id of `path` (a directory or a file) at `sha`; empty when git does not know it.
-fn object_id(repo: &Path, sha: &str, path: &str) -> String {
-    let out = waits::output(std::process::Command::new("git").args(["rev-parse", "--verify", "-q", &format!("{sha}:{path}")]).current_dir(repo), std::time::Duration::from_secs(300));
-    out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
-}
-
-/// A short stable name for what a shard runs: the crates it holds (FNV-1a over its sorted unit keys) and what those crates read (the git object ids at
-/// `sha` of their directories and of the directories of the crates they depend on, and of the lock file). The same crates with the same inputs are the same
-/// key in every commit, so a workflow can queue them and the later one replays the earlier one's cached result; changed inputs are another key and run at
-/// once. An empty shard is `none`.
-pub fn shard_key_in_plan(stage: &str, plan: &Value, index: usize, count: usize, repo: &Path, sha: &str) -> String {
-    key_of(&shard_in_plan(stage, plan, index, count), repo, sha)
-}
-
-fn key_of(mine: &[Value], repo: &Path, sha: &str) -> String {
-    let mine = mine.to_vec();
-    let mut keys: Vec<String> = mine.iter().map(unit_key).collect();
-    keys.sort();
-    keys.dedup();
-    if keys.is_empty() {
-        return "none".to_string();
-    }
-    let crates = rust_crates(repo).unwrap_or_default();
-    let dir_of = |name: &str| crates.iter().find(|c| c.name == name).map(|c| c.dir.clone());
-    let mut inputs: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for t in &mine {
-        if let Some(dir) = t["dir"].as_str() {
-            inputs.insert(dir.to_string());
-        }
-        let mut queue: Vec<String> = t["crate"].as_str().map(str::to_string).into_iter().collect();
-        let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-        while let Some(name) = queue.pop() {
-            if !seen.insert(name.clone()) {
-                continue;
-            }
-            if let Some(c) = crates.iter().find(|c| c.name == name) {
-                inputs.insert(c.dir.clone());
-                queue.extend(c.deps.iter().filter(|d| dir_of(d).is_some()).cloned());
-            }
-        }
-        if let Some(manifest) = t["manifest"].as_str() {
-            if let Some((workspace, _)) = manifest.rsplit_once('/') {
-                inputs.insert(format!("{workspace}/Cargo.lock"));
-            }
-        }
-        if t["package"].is_string() {
-            inputs.insert("pnpm-lock.yaml".to_string());
-        }
-    }
-    let lines: Vec<String> = inputs.iter().map(|p| format!("{p}={}", object_id(repo, sha, p))).collect();
-    format!("{:016x}-{:016x}", fnv(&keys.join(",")), fnv(&lines.join("\n")))
-}
-
-/// The unit keys one shard of `stage` runs, sorted: what `wf ci plan shard-keys --units` prints, so the deal can be checked against the plan's whole list.
-pub fn shard_unit_keys_in_plan(stage: &str, plan: &Value, index: usize, count: usize) -> Vec<String> {
-    let mut keys: Vec<String> = shard_in_plan(stage, plan, index, count).iter().map(unit_key).collect();
-    keys.sort();
-    keys.dedup();
-    keys
-}
-
-/// What an edit to any of these changes for every crate's tests, so a proof of a shard names them (the shard key covers only the crates and what they depend on).
-const PROOF_GLOBALS: &[&str] = &[".github", "nx.json", ".nxignore", "mise.toml", "rust-toolchain.toml", "tooling", "e2e"];
-
-/// Programs a test spawns that are not the crate's own binary or a Cargo dependency, so the key does not cover them.
-const EXTERNAL_SPAWNS: &[&str] = &["docker", "wf_binary", "WF_BIN", "Command::new(\"wf\")", "opencode", "mimic_bin", "Command::new(\"node\")", "ffmpeg", "chromium", "Command::new(java)"];
-
-fn tests_text(dir: &Path, out: &mut String) {
-    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            tests_text(&path, out);
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            out.push_str(&std::fs::read_to_string(&path).unwrap_or_default());
-        }
-    }
-}
-
-/// Why a unit reads inputs the shard key does not cover (a `package.metadata.flow` or `integration` table, or a test that spawns an outside program), if it does.
-fn external_inputs(repo: &Path, t: &Value) -> Option<&'static str> {
-    let manifest = t["manifest"].as_str().and_then(|m| std::fs::read_to_string(repo.join(m)).ok()).unwrap_or_default();
-    if manifest.contains("package.metadata.flow") {
-        return Some("declares flow inputs outside its directory");
-    }
-    if manifest.contains("package.metadata.integration") {
-        return Some("declares integration inputs outside its directory");
-    }
-    let mut text = String::new();
-    tests_text(&repo.join(t["dir"].as_str()?).join("tests"), &mut text);
-    EXTERNAL_SPAWNS.iter().any(|p| text.contains(p)).then_some("spawns a program outside its dependencies")
-}
-
-/// The fingerprint that proves a shard passed, or why it cannot be proven: the shard's key plus the git object ids of `PROOF_GLOBALS`. Only a shard of crates that
-/// read nothing outside their dependencies is provable: a package (its workspace dependencies are not in the key) and a crate with a `package.metadata.flow` table
-/// (inputs and binaries outside its dir), an `integration` table, or tests that spawn an outside program always run.
-pub fn shard_proof_in_plan(stage: &str, plan: &Value, index: usize, count: usize, repo: &Path, sha: &str) -> Result<String, String> {
-    let mine = shard_in_plan(stage, plan, index, count);
-    if mine.is_empty() {
-        return Err("the shard has no unit".to_string());
-    }
-    for t in &mine {
-        if t["crate"].as_str().is_none() {
-            return Err(format!("{} is a package, whose workspace dependencies the key does not cover", unit_key(t)));
-        }
-        if let Some(why) = external_inputs(repo, t) {
-            return Err(format!("{} {why}", unit_key(t)));
-        }
-    }
-    if let Err(e) = rust_crates(repo) {
-        return Err(format!("cannot read the crate graph: {e}"));
-    }
-    let globals: Vec<String> = PROOF_GLOBALS.iter().map(|p| format!("{p}={}", object_id(repo, sha, p))).collect();
-    Ok(format!("{}-{:016x}", key_of(&mine, repo, sha), fnv(&globals.join("\n"))))
-}
-
 /// One shard's e2e tests by name: the names dealt longest first over the stage's weights, as the package stages' units are.
 pub fn shard_names(names: &[String], index: usize, count: usize, weights: &Weights) -> Vec<String> {
     let mut keys: Vec<String> = names.to_vec();
@@ -1540,6 +1416,20 @@ mod tests {
     }
 
     #[test]
+    fn given_multiple_tasks_per_unit_when_a_lane_is_dealt_then_its_shards_cover_each_unit_once() {
+        // Given shared units, an unmeasured unit and a range of measured costs
+        let tests: Vec<_> = ["a", "b", "a", "c", "d", "new"].into_iter().map(|unit| json!({"unit": unit})).collect();
+        let weights = super::Weights { units: [("a", 40), ("b", 80), ("c", 120), ("d", 160)].into_iter().map(|(unit, cost)| (unit.to_string(), cost)).collect(), default: 1 };
+        for target in [50, 150, 500] {
+            // When the lane is dealt, then its shards contain every unit once
+            let deal = super::deal_lane("integration", &tests, &weights, target, false, false).unwrap();
+            let mut units: Vec<String> = deal.units.into_iter().flatten().collect();
+            units.sort();
+            assert_eq!(units, ["a", "b", "c", "d", "new"], "target {target} seconds");
+        }
+    }
+
+    #[test]
     fn given_a_stage_shared_by_two_toolchains_when_dealt_by_lane_then_each_lane_holds_only_its_own_units() {
         // Given the typecheck stage holding a crate's clippy and a package's lint, and the flow stage a crate's and a package's flow test
         let clippy = json!({ "kind": "clippy", "crate": "wf" });
@@ -1808,7 +1698,7 @@ mod shard_tests {
         let plan = pipeline_flow_plan();
         for count in [3, 6] {
             // When the flow stage is dealt to `count` shards
-            let units_on = |i: usize| -> Vec<String> { shard_unit_keys_in_plan("flow-tests", &plan, i, count) };
+            let units_on = |i: usize| -> Vec<String> { shard_in_plan("flow-tests", &plan, i, count).iter().map(unit_key).collect() };
             let at = |key: &str| (1..=count).find(|i| units_on(*i).iter().any(|k| k == key)).unwrap_or_else(|| panic!("{key} is on no shard"));
             // Then the three units are on three different shards, each once
             let shards = [at("crate-pipeline"), at("crate-pipeline/nx_cache"), at("crate-pipeline/nx_crates")];

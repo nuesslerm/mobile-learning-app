@@ -1435,7 +1435,6 @@ pub fn run(args: &[String]) -> Option<i32> {
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),
-        "proven" => return crate::infrastructure::ci_proven::run(verb, rest),
         "graph" => return crate::infrastructure::ci_graph::run(verb, rest),
         "generate" => return crate::infrastructure::ci_emit::run(verb, rest),
         "layout" => return crate::infrastructure::ci_nx_layout::run(verb, rest),

@@ -25,7 +25,6 @@ pub mod ci_live;
 pub mod ci_needs;
 pub mod ci_plan;
 pub mod ci_preflight;
-pub mod ci_proven;
 pub mod ci_prune;
 pub mod ci_resources;
 pub mod ci_telemetry;

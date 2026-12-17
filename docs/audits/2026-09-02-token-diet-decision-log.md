@@ -6080,3 +6080,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - `wf ci plan tests --lanes` uses the existing Nx project graph both for dependency reach and for exact lane assignments. A full local plan matched all 478 task IDs, lanes and units in the full hosted-style setup plan. One warm local sample took 3.70 s with lanes and 4.62 s with the existing stage output. The local plan used neither weights nor Postgres. A real `feature-kit:test:unit` replayed through its pinned `node-checks` lane and completed in 3.7 s.
 - Seven push gate flows cover derived lane names and ordering, browser replay and export, device exclusions, the CLI E2E opt-out, failed test evidence, and cache seed diagnostics. All 164 pipeline units and strict pipeline Clippy passed. The focused device selection and deployment-verification command still use their established paths.
+
+### 2026-12-17 — #131 retire obsolete shard proof and key commands
+
+- The owner dropped predicted-hit shards. The current workflow has no caller for `wf ci proven` or `wf ci plan shard-keys`. Their removal leaves the generated workflow equal to its previous output and keeps the reader and regression fixture for historical concurrency groups.
+- The current allocation now has explicit coverage for complete, disjoint units across several time targets. 165 pipeline units, 181 CI flows, strict Clippy, actionlint, the generated graph check and the dead-reference check passed. The CI flow run took 55.82 s, with one pre-existing ignored test.

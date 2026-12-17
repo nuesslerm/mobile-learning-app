@@ -389,17 +389,9 @@ fn given_a_finished_run_when_timings_are_sent_then_a_stand_in_source_receives_ev
 
 #[test]
 fn given_a_plan_with_several_empty_shards_when_the_timings_of_two_runs_are_kept_then_the_groups_of_one_run_are_all_distinct_and_the_same_shard_and_key_in_the_other_run_has_the_same_group() {
-    // Given an integration plan of two crates over six shards, whose shard keys hold several `none` (from `wf ci plan shard-keys`, with the leading empty key the workflow adds)
-    let unit = |c: &str| json!({"kind": "integration", "crate": c, "group": "svc"});
+    // Given the historical keys of six integration shards with only two units
     let dir = tempfile::tempdir().unwrap();
-    let plan = dir.path().join("plan.json");
-    std::fs::write(&plan, json!({"sha": "aaa", "stages": {"integration-tests": [unit("alpha"), unit("beta")]}}).to_string()).unwrap();
-    let asked = run_wf(&["ci", "plan", "shard-keys", "--stage", "integration-tests", "--count", "6", "--plan", &plan.display().to_string()], &RunOpts::default());
-    assert_eq!(asked.exit_code, 0, "{}{}", asked.stdout, asked.stderr);
-    let mut keys: Vec<String> = serde_json::from_str(asked.stdout.trim()).unwrap();
-    assert!(keys.iter().filter(|k| *k == "none").count() >= 2, "{keys:?}");
-    keys.insert(0, String::new());
-    let keys = json!(keys).to_string();
+    let keys = json!(["", "04d675e1510fada0-88f597d268576da2", "adaee9712b15614d-88f597d268576da2", "none", "none", "none", "none"]).to_string();
     let jobs: Vec<Value> = (1..=6).map(|i| job(&format!("run / integration-tests ({i}/6)"), "10:00:00", "10:00:05", "10:05:05", vec![])).collect();
     let jobs = json!({"total_count": 6, "jobs": jobs});
     let runs = |id: u32| json!({"id": id, "status": "completed", "created_at": "2026-11-19T10:00:00Z", "run_started_at": "2026-11-19T10:00:00Z", "head_sha": "cafe"});
