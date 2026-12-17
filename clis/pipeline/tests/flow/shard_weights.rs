@@ -182,6 +182,35 @@ fn a_report_sets_each_shards_predicted_seconds_from_the_committed_weights_agains
 }
 
 #[test]
+fn a_pinned_report_keeps_the_shard_order_and_shows_unmeasured_work() {
+    // Given a pinned lane with replayed, fresh and missing observations, and a skipped lane
+    let dir = tempfile::tempdir().unwrap();
+    let plan = dir.path().join("plan.json");
+    let weights = dir.path().join("shard-weights.json");
+    std::fs::write(&plan, json!({"run": "9", "sha": "a", "shards": {
+        "node-flow": {"scheduled": true, "units": [["quick", "missing"], ["heavy"], ["new"]]},
+        "browser": {"scheduled": false, "units": [["unused"]]}
+    }}).to_string()).unwrap();
+    std::fs::write(&weights, json!({"schema": 2, "lanes": {"node-flow": {"default": 20, "units": {"quick": 9, "missing": 30, "heavy": 100}}}}).to_string()).unwrap();
+    let statements = [unit("9", "node-flow", "quick", 9_000), unit("9", "flow-tests", "heavy", 0).replace("'ran'", "'hit'"), unit("9", "node-flow", "new", 3_500)];
+    let db = sealed(dir.path(), &statements.join("\n"));
+
+    // When the report reads the setup plan and its weights
+    let report = run_wf(&["ci", "plan", "shard-weights", "--report", "--run", "9", "--plan", plan.to_str().unwrap(), "--db-file", &db], &opts().env("GITHUB_SHA", "a").env("WF_SHARD_WEIGHTS_FILE", weights.to_str().unwrap()));
+
+    // Then the results stay in pinned order and distinguish skipped, replayed and unknown work
+    assert_eq!(report.exit_code, 0, "{}{}", report.stdout, report.stderr);
+    let out = last_json(&report);
+    assert_eq!(out["lanes"], json!([{"lane": "node-flow", "shards": 3, "predicted_s": [39, 100, null], "actual_s": [null, 0, 4]}]));
+    assert_eq!(out["shard_counts"], "pinned setup plan");
+    assert!(out["table"].as_str().unwrap().contains("| node-flow | 3/3 | — | 4 s | — |"));
+
+    let mismatch = run_wf(&["ci", "plan", "shard-weights", "--report", "--run", "8", "--plan", plan.to_str().unwrap(), "--db-file", &db], &opts().env("GITHUB_SHA", "a").env("WF_SHARD_WEIGHTS_FILE", weights.to_str().unwrap()));
+    assert_eq!(mismatch.exit_code, 1);
+    assert!(last_json(&mismatch)["error"].as_str().unwrap().contains("different run"));
+}
+
+#[test]
 fn a_report_of_a_run_the_database_does_not_hold_says_what_to_do_and_exits_1() {
     // Given a sealed database with no unit spans
     let dir = tempfile::tempdir().unwrap();

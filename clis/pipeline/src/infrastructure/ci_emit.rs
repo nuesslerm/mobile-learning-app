@@ -26,7 +26,7 @@ fn output_name(artifact: &str) -> String {
 /// An artifact declared in `artifacts` with a `key` (an expression over the inputs it is built from) is built once per key: `plan` looks the key up,
 /// its producer is skipped when the key exists, otherwise saves it, and every consumer restores it, so no workflow rebuilds what another already built.
 /// An artifact without a key travels as a run artifact.
-pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, String> {
+pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value, test_plan: Option<&str>) -> Result<Value, String> {
     let keyed = |a: &str| artifacts[a]["key"].as_str().map(|key| (key.to_string(), artifacts[a]["path"].as_str().unwrap_or(".artifacts").to_string()));
     let ids: BTreeSet<&str> = jobs.iter().filter_map(|j| j["id"].as_str()).collect();
     // the root is the `setup` job of a generated workflow, else the `plan` job of a hand-made spec
@@ -125,6 +125,27 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         out.insert(id.to_string(), Value::Object(body));
     }
     let all: Vec<&String> = out.keys().collect();
+    let plan_path = "${{ runner.temp }}/plan.json";
+    let plan_when = format!("!cancelled() && needs.{root}.result == 'success'");
+    let mut report_steps = vec![
+        json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}),
+        json!({"uses": "./.github/actions/setup-job", "with": {"job": "report", "install": "false", "tailnet": "false"}}),
+        json!({"uses": DOWNLOAD, "with": {"pattern": "stats-*", "merge-multiple": true, "path": "${{ runner.temp }}/runner-stats"}}),
+        json!({"uses": DOWNLOAD, "with": {"pattern": "ci-db-*", "path": "${{ runner.temp }}/ci-db"}}),
+        json!({"name": "Report", "if": "!cancelled()", "timeout-minutes": 6, "env": {"GITHUB_TOKEN": "${{ github.token }}", "GITHUB_REPOSITORY": "${{ github.repository }}", "GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_RUNNER_STATS_DIR": "${{ runner.temp }}/runner-stats", "WF_CI_LEDGERS": "${{ runner.temp }}/ci-db", "E2E_SKIPPED": "${{ needs.browser.result == 'skipped' }}"}, "run": REPORT_SCRIPT}),
+    ];
+    let (shard_when, shard_command) = if let Some(artifact) = test_plan {
+        report_steps.push(json!({"name": "The test plan", "uses": DOWNLOAD, "if": plan_when, "with": {"name": artifact, "path": "${{ runner.temp }}"}}));
+        (plan_when.as_str(), "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\" --plan \"$WF_CI_TEST_PLAN\"")
+    } else {
+        ("!cancelled() && needs.browser.result != 'skipped'", "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\"")
+    };
+    let mut shard_env = json!({"GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_PG_SOURCE": "SUPABASE_DB_URL", "WF_CI_PG_DAYS": "14", "WF_CI_PG_TABLES": "CI_UNIT,CI_JOB", "WF_CI_PG_RUN": "${{ github.run_id }}"});
+    if test_plan.is_some() {
+        shard_env["WF_CI_TEST_PLAN"] = json!(plan_path);
+        shard_env["WF_CI_PG_TABLES"] = json!("CI_UNIT");
+    }
+    report_steps.push(json!({"name": "Shard report", "if": shard_when, "timeout-minutes": 3, "env": shard_env, "run": shard_command}));
     // once at the end of the run: the jobs' CI database rows go into the Postgres copy, which also stores the shard weights the next run deals from
     out.insert(
         "ci-report".into(),
@@ -134,14 +155,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
             "if": "always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')",
             "runs-on": "ubuntu-24.04",
             "permissions": {"actions": "read", "contents": "write", "id-token": "write"},
-            "steps": [
-                {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
-                {"uses": "./.github/actions/setup-job", "with": {"job": "report", "install": "false", "tailnet": "false"}},
-                {"uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"pattern": "stats-*", "merge-multiple": true, "path": "${{ runner.temp }}/runner-stats"}},
-                {"uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"pattern": "ci-db-*", "path": "${{ runner.temp }}/ci-db"}},
-                {"name": "Report", "if": "!cancelled()", "timeout-minutes": 6, "env": {"GITHUB_TOKEN": "${{ github.token }}", "GITHUB_REPOSITORY": "${{ github.repository }}", "GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_RUNNER_STATS_DIR": "${{ runner.temp }}/runner-stats", "WF_CI_LEDGERS": "${{ runner.temp }}/ci-db", "E2E_SKIPPED": "${{ needs.browser.result == 'skipped' }}"}, "run": REPORT_SCRIPT},
-                {"name": "Shard report", "if": "!cancelled() && needs.browser.result != 'skipped'", "timeout-minutes": 3, "env": {"GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_PG_SOURCE": "SUPABASE_DB_URL", "WF_CI_PG_DAYS": "14", "WF_CI_PG_TABLES": "CI_UNIT,CI_JOB", "WF_CI_PG_RUN": "${{ github.run_id }}"}, "run": "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""}
-            ]
+            "steps": report_steps
         }),
     );
     let all: Vec<&String> = out.keys().filter(|k| k.as_str() != "ci-report").collect();
@@ -285,7 +299,7 @@ pub fn run(verb: &str, rest: &[String]) -> Option<i32> {
         Some(list) => (list.clone(), json!({})),
         None => (spec["jobs"].as_array().cloned().unwrap_or_default(), spec["artifacts"].clone()),
     };
-    let text = match workflow(parsed.val("name").unwrap_or("ci"), &jobs, &artifacts) {
+    let text = match workflow(parsed.val("name").unwrap_or("ci"), &jobs, &artifacts, None) {
         Ok(w) => yaml(&w),
         Err(why) => return fail(why),
     };
@@ -315,7 +329,7 @@ mod tests {
     fn needs_follow_the_artifacts_and_a_job_waits_for_plan_only_when_it_reads_it_and_the_gate_for_all() {
         // Given a plan, a build that produces `wf` and a sharded test job that consumes it
         // When the workflow is emitted
-        let w = workflow("ci", &spec(), &json!({})).unwrap();
+        let w = workflow("ci", &spec(), &json!({}), None).unwrap();
 
         // Then the tests need plan (their gate reads it) and build, build needs nothing (it reads no plan output), and ci-gate needs all three
         assert_eq!(w["jobs"]["tests"]["needs"], json!(["build", "plan"]));
@@ -330,7 +344,7 @@ mod tests {
         let artifacts = json!({"wf": {"path": "bin", "key": "wfbin-${{ hashFiles('clis/**') }}"}});
 
         // When the workflow is emitted
-        let w = workflow("ci", &spec(), &artifacts).unwrap();
+        let w = workflow("ci", &spec(), &artifacts, None).unwrap();
 
         // Then plan looks the key up and exposes it, the build is skipped on a hit and saves otherwise, and the tests restore or fail
         assert_eq!(w["jobs"]["plan"]["outputs"]["wf_cached"], json!("${{ steps.art-wf.outputs.cache-hit }}"));
@@ -344,7 +358,7 @@ mod tests {
     fn a_job_runs_when_its_dependencies_were_skipped_but_not_when_one_failed() {
         // Given the tests job gated by a plan output
         // When the workflow is emitted
-        let w = workflow("ci", &spec(), &json!({})).unwrap();
+        let w = workflow("ci", &spec(), &json!({}), None).unwrap();
 
         // Then its guard keeps the skip-safe form and carries the gate condition
         assert_eq!(w["jobs"]["tests"]["if"], json!("!cancelled() && !contains(needs.*.result, 'failure') && (needs.plan.outputs.core == 'true')"));
@@ -356,13 +370,13 @@ mod tests {
         let bad = vec![json!({"id": "plan", "runs_on": "ubuntu-latest", "steps": []}), json!({"id": "x", "runs_on": "ubuntu-latest", "steps": [], "consumes": ["ghost"]})];
 
         // When it is emitted, then it names the artifact
-        assert!(workflow("ci", &bad, &json!({})).unwrap_err().contains("ghost"));
+        assert!(workflow("ci", &bad, &json!({}), None).unwrap_err().contains("ghost"));
     }
 
     #[test]
     fn the_yaml_is_stable_and_reads_back_as_the_same_structure() {
         // Given an emitted workflow
-        let w = workflow("ci", &spec(), &json!({})).unwrap();
+        let w = workflow("ci", &spec(), &json!({}), None).unwrap();
 
         // When it is written twice and parsed back
         let (a, b) = (yaml(&w), yaml(&w));

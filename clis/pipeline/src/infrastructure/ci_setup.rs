@@ -54,7 +54,7 @@ fn pin_lanes(plan: &mut Value, graph: &Value, lanes: &BTreeMap<String, (Lane, BT
     for (stage, tests) in stages.iter().filter(|(stage, _)| *stage != "deployment-verification-tests") {
         let tests = tests.as_array().ok_or_else(|| format!("{stage} is not a test list"))?;
         for test in tests {
-            let id = planned_task(&test, &roots).ok_or_else(|| format!("cannot identify the Nx task for {test}"))?;
+            let id = planned_task(test, &roots).ok_or_else(|| format!("cannot identify the Nx task for {test}"))?;
             let (project, target) = id.split_once(':').expect("planned task has a project and target");
             let targets = nodes.get(project).and_then(|node| node["data"]["targets"].as_object()).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
             let config = targets.get(target).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
@@ -219,7 +219,13 @@ pub fn run(args: &[String]) -> Option<i32> {
             return fail(format!("{path}: {e}"));
         }
     }
-    plan["shards"] = Value::Object(shards.iter().map(|(lane, deal)| (lane.clone(), json!({"units": deal.units, "oversized": deal.oversized, "unmeasured": deal.unmeasured}))).collect());
+    plan["shards"] = Value::Object(shards.iter().map(|(lane, deal)| {
+        let scheduled = !deal.units.is_empty() && out.iter().any(|(key, value)| key == lane && value == "true");
+        (lane.clone(), json!({"units": deal.units, "oversized": deal.oversized, "unmeasured": deal.unmeasured, "scheduled": scheduled}))
+    }).collect());
+    if let Some(run) = std::env::var("GITHUB_RUN_ID").ok().filter(|run| !run.is_empty()) {
+        plan["run"] = json!(run);
+    }
     if let Some(file) = p.val("plan-file") {
         if let Err(e) = std::fs::write(file, plan.to_string()) {
             return fail(format!("{file}: {e}"));

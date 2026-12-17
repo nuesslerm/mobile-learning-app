@@ -375,7 +375,7 @@ fn layout(rest: &[String]) -> Option<i32> {
     }
     if let Some(path) = parsed.val("emit") {
         let all: Vec<Value> = std::iter::once(setup.clone()).chain(specs.clone()).collect();
-        let text = match super::ci_emit::workflow("ci-compiled-graph", &all, &json!({})) {
+        let text = match super::ci_emit::workflow("ci-compiled-graph", &all, &json!({}), Some(TEST_PLAN_ARTIFACT)) {
             Ok(w) => format!("{GENERATED_HEADER}{}", super::ci_emit::yaml(&w)),
             Err(e) => return fail(e),
         };

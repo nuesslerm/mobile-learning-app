@@ -234,7 +234,7 @@ pub(crate) fn section(t: &Telemetry, failed: &[String]) -> Parts {
         parts.details.push_str(&format!("\n<details><summary>In-runner parallelism (Nx tasks at once per job, cores used)</summary>\n\n| Job | Tasks at once | Stages in parallel | Cores used |\n|---|---|---|---|\n{rows}\n</details>\n"));
     }
     if !t.shards.is_empty() {
-        parts.details.push_str(&format!("\n<details><summary>Shard split: predicted vs actual seconds per shard</summary>\n\n{}\n</details>\n", crate::infrastructure::shard_weights::table(&t.shards)));
+        parts.details.push_str(&format!("\n<details><summary>Shard split: predicted vs actual seconds per shard</summary>\n\n{}\n</details>\n", crate::infrastructure::shard_weights::table(&t.shards, false)));
     }
     parts
 }

@@ -665,16 +665,23 @@ jobs:
             finish
           fi
           exit $failed
+      - name: "The test plan"
+        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+        if: "!cancelled() && needs.setup.result == 'success'"
+        with:
+          name: test-plan
+          path: "${{ runner.temp }}"
       - name: "Shard report"
-        if: "!cancelled() && needs.browser.result != 'skipped'"
+        if: "!cancelled() && needs.setup.result == 'success'"
         timeout-minutes: 3
         env:
           GITHUB_RUN_ID: "${{ github.run_id }}"
           WF_CI_PG_SOURCE: SUPABASE_DB_URL
           WF_CI_PG_DAYS: "14"
-          WF_CI_PG_TABLES: "CI_UNIT,CI_JOB"
+          WF_CI_PG_TABLES: CI_UNIT
           WF_CI_PG_RUN: "${{ github.run_id }}"
-        run: "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\""
+          WF_CI_TEST_PLAN: "${{ runner.temp }}/plan.json"
+        run: "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\" --plan \"$WF_CI_TEST_PLAN\""
   ci-gate:
     name: ci-gate
     needs:
