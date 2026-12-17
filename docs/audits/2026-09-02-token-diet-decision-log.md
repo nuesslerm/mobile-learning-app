@@ -6135,3 +6135,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The restored APT archive requested missing fonts over the network and hit the cache path timeout after 150.704 s, 151.155 s and 150.774 s in jobs 154405177766, 154431836834 and 154439000861. The online installer then ran anyway. Disable downloads during the cached install and refresh the known incomplete archive with a new key suffix.
 - Six local flow tests passed in 1.61 s, or 8.77 s including the Cargo invocation. The fixture checks that a complete archive avoids the online installer and an incomplete archive reaches it once. Bash syntax, ShellCheck and actionlint passed. The hosted apt and cache telemetry will measure the real change.
+
+### 2026-12-17 — #131 split the Rust workspace cache contracts by input
+
+- The old `nx_crates` task took 288.139 s in hosted run 50093980409 and 438.728 s in run 50090410052. Its integration chain case alone took about 169 s in the newer run. Separate the chain's own inputs, its external binaries and the flow isolation case. Give the service, lockfile, discovery, flow groups, flow dependencies and platform tier contracts their own measured units.
+- The 16 new cases retain all 71 fixture mutations. Their shared fixture and file writer stay in every consumer's cache key. The nine units are present exactly once in the local Rust flow plan. All 21 selected local flows, including five neighboring cases, passed in 332.40 s using two test threads. Strict Clippy and workflow drift checks passed. Compare individual task spans on hosted runners once the new unit IDs have a sample.

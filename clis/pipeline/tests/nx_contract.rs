@@ -25,6 +25,34 @@ mod service_check_replay;
 
 #[path = "flow/nx_crates.rs"]
 mod nx_crates;
+
+#[path = "nx_contract/crate_chain_flow.rs"]
+mod crate_chain_flow;
+
+#[path = "nx_contract/crate_chain_inputs.rs"]
+mod crate_chain_inputs;
+
+#[path = "nx_contract/crate_discovery.rs"]
+mod crate_discovery;
+
+#[path = "nx_contract/crate_flow_groups.rs"]
+mod crate_flow_groups;
+
+#[path = "nx_contract/crate_flow_inputs.rs"]
+mod crate_flow_inputs;
+
+#[path = "nx_contract/crate_lock_inputs.rs"]
+mod crate_lock_inputs;
+
+#[path = "nx_contract/crate_platform_tiers.rs"]
+mod crate_platform_tiers;
+
+#[path = "nx_contract/crate_service_inputs.rs"]
+mod crate_service_inputs;
+
+#[path = "nx_contract/crate_workspace_inputs.rs"]
+mod crate_workspace_inputs;
+
 #[path = "flow/nx_hash.rs"]
 mod nx_hash;
 #[path = "flow/nx_plan.rs"]

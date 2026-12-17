@@ -2,6 +2,7 @@
 //! reruns the dependant, and what a task reads outside its project moves its hash. Split from `nx_cache.rs` so the halves are
 //! units the shards deal out separately.
 use crate::nx_cache::{last_line, ran, set, write_script, Workspace};
+use crate::nx_crates::put_file;
 use crate::support::{lane_plan, lane_task, node_path, repo_root, run_wf, RunOpts, RunResult};
 use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Degraded, Generation, Key};
@@ -25,11 +26,6 @@ struct Site {
     bin: PathBuf,
     browsers: PathBuf,
     path_extra: &'static str,
-}
-
-pub(crate) fn put_file(ws: &Path, rel: &str, text: &str) {
-    std::fs::create_dir_all(ws.join(rel).parent().unwrap()).unwrap();
-    std::fs::write(ws.join(rel), text).unwrap();
 }
 
 impl Site {
