@@ -253,6 +253,34 @@ jobs:
           waits_retry "the speech model download from the Hub" --attempts 3 --first 20s --longest 40s -- \
             "$RUNNER_TEMP/stt-venv/bin/python" -c 'from faster_whisper.utils import download_model; download_model("tiny.en")' \
             || { echo "::error::the Hub gave no speech model in three tries"; exit 1; }
+      - name: The emulator's host setup
+        if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      # every run publishes its recording, and a fresh runner has no ffmpeg
+      - name: Install ffmpeg
+        if: steps.pick.outputs.any == 'true'
+        run: |
+          sudo=$([ "$(id -u)" = 0 ] || echo sudo)
+          command -v ffmpeg >/dev/null || { $sudo dpkg --configure -a; $sudo apt-get update -qq && $sudo apt-get install -y -qq ffmpeg; }
+      # The emulator boots beside the backends' cargo builds (they are independent): it detaches here and the step "Bring the device up" joins it.
+      # A step's own children are killed when it ends, so it detaches the way the Chromium install does.
+      - name: Start the device in the background
+        if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
+        run: |
+          rm -f "$RUNNER_TEMP/device.rc"
+          # shellcheck disable=SC2016
+          printf '%s\n' 'wf android start-device --expo-go > "$RUNNER_TEMP/device.log" 2>&1' 'echo $? > "$RUNNER_TEMP/device.rc"' > "$RUNNER_TEMP/device-run.sh"
+          env -u RUNNER_TRACKING_ID setsid nohup bash "$RUNNER_TEMP/device-run.sh" > /dev/null 2>&1 &
+      # rca-service and rca-exec come from the cached Nx target the integration tests use (a cache hit restores the binaries), not a cold cargo build here
+      - name: rca-service and rca-exec, from the Nx cache
+        if: steps.pick.outputs.any == 'true'
+        run: |
+          pnpm exec nx run crate-rca-service:build-rca
+          echo "RCA_SERVICE_BIN=$PWD/.agents/tmp/rca-bins/rca-service" >> "$GITHUB_ENV"
+          echo "RCA_EXEC_BIN=$PWD/.agents/tmp/rca-bins/rca-exec" >> "$GITHUB_ENV"
       - name: The backends on this runner
         if: steps.pick.outputs.any == 'true'
         timeout-minutes: 25
@@ -272,18 +300,6 @@ jobs:
           # shellcheck disable=SC2086
           wf test backends up --only "stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
           jq -e '.ok' "$RUNNER_TEMP/backends.json" >/dev/null
-      - name: The emulator's host setup
-        if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-      # every run publishes its recording, and a fresh runner has no ffmpeg
-      - name: Install ffmpeg
-        if: steps.pick.outputs.any == 'true'
-        run: |
-          sudo=$([ "$(id -u)" = 0 ] || echo sudo)
-          command -v ffmpeg >/dev/null || { $sudo dpkg --configure -a; $sudo apt-get update -qq && $sudo apt-get install -y -qq ffmpeg; }
       # Chromium installs beside the web export (the export needs no browser and no apt): the install starts here, after the apt steps above have released
       # the dpkg lock, and the step after the export joins it. A step's own children are killed when it ends, so it detaches (as plan's preflight does).
       - uses: ./.github/actions/playwright-cache
@@ -343,9 +359,14 @@ jobs:
           mode: save
           save: ${{ inputs.shard == 1 }}
       - name: Bring the device up
-        # The device runs only for this job, and only when an Android test runs.
+        # The device runs only for this job, and only when an Android test runs; it started before the backends and is joined here.
         if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
-        run: wf android start-device --expo-go
+        timeout-minutes: 15
+        run: |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+          waits_until "the device start wrote its exit code" --within 14m -- test -f "$RUNNER_TEMP/device.rc"
+          cat "$RUNNER_TEMP/device.log"
+          [ "$(cat "$RUNNER_TEMP/device.rc")" = 0 ] || { echo "::error::the device start failed"; exit 1; }
       # goal p0: the one device boots healthy; no test runs on a device that is not (the app's cold start follows this)
       - name: The device is healthy
         if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
