@@ -28,9 +28,14 @@ pub fn run(rest: &[String]) -> Option<i32> {
             return Some(1);
         }
     };
-    let shim = wf_bucket::cache::Shim::start(&root, crate::infrastructure::test_plan::stage_scope());
+    let shim = match wf_bucket::cache::Shim::start(&root, crate::infrastructure::test_plan::stage_scope()) {
+        Ok(shim) => shim,
+        Err(error) => { println!("{}", json!({ "ok": false, "stage": stage, "error": error })); return Some(1); }
+    };
     let env = wf_bucket::cache::env_of(&shim);
     let passed = crate::infrastructure::nx::run_many(&nx, &root, stage, target, &projects, parallel, &env);
+    let code = wf_bucket::cache::finish(shim, i32::from(!passed));
+    let passed = code == 0;
     println!("{}", json!({ "ok": passed, "stage": stage, "target": target, "projects": projects, "verdict": if passed { "pass" } else { "fail" } }));
-    Some(if passed { 0 } else { 1 })
+    Some(code)
 }

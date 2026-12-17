@@ -526,7 +526,7 @@ fn nx_gate(root: &Path, code_files: &[String], other_checks: bool) -> Result<Opt
         return Ok(None);
     }
     let nx = crate::infrastructure::nx::bin(root)?;
-    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) }))
+    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged)? }))
 }
 
 fn staged_names(root: &Path) -> Result<Vec<String>, String> {
@@ -794,7 +794,7 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
         }
         _ => 0,
     };
-    Some(if lint_code != 0 { lint_code } else { tested })
+    Some(wf_bucket::cache::finish(gate.and_then(|g| g.shim), if lint_code != 0 { lint_code } else { tested }))
 }
 
 /* ---------- the apps a path reaches ---------- */

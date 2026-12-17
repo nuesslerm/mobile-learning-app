@@ -1156,7 +1156,10 @@ fn shard_onto(tests: &[Value], index: usize, count: usize, weights: &Weights, ba
 /// The deployment verification stage tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the
 /// pushed `sha` unless the push left the service's graph alone, when it still runs the commit its image was built from.
 fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: &str, parallel: usize) -> i32 {
-    let shim = wf_bucket::cache::Shim::start(root, stage_scope());
+    let shim = match wf_bucket::cache::Shim::start(root, stage_scope()) {
+        Ok(shim) => shim,
+        Err(error) => { println!("{}", json!({ "ok": false, "stage": stage, "error": error })); return 1; }
+    };
     let mut env: Vec<(&str, String)> = wf_bucket::cache::env_of(&shim);
     let expected = if stage == "deployment-verification-tests" { {
         let verified = verified_projects(tests);
@@ -1217,7 +1220,7 @@ fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: 
     }
     let clippy: Vec<String> = tests.iter().filter(|t| t["kind"] == "clippy").filter_map(|t| t["crate"].as_str()).map(|c| format!("crate-{c}")).collect();
     run("clippy", "cargo-clippy", clippy, parallel);
-    let ok = kinds.iter().all(|k| k["verdict"] == "pass");
+    let ok = wf_bucket::cache::finish(shim, i32::from(!kinds.iter().all(|k| k["verdict"] == "pass"))) == 0;
     let mut summary = json!({ "ok": ok, "stage": stage, "kinds": kinds });
     if !expected.is_empty() {
         summary["expectedRevisions"] = json!(expected);
@@ -1244,7 +1247,10 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
     let trailer = tq::git(&["log", "-1", "--format=%(trailers:key=E2E-Fresh,valueonly)", &sha]).unwrap_or_default();
     let benchmark = matches!(platform, "ios" | "android") && tq::git(&["log", "-1", "--format=%(trailers:key=Native-Samples,valueonly)", &sha]).is_some_and(|v| v.trim() == "3");
     let fresh = benchmark || !flags.is_empty() || own.iter().any(|a| a == "--fresh") || trailer.lines().map(str::trim).any(|v| v == platform || v == "all");
-    let shim = wf_bucket::cache::Shim::start(root, stage_scope());
+    let shim = match wf_bucket::cache::Shim::start(root, stage_scope()) {
+        Ok(shim) => shim,
+        Err(error) => { println!("{}", json!({ "ok": false, "stage": stage, "error": error })); return 1; }
+    };
     let shim_env = wf_bucket::cache::env_of(&shim);
     // a native test is keyed by the commit whose update it loads: Nx must hash the probe with the commit the run will carry
     let probe_env: Vec<(&str, String)> = shim_env.iter().cloned().chain([("WF_E2E_SHA", sha.clone())]).collect();
@@ -1263,8 +1269,9 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
     if own.iter().any(|a| a == "--probe") {
         let ids: Vec<String> = misses.iter().map(|t| format!("e2e-{t}:e2e-{platform}")).collect();
         let why = if fresh || ids.is_empty() { Value::Null } else { wf_bucket::nx_why::probe(root, &ids) };
-        println!("{}", json!({ "ok": true, "stage": stage, "fresh": fresh, "ran": misses, "cached": hits, "why": why }));
-        return 0;
+        let code = wf_bucket::cache::finish(shim, 0);
+        println!("{}", json!({ "ok": code == 0, "stage": stage, "fresh": fresh, "ran": misses, "cached": hits, "why": why }));
+        return code;
     }
     let out = value("--out").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".agents/tmp/device-runs").join(&sha[..sha.len().min(9)]));
     let out = if out.is_absolute() { out } else { root.join(out) };
@@ -1294,6 +1301,7 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
         units.extend(mine);
         warms.extend(s["warms"].as_array().cloned().unwrap_or_default());
     }
+    ok = wf_bucket::cache::finish(shim, i32::from(!ok)) == 0;
     let summary = json!({ "ok": ok, "stage": stage, "sha": sha, "fresh": fresh, "out": out.display().to_string(), "cached": hits, "ran": misses, "units": units, "warms": warms });
     let _ = std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap_or_default());
     println!("{summary}");

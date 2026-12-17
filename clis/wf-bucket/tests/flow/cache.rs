@@ -174,7 +174,7 @@ impl Bucket {
 }
 
 fn with_links(url: &str) -> RunOpts {
-    RunOpts::default().env("BUILD_CACHE_READ_PAR_URL", url).env("BUILD_CACHE_WRITE_PAR_URL", url)
+    RunOpts::default().env("WF_CACHE_DEFAULT", "blob").env("BUILD_CACHE_READ_PAR_URL", url).env("BUILD_CACHE_WRITE_PAR_URL", url)
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn purge_through_a_list_of_two_stores_reads_the_number_from_the_first_hit_and_wr
 }
 
 #[test]
-fn a_list_of_only_disabled_stores_runs_the_command_with_no_server_and_asks_no_bucket() {
+fn a_list_of_only_disabled_stores_refuses_the_command_and_asks_no_bucket() {
     // Given a store list whose only entry is disabled with a leading dash, and legacy keys that would otherwise serve
     let bucket = Bucket::start();
     let list = format!("-par+{}", bucket.url);
@@ -238,10 +238,10 @@ fn a_list_of_only_disabled_stores_runs_the_command_with_no_server_and_asks_no_bu
     // When a command runs under `wf cache nx`
     let r = run_wf(&["cache", "nx", "--", "sh", "-c", "echo [$NX_SELF_HOSTED_REMOTE_CACHE_SERVER]; exit 3"], &opts);
 
-    // Then it ran cold, as under WF_BLOB_CACHE=off: no server address, one line saying why, and no request reached the bucket
-    assert_eq!(r.exit_code, 3, "{r:?}");
-    assert_eq!(r.stdout.trim(), "[]", "{r:?}");
-    assert!(r.stderr.contains("wf: build cache disabled for this run, no store declared"), "{r:?}");
+    // Then explicit blob selection fails before launching the child or contacting the bucket
+    assert_eq!(r.exit_code, 1, "{r:?}");
+    assert!(r.stdout.trim().is_empty(), "{r:?}");
+    assert!(r.stderr.contains("required blob cache has no store declared"), "{r:?}");
     assert!(bucket.seen.lock().unwrap().is_empty());
 }
 
@@ -269,13 +269,13 @@ fn sccache_runs_a_command_behind_the_compiler_wrapper_and_reports_the_compilers_
         &bin.path().join("sccache"),
         r#"case "$1" in
   --version) echo "sccache 0.10.0" ;;
-  --show-stats) printf 'Cache hits                            3\nCache misses                          1\nCache write errors                    0\n' ;;
+  --stop-server) printf 'Cache hits                            3\nCache misses                          1\nCache write errors                    0\n' ;;
   *) ;;
 esac"#,
     );
 
     // When a command that prints the wrapper variables runs under `wf cache sccache`
-    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo $RUSTC_WRAPPER $CARGO_INCREMENTAL $SCCACHE_WEBDAV_ENDPOINT"], &with_links(&bucket.url).bin_dir(bin.path()));
+    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo $RUSTC_WRAPPER $CARGO_INCREMENTAL $SCCACHE_WEBDAV_ENDPOINT; curl -s -o /dev/null -H \"Authorization: Bearer $SCCACHE_WEBDAV_TOKEN\" \"$SCCACHE_WEBDAV_ENDPOINT/fixture\""], &with_links(&bucket.url).bin_dir(bin.path()));
 
     // Then it saw sccache as the wrapper, incremental compiles off and a loopback endpoint, and the run printed the compiler's counts
     assert_eq!(r.exit_code, 0, "{r:?}");
@@ -298,7 +298,7 @@ fn the_compile_cache_server_is_already_running_when_the_command_makes_its_first_
             r#"case "$1" in
   --version) echo "sccache 0.10.0" ;;
   --start-server) echo "$SCCACHE_SERVER_PORT" > {} ;;
-  --show-stats) printf 'Cache hits                            0\nCache misses                          0\nCache write errors                    0\n' ;;
+  --stop-server) printf 'Cache hits                            0\nCache misses                          0\nCache write errors                    0\n' ;;
   *) ;;
 esac"#,
             marker.display()
@@ -435,4 +435,69 @@ fn a_job_named_behind_the_callers_job_is_still_compared_by_its_own_name_when_the
     let json: Value = last_json(&r);
     assert_eq!((r.exit_code, json["saved"].clone()), (0, json!(false)), "{r:?}");
     assert!(json["reason"].as_str().is_some_and(|why| why.contains("another job saves")), "{json}");
+}
+
+#[test]
+fn given_required_blob_when_its_read_probe_is_refused_then_the_child_never_runs() {
+    // Given a server that rejects every credential without retryable transport errors
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/p/fixture/n/ns/b/cache/o/", server.server_addr());
+    std::thread::spawn(move || for request in server.incoming_requests() {
+        let _ = request.respond(tiny_http::Response::empty(403));
+    });
+    // When a command requests the blob cache
+    let result = run_wf(&["cache", "nx", "--", "sh", "-c", "echo child-started"], &with_links(&url));
+    // Then no work starts and the unavailable required cache makes the command fail
+    assert_eq!(result.exit_code, 1, "{result:?}");
+    assert!(!result.stdout.contains("child-started"), "{result:?}");
+    assert!(result.stderr.contains("required cache"), "{result:?}");
+}
+
+#[test]
+fn given_required_compiler_cache_when_start_or_drain_fails_then_success_is_refused() {
+    // Given a healthy bucket and a compiler cache double that fails at one lifecycle boundary
+    let bucket = Bucket::start();
+    for (boundary, child_runs) in [("--start-server", false), ("--stop-server", true)] {
+        let bin = tempfile::tempdir().unwrap();
+        create_stub(&bin.path().join("sccache"), &format!(r#"case "$1" in
+  --version) echo 'sccache 0.10.0' ;;
+  {boundary}) exit 1 ;;
+  --stop-server) printf 'Cache hits  0\nCache misses  0\nCache write errors  0\n' ;;
+esac"#));
+        // When an otherwise successful child runs under that cache
+        let result = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo child-started"], &with_links(&bucket.url).bin_dir(bin.path()));
+        // Then startup fails before the child, or finalization fails after it
+        assert_eq!(result.exit_code, 1, "{boundary}: {result:?}");
+        assert_eq!(result.stdout.contains("child-started"), child_runs, "{result:?}");
+    }
+}
+
+#[test]
+fn given_lost_compiler_writes_when_the_child_finishes_then_failure_and_child_codes_are_preserved() {
+    // Given a cache server that reports a write failure only while draining
+    let bucket = Bucket::start();
+    let bin = tempfile::tempdir().unwrap();
+    create_stub(&bin.path().join("sccache"), r#"case "$1" in
+  --version) echo 'sccache 0.10.0' ;;
+  --stop-server) printf 'Cache hits  0\nCache misses  1\nCache write errors  1\n' ;;
+esac"#);
+    // When the child succeeds or independently fails
+    for (child, expected) in [(0, 1), (7, 7)] {
+        let result = run_wf(&["cache", "sccache", "--", "sh", "-c", &format!("exit {child}")], &with_links(&bucket.url).bin_dir(bin.path()));
+        // Then a lost write cannot turn green and an existing child failure retains its code
+        assert_eq!(result.exit_code, expected, "{result:?}");
+        assert!(result.stderr.contains("lost writes"), "{result:?}");
+    }
+}
+
+#[test]
+fn given_explicit_blob_without_stores_when_wrapping_a_command_then_it_never_starts() {
+    // Given blob was explicitly selected but no stores were supplied
+    let opts = RunOpts::default().env("WF_CACHE_DEFAULT", "blob");
+    // When a command requests the Nx cache
+    let result = run_wf(&["cache", "nx", "--", "sh", "-c", "echo child-started"], &opts);
+    // Then it fails before launching the child
+    assert_eq!(result.exit_code, 1, "{result:?}");
+    assert!(!result.stdout.contains("child-started"), "{result:?}");
+    assert!(result.stderr.contains("required blob cache"), "{result:?}");
 }

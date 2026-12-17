@@ -12,20 +12,23 @@ pub fn run(verb: &str, rest: &[String], layers: Layers) -> Option<i32> {
         return Some(2);
     };
     let root = wf_kit::root::repo_root();
-    let shim = Shim::start_with(&root, Scope::Tree, layers);
+    let shim = match Shim::start_with(&root, Scope::Tree, layers) {
+        Ok(shim) => shim,
+        Err(why) => { wf_kit::wf_err!("wf cache {verb}: {why}"); return Some(1); }
+    };
     let since = std::time::SystemTime::now();
     let status = waits::status(Command::new(program.as_str()).args(args.iter().map(|a| a.as_str())).envs(super::env_of(&shim)).stdin(Stdio::inherit()), std::time::Duration::from_secs(1800));
-    drop(shim);
     if why {
         explain_misses(&root, since);
     }
-    match status {
-        Ok(status) => Some(status.code().unwrap_or(1)),
+    let code = match status {
+        Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
             wf_kit::wf_err!("wf cache {verb}: {program} did not start: {error}");
-            Some(1)
+            1
         }
-    }
+    };
+    Some(super::finish(shim, code))
 }
 
 /// `--why`: each task Nx ran in the command is explained against the bucket's history and recorded, on one stderr line `wf: nx why {...}`.

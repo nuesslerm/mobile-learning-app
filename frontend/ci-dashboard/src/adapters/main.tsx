@@ -22,6 +22,7 @@ import {
 } from "../core/contracts";
 import { lcpTrend, screenTimings, slowestCalls } from "../core/traces";
 import { CostPanel } from "./costs";
+import { CurrentPipeline } from "./current-pipeline";
 import { LanesPanel } from "./lanes";
 import "./style.css";
 
@@ -1773,13 +1774,13 @@ function Dashboard() {
         <motion.section className="intro" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
           <div>
             <p className="eyebrow"><GitBranch size={14} /> MOBILE LEARNING APP <span>/</span> {sha ? `COMMIT ${sha.slice(0, 7).toUpperCase()}` : "DEV"}</p>
-            <h1>{activeTab === "ci" ? "CI Pipeline & Cache Health" : activeTab === "screens" ? "App Screen Performance" : activeTab === "runs" ? "Run & Job Inspector" : "CI & App Health"}</h1>
+            <h1>{activeTab === "ci" ? "CI Pipeline & Cache Health" : activeTab === "screens" ? "App Screen Performance" : activeTab === "runs" ? "Run & Job Inspector" : "Dev Pipeline Health"}</h1>
             <p>
               {sha ? <>Scoped to commit <code>{sha.slice(0, 7)}</code> · <Link className="run-link" to="/">Show all commits</Link></>
-                : "Workflow timing, cache efficiency, failure diagnostics, and screen benchmarks across iOS Simulator, Android, and React."}
+                : "Current run status, failures, bottlenecks and cache evidence. App benchmarks and historical diagnostics have their own views."}
             </p>
           </div>
-          <Tabs label="Date range" value={period} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setPeriod} />
+          {activeTab !== "overview" && activeTab !== "ci" ? <Tabs label="Historical date range" value={period} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setPeriod} /> : null}
         </motion.section>
 
         {(snapshotUnavailable || runPoll.unavailable) && (
@@ -1799,6 +1800,12 @@ function Dashboard() {
 
         {activeTab === "overview" && (
           <div className="stack">
+            <CurrentPipeline runs={allRuns} snapshot={snapshot} sha={sha} />
+            <CostPanel />
+            <details className="panel">
+              <summary>Historical diagnostics · all workflows</summary>
+              <Tabs label="Historical date range" value={period} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setPeriod} />
+              <p>Includes retired pipeline layouts. These aggregates are not the current pipeline baseline.</p>
             <section className="stats" aria-label="Key metrics">
               {stats.map(({ icon: Icon, label, value, meta, color }, index) => (
                 <motion.article className="stat" key={label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: index * 0.03 }}>
@@ -1982,11 +1989,18 @@ function Dashboard() {
               </div>
               <RunsTable runs={activityRuns} timings={timings} />
             </section>
+            </details>
           </div>
         )}
 
         {activeTab === "ci" && (
           <div className="stack">
+            <CurrentPipeline runs={allRuns} snapshot={snapshot} sha={sha} />
+            <CostPanel />
+            <details className="panel">
+              <summary>Historical diagnostics · all workflows</summary>
+              <Tabs label="Historical date range" value={period} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setPeriod} />
+              <p>Includes retired pipeline layouts. These aggregates are not the current pipeline baseline.</p>
             <section className="stats">
               <article className="stat">
                 <div className="stat-icon mint"><Timer size={17} /></div>
@@ -2305,6 +2319,7 @@ function Dashboard() {
                 ))}
               </div>
             )}
+            </details>
           </div>
         )}
 

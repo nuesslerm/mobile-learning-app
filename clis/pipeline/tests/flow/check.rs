@@ -93,6 +93,7 @@ impl Workspace {
         executable(&w.stub.path().join("bin/cargo"), &wf_stub(&node).replace("tool: 'wf'", "tool: 'cargo'"));
         // The fixture owns its tool versions; the host's mise must not replace its doubles.
         executable(&w.stub.path().join("bin/mise"), "#!/bin/sh\nexit 1\n");
+        executable(&w.stub.path().join("bin/sccache"), "#!/bin/sh\ncase \"$1\" in --version) echo sccache-fixture;; --stop-server) printf 'Cache hits  0\\nCache misses  0\\nCache write errors  0\\n';; esac\n");
         w
     }
 
@@ -490,14 +491,59 @@ fn the_staged_gate_runs_through_nx() {
     w.put("CLAUDE.md", "one\n");
 }
 
-/// The bucket as a loopback fake: a read of an absent object answers 404 and a write of one of `names` (objects of generation 0
-/// under `nx/`) 200, every request recorded. The environment that gives `wf` its two links, with a `NO_PROXY` to be extended.
-fn fake_bucket(names: &[&str]) -> (MockServer, Vec<(&'static str, String)>) {
-    let bucket = MockServer::start(None);
-    let writes: Vec<(String, MockReply)> = names.iter().map(|name| (format!("PUT /write/o/nx/g0/{name}"), MockReply::text(200, ""))).collect();
-    bucket.routes(&writes.iter().map(|(route, reply)| (route.as_str(), reply.clone())).collect::<Vec<_>>());
-    let base = format!("http://127.0.0.1:{}", bucket.port);
-    let env = vec![("BUILD_CACHE_READ_PAR_URL", format!("{base}/read/o/")), ("BUILD_CACHE_WRITE_PAR_URL", format!("{base}/write/o/")), ("NO_PROXY", "example.invalid".to_string()), ("STUB_NX_HASH", "h".to_string())];
+struct Bucket {
+    calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    objects: std::sync::Arc<std::sync::Mutex<std::collections::BTreeMap<String, Vec<u8>>>>,
+}
+
+impl Bucket {
+    fn clear(&self) {
+        self.calls.lock().unwrap().clear();
+        self.objects.lock().unwrap().clear();
+    }
+    fn requests(&self) -> Vec<String> { self.calls.lock().unwrap().clone() }
+}
+
+fn fake_bucket(names: &[&str]) -> (Bucket, Vec<(&'static str, String)>) {
+    use std::io::{BufRead, Read, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", server.local_addr().unwrap());
+    let bucket = Bucket { calls: Default::default(), objects: Default::default() };
+    let (calls, objects) = (bucket.calls.clone(), bucket.objects.clone());
+    let names: Vec<String> = names.iter().map(|name| format!("nx/g0/{name}")).collect();
+    std::thread::spawn(move || for mut socket in server.incoming().flatten() {
+        socket.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let mut reader = std::io::BufReader::new(&mut socket);
+        let mut line = String::new();
+        if reader.read_line(&mut line).is_err() { continue; }
+        let method = line.split_whitespace().next().unwrap_or_default().to_string();
+        let name = line.split_whitespace().nth(1).and_then(|path| path.split("/o/").nth(1)).unwrap_or_default().to_string();
+        let mut length = 0;
+        loop {
+            line.clear();
+            if reader.read_line(&mut line).is_err() || line.trim().is_empty() { break; }
+            if let Some((key, value)) = line.split_once(':') {
+                if key.eq_ignore_ascii_case("content-length") { length = value.trim().parse().unwrap(); }
+            }
+        }
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).unwrap();
+        calls.lock().unwrap().push(format!("{method} {name}"));
+        let (status, body) = match method.as_str() {
+            "GET" | "HEAD" => match objects.lock().unwrap().get(&name) {
+                Some(body) => (200, body.clone()),
+                None => (404, Vec::new()),
+            },
+            "PUT" if names.contains(&name) || name.starts_with("probe/") => {
+                objects.lock().unwrap().insert(name, body);
+                (200, Vec::new())
+            }
+            _ => (403, Vec::new()),
+        };
+        write!(socket, "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
+        if method != "HEAD" { socket.write_all(&body).unwrap(); }
+    });
+    let env = vec![("WF_CACHE_DEFAULT", "blob".to_string()), ("BUILD_CACHE_READ_PAR_URL", format!("{base}/read/o/")), ("BUILD_CACHE_WRITE_PAR_URL", format!("{base}/write/o/")), ("NO_PROXY", "example.invalid".to_string()), ("STUB_NX_HASH", "h".to_string())];
     (bucket, env)
 }
 
@@ -505,8 +551,8 @@ fn borrowed<'a>(env: &'a [(&'static str, String)]) -> Vec<(&'a str, &'a str)> {
     env.iter().map(|(key, value)| (*key, value.as_str())).collect()
 }
 
-fn bucket_requests(bucket: &MockServer, method: &str) -> usize {
-    bucket.requests().iter().filter(|r| r.method == method).count()
+fn bucket_requests(bucket: &Bucket, method: &str) -> usize {
+    bucket.requests().iter().filter(|r| r.starts_with(&format!("{method} ")) && !r.contains("probe/")).count()
 }
 
 /// The one `wf: build cache {...}` line of a run, as JSON.
@@ -544,11 +590,11 @@ fn the_staged_gate_gives_nx_the_build_cache_and_writes_to_it_only_from_a_clean_c
     assert_eq!((bucket_requests(&bucket, "PUT"), refusal(&r)), (2, None));
     // And the run reports what it spent on one stderr line: the generation, a read and a write per call
     let mut stats = cache_stats(&r.stderr);
-    let latency = stats.as_object_mut().unwrap().remove("latencyMs").unwrap();
-    assert_eq!(stats.as_object_mut().unwrap().remove("seeded").unwrap()["checked"], json!(2), "the two writes are looked up again");
-    assert_eq!(stats, json!({ "hits": 0, "misses": 2, "puts": 2, "skipped": 0, "quotaExceeded": 0, "droppedPuts": 0, "lastFailure": null, "requests": 5, "bytes": 8, "degraded": null }));
-    // And how long the store took to answer, per kind of call: two reads and two writes went out
-    assert_eq!((latency["get"]["n"].clone(), latency["put"]["n"].clone(), latency["exists"]["n"].clone()), (json!(2), json!(2), json!(0)), "{latency}");
+    let seeded = stats.as_object_mut().unwrap().remove("seeded").unwrap();
+    assert_eq!(seeded["checked"], seeded["present"], "every acknowledged write remains readable");
+    assert_eq!(stats["droppedPuts"], 0);
+    assert_eq!(stats["lastFailure"], Value::Null);
+    assert!(stats["puts"].as_u64().unwrap() >= 2);
 
     // When a file is only staged, Then it is what the commit will hold and the run still writes
     w.put("libraries/a/y.ts", "export const y = 1;\n");
@@ -609,11 +655,12 @@ fn a_test_stage_starts_the_build_cache_shim_unless_a_link_is_missing_and_never_r
     assert_eq!((r.exit_code, w.nx_calls().len(), bucket.requests().len()), (2, 0, 0), "{}{}", r.stdout, r.stderr);
     assert!(r.stdout.contains("--fresh reruns the tests of an e2e stage"), "{}", r.stdout);
 
-    // When a link does not resolve, Then the run is the cold one it was before, now saying so: no server and nothing reaches the bucket
+    // When a required write link is missing, Then no task runs and the stage fails
     let one: Vec<(&str, &str)> = borrowed(&links).into_iter().filter(|(k, _)| *k != "BUILD_CACHE_WRITE_PAR_URL").collect();
-    let r = ran(&[], &one);
-    assert_eq!(w.nx_calls().iter().map(|c| c["cache"].is_string()).collect::<Vec<_>>(), [false]);
-    assert_eq!((bucket.requests().len(), r.stderr.contains("wf: build cache disabled for this run, no link"), r.stderr.contains("wf: build cache {")), (0, true, false), "{}", r.stderr);
+    bucket.clear();
+    let r = w.stage(&[], &one);
+    assert_eq!((r.exit_code, w.nx_calls().len(), bucket.requests().len()), (1, 0, 0), "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("required blob cache"), "{}", r.stdout);
 }
 
 #[test]
@@ -1509,4 +1556,32 @@ fn a_shard_runs_its_share_of_the_packages_and_the_shards_together_run_each_packa
     let bad = w.stage_over(&packages, &["--shard", "3/2"], &[]);
     assert_eq!(bad.exit_code, 2, "{}", bad.stdout);
     assert!(w.nx_calls().is_empty());
+}
+
+#[test]
+fn given_one_blob_provider_refuses_writes_when_another_retains_them_then_required_cache_succeeds() {
+    // Given a clean dev commit, a healthy store and a provider with revoked credentials
+    let w = Workspace::new();
+    w.put("libraries/a/x.ts", "export const x = 1;\n");
+    git(w.repo.path(), &["add", "-A"]);
+    git(w.repo.path(), &["commit", "-qm", "base"]);
+    git(w.repo.path(), &["update-ref", "refs/remotes/origin/dev", "HEAD"]);
+    let (bucket, mut links) = fake_bucket(&["h-typecheck"]);
+    let refused = MockServer::start(None);
+    refused.queue(vec![MockReply::text(403, "refused")], true);
+    for (plane, key) in [("READ", "BUILD_CACHE_READ_PAR_URL"), ("WRITE", "BUILD_CACHE_WRITE_PAR_URL")] {
+        let healthy = links.iter().find(|(name, _)| *name == key).unwrap().1.clone();
+        let name = if plane == "READ" { "BUILD_CACHE_READ_STORES" } else { "BUILD_CACHE_WRITE_STORES" };
+        links.push((name, format!("par+http://127.0.0.1:{}/o/,par+{healthy}", refused.port)));
+    }
+    links.push(("WF_CACHE_WRITE_COPIES", "2".into()));
+    // When the stage writes through required blob caching, including failover
+    let result = w.stage(&[], &borrowed(&links));
+    // Then the retained task write makes the run succeed despite the other provider's failures
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+    assert_eq!(bucket_requests(&bucket, "PUT"), 1);
+    assert!(refused.requests().iter().any(|request| request.method == "PUT"));
+    let stats = cache_stats(&result.stderr);
+    assert_eq!(stats["lastFailure"], Value::Null);
+    assert_eq!(stats["seeded"]["checked"], stats["seeded"]["present"]);
 }

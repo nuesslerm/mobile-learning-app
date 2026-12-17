@@ -18,7 +18,7 @@ fn bucket(status: u16) -> (MockServer, String) {
 
 /// The run's environment: both links, and the metrics double as the source gauges go to.
 fn opts(bucket_url: &str, source: &MockServer) -> RunOpts {
-    RunOpts::default().env("BUILD_CACHE_READ_PAR_URL", bucket_url).env("BUILD_CACHE_WRITE_PAR_URL", bucket_url).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", source.port))
+    RunOpts::default().env("WF_CACHE_DEFAULT", "blob").env("BUILD_CACHE_READ_PAR_URL", bucket_url).env("BUILD_CACHE_WRITE_PAR_URL", bucket_url).env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", source.port))
 }
 
 fn pnpm_with_store(dir: &std::path::Path) -> std::path::PathBuf {

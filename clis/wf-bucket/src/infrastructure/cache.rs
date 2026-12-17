@@ -14,7 +14,7 @@ use blob_cache::stores::{self, ConfigError, BUILD_CACHE};
 use blob_cache::Stores;
 use blob_cache::domain::{self, Budget, Generation, Kind, Pins, Refusal, WriteFacts};
 use blob_cache::domain::Stats;
-use blob_cache::{placement, Cache, NxServer, SccacheServer, Writes};
+use blob_cache::{placement, Cache, NxServer, Put, SccacheServer, Writes};
 use crate::infrastructure::ci_metrics::{self, Gauges};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -151,6 +151,7 @@ pub struct Shim {
     compiles: Option<Compiles>,
     disk_compiles: bool,
     started: Instant,
+    required_nx: bool,
 }
 
 /// Which layers a shim serves.
@@ -198,32 +199,31 @@ pub(crate) fn disabled<T>(why: &str) -> Option<T> {
 
 impl Shim {
     /// Starts the configured Nx and sccache drivers for this run.
-    pub fn start(root: &Path, scope: Scope) -> Option<Shim> {
+    pub fn start(root: &Path, scope: Scope) -> Result<Option<Shim>, String> {
         Shim::start_with(root, scope, Layers { nx: true, sccache: true })
     }
 
     /// `start` for the layers a caller names: `wf cache nx -- <cmd>` serves Nx only, `wf cache sccache -- <cmd>` compiles only.
-    pub fn start_with(root: &Path, scope: Scope, layers: Layers) -> Option<Shim> {
-        let drivers::Drivers { nx, sccache } = match drivers::Drivers::load() {
-            Ok(drivers) => drivers,
-            Err(why) => return disabled(&why),
-        };
+    pub fn start_with(root: &Path, scope: Scope, layers: Layers) -> Result<Option<Shim>, String> {
+        let drivers::Drivers { nx, sccache } = drivers::Drivers::load()?;
         let budget = Budget::committed();
         let disk_compiles = layers.sccache && sccache == drivers::Sccache::Disk && std::env::var_os("RUSTC_WRAPPER").is_none();
         let blob_nx = layers.nx && matches!(nx, drivers::Nx::Blob);
         let blob_compiles = layers.sccache && sccache == drivers::Sccache::Blob;
-        let mut shim = Shim { server: None, cache: None, compiles: None, disk_compiles, started: Instant::now() };
+        let mut shim = Shim { server: None, cache: None, compiles: None, disk_compiles, started: Instant::now(), required_nx: blob_nx };
         if blob_nx || blob_compiles {
-            if let Some((stores, writes)) = blob_store(root, scope, budget) {
-                let cache = Arc::new(Cache::open(stores.with_own_counts(), budget.clone(), writes.clone()));
-                if blob_compiles {
-                    shim.compiles = compiles(stores.with_own_counts(), budget, &writes, cache.generation());
-                }
-                if blob_nx {
-                    shim.serve_nx(cache.clone());
-                }
-                shim.cache = Some(cache);
+            let (stores, writes) = blob_store(root, scope, budget)?;
+            let cache = Arc::new(Cache::open(stores.with_own_counts(), budget.clone(), writes.clone()));
+            healthy(&cache.stats())?;
+            let health = Cache::with_generation(stores.with_own_counts(), budget.clone(), writes.clone(), cache.generation());
+            probe(&health, &writes)?;
+            if blob_compiles {
+                shim.compiles = Some(compiles(stores.with_own_counts(), budget, &writes, cache.generation())?);
             }
+            if blob_nx {
+                shim.server = Some(NxServer::start(cache.clone()).map_err(|error| format!("required Nx cache did not start: {error}"))?);
+            }
+            shim.cache = Some(cache);
         }
         if let (true, drivers::Nx::Azure { account, hosted }) = (layers.nx && budget.enabled, nx) {
             match azure::open(root, scope, &account, hosted) {
@@ -239,7 +239,7 @@ impl Shim {
                 }
             }
         }
-        (shim.server.is_some() || shim.compiles.is_some() || shim.disk_compiles).then_some(shim)
+        Ok((shim.server.is_some() || shim.compiles.is_some() || shim.disk_compiles).then_some(shim))
     }
 
     fn serve_nx(&mut self, cache: Arc<Cache<Stores>>) {
@@ -269,72 +269,130 @@ impl Shim {
     }
 }
 
-fn blob_store(root: &Path, scope: Scope, budget: &Budget) -> Option<(Stores, Writes)> {
+fn blob_store(root: &Path, scope: Scope, budget: &Budget) -> Result<(Stores, Writes), String> {
     if let Some(why) = switched_off(budget) {
-        return disabled(why);
+        return Err(format!("required blob cache is disabled: {why}"));
     }
     let mut writes = writes_for(root, scope, "shim");
     if let (Writes::Allowed, Some(why)) = (&writes, secrets::write_urls_refused()) {
         writes = Writes::ReadOnly(why);
     }
     match open_stores(matches!(writes, Writes::Allowed)) {
-        Ok(Some(stores)) => Some((stores, writes)),
-        Ok(None) => disabled("no store declared"),
-        Err(ConfigError::Missing(_)) => disabled("no link"),
-        Err(error) => disabled(&format!("the store config is invalid: {error}")),
+        Ok(Some(stores)) => Ok((stores, writes)),
+        Ok(None) => Err("required blob cache has no store declared".into()),
+        Err(error) => Err(format!("required blob cache configuration failed: {error}")),
     }
 }
 
-impl Drop for Shim {
-    fn drop(&mut self) {
+fn probe(cache: &Cache<Stores>, writes: &Writes) -> Result<(), String> {
+    let name = format!("required-{}-{}", std::process::id(), wf_kit::time::now_ms());
+    let key = cache.key(Kind::Probe, &name).map_err(|_| "required cache probe key was refused")?;
+    if matches!(writes, Writes::Allowed) {
+        if !matches!(cache.put(&key, name.as_bytes(), false), Put::Stored | Put::Exists) {
+            return Err("required cache could not write its probe".into());
+        }
+        if cache.fetch(&key).ok().flatten().as_deref() != Some(name.as_bytes()) {
+            return Err("required cache could not read back its probe".into());
+        }
+    } else {
+        cache.fetch(&key).map_err(|why| format!("required cache read probe failed: {}", why.as_str()))?;
+    }
+    healthy(&cache.stats())
+}
+
+fn healthy(stats: &Stats) -> Result<(), String> {
+    if stats.last_failure.is_some() || stats.degraded.is_some() || stats.dropped_puts > 0
+        || stats.seeded.as_ref().is_some_and(|seeded| seeded.present != seeded.checked) {
+        Err("required cache failed a store operation or lost a write; see cache statistics".into())
+    } else {
+        Ok(())
+    }
+}
+
+impl Shim {
+    pub fn finish(mut self) -> Result<(), String> {
+        self.drain()
+    }
+
+    fn drain(&mut self) -> Result<(), String> {
         let nx = self.server.take().map(NxServer::stop).is_some();
         let seconds = self.started.elapsed().as_secs_f64();
         let mut gauges = Gauges::new();
-        if let Some(cache) = &self.cache {
+        let mut result = Ok(());
+        if let Some(cache) = self.cache.take() {
             cache.verify_written();
             let stats = cache.stats();
             let json = stats.to_json();
             eprintln!("wf: build cache {json}");
             crate::infrastructure::cache_runs::record(&json);
+            if self.required_nx { result = healthy(&stats); }
             if nx {
                 store_events("nx", &stats);
                 gauges.store("nx", &stats).set("ci.cache.step_seconds", "nx", "run", seconds);
             }
         }
         if let Some(compiles) = self.compiles.take() {
-            let counts = stop_sccache(&compiles);
+            let stopped = stop_sccache(&compiles);
             let served = compiles.server.served();
+            let failures = compiles.server.failures();
+            compiles.server.stop();
             compiles.cache.verify_written();
             let stats = compiles.cache.stats();
-            eprintln!("wf: compile cache {}", serde_json::json!({ "gets": served.gets, "puts": served.puts, "store": stats.to_json() }));
-            compiles.server.stop();
+            eprintln!("wf: compile cache {}", serde_json::json!({ "gets": served.gets, "puts": served.puts, "failures": failures, "store": stats.to_json() }));
+            if let Err(why) = healthy(&stats) { result = Err(why); }
+            if failures > 0 { result = Err("required compiler cache refused a request".into()); }
             store_events("sccache", &stats);
             gauges.store("sccache", &stats).set("ci.cache.step_seconds", "sccache", "run", seconds);
-            for (result, n) in counts {
-                gauges.set("ci.cache.requests", "sccache-compiler", result, n);
+            match stopped {
+                Ok(counts) => for (outcome, n) in counts {
+                    if outcome == "write-error" && n > 0.0 { result = Err("required compiler cache lost writes".into()); }
+                    gauges.set("ci.cache.requests", "sccache-compiler", outcome, n);
+                },
+                Err(why) => result = Err(why),
             }
         }
         gauges.send();
+        result
     }
 }
 
-/// The sccache layer, when `sccache` is installed and a port is free; otherwise compiles stay uncached and one line says why.
-fn compiles(stores: Stores, budget: &Budget, writes: &Writes, generation: Generation) -> Option<Compiles> {
+impl Drop for Shim {
+    fn drop(&mut self) {
+        if self.server.is_some() || self.cache.is_some() || self.compiles.is_some() {
+            if let Err(why) = self.drain() { wf_kit::wf_err!("wf: {why}"); }
+        }
+    }
+}
+
+pub fn finish(shim: Option<Shim>, child_code: i32) -> i32 {
+    if let Some(shim) = shim {
+        if let Err(why) = shim.finish() {
+            wf_kit::wf_err!("wf: {why}");
+            return if child_code == 0 { 1 } else { child_code };
+        }
+    }
+    child_code
+}
+
+/// Starts the required compiler cache before any child can compile.
+fn compiles(stores: Stores, budget: &Budget, writes: &Writes, generation: Generation) -> Result<Compiles, String> {
     if !sccache_on_path() {
-        eprintln!("wf: compile cache not used, sccache is not on PATH");
-        return None;
+        return Err("required compiler cache needs sccache on PATH".into());
     }
     let cache = Arc::new(Cache::with_generation(stores, budget.for_kind_run(Kind::Sccache), writes.clone(), generation));
-    let server = SccacheServer::start(cache.clone()).ok()?;
-    let compiles = Compiles { server, cache, port: free_port()? };
-    start_sccache(&compiles);
-    Some(compiles)
+    let server = SccacheServer::start(cache.clone()).map_err(|error| format!("required compiler cache listener failed: {error}"))?;
+    let compiles = Compiles { server, cache, port: free_port().ok_or("required compiler cache has no available port")? };
+    if let Err(why) = start_sccache(&compiles) {
+        let _ = stop_sccache(&compiles);
+        return Err(why);
+    }
+    Ok(compiles)
 }
 
 /// Starts the sccache server before any compile does. Left to the first `sccache rustc` it is started by whichever of a dozen
 /// parallel crates asks first, and the others give up after five seconds of refused connections when the VM is busy (12 flow
 /// tasks failed at once on 30 Oct); started here, with the same settings, every compile finds it running.
-fn start_sccache(compiles: &Compiles) {
+fn start_sccache(compiles: &Compiles) -> Result<(), String> {
     let started = waits::status(Command::new("sccache")
         .arg("--start-server")
         .env("SCCACHE_SERVER_PORT", compiles.port.to_string())
@@ -344,24 +402,29 @@ fn start_sccache(compiles: &Compiles) {
         .stdout(Stdio::null())
         .stderr(Stdio::null()), std::time::Duration::from_secs(1800));
     if !started.is_ok_and(|status| status.success()) {
-        eprintln!("wf: the compile cache server did not start; the first compile will try to");
+        return Err("required compiler cache server did not start".into());
     }
+    Ok(())
 }
 
 /// Stops the sccache server of this run and prints its own hit and miss counts, the numbers a cold-versus-warm comparison needs.
-fn stop_sccache(compiles: &Compiles) -> Vec<(&'static str, f64)> {
+fn stop_sccache(compiles: &Compiles) -> Result<Vec<(&'static str, f64)>, String> {
     let port = compiles.port.to_string();
-    let stats = waits::output(Command::new("sccache").arg("--show-stats").env("SCCACHE_SERVER_PORT", &port).env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url()).stdin(Stdio::null()), std::time::Duration::from_secs(600));
+    let stats = waits::output(Command::new("sccache").arg("--stop-server").env("SCCACHE_SERVER_PORT", &port).env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url()).stdin(Stdio::null()), std::time::Duration::from_secs(600));
     let mut counts = Vec::new();
     if let Ok(out) = stats {
+        if !out.status.success() { return Err("required compiler cache did not stop cleanly".into()); }
         let text = String::from_utf8_lossy(&out.stdout);
-        let pick = |label: &str| text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split_whitespace().last()).unwrap_or("0").to_string();
-        let (hits, misses, errors) = (pick("Cache hits  "), pick("Cache misses  "), pick("Cache write errors"));
-        eprintln!("wf: sccache {}", serde_json::json!({ "hits": hits, "misses": misses, "writeErrors": errors }));
-        counts = vec![("hit", hits.parse().unwrap_or(0.0)), ("miss", misses.parse().unwrap_or(0.0)), ("write-error", errors.parse().unwrap_or(0.0))];
+        let pick = |label: &str| text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split_whitespace().last()).and_then(|v| v.parse::<u64>().ok()).ok_or_else(|| format!("required compiler cache did not report {label}"));
+        let (hits, misses, errors) = (pick("Cache hits  ")?, pick("Cache misses  ")?, pick("Cache write errors")?);
+        eprintln!("wf: sccache {}", serde_json::json!({ "hits": hits.to_string(), "misses": misses.to_string(), "writeErrors": errors.to_string() }));
+        if hits + misses > 0 && errors == 0 && compiles.server.served().gets == 0 {
+            return Err("compiler requests bypassed the required shared cache".into());
+        }
+        counts = vec![("hit", hits as f64), ("miss", misses as f64), ("write-error", errors as f64)];
     }
-    let _ = waits::status(Command::new("sccache").arg("--stop-server").env("SCCACHE_SERVER_PORT", &port).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(1800));
-    counts
+    if counts.is_empty() { return Err("required compiler cache did not report final statistics".into()); }
+    Ok(counts)
 }
 
 /// The env a run gives Nx: the shim's, or nothing.

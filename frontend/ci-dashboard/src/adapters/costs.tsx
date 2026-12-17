@@ -39,10 +39,10 @@ export function CostPanel() {
   return (
     <section className="panel">
       <div className="panel-heading">
-        <div><h2>Cache cost</h2><p>This month's bill per build-cache provider; R2 and B2 are priced from usage against their free tiers</p></div>
+        <div><h2>Cache cost</h2><p>Blob storage costs; billed amounts and usage estimates are labeled per provider. Postgres costs are not yet collected.</p></div>
         <span className="counter">{value?.generatedAt ? value.generatedAt.slice(0, 10) : "—"}</span>
       </div>
-      {unavailable && !value ? <p className="table-empty">Cost data is not published for this run.</p> : null}
+      {unavailable ? <p className="table-empty">{value ? "Cost refresh failed; retained data may be stale." : "Cost data is unavailable."}</p> : null}
       {nearing.length ? <p className="table-empty">Nearing the free tier: {nearing.map((p) => LABELS[p] ?? p).join(", ")}.</p> : null}
       <section className="stats" aria-label="Cache cost">{value?.providers.map((cost) => <Card key={cost.provider} cost={cost} />)}</section>
     </section>

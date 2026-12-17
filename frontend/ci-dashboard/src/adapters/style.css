@@ -206,3 +206,11 @@ footer a { display: flex; align-items: center; gap: 4px; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 td.bad { color: #ff8a8a; font-weight: 600; }
+
+details.panel > summary { cursor: pointer; padding: 18px; font-weight: 600; }
+details.panel > p { padding: 0 18px; color: var(--text-secondary); }
+
+.current-pipeline > .panel { padding: 18px; }
+.current-pipeline .panel-heading { padding: 0; margin-bottom: 14px; }
+.current-pipeline .stat strong { overflow-wrap: anywhere; }
+.current-pipeline a:not(.button) { text-decoration: underline; text-underline-offset: 3px; }
