@@ -104,30 +104,20 @@ step_apt() {
 }
 
 # `wf` lives only in this checkout: `.agents/tmp/bin/wf` is the `wf-lazy` launcher, which rebuilds the verb's binary from this checkout on each call (cargo's freshness check), so it never goes stale and never serves another workspace.
-# A fresh Linux session cannot build (its private crate registry is tailnet-only and joining the tailnet needs wf): it gets the build CI publishes as the `wf-latest` release, still inside the checkout.
-install_published_wf() {
-  [ "$(os)" = linux ] || return 1
-  local base="https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-latest" a tmp b
-  a=$(arch); tmp=$(mktemp -d)
-  curl -fsSL -o "$tmp/wf.tgz" "$base/wf-linux-$a.tar.gz" && curl -fsSL -o "$tmp/wf.sha256" "$base/wf-linux-$a.tar.gz.sha256" || { rm -rf "$tmp"; return 1; }
-  if [ "$(sha256sum "$tmp/wf.tgz" | cut -d' ' -f1)" != "$(cut -d' ' -f1 "$tmp/wf.sha256")" ]; then warn "published wf: checksum mismatch"; rm -rf "$tmp"; return 1; fi
-  tar -xzf "$tmp/wf.tgz" -C "$tmp" || { rm -rf "$tmp"; return 1; }
-  for b in wf t3-serve rca-exec wf-mimic; do [ -f "$tmp/$b" ] && install -m 0755 "$tmp/$b" "$1/$b"; done
-  rm -rf "$tmp"
-  "$1/wf" --version >/dev/null 2>&1
-}
-
 step_wf() {
-  local dir="$REPO_ROOT/.agents/tmp/bin" b lazy
+  local dir="$REPO_ROOT/.agents/tmp/bin" target="${CARGO_TARGET_DIR:-$REPO_ROOT/clis/target}" b
+  local lazy="$target/debug/wf-lazy" bootstrap="$target/.wf-cache-bootstrap"
+  local -a build=(cargo build -q --locked --manifest-path clis/Cargo.toml --target-dir "$target" -p wf-lazy)
   mkdir -p "$dir"
   # Earlier setups put copies in the user bin, which served whichever workspace built them last.
   for b in wf t3-serve rca-exec wf-mimic; do rm -f "$BIN/$b"; done
-  lazy="${CARGO_TARGET_DIR:-$REPO_ROOT/clis/target}/debug/wf-lazy"
-  if command -v cargo >/dev/null 2>&1 && cargo build -q --locked --manifest-path clis/Cargo.toml -p wf-lazy; then
-    cmp -s "$lazy" "$dir/wf" || install -m 0755 "$lazy" "$dir/wf" || warn "could not install the wf launcher"
-  elif [ ! -x "$dir/wf" ]; then
-    install_published_wf "$dir" || warn "no wf: neither built nor published"
+  if [ -e "$bootstrap" ]; then
+    "$bootstrap" cache sccache -- "${build[@]}"
+  else
+    "${build[@]}"
   fi
+  cmp -s "$lazy" "$dir/wf" || install -m 0755 "$lazy" "$dir/wf"
+  "$dir/wf" cache --help >/dev/null
   export PATH="$dir:$PATH"
   if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
     grep -qsF "# wf checkout launcher" "$CLAUDE_ENV_FILE" || printf '# wf checkout launcher\nexport PATH="%s:$PATH"\n' "$dir" >>"$CLAUDE_ENV_FILE"

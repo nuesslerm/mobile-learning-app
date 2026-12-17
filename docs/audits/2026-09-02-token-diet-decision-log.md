@@ -6295,3 +6295,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The old direct Azure Nx driver returned a cache miss after an authentication failure and let the child run. The shared Azure store now preserves the expired assertion diagnosis while a required cache stops the child before it runs. The retired driver gives the shared profile syntax and makes no token request.
 - Nineteen cache flows passed in 9.93 s and seven Azure store and pricing units passed. Strict Clippy and the static policy scan passed. The CLI help matched its checked-in text.
+
+### 2026-12-17 — #131 share the compiler backend in the local launcher and installer
+
+- `wf-lazy help knowledge` took 4.42 s with a missing bootstrap and existing Cargo artifacts, then 3.00 s with the bootstrap present. The earlier warm disk-backed sample took 1.45 s. The two new calls returned identical help. Normal builds start the required blob session and keep its failure status before executing the CLI.
+- The real pnpm postinstall entry point finished in 100.05 s. Its release build made thirteen compiler cache reads and recorded no write errors. A dirty checkout uses read-only cache access. The cold setup and postinstall fixtures used disk sccache for the two bootstrap packages and the shared compiler session for the remaining builds. Every build in the warm fixtures used the shared session.
+- Seventeen launcher flows passed in 2.15 s. Strict Clippy, TypeScript, agent configuration drift, shell parsing and both static cache and hook policy checks passed. The hook launcher now has zero baseline entries.

@@ -1,7 +1,7 @@
 //! `wf-lazy <verb> ...`: runs the thin binary of the verb's crate, built on first use, and the full `wf` for any other word. The build is
 //! cargo's own freshness check (about 0.3 s when current), under a lock so two first calls build once.
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{exit, Command, Stdio};
 
 /// verb, package, binary: the verbs whose crate ships a thin binary that serves them like the router does.
@@ -107,15 +107,55 @@ fn private_copy(target: &std::path::Path, bin: &str) -> std::io::Result<PathBuf>
     Ok(copy)
 }
 
+fn build(command: &mut Command, root: &Path, log_path: &Path) {
+    command.current_dir(root).env("CARGO_INCREMENTAL", "0").env_remove("CARGO_TARGET_DIR");
+    if let Ok(log) = std::fs::File::create(log_path) {
+        command.stdout(Stdio::null()).stderr(log);
+    }
+    match waits::status(command, std::time::Duration::from_secs(1800)) {
+        Ok(status) if status.success() => {}
+        Ok(status) => {
+            eprint!("{}", std::fs::read_to_string(log_path).unwrap_or_default());
+            let args = command.get_args().map(|arg| arg.to_string_lossy()).collect::<Vec<_>>().join(" ");
+            eprintln!("wf-lazy: the build failed; rerun it with: {} {args}", command.get_program().to_string_lossy());
+            exit(status.code().unwrap_or(1));
+        }
+        Err(error) => {
+            eprintln!("wf-lazy: cannot run {}: {error}", command.get_program().to_string_lossy());
+            exit(2);
+        }
+    }
+}
+
+fn install_cache_bootstrap(target: &Path, bootstrap: &Path) -> std::io::Result<()> {
+    let binary = target.join("debug/wf-bucket");
+    let metadata = binary.metadata()?;
+    let modified = metadata.modified()?;
+    if bootstrap.metadata().is_ok_and(|installed| installed.len() == metadata.len() && installed.modified().ok() == Some(modified)) {
+        return Ok(());
+    }
+    let pending = target.join(format!(".wf-cache-bootstrap-{}", std::process::id()));
+    std::fs::copy(binary, &pending)?;
+    std::fs::File::open(&pending)?.set_times(std::fs::FileTimes::new().set_modified(modified))?;
+    std::fs::rename(pending, bootstrap)
+}
+
+fn bootstrap_error(error: std::io::Error) -> ! {
+    eprintln!("wf-lazy: cannot prepare the compiler cache bootstrap: {error}");
+    exit(2);
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (package, bin) = target_of(&args);
     let root = repo_root();
     let manifest = root.join("clis/Cargo.toml");
-    let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("clis/target"), PathBuf::from);
+    let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("clis/target"), |dir| root.join(dir));
     let cargo = std::env::var("WF_LAZY_CARGO").unwrap_or_else(|_| "cargo".to_string());
     // The target dir goes as a flag: sccache hashes every CARGO_* variable into its key, so a per-checkout CARGO_TARGET_DIR would give each worktree its own keys and no hits.
-    let build = ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest.display().to_string(), "--target-dir", &target.display().to_string()];
+    let manifest = manifest.display().to_string();
+    let target_arg = target.display().to_string();
+    let cargo_args = |package, bin| ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest, "--target-dir", &target_arg];
     let _ = std::fs::create_dir_all(&target);
     // The lock file is opened close-on-exec, so a compiler daemon cargo starts cannot keep the lock after the build.
     let lock = std::fs::OpenOptions::new().create(true).append(true).open(target.join(".wf-lazy-build.lock")).and_then(|file| file.lock().map(|()| file));
@@ -126,27 +166,23 @@ fn main() {
             exit(2);
         }
     };
-    let mut command = Command::new(&cargo);
-    // Cargo reads its config from the directory it runs in: the repo-root .cargo/config.toml names sccache, which refuses incremental compiles.
-    command.args(build).current_dir(&root).env("CARGO_INCREMENTAL", "0").env_remove("CARGO_TARGET_DIR");
-    // Cargo's progress and replayed warnings would precede every verb's own output; they are shown only when the build fails.
     let log_path = target.join(".wf-lazy-build.log");
-    if let Ok(log) = std::fs::File::create(&log_path) {
-        command.stdout(Stdio::null()).stderr(log);
+    let bootstrap = target.join(".wf-cache-bootstrap");
+    if !bootstrap.try_exists().unwrap_or_else(|error| bootstrap_error(error)) {
+        // The native cache bridge is the one build needed before a new checkout can reach the shared compiler cache.
+        build(Command::new(&cargo).args(cargo_args("wf-bucket", "wf-bucket")), &root, &log_path);
+        install_cache_bootstrap(&target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
     }
-    match waits::status(&mut command, std::time::Duration::from_secs(1800)) {
-        Ok(s) if s.success() => {}
-        Ok(s) => {
-            eprint!("{}", std::fs::read_to_string(&log_path).unwrap_or_default());
-            eprintln!("wf-lazy: the build failed; rerun it with: {cargo} {}", build.join(" "));
-            exit(s.code().unwrap_or(1));
-        }
-        Err(e) => {
-            eprintln!("wf-lazy: cannot run {cargo}: {e}");
-            exit(2);
-        }
+    let mut command = Command::new(&bootstrap);
+    command.args(["cache", "sccache", "--", &cargo]).args(cargo_args(package, bin));
+    build(&mut command, &root, &log_path);
+    if package == "wf-bucket" {
+        install_cache_bootstrap(&target, &bootstrap).unwrap_or_else(|error| bootstrap_error(error));
     }
-    let run = private_copy(&target, bin).unwrap_or_else(|_| target.join("debug").join(bin));
+    let run = private_copy(&target, bin).unwrap_or_else(|error| {
+        eprintln!("wf-lazy: cannot stage {bin}: {error}");
+        exit(2);
+    });
     drop(lock);
     let mut command = Command::new(run);
     if bin == "rca" {

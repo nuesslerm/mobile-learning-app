@@ -2,6 +2,15 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
+const CACHE_BOOTSTRAP: &str = r#"#!/bin/sh
+if [ "$1" = cache ] && [ "$2" = sccache ] && [ "$3" = -- ]; then
+    shift 3
+    export RUSTC_WRAPPER=sccache SCCACHE_WEBDAV_ENDPOINT=http://127.0.0.1:40321
+    exec "$@"
+fi
+echo ran:wf-bucket "$*"
+"#;
+
 struct Bench {
     dir: tempfile::TempDir,
 }
@@ -11,8 +20,12 @@ impl Bench {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path();
         std::fs::create_dir_all(p.join("target/debug")).unwrap();
+        std::fs::write(p.join("cache-bootstrap"), CACHE_BOOTSTRAP).unwrap();
+        std::fs::write(p.join("target/.wf-cache-bootstrap"), CACHE_BOOTSTRAP).unwrap();
+        Command::new("chmod").arg("+x").arg(p.join("target/.wf-cache-bootstrap")).status().unwrap();
         let script = format!(
-            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_INCREMENTAL-}}\" > \"{log}.incremental\"\nprintf '%s' \"$PWD\" > \"{log}.cwd\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\necho cargo-progress >&2\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nbin=\"\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --bin ]; then bin=$2; fi; shift; done\nprintf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\nchmod +x \"{target}/debug/$bin\"\n",
+            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_INCREMENTAL-}}\" > \"{log}.incremental\"\nprintf '%s' \"$PWD\" > \"{log}.cwd\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\necho cargo-progress >&2\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nwhile [ $# -gt 0 ]; do\n    if [ \"$1\" = --bin ]; then\n        bin=$2\n        if [ \"$bin\" = wf-bucket ]; then\n            cp \"{fixture}/cache-bootstrap\" \"{target}/debug/$bin\"\n        else\n            printf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\n        fi\n        chmod +x \"{target}/debug/$bin\"\n    fi\n    shift\ndone\n",
+            fixture = p.display(),
             log = p.join("cargo.log").display(),
             exit = cargo_exit,
             target = p.join("target").display(),
@@ -46,6 +59,38 @@ fn stdout(o: &Output) -> String {
 }
 
 #[test]
+fn a_fresh_checkout_builds_the_cache_bridge_before_the_requested_binary() {
+    // Given a checkout with no compiler cache bootstrap executable
+    let b = Bench::new(0);
+    let bootstrap = b.dir.path().join("target/.wf-cache-bootstrap");
+    std::fs::remove_file(&bootstrap).unwrap();
+    // When the launcher runs a knowledge command
+    let out = b.run(&["knowledge", "--help"]);
+    // Then it builds the cache bridge once and uses the installed bridge for the requested build
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(stdout(&out), "ran:knowledge knowledge --help");
+    assert!(bootstrap.is_file());
+    let builds = b.builds();
+    assert_eq!(builds.len(), 2, "{builds:?}");
+    assert!(builds[0].starts_with("build --locked -p wf-bucket --bin wf-bucket "), "{builds:?}");
+    assert!(builds[1].starts_with("build --locked -p knowledge --bin knowledge "), "{builds:?}");
+    assert_eq!(std::fs::read_to_string(b.dir.path().join("cargo.log.wrapper")).unwrap(), "sccache");
+}
+
+#[test]
+fn the_launcher_does_not_compile_if_the_shared_cache_refuses_to_start() {
+    // Given an installed compiler cache bridge that refuses the session
+    let b = Bench::new(0);
+    std::fs::write(b.dir.path().join("target/.wf-cache-bootstrap"), "#!/bin/sh\necho 'cache refused' >&2\nexit 23\n").unwrap();
+    // When a command needs a build
+    let out = b.run(&["knowledge", "--help"]);
+    // Then the command propagates the cache failure before invoking Cargo
+    assert_eq!(out.status.code(), Some(23));
+    assert!(b.builds().is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("cache refused"));
+}
+
+#[test]
 fn a_compiler_daemon_cannot_hold_the_build_lock_after_cargo_exits() {
     // Given a cargo that starts a compiler daemon which outlives its build
     use std::io::Write;
@@ -71,7 +116,7 @@ fn a_compiler_daemon_cannot_hold_the_build_lock_after_cargo_exits() {
 }
 
 #[test]
-fn the_launcher_builds_from_the_repo_root_so_cargo_reads_its_compiler_wrapper_and_adds_none_itself() {
+fn the_launcher_builds_from_the_repo_root_through_the_shared_compiler_cache() {
     // Given a launcher started below the repository root, with no compiler wrapper in its environment
     let bench = Bench::new(0);
     let home = bench.dir.path();
@@ -84,11 +129,11 @@ fn the_launcher_builds_from_the_repo_root_so_cargo_reads_its_compiler_wrapper_an
     command.current_dir(crate_dir.join("src")).env_remove("RUSTC_WRAPPER").env_remove("CARGO_INCREMENTAL");
     let output = command.output().unwrap();
 
-    // Then cargo runs at the repository root, whose .cargo/config.toml names sccache, with incremental compiles off and no wrapper of the launcher's own
+    // Then cargo runs at the repository root with the compiler shim’s wrapper and incremental compiles off
     assert!(output.status.success(), "{output:?}");
     let read = |suffix: &str| std::fs::read_to_string(home.join(format!("cargo.log.{suffix}"))).unwrap();
     assert_eq!(Path::new(&read("cwd")).canonicalize().unwrap(), root);
-    assert_eq!((read("wrapper"), read("incremental")), (String::new(), "0".to_string()));
+    assert_eq!((read("wrapper"), read("incremental")), ("sccache".to_string(), "0".to_string()));
 }
 
 #[test]
@@ -105,6 +150,7 @@ fn a_verb_with_a_thin_binary_builds_only_its_package_and_runs_it_with_the_same_a
     let builds = b.builds();
     assert_eq!(builds.len(), 1);
     assert!(builds[0].starts_with("build --locked -p rca --bin rca --manifest-path "), "{builds:?}");
+    assert!(!builds[0].contains("wf-bucket"), "{builds:?}");
 }
 
 #[test]

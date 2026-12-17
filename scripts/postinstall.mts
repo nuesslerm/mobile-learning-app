@@ -11,8 +11,10 @@ import {
   symlinkSync,
   unlinkSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 
 // Upsert a symlink from repo-root/.local/registry.json to wf's machine-local
 // slot registry ($XDG_STATE_HOME/wf-registry/registry.json, default
@@ -20,7 +22,6 @@ import { fileURLToPath } from 'node:url';
 // visible in-tree without guesswork. Non-fatal: a developer convenience, not
 // required in CI.
 function ensureRegistrySymlink() {
-  const repoRoot = join(fileURLToPath(import.meta.url), '..', '..');
   const localDir = join(repoRoot, '.local');
   const linkPath = join(localDir, 'registry.json');
   const xdg = process.env.XDG_STATE_HOME;
@@ -54,10 +55,18 @@ if (process.env.DOCKER_BUILD === 'true') {
   const manifest = new URL('../clis/wf/src/infrastructure/external-binaries.json', import.meta.url);
   const external: Record<string, string> = JSON.parse(readFileSync(manifest, 'utf8'));
   const packages = ['wf', ...new Set(Object.values(external))];
-  execFileSync('cargo', ['build', '--locked', '--release', '--manifest-path', 'clis/Cargo.toml', ...packages.flatMap((name) => ['-p', name])], { stdio: 'inherit' });
-  // The sync lives in the Rust wf binary; a fresh clone has none until cargo builds it.
-  if (existsSync(new URL('../clis/target/release/wf', import.meta.url))) {
-    execFileSync('pnpm', ['run', 'sync:agent-config'], { stdio: 'inherit' });
+  const target = resolve(repoRoot, process.env.CARGO_TARGET_DIR ?? 'clis/target');
+  const bootstrap = join(target, '.wf-cache-bootstrap');
+  const launcher = join(target, 'debug', 'wf-lazy');
+  const args = ['build', '--locked', '--manifest-path', 'clis/Cargo.toml', '--target-dir', target];
+  const cache = ['cache', 'sccache', '--', 'cargo'];
+  const opts = { cwd: repoRoot, stdio: 'inherit' as const };
+  if (existsSync(bootstrap)) {
+    execFileSync(bootstrap, [...cache, ...args, '-p', 'wf-lazy'], opts);
+  } else {
+    execFileSync('cargo', [...args, '-p', 'wf-lazy'], opts);
   }
+  execFileSync(launcher, [...cache, ...args, '--release', ...packages.flatMap((name) => ['-p', name])], opts);
+  execFileSync(join(target, 'release', 'wf'), ['agent-config', 'sync'], opts);
   ensureRegistrySymlink();
 }
