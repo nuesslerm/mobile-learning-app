@@ -53,6 +53,17 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     write(&["init", "-q"]);
     write(&["add", "-A"]);
     write(&["commit", "-q", "-m", "The copy"]);
+    let graph = Command::new(w.path("node_modules/.bin/nx"))
+        .args(["graph", "--print"])
+        .current_dir(w.dir.path())
+        .env("NX_DAEMON", "false")
+        .env("NX_ISOLATE_PLUGINS", "false")
+        .output()
+        .unwrap();
+    assert!(graph.status.success(), "{}", String::from_utf8_lossy(&graph.stderr));
+    let graph_path = w.aside.path().join("graph.json");
+    std::fs::write(&graph_path, graph.stdout).unwrap();
+    let graph_path = graph_path.to_str().unwrap();
     // And the crate flow tests a commit that changes `file` would plan, by crate and reason
     let plan_of = |file: &str| -> Value {
         let head = || write(&["rev-parse", "HEAD"]);
@@ -62,7 +73,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
             write(&["add", file]);
             write(&["commit", "-q", "-m", &format!("Change {file}")]);
             let sha = head();
-            let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
+            let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[("WF_NX_GRAPH_FILE", graph_path)]);
             assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
             planned = last_line(&r);
         });

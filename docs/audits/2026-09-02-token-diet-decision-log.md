@@ -6323,3 +6323,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - The previous hosted shard ran a single flow replay contract for 425.17 s. Four numbered groups now have fourteen source-owned targets. They cover the same 24 invalidations, the valid lockfile comment, unchanged replay and replay after restoring a changed input. Each probe checks the complete pinned task plan and requires a successful runner exit.
 - All fourteen new contract flows passed in the first 509.19 s run with two test threads. The existing planner contract failed while creating a synthetic Git commit. Its fixture now checks each Git command, commits only actual file edits and uses the current source paths. Three replay probes also now edit the actual files for the same crate owners. The five contracts covering those changes and the planner passed in 211.14 s with two test threads.
 - The real Nx ownership contract passed in 13.55 s. Editing the registry contract source changed exactly its own key out of fourteen. Baseline, edited and restored graph snapshots took 4.67, 4.88 and 4.27 s. The static cache policy found zero violations, the generated workflow matched, and the graph scheduled 909 tasks.
+
+### 2026-12-18 — #131 reuse a pinned graph for source-only planner contract probes
+
+- The previous hosted planner contract took 316.12 s for its test body. All twenty fixture edits preserve the project topology. The fixture now captures one real Nx graph and passes it through the same pinned graph input that hosted setup uses.
+- A local sample per variant passed the same twenty mutable-source cases. The test body took 131.32 s before and 50.48 s after. Time inside the twenty planner invocations fell from 110.54 s to 24.31 s. Hosted wall time is pending.
