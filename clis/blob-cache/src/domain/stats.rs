@@ -36,6 +36,33 @@ pub struct Seeded {
     pub present: u64,
 }
 
+/// What one store of a list did in a run: the calls sent to it and the bytes each way, beside the share of keys it comes first for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StoreSplit {
+    pub name: String,
+    pub share_ppm: u64,
+    pub calls: u64,
+    pub hits: u64,
+    pub puts: u64,
+    pub failures: u64,
+    pub bytes_read: u64,
+    pub bytes_written: u64,
+}
+
+impl StoreSplit {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "share": (self.share_ppm as f64 / 100.0).round() / 10_000.0,
+            "calls": self.calls,
+            "hits": self.hits,
+            "puts": self.puts,
+            "failures": self.failures,
+            "bytesRead": self.bytes_read,
+            "bytesWritten": self.bytes_written,
+        })
+    }
+}
+
 /// What one run did against the store, as it is reported on stderr and in `bundle.json`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
@@ -58,11 +85,13 @@ pub struct Stats {
     pub get: Timing,
     pub put: Timing,
     pub exists: Timing,
+    /// Each store of a list, when the cache spans several; empty for a single store.
+    pub stores: Vec<StoreSplit>,
 }
 
 impl Stats {
     pub fn to_json(&self) -> Value {
-        json!({
+        let mut value = json!({
             "hits": self.hits,
             "misses": self.misses,
             "puts": self.puts,
@@ -75,6 +104,10 @@ impl Stats {
             "bytes": self.bytes,
             "degraded": self.degraded.map(Degraded::as_str),
             "latencyMs": { "get": self.get.to_json(), "put": self.put.to_json(), "exists": self.exists.to_json() },
-        })
+        });
+        if !self.stores.is_empty() {
+            value["stores"] = Value::Object(self.stores.iter().map(|s| (s.name.clone(), s.to_json())).collect());
+        }
+        value
     }
 }

@@ -78,11 +78,20 @@ impl Gauges {
         self
     }
 
-    /// `ci.cache.requests{kind,result}` for what one run did against the store, and `ci.cache.degraded{kind,reason}` when it went cold.
+    /// `ci.cache.requests{kind,result}` for what one run did against the store, `ci.cache.degraded{kind,reason}` when it went cold, and
+    /// for a list of stores `ci.cache.store_requests{store,kind-result}` and `ci.cache.store_bytes{store,kind-direction}` per store.
     pub fn store(&mut self, kind: &str, stats: &Stats) -> &mut Gauges {
         let counts = [("hit", stats.hits), ("miss", stats.misses), ("put", stats.puts), ("skipped", stats.skipped), ("dropped-put", stats.dropped_puts), ("quota-exceeded", stats.quota_exceeded)];
         for (result, n) in counts {
             self.set("ci.cache.requests", kind, result, n as f64);
+        }
+        for split in &stats.stores {
+            for (result, n) in [("call", split.calls), ("hit", split.hits), ("put", split.puts), ("failure", split.failures)] {
+                self.set("ci.cache.store_requests", &split.name, &format!("{kind}-{result}"), n as f64);
+            }
+            for (direction, n) in [("read", split.bytes_read), ("written", split.bytes_written)] {
+                self.set("ci.cache.store_bytes", &split.name, &format!("{kind}-{direction}"), n as f64);
+            }
         }
         if let Some(seeded) = stats.seeded {
             self.set("ci.cache.seeded", kind, "checked", seeded.checked as f64);
