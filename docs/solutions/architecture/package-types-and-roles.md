@@ -37,35 +37,55 @@ Two corrections to the sketch of 16 Dec: a **controller is a driving adapter, no
 A role is one trait (Rust) or one exported type shape (TypeScript). Each role is allowed in exactly one ring; a public type that plays no role is a finding. The Rust signatures (a sketch that compiles with one test; the crate is not written yet):
 
 ```rust
-// domain
+// domain/: what the business knows; no I/O, no clock, no randomness, no ports
 pub trait ValueObject: Clone + Eq + Debug {}
 pub trait Identifier: ValueObject + Hash + Ord {}
 pub trait Entity { type Aggregate: AggregateRoot; type Id: Identifier; fn id(&self) -> &Self::Id; }
 pub trait AggregateRoot: Entity<Aggregate = Self> + Sized {}
 pub struct Association<A: AggregateRoot>(pub A::Id);
 pub trait DomainEvent: Clone + Debug {}
+pub trait DomainError: Debug {}
+pub trait Factory { type Input; type Output: AggregateRoot; type Error: DomainError;
+    fn create(&self, input: Self::Input) -> Result<Self::Output, Self::Error>; }
 pub trait Specification<T> { fn is_satisfied_by(&self, subject: &T) -> bool; /* and, or, not */ }
-// application
-pub trait Message {}
+// application/: use cases (primary ports) and the driven ports they own
+pub trait Message { type Output; }
 pub trait Command: Message {}
-pub trait Query: Message {}
-pub trait Handler<M: Message> { type Output; fn handle(&self, message: M) -> Result<Self::Output, AppError>; }
+pub trait ReadModel: Clone + Debug {}
+pub trait Query: Message<Output: ReadModel> {}
+pub trait Handler<M: Message> { fn handle(&self, message: M) -> Result<M::Output, AppError>; }
+pub trait EventHandler<E: DomainEvent> { fn on(&self, event: &E) -> Result<(), AppError>; }
 pub trait Repository<A: AggregateRoot> { fn find(&self, id: &A::Id) -> Result<Option<A>, PortError>; fn save(&self, a: &A) -> Result<(), PortError>; }
 pub trait Gateway { type Request; type Response; fn send(&self, r: Self::Request) -> Result<Self::Response, PortError>; }
 pub trait EventPublisher<E: DomainEvent> { fn publish(&self, event: E) -> Result<(), PortError>; }
 pub trait Clock { fn now(&self) -> SystemTime; }
-// driving adapters
-pub trait Controller { type Message: Message; type Output; const ROUTE: &'static str;
-    fn parse(&self, input: &[String]) -> Result<Self::Message, AppError>;
-    fn present(&self, output: Result<Self::Output, AppError>) -> i32; }
-pub trait Guard { fn allow(&self, input: &[String]) -> Result<(), AppError>; }
-pub struct Intercepted<H, F>(pub H, pub F); // impl Handler<M> by wrapping H
-// composition root
+pub trait IdGenerator<I> { fn next_id(&self) -> I; }
+// api/: driving adapters
+pub trait Controller { type Message: Message; const ROUTE: &'static str;
+    fn parse(&self, input: &[String]) -> Result<Self::Message, AppError>; }
+pub trait Presenter<O> { fn present(&self, answer: Result<O, AppError>) -> i32; }
+pub trait Guard { fn allow(&self, route: &str, input: &[String]) -> Result<(), AppError>; }
+pub trait Interceptor { fn around(&self, route: &str, run: &mut dyn FnMut() -> i32) -> i32; }
+// infrastructure/: driven adapters; all I/O
+pub trait Adapter { type Port: ?Sized; const TECHNOLOGY: &'static str; fn as_port(&self) -> &Self::Port; }
+pub trait Mapper { type Wire; type Domain;
+    fn to_domain(wire: Self::Wire) -> Result<Self::Domain, PortError>; fn to_wire(d: &Self::Domain) -> Self::Wire; }
+pub trait Driver { const TECHNOLOGY: &'static str; }
+// bin/: composition root
+pub trait Config: Sized { fn load(env: &dyn Fn(&str) -> Option<String>) -> Result<Self, AppError>; }
 impl Module {
-    pub fn bind<C, H>(self, controller: C, handler: H) -> Self
-    where C: Controller + 'static, H: Handler<C::Message, Output = C::Output> + 'static;
+    pub fn bind<C, H, P>(self, controller: C, handler: H, presenter: P) -> Self
+    where C: Controller, H: Handler<C::Message>, P: Presenter<<C::Message as Message>::Output>;
+    pub fn guard(self, g: impl Guard) -> Self;
+    pub fn intercept(self, i: impl Interceptor) -> Self;
+    pub fn import(self, other: Module) -> Self;
     pub fn dispatch(&self, route: &str, input: &[String]) -> Option<i32>;
 }
+// testing/: behind the `testing` feature
+pub trait Double: Adapter {}
+pub trait Contract { type Port: ?Sized; fn verify(port: &Self::Port); }
+pub fn verify<C: Contract, A: Adapter<Port = C::Port>>(adapter: &A);
+pub trait Builder: Default { type Output; fn build(self) -> Self::Output; }
 ```
 
 | Ring | Role | Definition | Rust | TypeScript |
@@ -75,21 +95,40 @@ impl Module {
 | domain | entity | equal by identity, belongs to one aggregate | `Entity { type Aggregate; type Id; fn id() }` | type with `id` of a branded id |
 | domain | aggregate root | the consistency boundary; the only thing a repository loads and saves; refers to another aggregate by id only (`Association<A>`) | `AggregateRoot: Entity<Aggregate = Self>` | type plus pure functions that return a new one |
 | domain | domain event | a fact that happened, past tense, immutable | `DomainEvent` | `readonly` type with a `kind` literal |
+| domain | domain error | a broken invariant of one aggregate or value object, never an I/O failure | `DomainError` (an enum per aggregate) | discriminated union returned in a `Result` |
+| domain | factory | builds a valid aggregate when `TryFrom` is not enough (several inputs, a chosen id) | `Factory { Input, Output, Error, create }` | `createX(input): Result<X>` |
 | domain | specification | a business rule or guard over one subject; composes with and, or, not | `Specification<T>` | `(subject) => boolean` named `isX` |
 | domain | domain service | a pure function over several values or aggregates that belongs to none | free `pub fn` in `domain/` (no trait) | exported pure function |
-| application | command, query | a message: an intent to change state (imperative name), or a question that changes nothing | `Command: Message`, `Query: Message` | `type` with a `kind` literal |
-| application | handler (use case) | the one use case of one message; orchestrates domain and ports; the primary port | `Handler<M> { type Output; fn handle(&self, M) }` | `(deps) => (message) => Promise<Output>`; a hook in `state/` |
+| application | command, query | a message: an intent to change state (imperative name), or a question that changes nothing; it names its answer | `Message { type Output }`, `Command: Message`, `Query: Message<Output: ReadModel>` | `type` with a `kind` literal |
+| application | read model | what a query answers: a flat view, not a domain object | `ReadModel` | `readonly` type |
+| application | handler (use case) | the one use case of one message; orchestrates domain and ports; the primary port; cannot return anything but the message's answer | `Handler<M> { fn handle(&self, M) -> Result<M::Output, _> }` | `(deps) => (message) => Promise<Output>`; a hook in `state/` |
+| application | event handler (policy) | reacts to a domain event; the other way a use case starts | `EventHandler<E>` | subscriber function |
 | application | repository (driven port) | stores and loads one aggregate, in domain words | `Repository<A: AggregateRoot>` | `interface XRepository` |
 | application | gateway (driven port) | a request to a system we do not own | `Gateway { Request, Response }` | `interface XGateway` |
-| application | publisher, clock (driven ports) | hands events on; gives the time so the core never reads it | `EventPublisher<E>`, `Clock` | `interface`, injected |
-| driving adapter | controller | turns outside input (argv, HTTP, WebSocket, a route, a screen event) into one message, calls one handler, presents the result; makes no decision | `Controller { Message, Output, ROUTE, parse, present }` | route module, screen component |
+| application | publisher, clock, id generator (driven ports) | hands events on; gives the time and new ids so the core never reads them | `EventPublisher<E>`, `Clock`, `IdGenerator<I>` | `interface`, injected |
+| driving adapter | controller | turns outside input (argv, HTTP, WebSocket, a route, a screen event) into one message; makes no decision (a NestJS pipe is its `parse`) | `Controller { Message, ROUTE, parse }` | route module, screen component |
+| driving adapter | presenter | formats one answer for the transport (a JSON line and an exit code, an HTTP response, a view) | `Presenter<O>` | component props mapper |
 | driving adapter | guard | a precondition on the input before any handler runs (authorization, an allow-list) | `Guard` | route guard |
-| driving adapter | interceptor | wraps a handler with a cross-cutting concern (timing, a log line) without changing its contract | `Intercepted<H, F>: Handler<M>` | higher-order function |
-| driven adapter | adapter | implements one driven port over one technology, named for both (`PgCostRepository`, `NxGraphGateway`) | `impl Repository<…> for X`, `impl Gateway for X` | factory `createXRepository(cfg)` |
-| driven adapter | mapper | converts between a technology's model (a SeaORM row, a JSON payload) and a domain type | `From`/`TryFrom` impls in `infrastructure/` | `toDomain`, `toWire` |
-| driven adapter | driver | a client of one technology with that technology's own API (cdp, http, tailnet); no port of ours; adapters wrap it | plain types in an `infrastructure` crate | plain module in `adapters/` |
-| composition root | module | the one place that names concrete types: reads configuration once, builds adapters, binds each controller to the handler of its message | `Module::bind(controller, handler)` (the compiler checks message and output match) | `di/` container, `app/` |
-| testing | double, contract test, builder | a fake of one driven port; one generic test per port run against the adapter and the double; test data builders | `testing` feature; `fn repository_contract<R: Repository<A>>(r)` | `testing/` |
+| driving adapter | interceptor | wraps a handler with a cross-cutting concern (timing, a log line) without changing its contract | `Interceptor { around }` | higher-order function |
+| driven adapter | adapter | implements one driven port over one technology, named for both (`PgCostRepository`, `NxGraphGateway`) | `impl Repository<…> for X` plus `Adapter { Port, TECHNOLOGY, as_port }` (compiles only if `X` implements `Port`) | factory `createXRepository(cfg)` |
+| driven adapter | mapper | converts between a technology's model (a SeaORM row, a JSON payload) and a domain type | `Mapper { Wire, Domain, to_domain, to_wire }` | `toDomain`, `toWire` |
+| driven adapter | driver | a client of one technology with that technology's own API (cdp, http, tailnet); no port of ours; adapters wrap it | `Driver { TECHNOLOGY }` in an `infrastructure` crate | plain module in `adapters/` |
+| composition root | module | the one place that names concrete types: reads configuration once, builds adapters, binds each controller to the handler of its message | `Config::load` once; `Module::bind(controller, handler, presenter)` (the compiler checks the message and its answer line up), `guard`, `intercept`, `import` (one module per crate, `wf` imports them all) | `di/` container, `app/` |
+| testing | double, contract test, builder | a fake of one driven port; one generic test per port run against the adapter and the double; test data builders | `Double: Adapter`, `Contract { Port, verify }` run by `verify::<C, _>(adapter)` on the real adapter and the double, `Builder` | `testing/` |
+
+### Ring names by package type
+
+The roles are the same everywhere; the folder that holds them is named by the package type. `data/` exists only in a `ts-feature` and is its driven-adapter ring (Android's "data layer": repositories and data sources), the same ring as Rust's `infrastructure/`; it is not the application ring, which a feature calls `state/`.
+
+| Roles | `rust-service`, `rust-lib`, `db-package` | `rust-cli` (today → proposed) | `ts-feature` | `ts-lib` | `ts-tool` |
+| --- | --- | --- | --- | --- | --- |
+| domain | `domain/` | `domain/` | `domain/` | `core/` | `core/` |
+| application: handlers | `application/` | — → `application/` | `state/` (hooks, stores) | `core/` | `core/` |
+| application: driven ports | `application/` | — → `application/` | `domain/ports.ts` (an adapter may not import `state/`) | `ports/` | `core/` |
+| driving adapters | `api/` (services) | — → `api/` | `ui/`, `routes/` | `ui/` | — |
+| driven adapters | `infrastructure/` | `infrastructure/` | `data/` | `adapters/` | `adapters/` |
+| composition root | `bin/`, `main.rs` | `bin/` | `di/` | the consuming app | the entry script |
+| testing | `testing/` | `testing/` | `testing/` | `testing/` | `testing/` |
 
 `Module` is wiring in plain code, not a DI framework: no reflection, no runtime lookup by type, so the rule "No DI framework" in the architecture doc stands.
 
