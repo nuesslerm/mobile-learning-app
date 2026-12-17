@@ -71,6 +71,7 @@ jobs:
         with:
           name: clis
           upload: true
+          compile-cache: true
           pin-weights: true
           bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
       - name: "pnpm install, joined"

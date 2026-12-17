@@ -73,6 +73,13 @@ runs:
         if [ -n "${started_ms:-}" ] && [ -f "$page" ]; then "$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms" || true; fi
         echo "$dir" >> "$GITHUB_PATH"
         echo "wf $tree at $dir"
+    - uses: ./.github/actions/sccache-cache
+      if: ${{ !cancelled() && inputs.compile-cache == 'true' && steps.bins.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      with:
+        driver: ${{ inputs.sccache-driver }}
+        mode: save
+        stage: wf-build
     - if: ${{ steps.bins.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:

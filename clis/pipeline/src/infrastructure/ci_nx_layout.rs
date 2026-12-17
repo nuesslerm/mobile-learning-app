@@ -413,7 +413,7 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"uses": "./.github/actions/mla-registry"}),
         json!({"name": "pnpm install, beside the wf build", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
         json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
-        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": "clis", "upload": true, "pin-weights": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
+        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": "clis", "upload": true, "compile-cache": true, "pin-weights": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "pnpm install, joined", "run": join}),
         json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}", "WF_SHARD_WEIGHTS_FILE": "${{ runner.temp }}/clis-bin/shard-weights.json"},
             "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --github-output"}),
