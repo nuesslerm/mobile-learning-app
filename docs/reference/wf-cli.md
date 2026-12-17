@@ -88,7 +88,7 @@ secret                       Manage secrets (macOS Keychain locally; Bitwarden i
     capture                  Run an ARBITRARY interactive login on the shared VNC desktop from a JSON spec: o
     done                     Signal that an interactive login is finished
     launch-url               Navigate the shared VNC desktop's browser to <url> (e.g. a magic-link URL copied
-    list                     List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+    list                     List login tools, their mode (link, vnc or local) and any vault key.
     listener                 Run the auth-session listener (inside the shared desktop container): mints the t
   move                       Move a vault secret to another project in place, keeping its key, value, note an
   push-notes                 Sync each secret's registry description into its Bitwarden note (one-way: regist
@@ -7384,12 +7384,15 @@ Options:
 
 ### `wf secret login`
 
+Run `wf secret login cf` or `wf secret login az` for local provider sign-in. These commands require the corresponding CLI on PATH and use device sign-in by default. Add `--browser` to open a browser. The provider CLI stores the session locally, and CI credentials live in Bitwarden Secrets Manager.
+
 Log a tool in (claude, codex, ...) by its own link: `wf secret login <tool>` runs the tool's login here, prints the link to open on any device (a phone is enough) and, where the tool shows one, the one-time code, waits until the login finished and stores the credential in the vault: codex and codex-ci the base64 of `auth.json`, claude the token `claude setup-token` prints as the plain string (both need the vault write token and the secret to exist, else create it with `wf secret create`). Neither the token nor the file is ever printed; the login's private directory (owner-only, in memory) is removed afterwards. `claude` asks for the code its web page shows: paste it when run in a terminal, or run `wf secret login claude --code <code>` from another shell, which hands it to the waiting login through a private control file. A tool with no link login (opencode, gemini, gcloud, leetcode), and any tool given `--vnc`, logs in through the shared VNC desktop's browser instead: the login stays on the VM and agent-shell gets its credential. `--copy` also writes the files the tool's config declares copyable to this machine's home. `--clear` empties the tool's vault secrets first (and removes its copyable files here).
 
 Usage: `wf secret login [options] [command]`
 
 | Option | Meaning |
 |---|---|
+| `--browser` | open the provider CLI’s browser sign-in for `cf` or `az` |
 | `--copy` | also write the finished login's credential file to this machine's home (not for claude, which leaves no file) |
 | `--clear` | log the tool out first (its credential files here, its vault secrets and, with `--vnc`, the VM's files and login browser's cookies), so the login starts from nothing |
 | `--vnc` | log in through the shared VNC desktop's browser, not by the tool's own link (the only mode of a tool with no link login) |
@@ -7402,6 +7405,8 @@ wf secret login codex
 wf secret login claude
 wf secret login claude --code <code>
 wf secret login gcloud --clear --copy
+wf secret login cf
+wf secret login az --browser
 ```
 
 <details><summary>Full help</summary>
@@ -7420,13 +7425,19 @@ login's private directory (owner-only, in memory) is removed afterwards.
 `claude` asks for the code its web page shows: paste it when run in a terminal,
 or run `wf secret login claude --code <code>` from another shell, which hands
 it to the waiting login through a private control file. A tool with no link
-login (opencode, gemini, gcloud, leetcode), and any tool given `--vnc`, logs in
+login (opencode, gemini, gcloud, leetcode, mobbin), and any tool given `--vnc`, logs in
 through the shared VNC desktop's browser instead: the login stays on the VM and
 agent-shell gets its credential. `--copy` also writes the files the tool's
 config declares copyable to this machine's home. `--clear` empties the tool's
 vault secrets first (and removes its copyable files here).
 
+`wf secret login cf` and `wf secret login az` use the installed provider CLI.
+Complete device sign-in from its link or add --browser to open your browser.
+The provider CLI stores the session locally. CI credentials live in Bitwarden
+Secrets Manager.
+
 Options:
+  --browser      open the provider's browser sign-in (cf and az)
   --copy         also write the finished login's credential file to this
                  machine's home (not for claude, which leaves no file)
   --clear        log the tool out first (its credential files here, its vault
@@ -7439,7 +7450,7 @@ Options:
   -h, --help     display help for command
 
 Commands:
-  list        List tools with a known auth descriptor, each with its login mode (link or vnc) and the vault secret its login lands in
+  list        List login tools, their mode (link, vnc or local) and any vault key
   capture     Run an ARBITRARY interactive login on the shared VNC desktop from a
               JSON spec and capture the credential out of the browser
   done        Signal that an interactive login is finished (what actually
@@ -7544,7 +7555,7 @@ Options:
 
 #### `wf secret login list`
 
-List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+List login tools, their mode (link, vnc or local) and any vault key.
 
 Usage: `wf secret login list [options]`
 
@@ -7559,7 +7570,7 @@ wf secret login list
 ```text
 Usage: wf secret login list [options]
 
-List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+List login tools, their mode (link, vnc or local) and any vault key
 
 Options:
   -h, --help  display help for command
