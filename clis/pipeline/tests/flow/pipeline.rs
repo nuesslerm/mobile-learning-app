@@ -830,6 +830,29 @@ fn a_change_to_a_crate_a_mapping_crate_depends_on_plans_the_replays_of_its_depen
 }
 
 #[test]
+fn a_sliced_replay_is_planned_as_the_numbered_nx_targets_and_units() {
+    // Given a mapper with a named replay split in two and a second unsliced replay
+    let w = replay_workspace("wf-replay-plan-sliced-");
+    let manifest = "repo/tools/cand/map-big/Cargo.toml";
+    let text = std::fs::read_to_string(w.path(manifest)).unwrap();
+    w.write(manifest, &text.replace("[package.metadata.integration.replay.alpha]", "[package.metadata.integration.replay.alpha]\nslices = 2"));
+    w.commit("split alpha replay");
+    // When the change is planned
+    let (plan, _) = w.plan("HEAD~1");
+    let entries = plan["stages"]["integration-tests"].as_array().unwrap();
+    let alpha: Vec<_> = entries.iter().filter(|test| test["target"].as_str().is_some_and(|target| target.starts_with("replay-map-big-alpha"))).collect();
+    // Then every slice names its Nx target, weight key and corresponding replay command
+    assert_eq!(alpha.len(), 2, "{plan}");
+    for (i, entry) in (1..=2).zip(alpha) {
+        assert_eq!(entry["target"], format!("replay-map-big-alpha:{i}"));
+        assert_eq!(entry["group"], entry["target"]);
+        assert!(entry["command"].as_str().unwrap().starts_with(&format!("REPLAY_SHARD={i}/2 cargo test ")));
+        assert_eq!(entry["replay"]["sets"], serde_json::json!(["set-1"]));
+    }
+    assert!(entries.iter().any(|entry| entry["target"] == "replay-map-big-rest"));
+}
+
+#[test]
 fn a_change_to_a_cassette_or_the_candidates_own_files_plans_every_replay_and_a_full_plan_does_too() {
     // Given a commit that changes a cassette
     let w = replay_workspace("wf-replay-plan-cassette-");

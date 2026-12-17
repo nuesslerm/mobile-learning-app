@@ -6036,3 +6036,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Setup now rejects an affected lane with a missing shard count or a matrix above [GitHub Actions' 256-job limit](https://docs.github.com/en/actions/reference/limits) before writing any workflow outputs. The fixtures cover the 256-row boundary, a 257-row rejection, missing counts and an empty unaffected lane.
 - The 92 pipeline CI unit tests passed in 0.14 s (8.65 s including the local build). This check adds one count comparison per runtime lane and keeps the existing output for valid matrices.
+
+### 2026-12-17 — #131 plan the numbered integration replays
+
+- The old plan sent five unsuffixed T3 and Orca replay targets to Nx. The actual task graph returned zero tasks and exited successfully. The numbered targets produce 11 replay tasks and one shared build dependency. The full fixed plan resolves all 28 replay targets against the current 210-project Nx graph, including those 11 slices.
+- The planner now reads each replay's manifest slice count, emits the matching Nx target and unit for each slice, and keeps the existing unsliced target for single-slice entries. The unit parser uses the lane kind for stage-labelled ledger writes, so completed slices get independent timing rows. All 158 pipeline units and 41 focused flows passed locally. The first hosted run is needed to measure the slices.

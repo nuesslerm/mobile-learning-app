@@ -33,8 +33,10 @@ fn is_skin_shard(target: &str) -> bool {
 
 /// The unit a task counts for, as `wf ci plan tests` names them, by the kind of its lane (`flow`, `integration`, `cli-e2e`, `e2e`, `checks`): a crate's replay group is `crate-<crate>/<group task>`,
 /// a flow or e2e group `crate-<crate>/<group>`, everything else of a project is the project.
-pub(crate) fn unit_of(kind: &str, task: &str) -> Option<String> {
+pub(crate) fn unit_of(label: &str, task: &str) -> Option<String> {
     let (project, target) = task.split_once(':')?;
+    let legacy_lane = crate::infrastructure::ci_lanes::of_stage(label, project.starts_with("crate-"));
+    let kind = legacy_lane.as_ref().map_or(label, crate::infrastructure::ci_lanes::Lane::kind);
     if kind == "integration" && project.starts_with("crate-") && target.starts_with("replay-") {
         return Some(format!("{project}/{target}"));
     }
@@ -340,6 +342,7 @@ mod tests {
     fn given_an_integration_group_task_when_unit_of_is_read_then_the_group_is_a_unit_of_its_crate() {
         assert_eq!(unit_of("integration", "crate-t3-serve:cargo-integration-native_reconnect").as_deref(), Some("crate-t3-serve/native_reconnect"));
         assert_eq!(unit_of("integration", "crate-t3-serve:cargo-integration").as_deref(), Some("crate-t3-serve"));
+        assert_eq!(unit_of("integration-tests", "crate-t3-serve:replay-t3-core-core_http:2").as_deref(), Some("crate-t3-serve/replay-t3-core-core_http:2"));
     }
 
     #[test]

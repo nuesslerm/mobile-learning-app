@@ -214,6 +214,7 @@ struct ReplayFeature {
     name: Option<String>,
     rows: Vec<String>,
     files: Vec<String>,
+    slices: u64,
 }
 
 /// Every crate of the repo's cargo workspaces, with its path dependencies, read from the manifests: the plan job has no
@@ -270,12 +271,13 @@ fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
             let replay_sets = strings(replay.and_then(|r| r.get("sets")));
             let mut replay_features: Vec<ReplayFeature> = Vec::new();
             if let Some(r) = replay {
+                let slices = |spec: &toml::Table| spec.get("slices").and_then(toml::Value::as_integer).filter(|n| *n > 1).map_or(1, |n| n as u64);
                 if r.contains_key("rows") {
-                    replay_features.push(ReplayFeature { name: None, rows: strings(r.get("rows")), files: vec![] });
+                    replay_features.push(ReplayFeature { name: None, rows: strings(r.get("rows")), files: vec![], slices: slices(r) });
                 }
                 for (feature, spec) in r.iter().filter_map(|(k, v)| v.as_table().map(|t| (k, t))) {
                     let files = strings(spec.get("files")).into_iter().map(|g| normalize(&dir.join(g)).to_string_lossy().to_string()).collect();
-                    replay_features.push(ReplayFeature { name: Some(feature.clone()), rows: strings(spec.get("rows")), files });
+                    replay_features.push(ReplayFeature { name: Some(feature.clone()), rows: strings(spec.get("rows")), files, slices: slices(spec) });
                 }
             }
             out.push(Crate { name: name.to_string(), dir: normalize(&dir).to_string_lossy().to_string(), manifest: manifest.to_string(), deps, e2e_groups, flow_groups, contract_groups, flow_files, flow_uses, integration_files, integration_uses, integration_evidence, integration_groups, replay_sets, replay_features });
@@ -414,7 +416,7 @@ fn replay_sets(root: &Path, candidate: &Crate, rows: &[String]) -> Vec<String> {
     out
 }
 
-/// The replay entries of the mapping crates under each candidate crate, one Nx task `replay-<id>` per feature: a mapping crate's rows replay when it
+/// The replay entries of the mapping crates under each candidate crate, with one Nx task per configured replay slice: a mapping crate's rows replay when it
 /// is reached (changed, or a crate it depends on is), and all of them when the candidate's own wiring is (its own files, its cassettes and inputs, the
 /// crates it runs). A feature of a crate that names its files replays alone for a change confined to those files and the features without files.
 fn replay_entries(root: &Path, crates: &[Crate], scope: &Scope, reached: &HashSet<String>) -> Vec<(String, Value)> {
@@ -452,7 +454,14 @@ fn replay_entries(root: &Path, crates: &[Crate], scope: &Scope, reached: &HashSe
                 let filter = format!("{REPLAY_FILTER}{}::", id.replace('-', "_"));
                 let command = format!("cargo test --locked -p {} --test integration --manifest-path {} -- --test-threads=1 {filter}", candidate.name, candidate.manifest);
                 let verbs: Vec<String> = sets.iter().map(|s| format!("wf mimic replay {}/cassettes/{s} --rows {rows} --gaps check", candidate.dir)).collect();
-                out.push(("integration-tests".to_string(), json!({ "kind": "integration", "crate": candidate.name, "dir": candidate.dir, "manifest": candidate.manifest, "command": command, "group": format!("replay-{id}"), "target": format!("replay-{id}"), "replay": { "crate": m.name, "rows": f.rows, "sets": sets, "verbs": verbs }, "why": [reason] })));
+                for slice in 1..=f.slices {
+                    let (target, command) = if f.slices > 1 {
+                        (format!("replay-{id}:{slice}"), format!("REPLAY_SHARD={slice}/{} {command}", f.slices))
+                    } else {
+                        (format!("replay-{id}"), command.clone())
+                    };
+                    out.push(("integration-tests".to_string(), json!({ "kind": "integration", "crate": candidate.name, "dir": candidate.dir, "manifest": candidate.manifest, "command": command, "group": target, "target": target, "replay": { "crate": m.name, "rows": f.rows, "sets": sets, "verbs": verbs }, "why": [reason] })));
+                }
             }
         }
     }
