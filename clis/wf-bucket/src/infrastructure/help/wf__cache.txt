@@ -1,12 +1,11 @@
 Usage: wf cache [options] [command]
 
-The build cache uses independently selected drivers for Nx and sccache. Configure
-wf in ~/.config/wf/cache.json. For example:
-  {"nx":{"driver":"azure","account":"mybuildcache2026"},"sccache":"disk"}
-Nx supports local, azure (after az login), and blob (see Stores below). sccache
-supports disk, blob, github-actions (managed by CI), and off. An unavailable
-remote falls back to the local Nx cache. The Actions workflow input cache_drivers
-selects the hosted drivers, including the pnpm store archive.
+Nx results and sccache compiler entries default to the shared blob cache.
+Hosted jobs use this configuration, also supported in ~/.config/wf/cache.json:
+  {"nx":{"driver":"blob"},"sccache":"blob"}
+Nx supports local or blob. sccache supports disk or blob. Use an azure:// entry
+in the shared store profile for Azure Blob Storage. GitHub Actions stores the
+hosted pnpm package downloads and Cargo registry downloads under exact keys.
 
 Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layers.md`):
   nx        Nx task results and declared outputs   nx/        14 days   wf cache nx
@@ -17,16 +16,13 @@ Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layer
 
 `wf test run --lane` and `wf check --staged` start a loopback shim that gives
 Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
-127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. It needs
-the stores below (the environment, then the vault); when they do not resolve, or
-every entry is disabled, nothing starts and Nx uses its local
-cache alone. The same shim also serves Rust
-compiles when `sccache` is on PATH: it adds RUSTC_WRAPPER=sccache, CARGO_INCREMENTAL=0
-(sccache refuses incremental compiles), a WebDAV endpoint on the loopback and its
-own server port to the Nx child. Its final `cache.session.finished` event carries
-compiler counts and WebDAV requests separately from backing store activity. A compile's key includes the target
-directory path, so keep CARGO_TARGET_DIR the same between runs. WF_BLOB_CACHE=off, or
-"enabled": false in clis/blob-cache/data/budget.json, turns the cache off.
+127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. The compiler
+shim sets RUSTC_WRAPPER=sccache and CARGO_INCREMENTAL=0 and starts a loopback
+WebDAV endpoint. Both use the store profile below. A required blob cache refuses
+to start the command if its store cannot be used and fails the run if writes
+are lost. The final cache.session.finished event carries compiler counts and
+WebDAV requests separately from backing store activity. Keep CARGO_TARGET_DIR
+stable between builds for compiler reuse.
 
 Stores: the backend is a choice made in config, not in code. BUILD_CACHE_READ_STORES
 and BUILD_CACHE_WRITE_STORES (the environment, then the vault) each hold a comma
@@ -66,7 +62,7 @@ of one store therefore fails as before. `wf ci preflight` probes each store and
 fails only when none answers; with some down it warns and names them.
 An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
 which is the same as not declared: nothing contacts it. A list whose entries are
-all disabled declares no store, which is what WF_BLOB_CACHE=off means. With
+all disabled declares no store and fails commands that require blob caching. With
 neither list set, BUILD_CACHE_READ_PAR_URL and BUILD_CACHE_WRITE_PAR_URL are read
 as a one-entry par+https list, so nothing existing changes.
 

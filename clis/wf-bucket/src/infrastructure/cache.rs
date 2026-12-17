@@ -2,7 +2,6 @@
 //! Nx runs: `wf test run --lane` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
 //! is done. Whether a run may write is `write_allowed`, the one decision for the sandbox, the pre-commit gate and CI.
 mod admin;
-mod azure;
 mod drivers;
 mod metro;
 mod pnpm;
@@ -226,28 +225,7 @@ impl Shim {
             }
             shim.cache = Some(cache);
         }
-        if let (true, drivers::Nx::Azure { account, hosted }) = (layers.nx && budget.enabled, nx) {
-            match azure::open(root, scope, &account, hosted) {
-                Ok((stores, writes)) => {
-                    // The Azure namespace has no mutable generation pointer.
-                    let cache = Arc::new(Cache::with_generation(stores, budget.clone(), writes, Generation::default()));
-                    shim.serve_nx(cache.clone());
-                    shim.cache = Some(cache);
-                }
-                Err(why) => {
-                    eprintln!("wf: Azure Nx cache unavailable, {why}; using the local Nx cache");
-                    ci_metrics::event("warn", "cache.shim.disabled", &[("reason", why.to_string())]);
-                }
-            }
-        }
         Ok((shim.server.is_some() || shim.compiles.is_some() || shim.disk_compiles).then_some(shim))
-    }
-
-    fn serve_nx(&mut self, cache: Arc<Cache<Stores>>) {
-        match NxServer::start(cache) {
-            Ok(server) => self.server = Some(server),
-            Err(error) => eprintln!("wf: build cache not started, {error}"),
-        }
     }
 
     /// What the Nx child needs: the server, its token, and the loopback kept out of the proxy the sandbox sets; and, where sccache runs,

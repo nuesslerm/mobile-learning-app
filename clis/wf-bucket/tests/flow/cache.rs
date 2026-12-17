@@ -399,8 +399,8 @@ fn given_no_cache_config_when_nx_requests_a_result_then_the_shared_blob_cache_an
 }
 
 #[test]
-fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
-    // Given Azure selected and a CLI double that records any attempt to sign in
+fn azure_uses_the_required_blob_driver_and_refuses_a_failed_sign_in() {
+    // Given a legacy config and an Azure CLI fixture that refuses the token
     let home = tempfile::tempdir().unwrap();
     let config = home.path().join(".config/wf/cache.json");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
@@ -409,25 +409,24 @@ fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
     create_stub(&home.path().join("az"), r#"echo called >> "$HOME/az-calls"; echo 'AADSTS700024: fixture-secret-assertion' >&2; exit 1"#);
     let opts = RunOpts::default().clean_env().bin_dir(home.path()).cwd(home.path()).env("HOME", home.path().to_str().unwrap());
 
-    // When the wrapped command has no remote requests
-    let local = run_wf(&["cache", "nx", "--", "true"], &opts);
+    // When Nx asks for the retired direct driver
+    let direct = run_wf(&["cache", "nx", "--", "sh", "-c", "echo started"], &opts);
 
-    // Then it succeeds without asking Azure for a token
-    assert_eq!(local.exit_code, 0, "{local:?}");
-    assert!(!calls.exists(), "{local:?}");
-    assert!(local.stderr.contains("\"requests\":0"), "{local:?}");
+    // Then it fails before contacting the store and gives the supported profile shape
+    assert_eq!((direct.exit_code, direct.stdout.as_str()), (1, ""), "{direct:?}");
+    assert!(!calls.exists(), "{direct:?}");
+    assert!(direct.stderr.contains("Use an azure:// store with the blob driver"), "{direct:?}");
 
-    // When Nx requests two results and Azure cannot authenticate
-    let script = r#"for hash in first second; do
-        curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/$hash" || exit 1
-    done"#;
-    let remote = run_wf(&["cache", "nx", "--", "sh", "-c", script], &opts);
+    // When the same provider is selected in the shared blob profile
+    std::fs::write(&config, r#"{"nx":{"driver":"blob"}}"#).unwrap();
+    let opts = opts.env("BUILD_CACHE_READ_STORES", "azure://fixturecache/cache/v1").env("BUILD_CACHE_WRITE_STORES", "azure://fixturecache/cache/v1");
+    let remote = run_wf(&["cache", "nx", "--", "sh", "-c", "echo started"], &opts);
 
-    // Then both requests fall back to running the task, and the report records the authentication failure once
-    assert_eq!((remote.exit_code, remote.stdout.trim()), (0, "404\n404"), "{remote:?}");
+    // Then the profile's token failure stops the child before it can run
+    assert_eq!((remote.exit_code, remote.stdout.as_str()), (1, ""), "{remote:?}");
     assert_eq!(std::fs::read_to_string(calls).unwrap(), "called\n");
-    assert!(remote.stderr.contains("\"degraded\":\"credential\""), "{remote:?}");
-    assert!(remote.stderr.contains("OIDC assertion is outside its validity window") && !remote.stderr.contains("fixture-secret-assertion"), "{remote:?}");
+    assert!(remote.stderr.contains("required cache failed a store operation") && remote.stderr.contains("OIDC assertion is outside its validity window"), "{remote:?}");
+    assert!(!remote.stderr.contains("fixture-secret-assertion"), "{remote:?}");
 }
 
 #[test]

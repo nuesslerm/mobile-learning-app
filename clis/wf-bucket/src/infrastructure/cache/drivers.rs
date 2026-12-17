@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 pub(super) enum Nx {
     Local,
-    Azure { account: String, hosted: bool },
     Blob,
 }
 
@@ -41,17 +40,7 @@ impl Drivers {
             Some(nx) => match nx["driver"].as_str() {
                 Some("local") => Nx::Local,
                 Some("blob") => Nx::Blob,
-                Some("azure") => {
-                    let account = nx["account"].as_str().ok_or("the Azure driver needs nx.account")?.to_string();
-                    let hosted = match nx.get("namespace") {
-                        None => false,
-                        Some(value) if value == "developer" => false,
-                        Some(value) if value == "hosted" => true,
-                        _ => return Err("nx.namespace must be developer or hosted"),
-                    };
-                    Nx::Azure { account, hosted }
-                }
-                _ => return Err("nx.driver must be local, azure, or blob"),
+                _ => return Err("nx.driver must be local or blob. Use an azure:// store with the blob driver for Azure"),
             },
         };
         let sccache = match config.get("sccache") {

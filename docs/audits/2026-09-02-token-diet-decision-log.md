@@ -6290,3 +6290,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The controlled Rust-only staged fixture exposed a missing Cargo compiler endpoint after 2.17 s. Rust-only work now starts a compiler cache session. A staged change that also runs Nx shares that session with its Rust checks. The 31 staged and pushed check flows completed in 25.98 s and the three database drift units passed.
 - The real database binding export checked all 67 schemas across ci-store, fuzzer-store and perf-store in 33.37 s with zero findings. Its shared compiler session recorded ten reads, ten misses and zero write errors. The worktree was dirty and the session was read-only. Strict Clippy and the static build-cache scan passed.
+
+### 2026-12-17 — #131 route Azure cache traffic through the shared blob driver
+
+- The old direct Azure Nx driver returned a cache miss after an authentication failure and let the child run. The shared Azure store now preserves the expired assertion diagnosis while a required cache stops the child before it runs. The retired driver gives the shared profile syntax and makes no token request.
+- Nineteen cache flows passed in 9.93 s and seven Azure store and pricing units passed. Strict Clippy and the static policy scan passed. The CLI help matched its checked-in text.
