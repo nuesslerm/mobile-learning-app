@@ -26,7 +26,7 @@ const TABLES: &[(&str, &str, Recent)] = &[
     ("CI_TEST_TOTAL", "test_totals", Recent::Runs("run_id")),
     ("CI_CACHE_EVENT", "cache_events", Recent::Runs("run_id")),
     ("CI_CONCURRENCY", "concurrency_samples", Recent::Runs("run_id")),
-    ("CI_METRIC", "run_metrics", Recent::SecondsAt("ts")),
+    ("CI_METRIC", "run_metrics", Recent::MillisAt("ts")),
     ("PERF_RUN", "perf_runs", Recent::SecondsAt("recorded_at")),
     ("PERF_FRAMES", "perf_frames", Recent::PerfChild),
     ("PERF_PROFILE", "perf_profiles", Recent::PerfChild),
@@ -243,6 +243,21 @@ pub fn pull_scoped(secret: &str, days: i64, wanted: &[&str], run: Option<&str>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_old_and_recent_metric_readings_when_history_is_filtered_then_both_transports_keep_only_the_millisecond_window() {
+        // Given final counters recorded in milliseconds on either side of the history boundary
+        let work = Working::detached().unwrap();
+        let conn = work.connect().unwrap();
+        conn.execute_batch("CREATE TABLE readings (ts INTEGER); INSERT INTO readings VALUES (1700000000000), (1700000000999), (1700000001000), (1700000002000);").unwrap();
+        let recent = &TABLES.iter().find(|(from, _, _)| *from == "CI_METRIC").unwrap().2;
+        // When the SQLite publish and Postgres pull predicates select the same window
+        for filter in [recent_filter(recent, 1_700_000_001, &[]), pg_filter(recent, 1_700_000_001, None)] {
+            let rows = conn.query(&format!("SELECT ts FROM readings {filter} ORDER BY ts")).unwrap();
+            // Then an older reading is not retained merely because its milliseconds exceed epoch seconds
+            assert_eq!(rows, vec![serde_json::json!({"ts": 1_700_000_001_000i64}), serde_json::json!({"ts": 1_700_000_002_000i64})]);
+        }
+    }
 
     #[test]
     fn given_an_unknown_table_when_scoped_history_is_requested_then_it_fails_before_connecting() {

@@ -1039,21 +1039,51 @@ fn a_chain_a_change_reaches_is_planned_once_when_its_table_has_pending_rows() {
 }
 
 #[test]
-fn given_hosted_test_workflows_when_cache_steps_are_read_then_nx_uses_azure_and_pnpm_uses_github() {
+fn given_hosted_test_workflows_when_cache_and_artifact_steps_are_read_then_only_device_tests_call_e2e_and_consume_this_runs_export() {
     let root = crate::support::repo_root().join(".github");
     let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
     // Given the production workflows that run Nx test stages
     for path in ["ci-compiled-graph.yml", "e2e-tests.yml"] {
-        // When their cache steps are read, Then each uses Azure for Nx without restoring an Nx archive
+        // When their cache steps are read, Then each configures the shared cache without restoring an Nx archive
         let workflow = read(&format!("workflows/{path}"));
         assert!(workflow.contains("uses: ./.github/actions/azure-nx-cache"), "{path}");
         assert!(!workflow.contains("uses: ./.github/actions/nx-cache"), "{path}");
         assert!(!workflow.contains("path: .nx/cache"), "{path}");
     }
-    // Along the nested calls, each browser and Android job grants the e2e workflow's permissions.
+    // Along the nested calls, only browser and Android tests use the reusable workflow and grant its permissions.
     let workflow = read("workflows/ci-compiled-graph.yml");
-    let permissions = "uses: ./.github/workflows/e2e-tests.yml\n    permissions:\n      actions: read\n      contents: read\n      id-token: write\n";
-    assert_eq!(workflow.matches(permissions).count(), 3);
+    let docs = yaml_rust2::YamlLoader::load_from_str(&workflow).unwrap();
+    let jobs = &docs[0]["jobs"];
+    let mut callers = Vec::new();
+    for (name, job) in jobs.as_hash().unwrap() {
+        if job["uses"].as_str() != Some("./.github/workflows/e2e-tests.yml") { continue; }
+        let platform = name.as_str().unwrap();
+        callers.push(platform);
+        assert_eq!(job["with"]["platform"].as_str(), Some(platform));
+        assert_eq!(job["permissions"]["actions"].as_str(), Some("read"));
+        assert_eq!(job["permissions"]["contents"].as_str(), Some("read"));
+        assert_eq!(job["permissions"]["id-token"].as_str(), Some("write"));
+        let needs = job["needs"].as_vec().unwrap();
+        for preparation in ["setup", "web-export", "eas-android"] {
+            assert!(needs.iter().any(|n| n.as_str() == Some(preparation)), "{platform} waits for {preparation}");
+        }
+    }
+    callers.sort();
+    assert_eq!(callers, ["android", "browser"]);
+    // The browser consumes the artifact uploaded by this run's separate export job, never a skipped test invocation.
+    assert!(jobs["web-export"]["uses"].is_badvalue());
+    let artifact = jobs["browser"]["with"]["export_artifact"].as_str().unwrap();
+    let upload = jobs["web-export"]["steps"].as_vec().unwrap().iter()
+        .find(|s| s["uses"].as_str().is_some_and(|u| u.starts_with("actions/upload-artifact@"))).unwrap();
+    assert_eq!(upload["with"]["name"].as_str(), Some(artifact));
+    assert_eq!(upload["with"]["path"].as_str(), Some("frontend/mla-tamagui/dist"));
+    assert_eq!(upload["with"]["if-no-files-found"].as_str(), Some("error"));
+    let reusable = yaml_rust2::YamlLoader::load_from_str(&read("workflows/e2e-tests.yml")).unwrap();
+    let download = reusable[0]["jobs"]["e2e-tests"]["steps"].as_vec().unwrap().iter()
+        .find(|s| s["with"]["name"].as_str() == Some("${{ inputs.export_artifact }}")).unwrap();
+    assert!(download["uses"].as_str().unwrap().starts_with("actions/download-artifact@"));
+    assert!(download["with"]["run-id"].is_badvalue(), "the web export comes from this run");
+    assert!(download["if"].as_str().unwrap().contains("inputs.platform == 'browser'"));
     // And the pnpm store still has its own GitHub Actions restore and save
     let setup = read("actions/hosted-setup/action.yml");
     assert!(setup.contains("actions/cache/restore@") && setup.contains("actions/cache/save@"));

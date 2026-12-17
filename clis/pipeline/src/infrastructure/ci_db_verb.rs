@@ -212,6 +212,30 @@ fn traces() -> Result<Vec<Value>, String> {
     ci_db::query(&conn, DASHBOARD_TRACES)
 }
 
+fn dashboard_cache_telemetry(path: &std::path::Path) -> Result<Value, String> {
+    let runs = ci_db::query_file(path, "SELECT RUN_ID AS runId FROM CI_RUN WHERE WORKFLOW = 'ci-compiled-graph' AND RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*' ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25")?;
+    let mut rows = ci_db::query_file(path, "
+        WITH recent AS (
+            SELECT RUN_ID FROM CI_RUN WHERE WORKFLOW = 'ci-compiled-graph'
+              AND RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+            ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+        )
+        SELECT m.RUN_ID AS runId, m.METRIC AS metric, m.SCOPE AS scope, m.NAME AS name,
+               SUM(m.VALUE) AS total, COUNT(*) AS samples,
+               MIN(m.TS) AS firstAtMs, MAX(m.TS) AS lastAtMs
+        FROM recent JOIN CI_METRIC m USING (RUN_ID)
+        WHERE m.METRIC IN ('ci.cache.requests', 'ci.cache.store_requests', 'ci.cache.store_bytes')
+        GROUP BY m.RUN_ID, m.METRIC, m.SCOPE, m.NAME
+        ORDER BY CAST(m.RUN_ID AS INTEGER) DESC, m.METRIC, m.SCOPE, m.NAME LIMIT 5001")?;
+    let truncated = rows.len() > 5000;
+    rows.truncate(5000);
+    Ok(json!({
+        "schemaVersion": 1, "source": "CI_METRIC", "aggregation": "session-counters",
+        "runIds": runs.iter().filter_map(|r| r["runId"].as_str()).collect::<Vec<_>>(),
+        "rows": rows, "truncated": truncated,
+    }))
+}
+
 fn dashboard(work: Working) -> Result<Value, String> {
     let ci = ci_db::dashboard_at(&work.path)?;
     // a history that cannot be read leaves the section empty and says why; the rest of the dashboard still builds
@@ -225,6 +249,7 @@ fn dashboard(work: Working) -> Result<Value, String> {
         "runs": ci.runs,
         "jobs": ci.jobs,
         "cacheLayers": ci.cache_layers,
+        "cacheTelemetry": dashboard_cache_telemetry(&work.path)?,
         "nxMisses": ci.nx_misses,
         "slowSteps": ci.slow_steps,
         "commands": ci.commands,
@@ -426,6 +451,38 @@ pub fn run(args: &[String]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_replayed_and_distinct_cache_sessions_when_exported_then_only_recent_pipeline_counters_are_summed_once() {
+        // Given 26 compiled runs, another workflow, and counters from distinct sessions
+        let work = Working::detached().unwrap();
+        let conn = work.connect().unwrap();
+        ci_db::ensure_ledger(&conn).unwrap();
+        for run in 1..=26 {
+            conn.execute_batch(&format!("INSERT INTO CI_RUN (RUN_ID, WORKFLOW) VALUES ('{run}', 'ci-compiled-graph');")).unwrap();
+        }
+        conn.execute_batch("INSERT INTO CI_RUN (RUN_ID, WORKFLOW) VALUES ('99', 'CI Observatory');
+            INSERT INTO CI_METRIC VALUES
+            ('26', 1700000000000, 'ci.cache.requests', 'sccache-compiler', 'hit', 8),
+            ('26', 1700000000000, 'ci.cache.requests', 'sccache-compiler', 'miss', 2),
+            ('26', 1700000001000, 'ci.cache.requests', 'sccache-compiler', 'hit', 3),
+            ('26', 1700000001000, 'ci.cache.requests', 'sccache-compiler', 'miss', 1),
+            ('26', 1700000001000, 'ci.cache.store_requests', 'r2:cache', 'sccache-failure', 1),
+            ('26', 1700000001000, 'ci.nx.tasks', 'unit', 'hit', 900),
+            ('99', 1700000001000, 'ci.cache.requests', 'sccache-compiler', 'hit', 900),
+            ('1', 1700000001000, 'ci.cache.requests', 'sccache-compiler', 'hit', 900);
+            INSERT OR IGNORE INTO CI_METRIC VALUES ('26', 1700000000000, 'ci.cache.requests', 'sccache-compiler', 'hit', 999);").unwrap();
+        // When the dashboard exports cache evidence from the ledger's primary-key deduplicated readings
+        let evidence = dashboard_cache_telemetry(&work.path).unwrap();
+        // Then old and unrelated runs and non-cache metrics cannot inflate the compiler totals
+        assert_eq!(evidence["runIds"].as_array().unwrap().len(), 25);
+        assert!(!evidence["runIds"].as_array().unwrap().contains(&json!("1")));
+        assert_eq!(evidence["rows"].as_array().unwrap().len(), 3);
+        let hits = evidence["rows"].as_array().unwrap().iter().find(|r| r["name"] == "hit").unwrap();
+        assert_eq!((hits["total"].as_f64(), hits["samples"].as_i64()), (Some(11.0), Some(2)));
+        assert_eq!((hits["firstAtMs"].as_i64(), hits["lastAtMs"].as_i64()), (Some(1_700_000_000_000), Some(1_700_000_001_000)));
+        assert_eq!(evidence["truncated"], false);
+    }
 
     #[test]
     fn given_private_ledger_values_when_dashboard_is_exported_then_only_public_measurements_are_present() {

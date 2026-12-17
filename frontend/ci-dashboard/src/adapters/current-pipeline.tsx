@@ -4,6 +4,7 @@ import type { Run, Snapshot } from "../core/contracts";
 import { seconds } from "../core/contracts";
 import { hitLabel, latestPipeline, pipelineEvidence, preparationStages } from "../core/current-pipeline";
 import { readJobs, usePolling } from "./data";
+import { CacheTelemetryPanel } from "./cache-telemetry";
 
 function RunEvidence({ run, snapshot }: { run: Run; snapshot?: Snapshot }) {
   const read = useCallback((signal: AbortSignal) => readJobs(String(run.id), signal), [run.id]);
@@ -37,8 +38,9 @@ function RunEvidence({ run, snapshot }: { run: Run; snapshot?: Snapshot }) {
       <div className="panel-heading"><div><h2>Slowest jobs</h2><p>{timing?.criticalPathJob ? `Critical path: ${timing.criticalPathJob} · ${seconds(timing.criticalPathSeconds)}` : "Critical-path metrics have not been published for this run."}</p></div></div>
       {slowest.length ? <div className="table-scroll"><table><thead><tr><th>Job</th><th>Execution</th><th>Queue</th><th>Slowest step</th></tr></thead><tbody>{slowest.map((job) => <tr key={job.job}><td>{job.job}</td><td>{seconds(job.secs)}</td><td>{seconds(job.queuedS)}</td><td>{job.slowestStep ?? "Not measured"} · {seconds(job.slowestStepS)}</td></tr>)}</tbody></table></div> : <p>No timing evidence for this run yet.</p>}
     </section>
+    <CacheTelemetryPanel telemetry={snapshot?.cacheTelemetry} runId={String(run.id)} />
     <section className="panel">
-      <div className="panel-heading"><div><h2>Cache effectiveness</h2><p>Only this run; historical workflows are excluded</p></div></div>
+      <div className="panel-heading"><div><h2>Cache restores and saves</h2><p>Recorded cache events for this run; compiler requests are shown separately</p></div></div>
       {layers.length ? <div className="table-scroll"><table><thead><tr><th>Layer</th><th>Hit rate</th><th>Writes</th><th>Errors</th></tr></thead><tbody>{layers.map((layer) => <tr key={layer.layer}><td>{layer.layer}</td><td>{hitLabel(layer.hits, layer.hits + layer.misses)}</td><td>{layer.puts}</td><td>{layer.errors}</td></tr>)}</tbody></table></div> : <p>No cache-layer evidence for this run yet.</p>}
       {misses.length ? <ul>{misses.map((miss, index) => <li key={`${miss.job ?? "run"}-${miss.reason}-${index}`}>{miss.reason}: {miss.count}{miss.job ? ` · ${miss.job}` : ""}</li>)}</ul> : <p>No cache-miss explanations published for this run.</p>}
     </section>

@@ -34,7 +34,7 @@
         "{workspaceRoot}/frontend/mla-tamagui/app/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/features/shell/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/lib/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cjs",
+        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cts",
         "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.json",
         "{workspaceRoot}/frontend/mla-tamagui/features/feature-map.cts",
         "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json"

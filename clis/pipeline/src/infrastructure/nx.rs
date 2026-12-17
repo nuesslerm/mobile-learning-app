@@ -2,7 +2,8 @@
 //! a task whose inputs hash the same as an earlier pass and runs the rest.
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
+use wf_kit::logfmt;
 
 /// The workspace's own `nx` (`node_modules/.bin/nx`); `WF_NX_BIN` stands in for it in tests.
 pub fn bin(root: &Path) -> Result<PathBuf, String> {
@@ -45,7 +46,17 @@ pub fn run_many(nx: &Path, root: &Path, stage: &str, target: &str, projects: &[S
     let since = std::time::SystemTime::now();
     crate::infrastructure::ci_units::started(stage, target, projects);
     let (cpu_before, written_before) = children_cost();
-    let passed = traced_status(&mut cmd, capture.as_ref());
+    let passed = match traced_status(&mut cmd, capture.as_ref()) {
+        Ok(status) if status.success() => true,
+        Ok(status) => {
+            logfmt::mcp("error", "ci-nx", "nx.exit.nonzero", &[("target", target.into()), ("status", status.to_string())]);
+            false
+        }
+        Err(error) => {
+            logfmt::mcp("error", "ci-nx", "nx.process.error", &[("target", target.into()), ("error", error.to_string())]);
+            false
+        }
+    };
     let (cpu_after, written_after) = children_cost();
     let seconds = since.elapsed().map(|d| d.as_secs_f64()).unwrap_or(0.0);
     let cpu_seconds = ((cpu_after - cpu_before) * 10.0).round() / 10.0;
@@ -61,9 +72,9 @@ pub fn run_many(nx: &Path, root: &Path, stage: &str, target: &str, projects: &[S
 
 /// Runs the command; under `WF_NX_TRACE=1` a thread prints the process table every 30 s, so a silent stretch of a run names what it waits for. With a `capture`
 /// the piped stdout is copied to stderr by a reader thread that feeds the capture.
-fn traced_status(cmd: &mut Command, capture: Option<&std::sync::Arc<std::sync::Mutex<crate::infrastructure::ci_tests::Capture>>>) -> bool {
+fn traced_status(cmd: &mut Command, capture: Option<&std::sync::Arc<std::sync::Mutex<crate::infrastructure::ci_tests::Capture>>>) -> std::io::Result<ExitStatus> {
     let trace = std::env::var_os("WF_NX_TRACE").is_some_and(|v| !v.is_empty());
-    let Ok(mut child) = cmd.spawn() else { return false };
+    let mut child = cmd.spawn()?;
     let (done, finished) = std::sync::mpsc::channel::<()>();
     if let (Some(out), Some(capture)) = (child.stdout.take(), capture) {
         let capture = std::sync::Arc::clone(capture);
@@ -74,20 +85,19 @@ fn traced_status(cmd: &mut Command, capture: Option<&std::sync::Arc<std::sync::M
     } else {
         drop(done);
     }
-    let passed = wait_traced(&mut child, trace);
+    let status = wait_traced(&mut child, trace);
     // a process a test left behind can hold the pipe open: what was read by now is what the stage gets
     let _ = finished.recv_timeout(std::time::Duration::from_secs(2));
-    passed
+    status
 }
 
-fn wait_traced(child: &mut std::process::Child, trace: bool) -> bool {
+fn wait_traced(child: &mut std::process::Child, trace: bool) -> std::io::Result<ExitStatus> {
     let started = std::time::Instant::now();
     loop {
         // a trace names what still runs every 30 s; the end of the child is what ends the wait
         let within = if trace { std::time::Duration::from_secs(30) } else { std::time::Duration::MAX };
         match waits::wait_until("nx ends", within, || child.try_wait().transpose()) {
-            Ok(Ok(status)) => return status.success(),
-            Ok(Err(_)) => return false,
+            Ok(status) => return status,
             Err(_) => {
                 let table = Command::new("ps").args(["-eo", "pid,ppid,etime,stat,wchan:16,args", "--sort=-etime"]).output().map(|o| String::from_utf8_lossy(&o.stdout).lines().take(14).collect::<Vec<_>>().join("\n")).unwrap_or_default();
                 eprintln!("wf: nx still running after {}s\n{table}", started.elapsed().as_secs());

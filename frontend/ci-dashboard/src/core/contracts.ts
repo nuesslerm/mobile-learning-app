@@ -156,6 +156,7 @@ export type ReactCommit = {
 };
 
 import type { Trace } from "./traces";
+import type { CacheTelemetry } from "./cache-telemetry";
 
 export type Snapshot = {
   ok: true;
@@ -163,6 +164,7 @@ export type Snapshot = {
   runs: Timing[];
   jobs?: JobMetric[];
   cacheLayers?: CacheLayer[];
+  cacheTelemetry?: CacheTelemetry;
   nxMisses?: NxMissReason[];
   slowSteps?: SlowStep[];
   subSteps?: SubStep[];
