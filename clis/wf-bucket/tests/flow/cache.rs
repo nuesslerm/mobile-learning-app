@@ -360,28 +360,25 @@ fn cache_drivers_are_selected_independently_by_the_config_file() {
 }
 
 #[test]
-fn with_no_config_file_a_local_run_asks_azure_for_nx_and_the_default_can_be_kept_local() {
-    // Given a developer home with no cache config and a CLI double that records any attempt to sign in
+fn given_no_cache_config_when_nx_requests_a_result_then_the_shared_blob_cache_answers() {
+    // Given a developer home without a cache config and a shared store holding one result
     let home = tempfile::tempdir().unwrap();
-    let calls = home.path().join("az-calls");
-    create_stub(&home.path().join("az"), r#"echo called >> "$HOME/az-calls"; exit 1"#);
-    let opts = RunOpts::default().clean_env().bin_dir(home.path()).cwd(home.path()).env("HOME", home.path().to_str().unwrap()).env("WF_CACHE_DEFAULT", "");
-    let script = r#"curl -sS -o /dev/null -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/first""#;
+    let bucket = Bucket::start();
+    bucket.put("nx/g0/first", "shared task result");
+    let opts = with_links(&bucket.url).clean_env().cwd(home.path()).env("HOME", home.path().to_str().unwrap()).env("WF_CACHE_DEFAULT", "");
+    let script = r#"curl -fsS -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/first""#;
 
     // When Nx requests a result
     let remote = run_wf(&["cache", "nx", "--", "sh", "-c", script], &opts);
 
-    // Then the Azure driver was asked for a token, and no config file was needed
-    assert_eq!(remote.exit_code, 0, "{remote:?}");
-    assert_eq!(std::fs::read_to_string(&calls).unwrap(), "called\n");
+    // Then it receives the stored result
+    assert_eq!((remote.exit_code, remote.stdout.trim()), (0, "shared task result"), "{remote:?}");
 
     // When the default is set to local
-    std::fs::remove_file(&calls).unwrap();
     let local = run_wf(&["cache", "nx", "--", "sh", "-c", "echo ${NX_SELF_HOSTED_REMOTE_CACHE_SERVER:-local}"], &opts.clone().env("WF_CACHE_DEFAULT", "local"));
 
-    // Then Nx stays on disk and Azure is not asked
+    // Then Nx stays on disk
     assert_eq!((local.exit_code, local.stdout.trim()), (0, "local"), "{local:?}");
-    assert!(!calls.exists(), "{local:?}");
 }
 
 #[test]

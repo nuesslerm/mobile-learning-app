@@ -6213,3 +6213,7 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - One command sample went from 6.97 s for estimates and observations to 8.35 s with rated R2 billing and coverage fetched in parallel. The existing vault token returned USD 0.00 for the December 5 to January 5 cycle. Cloudflare rated 4.919 GB-month through December 17 and 37,836 Class A plus 550,367 Class B requests through December 16. The dashboard can show that total alongside the separate live-storage observation.
 - Six parsing fixtures passed, including incomplete billing coverage, mixed currencies and duplicate charge rows. The dashboard passed its typecheck and all 36 tests. Provider-side billing updates daily, so the rated result establishes the billing watermark for later admission work.
+
+### 2026-12-17 — #131 default developer cache wrappers to the shared profile
+
+- The no-config flow passed in 2.25 s. A clean developer home read an Nx result from its shared blob store. The existing disk-only fixture still ran locally when explicitly selected. The default now consults the same vault-backed profile as hosted CI, where R2 is enabled.

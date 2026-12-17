@@ -109,7 +109,7 @@ Local `wf cache nx`, `wf cache sccache`, `wf test run --lane`, and `wf check --s
 }
 ```
 
-Nx supports `local`, `azure`, and `blob`. An explicit file defaults to `local` for Nx and `disk` for sccache. With no file, a local run assumes the shared Azure Nx cache (account `mybuildcache2026`, or the one `WF_NX_AZURE_ACCOUNT` names) and the disk compiler cache, so a developer needs no config, only `az login`. `WF_CACHE_DEFAULT=local` keeps Nx on disk and `WF_CACHE_DEFAULT=blob` selects the blob stores (the flow tests set it, so a fixture never reaches Azure). pnpm installs from the local store and needs no driver. `--fresh` bypasses the bridge in `wf test run`.
+Nx supports `local`, `azure`, and `blob`. Both Nx and sccache default to the shared blob profile from the vault. The current profile selects R2 for reads and writes. The flow harness uses `WF_CACHE_DEFAULT=local` to keep fixture caches on disk. pnpm installs from its own store.
 
 The reusable CI workflows take the JSON input `cache_drivers`. The active E2E workflow defaults to `{"nx":{"driver":"blob"},"sccache":"blob"}`. Set `nx.driver` to `local` for the runner's Nx disk cache, `sccache` to `disk` for a runner-local compiler cache. The compiler driver `off` skips automatic wrapper setup. The `blob` drivers require configured blob stores. CI writes its effective Nx and sccache choices to the same config path as the local CLI.
 
