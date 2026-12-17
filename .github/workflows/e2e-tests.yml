@@ -292,16 +292,18 @@ jobs:
       # Chromium installs beside the web export (the export needs no browser and no apt): the install starts here, after the apt steps above have released
       # the dpkg lock, and the step after the export joins it. A step's own children are killed when it ends, so it detaches (as plan's preflight does).
       - uses: ./.github/actions/playwright-cache
+        id: playwright-cache
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
         with:
           mode: restore
       - name: Start the Chromium install for the browser harness
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
+        env:
+          PLAYWRIGHT_INSTALL_MODE: ${{ steps.playwright-cache.outputs.install-mode }}
         run: |
           rm -f "$RUNNER_TEMP/chromium.rc"
-          # the cached packages install with dpkg and the mirror path is bounded and keeps its downloads for the save (playwright-cache/install.sh)
           # shellcheck disable=SC2016
-          printf '%s\n' 'bash .github/actions/playwright-cache/install.sh > "$RUNNER_TEMP/chromium.log" 2>&1' 'echo $? > "$RUNNER_TEMP/chromium.rc"' > "$RUNNER_TEMP/chromium-run.sh"
+          printf '%s\n' 'bash .github/actions/playwright-cache/install.sh "$PLAYWRIGHT_INSTALL_MODE" > "$RUNNER_TEMP/chromium.log" 2>&1' 'echo $? > "$RUNNER_TEMP/chromium.rc"' > "$RUNNER_TEMP/chromium-run.sh"
           env -u RUNNER_TRACKING_ID setsid nohup bash "$RUNNER_TEMP/chromium-run.sh" > /dev/null 2>&1 &
       - uses: ./.github/actions/metro-cache
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'

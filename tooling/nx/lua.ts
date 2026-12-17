@@ -27,6 +27,8 @@ const HARNESS: Record<string, string[]> = {
   android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/**/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
   ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**'],
   browser: [
+    '.github/actions/playwright-cache/**',
+    '.github/workflows/e2e-tests.yml',
     'clis/harness-browser/src/**/*.rs',
     'clis/harness-browser/src/**/*.js',
     'clis/harness-browser/src/**/*.json',

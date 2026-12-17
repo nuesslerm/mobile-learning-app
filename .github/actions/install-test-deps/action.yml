@@ -96,16 +96,17 @@ runs:
       with:
         path: .git/modules/references
         key: ${{ steps.refs-key.outputs.key }}
-    # The Chromium build and the system packages' .deb files, cached by the Playwright version and the runner image (playwright-cache), so a run installs
-    # them from disk and the apt mirror's stalls stop being a cost; a miss takes the mirror path of the script and saves what it fetched.
     - uses: ./.github/actions/playwright-cache
+      id: playwright-cache
       if: ${{ inputs.playwright == 'true' }}
       with:
         mode: restore
     - name: Chromium for Playwright
       if: ${{ inputs.playwright == 'true' }}
       shell: bash
-      run: bash .github/actions/playwright-cache/install.sh
+      env:
+        PLAYWRIGHT_INSTALL_MODE: ${{ steps.playwright-cache.outputs.install-mode }}
+      run: bash .github/actions/playwright-cache/install.sh "$PLAYWRIGHT_INSTALL_MODE"
     - uses: ./.github/actions/playwright-cache
       if: ${{ inputs.playwright == 'true' && success() }}
       with:

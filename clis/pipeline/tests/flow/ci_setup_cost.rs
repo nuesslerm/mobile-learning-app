@@ -6,33 +6,36 @@ fn read(path: &str) -> String {
 }
 
 #[test]
-fn chromium_and_its_system_packages_come_from_a_cache_keyed_by_version_and_image_with_the_mirror_as_the_fallback() {
+fn given_playwright_and_a_runner_image_when_installing_chromium_then_the_exact_cache_selects_the_install_mode() {
     // Given the Playwright cache action, its install script, and the two places that install Chromium
     let action = read(".github/actions/playwright-cache/action.yml");
     let script = read(".github/actions/playwright-cache/install.sh");
     let deps = read(".github/actions/install-test-deps/action.yml");
 
-    // When the action's key, restore and save and the script's two paths are read
+    // When the cache lookup, restore, save and install call are read
     let key = action.find("id: key").expect("a step keys the cache");
+    let lookup = action.find("id: lookup").expect("the exact-key lookup");
     let restore = action.find("name: Restore Chromium and the system packages").expect("the restore step");
     let save = action.find("name: Save the Playwright cache").expect("the save step");
 
     // Then the key names the Playwright version and the runner image, and a runner with no image version gets no key
-    assert!(key < restore && restore < save);
-    assert!(action.contains("playwright-$version-$ImageVersion-"));
+    assert!(key < lookup && lookup < restore && restore < save);
+    assert!(action.contains("playwright-$version-$ImageVersion-$(uname -m)-v2"));
     assert!(action.contains("[ -n \"${ImageVersion:-}\" ] || exit 0"));
-    // And APT resolves the local archive before the bounded mirror path is needed.
-    let offline = "apt-get -y --no-install-recommends --no-remove --no-download install";
-    assert!(script.find(offline).unwrap() < script.find("install --with-deps chromium").unwrap());
-    assert!(!script.contains("dpkg -i"));
-    assert!(script.contains("timeout -k 10 150") && script.contains("Keep-Downloaded-Packages"));
-    // And a save happens only after a miss that left the packages and the browser, and the saved tree carries no marker
+    // And the action must restore a known hit, while only a cold seed can save
+    assert!(action[lookup..restore].contains("lookup-only: true"));
+    assert!(action[restore..save].contains("steps.lookup.outputs.cache-hit == 'true'"));
+    assert!(action[restore..save].contains("fail-on-cache-miss: true"));
+    assert!(action.contains("value: ${{ steps.lookup.outputs.cache-hit == 'true' && 'restore' || 'seed' }}"));
+    assert!(!action.contains("continue-on-error"));
     assert!(action.contains("[ \"$HIT\" != true ] || exit 0"));
-    assert!(action.contains("rm -f \"$HOME\"/.cache/ms-playwright/.installed-*"));
     assert!(action.contains("steps.prep.outputs.save == 'true'"));
+    assert!(script.contains("Dir::Cache::Archives=$debs") && script.contains("--no-download"));
     // And install-test-deps restores, installs through the script and saves, with no copy of the install of its own
     let (r, i, s) = (deps.find("mode: restore").expect("restore"), deps.find("playwright-cache/install.sh").expect("install"), deps.find("mode: save").expect("save"));
     assert!(r < i && i < s);
+    assert!(deps[r..s].contains("steps.playwright-cache.outputs.install-mode"));
+    assert!(deps[r..s].contains("install.sh \"$PLAYWRIGHT_INSTALL_MODE\""));
     assert!(!deps.contains("install --with-deps"));
 }
 
@@ -57,7 +60,8 @@ fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_i
     assert!(join_block.contains("@tooling/browser-harness run build") && join_block.contains("wf browser stop"));
     // And the install is the cached one: the cache restores before the detached start, the browser harness job saves after the join (shard 1 only), and no copy of the install is left
     let restore = text.find("name: Start the Chromium install").and_then(|at| text[..at].rfind("playwright-cache")).expect("a restore before the start");
-    assert!(restore < start && start_block.contains("playwright-cache/install.sh"));
+    assert!(restore < start && start_block.contains("playwright-cache/install.sh \"$PLAYWRIGHT_INSTALL_MODE\""));
+    assert!(start_block.contains("steps.playwright-cache.outputs.install-mode"));
     let saved = &text[join..run];
     assert!(saved.contains("mode: save\n          save: ${{ inputs.shard == 1 }}"), "{saved}");
     assert_eq!(text.matches("playwright install --with-deps chromium").count(), 0);
@@ -97,52 +101,47 @@ fn given_a_core_shard_with_half_day_rotation_when_utc_passes_noon_then_the_archi
 }
 
 struct Install {
+    scratch: tempfile::TempDir,
     home: std::path::PathBuf,
     stubs: std::path::PathBuf,
 }
 
 impl Install {
-    fn new(with_deb: bool, with_marker: bool) -> Self {
-        let root = tempfile::tempdir().expect("a scratch dir").keep();
-        let (home, stubs) = (root.join("home"), root.join("stubs"));
+    fn new(with_deb: bool) -> Self {
+        let scratch = tempfile::tempdir().expect("a scratch dir");
+        let (home, stubs) = (scratch.path().join("home"), scratch.path().join("stubs"));
         std::fs::create_dir_all(&stubs).unwrap();
         std::fs::create_dir_all(home.join("playwright-debs")).unwrap();
-        std::fs::create_dir_all(home.join(".cache/ms-playwright")).unwrap();
         if with_deb {
             std::fs::write(home.join("playwright-debs/libx.deb"), "").unwrap();
         }
-        if with_marker {
-            std::fs::write(home.join(".cache/ms-playwright/.installed-_ersion_1.2.3"), "").unwrap();
-        }
-        // authored doubles of the tools the script calls: each logs its call, and pnpm and apt-get fail on request; none touches the machine's apt or sources
         let log = "echo \"$(basename \"$0\") $*\" >> \"$HOME/calls\"\n".to_string();
         let stubs_text = [
-            ("pnpm", format!("{log}case \"$*\" in *--version*) echo 'Version 1.2.3';; *--with-deps*) n=$(cat \"$HOME/n\" 2>/dev/null || echo 0); echo $((n+1)) > \"$HOME/n\"; [ \"$n\" -ge \"${{FAIL_WITH_DEPS:-0}}\" ];; esac\n")),
+            ("pnpm", format!("{log}case \"$*\" in *--with-deps*) [ \"${{SEED_FAILS:-0}}\" != 1 ];; *'node --input-type=module'*) [ \"${{LAUNCH_FAILS:-0}}\" != 1 ];; *) exit 2;; esac\n")),
             ("apt-get", format!("{log}[ \"${{APT_FAILS:-0}}\" != 1 ]\n")),
-            ("dpkg", log.clone()),
             ("timeout", "shift 3; exec \"$@\"\n".to_string()),
             ("sudo", "exec \"$@\"\n".to_string()),
             ("tee", format!("{log}cat > /dev/null\n")),
-            ("sed", log.clone()),
-            ("pkill", log),
+            ("rm", log),
         ];
         for (name, body) in stubs_text {
             let path = stubs.join(name);
             std::fs::write(&path, format!("#!/bin/bash\n{body}")).unwrap();
             std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         }
-        Self { home, stubs }
+        Self { scratch, home, stubs }
     }
 
-    fn run(&self, env: &[(&str, &str)]) -> (bool, Vec<String>, bool) {
+    fn run(&self, mode: &str, env: &[(&str, &str)]) -> (bool, Vec<String>) {
         let script = repo_root().join(".github/actions/playwright-cache/install.sh");
         let path = format!("{}:/usr/bin:/bin", self.stubs.display());
-        let output = std::process::Command::new("/bin/bash").arg(script).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
+        let output = std::process::Command::new("/bin/bash").arg(script).arg(mode)
+            .current_dir(self.scratch.path()).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
             .output().expect("bash runs");
         let tool_calls = std::fs::read_to_string(self.home.join("calls")).unwrap_or_default();
         let stdout = String::from_utf8_lossy(&output.stdout);
         let calls = tool_calls.lines().chain(stdout.lines()).map(str::to_string).collect();
-        (output.status.success(), calls, self.home.join(".cache/ms-playwright/.installed-_ersion_1.2.3").exists())
+        (output.status.success(), calls)
     }
 }
 
@@ -151,56 +150,55 @@ fn count(calls: &[String], needle: &str) -> usize {
 }
 
 #[test]
-fn an_installed_chromium_is_left_alone_and_a_restored_cache_installs_through_apt_without_the_full_install() {
-    // Given a machine whose marker says the install is done
-    let done = Install::new(true, true);
-    // When the script runs
-    let (ok, calls, _) = done.run(&[]);
-    // Then it does nothing but ask the Playwright version
-    assert!(ok && count(&calls, "apt-get") == 0 && count(&calls, "--with-deps") == 0, "{calls:?}");
-
-    // Given a restored cache with .deb files and no marker
-    let hit = Install::new(true, false);
-    // When the script runs
-    let (ok, calls, marker) = hit.run(&[]);
-    // Then APT installs the files, only the browser is fetched (no --with-deps, no apt configuration), and the marker is written
-    assert!(ok && marker, "{calls:?}");
-    assert_eq!(count(&calls, "apt-get -y"), 1);
-    assert_eq!(count(&calls, "--no-download"), 1);
+fn given_an_exact_restore_when_installing_chromium_then_apt_uses_the_archive_and_playwright_launches_headless() {
+    // Given a fresh runner with restored packages
+    let hit = Install::new(true);
+    // When the exact restore is installed
+    let (ok, calls) = hit.run("restore", &[]);
+    // Then APT reads the restored archive offline before Playwright launches the browser
+    assert!(ok, "{calls:?}");
+    assert!(calls[0].contains(&format!("Dir::Cache::Archives={}/playwright-debs", hit.home.display())));
+    assert!(calls[0].contains("--no-download"));
+    assert!(calls[0].contains("playwright-debs/libx.deb"));
+    assert!(calls[1].contains("node --input-type=module"));
+    assert_eq!(count(&calls, "chromium.launch({ headless: true })"), 1);
     assert_eq!(count(&calls, "--with-deps"), 0);
     assert_eq!(count(&calls, "tee"), 0);
 }
 
 #[test]
-fn a_cached_install_that_fails_falls_back_to_the_mirror_and_a_stalled_mirror_is_retried_on_another_one_up_to_three_times() {
-    // Given an incomplete .deb archive that APT refuses
-    let broken = Install::new(true, false);
-    // When the script runs
-    let (ok, calls, marker) = broken.run(&[("APT_FAILS", "1")]);
-    // Then the mirror path installs once, keeps the downloads (the apt configuration is written) and writes the marker
-    assert!(ok && marker, "{calls:?}");
-    assert_eq!(count(&calls, "--no-download"), 1);
-    assert_eq!(count(&calls, "--with-deps"), 1);
-    assert_eq!(count(&calls, "tee"), 1);
+fn given_an_unusable_exact_restore_when_installing_chromium_then_the_job_stops() {
+    // Given an empty archive, rejected archives, or a headless browser that cannot launch
+    for (with_deb, env, apt_calls, launch_calls) in [
+        (false, &[][..], 0, 0),
+        (true, &[("APT_FAILS", "1")][..], 1, 0),
+        (true, &[("LAUNCH_FAILS", "1")][..], 1, 1),
+    ] {
+        // When the exact restore is installed
+        let (ok, calls) = Install::new(with_deb).run("restore", env);
+        // Then the install fails at the relevant check and never starts a seed
+        assert!(!ok, "{calls:?}");
+        assert_eq!(count(&calls, "--no-download"), apt_calls);
+        assert_eq!(count(&calls, "node --input-type=module"), launch_calls);
+        assert_eq!(count(&calls, "--with-deps"), 0);
+        assert_eq!(count(&calls, "ci.playwright.install"), 0);
+    }
+}
 
-    // Given a cold machine whose first two mirror tries fail
-    let cold = Install::new(false, false);
-    // When the script runs
-    let (ok, calls, marker) = cold.run(&[("FAIL_WITH_DEPS", "2")]);
-    // Then the third try installs, and the sources moved to a new mirror after each failure
-    assert!(ok && marker, "{calls:?}");
-    assert_eq!(count(&calls, "--with-deps"), 3);
-    assert_eq!(count(&calls, "pkill"), 4, "each failure kills the stuck apt and dpkg");
-    assert_eq!(count(&calls, "playwright: switching the apt sources"), 2);
-
-    // Given a cold machine whose mirror never answers
-    let dead = Install::new(false, false);
-    // When the script runs
-    let (ok, calls, marker) = dead.run(&[("FAIL_WITH_DEPS", "9")]);
-    // Then it gives up after three tries and leaves no marker
-    assert!(!ok && !marker, "{calls:?}");
-    assert_eq!(count(&calls, "--with-deps"), 3);
-    assert_eq!(count(&calls, "pkill"), 6);
+#[test]
+fn given_a_cold_runner_when_seeding_chromium_then_one_install_keeps_packages_and_cleans_up_apt_configuration() {
+    // Given a cold runner whose seed either succeeds or fails
+    for (env, expected_ok) in [(&[][..], true), (&[("SEED_FAILS", "1")][..], false)] {
+        // When Chromium is seeded
+        let (ok, calls) = Install::new(false).run("seed", env);
+        // Then the seed runs once, launches Chromium on success and removes its APT configuration
+        assert_eq!(ok, expected_ok, "{calls:?}");
+        assert_eq!(count(&calls, "tee /etc/apt/apt.conf.d/81ci-debs"), 1);
+        assert_eq!(count(&calls, "--with-deps"), 1);
+        assert_eq!(count(&calls, "node --input-type=module"), usize::from(expected_ok));
+        assert_eq!(count(&calls, "rm -f /etc/apt/apt.conf.d/81ci-debs"), 1);
+        assert_eq!(count(&calls, "--no-download"), 0);
+    }
 }
 
 #[test]
