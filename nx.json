@@ -173,50 +173,6 @@
         "^native"
       ]
     },
-    "test:flow:orca:*": {
-      "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:flow"]
-      },
-      "inputs": [
-        "default",
-        "^outerRings",
-        "^native"
-      ]
-    },
-    "test:flow:rn:*": {
-      "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:flow"]
-      },
-      "inputs": [
-        "default",
-        "^outerRings",
-        "^native"
-      ]
-    },
-    "test:flow:shadcn:*": {
-      "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:flow"]
-      },
-      "inputs": [
-        "default",
-        "^outerRings",
-        "^native"
-      ]
-    },
-    "test:flow:tamagui:*": {
-      "cache": true,
-      "metadata": {
-        "tags": ["on:node", "run:flow"]
-      },
-      "inputs": [
-        "default",
-        "^outerRings",
-        "^native"
-      ]
-    },
     "test:integration": {
       "cache": true,
       "metadata": {

@@ -299,6 +299,9 @@
         "app": ["lib"],
         "lib": []
       },
+      "ringTrigger": {
+        "flow": { "app": ["app", "lib"], "lib": ["app", "lib"], "testing": ["app", "lib"] }
+      },
       "requiredFiles": [],
       "requiredAnyOf": [["app", "lib"]],
       "allowedRoot": ["*"],

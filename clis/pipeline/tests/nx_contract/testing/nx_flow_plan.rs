@@ -110,7 +110,11 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("tooling/nx/lua.ts"), set(&["pipeline the Nx graph or its inputs changed (the cache's contract suite)", "deploy depends on pipeline (cargo)", "wf depends on pipeline (cargo)"]));
     // When a file of a crate the remote chat agent's flow tests build or run changes, outside the service's own package, Then the service's flow
     // suite is planned: the executor binary it runs (a file no case above edited: an edit the checkout already holds is no change)
-    let packages_of = |file: &str| -> Vec<String> { plan_of(file)["tasks"].as_array().unwrap().iter().filter(|task| matches!(task["kind"].as_str(), Some("flow" | "contract"))).filter_map(|t| t["package"].as_str().map(str::to_string)).collect() };
+    let packages_of = |file: &str| -> Vec<String> {
+        plan_of(file)["tasks"].as_array().unwrap().iter()
+            .filter(|task| task.get("crate").is_none() && matches!(task["kind"].as_str(), Some("flow" | "contract")))
+            .filter_map(|task| task["package"].as_str().map(str::to_string)).collect()
+    };
     assert_eq!(packages_of("clis/rca-exec/src/domain/mod.rs"), ["@app/remote-chat-agent"]);
     // When a file of a wire contract or of the test kit, both released to the registry, changes with no release, Then the service that takes it by
     // version plans nothing

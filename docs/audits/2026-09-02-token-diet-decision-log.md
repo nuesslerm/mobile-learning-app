@@ -6203,3 +6203,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Coding-agent's existing Vitest catalog listed 14 files in each of Tamagui and Orca. The generated plan schedules those 28 file and skin pairs exactly once through 12 independently cached targets. All 226 tests passed in 97.87 s wall time at parallelism two. Every target wrote its report. All 12 replayed in 2.65 s. The package typecheck, lint, generated workflow drift and layout checks passed.
 - The package's existing skin dev dependencies drive the matrix. The static check rejects a missing skin dependency, a hand-authored target and distinct module paths that would produce the same target name.
+
+### 2026-12-17 — #131 replace numbered app-skin flow scripts with source modules
+
+- Vitest's shard sequencer established a baseline of 45 Tamagui app files and 86 related files per alternate skin. The generated plan preserved all 303 file and skin pairs exactly once through 65 module targets. One local Nx graph took 4.89 s. The pinned planner took 7.04 s and picked all 65 owners once. The agent gate's target lookup also found the app shell module and all nine of its owned files.
+- At parallelism two, local cold wall times were 58.22 s for Tamagui, 127.79 s for Orca, 143.26 s for React Native and 134.35 s for shadcn. The shadcn run exposed a live flow-report fetch in the dashboard render-budget test. With the gateway fixture installed and the loaded view used as the readiness point, that exact task passed 72 tests with its existing three skips in 20.1 s. The combined evidence covers 2,201 passes and 165 existing skips.

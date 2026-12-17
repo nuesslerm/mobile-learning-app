@@ -11,7 +11,7 @@ module: frontend/libraries/flow-test-harness
 
 A store unit test had been reported as a "flow test". A flow test renders the real screen and drives it the way a user does (tap, type, wait, read), with only the process boundary replaced by a fixture. Nothing in the repo could do that for the Tamagui screens: the `react-native` stub the unit configs alias in has no `Touchable`/`Animated` surface (Tamagui's native build fails with `Cannot destructure property 'Mixin' of '_reactNative.Touchable'`), and `@testing-library/react-native` pulled React Native's Flow-syntax entry (`Unexpected token 'typeof'`) because the hoisted copy resolved its peer to the real package.
 
-`frontend/libraries/flow-test-harness` (`@lib/flow-test-harness`) exists so every ui-feature package gets the same answer: `flowTestConfig()` for vitest and `renderScreen()` for the test. The first consumer, `features/coding-agent-impl`, runs 23 scenarios over three screens through `pnpm --filter mla-tamagui run test:flow`, and the pre-commit `test-affected` task runs `test:flow` next to `test:unit`.
+`frontend/libraries/flow-test-harness` (`@lib/flow-test-harness`) exists so every ui-feature package gets the same answer: `flowTestConfig()` for vitest and `renderScreen()` for the test. The first consumer, `features/coding-agent-impl`, runs 23 scenarios over three screens through `wf test run --lane node-flow`, and the pre-commit `test-affected` task runs `test:flow` next to `test:unit`.
 
 ## What did not work
 
@@ -39,6 +39,6 @@ The flow tier paid for itself on day one: the work-log toggle flipped its label 
 
 ## Prevention
 
-- A unit that adds or changes a screen adds or extends that screen's `*.flow.test.tsx`; its gate runs `pnpm --filter mla-tamagui run test:flow`. A store or hook test is a unit test, never a flow test.
+- A unit that adds or changes a screen adds or extends that screen's `*.flow.test.tsx`; its gate runs `wf test run --lane node-flow`. A store or hook test is a unit test, never a flow test.
 - New native package in the design system → add a stub to `frontend/libraries/flow-test-harness/src/stubs` and `flowTestAliases()`; never a per-package `vi.mock`.
 - `root.require-flow-tests` (convention-lint) fails a ui-feature package with screens but no flow tests, with a waiver list that is the debt list.

@@ -182,7 +182,7 @@ expect(bp.stops[0].values).toEqual({ index: 1, 'pending.buttons[index].text': 'D
 
 ## The run report
 
-Every run through `flowTestConfig` (`test:flow`, `test:goldens`, `test:flow:debug`, pass or fail) ends with
+Every run through `flowTestConfig` (including the Nx flow targets and `wf flow run`, pass or fail) ends with
 `flow report: <path>` and writes `<package>/.flow-report/report.json` and a self-contained `index.html` (gitignored):
 
 - top level: `schema` (`flow-report/1`), `verdict` (`passed`/`failed`/`interrupted`), `startedAt`, `finishedAt`,

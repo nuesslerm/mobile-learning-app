@@ -68,22 +68,8 @@ pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, scope: LanePlanScope) -
         }
         let id = planned_task(&test, &roots).ok_or_else(|| format!("cannot identify the Nx task for {test}"))?;
         let (project, target) = id.split_once(':').expect("planned task has a project and target");
-        let targets = nodes.get(project).and_then(|node| node["data"]["targets"].as_object()).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
-        let config = targets.get(target).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
-        if config["metadata"]["job"] == "none" {
-            let prefix = format!("{target}:");
-            let mut parts = targets.keys().filter(|key| key.strip_prefix(&prefix).is_some_and(|suffix| suffix.rsplit(':').next().is_some_and(|n| n.parse::<u32>().is_ok()))).peekable();
-            if parts.peek().is_none() {
-                return Err(format!("local aggregate {id} has no numbered CI targets in the Nx graph"));
-            }
-            for part in parts {
-                let mut slice = test.clone();
-                slice["script"] = json!(part);
-                tasks.entry(format!("{project}:{part}")).or_insert(slice);
-            }
-        } else {
-            tasks.entry(id).or_insert(test);
-        }
+        nodes.get(project).and_then(|node| node["data"]["targets"].get(target)).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
+        tasks.entry(id).or_insert(test);
     }
     let assigned = super::ci_lanes::read(graph, &tasks.keys().cloned().collect::<Vec<_>>())?;
     let mut tests = Vec::with_capacity(tasks.len());
@@ -346,20 +332,21 @@ mod tests {
     }
 
     #[test]
-    fn given_a_local_aggregate_target_when_the_ci_plan_is_pinned_then_its_numbered_slices_are_selected() {
-        // Given a local aggregate excluded by Nx and two numbered CI targets with their own tags
+    fn given_flow_modules_when_the_ci_plan_is_pinned_then_each_has_its_own_weight() {
+        // Given two generated flow modules tagged for the same lane
         let mut graph = graph();
         graph["graph"]["nodes"]["pkg"]["data"]["root"] = json!("frontend/pkg");
-        graph["graph"]["nodes"]["pkg"]["data"]["targets"]["test:flow"] = json!({"metadata": {"job": "none"}});
-        for slice in ["test:flow:orca:1", "test:flow:orca:2"] {
-            graph["graph"]["nodes"]["pkg"]["data"]["targets"][slice] = json!({"metadata": {"tags": ["run:flow"]}});
-        }
-        let mut plan = json!({"tasks": [{"kind": "flow", "package": "pkg", "dir": "frontend/pkg", "script": "test:flow"}]});
-        // When the CI plan is pinned, then each slice gets its own Nx task and weight key
+        let modules = ["test:flow:app:shell:orca", "test:flow:lib:webview:orca"];
+        let entries = modules.map(|target| {
+            graph["graph"]["nodes"]["pkg"]["data"]["targets"][target] = json!({"metadata": {"tags": ["run:flow"]}});
+            json!({"kind": "flow", "package": "pkg", "dir": "frontend/pkg", "script": target})
+        });
+        let mut plan = json!({"tasks": entries});
+        // When the CI plan is pinned, then each module keeps its own Nx task and weight key
         pin_lanes(&mut plan, &graph, LanePlanScope::Hosted).unwrap();
         let tasks = super::super::test_plan::lane_entries(&plan, "node-flow");
-        assert_eq!(tasks.iter().map(|test| test["nxTask"].as_str().unwrap()).collect::<Vec<_>>(), ["pkg:test:flow:orca:1", "pkg:test:flow:orca:2"]);
-        assert_eq!(tasks.iter().map(|test| test["unit"].as_str().unwrap()).collect::<Vec<_>>(), ["pkg/test:flow:orca:1", "pkg/test:flow:orca:2"]);
+        assert_eq!(tasks.iter().map(|test| test["nxTask"].as_str().unwrap()).collect::<Vec<_>>(), modules.map(|target| format!("pkg:{target}")));
+        assert_eq!(tasks.iter().map(|test| test["unit"].as_str().unwrap()).collect::<Vec<_>>(), modules.map(|target| format!("pkg/{target}")));
     }
 
     #[test]

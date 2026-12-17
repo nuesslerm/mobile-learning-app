@@ -236,7 +236,7 @@ Expected: PASS
 **Files:**
 - Rename & update: `gallery.flow.test.tsx` → `dsGoldenTests.flow.test.tsx`
 - Update: `frontend/mla-tamagui/tests/flow/renderBudgets.data.ts` (`ds-golden-tests`, `showcase`, `settings/index`) & `renderBudgets.flow.test.tsx` (`OWNED_BY_A_FEATURE`)
-- Update & expand: `frontend/mla-tamagui/tests/flow/showcase.flow.test.tsx` (test both skins + switching skins inline when multi-skin enabled)
-- Update: `frontend/mla-tamagui/tests/flow/appDrawer.flow.test.tsx` (verify `DrawerItemDsGoldenTests` navigates to `/ds-golden-tests`)
+- Update & expand: `frontend/mla-tamagui/tests/flow/testing/design-system/showcase.flow.test.tsx` (test both skins + switching skins inline when multi-skin enabled)
+- Update: `frontend/mla-tamagui/tests/flow/app/shell/appDrawer.flow.test.tsx` (verify `DrawerItemDsGoldenTests` navigates to `/ds-golden-tests`)
 - Create: `appearance.flow.test.tsx` (test switching app skin between `App` and `Orca` in `/settings/appearance` under multi-skin mode persists the choice and triggers the restart handler)
 - Verify unit, flow, lint, depcruise, typecheck, Rust tests, and capture Playwright/wf-browser screenshots of Drawer, `/ds-golden-tests`, `/showcase` (both skins), and `/settings/appearance` (reloading into Orca), plus verify single-skin production export hides switchers.

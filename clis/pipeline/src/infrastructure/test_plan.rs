@@ -156,8 +156,8 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
             }
         }
     }
-    for (name, dir, why) in in_scope.iter().filter(|(_, dir, _)| dir.starts_with("frontend/mla-tamagui/features/")) {
-        let graph = super::verify::nx_project_graph(root)?;
+    let graph = super::verify::nx_project_graph(root)?;
+    for (name, dir, why) in &in_scope {
         let targets = graph["graph"]["nodes"][name]["data"]["targets"].as_object().into_iter().flatten();
         for (target, _) in targets.filter(|(_, config)| config["metadata"]["flowFiles"].is_array()) {
             out.push(json!({ "kind": "flow", "package": name, "dir": dir, "script": target, "command": format!("pnpm exec nx run {name}:{target}"), "why": [why] }));
