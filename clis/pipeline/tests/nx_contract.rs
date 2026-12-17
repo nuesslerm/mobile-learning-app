@@ -55,6 +55,34 @@ mod crate_workspace_inputs;
 mod nx_hash;
 #[path = "nx_contract/testing/nx_flow_plan.rs"]
 mod nx_flow_plan;
+#[path = "nx_contract/testing/nx_flow_cache_inputs.rs"]
+mod nx_flow_cache_inputs;
+#[path = "nx_contract/testing/nx_flow_cli_dependencies.rs"]
+mod nx_flow_cli_dependencies;
+#[path = "nx_contract/testing/nx_flow_cli_lockfile.rs"]
+mod nx_flow_cli_lockfile;
+#[path = "nx_contract/testing/nx_flow_deployment.rs"]
+mod nx_flow_deployment;
+#[path = "nx_contract/testing/nx_flow_device_tools.rs"]
+mod nx_flow_device_tools;
+#[path = "nx_contract/testing/nx_flow_execution.rs"]
+mod nx_flow_execution;
+#[path = "nx_contract/testing/nx_flow_operator_tools.rs"]
+mod nx_flow_operator_tools;
+#[path = "nx_contract/testing/nx_flow_planner.rs"]
+mod nx_flow_planner;
+#[path = "nx_contract/testing/nx_flow_registry.rs"]
+mod nx_flow_registry;
+#[path = "nx_contract/testing/nx_flow_replay.rs"]
+mod nx_flow_replay;
+#[path = "nx_contract/testing/nx_flow_test_sources.rs"]
+mod nx_flow_test_sources;
+#[path = "nx_contract/testing/nx_flow_test_support.rs"]
+mod nx_flow_test_support;
+#[path = "nx_contract/testing/nx_flow_unrelated_files.rs"]
+mod nx_flow_unrelated_files;
+#[path = "nx_contract/testing/nx_flow_workspace_lockfiles.rs"]
+mod nx_flow_workspace_lockfiles;
 #[path = "nx_contract_support/cli_e2e_fixture.rs"]
 mod cli_e2e_fixture;
 #[path = "nx_contract/testing/nx_cli_e2e_plan.rs"]
@@ -101,16 +129,5 @@ mod nx_e2e_replay;
 mod nx_e2e_runbook_inputs;
 #[path = "nx_contract_support/nx_rerun.rs"]
 mod nx_rerun;
-#[path = "nx_contract/testing/nx_rerun_partition.rs"]
-mod nx_rerun_partition;
 #[path = "nx_contract/testing/nx_node_inputs.rs"]
 mod nx_node_inputs;
-#[path = "nx_contract/testing/nx_flow_rerun_1.rs"]
-mod nx_flow_rerun_1;
-#[path = "nx_contract/testing/nx_flow_rerun_2.rs"]
-mod nx_flow_rerun_2;
-#[path = "nx_contract/testing/nx_flow_rerun_3.rs"]
-mod nx_flow_rerun_3;
-#[path = "nx_contract/testing/nx_flow_rerun_4.rs"]
-mod nx_flow_rerun_4;
-

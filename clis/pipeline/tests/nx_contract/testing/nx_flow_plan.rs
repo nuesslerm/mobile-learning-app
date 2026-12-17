@@ -45,16 +45,23 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     // Given this repository's files as a git checkout
     let w = Workspace::copy();
     let git = |args: &[&str]| crate::support::git_command().args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).current_dir(w.dir.path()).output().unwrap();
-    git(&["init", "-q"]);
-    git(&["add", "-A"]);
-    assert!(git(&["commit", "-q", "-m", "The copy"]).status.success());
+    let write = |args: &[&str]| {
+        let result = git(args);
+        assert!(result.status.success(), "{args:?}: {}", String::from_utf8_lossy(&result.stderr));
+        String::from_utf8(result.stdout).unwrap().trim().to_string()
+    };
+    write(&["init", "-q"]);
+    write(&["add", "-A"]);
+    write(&["commit", "-q", "-m", "The copy"]);
     // And the crate flow tests a commit that changes `file` would plan, by crate and reason
     let plan_of = |file: &str| -> Value {
-        let head = || String::from_utf8_lossy(&git(&["rev-parse", "HEAD"]).stdout).trim().to_string();
+        let head = || write(&["rev-parse", "HEAD"]);
         let (base, mut planned) = (head(), Value::Null);
+        assert!(w.path(file).is_file(), "missing planner input: {file}");
         w.with_edit(file, || {
-            assert!(git(&["add", file]).status.success());
-            let sha = w.commit("Change one file");
+            write(&["add", file]);
+            write(&["commit", "-q", "-m", &format!("Change {file}")]);
+            let sha = head();
             let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
             assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
             planned = last_line(&r);
@@ -84,7 +91,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     };
     let wrong: Vec<String> = [
         by_crate("clis/secrets/src/infrastructure/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "deploy", "wf-tailnet", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
-        by_crate("clis/wf-tailnet/src/vm_exec.rs", &["wf-tailnet", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow"]),
+        by_crate("clis/wf-tailnet/src/infrastructure/tailnet.rs", &["wf-tailnet", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow"]),
         by_crate("clis/wf-bucket/src/infrastructure/cache_runs.rs", &["wf-bucket", "pipeline", "deploy", "wf", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
     ].into_iter().flatten().collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -94,7 +101,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("clis/pipeline/src/infrastructure/ci_comment.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
     assert_eq!(planned("clis/pipeline/src/infrastructure/legs.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
     assert_eq!(planned("clis/deploy/src/infrastructure/ship_eas.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
-    assert_eq!(planned("clis/deploy/src/vm_ops.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
+    assert_eq!(planned("clis/deploy/src/infrastructure/vm_logs.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/wf-login/src/infrastructure/vnc/engine.rs"), with(dependants("wf-login", &["wf"]), &["wf-login changed", "deploy a flow input changed: clis/wf-login/src/infrastructure/vnc/engine.rs"]));
     assert_eq!(planned("clis/rca/src/infrastructure/dispatch.rs"), with(dependants("rca", &["wf-bench", "wf"]), &["rca changed"]));
     assert_eq!(planned("clis/harness-core/src/infrastructure/device/lua.rs"), with(dependants("wf-harness", &["wf-bench"]), &["wf-harness depends on harness-core (cargo)", "harness-flow depends on harness-core (cargo)", "wf depends on harness-flow (cargo)", "pipeline depends on harness-core (cargo)", "deploy depends on pipeline (cargo)"]));
