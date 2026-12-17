@@ -193,7 +193,8 @@ pub(crate) fn unit_of_task(lane: &Lane, id: &str) -> Option<String> {
 
 /// The measured seconds of every unit of every lane, from the Postgres copy of the CI database (the weights a run deals by).
 fn measure_lane_units() -> Result<BTreeMap<String, BTreeMap<String, f64>>, String> {
-    let measured = super::shard_weights::measure_pg("SUPABASE_DB_URL")?;
+    let graph = super::verify::nx_project_graph(&super::e2e_tests::repo())?;
+    let measured = super::shard_weights::measure_pg("SUPABASE_DB_URL", graph)?;
     Ok(measured.seconds.into_iter().map(|(lane, units)| (lane, units.into_iter().map(|(u, s)| (u, s as f64)).collect())).collect())
 }
 

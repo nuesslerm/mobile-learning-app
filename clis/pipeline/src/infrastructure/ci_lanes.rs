@@ -90,6 +90,20 @@ fn strings(v: &Value) -> impl Iterator<Item = &str> {
     v.as_array().into_iter().flatten().filter_map(Value::as_str)
 }
 
+fn target_lane(node: &Value, target: &Value) -> Option<Lane> {
+    Lane::from_tags(strings(&node["tags"]).chain(strings(&target["metadata"]["tags"])))
+}
+
+pub(crate) fn task_lane(graph: &Value, id: &str) -> Option<Lane> {
+    let (project, target) = id.split_once(':')?;
+    let node = &graph["graph"]["nodes"][project]["data"];
+    let target = node["targets"].get(target)?;
+    if target["metadata"]["job"].is_string() {
+        return None;
+    }
+    target_lane(node, target)
+}
+
 /// The lane of every task `ids` (`project:target`) of an Nx project graph document. A task with no `on:`/`run:` tag at all is an error naming every such id; a task with `metadata.job` is skipped.
 pub fn read(doc: &Value, ids: &[String]) -> Result<BTreeMap<String, Lane>, String> {
     let mut lanes = BTreeMap::new();
@@ -101,8 +115,7 @@ pub fn read(doc: &Value, ids: &[String]) -> Result<BTreeMap<String, Lane>, Strin
         if node["targets"][target]["metadata"]["job"].is_string() {
             continue;
         }
-        let tags = strings(&node["tags"]).chain(strings(&node["targets"][target]["metadata"]["tags"]));
-        match Lane::from_tags(tags) {
+        match target_lane(node, &node["targets"][target]) {
             Some(lane) => {
                 lanes.insert(id.clone(), lane);
             }

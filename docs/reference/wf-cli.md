@@ -1944,9 +1944,9 @@ Commands:
 
 ### `wf ci plan`
 
-Everything the pipeline decides before its jobs run, in one place: the commit tags, the tests by stage, the deploy legs and the capture jobs of a marker.
+Plan commit-selected tests, pinned Nx lanes, deploy legs and capture jobs.
 
-Usage: `wf ci plan <tags|tests|legs|mimic> [options]`
+Usage: `wf ci plan <tags|tests|setup|needs|shard-weights|legs|mimic> [options]`
 
 Examples:
 
@@ -1969,10 +1969,13 @@ next} (exit 2 for a refusal); with --github-output it also appends the step outp
 its jobs read to $GITHUB_OUTPUT.
 
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
-  shard-weights [--write] [--db-file <path>] [--out <path>]
-                         the flow, typecheck, integration, cli-e2e, browser and Android units' costs as the CI database measured them (the shard runner's own
-                         spans, `CI_UNIT`; a unit with none falls back to its Nx tasks, `CI_TASK`; the median over runs, in seconds), merged into
-                         data/shard-weights.json; without --write it only prints them.
+  shard-weights [--db-file <path>]
+                         inspect the unit durations measured in the CI history.
+  shard-weights --pin <path> --from <SECRET>
+                         pin weights for the current Nx graph lanes from the Postgres database named by <SECRET>.
+                         Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
+  shard-weights --pin <path> [--db-file <path>]
+                         pin weights from SQLite history, with support for historical job labels.
   shard-weights --report [--run <id>] [--plan <path>] [--send] [--db-file <path>]
                          compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
                          observations are null. Reports without a plan reconstruct historical stages. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.

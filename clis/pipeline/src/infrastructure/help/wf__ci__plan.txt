@@ -7,12 +7,13 @@ next} (exit 2 for a refusal); with --github-output it also appends the step outp
 its jobs read to $GITHUB_OUTPUT.
 
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
-  shard-weights [--write] [--db-file <path>] [--out <path>]
-  shard-weights --pin <path> --from <SECRET>   the same, measured from the Postgres copy of the CI database whose URI is the secret <SECRET> (build-wf uses SUPABASE_DB_URL)
-  shard-weights --pin <path>   write the database's SHARD_WEIGHT rows laid over the committed file to <path>; build-wf puts it beside wf so a run's shards deal from one snapshot. `wf ci db merge` stores the weights (tasks that ran only) once at the end of a run.
-                         the flow, typecheck, integration, cli-e2e, browser and Android units' costs as the CI database measured them (the shard runner's own
-                         spans, `CI_UNIT`; a unit with none falls back to its Nx tasks, `CI_TASK`; the median over runs, in seconds), merged into
-                         data/the measured weights are what --pin writes.
+  shard-weights [--db-file <path>]
+                         inspect the unit durations measured in the CI history.
+  shard-weights --pin <path> --from <SECRET>
+                         pin weights for the current Nx graph lanes from the Postgres database named by <SECRET>.
+                         Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
+  shard-weights --pin <path> [--db-file <path>]
+                         pin weights from SQLite history, with support for historical job labels.
   shard-weights --report [--run <id>] [--plan <path>] [--send] [--db-file <path>]
                          compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
                          observations are null. Reports without a plan reconstruct historical stages. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.

@@ -26,7 +26,7 @@ pub fn plans_all(base: &str, message: &str, base_in_clone: impl Fn(&str) -> bool
 }
 
 /// The projects each lane runs tasks of: a project is in every lane some target of it is tagged with (its own `on:`/`run:` tags joined to the target's).
-fn lane_projects(graph: &Value, scope: LanePlanScope) -> LaneProjects {
+pub(crate) fn lane_projects(graph: &Value, scope: LanePlanScope) -> LaneProjects {
     let mut out = LaneProjects::new();
     let strings = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
     for (project, node) in graph["graph"]["nodes"].as_object().into_iter().flatten() {
@@ -201,7 +201,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     };
     let runtime = || lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane));
     let weights = match (p.val("pin-weights"), p.val("weights-from")) {
-        (Some(_), Some(secret)) => super::shard_weights::measure_pg(secret).and_then(|measured| super::shard_weights::graph_weights(&measured.seconds, runtime().map(|(name, _)| name.as_str()))),
+        (Some(_), Some(secret)) => super::shard_weights::measure_pg(secret, &graph).and_then(|measured| super::shard_weights::graph_weights(&measured.seconds, runtime().map(|(name, _)| name.as_str()))),
         (None, None) => super::test_plan::read_pinned_weights(),
         _ => return fail("--pin-weights and --weights-from must be passed together".into()),
     };

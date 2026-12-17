@@ -3,6 +3,7 @@
 //! guess. The measure is the shard runner's own span of the unit (`CI_UNIT`); a unit it has none for falls back to its Nx tasks (`CI_TASK`: the milliseconds of
 //! every task that ran). A unit's cost in one run is that sum; its weight is the median over the runs, in seconds. `--report` sets the split of one run against
 //! what the shards measured: the seconds each shard was predicted to carry and the seconds its units took.
+use super::ci_lanes::{self, Lane};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use wf_bucket::ci_db::{self, UnitSpan, Working};
@@ -63,12 +64,19 @@ pub(crate) fn unit_of(label: &str, task: &str) -> Option<String> {
 }
 
 /// lane -> unit -> weight in seconds, from rows of `{RUN_ID, JOB, TASK, MS}` of tasks that ran.
-pub fn costs(rows: &[Value]) -> BTreeMap<String, BTreeMap<String, u64>> {
+pub fn costs(rows: &[Value], graph: Option<&Value>) -> BTreeMap<String, BTreeMap<String, u64>> {
     let mut sums: BTreeMap<(String, String), BTreeMap<String, u64>> = BTreeMap::new();
+    let mut lanes: BTreeMap<&str, Option<Lane>> = BTreeMap::new();
     for row in rows {
         let (Some(job), Some(task), Some(run), Some(ms)) = (row["JOB"].as_str(), row["TASK"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
-        let Some(stage) = stage_of(job, task) else { continue };
-        let Some(lane) = crate::infrastructure::ci_lanes::of_stage(stage, task.starts_with("crate-")) else { continue };
+        let current = lanes.entry(task).or_insert_with(|| graph.and_then(|doc| ci_lanes::task_lane(doc, task)));
+        let legacy = current.is_none().then(|| {
+            stage_of(job, task).and_then(|stage| ci_lanes::of_stage(stage, task.starts_with("crate-")))
+        }).flatten();
+        let Some(lane) = current.as_ref().or(legacy.as_ref()) else { continue };
+        if !super::ci_nx_layout::runtime(lane) {
+            continue;
+        }
         let Some(unit) = unit_of(lane.kind(), task) else { continue };
         *sums.entry((lane.name(), unit)).or_default().entry(run.to_string()).or_default() += ms;
     }
@@ -124,16 +132,16 @@ pub fn measure(db: &std::path::Path) -> Result<Measured, String> {
     let ran_tasks = ci_db::tasks_in(db, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>())?;
     let units = ci_db::ran_unit_rows_at(db)?;
     let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
+    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, None)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
 }
 
 /// `measure` over the Postgres copy of the CI database (`wf ci db pg-load` keeps it current), whose URI is the secret `secret`.
-pub fn measure_pg(secret: &str) -> Result<Measured, String> {
+pub fn measure_pg(secret: &str, graph: &Value) -> Result<Measured, String> {
     use wf_bucket::ci_pg::rows;
     let ran_tasks = rows(secret, "SELECT run_id AS \"RUN_ID\", job AS \"JOB\", task AS \"TASK\", ms AS \"MS\" FROM nx_tasks WHERE outcome = 'ran'")?;
     let units = rows(secret, "SELECT run_id AS \"RUN_ID\", stage AS \"STAGE\", unit AS \"UNIT\", ms AS \"MS\" FROM shard_units WHERE outcome = 'ran'")?;
     let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
+    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, Some(graph))), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
 }
 
 /// The weights a run deals from, measured from the CI database: per lane the median seconds of each unit over its runs, and the lane's median as the default for a unit not measured yet. A database
@@ -167,8 +175,8 @@ pub(crate) fn graph_weights<'a>(measured: &BTreeMap<String, BTreeMap<String, u64
 }
 
 /// `--pin <path>`: write the weights the CI database measures to `path`, which the run's jobs read from beside their `wf` binary; an error when the database cannot give them.
-fn pin_to(measured: Result<Measured, String>, path: &str) -> Option<i32> {
-    let weights = match measured.and_then(|m| weights_of(&m.seconds)) {
+fn pin_to(weights: Result<Value, String>, path: &str) -> Option<i32> {
+    let weights = match weights {
         Ok(w) => w,
         Err(e) => return fail(e, "the CI database needs the measured runs `wf ci db merge` and `wf ci db pg-load` keep"),
     };
@@ -329,7 +337,12 @@ pub fn run(args: &[String]) -> Option<i32> {
         return fail("--plan requires --report", flags_help());
     }
     if let (Some(path), Some(secret)) = (&pin, &from) {
-        return pin_to(measure_pg(secret), path);
+        let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| {
+            let measured = measure_pg(secret, graph)?;
+            let lanes = super::ci_setup::lane_projects(graph, super::ci_setup::LanePlanScope::Hosted);
+            graph_weights(&measured.seconds, lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane)).map(|(name, _)| name.as_str()))
+        });
+        return pin_to(weights, path);
     }
     let work = match &history {
         None => Working::fetch(),
@@ -340,7 +353,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
     };
     if let Some(path) = pin {
-        return pin_to(measure(&work.path), &path);
+        return pin_to(measure(&work.path).and_then(|m| weights_of(&m.seconds)), &path);
     }
     if report_mode {
         return report_run(&work, run_id, plan.as_deref(), send);
@@ -427,6 +440,34 @@ mod tests {
     }
 
     #[test]
+    fn given_current_and_historical_nx_rows_when_units_are_unmeasured_then_exact_tags_recover_the_current_lanes() {
+        // Given a retagged Rust group, a reusable browser job, and an old crate removed from the current graph
+        let graph = json!({"graph": {"nodes": {
+            "crate-tool": {"data": {"tags": ["on:rust"], "targets": {
+                "cargo-flow-heavy": {"metadata": {"tags": ["run:flow", "run:priority"]}}
+            }}},
+            "e2e-reader": {"data": {"targets": {
+                "e2e-browser": {"metadata": {"tags": ["on:browser"]}}
+            }}}
+        }}});
+        let rows = [
+            row("1", "rust-flow", "crate-tool:cargo-flow-heavy", 44_000),
+            row("2", "rust-flow-priority", "crate-tool:cargo-flow-heavy", 56_000),
+            row("1", "e2e-tests", "e2e-reader:e2e-browser", 40_000),
+            row("1", "flow-tests (1/3)", "crate-old:cargo-flow", 25_000),
+        ];
+        let unit_spans = [json!({"RUN_ID": "2", "STAGE": "browser", "UNIT": "reader", "MS": 52_000})];
+
+        // When task durations fill in missing unit weights
+        let weights = preferring_units(costs_of_units(&unit_spans), costs(&rows, Some(&graph)));
+
+        // Then exact task tags recover the new group, span measurements win, and the old row still reads
+        assert_eq!(weights["rust-flow-priority"]["crate-tool/heavy"], 56);
+        assert_eq!(weights["browser"]["reader"], 52);
+        assert_eq!(weights["rust-flow"], BTreeMap::from([("crate-old".to_string(), 25)]));
+    }
+
+    #[test]
     fn given_the_vitest_shards_of_a_skin_when_unit_of_is_read_then_each_shard_is_a_unit_and_the_plain_flow_is_not() {
         assert_eq!(unit_of("flow", "mla-tamagui:test:flow:orca:2").as_deref(), Some("mla-tamagui/test:flow:orca:2"));
         assert_eq!(unit_of("flow", "mla-tamagui:test:flow:tamagui:4").as_deref(), Some("mla-tamagui/test:flow:tamagui:4"));
@@ -457,7 +498,7 @@ mod tests {
         // Given a core-tests shard that ran a flow task and a typecheck task
         let rows = vec![row("1", "core-tests (1/3)", "crate-pipeline:cargo-flow", 40_000), row("1", "core-tests (1/3)", "crate-pipeline:typecheck", 90_000)];
         // When the costs are made
-        let costs = costs(&rows);
+        let costs = costs(&rows, None);
         // Then the flow stage holds the flow task's seconds and nothing of the typecheck
         assert_eq!(costs["rust-flow"]["crate-pipeline"], 40);
     }
@@ -476,7 +517,7 @@ mod tests {
         ];
 
         // When the costs are made
-        let c = costs(&rows);
+        let c = costs(&rows, None);
 
         // Then the flow unit is the median run (200 s), the replay group is a unit of its own, the crate's other tasks add up, and a deploy task is no unit
         assert_eq!(c["rust-flow"]["crate-pipeline"], 200);
@@ -496,7 +537,7 @@ mod tests {
             row("1", "cli-e2e-tests", "crate-wf-harness:cargo-e2e-record", 20_000),
         ];
         // When the costs are made
-        let c = costs(&rows);
+        let c = costs(&rows, None);
         // Then typecheck sums the crate's tasks, cli-e2e sums its crate and names a group as a unit of its own
         assert_eq!(c["rust-checks"]["crate-wf"], 82);
         assert_eq!(c["cli-e2e"]["crate-wf"], 84);

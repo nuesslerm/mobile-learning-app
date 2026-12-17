@@ -6110,3 +6110,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - On one fixed Nx graph and SHA, the full local lane plan took 1.83 s before and 2.46 s after, including process startup. All 483 exact Nx tasks across ten lanes returned byte-identical JSON. The Android catalog invocation took 1.44 s before and 1.31 s after. Both versions selected the same three Android runbooks and zero other platforms, and the 473 candidate task rows matched after sorting.
 - Keep the focused runbook catalog and remove stage grouping and unused stage counts. These single samples establish output equivalence.
+
+### 2026-12-17 — #131 recover shard weights from current Nx task labels
+
+- One local pin from the live Postgres ledger took 5.38 s before and 3.76 s after, including the graph and database reads. The eight runtime lanes retained all 312 measured unit weights and lane defaults. The old pin also included the build scaffold lane, which is absent from the current snapshot.
+- Graph task tags now supply fallback weights for reusable or retagged jobs. The regression exercises both job types, a removed historical target and unit-span precedence. Keep historical SQLite pin and report support.
