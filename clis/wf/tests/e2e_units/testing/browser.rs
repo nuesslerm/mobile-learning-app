@@ -2,18 +2,9 @@
 //! `wf browser` itself is `clis/wf-harness`.
 use crate::support::{run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
-
-fn chromium_path() -> Option<PathBuf> {
-    let browsers = wf_harness::testing::browsers_dir();
-    let mut dirs: Vec<String> = std::fs::read_dir(&browsers).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|d| d.starts_with("chromium-")).collect();
-    dirs.sort();
-    dirs.reverse();
-    dirs.iter().flat_map(|d| ["chrome-linux/chrome", "chrome-linux64/chrome"].map(|rel| PathBuf::from(&browsers).join(d).join(rel))).find(|p| p.exists())
-}
-
 
 fn page(body: &str) -> String {
     format!("<!doctype html><html><head><meta charset=\"utf-8\"></head><body style=\"margin:0;background:#fff\">{body}</body></html>")
@@ -29,7 +20,7 @@ fn stub_bin(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 #[test]
 fn the_visual_tier_screenshots_changed_routes_and_judges_them_against_baselines() {
-    assert!(chromium_path().is_some(), "no Chromium under PLAYWRIGHT_BROWSERS_PATH (default /opt/pw-browsers)");
+    assert!(wf_harness::testing::find_chromium().is_some(), "no Chromium under PLAYWRIGHT_BROWSERS_PATH (default /opt/pw-browsers)");
     // Given a repo with three routes and a web export of them
     let dir = tempfile::Builder::new().prefix("wf-flow-visual-").tempdir().unwrap();
     let root = dir.path();

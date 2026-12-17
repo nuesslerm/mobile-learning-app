@@ -54,8 +54,7 @@
       "playwright": "true",
       "ffmpeg": "true",
       "opencode": "true",
-      "rust": "true",
-      "browser-harness": "true"
+      "rust": "true"
     },
     "sccache": "cli-e2e-tests"
   },

@@ -3,7 +3,8 @@
 mod browser_session;
 mod mock_daemon;
 
-pub use browser_session::{browsers_dir, call_at, chromium_gate, ChromiumGate, daemon_url, require_browser, BrowserSession};
+pub use browser_session::{call_at, chromium_gate, ChromiumGate, daemon_url, require_browser, BrowserSession};
+pub use cdp::launch::find_chromium;
 pub use mock_daemon::MockDaemon;
 
 fn http_agent(timeout_secs: u64) -> ureq::Agent {

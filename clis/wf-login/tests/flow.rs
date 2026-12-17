@@ -5,7 +5,7 @@
 mod support;
 
 #[allow(dead_code)]
-#[path = "rig/mod.rs"]
+#[path = "flow/support/rig.rs"]
 mod rig;
 
 #[path = "flow/auth.rs"]

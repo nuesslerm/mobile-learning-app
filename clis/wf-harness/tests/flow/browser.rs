@@ -1,5 +1,5 @@
 //! `wf browser`: the CLI against a fake daemon, and the tunnel and tailnet forward through a fake SOCKS5 tailnet. Every external
-//! dependency is doubled; the real Chromium and ffmpeg journeys are `tests/e2e/browser.rs`.
+//! dependency is doubled; the real Chromium and ffmpeg journeys live in `tests/e2e_units`.
 use crate::support::{http_get, node_path, run_wf, spawn_wf, wait_until, MockDaemon, MockReply, MockServer, MockTailnet, RunOpts, RunResult, Upstream};
 use serde_json::{json, Value};
 use std::io::{Read, Write};

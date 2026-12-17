@@ -11,7 +11,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
-const SCRIPT: &str = include_str!("nx_hashes.mjs");
+const SCRIPT: &str = include_str!("nx_hashes.mts");
 pub const PREFIX: &str = "nx-inputs";
 /// Entries kept per task: enough to find the nearest earlier run without growing the shard without bound.
 const KEEP: usize = 6;
@@ -21,7 +21,7 @@ const SHOWN: usize = 12;
 pub fn hash_table(root: &Path, targets: &str, projects: Option<&str>) -> Result<Value, String> {
     let node = std::env::var_os("WF_NODE").unwrap_or_else(|| "node".into());
     let mut cmd = Command::new(node);
-    cmd.args(["--input-type=module", "-"]).arg(root).arg(targets);
+    cmd.args(["--input-type=module-typescript", "-"]).arg(root).arg(targets);
     if let Some(projects) = projects {
         cmd.arg(projects);
     }

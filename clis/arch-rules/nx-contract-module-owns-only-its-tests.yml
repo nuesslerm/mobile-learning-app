@@ -5,6 +5,7 @@ message: Cached test modules may contain private tests and helpers with no condi
 files:
   - "**/tests/nx_contract/*/*.rs"
   - "**/tests/flow_units/*/*.rs"
+  - "**/tests/e2e_units/*/*.rs"
 rule:
   any:
     - kind: visibility_modifier

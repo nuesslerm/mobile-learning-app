@@ -2156,15 +2156,15 @@
       "tamil-writing": 108.0
     },
     "cli-e2e": {
-      "crate-harness-flow": 43.0,
+      "crate-harness-flow/goldens": 43.0,
       "crate-rca/ask": 418.0,
       "crate-rca/compare": 703.0,
       "crate-rca/compare_capabilities": 867.0,
       "crate-rca/compare_features": 792.0,
       "crate-wf": 75.0,
-      "crate-wf-bench": 52.0,
+      "crate-wf-bench/bench": 52.0,
       "crate-wf-harness": 154.0,
-      "crate-wf-login": 27.0
+      "crate-wf-login/auth": 27.0
     },
     "integration": {
       "@app/leetcode-auth-cookie-capture": 37.0,

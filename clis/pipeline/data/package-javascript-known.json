@@ -43,7 +43,6 @@
   "clis/mimic/cli/tests/fixtures/orca/references/orca/mobile/index.js": "0a78557bff468438f674754a801d9ceb3560ed9a",
   "clis/rca/pairing-site/static/copy.js": "ead9e680a26f3590fbb0e3686369a59df0364115",
   "clis/rca/pairing-site/static/theme.js": "67595f7101feb8343056b590c0a6eb55156d0692",
-  "clis/wf-bucket/src/infrastructure/nx_hashes.mjs": "f88725882cadeb7b17e9d10d7e75e2aaf1dd0923",
   "clis/wf-login/src/infrastructure/vnc/js/dismiss_cookie_banner.js": "f3476460585ef46a51b9aa170fb99d59b378c080",
   "clis/wf-login/src/infrastructure/vnc/js/mock_keyboard.js": "555fa02e1638fb7f0945d47f4997f2b9b4ba9cad",
   "clis/wf-login/src/infrastructure/vnc/js/prefill_login.js": "66ddb957b38579e68a7a4defeeede4079b3d35e3",

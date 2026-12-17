@@ -12,7 +12,8 @@
   "include": [
     "*.ts",
     "*.mjs",
-    "tooling/nx/*.ts"
+    "tooling/nx/*.ts",
+    "clis/**/src/infrastructure/*.mts"
   ],
   "exclude": [
     "node_modules",

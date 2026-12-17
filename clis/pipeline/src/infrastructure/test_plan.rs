@@ -180,8 +180,9 @@ struct Crate {
     dir: String,
     manifest: String,
     deps: Vec<String>,
-    /// `[package.metadata.e2e] groups`: the e2e modules that are an Nx task each (`cargo-e2e-<group>`).
-    e2e_groups: Vec<String>,
+    e2e_files: Vec<String>,
+    e2e_uses: Vec<String>,
+    e2e_prerequisites: Vec<String>,
     /// The repo-relative globs of the files the flow tests read beyond the crate: `inputs`, `shared` and the groups' file globs.
     flow_files: Vec<String>,
     /// The crates whose binaries the flow tests run: `uses` and the crates the groups name.
@@ -239,8 +240,11 @@ fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
                     deps.extend(dep.get("package").and_then(|p| p.get("name")).and_then(toml::Value::as_str).map(str::to_string));
                 }
             }
-            let metadata = |section: &str| m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get(section)).and_then(|e| e.get("groups")).cloned();
-            let e2e_groups = metadata("e2e").as_ref().and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect();
+            let e2e = m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get("e2e"));
+            let e2e_list = |key: &str| -> Vec<String> { e2e.and_then(|table| table.get(key)).and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect() };
+            let e2e_files = e2e_list("inputs").into_iter().map(|g| normalize(&dir.join(g)).to_string_lossy().to_string()).collect();
+            let e2e_uses = e2e_list("uses");
+            let e2e_prerequisites = e2e_list("prerequisites");
             let flow = m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get("flow"));
             if flow.is_some_and(|f| f.get("groups").is_some() || f.get("shared").is_some()) {
                 return Err(format!("{}: flow targets are discovered from tests/flow_units, remove flow.groups and flow.shared", dir.join("Cargo.toml").display()));
@@ -270,7 +274,7 @@ fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
                     replay_features.push(ReplayFeature { name: Some(feature.clone()), rows: strings(spec.get("rows")), files, slices: slices(spec) });
                 }
             }
-            out.push(Crate { name: name.to_string(), dir: normalize(&dir).to_string_lossy().to_string(), manifest: manifest.to_string(), deps, e2e_groups, flow_files, flow_uses, integration_files, integration_uses, integration_evidence, integration_groups, replay_sets, replay_features });
+            out.push(Crate { name: name.to_string(), dir: normalize(&dir).to_string_lossy().to_string(), manifest: manifest.to_string(), deps, e2e_files, e2e_uses, e2e_prerequisites, flow_files, flow_uses, integration_files, integration_uses, integration_evidence, integration_groups, replay_sets, replay_features });
         }
     }
     Ok(out)
@@ -341,8 +345,7 @@ fn contract_selected(scope: &Scope, reason: &str, dir: &str) -> bool {
     }
 }
 
-/// Whether a crate's compare tests (`cargo-e2e`, live models) run: for a full plan and when a file of the crate itself changed; a crate reached
-/// only through a dependency or the Nx graph runs `cargo-e2e-smoke`, the rest of its e2e suite, or nothing when the suite is all live models.
+/// Live model comparisons run for a full plan or a direct change to the crate.
 fn compare_selected(scope: &Scope, reason: &str, dir: &str) -> bool {
     match scope {
         Scope::Changed(files) => reason == "changed" && files.iter().any(|f| f.starts_with(&format!("{dir}/"))),
@@ -371,6 +374,20 @@ fn flow_entries(root: &Path, c: &Crate, reason: &str) -> Result<Vec<Value>, Stri
     }
     let command = format!("cargo test --locked -p {} --test flow --manifest-path {}", c.name, c.manifest);
     Ok(vec![json!({ "kind": "flow", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": command, "why": [reason] })])
+}
+
+fn e2e_entries(root: &Path, c: &Crate, reason: &str, compare: bool) -> Result<Vec<Value>, String> {
+    if !root.join(&c.dir).join("tests/e2e.rs").is_file() {
+        return Ok(vec![]);
+    }
+    let mut entries = module_entries(root, c, reason, "e2e")?;
+    if !compare {
+        entries.retain(|entry| {
+            let group = entry["group"].as_str().expect("module_entries supplies the group");
+            group != "compare" && !group.starts_with("compare_")
+        });
+    }
+    Ok(entries)
 }
 
 fn module_entries(root: &Path, c: &Crate, reason: &str, kind: &str) -> Result<Vec<Value>, String> {
@@ -593,6 +610,21 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
         let Some(c) = crates.iter().find(|c| c.name == name) else { continue };
         out.extend(integration_entry(root, c, &reason));
     }
+    if let Scope::Changed(files) = scope {
+        let reached_packages: HashSet<_> = package_reasons(files, packages, Vec::new()).into_iter().map(|(name, _)| name).collect();
+        let reached_prerequisite = |task: &str| task.split_once(':').is_some_and(|(project, _)| {
+            reached_packages.contains(project) || project.strip_prefix("crate-").is_some_and(|name| reached.contains(name))
+        });
+        for c in crates.iter().filter(|c| !known.contains(&c.name)) {
+            let input = files.iter().find(|f| c.e2e_files.iter().any(|g| glob_matches(g, f))).map(|f| format!("an e2e input changed: {f}"));
+            let reason = input
+                .or_else(|| c.e2e_uses.iter().find(|u| reached.contains(*u)).map(|u| format!("its e2e tests run {u}")))
+                .or_else(|| c.e2e_prerequisites.iter().find(|task| reached_prerequisite(task)).map(|task| format!("its e2e tests consume {task}")));
+            if let Some(reason) = reason {
+                out.extend(e2e_entries(root, c, &reason, false)?);
+            }
+        }
+    }
     // a chain that declares `evidence` runs whatever changed (the Nx cache replays it): the bundle it publishes refreshes the table, so a served table must not stop it
     let planned: HashSet<String> = out.iter().filter(|test| test["kind"] == "integration").filter_map(|test| test["crate"].as_str().map(str::to_string)).collect();
     for c in crates.iter().filter(|c| !known.contains(&c.name) && !planned.contains(&c.name)) {
@@ -614,27 +646,7 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
         }
         out.extend(integration_entry(root, c, &reason));
         out.extend(deployed_verification_entry(root, c, &reason));
-        if root.join(&c.dir).join("tests/e2e.rs").is_file() {
-            // a crate whose e2e suite is the live-model compare one (`tests/e2e/compare.rs`) runs none of it for a change that only reaches it
-            let live = root.join(&c.dir).join("tests/e2e/compare.rs").is_file();
-            let selected = compare_selected(scope, &reason, &c.dir);
-            if selected || !live {
-                let (kind, filter) = if selected { ("e2e", "") } else { ("e2e-smoke", " --skip compare") };
-                // a full-suite crate with groups is one entry per group: each is the Nx task `cargo-e2e-<group>`, replayed on its own inputs
-                let groups: Vec<Option<&String>> = if selected && !c.e2e_groups.is_empty() { c.e2e_groups.iter().map(Some).collect() } else { vec![None] };
-                for group in groups {
-                    let (target, filter) = match group {
-                        Some(g) => (format!("cargo-e2e-{g}"), format!(" {g}::")),
-                        None => (format!("cargo-{kind}"), filter.to_string()),
-                    };
-                    let mut entry = json!({ "kind": kind, "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo test --locked -p {} --test e2e --manifest-path {} -- --test-threads=1{filter}", c.name, c.manifest), "target": target, "why": [reason.clone()] });
-                    if let Some(g) = group {
-                        entry["group"] = json!(g);
-                    }
-                    out.push(entry);
-                }
-            }
-        }
+        out.extend(e2e_entries(root, c, &reason, compare_selected(scope, &reason, &c.dir))?);
         if has_unit_tests(&root.join(&c.dir).join("src")) {
             let target = if root.join(&c.dir).join("src/lib.rs").is_file() { "--lib" } else { "--bins" };
             out.push(json!({ "kind": "unit", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo test --locked -p {} {target} --manifest-path {}", c.name, c.manifest), "why": [reason] }));
@@ -1327,7 +1339,7 @@ mod tests {
     use serde_json::json;
 
     fn crate_at(dir: &str) -> Crate {
-        Crate { name: "svc".into(), dir: dir.into(), manifest: format!("{dir}/Cargo.toml"), deps: vec![], e2e_groups: vec![], flow_files: vec![], flow_uses: vec![], integration_files: vec![], integration_uses: vec![], integration_evidence: None, integration_groups: vec![], replay_sets: vec![], replay_features: vec![] }
+        Crate { name: "svc".into(), dir: dir.into(), manifest: format!("{dir}/Cargo.toml"), deps: vec![], e2e_files: vec![], e2e_uses: vec![], e2e_prerequisites: vec![], flow_files: vec![], flow_uses: vec![], integration_files: vec![], integration_uses: vec![], integration_evidence: None, integration_groups: vec![], replay_sets: vec![], replay_features: vec![] }
     }
 
     #[test]

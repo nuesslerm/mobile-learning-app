@@ -6232,3 +6232,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The previous shared-compiler warm setup took 149 s and still called Cargo for the whole bundle. A local executor probe with Cargo doubled took 7.29 s to produce six declared outputs. After all six files were removed, Nx restored all six as executable in 4.93 s with no Cargo calls. An Orca source edit rebuilt only Orca and replayed the other five in 4.88 s.
 - The dispatch table now defines the setup executable set. The hosted setup joins pnpm before Nx runs the static MUSL targets. Each binary keeps the commit recorded when it was built. The GitHub artifact carries the restored or newly built files to the jobs of the same run.
+
+### 2026-12-17 — #131 infer Rust CLI E2E owners
+
+- The old and new Cargo catalogs contain the same 35 cases across five binaries. The pinned planner selects 15 module targets. With Playwright's macOS headless shell, all 35 passed and the declared browser-harness build ran. One cold Nx sample at parallelism two took 120.24 s wall time with a 59.2 s critical path. A planner source edit reran only the two targets linking the main CLI. The unchanged replay hit all 16 targets in 5.15 s wall time.
+- The full Chrome app and headless shell report the same version. The app timed out in page navigation for the two-device case, while the shell passed that test in 2.97 s. Explicit Chromium identities now include the executable name in the hash. Existing hosted timings for the unchanged goldens, bench and auth suites carry over to those same workloads' new module names.
+- The embedded Nx hasher was migrated to TypeScript. With the same workspace inputs, its 10 harness task hashes and input digests matched the previous reporter.

@@ -305,7 +305,6 @@ jobs:
           ffmpeg: "true"
           opencode: "true"
           rust: "true"
-          browser-harness: "true"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         with:
