@@ -63,8 +63,8 @@ Actions:
                          WF_TEST_PUBLISH=1 publishes each run as a bundle. Prints one line per run and then the summary;
                          exit 0 only when every run passed.
   prepare --web [--force]
-                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm --filter
-                         mla-tamagui run export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
+                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm exec nx run
+                         mla-tamagui:export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
                          resolve to original lines) and the EXPO_PUBLIC_* values of the environment baked in (CI sets the backend hosts and
                          token), stamped with a hash of the app inputs it was built from: the app, its libraries and
                          every workspace package the lockfile links it to, tests and docs aside (wf-export.json). An export in place with

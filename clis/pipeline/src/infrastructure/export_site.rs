@@ -127,7 +127,7 @@ pub fn check(repo: &Path) -> Result<Value, Problem> {
     Ok(stamp)
 }
 
-fn build(repo: &Path, baked: Value, flags: String) -> Result<Value, Problem> {
+fn build(repo: &Path, baked: Value, flags: String, force: bool) -> Result<Value, Problem> {
     let export = dir(repo);
     let inputs = inputs_hash(repo).map_err(|e| Problem::new(e, "wf test prepare --web"))?;
     // a half-built export must not pass for the last good one
@@ -135,14 +135,15 @@ fn build(repo: &Path, baked: Value, flags: String) -> Result<Value, Problem> {
     let started = Instant::now();
     // its progress goes to stderr: stdout carries this command's JSON
     let status = waits::status(Command::new("pnpm")
-        .args(["--config.verify-deps-before-run=false", "--filter", "mla-tamagui", "run", "export:web"])
+        .args(["--config.verify-deps-before-run=false", "exec", "nx", "run", "mla-tamagui:export:web"])
         .env("EXPO_EXPORT_FLAGS", &flags)
+        .env("WF_WEB_EXPORT_FRESH", if force { wf_kit::time::now_ms().to_string() } else { String::new() })
         .current_dir(repo)
         .stdin(Stdio::null())
         .stdout(Stdio::from(std::io::stderr())), std::time::Duration::from_secs(1800))
         .map_err(|e| Problem::new(format!("cannot run pnpm: {e}"), "mise install"))?;
     let memory = json!({ "peakRssMb": crate::infrastructure::eas::children_peak_rss_mb() });
-    let next = "pnpm --filter mla-tamagui run export:web";
+    let next = "pnpm exec nx run mla-tamagui:export:web";
     if !status.success() {
         return Err(Problem::new(format!("export:web failed ({status}); a static render that failed in a page leaves the export in {APP}/dist.rejected, and the build output above says why"), next));
     }
@@ -165,7 +166,7 @@ pub fn ensure(repo: &Path, force: bool) -> Result<(Value, bool), Problem> {
             }
         }
     }
-    build(repo, baked, flags).map(|stamp| (stamp, false))
+    build(repo, baked, flags, force).map(|stamp| (stamp, false))
 }
 
 /// `wf test prepare --web [--force]`: builds the web export of the tree unless a current one is in place; prints {ok, reused, dir,

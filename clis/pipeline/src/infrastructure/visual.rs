@@ -707,7 +707,7 @@ fn run_visual(opts: &Opts) -> Res<Value> {
         return Ok(tier_of(vec![], now_ms() - started));
     }
     if !opts.export_dir.join("index.html").exists() {
-        return Err(format!("no web export at {}; run: pnpm --filter mla-tamagui run export:web", opts.export_dir.display()));
+        return Err(format!("no web export at {}; run: wf test prepare --web", opts.export_dir.display()));
     }
     std::fs::create_dir_all(&opts.out_dir).map_err(|e| e.to_string())?;
     let needs_judge = opts.acceptance.is_some() && planned.iter().any(|p| p.1);

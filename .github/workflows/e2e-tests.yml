@@ -68,7 +68,7 @@ on:
       runner:
         type: string
         default: '"ubuntu-24.04"'
-      # the name of an artifact holding this commit's web export, built once by the caller's web-export job; a browser job keeps it instead of building its own (an export of other inputs or baked values is rebuilt, so a stale artifact costs time, never correctness)
+      # The browser shard verifies the web export this run built before serving it.
       export_artifact:
         type: string
         default: ''
@@ -305,33 +305,19 @@ jobs:
           # shellcheck disable=SC2016
           printf '%s\n' 'bash .github/actions/playwright-cache/install.sh "$PLAYWRIGHT_INSTALL_MODE" > "$RUNNER_TEMP/chromium.log" 2>&1' 'echo $? > "$RUNNER_TEMP/chromium.rc"' > "$RUNNER_TEMP/chromium-run.sh"
           env -u RUNNER_TRACKING_ID setsid nohup bash "$RUNNER_TEMP/chromium-run.sh" > /dev/null 2>&1 &
-      - uses: ./.github/actions/metro-cache
-        if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
-        with:
-          mode: restore
-          scope: export
-          suffix: web
       - name: The web export of this run
         if: inputs.platform == 'browser' && inputs.export_artifact != '' && steps.pick.outputs.any == 'true'
-        continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ inputs.export_artifact }}
           path: frontend/mla-tamagui/dist
       - name: Export the web app
-        if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
+        if: inputs.platform == 'browser' && inputs.export_artifact == '' && steps.pick.outputs.any == 'true'
         timeout-minutes: 15
         uses: ./.github/actions/web-export
         with:
           betterstack-token: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
           betterstack-host: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
-      - uses: ./.github/actions/metro-cache
-        if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true' && success()
-        with:
-          mode: save
-          scope: export
-          suffix: web
-          save: ${{ inputs.shard == 1 }}
       - name: Chromium for the browser harness
         if: inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
         timeout-minutes: 10

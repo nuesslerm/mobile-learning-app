@@ -45,8 +45,8 @@ A Rust service that has its own Cargo workspace (`backend/<service>/Cargo.toml` 
 ## Rules
 
 - A cached Nx target that writes files lists them in `outputs`; one that only passes or fails lists none. `clis/pipeline/tests/nx_contract/cache_contract.rs` fails on a cached target that is neither a known verdict nor a declared file writer.
-- Nx outputs restore only on an exact input hash. State that must survive a changed input (Metro's transform cache, `tsc`'s build info, compiled crates) is not an Nx output: it is a restore-latest tarball (`metro`) or a per-compile cache (`sccache`).
-- The EAS export is the cached Nx target `export:eas` (`expo export` for ios and android into `dist`, outputs `dist`; its inputs add the initial route, the app environment, the platform and bytecode flags). `publish:eas` runs it, then uploads with `eas update --skip-bundler`: the upload is a side effect and runs every time, only the export is replayed. Its Metro transform cache is restored and saved by `wf cache metro` around the publish; the web export is the `export:web` target.
+- Nx restores declared outputs on an exact input hash. Cargo builds reuse individual compiler results through sccache.
+- The web and EAS exports are the cached Nx targets `export:web` and `export:eas`. Their keys contain the source and build environment, including Expo dotenv files. The hosted exports use the blob-backed Nx cache. `publish:eas` uploads the prepared output with `eas update --skip-bundler`. Browser shards consume the one stamped export uploaded by the web-export job.
 - Invalidation is by key, never by hand: Nx by input hash, sccache by source, flags, compiler version and dependency hashes, the tarballs by lockfile and config hash; every prefix also expires by the bucket's lifecycle rule (`infra/oracle-cloud/build-cache.tf`).
 - A run that cannot reach the bucket, or that is over a cap in `clis/blob-cache/data/budget.json`, goes cold, never red. Only a clean tree on `origin/dev` with pinned tools writes.
 - Free-tier headroom is checked with `oci os bucket get --bucket-name mobile-learning-build-cache --namespace-name <ns> --fields approximateSize`; the Always Free Object Storage allowance is 20 GB across buckets, and 50,000 API requests a month.
@@ -65,9 +65,9 @@ A Rust service that has its own Cargo workspace (`backend/<service>/Cargo.toml` 
 
 ## CI cache backends
 
-Nx and sccache use `cache_drivers`. Setup and its consumers restore the pnpm and Cargo download stores from GitHub Actions cache. Setup seeds a missing store once. Metro and reference caches use `CACHE_BACKENDS`:
+Nx and sccache use `cache_drivers`. Setup and its consumers restore the pnpm and Cargo download stores from GitHub Actions cache. Setup seeds a missing store once. The reference cache uses `CACHE_BACKENDS`:
 
-| `CACHE_BACKENDS` | Actions archives for Metro and references | Blob store selection |
+| `CACHE_BACKENDS` | Actions archive for references | Blob store selection |
 |---|---|---|
 | `gha` (default) | on | off (`WF_BLOB_CACHE=off`) |
 | `blob` | skipped | on: the stores in `BUILD_CACHE_READ_STORES` and `BUILD_CACHE_WRITE_STORES` |
@@ -84,11 +84,9 @@ No shard can skip the pnpm install. Planned with `wf ci plan tests --all`, every
 | Layer | Path | Key | Restore keys | Saved when |
 |---|---|---|---|---|
 | sccache | `~/.cache/sccache` (`SCCACHE_DIR`; `RUSTC_WRAPPER=sccache`, `CARGO_INCREMENTAL=0`) | `sccache-<stage>[-s<shard>]-<os>-<arch>-<period>-<hash of every Cargo.lock>` (no shard part for `wf-build`) | `sccache-<stage>[-s<shard>]-<os>-<arch>-` | `wf-build` and every shard of `flow-tests`, `integration-tests`, `cli-e2e-tests` and the browser and Android e2e jobs, each its own key; exact key missed, new compiles, under 1.5 GB |
-| metro | `frontend/mla-tamagui/node_modules/.cache/app-build` (Metro's transform cache and tsc build info) | `metro-<scope>-<suffix>-<os>-<arch>-<ISO week>-<hash of pnpm-lock.yaml, package.json, metro.config.js, babel.config.js, tsconfig.json>` | `metro-<scope>-<suffix>-<os>-<arch>-` | green job, exact key missed, one writer per key (`export` scope, suffix `all`: eas-update only on `ship`; suffix `web`: browser e2e shard 1) |
 | references | `.git/modules/references` (the git objects of the two shallow reference clones; 489 MB, the bench measured 58 s to clone them) | `refs-<hash of the two pinned gitlink commits>` | none | any job that reads `references/` (`flow-tests`, `integration-tests`) after a miss; exact key only |
-| pnpm | `pnpm store path` | `pnpm-<os>-<arch>-<hash of pnpm-lock.yaml>` | `pnpm-<os>-<arch>-` | first active core shard, exact key missed |
+| pnpm | `pnpm store path` | `pnpm-<os>-<arch>-<hash of pnpm-lock.yaml>` | none | setup, exact key missed |
 
-Shard 1 is the one writer of the metro key only while it has work: if shard 1 picks no e2e test while shard 2 does, nobody saves that metro key for the run (a cache miss on the next run, nothing worse). The sccache key names its shard, so each shard is the one writer of its own key and a shard with no compiles saves nothing (`nothing compiled`).
 
 - The wf build checks its binary cache before restoring sccache for a rebuild. Core shards only restore sccache when the plan needs Rust. Their keys rotate each UTC day so changes in shard assignments can seed an updated archive. Other stages use the ISO week. A partial restore seeds the job from the newest matching stage, shard, OS and architecture snapshot. A job with zero new compiles skips saving. A job also keeps the restored fallback when the lockfile hash matches and at least 90% of cacheable compiler requests hit. A changed lockfile is eligible for a new archive after fresh compiles. Read compiler hits and misses in the save summary to measure reuse. The repository shares its cache quota across layers, so growth in sccache entries can evict pnpm, Metro and Playwright archives.
 - Metro's key is per input hash, not per commit: Metro and tsc key their own entries by file content, so one entry serves every commit until an input changes, and the ISO week in the key refreshes it weekly. A per-commit key would write a near-duplicate entry for each push into the shared quota. Only the `export` scope exists: nothing in the repo writes `tsc` build info into the cache directory, so the `typecheck` scope restored 0 MB in every shard and was dropped (14 Nov).

@@ -6173,3 +6173,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - A restored sample copied only Cargo's package archives and registry indexes into a fresh Cargo home. All 15 tracked lockfiles resolved with `cargo fetch --locked --offline` in 32.96 s including the local copy. The inputs occupied 88 MiB for archives and 35 MiB for indexes. A lockfile sweep found that the standalone VNC listener needed two already-declared waits packages in its lock. With that corrected, a seed from the partially populated Cargo home took 5.71 s.
 - The active GitHub cache held about 7.60 GB of legacy compiler archives and 1.09 GB of aggregate CLI binaries. Setup now uses blob-backed sccache for the CLI build and publishes the run artifact. The warmed pnpm store keeps its existing key. Setup is the package-cache writer and downstream jobs restore by exact key.
+
+### 2026-12-17 — #131 restore Expo outputs through Nx
+
+- One local web export via the Nx target took 69.00 s with a fresh task cache. Removing the 788 MiB output and running the same target restored the full directory in 3.84 s wall time. Nx reported an exact hit and every restored file matched.
+- The browser export flow passed in 13.53 s. Five build-cache flows passed in 7.94 s and rejected unwrapped Expo build commands. Hosted web and EAS jobs now use the same blob-backed Nx driver as the test lanes. The browser shards consume a verified run artifact and the Metro archive action is retired.

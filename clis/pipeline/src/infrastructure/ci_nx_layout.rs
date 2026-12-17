@@ -434,21 +434,20 @@ fn web_export_job(_template: &Value) -> Value {
     json!({"id": WEB_EXPORT, "name": "Expo deploy · web export", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
         {"uses": "./.github/actions/setup-job", "with": {"job": "web-export", "tailnet": "false"}},
-        {"uses": "./.github/actions/metro-cache", "with": {"mode": "restore", "scope": "export", "suffix": "web"}},
+        azure_nx_cache_step(),
         {"name": "The urls the backends will have", "run": "jq -n --arg bearer e2e-loopback-bearer '{backends: [{env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: \"http://127.0.0.1:8789\", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}}, {env: {EXPO_PUBLIC_AGENT_BASE_URL: \"http://127.0.0.1:8787\"}}]}' > \"$RUNNER_TEMP/backends.json\""},
         {"name": "Export the web app", "timeout-minutes": 15, "uses": "./.github/actions/web-export", "with": {"betterstack-token": "${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}", "betterstack-host": "${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}"}},
-        {"uses": "./.github/actions/metro-cache", "if": "success()", "with": {"mode": "save", "scope": "export", "suffix": "web"}},
         {"name": "Upload the web export", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": WEB_EXPORT_ARTIFACT, "path": "frontend/mla-tamagui/dist", "retention-days": 2, "if-no-files-found": "error"}}
     ]})
 }
 
 /// The EAS Update the Android e2e tests load (branch `e2e`, the backends at the emulator's 10.0.2.2), published once before the Android shards; they read its pointer from this run's artifact.
 fn eas_android_job() -> Value {
-    let publish = "set -o pipefail\nwf ship eas --platform android --branch e2e --pointer --message \"$(git log -1 --format=%s \"$GITHUB_SHA\")\" | tee \"$RUNNER_TEMP/eas-e2e.log\"\nsummary=$(tail -1 \"$RUNNER_TEMP/eas-e2e.log\")\necho \"group=$(jq -er .group <<<\"$summary\")\" >> \"$GITHUB_OUTPUT\"";
+    let publish = "set -o pipefail\nwf cache nx -- wf ship eas --platform android --branch e2e --pointer --message \"$(git log -1 --format=%s \"$GITHUB_SHA\")\" | tee \"$RUNNER_TEMP/eas-e2e.log\"\nsummary=$(tail -1 \"$RUNNER_TEMP/eas-e2e.log\")\necho \"group=$(jq -er .group <<<\"$summary\")\" >> \"$GITHUB_OUTPUT\"";
     json!({"id": "eas-android", "name": "Expo deploy · EAS Update", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
         {"uses": "./.github/actions/setup-job", "with": {"job": "eas-android", "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
-        {"uses": "./.github/actions/metro-cache", "with": {"mode": "restore", "scope": "export"}},
+        azure_nx_cache_step(),
         {"id": "publish", "name": "Publish the EAS Update the Android e2e tests load", "env": {
             "WF_NATIVE_UPDATE_BRANCH": "e2e", "EXPO_PUBLIC_DEVICE_LAB": "1", "EXPO_PUBLIC_BUOY": "off", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL": "http://10.0.2.2:8789", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN": "e2e-loopback-bearer",
             "EXPO_PUBLIC_AGENT_BASE_URL": "http://10.0.2.2:8787", "EXPO_PUBLIC_VM_OPS_API_BASE_URL": "http://127.0.0.1:1",
@@ -731,7 +730,8 @@ mod tests {
         let steps = job["steps"].as_array().unwrap();
         let publish = steps.iter().find(|s| s["id"] == json!("publish")).unwrap();
         assert_eq!(publish["env"]["WF_NATIVE_UPDATE_BRANCH"], json!("e2e"));
-        assert!(publish["run"].as_str().unwrap().contains("wf ship eas --platform android --branch e2e --pointer"));
+        assert!(publish["run"].as_str().unwrap().contains("wf cache nx -- wf ship eas --platform android --branch e2e --pointer"));
+        assert!(steps.iter().any(|s| s["uses"] == "./.github/actions/azure-nx-cache" && s["with"]["driver"] == "blob"));
         assert!(steps.iter().any(|s| s["with"]["name"] == json!("eas-pointer")));
     }
 

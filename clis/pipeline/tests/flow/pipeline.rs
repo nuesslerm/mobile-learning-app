@@ -13,7 +13,7 @@ pub(crate) struct Workspace {
 }
 
 /// `pnpm ls -r` lists the workspace under the cwd; `list --depth -1` names the packages `$STUB_AFFECTED` holds (what pnpm says a
-/// change reaches; none by default), or prints `$STUB_LIST_FAIL_OUT` and exits 1 when STUB_LIST_FAIL is set; any other call is logged, `run lint` fails, and `run export:web` writes a
+/// change reaches; none by default), or prints `$STUB_LIST_FAIL_OUT` and exits 1 when STUB_LIST_FAIL is set; any other call is logged, `run lint` fails, and `run mla-tamagui:export:web` writes a
 /// small export (a dynamic route and its nested page, a dynamic route with a page of its own for one id, the SPA fallback, a script, the flags it got) into the app's dist, or
 /// fails when STUB_EXPORT_FAIL is set.
 const PNPM: &str = r#"if [ "$1" = ls ]; then
@@ -23,7 +23,7 @@ fi
 echo "$*" >> "$(dirname "$0")/pnpm.log"
 case "$*" in *"list --depth -1"*) [ -n "$STUB_LIST_FAIL" ] && { printf '%s' "$STUB_LIST_FAIL_OUT"; exit 1; }; printf '%s' "${STUB_AFFECTED:-[]}"; exit 0;; esac
 case "$*" in *"run lint"*) exit 1;; esac
-case "$*" in *"run export:web"*)
+case "$*" in *"run mla-tamagui:export:web"*)
   [ -n "$STUB_EXPORT_FAIL" ] && exit 1
   d=frontend/mla-tamagui/dist; rm -rf "$d"; mkdir -p "$d/leetcode/[id]" "$d/tamil" "$d/_expo/static/js/web"
   echo INDEX > "$d/index.html"; echo SPA > "$d/404.html"; echo LEETCODE > "$d/leetcode/[id].html"; echo DESCRIPTION > "$d/leetcode/[id]/description.html"
@@ -1277,15 +1277,25 @@ fn given_hosted_test_workflows_when_cache_and_artifact_steps_are_read_then_only_
     assert!(download["uses"].as_str().unwrap().starts_with("actions/download-artifact@"));
     assert!(download["with"]["run-id"].is_badvalue(), "the web export comes from this run");
     assert!(download["if"].as_str().unwrap().contains("inputs.platform == 'browser'"));
+    assert!(download["continue-on-error"].is_badvalue());
     let steps = reusable[0]["jobs"]["e2e-tests"]["steps"].as_vec().unwrap();
+    let export = steps.iter().find(|step| step["uses"].as_str() == Some("./.github/actions/web-export")).unwrap();
+    assert!(export["if"].as_str().unwrap().contains("inputs.export_artifact == ''"));
     let plan = steps.iter().find(|step| step["with"]["name"].as_str() == Some("test-plan")).unwrap();
     assert!(plan["uses"].as_str().unwrap().starts_with("actions/download-artifact@"));
     assert!(plan["with"]["run-id"].is_badvalue());
     let select = steps.iter().find(|step| step["id"].as_str() == Some("pick")).unwrap()["run"].as_str().unwrap();
     assert!(select.contains("--lane $LANE --plan $RUNNER_TEMP/plan.json --shard"));
     assert!(select.contains(r#".sha == $sha and (.lanes | has($lane))"#));
-    // And the pnpm store still has its own GitHub Actions restore and save
+    // Both dependency stores have one writer in setup and an exact GitHub Actions restore.
     let setup = read("actions/hosted-setup/action.yml");
-    assert!(setup.contains("actions/cache/restore@") && setup.contains("actions/cache/save@"));
-    assert_eq!(setup.matches("path: ${{ steps.pnpm-store.outputs.path }}").count(), 2);
+    assert!(setup.contains("uses: ./.github/actions/package-cache"));
+    let packages = read("actions/package-cache/action.yml");
+    assert!(packages.contains("actions/cache/restore@") && packages.contains("actions/cache/save@"));
+    let setup_steps = jobs["setup"]["steps"].as_vec().unwrap();
+    for manager in ["cargo", "pnpm"] {
+        let modes: Vec<_> = setup_steps.iter().filter(|step| step["with"]["manager"].as_str() == Some(manager))
+            .filter_map(|step| step["with"]["mode"].as_str()).collect();
+        assert_eq!(modes, ["restore", "save"], "{manager}");
+    }
 }
