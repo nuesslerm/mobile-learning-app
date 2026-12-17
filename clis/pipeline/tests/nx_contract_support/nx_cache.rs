@@ -92,16 +92,18 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         self.dir.path().join(rel)
     }
 
-    /// Project name to root, from the real graph.
+    /// The pnpm package roots whose scripts the fixture doubles.
     pub(crate) fn roots(&self, names: &[&str]) -> Vec<(String, String)> {
-        names
-            .iter()
-            .map(|n| {
-                let out = Command::new(self.path("node_modules/.bin/nx")).args(["show", "project", n, "--json"]).current_dir(self.dir.path()).env("NX_DAEMON", "false").output().unwrap();
-                let v: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("no project {n}: {}", String::from_utf8_lossy(&out.stderr)));
-                (n.to_string(), v["root"].as_str().unwrap().to_string())
-            })
-            .collect()
+        let out = Command::new("pnpm").args(["ls", "-r", "--depth", "-1", "--json"]).current_dir(self.dir.path()).output().unwrap();
+        assert!(out.status.success(), "pnpm workspace: {}", String::from_utf8_lossy(&out.stderr));
+        let packages: Vec<Value> = serde_json::from_slice(&out.stdout).expect("pnpm lists workspace packages as JSON");
+        let root = self.dir.path().canonicalize().unwrap();
+        names.iter().map(|name| {
+            let package = packages.iter().find(|p| p["name"] == *name).unwrap_or_else(|| panic!("no workspace package {name}"));
+            let path = Path::new(package["path"].as_str().expect("pnpm names the package path")).canonicalize().unwrap();
+            let relative = path.strip_prefix(&root).expect("package is under the fixture workspace");
+            (name.to_string(), relative.to_str().expect("UTF-8 package path").to_string())
+        }).collect()
     }
 
     pub(crate) fn wf(&self, args: &[&str], env: &[(&str, &str)]) -> RunResult {

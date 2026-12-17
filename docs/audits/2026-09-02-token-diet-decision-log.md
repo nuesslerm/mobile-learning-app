@@ -6238,3 +6238,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - The old and new Cargo catalogs contain the same 35 cases across five binaries. The pinned planner selects 15 module targets. With Playwright's macOS headless shell, all 35 passed and the declared browser-harness build ran. One cold Nx sample at parallelism two took 120.24 s wall time with a 59.2 s critical path. A planner source edit reran only the two targets linking the main CLI. The unchanged replay hit all 16 targets in 5.15 s wall time.
 - The full Chrome app and headless shell report the same version. The app timed out in page navigation for the two-device case, while the shell passed that test in 2.97 s. Explicit Chromium identities now include the executable name in the hash. Existing hosted timings for the unchanged goldens, bench and auth suites carry over to those same workloads' new module names.
 - The embedded Nx hasher was migrated to TypeScript. With the same workspace inputs, its 10 harness task hashes and input digests matched the previous reporter.
+
+### 2026-12-17 — #131 resolver for Nx contract fixtures
+
+- One local sample resolved the six fixture packages in 24.798 s through repeated Nx project queries. A single pnpm workspace query returned the same six paths in 0.344 s. The actual contract suite still uses Nx for task selection and replay.
+- Four local contracts passed in 119.20 s, covering integration replay, CLI E2E selection, direct-change comparison selection, and module cache invalidation.
