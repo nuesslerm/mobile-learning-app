@@ -252,14 +252,14 @@ fn dashboard(work: Working) -> Result<Value, String> {
         "cacheTelemetry": dashboard_cache_telemetry(&work.path)?,
         "nxMisses": ci.nx_misses,
         "slowSteps": ci.slow_steps,
-        "commands": ci.commands,
         "nxTasks": ci.nx_tasks,
         "tests": ci.tests,
         "frames": dashboard_frames(&work.path)?,
         "traces": traces.0,
         "tracesError": traces.1,
         "react": dashboard_react(&work.path)?,
-        "suggestions": ci.suggestions,
+        // Earlier dashboard bundles require this array when a tab reloads its data.
+        "suggestions": [],
     }))
 }
 
@@ -561,9 +561,8 @@ mod tests {
         assert_eq!(snapshot["nxMisses"][0]["job"], "flow-tests");
         assert_eq!(snapshot["nxMisses"][0]["reason"], "never-stored");
         assert_eq!(snapshot["slowSteps"][0]["step"], "Run flow tests");
-        assert_eq!(snapshot["commands"][0]["command"], "rustup toolchain install");
-        assert_eq!(snapshot["commands"][0]["category"], "setup");
-        assert_eq!(snapshot["commands"][0]["subcategory"], "toolchain-rust");
+        assert!(snapshot.get("commands").is_none());
+        assert_eq!(snapshot["suggestions"], serde_json::json!([]));
         assert_eq!(snapshot["nxTasks"][0]["task"], "cli:flow");
         assert!(!snapshot.to_string().contains("private-"));
     }

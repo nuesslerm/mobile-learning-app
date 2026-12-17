@@ -84,8 +84,8 @@ jobs:
           jq -e '.ok and .schema == "ci-lanes/1" and (.lanes | length > 0)' frontend/ci-dashboard/dist/ci-lanes.v1.json
       - name: Export the latest ledger
         run: |
-          wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json" || { cat "$RUNNER_TEMP/metrics.v1.json"; exit 1; }
-          jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/metrics.v1.json"
+          WF_CI_PG_TABLES="${WF_CI_PG_TABLES/CI_COMMAND,/}" wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json" || { cat "$RUNNER_TEMP/metrics.v1.json"; exit 1; }
+          jq -e '.ok and .schemaVersion == 1 and (has("commands") | not) and .suggestions == []' "$RUNNER_TEMP/metrics.v1.json"
           cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
       - name: Export the perf report
         continue-on-error: true

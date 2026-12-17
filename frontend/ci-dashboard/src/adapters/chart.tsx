@@ -8,57 +8,37 @@ import { shortDate, shortTime } from "./data";
 
 use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
-export type TrendSeries = {
-  name: string;
-  color: string;
-  points: [number, number][];
-  area?: boolean;
-};
-
 export function Trend({
-  series,
   points,
-  color = "#6ee7c0",
+  color,
   unit,
-  label = "",
+  label,
   empty,
-  max,
 }: {
-  series?: TrendSeries[];
-  points?: [number, number][];
-  color?: string;
+  points: [number, number][];
+  color: string;
   unit: string;
-  label?: string;
+  label: string;
   empty: string;
-  max?: number;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
-  const activeSeries: TrendSeries[] = series?.length
-    ? series.filter((s) => s.points.length > 0)
-    : points?.length
-      ? [{ name: label, color, points, area: true }]
-      : [];
-  const allPoints = activeSeries.flatMap((s) => s.points).sort(([a], [b]) => a - b);
 
   useEffect(() => {
-    if (!target.current || !allPoints.length) return;
+    if (!target.current || !points.length) return;
     const element = target.current;
     const chart = init(element);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(element);
-    const first = allPoints[0][0];
-    const last = allPoints.at(-1)?.[0] ?? first;
+    const first = points[0][0];
+    const last = points.at(-1)?.[0] ?? first;
     const withinDay = last - first < 86_400_000;
-    const single = allPoints.length === 1;
+    const single = points.length === 1;
     const timeBounds = single ? { min: first - 30 * 60_000, max: first + 30 * 60_000 } : {};
     chart.setOption({
       animation: !reduced,
       animationDuration: 600,
-      grid: { top: activeSeries.length > 1 ? 30 : 20, right: 20, bottom: 28, left: 54 },
-      legend: activeSeries.length > 1
-        ? { top: 0, right: 8, textStyle: { color: "#a3adbf", fontSize: 11 }, itemWidth: 10, itemHeight: 6 }
-        : undefined,
+      grid: { top: 20, right: 20, bottom: 28, left: 54 },
       tooltip: {
         trigger: "axis",
         renderMode: "richText",
@@ -78,47 +58,44 @@ export function Trend({
       yAxis: {
         type: "value",
         min: 0,
-        ...(max != null ? { max } : {}),
         splitNumber: 4,
         axisLabel: { color: "#a3adbf", fontSize: 11, formatter: unit ? `{value} ${unit}` : "{value}" },
         splitLine: { lineStyle: { color: "#282e3a", type: "dashed" } },
       },
-      series: activeSeries.map((s) => ({
-        name: s.name,
+      series: [{
+        name: label,
         type: "line",
-        data: s.points,
+        data: points,
         smooth: 0.18,
         symbol: "circle",
-        symbolSize: s.points.length <= 2 ? 8 : 6,
-        showSymbol: s.points.length <= 24,
-        lineStyle: { color: s.color, width: 2.5 },
-        itemStyle: { color: s.color },
-        label: s.points.length === 1 && activeSeries.length === 1 ? {
+        symbolSize: points.length <= 2 ? 8 : 6,
+        showSymbol: points.length <= 24,
+        lineStyle: { color, width: 2.5 },
+        itemStyle: { color },
+        label: single ? {
           show: true,
           position: "top",
-          color: s.color,
-          formatter: unit ? `${s.points[0][1].toFixed(1)} ${unit}` : String(s.points[0][1]),
+          color,
+          formatter: unit ? `${points[0][1].toFixed(1)} ${unit}` : String(points[0][1]),
         } : undefined,
-        areaStyle: s.area ? {
+        areaStyle: {
           color: {
             type: "linear", x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [{ offset: 0, color: `${s.color}38` }, { offset: 1, color: `${s.color}00` }],
+            colorStops: [{ offset: 0, color: `${color}38` }, { offset: 1, color: `${color}00` }],
           },
-        } : undefined,
-      })),
+        },
+      }],
     });
     return () => {
       observer.disconnect();
       chart.dispose();
     };
-  }, [series, points, color, unit, label, reduced, max, allPoints.length]);
+  }, [points, color, unit, label, reduced]);
 
-  const latest = activeSeries[0]?.points.at(-1)?.[1];
-  const aria = activeSeries.length
-    ? `${activeSeries.map((s) => s.name).join(", ")}. ${allPoints.length} measurements.${latest != null ? ` Latest ${latest.toFixed(1)} ${unit}.` : ""}`
-    : empty;
+  const latest = points.at(-1)?.[1];
+  const aria = `${label}. ${points.length} measurements.${latest != null ? ` Latest ${latest.toFixed(1)} ${unit}.` : ""}`;
 
-  return allPoints.length
+  return points.length
     ? <div key="chart" ref={target} className="trend" role="img" aria-label={aria} />
     : <div key="empty" className="trend empty"><span className="empty-mark">—</span>{empty}</div>;
 }
@@ -133,23 +110,15 @@ export function BarCompare({
   unit,
   empty,
   height = 240,
-  stacked = false,
-  showLegend = true,
-  onBarClick,
 }: {
   groups: BarGroup[];
   unit: string;
   empty: string;
   height?: number;
-  stacked?: boolean;
-  showLegend?: boolean;
-  onBarClick?: (index: number, label: string, seriesName?: string) => void;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const seriesMeta = groups[0]?.values ?? [];
-  const clickRef = useRef(onBarClick);
-  clickRef.current = onBarClick;
 
   useEffect(() => {
     if (!target.current || !groups.length || !seriesMeta.length) return;
@@ -157,19 +126,14 @@ export function BarCompare({
     const chart = init(element);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(element);
-    chart.on("click", (params) => {
-      if (typeof params.dataIndex === "number" && clickRef.current) {
-        clickRef.current(params.dataIndex, String(params.name ?? ""), params.seriesName);
-      }
-    });
-    const legendVisible = showLegend && seriesMeta.length > 1;
+    const legendVisible = seriesMeta.length > 1;
     const rotateLabels = groups.length > 4 || groups.some((g) => g.label.length > 12);
     chart.setOption({
       animation: !reduced,
       animationDuration: 360,
       grid: { top: legendVisible ? 30 : 14, right: 16, bottom: rotateLabels ? 62 : 36, left: 48 },
       legend: legendVisible
-        ? { top: 0, right: 8, selectedMode: clickRef.current ? false : true, textStyle: { color: "#a3adbf", fontSize: 11 }, itemWidth: 10, itemHeight: 8 }
+        ? { top: 0, right: 8, textStyle: { color: "#a3adbf", fontSize: 11 }, itemWidth: 10, itemHeight: 8 }
         : undefined,
       tooltip: {
         trigger: "axis",
@@ -203,10 +167,9 @@ export function BarCompare({
       series: seriesMeta.map((meta, idx) => ({
         name: meta.name,
         type: "bar",
-        cursor: clickRef.current ? "pointer" : "default",
-        ...(stacked ? { stack: "total" } : {}),
-        barMaxWidth: stacked ? 34 : 26,
-        itemStyle: { color: meta.color, borderRadius: stacked ? (idx === seriesMeta.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]) : [4, 4, 0, 0] },
+        cursor: "default",
+        barMaxWidth: 26,
+        itemStyle: { color: meta.color, borderRadius: [4, 4, 0, 0] },
         data: groups.map((g) => g.values[idx]?.value ?? null),
       })),
     });
@@ -214,9 +177,9 @@ export function BarCompare({
       observer.disconnect();
       chart.dispose();
     };
-  }, [groups, unit, reduced, stacked, showLegend]);
+  }, [groups, unit, reduced]);
 
   return groups.length
-    ? <div key="bars" ref={target} className="trend" style={{ height, cursor: onBarClick ? "pointer" : undefined }} role="img" aria-label={`Comparison chart across ${groups.length} items.`} />
+    ? <div key="bars" ref={target} className="trend" style={{ height }} role="img" aria-label={`Comparison chart across ${groups.length} items.`} />
     : <div key="empty" className="trend empty" style={{ height }}><span className="empty-mark">—</span>{empty}</div>;
 }

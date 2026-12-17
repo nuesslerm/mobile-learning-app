@@ -13,7 +13,7 @@ describe("current pipeline evidence", () => {
   });
 
   it("Given delayed metrics from another run, when showing the latest pipeline, then stale numbers are not attributed to it", () => {
-    const snapshot: Snapshot = { ok: true, schemaVersion: 1, runs: [], frames: [], react: [], suggestions: [], cacheLayers: [{ runId: "14", layer: "sccache", hits: 900, misses: 0, puts: 0, errors: 0, avgGetMs: null, maxGetMs: null, avgPutMs: null, bytes: 0 }], nxMisses: [{ runId: "14", reason: "old", count: 4 }] };
+    const snapshot: Snapshot = { ok: true, schemaVersion: 1, runs: [], frames: [], react: [], cacheLayers: [{ runId: "14", layer: "sccache", hits: 900, misses: 0, puts: 0, errors: 0, avgGetMs: null, maxGetMs: null, avgPutMs: null, bytes: 0 }], nxMisses: [{ runId: "14", reason: "old", count: 4 }] };
     const evidence = pipelineEvidence(run(15, "ci-compiled-graph"), [], snapshot);
     expect(evidence.timing).toBeUndefined();
     expect(evidence.layers).toEqual([]);

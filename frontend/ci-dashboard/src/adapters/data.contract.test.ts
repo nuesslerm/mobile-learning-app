@@ -23,7 +23,6 @@ it("Given a published snapshot, when the dashboard refreshes, then it reads the 
     tests: [],
     frames: [],
     react: [],
-    suggestions: [],
   };
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(snapshot)));
   vi.stubGlobal("fetch", fetch);
