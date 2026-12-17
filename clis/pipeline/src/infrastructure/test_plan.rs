@@ -180,8 +180,6 @@ struct Crate {
     deps: Vec<String>,
     /// `[package.metadata.e2e] groups`: the e2e modules that are an Nx task each (`cargo-e2e-<group>`).
     e2e_groups: Vec<String>,
-    /// `[package.metadata.flow] groups`: the flow modules that are an Nx task each (`cargo-flow-<group>`).
-    flow_groups: Vec<String>,
     /// The repo-relative globs of the files the flow tests read beyond the crate: `inputs`, `shared` and the groups' file globs.
     flow_files: Vec<String>,
     /// The crates whose binaries the flow tests run: `uses` and the crates the groups name.
@@ -241,14 +239,13 @@ fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
             }
             let metadata = |section: &str| m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get(section)).and_then(|e| e.get("groups")).cloned();
             let e2e_groups = metadata("e2e").as_ref().and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect();
-            let flow_groups = metadata("flow").as_ref().and_then(toml::Value::as_table).into_iter().flat_map(|t| t.keys().cloned()).collect();
             let flow = m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get("flow"));
+            if flow.is_some_and(|f| f.get("groups").is_some() || f.get("shared").is_some()) {
+                return Err(format!("{}: flow targets are discovered from tests/flow_units, remove flow.groups and flow.shared", dir.join("Cargo.toml").display()));
+            }
             let list = |key: &str| -> Vec<String> { flow.and_then(|f| f.get(key)).and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect() };
-            let grouped: Vec<String> = flow.and_then(|f| f.get("groups")).and_then(toml::Value::as_table).into_iter().flat_map(|t| t.values()).filter_map(toml::Value::as_array).flatten().filter_map(toml::Value::as_str).map(str::to_string).collect();
-            // as the Nx plugin tells them apart: an entry with no `/`, `.` or `*` names a crate
-            let names_crate = |e: &String| !e.contains(['/', '.', '*']);
-            let flow_files = list("inputs").into_iter().chain(list("shared")).chain(grouped.iter().filter(|e| !names_crate(e)).cloned()).map(|g| normalize(&dir.join(g)).to_string_lossy().to_string()).collect();
-            let flow_uses = list("uses").into_iter().chain(grouped.iter().filter(|e| names_crate(e)).cloned()).collect();
+            let flow_files = list("inputs").into_iter().map(|g| normalize(&dir.join(g)).to_string_lossy().to_string()).collect();
+            let flow_uses = list("uses");
             let integration = m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get("integration"));
             let integration_list = |key: &str| -> Vec<String> { integration.and_then(|f| f.get(key)).and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect() };
             let groups_table = integration.and_then(|f| f.get("groups")).and_then(toml::Value::as_table);
@@ -271,7 +268,7 @@ fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
                     replay_features.push(ReplayFeature { name: Some(feature.clone()), rows: strings(spec.get("rows")), files, slices: slices(spec) });
                 }
             }
-            out.push(Crate { name: name.to_string(), dir: normalize(&dir).to_string_lossy().to_string(), manifest: manifest.to_string(), deps, e2e_groups, flow_groups, flow_files, flow_uses, integration_files, integration_uses, integration_evidence, integration_groups, replay_sets, replay_features });
+            out.push(Crate { name: name.to_string(), dir: normalize(&dir).to_string_lossy().to_string(), manifest: manifest.to_string(), deps, e2e_groups, flow_files, flow_uses, integration_files, integration_uses, integration_evidence, integration_groups, replay_sets, replay_features });
         }
     }
     Ok(out)
@@ -363,31 +360,34 @@ fn has_unit_tests(dir: &Path) -> bool {
     })
 }
 
-/// A crate's flow entries: the suite, and for a crate with flow groups the rest of it (every group's module skipped, the Nx task `cargo-flow`) and one
-/// entry per group, each the Nx task `cargo-flow-<group>` replayed on its own inputs.
-fn flow_entries(root: &Path, c: &Crate, reason: &str) -> Vec<Value> {
+fn flow_entries(root: &Path, c: &Crate, reason: &str) -> Result<Vec<Value>, String> {
+    if root.join(&c.dir).join("tests/flow_units").exists() {
+        return module_entries(root, c, reason, "flow");
+    }
     if !root.join(&c.dir).join("tests/flow.rs").is_file() {
-        return vec![];
+        return Ok(vec![]);
     }
     let command = format!("cargo test --locked -p {} --test flow --manifest-path {}", c.name, c.manifest);
-    let skips: String = if c.flow_groups.is_empty() { String::new() } else { format!(" --{}", c.flow_groups.iter().map(|g| format!(" --skip {g}::")).collect::<String>()) };
-    let rest = json!({ "kind": "flow", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command}{skips}"), "why": [reason] });
-    let groups = c.flow_groups.iter().map(|g| json!({ "kind": "flow", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command} {g}::"), "group": g, "target": format!("cargo-flow-{g}"), "why": [reason] }));
-    std::iter::once(rest).chain(groups).collect()
+    Ok(vec![json!({ "kind": "flow", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": command, "why": [reason] })])
 }
 
-fn contract_entries(root: &Path, c: &Crate, reason: &str) -> Result<Vec<Value>, String> {
+fn module_entries(root: &Path, c: &Crate, reason: &str, kind: &str) -> Result<Vec<Value>, String> {
     let graph = super::verify::nx_project_graph(root)?;
     let project = format!("crate-{}", c.name);
     let targets = &graph["graph"]["nodes"][&project]["data"]["targets"];
+    let suite = format!("cargo-{kind}");
+    let prefix = format!("{suite}-");
+    if targets.get(&suite).is_some() {
+        return Err(format!("the Nx graph has an unfiltered {project}:{suite} target for a split suite"));
+    }
     let mut entries = Vec::new();
     for (name, target) in targets.as_object().into_iter().flatten() {
-        let Some(group) = name.strip_prefix("cargo-contract-") else { continue };
+        let Some(group) = name.strip_prefix(&prefix) else { continue };
         let command = target["options"]["command"].as_str().ok_or_else(|| format!("the Nx target {project}:{name} has no command"))?;
-        entries.push(json!({ "kind": "contract", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": command, "group": group, "target": name, "why": [reason] }));
+        entries.push(json!({ "kind": kind, "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": command, "group": group, "target": name, "why": [reason] }));
     }
     if entries.is_empty() {
-        return Err(format!("the Nx graph has no {project}:cargo-contract-* targets"));
+        return Err(format!("the Nx graph has no {project}:{prefix}* targets"));
     }
     Ok(entries)
 }
@@ -558,7 +558,7 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
     let mut integrated: HashSet<String> = HashSet::new();
     for (name, reason) in flow_only {
         let Some(c) = crates.iter().find(|c| c.name == name) else { continue };
-        out.extend(flow_entries(root, c, &reason));
+        out.extend(flow_entries(root, c, &reason)?);
         // the Nx plugin keys a crate's integration tests on the crates it uses too, not on its flow inputs
         if c.flow_uses.iter().any(|u| known.contains(u)) && integrated.insert(c.name.clone()) {
             out.extend(integration_entry(root, c, &reason));
@@ -596,9 +596,9 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
     for (name, reason) in why {
         let Some(c) = crates.iter().find(|c| c.name == name) else { continue };
         out.push(json!({ "kind": "clippy", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo clippy --locked -p {} --all-targets --manifest-path {} -- -D warnings", c.name, c.manifest), "why": [reason.clone()] }));
-        out.extend(flow_entries(root, c, &reason));
+        out.extend(flow_entries(root, c, &reason)?);
         if root.join(&c.dir).join("tests/nx_contract.rs").is_file() && contract_selected(scope, &reason, &c.dir) {
-            out.extend(contract_entries(root, c, &reason)?);
+            out.extend(module_entries(root, c, &reason, "contract")?);
         }
         out.extend(integration_entry(root, c, &reason));
         out.extend(deployed_verification_entry(root, c, &reason));
@@ -1315,7 +1315,7 @@ mod tests {
     use serde_json::json;
 
     fn crate_at(dir: &str) -> Crate {
-        Crate { name: "svc".into(), dir: dir.into(), manifest: format!("{dir}/Cargo.toml"), deps: vec![], e2e_groups: vec![], flow_groups: vec![], flow_files: vec![], flow_uses: vec![], integration_files: vec![], integration_uses: vec![], integration_evidence: None, integration_groups: vec![], replay_sets: vec![], replay_features: vec![] }
+        Crate { name: "svc".into(), dir: dir.into(), manifest: format!("{dir}/Cargo.toml"), deps: vec![], e2e_groups: vec![], flow_files: vec![], flow_uses: vec![], integration_files: vec![], integration_uses: vec![], integration_evidence: None, integration_groups: vec![], replay_sets: vec![], replay_features: vec![] }
     }
 
     #[test]

@@ -747,64 +747,66 @@ fn a_package_that_opts_in_to_crate_projects_is_planned_when_a_crate_it_builds_or
 }
 
 #[test]
-fn a_crate_with_flow_groups_is_planned_the_rest_and_one_flow_entry_per_group_and_the_stage_runs_each_group_s_target() {
-    // Given a cargo workspace whose crate splits its flow tests into groups, and a commit that changes the crate
-    let w = Workspace::new("wf-flow-plan-groups-");
-    let manifest = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.flow]\ngroups = { threads = [], vcs = [\"tests/fixtures/vcs/**\"] }\n";
+fn a_split_flow_suite_uses_the_graph_targets_for_module_changes_and_shared_inputs() {
+    // Given a crate with two flow units that share support and an external input
+    let w = Workspace::new("wf-flow-plan-units-");
     w.write("repo/tools/Cargo.toml", "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n");
-    w.write("repo/tools/app/Cargo.toml", manifest);
-    w.write("repo/tools/app/tests/flow.rs", "mod threads;\nmod vcs;\n");
+    w.write("repo/tools/app/Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.flow]\ninputs = [\"../fixture.json\"]\n");
+    w.write("repo/tools/app/tests/flow.rs", "#[path = \"flow_units/threads.rs\"]\nmod threads;\n#[path = \"flow_units/vcs.rs\"]\nmod vcs;\n#[path = \"flow/support/mod.rs\"]\nmod support;\n");
+    w.write("repo/tools/app/tests/flow_units/threads.rs", "#[test]\nfn waits() {}\n");
+    w.write("repo/tools/app/tests/flow_units/vcs.rs", "#[test]\nfn commits() {}\n");
+    w.write("repo/tools/app/tests/flow/support/mod.rs", "pub(crate) fn common() {}\n");
     w.write("repo/tools/app/src/main.rs", "fn main() {}\n");
-    w.commit("a grouped crate");
-    w.write("repo/tools/app/src/main.rs", "fn main() {\n}\n");
-    w.commit("change it");
-    let groups: Vec<String> = manifest.parse::<toml::Table>().unwrap()["package"]["metadata"]["flow"]["groups"].as_table().unwrap().keys().cloned().collect();
+    w.write("repo/tools/fixture.json", "{}\n");
+    w.commit("a split suite");
+    let command = "cargo test --locked -p app --test flow --manifest-path tools/Cargo.toml";
+    let targets = json!({
+        "cargo-flow-threads": {"options": {"command": format!("{command} threads::")}},
+        "cargo-flow-vcs": {"options": {"command": format!("{command} vcs::")}}
+    });
+    let graph = |targets| json!({"graph": {"nodes": {"crate-app": {"data": {"root": "tools/app", "targets": targets}}}, "dependencies": {}}}).to_string();
+    let flags = ["ci", "plan", "tests", "--changed", "--base", "HEAD~1", "--json"];
+    let env = [("WF_NX_GRAPH_FILE", w.path("graph.json"))];
+    let expected = [
+        ("threads".to_string(), "cargo-flow-threads".to_string(), format!("{command} threads::")),
+        ("vcs".to_string(), "cargo-flow-vcs".to_string(), format!("{command} vcs::")),
+    ];
+    w.write("graph.json", &graph(targets.clone()));
 
-    // When the commit is planned
-    let (v, _) = w.plan("HEAD~1");
-    // Then the crate's flow tests are the rest (every group's module skipped) and one entry per group, each its own Nx target, filtered to the group's module
-    let planned: Vec<(String, String, String)> = tasks_by_kind(&v, FLOW).map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
-    let skips: String = format!(" --{}", groups.iter().map(|g| format!(" --skip {g}::")).collect::<String>());
-    let rest = ("-".to_string(), "-".to_string(), format!("cargo test --locked -p app --test flow --manifest-path tools/Cargo.toml{skips}"));
-    let expected: Vec<(String, String, String)> = std::iter::once(rest).chain(groups.iter().map(|g| (g.clone(), format!("cargo-flow-{g}"), format!("cargo test --locked -p app --test flow --manifest-path tools/Cargo.toml {g}::")))).collect();
-    assert_eq!(planned, expected, "{v}");
+    // When module, support and external files change separately, Then Nx receives the exact two graph targets and can replay unaffected units
+    for (rel, contents) in [
+        ("repo/tools/app/tests/flow_units/threads.rs", "#[test]\nfn joins() {}\n"),
+        ("repo/tools/app/tests/flow/support/mod.rs", "pub(crate) fn common() { }\n"),
+        ("repo/tools/fixture.json", "{\"different\":true}\n"),
+    ] {
+        w.write(rel, contents);
+        w.commit("edit a flow input");
+        let planned = w.wf(&flags, &env);
+        assert_eq!(planned.exit_code, 0, "{}{}", planned.stdout, planned.stderr);
+        let plan: Value = serde_json::from_str(&planned.stdout).unwrap();
+        let rows: Vec<_> = tasks_by_kind(&plan, FLOW).filter(|t| t["crate"] == "app").map(|t| {
+            let get = |key| t[key].as_str().unwrap().to_string();
+            (get("group"), get("target"), get("command"))
+        }).collect();
+        assert_eq!(rows, expected, "{plan}");
+    }
 
-    // When the pinned flow lane runs
-    let tests = [("cargo-flow", "crate-app"), ("cargo-flow-threads", "crate-app/threads"), ("cargo-flow-vcs", "crate-app/vcs")].into_iter()
-        .map(|(target, unit)| lane_task("flow", &format!("crate-app:{target}"), unit)).collect();
+    let tests = expected.iter().map(|(unit, target, _)| lane_task("flow", &format!("crate-app:{target}"), &format!("crate-app/{unit}"))).collect();
     w.write("flow.json", &lane_plan("rust-flow", &["on:rust", "run:flow"], tests).to_string());
     w.s.forget("nx");
     let r = w.wf(&["test", "run", "--lane", "rust-flow", "--plan", &w.path("flow.json")], &[]);
-    // Then Nx runs the groups' targets for the crate, beside the whole-suite targets of any other
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    let targets = groups.iter().map(|g| format!(",cargo-flow-{g}")).collect::<String>();
-    assert_eq!(w.s.calls("nx"), [format!("run-many -t cargo-flow{targets} -p crate-app --parallel=4 --outputStyle=stream")]);
-}
+    assert_eq!(w.s.calls("nx"), ["run-many -t cargo-flow-threads,cargo-flow-vcs -p crate-app --parallel=4 --outputStyle=stream"]);
 
-#[test]
-fn a_change_to_one_flow_group_s_module_plans_the_rest_and_every_group_for_nx_to_replay_and_a_change_to_a_support_file_plans_the_same() {
-    // Given a crate with two flow groups, a module of one of them changed in one commit and the shared support in the next
-    let w = Workspace::new("wf-flow-plan-group-change-");
-    w.write("repo/tools/Cargo.toml", "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n");
-    w.write("repo/tools/app/Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.flow]\nshared = [\"tests/flow/support/**\"]\n\n[package.metadata.flow.groups]\nthreads = []\nvcs = []\n");
-    w.write("repo/tools/app/tests/flow.rs", "mod threads;\nmod vcs;\nmod support;\n");
-    w.write("repo/tools/app/tests/flow/threads.rs", "\n");
-    w.write("repo/tools/app/tests/flow/vcs.rs", "\n");
-    w.write("repo/tools/app/tests/flow/support/mod.rs", "\n");
-    w.write("repo/tools/app/src/main.rs", "fn main() {}\n");
-    w.commit("a grouped crate");
-    let targets = |v: &Value| -> Vec<String> { tasks_by_kind(v, FLOW).map(|t| t["target"].as_str().unwrap_or("cargo-flow").to_string()).collect() };
-    let all = ["cargo-flow", "cargo-flow-threads", "cargo-flow-vcs"].map(String::from).to_vec();
-    w.write("repo/tools/app/tests/flow/threads.rs", "// edited\n");
-    w.commit("edit one group's module");
-    // When the module's commit is planned
-    let (module, _) = w.plan("HEAD~1");
-    w.write("repo/tools/app/tests/flow/support/mod.rs", "// edited\n");
-    w.commit("edit the support");
-    let (support, _) = w.plan("HEAD~1");
-    // Then each plan holds the rest and both groups: the crate's entries are all planned, the Nx cache keys (`nx_crates.rs`) rerun only what the file moves
-    assert_eq!(targets(&module), all, "{module}");
-    assert_eq!(targets(&support), all, "{support}");
+    // An unfiltered aggregate or missing targets make a split suite invalid
+    let mut unfiltered = targets;
+    unfiltered["cargo-flow"] = json!({"options": {"command": command}});
+    for (targets, error) in [(unfiltered, "unfiltered crate-app:cargo-flow"), (json!({}), "no crate-app:cargo-flow-*")] {
+        w.write("graph.json", &graph(targets));
+        let r = w.wf(&flags, &env);
+        assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
+        assert!(r.stdout.contains(error), "{}{}", r.stdout, r.stderr);
+    }
 }
 
 #[test]

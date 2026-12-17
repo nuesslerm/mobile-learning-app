@@ -41,8 +41,8 @@ pub(crate) fn rerun_flow_cases(part: usize) {
         ("a double the flow tests share (in src, so its users rerun)", "clis/wf-testkit/src/testing/stubs.rs", flow(&[], &["agent-config-sync", "harness-flow", "knowledge", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
         ("the flow test of a crate inside a service", "backend/leetcode-backend/service/tests/flow.rs", flow(&["@app/leetcode-backend"], &[])),
         ("the CLIs' lockfile, which an edit that does not parse makes the whole file (the agent service's flow tests run rca-exec from it)", "clis/Cargo.lock", flow(&["@app/remote-chat-agent"], &CRATES.iter().copied().filter(|c| *c != "rca-core" && *c != "rca-ladder").collect::<Vec<_>>())),
-        ("the libraries' lockfile", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder"])),
-        ("the lockfile of the service-kit workspace: no service builds from it", "backend/Cargo.lock", flow(&[], &[])),
+        ("the libraries' lockfile, also read by the deployment fixture", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder", "deploy"])),
+        ("the service-kit workspace lockfile, read by deployment tests for excluded build inputs", "backend/Cargo.lock", flow(&[], &["deploy"])),
         ("a TypeScript library", "tooling/browser-harness/src/core/contracts.ts", ran(&[])),
         ("an Nx plugin (pipeline's flow tests hold this contract, its dependants' hashes do not)", "tooling/nx/lua.ts", flow(&[], &["pipeline"])),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
@@ -57,10 +57,10 @@ pub(crate) fn rerun_flow_cases(part: usize) {
         });
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    // When only a comment of the CLIs' lockfile changes, Then no crate reruns: each hashes its own slice, none the whole file
+    // When only a comment of the CLIs' lockfile changes, Then only the deployment flows that read the fixture directly rerun
     if part == 0 {
         let header = std::fs::read_to_string(w.path("clis/Cargo.lock")).unwrap().lines().next().unwrap().to_string();
-        w.with_replace("clis/Cargo.lock", &header, &format!("{header} (a comment)"), || assert_eq!(w.run_lane("flow", &flows, &[]).1, flow(&[], &[]), "a comment in clis/Cargo.lock"));
+        w.with_replace("clis/Cargo.lock", &header, &format!("{header} (a comment)"), || assert_eq!(w.run_lane("flow", &flows, &[]).1, flow(&[], &["deploy"]), "a comment in clis/Cargo.lock"));
     }
     // And once each file is back, everything is replayed again
     assert_eq!(w.run_lane("flow", &flows, &[]).1, ran(&[]));

@@ -1,4 +1,4 @@
-use crate::nx_crates::{checks, every_check, every_flow, lock, manifest, put_file, ran, Fixture, ALPHA, BETA, TOOL_REST};
+use crate::nx_crates::{checks, every_check, every_flow, lock, manifest, put_file, ran, Fixture, ALPHA, BETA, MISC};
 use crate::support::repo_root;
 use serde_json::{json, Value};
 
@@ -12,7 +12,7 @@ fn a_declared_glob_leaves_out_the_crates_nested_under_it() {
     f.check_cases(
         "flow",
         vec![
-            ("a data file the flow tests declare", "clis/assets/logo.txt", ran(&[TOOL_REST, ALPHA, BETA])),
+            ("a data file the flow tests declare", "clis/assets/logo.txt", ran(&[MISC, ALPHA, BETA])),
             ("a crate nested in that dir, which tool does not build", "clis/assets/gen/src/lib.rs", ran(&[])),
             ("a crate nested in a used crate's dir, which that crate does not build", "libraries/helper/plugin/src/lib.rs", ran(&[])),
         ],
@@ -66,7 +66,7 @@ fn flow_uses_rejects_an_unknown_crate() {
     let f = Fixture::new();
 
     // When a declared crate is unknown, Then the graph refuses the plan and names the crate
-    for (from, to, named) in [("uses = [\"helper\"]", "uses = [\"helpr\"]", "tool: [package.metadata.flow] uses names \"helpr\""), ("alpha = [\"tool-alpha\"]", "alpha = [\"tool-alfa\"]", "tool: [package.metadata.flow] groups.alpha names \"tool-alfa\"")] {
+    for (from, to, named) in [("uses = [\"helper\"]", "uses = [\"helpr\"]", "tool: [package.metadata.flow] uses names \"helpr\""), ("uses = [\"helper\"]", "uses = [\"helper\"]\ngroups = { legacy = [] }", "remove flow.groups and flow.shared")] {
         f.with_replace("clis/tool/Cargo.toml", from, to, || {
             let (r, did) = f.run_lane("flow");
             assert_eq!((r.exit_code, did), (1, ran(&[])), "{}\n{}", r.stdout, r.stderr);

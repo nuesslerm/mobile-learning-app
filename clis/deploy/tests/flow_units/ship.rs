@@ -43,6 +43,7 @@ impl Eas {
         let mut full = vec!["ship", "eas"];
         full.extend_from_slice(args);
         let mut opts = RunOpts::default().bin_dir(bin).cwd(cwd).clean_env().env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false")
+            .env("GIT_CEILING_DIRECTORIES", &cwd.parent().unwrap().display().to_string())
             .env("WF_EAS_POINTER_DIR", &self.dir.path().display().to_string())
             .env("WF_EAS_UPDATES_URL", &format!("http://127.0.0.1:{}", self.updates.port));
         if let Some(token) = token {

@@ -23,7 +23,7 @@ pub(crate) const KIT_FLOW: &str = "test kit flow";
 pub(crate) const HELPER_FLOW: &str = "test helper flow";
 pub(crate) const ALPHA: &str = "test tool flow alpha::";
 pub(crate) const BETA: &str = "test tool flow beta::";
-pub(crate) const TOOL_REST: &str = "test tool flow !alpha:: !beta::";
+pub(crate) const MISC: &str = "test tool flow misc::";
 const CLIPPED: [&str; 9] = ["kit", "assets-gen", "tool", "tool-alpha", "chain", "helper", "helper-plugin", "svc", "svc-core"];
 
 pub(crate) fn ran(items: &[&str]) -> Ran {
@@ -86,6 +86,8 @@ impl Fixture {
         for file in std::fs::read_dir(repo.join("tooling/nx")).unwrap().flatten() {
             put_file(&ws, &format!("tooling/nx/{}", file.file_name().to_string_lossy()), &std::fs::read_to_string(file.path()).unwrap());
         }
+        let ownership_rule = "clis/arch-rules/nx-contract-module-owns-only-its-tests.yml";
+        put_file(&ws, ownership_rule, &std::fs::read_to_string(repo.join(ownership_rule)).unwrap());
         std::os::unix::fs::symlink(repo.join("node_modules"), ws.join("node_modules")).unwrap();
         put_file(&ws, "package.json", &json!({ "name": "fx-root", "private": true }).to_string());
         put_file(&ws, "pnpm-workspace.yaml", "packages:\n  - backend/*\n");
@@ -118,15 +120,16 @@ if [ "$sub" = test ] && [ -n "$WF_TEST_OUTPUT_DIR" ]; then mkdir -p "$WF_TEST_OU
         put_file(
             &ws,
             "clis/tool/Cargo.toml",
-            &manifest("tool", "kit = { path = \"../kit\" }\ntool-alpha = { path = \"alpha\" }\n", "\n[package.metadata.flow]\ninputs = [\"../assets/**\"]\nuses = [\"helper\"]\nshared = [\"tests/flow/support/**\"]\ngroups = { alpha = [\"tool-alpha\"], beta = [\"tests/fixtures/beta/**\"] }\n"),
+            &manifest("tool", "kit = { path = \"../kit\" }\ntool-alpha = { path = \"alpha\" }\n", "\n[package.metadata.flow]\ninputs = [\"../assets/**\"]\nuses = [\"helper\"]\n"),
         );
         put_file(&ws, "clis/tool/src/main.rs", "fn main() {}\n");
-        put_file(&ws, "clis/tool/tests/flow.rs", "mod alpha;\nmod beta;\nmod misc;\nmod support;\n");
+        let mut flow_source = "#[path = \"flow/support/mod.rs\"]\nmod support;\n".to_string();
         for module in ["alpha", "beta", "misc"] {
-            put_file(&ws, &format!("clis/tool/tests/flow/{module}.rs"), "#[test]\nfn runs() {}\n");
+            flow_source.push_str(&format!("#[path = \"flow_units/{module}.rs\"]\nmod {module};\n"));
+            put_file(&ws, &format!("clis/tool/tests/flow_units/{module}.rs"), "#[test]\nfn runs() {}\n");
         }
+        put_file(&ws, "clis/tool/tests/flow.rs", &flow_source);
         put_file(&ws, "clis/tool/tests/flow/support/mod.rs", "pub fn tool() {}\n");
-        put_file(&ws, "clis/tool/tests/fixtures/beta/case.json", "{}\n");
         put_file(&ws, "clis/tool/alpha/Cargo.toml", &manifest("tool-alpha", "lite-rand = \"1\"\n", ""));
         put_file(&ws, "clis/tool/alpha/src/lib.rs", "pub fn alpha() {}\n");
         // a chain: its integration tests run the service of another workspace and the helper of a third (as t3-serve's run rca-service and the scripted
@@ -193,8 +196,8 @@ if [ "$sub" = test ] && [ -n "$WF_TEST_OUTPUT_DIR" ]; then mkdir -p "$WF_TEST_OU
 
         let f = Fixture { _dir: dir, ws, aside, platform: Cell::new("linux-x64") };
         let mut flows = vec![lane_task("flow", "@fx/svc:test:flow", "@fx/svc")];
-        flows.extend(["kit", "chain", "helper", "tool"].map(|c| lane_task("flow", &format!("crate-{c}:cargo-flow"), &format!("crate-{c}"))));
-        flows.extend(["alpha", "beta"].map(|g| lane_task("flow", &format!("crate-tool:cargo-flow-{g}"), &format!("crate-tool/{g}"))));
+        flows.extend(["kit", "chain", "helper"].map(|c| lane_task("flow", &format!("crate-{c}:cargo-flow"), &format!("crate-{c}"))));
+        flows.extend(["alpha", "beta", "misc"].map(|g| lane_task("flow", &format!("crate-tool:cargo-flow-{g}"), &format!("crate-tool/{g}"))));
         f.plan("flow", &["run:flow"], flows);
         f.plan("integration", &["run:integration"], vec![
             lane_task("integration", "@fx/svc:test:integration", "@fx/svc"),
@@ -280,7 +283,7 @@ if [ "$sub" = test ] && [ -n "$WF_TEST_OUTPUT_DIR" ]; then mkdir -p "$WF_TEST_OU
 }
 
 pub(crate) fn every_flow() -> Ran {
-    ran(&[SVC_FLOW, KIT_FLOW, CHAIN_FLOW, HELPER_FLOW, TOOL_REST, ALPHA, BETA])
+    ran(&[SVC_FLOW, KIT_FLOW, CHAIN_FLOW, HELPER_FLOW, MISC, ALPHA, BETA])
 }
 
 pub(crate) fn every_integration() -> Ran {

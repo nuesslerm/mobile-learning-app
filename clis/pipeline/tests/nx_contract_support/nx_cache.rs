@@ -202,7 +202,20 @@ pub(crate) fn checks(projects: &[&str]) -> Vec<Value> {
 
 pub(crate) fn flow_plan(w: &Workspace) -> PathBuf {
     let mut tests: Vec<Value> = SERVICES.iter().map(|p| lane_task("flow", &format!("{p}:test:flow"), p)).collect();
-    tests.extend(CRATES.iter().map(|c| lane_task("flow", &format!("crate-{c}:cargo-flow"), &format!("crate-{c}"))));
+    for krate in CRATES {
+        let project = format!("crate-{krate}");
+        let units = w.path(&format!("clis/{krate}/tests/flow_units"));
+        if units.is_dir() {
+            let mut modules: Vec<_> = std::fs::read_dir(units).unwrap().map(|entry| entry.unwrap().path()).collect();
+            modules.sort();
+            tests.extend(modules.iter().map(|file| {
+                let module = file.file_stem().unwrap().to_str().unwrap();
+                lane_task("flow", &format!("{project}:cargo-flow-{module}"), &format!("{project}/{module}"))
+            }));
+        } else {
+            tests.push(lane_task("flow", &format!("{project}:cargo-flow"), &project));
+        }
+    }
     w.plan("flow", &["run:flow"], tests)
 }
 

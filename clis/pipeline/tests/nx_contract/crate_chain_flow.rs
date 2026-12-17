@@ -1,4 +1,4 @@
-use crate::nx_crates::{every_flow, ran, Fixture, ALPHA, BETA, CHAIN_FLOW, HELPER_FLOW, SVC_FLOW, TOOL_REST};
+use crate::nx_crates::{every_flow, ran, Fixture, ALPHA, BETA, CHAIN_FLOW, HELPER_FLOW, SVC_FLOW, MISC};
 
 #[test]
 fn chain_flow_keys_on_its_own_inputs() {
@@ -15,7 +15,7 @@ fn chain_flow_keys_on_its_own_inputs() {
             ("the table the integration tests name", "clis/rows/table.json", ran(&[])),
             ("the chain's own source", "clis/chain/src/main.rs", ran(&[CHAIN_FLOW])),
             ("the chain's flow test", "clis/chain/tests/flow.rs", ran(&[CHAIN_FLOW])),
-            ("the helper the chain's integration tests run", "libraries/helper/src/main.rs", ran(&[HELPER_FLOW, TOOL_REST, ALPHA, BETA, SVC_FLOW])),
+            ("the helper the chain's integration tests run", "libraries/helper/src/main.rs", ran(&[HELPER_FLOW, MISC, ALPHA, BETA, SVC_FLOW])),
         ],
     );
 }

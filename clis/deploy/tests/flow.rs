@@ -4,23 +4,25 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "flow/ci_build.rs"]
+#[path = "flow_units/ci_build.rs"]
 mod ci_build;
-#[path = "flow/deploy_legs.rs"]
+#[path = "flow_units/deploy_legs.rs"]
 mod deploy_legs;
-#[path = "flow/legs_cases_1_first.rs"]
-mod legs_cases_1_first;
-#[path = "flow/legs_cases_1_second.rs"]
-mod legs_cases_1_second;
-#[path = "flow/legs_cases_2.rs"]
-mod legs_cases_2;
-#[path = "flow/legs_cases_3.rs"]
-mod legs_cases_3;
-#[path = "flow/legs_tail.rs"]
+#[path = "flow_units/legs_app_updates.rs"]
+mod legs_app_updates;
+#[path = "flow_units/legs_backend_images.rs"]
+mod legs_backend_images;
+#[path = "flow_units/legs_cli_images.rs"]
+mod legs_cli_images;
+#[path = "flow_units/legs_registry_inputs.rs"]
+mod legs_registry_inputs;
+#[path = "flow_units/legs_test_inputs.rs"]
+mod legs_test_inputs;
+#[path = "flow_units/legs_tail.rs"]
 mod legs_tail;
-#[path = "flow/ship.rs"]
+#[path = "flow_units/ship.rs"]
 mod ship;
-#[path = "flow/tailnet.rs"]
+#[path = "flow_units/tailnet.rs"]
 mod tailnet;
-#[path = "flow/vm.rs"]
+#[path = "flow_units/vm.rs"]
 mod vm;

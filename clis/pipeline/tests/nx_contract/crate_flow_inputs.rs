@@ -1,4 +1,4 @@
-use crate::nx_crates::{checks, every_check, every_flow, every_integration, ran, Fixture, Ran, ALPHA, BETA, HELPER_FLOW, SVC_FLOW, TOOL_REST};
+use crate::nx_crates::{checks, every_check, every_flow, every_integration, ran, Fixture, Ran, ALPHA, BETA, HELPER_FLOW, SVC_FLOW, MISC};
 
 #[test]
 fn a_flow_test_keys_on_the_crates_it_uses() {
@@ -7,7 +7,7 @@ fn a_flow_test_keys_on_the_crates_it_uses() {
     f.seed("flow", every_flow());
     f.seed("integration", every_integration());
     f.seed("rust-checks", every_check());
-    let users = ran(&[HELPER_FLOW, TOOL_REST, ALPHA, BETA, SVC_FLOW]);
+    let users = ran(&[HELPER_FLOW, MISC, ALPHA, BETA, SVC_FLOW]);
 
     // When a file helper builds from changes, Then every flow suite that uses it runs
     f.check_cases(

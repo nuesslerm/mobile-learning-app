@@ -5,20 +5,28 @@ edition = "2021"
 publish = false
 description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `ship promote` for images, `ship eas` for the app as an EAS Update)"
 
-# The test kit hides every registry secret from the binary; ship.rs compares the desktop leg's Dockerfile and its listener's crate manifests
-# with the leg's trigger paths and runs the app's publish script. The repo copy the leg plans read is pipeline's contract, not listed here.
+# Flow tests run the deploy planner against repository image and package definitions.
 [package.metadata.flow]
-inputs = ["../secrets/src/data/registry.json", "../vnc-auth-capture/Dockerfile", "../vnc-auth-capture/listener/Cargo.toml", "../wf-login/Cargo.toml", "../cdp/Cargo.toml", "../telemetry/Cargo.toml", "../../frontend/mla-tamagui/app.config.ts", "../../frontend/mla-tamagui/scripts/publish-eas-update.cts"]
-shared = ["tests/flow/support/**", "tests/flow/deploy_legs.rs"]
-
-[package.metadata.flow.groups]
-ship = []
-tailnet = []
-legs_cases_1_first = []
-legs_cases_1_second = []
-legs_cases_2 = []
-legs_cases_3 = []
-legs_tail = []
+inputs = [
+  "../secrets/src/data/registry.json",
+  "../vnc-auth-capture/listener/src/**",
+  "../wf-login/src/**",
+  "../cdp/src/**",
+  "../telemetry/src/**",
+  "../../.github/image-maps/default.json",
+  "../../infra/oracle-cloud/vm-apps.json",
+  "../../libraries.json",
+  "../../**/Dockerfile",
+  "../../**/*dockerignore",
+  "../../**/docker-compose*.yml",
+  "../../**/Cargo.toml",
+  "../../**/Cargo.lock",
+  "../../**/package.json",
+  "../../pnpm-lock.yaml",
+  "../../pnpm-workspace.yaml",
+  "../../frontend/mla-tamagui/app.config.ts",
+  "../../frontend/mla-tamagui/scripts/publish-eas-update.cts",
+]
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
@@ -49,7 +57,5 @@ tempfile = "3"
 wf-testkit = { path = "../wf-testkit", features = ["tls"] }
 base64 = "0.22"
 tempfile = "3"
-# ship.rs reads the desktop listener's manifests to compare its cargo closure with the leg and the Dockerfile.
-
 [package.metadata.arch]
 type = "rust-cli"
