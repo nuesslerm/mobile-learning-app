@@ -116,19 +116,37 @@ pub trait Builder: Default { type Output; fn build(self) -> Self::Output; }
 | composition root | module | the one place that names concrete types: reads configuration once, builds adapters, binds each controller to the handler of its message | `Config::load` once; `Module::bind(controller, handler, presenter)` (the compiler checks the message and its answer line up), `guard`, `intercept`, `import` (one module per crate, `wf` imports them all) | `di/` container, `app/` |
 | testing | double, contract test, builder | a fake of one driven port; one generic test per port run against the adapter and the double; test data builders | `Double: Adapter`, `Contract { Port, verify }` run by `verify::<C, _>(adapter)` on the real adapter and the double, `Builder` | `testing/` |
 
-### Ring names by package type
+### Ring names (decided 17 Dec)
 
-The roles are the same everywhere; the folder that holds them is named by the package type. `data/` exists only in a `ts-feature` and is its driven-adapter ring (Android's "data layer": repositories and data sources), the same ring as Rust's `infrastructure/`; it is not the application ring, which a feature calls `state/`.
+Every package type uses the same six folders; what differs is which of them it has. Each role from the table above lives in one of them.
 
-| Roles | `rust-service`, `rust-lib`, `db-package` | `rust-cli` (today → proposed) | `ts-feature` | `ts-lib` | `ts-tool` |
-| --- | --- | --- | --- | --- | --- |
-| domain | `domain/` | `domain/` | `domain/` | `core/` | `core/` |
-| application: handlers | `application/` | — → `application/` | `state/` (hooks, stores) | `core/` | `core/` |
-| application: driven ports | `application/` | — → `application/` | `domain/ports.ts` (an adapter may not import `state/`) | `ports/` | `core/` |
-| driving adapters | `api/` (services) | — → `api/` | `ui/`, `routes/` | `ui/` | — |
-| driven adapters | `infrastructure/` | `infrastructure/` | `data/` | `adapters/` | `adapters/` |
-| composition root | `bin/`, `main.rs` | `bin/` | `di/` | the consuming app | the entry script |
-| testing | `testing/` | `testing/` | `testing/` | `testing/` | `testing/` |
+```text
+<package>/src/
+├─ domain/                  the rules, no I/O: value objects, entities, aggregates, events, errors, factories, specifications
+│  └─ <capability>/         Lane, Shard, pack(), LaneError
+├─ application/             the use cases
+│  ├─ <capability>/         messages and read models (PlanShards, ShardPlan), handlers (PlanShardsHandler), event handlers
+│  └─ ports/                what the handlers need from outside, in domain words (CostStore, TaskGraph, Clock)
+├─ api/                     driving adapters: the outside calls us (CLI verbs, HTTP and WebSocket routes, screens, URL routes)
+│  └─ <capability>/         controllers (CiPlanVerb), presenters (JsonLinePresenter), guards, interceptors
+├─ infrastructure/          driven adapters: we call the outside; all I/O
+│  └─ <capability>/         adapters (PgCostStore, NxTaskGraph), mappers, drivers
+├─ di/                      composition root: Config, the module that binds each controller to its handler and presenter
+└─ testing/                 doubles (MemoryCostStore), contract tests (CostStoreContract), builders
+```
+
+Dependencies: `api` → `application` → `domain`; `infrastructure` → `application/ports`, `domain`; `di` → everything; `testing` → everything but `di`. A Rust binary's `main.rs` only calls `di::run()`.
+
+| Old folder | Package types | New folder |
+| --- | --- | --- |
+| `application/`, `state/` (hooks, stores), `core/` (use cases) | Rust, `ts-feature`, `ts-lib`, `ts-tool` | `application/` |
+| `ports/`, `domain/ports.ts` | `ts-lib`, `ts-feature` | `application/ports/` |
+| `api/`, `ui/`, `routes/` | Rust services, `ts-feature`, `ts-lib` | `api/` |
+| `infrastructure/`, `data/`, `adapters/` | Rust, `ts-feature`, `ts-lib`, `ts-tool` | `infrastructure/` |
+| `bin/`, `di/` | Rust, `ts-feature` | `di/` |
+| `core/` (pure rules) | `ts-lib`, `ts-tool` | `domain/` |
+
+Type names follow the role: a command is verb + noun (`PlanShards`), a query or read model a noun (`ShardPlan`), a handler is the message + `Handler`, a port names what it provides with no technology (`CostStore`), a driven adapter is technology + port (`PgCostStore`), a controller is route + `Verb`, `Route` or `Screen`, a presenter is format + `Presenter`, a double is `Memory` + port, a contract is port + `Contract`.
 
 `Module` is wiring in plain code, not a DI framework: no reflection, no runtime lookup by type, so the rule "No DI framework" in the architecture doc stands.
 
