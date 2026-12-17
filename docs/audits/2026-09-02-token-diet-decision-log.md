@@ -6301,3 +6301,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - `wf-lazy help knowledge` took 4.42 s with a missing bootstrap and existing Cargo artifacts, then 3.00 s with the bootstrap present. The earlier warm disk-backed sample took 1.45 s. The two new calls returned identical help. Normal builds start the required blob session and keep its failure status before executing the CLI.
 - The real pnpm postinstall entry point finished in 100.05 s. Its release build made thirteen compiler cache reads and recorded no write errors. A dirty checkout uses read-only cache access. The cold setup and postinstall fixtures used disk sccache for the two bootstrap packages and the shared compiler session for the remaining builds. Every build in the warm fixtures used the shared session.
 - Seventeen launcher flows passed in 2.15 s. Strict Clippy, TypeScript, agent configuration drift, shell parsing and both static cache and hook policy checks passed. The hook launcher now has zero baseline entries.
+
+### 2026-12-17 — #131 cache native CLI release outputs in Nx
+
+- The first local install through separate release targets took 379.26 s. Cargo compiled the individual package dependency sets through the shared compiler cache. The warm install took 16.65 s. Nx replayed all seven tasks after moving the local `wf` and `knowledge` executables aside and restored both byte for byte.
+- The native release and hosted deploy targets share the dispatch inventory and each declare one executable output. The custom target-directory fixture exercised both cache layers and installed all seven outputs there. The real Nx contract, TypeScript, static policy and workflow drift checks passed. The hosted graph still schedules 893 tasks.

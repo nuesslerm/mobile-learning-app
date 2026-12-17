@@ -424,6 +424,7 @@ const RCA_BINS = '.agents/tmp/rca-bins';
 const RCA_BINARIES = [RCA_SERVICE, RCA_EXEC];
 const NATIVE_BUILD = 'cargo-build-native';
 const DEPLOY_BUILD = 'cargo-build-deploy';
+const RELEASE_BUILD = 'cargo-build-release';
 const DEPLOY_BINS = '.agents/tmp/deploy-bins';
 const WF_EXTERNAL = 'clis/wf/src/infrastructure/external-binaries.json';
 const withModuleTags = (project: string, module: TestModule, task: RustTask): RustTask => ({
@@ -813,6 +814,11 @@ export const createNodes: CreateNodes = [
           ], [], 'build');
         }
         if (buildsDeploy) {
+          buildNative[RELEASE_BUILD] = {
+            ...rustTask(inputs, `unset CARGO_TARGET_DIR && cargo build --locked --release --target-dir "$PWD/clis/target" ${binary}`),
+            outputs: [`{workspaceRoot}/clis/target/release/${c.name}`],
+            metadata: { job: 'wf-build', tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] },
+          };
           buildNative[DEPLOY_BUILD] = artifact(DEPLOY_BINS, `$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}`, [
             'test -n "$WF_CLI_DEPLOY_TARGET" && test -n "$CARGO_TARGET_DIR"',
             'build_sha=$(git rev-parse HEAD)',

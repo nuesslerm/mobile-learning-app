@@ -65,14 +65,19 @@ fn each_setup_executable_is_a_separate_cached_deploy_output() {
     // When the setup deploy targets are compared with the dispatch table
     let owners: BTreeSet<_> = projects.iter().filter(|(_, node)| node["data"]["targets"].get("cargo-build-deploy").is_some()).map(|(name, _)| name.clone()).collect();
 
-    // Then each binary has one cache owner and each owner restores precisely that file
+    // Then each binary has one cache owner and each platform's build restores precisely that file
     assert_eq!(owners, binaries.iter().map(|name| format!("crate-{name}")).collect());
+    let release_owners: BTreeSet<_> = projects.iter().filter(|(_, node)| node["data"]["targets"].get("cargo-build-release").is_some()).map(|(name, _)| name.clone()).collect();
+    assert_eq!(release_owners, owners);
     for binary in binaries {
-        let target = &projects[&format!("crate-{binary}")]["data"]["targets"]["cargo-build-deploy"];
-        assert_eq!(target["cache"], true);
-        assert_eq!(target["metadata"]["job"], "wf-build");
-        assert_eq!(target["outputs"], serde_json::json!([format!("{{workspaceRoot}}/.agents/tmp/deploy-bins/{binary}")]));
-        assert!(target["options"]["command"].as_str().unwrap().contains(&format!("-p {binary} --bin {binary} ")));
+        let targets = &projects[&format!("crate-{binary}")]["data"]["targets"];
+        for (name, dir) in [("cargo-build-deploy", ".agents/tmp/deploy-bins"), ("cargo-build-release", "clis/target/release")] {
+            let target = &targets[name];
+            assert_eq!(target["cache"], true);
+            assert_eq!(target["metadata"]["job"], "wf-build");
+            assert_eq!(target["outputs"], serde_json::json!([format!("{{workspaceRoot}}/{dir}/{binary}")]));
+            assert!(target["options"]["command"].as_str().unwrap().contains(&format!("-p {binary} --bin {binary} ")));
+        }
     }
 }
 
