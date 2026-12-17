@@ -140,6 +140,22 @@ impl Prices {
         (cost.is_finite() && cost > 0.0).then_some(cost)
     }
 
+    pub fn conservative_usage(&self, provider: &str, observed: &Value) -> Used {
+        let Some(price) = self.providers.get(provider) else { return Used::default() };
+        let number = |key: &str| observed[key].as_f64().filter(|v| v.is_finite() && *v >= 0.0);
+        let stored_gb = number("storedBytes").map(|bytes| bytes / GB).unwrap_or(price.free.storage_gb);
+        Used {
+            stored_gb,
+            class_a: number("classA").unwrap_or(price.free.class_a),
+            class_b: number("classB").unwrap_or(price.free.class_b),
+            egress_gb: number("egressBytes").map(|bytes| bytes / GB).unwrap_or(price.free.egress_gb + price.free.egress_per_stored_gb * stored_gb),
+        }
+    }
+
+    pub fn storage_list_cost(&self, provider: &str, gb_months: f64) -> Option<f64> {
+        (gb_months.is_finite() && gb_months >= 0.0).then(|| self.providers.get(provider).map(|p| gb_months * p.storage_gb_month)).flatten()
+    }
+
     /// One weight per store, in list order: the inverse of `cost_per_gb` for its provider and that provider's use. A store with no
     /// price row (a directory, a PAR link, an unknown host) gets the mean weight of the priced ones, or 1 when none is priced.
     pub fn weights(&self, stores: &[(Option<&str>, Used)], load_gb: f64) -> Vec<f64> {
@@ -151,18 +167,24 @@ impl Prices {
 }
 
 /// Each provider's use this month from one `wf ci cost` line; a provider it could not read is left out.
+fn usage_row<'a>(costs: &'a Value, provider: &str) -> &'a Value {
+    let rows = costs.get("placement").unwrap_or(costs);
+    let row = rows["providers"].as_array().into_iter().flatten().find(|row| row["provider"] == provider).unwrap_or(&Value::Null);
+    row.get("placementUsage").filter(|usage| usage.is_object()).unwrap_or(row)
+}
+
 pub fn used_from_costs(costs: &Value) -> BTreeMap<String, Used> {
-    let number = |row: &Value, key: &str| row[key].as_f64().unwrap_or(0.0);
-    costs["providers"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|row| row["ok"] == true)
-        .filter_map(|row| {
-            let used = Used { stored_gb: number(row, "storedBytes") / GB, class_a: number(row, "classA"), class_b: number(row, "classB"), egress_gb: number(row, "egressBytes") / GB };
-            Some((row["provider"].as_str()?.to_string(), used))
-        })
-        .collect()
+    let prices = Prices::committed();
+    prices.providers.keys().map(|provider| (provider.clone(), prices.conservative_usage(provider, usage_row(costs, provider)))).collect()
+}
+
+pub fn placement_snapshot(costs: &Value) -> Value {
+    let providers: Vec<Value> = used_from_costs(costs).into_iter().map(|(provider, used)| {
+        let row = usage_row(costs, &provider);
+        let assumed: Vec<&str> = ["storedBytes", "classA", "classB", "egressBytes"].into_iter().filter(|key| !row[key].as_f64().is_some_and(|value| value.is_finite() && value >= 0.0)).collect();
+        serde_json::json!({"provider":provider,"ok":true,"storedBytes":used.stored_gb * GB,"classA":used.class_a,"classB":used.class_b,"egressBytes":used.egress_gb * GB,"assumedFields":assumed})
+    }).collect();
+    serde_json::json!({"schemaVersion":1,"kind":"placement-assumptions","generatedAt":costs["generatedAt"],"basis":"Observed usage where available; unmeasured free allowances are treated as consumed. These are placement assumptions, not billing observations.","providers":providers})
 }
 
 /// The stores in the order `key` uses them. Each scores `weight / -ln(u)`, `u` uniform in (0, 1) from SHA-256 of the store's name and
@@ -349,7 +371,7 @@ mod tests {
         let used = used_from_costs(&costs);
         assert_eq!(used["r2"], Used { stored_gb: 2.0, class_a: 10.0, class_b: 20.0, egress_gb: 0.0 });
         assert_eq!(used["b2"].stored_gb, 1.0);
-        assert!(!used.contains_key("azure"));
+        assert_eq!(used["azure"].egress_gb, Prices::committed().providers["azure"].free.egress_gb);
     }
 
     #[test]
@@ -364,4 +386,27 @@ mod tests {
         table["placement"]["writeCopies"] = json!(0);
         assert!(Prices::parse(&table.to_string()).is_err());
     }
+    #[test]
+    fn given_partial_cost_evidence_when_used_for_placement_then_unknown_usage_is_not_zero() {
+        // Given partial current-schema evidence and a complete usage row without a bill
+        let costs = json!({"providers":[
+            {"provider":"b2","ok":true,"spend":null,"storedBytes":28e9,"placementUsage":null},
+            {"provider":"r2","ok":true,"spend":null,"placementUsage":{"storedBytes":2e9,"classA":10,"classB":20,"egressBytes":0}}
+        ]});
+        // When deriving placement usage, Then observed bytes remain and unmeasured egress consumes its existing allowance
+        let used = used_from_costs(&costs);
+        assert_eq!(used["b2"].stored_gb, 28.0);
+        assert_eq!(used["b2"].egress_gb, 84.0);
+        let prices = Prices::committed();
+        let unknown = prices.cost_per_gb("b2", 8.0, used["b2"]).unwrap();
+        let falsely_unused = prices.cost_per_gb("b2", 8.0, Used { stored_gb: 28.0, ..Used::default() }).unwrap();
+        assert!(unknown > falsely_unused);
+        let snapshot = placement_snapshot(&costs);
+        assert_eq!(snapshot["kind"], "placement-assumptions");
+        assert_eq!(used_from_costs(&snapshot), used);
+        assert_eq!(costs["providers"][0]["egressBytes"], Value::Null);
+        assert_eq!(used["r2"].stored_gb, 2.0);
+        assert!((Prices::committed().storage_list_cost("b2", 1000.0).unwrap() - 6.95).abs() < 1e-9);
+    }
+
 }

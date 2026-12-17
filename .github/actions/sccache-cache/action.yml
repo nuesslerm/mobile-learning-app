@@ -45,7 +45,7 @@ runs:
         esac
         echo "period=$(LC_ALL=C date -u "$format")" >> "$GITHUB_OUTPUT"
     - uses: ./.github/actions/install-sccache
-      if: ${{ inputs.mode == 'restore' && (inputs.driver == 'github-actions' || inputs.driver == 'disk') }}
+      if: ${{ inputs.mode == 'restore' }}
     - name: Restore the sccache directory
       id: restore
       if: ${{ inputs.mode == 'restore' && inputs.driver == 'github-actions' }}

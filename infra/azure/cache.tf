@@ -7,11 +7,18 @@ locals {
   account_id   = "${local.group_id}/providers/Microsoft.Storage/storageAccounts/${local.account_name}"
   blob_id      = "${local.account_id}/blobServices/default"
 
-  containers = toset(["nx-cache", "sccache-cache"])
-  retention = {
-    "expire-nx-cache"      = { prefix = "nx-cache/v1/", days = 14 }
-    "expire-sccache-cache" = { prefix = "sccache-cache/", days = 7 }
-  }
+  containers  = toset(["nx-cache", "sccache-cache"])
+  cache_kinds = jsondecode(file("${path.module}/../../clis/blob-cache/data/budget.json")).kinds
+  retention = merge(
+    { "expire-nx-cache" = { prefix = "nx-cache/v1/", days = 14 } },
+    { for kind, budget in local.cache_kinds : "expire-shared-${kind}" => {
+      prefix = "sccache-cache/${kind}/", days = budget.ttlDays
+    } },
+    { for hex in split("", "0123456789abcdef") : "expire-legacy-sccache-${hex}" => {
+      prefix = "sccache-cache/${hex}/", days = 7
+    } },
+    { "expire-legacy-sccache-check" = { prefix = "sccache-cache/.sccache_check", days = 1 } }
+  )
 }
 
 resource "azapi_resource" "group" {

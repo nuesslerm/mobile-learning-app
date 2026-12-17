@@ -22,7 +22,7 @@ on:
         default: ''
       cache_drivers:
         type: string
-        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
+        default: '{"nx":{"driver":"blob"},"sccache":"blob","pnpm":"github-actions"}'
       benchmark_drivers:
         type: boolean
         default: false
@@ -68,14 +68,10 @@ on:
       runner:
         type: string
         default: '"ubuntu-24.04"'
-      # the name of an artifact holding this commit's web export, built once by the caller's export_only job; a browser job keeps it instead of building its own (an export of other inputs or baked values is rebuilt, so a stale artifact costs time, never correctness)
+      # the name of an artifact holding this commit's web export, built once by the caller's web-export job; a browser job keeps it instead of building its own (an export of other inputs or baked values is rebuilt, so a stale artifact costs time, never correctness)
       export_artifact:
         type: string
         default: ''
-      # build the web export, upload it as `export_artifact`, and run no test
-      export_only:
-        type: boolean
-        default: false
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN:
         required: false
@@ -84,7 +80,7 @@ on:
       cache_drivers:
         description: JSON object selecting nx, sccache and pnpm drivers
         type: string
-        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
+        default: '{"nx":{"driver":"blob"},"sccache":"blob","pnpm":"github-actions"}'
       platform:
         description: The harness whose tests run
         type: choice
@@ -118,7 +114,6 @@ env:
 
 jobs:
   e2e-tests:
-    if: ${{ !inputs.export_only }}
     name: ${{ inputs.platform }}-e2e-tests${{ inputs.sample > 1 && format(' sample {0}', inputs.sample) || '' }}${{ inputs.shards > 1 && format(' ({0}/{1})', inputs.shard, inputs.shards) || '' }}
     runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-24.04"') }}
     # both jobs build the backends, cold; the browser job also builds the export (about 4 min); the Android one boots the device
@@ -181,7 +176,6 @@ jobs:
         if: ${{ steps.eas_pointer.outcome == 'success' }}
         run: echo "WF_EAS_POINTER_DIR=$RUNNER_TEMP/eas-pointer" >> "$GITHUB_ENV"
       - uses: ./.github/actions/azure-nx-cache
-        continue-on-error: true
         timeout-minutes: 4
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
@@ -359,7 +353,7 @@ jobs:
         timeout-minutes: 15
         run: |
           source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
-          waits_until "the device start wrote its exit code" --within 14m -- test -f "$RUNNER_TEMP/device.rc"
+          waits_until "the device start wrote its exit code" --within 21m -- test -f "$RUNNER_TEMP/device.rc"
           cat "$RUNNER_TEMP/device.log"
           [ "$(cat "$RUNNER_TEMP/device.rc")" = 0 ] || { echo "::error::the device start failed"; exit 1; }
       # goal p0: the one device boots healthy; no test runs on a device that is not (the app's cold start follows this)
@@ -444,55 +438,3 @@ jobs:
         with:
           mode: upload
           job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}${{ inputs.sample > 1 && format('-sample-{0}', inputs.sample) || '' }}
-
-  # the browser export, built once for every shard of the run: the shards bake the same urls (fixed ports, a fixed bearer), so each one finds this
-  # export current and keeps it
-  web-export:
-    if: ${{ inputs.export_only }}
-    name: web-export
-    runs-on: ${{ fromJSON(inputs.runner || '"ubuntu-24.04"') }}
-    timeout-minutes: 30
-    env:
-      BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
-      CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
-      SHA: ${{ inputs.sha || github.sha }}
-      E2E_LEETCODE_BEARER: e2e-loopback-bearer
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ env.SHA }}
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-job
-        with:
-          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
-          job: web-export
-          tailnet: 'false'
-      - uses: ./.github/actions/metro-cache
-        with:
-          mode: restore
-          scope: export
-          suffix: web
-      - name: The urls the backends will have
-        run: |
-          jq -n --arg bearer "$E2E_LEETCODE_BEARER" '{backends: [
-            {env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: "http://127.0.0.1:8789", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}},
-            {env: {EXPO_PUBLIC_AGENT_BASE_URL: "http://127.0.0.1:8787"}}]}' > "$RUNNER_TEMP/backends.json"
-      - name: Export the web app
-        timeout-minutes: 15
-        uses: ./.github/actions/web-export
-        with:
-          betterstack-token: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
-          betterstack-host: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
-      - uses: ./.github/actions/metro-cache
-        if: success()
-        with:
-          mode: save
-          scope: export
-          suffix: web
-      - name: Upload the web export
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ inputs.export_artifact }}
-          path: frontend/mla-tamagui/dist
-          retention-days: 2
-          if-no-files-found: error

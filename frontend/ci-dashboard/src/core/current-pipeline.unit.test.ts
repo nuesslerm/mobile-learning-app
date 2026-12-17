@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Run, Snapshot } from "./contracts";
-import { hitLabel, latestPipeline, pipelineEvidence } from "./current-pipeline";
+import { hitLabel, latestPipeline, pipelineEvidence, preparationStages } from "./current-pipeline";
 
 const run = (id: number, name: string, head_sha = "abc"): Run => ({ id, name, head_sha, status: "completed", conclusion: "success", html_url: `https://example.test/${id}`, created_at: `2026-12-${id}T12:00:00Z`, updated_at: `2026-12-${id}T12:01:00Z` });
 
@@ -31,4 +31,10 @@ describe("current pipeline evidence", () => {
     expect(hitLabel(0, 10)).toBe("0% · 0/10");
     expect(hitLabel(8, 10)).toBe("80% · 8/10");
   });
+});
+
+it("Given parallel Expo preparation and waiting device jobs, when summarized, then progress does not imply tests have run", () => {
+  const job = (name: string, status: string, conclusion: string | null) => ({ id: 1, name, status, conclusion, html_url: "https://example.test/job", started_at: null, completed_at: null });
+  const stages = preparationStages([job("setup", "completed", "success"), job("Expo deploy · EAS Update", "completed", "success"), job("Expo deploy · web export", "in_progress", null), job("android 1/1 / android-e2e-tests", "queued", null)]);
+  expect(stages.map((stage) => stage.state)).toEqual(["Complete", "Running", "Waiting", "Not reported"]);
 });

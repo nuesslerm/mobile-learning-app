@@ -33,3 +33,24 @@ describe("dashboard costs", () => {
     expect([moneyLabel(9.178, "EUR"), moneyLabel(0, "USD")]).toEqual(["€9.18", "$0.00"]);
   });
 });
+
+it("Given partial usage, when parsed, then missing money and measurements stay unavailable", () => {
+  const snapshot = parseCosts({ ...report, providers: [{ provider: "neon", ok: true, spend: null, storedBytes: 123, components: [
+    { category: "compute", status: "unavailable", amount: 0, reason: "No billing access" },
+    { category: "storage", status: "estimate", amount: 2, basis: "monthly-run-rate", usage: { value: 123, unit: "bytes", observedAt: "now" } },
+  ] }] });
+  const provider = snapshot.providers[0]!;
+  expect(provider.ok && provider.spend).toBeNull();
+  expect(provider.ok && provider.egressBytes).toBeNull();
+  expect(provider.components?.[0]?.amount).toBeNull();
+  expect(provider.components?.[1]?.basis).toBe("monthly-run-rate");
+});
+
+it("Given an actual total and component estimates, when parsed, then no estimates are added to the bill", () => {
+  const snapshot = parseCosts({ ...report, providers: [{ ...report.providers[0], spend: 9.18, components: [
+    { category: "storage", status: "estimate", amount: 20, currency: "USD" },
+  ] }] });
+  const provider = snapshot.providers[0]!;
+  expect(provider.ok && provider.spend).toBe(9.18);
+  expect(provider.ok && provider.currency).toBe("EUR");
+});

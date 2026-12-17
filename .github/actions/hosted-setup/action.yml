@@ -78,6 +78,9 @@ runs:
       run: |
         chmod +x "$RUNNER_TEMP"/clis-bin/*
         echo "$RUNNER_TEMP/clis-bin" >> "$GITHUB_PATH"
+        if [ -f "$RUNNER_TEMP/clis-bin/cache-usage.json" ]; then
+          echo "WF_CACHE_USAGE=$RUNNER_TEMP/clis-bin/cache-usage.json" >> "$GITHUB_ENV"
+        fi
     - uses: ./.github/actions/hosted-stats
       with:
         mode: start

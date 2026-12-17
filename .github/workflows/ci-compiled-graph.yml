@@ -66,12 +66,22 @@ jobs:
           apt-packages: "build-essential musl-tools"
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "This commit's wf"
         uses: ./.github/actions/build-wf
         with:
           name: clis
           upload: true
+          sccache-driver: blob
           pin-weights: true
+          pin-costs: true
           bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
       - name: "pnpm install, joined"
         run: |-
@@ -98,7 +108,7 @@ jobs:
           path: "${{ runner.temp }}/plan.json"
           if-no-files-found: error
   eas-android:
-    name: "eas-update · android e2e"
+    name: "Expo deploy · EAS Update"
     needs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.android == 'true')"
@@ -147,6 +157,7 @@ jobs:
     needs:
       - eas-android
       - setup
+      - web-export
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.android_count != '0') && needs.setup.outputs.android == 'true')"
     uses: ./.github/workflows/e2e-tests.yml
     permissions:
@@ -167,25 +178,50 @@ jobs:
       fail-fast: false
       matrix: "${{ fromJSON(needs.setup.outputs.android_matrix) }}"
   web-export:
-    name: web-export
+    name: "Expo deploy · web export"
     needs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.browser == 'true')"
-    uses: ./.github/workflows/e2e-tests.yml
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    with:
-      platform: browser
-      export_only: true
-      export_artifact: web-export-dist
-      sha: "${{ github.sha }}"
-    secrets:
-      BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        with:
+          fetch-depth: 0
+          clean: false
+      - uses: ./.github/actions/setup-job
+        with:
+          job: web-export
+          tailnet: "false"
+      - uses: ./.github/actions/metro-cache
+        with:
+          mode: restore
+          scope: export
+          suffix: web
+      - name: "The urls the backends will have"
+        run: "jq -n --arg bearer e2e-loopback-bearer '{backends: [{env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: \"http://127.0.0.1:8789\", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}}, {env: {EXPO_PUBLIC_AGENT_BASE_URL: \"http://127.0.0.1:8787\"}}]}' > \"$RUNNER_TEMP/backends.json\""
+      - name: "Export the web app"
+        timeout-minutes: 15
+        uses: ./.github/actions/web-export
+        with:
+          betterstack-token: "${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}"
+          betterstack-host: "${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}"
+      - uses: ./.github/actions/metro-cache
+        if: "success()"
+        with:
+          mode: save
+          scope: export
+          suffix: web
+      - name: "Upload the web export"
+        uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+        with:
+          name: web-export-dist
+          path: frontend/mla-tamagui/dist
+          retention-days: 2
+          if-no-files-found: error
   browser:
     name: "${{ matrix.n && format('browser {0}/{1}', matrix.n, matrix.of) || 'browser' }}"
     needs:
+      - eas-android
       - setup
       - web-export
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.browser_count != '0') && needs.setup.outputs.browser == 'true')"
@@ -234,18 +270,16 @@ jobs:
           browser-harness: "true"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: restore
           stage: cli-e2e-tests
           shard: "${{ matrix.n }}"
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
-        continue-on-error: true
         with:
-          driver: azure
-          sccache-driver: github-actions
+          driver: blob
+          sccache-driver: blob
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
@@ -258,9 +292,8 @@ jobs:
         run: "wf test run --lane cli-e2e --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: save
           stage: cli-e2e-tests
           shard: "${{ matrix.n }}"
@@ -311,18 +344,16 @@ jobs:
           references: "true"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: restore
           stage: integration-tests
           shard: "${{ matrix.n }}"
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
-        continue-on-error: true
         with:
-          driver: azure
-          sccache-driver: github-actions
+          driver: blob
+          sccache-driver: blob
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
@@ -330,9 +361,8 @@ jobs:
         run: "wf test run --lane integration --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: save
           stage: integration-tests
           shard: "${{ matrix.n }}"
@@ -360,6 +390,14 @@ jobs:
         with:
           playwright: "true"
           references: "true"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -390,6 +428,14 @@ jobs:
         with:
           playwright: "true"
           references: "true"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -424,18 +470,16 @@ jobs:
           bun: "true"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: restore
           stage: flow-tests
           shard: "${{ matrix.n }}"
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
-        continue-on-error: true
         with:
-          driver: azure
-          sccache-driver: github-actions
+          driver: blob
+          sccache-driver: blob
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
@@ -448,9 +492,8 @@ jobs:
         run: "wf test run --lane rust-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: save
           stage: flow-tests
           shard: "${{ matrix.n }}"
@@ -482,18 +525,16 @@ jobs:
           bun: "true"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: restore
           stage: flow-tests
           shard: "${{ matrix.n }}"
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
-        continue-on-error: true
         with:
-          driver: azure
-          sccache-driver: github-actions
+          driver: blob
+          sccache-driver: blob
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
@@ -506,9 +547,8 @@ jobs:
         run: "wf test run --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
-        continue-on-error: true
         with:
-          driver: github-actions
+          driver: blob
           mode: save
           stage: flow-tests
           shard: "${{ matrix.n }}"

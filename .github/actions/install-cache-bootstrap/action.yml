@@ -1,0 +1,27 @@
+name: Install cache bootstrap
+description: A checksum-pinned wf used only to serve the shared compiler cache while this commit's wf builds.
+inputs:
+  url:
+    description: Immutable release asset URL for the Linux x64 cache bootstrap
+    required: true
+  sha256:
+    description: Committed SHA-256 of that release asset
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify the cache bootstrap
+      shell: bash
+      env:
+        BOOTSTRAP_URL: ${{ inputs.url }}
+        BOOTSTRAP_SHA256: ${{ inputs.sha256 }}
+      run: |
+        test "$RUNNER_OS/$RUNNER_ARCH" = Linux/X64 || { echo "::error::No pinned cache bootstrap for $RUNNER_OS/$RUNNER_ARCH"; exit 1; }
+        [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Invalid cache bootstrap checksum"; exit 1; }
+        dir="$RUNNER_TEMP/wf-cache-bootstrap"
+        mkdir -p "$dir"
+        curl --fail --location --connect-timeout 15 --max-time 120 "$BOOTSTRAP_URL" -o "$dir/wf.tar.gz"
+        printf '%s  %s\n' "$BOOTSTRAP_SHA256" "$dir/wf.tar.gz" | sha256sum -c
+        tar -xzf "$dir/wf.tar.gz" -C "$dir" wf
+        test -x "$dir/wf"
+        echo "WF_CACHE_BOOTSTRAP=$dir/wf" >> "$GITHUB_ENV"

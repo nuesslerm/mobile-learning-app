@@ -214,3 +214,12 @@ details.panel > p { padding: 0 18px; color: var(--text-secondary); }
 .current-pipeline .panel-heading { padding: 0; margin-bottom: 14px; }
 .current-pipeline .stat strong { overflow-wrap: anywhere; }
 .current-pipeline a:not(.button) { text-decoration: underline; text-underline-offset: 3px; }
+.cost-details { margin-top: 12px; font-size: 12px; }
+.cost-details summary { cursor: pointer; color: var(--mint); }
+.cost-details ul { padding-left: 16px; }
+.cost-details li { margin: 12px 0; }
+.cost-details li strong { font-size: 13px; overflow-wrap: anywhere; }
+.cost-details small { overflow-wrap: anywhere; }
+.pipeline-stages { display: flex; flex-wrap: wrap; gap: 12px; padding: 0; list-style: none; }
+.pipeline-stages li { flex: 1 1 150px; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+.pipeline-stages small { display: block; margin-top: 6px; color: var(--text-secondary); }

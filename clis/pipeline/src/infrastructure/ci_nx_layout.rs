@@ -346,6 +346,13 @@ fn layout(rest: &[String]) -> Option<i32> {
                     spec["with"]["eas_update"] = json!("${{ needs.eas-android.result }}");
                     spec["with"]["update_branch"] = json!("e2e");
                 }
+                if lane.has("browser") || lane.has("android") {
+                    for (platform, preparation) in [("browser", WEB_EXPORT), ("android", "eas-android")] {
+                        if lanes.values().any(|lane| lane.has(platform)) && !waits.iter().any(|name| name == preparation) {
+                            waits.push(preparation.to_string());
+                        }
+                    }
+                }
                 spec["needs"] = json!(waits);
                 specs.push(scoped(spec, class_name));
             }
@@ -413,7 +420,8 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"uses": "./.github/actions/mla-registry"}),
         json!({"name": "pnpm install, beside the wf build", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
         json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
-        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": "clis", "upload": true, "pin-weights": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
+        azure_nx_cache_step(),
+        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": "clis", "upload": true, "sccache-driver": "blob", "pin-weights": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "pnpm install, joined", "run": join}),
         json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}", "WF_SHARD_WEIGHTS_FILE": "${{ runner.temp }}/clis-bin/shard-weights.json"},
             "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --github-output"}),
@@ -427,17 +435,22 @@ const WEB_EXPORT: &str = "web-export";
 const WEB_EXPORT_ARTIFACT: &str = "web-export-dist";
 
 /// The browser shards' web export, built once: every shard bakes the same backend urls and bearer (fixed ports), so each keeps the one this job uploads.
-fn web_export_job(template: &Value) -> Value {
-    json!({"id": WEB_EXPORT, "name": WEB_EXPORT, "uses": template["reusable"], "when": GENERATED_WHEN,
-        "with": {"platform": template["platform"], "export_only": true, "export_artifact": WEB_EXPORT_ARTIFACT, "sha": "${{ github.sha }}"},
-        "secrets": {"BWS_CI_DEPLOY_ACCESS_TOKEN": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"},
-        "permissions": {"actions": "read", "contents": "read", "id-token": "write"}})
+fn web_export_job(_template: &Value) -> Value {
+    json!({"id": WEB_EXPORT, "name": "Expo deploy · web export", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
+        {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
+        {"uses": "./.github/actions/setup-job", "with": {"job": "web-export", "tailnet": "false"}},
+        {"uses": "./.github/actions/metro-cache", "with": {"mode": "restore", "scope": "export", "suffix": "web"}},
+        {"name": "The urls the backends will have", "run": "jq -n --arg bearer e2e-loopback-bearer '{backends: [{env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: \"http://127.0.0.1:8789\", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}}, {env: {EXPO_PUBLIC_AGENT_BASE_URL: \"http://127.0.0.1:8787\"}}]}' > \"$RUNNER_TEMP/backends.json\""},
+        {"name": "Export the web app", "timeout-minutes": 15, "uses": "./.github/actions/web-export", "with": {"betterstack-token": "${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}", "betterstack-host": "${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}"}},
+        {"uses": "./.github/actions/metro-cache", "if": "success()", "with": {"mode": "save", "scope": "export", "suffix": "web"}},
+        {"name": "Upload the web export", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": WEB_EXPORT_ARTIFACT, "path": "frontend/mla-tamagui/dist", "retention-days": 2, "if-no-files-found": "error"}}
+    ]})
 }
 
 /// The EAS Update the Android e2e tests load (branch `e2e`, the backends at the emulator's 10.0.2.2), published once before the Android shards; they read its pointer from this run's artifact.
 fn eas_android_job() -> Value {
     let publish = "set -o pipefail\nwf ship eas --platform android --branch e2e --pointer --message \"$(git log -1 --format=%s \"$GITHUB_SHA\")\" | tee \"$RUNNER_TEMP/eas-e2e.log\"\nsummary=$(tail -1 \"$RUNNER_TEMP/eas-e2e.log\")\necho \"group=$(jq -er .group <<<\"$summary\")\" >> \"$GITHUB_OUTPUT\"";
-    json!({"id": "eas-android", "name": "eas-update · android e2e", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
+    json!({"id": "eas-android", "name": "Expo deploy · EAS Update", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
         {"uses": "./.github/actions/setup-job", "with": {"job": "eas-android", "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
         {"uses": "./.github/actions/metro-cache", "with": {"mode": "restore", "scope": "export"}},
@@ -474,7 +487,7 @@ const NEEDS_SCRIPT: &str = "ok=true\nwf ci plan needs --stage integration --shar
 
 /// The Nx cache driver config for wf, and the Azure sign-in it needs on a push to dev.
 fn azure_nx_cache_step() -> Value {
-    json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "continue-on-error": true, "with": {"driver": "azure", "sccache-driver": "github-actions", "azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "account": "${{ vars.AZURE_NX_CACHE_ACCOUNT }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}})
+    json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "with": {"driver": "blob", "sccache-driver": "blob", "azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "account": "${{ vars.AZURE_NX_CACHE_ACCOUNT }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}})
 }
 
 /// One matrix job for a runtime lane: a shard per entry the `lanes` job wrote, each dealing the shared plan by measured seconds.
@@ -539,15 +552,15 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     // the compiler cache and the Nx cache: without them every shard compiles and runs every task cold
     let sccache = template["sccache"].as_str().map(|cache_key| {
         let shard = (index + 1).to_string();
-        let step = |mode: &str| json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "continue-on-error": true, "with": {"driver": "github-actions", "mode": mode, "stage": cache_key, "shard": shard}});
+        let step = |mode: &str| json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "with": {"driver": "blob", "mode": mode, "stage": cache_key, "shard": shard}});
         let mut save = step("save");
         save["if"] = json!("${{ !cancelled() }}");
         (step("restore"), save)
     });
     if let Some((restore, _)) = &sccache {
         steps.push(restore.clone());
-        steps.push(azure_nx_cache_step());
     }
+    steps.push(azure_nx_cache_step());
     for command in template["prepare"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         steps.push(json!({"name": command, "run": command}));
     }
@@ -615,6 +628,9 @@ mod tests {
         let at = |f: &dyn Fn(&Value) -> bool| steps.iter().position(f).unwrap();
         let (install, build, join, plan) = (at(&|s| s["name"] == "pnpm install, beside the wf build"), at(&|s| s["uses"] == "./.github/actions/build-wf"), at(&|s| s["name"] == "pnpm install, joined"), at(&|s| s["id"] == "plan"));
         assert!(install < build && build < join && join < plan);
+        assert_eq!(steps[build]["with"]["sccache-driver"], "blob");
+        assert_eq!(steps[build]["with"]["pin-costs"], true);
+        assert!(at(&|s| s["uses"] == "./.github/actions/azure-nx-cache") < build);
         assert!(steps[install]["run"].as_str().unwrap().ends_with(") &"));
         assert!(job.get("needs").is_none());
     }
@@ -672,6 +688,25 @@ mod tests {
         let deps = at(&|s| s["uses"] == "./.github/actions/install-test-deps");
         assert!(at(&|s| s["name"] == "The test plan") < needs && needs < deps);
         assert_eq!((steps[needs]["env"].clone(), steps[deps]["with"]["playwright"].clone()), (json!({"SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"}), json!("${{ steps.needs.outputs.playwright }}")));
+    }
+
+    #[test]
+    fn given_node_and_rust_lanes_when_built_then_shared_cache_configuration_is_required() {
+        // Given lanes with and without compiler work.
+        for (name, tags) in [("node-flow", vec!["on:node", "run:flow"]), ("rust-flow", vec!["on:rust", "run:flow"])] {
+            // When the generated job is built.
+            let job = lane_matrix_job(name, &template_of(&tags));
+            let steps = job["steps"].as_array().unwrap();
+            let config = steps.iter().find(|step| step["uses"] == "./.github/actions/azure-nx-cache").unwrap();
+            // Then both layers use shared blobs and configuration failure cannot be ignored.
+            assert_eq!(config["with"]["driver"], "blob");
+            assert_eq!(config["with"]["sccache-driver"], "blob");
+            assert_ne!(config["continue-on-error"], true);
+            for cache in steps.iter().filter(|step| step["uses"] == "./.github/actions/sccache-cache") {
+                assert_eq!(cache["with"]["driver"], "blob");
+                assert_ne!(cache["continue-on-error"], true);
+            }
+        }
     }
 
     #[test]

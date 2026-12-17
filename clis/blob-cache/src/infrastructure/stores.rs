@@ -446,7 +446,7 @@ impl Stores {
 
     /// The stores weighed again with each provider's use this month (`placement::used_from_costs`): a spent free tier costs weight.
     pub fn with_usage(&self, used: &BTreeMap<String, Used>) -> Stores {
-        let stores: Vec<(Option<&str>, Used)> = self.members.iter().map(|m| (m.provider, m.provider.and_then(|p| used.get(p)).copied().unwrap_or_default())).collect();
+        let stores: Vec<(Option<&str>, Used)> = self.members.iter().map(|m| (m.provider, m.provider.map(|p| used.get(p).copied().unwrap_or_else(|| Prices::committed().conservative_usage(p, &serde_json::Value::Null))).unwrap_or_default())).collect();
         let weights = Prices::committed().weights(&stores, load_gb());
         let members = self.members.iter().zip(weights).map(|(m, weight)| Member { weight, ..m.again() }).collect();
         Stores::of(members, self.copies)

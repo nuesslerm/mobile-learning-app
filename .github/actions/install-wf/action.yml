@@ -20,6 +20,11 @@ runs:
       with:
         path: ${{ runner.tool_cache }}/clis/${{ steps.tree.outputs.tree }}
         key: wfbin-${{ runner.arch }}-${{ steps.tree.outputs.tree }}-${{ steps.tree.outputs.pin }}
+    - uses: ./.github/actions/install-cache-bootstrap
+      if: ${{ steps.bins.outputs.cache-hit != 'true' && inputs.sccache-driver == 'blob' }}
+      with:
+        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-bbafc271d/wf-cache-linux-x64.tar.gz
+        sha256: dd933e46aa7739e794af657b6ef2b10c04edafbdbccdbb9d31818ce3943f8dec
     - uses: ./.github/actions/sccache-cache
       if: ${{ steps.bins.outputs.cache-hit != 'true' }}
       env:
@@ -30,6 +35,7 @@ runs:
         stage: wf-build
     - shell: bash
       env:
+        SCCACHE_DRIVER: ${{ inputs.sccache-driver }}
         CARGO_TARGET_DIR: ${{ github.workspace }}/../../wf-cargo-target
       run: |
         tree=$(git rev-parse HEAD:clis)
@@ -55,7 +61,12 @@ runs:
           export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
           packages=(); for bin in $bins; do packages+=(-p "$bin"); done
           started_ms=$(date +%s%3N)
-          (cd clis && cargo build --profile deploy --timings "${packages[@]}" --target "$target")
+          cache=()
+          if [ "$SCCACHE_DRIVER" = blob ]; then
+            test -x "${WF_CACHE_BOOTSTRAP:-}" || { echo "::error::The shared compiler cache needs its pinned bootstrap before building wf"; exit 1; }
+            cache=("$WF_CACHE_BOOTSTRAP" cache sccache --)
+          fi
+          (cd clis && "${cache[@]}" cargo build --profile deploy --timings "${packages[@]}" --target "$target")
           mkdir -p "$root" && tmp=$(mktemp -d "$root/.new-XXXXXX")
           for bin in $bins; do cp "$CARGO_TARGET_DIR/$target/deploy/$bin" "$tmp/$bin" && chmod 755 "$tmp/$bin"; done
           chmod 755 "$tmp"

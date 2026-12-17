@@ -13,14 +13,14 @@
   "providers": {
     "r2": {
       "label": "Cloudflare R2 Standard",
-      "storageGbMonth": 0.0185,
+      "storageGbMonth": 0.015,
       "classAPerMillion": 4.5,
       "classBPerMillion": 0.36,
       "egressGb": 0,
       "free": { "storageGb": 10, "classA": 1000000, "classB": 10000000, "egressGb": 0, "egressPerStoredGb": 0 },
       "source": "https://developers.cloudflare.com/r2/pricing/",
       "checked": "2026-12-17",
-      "note": "$0.0185/GB-month is the listed price; an account that started before 2027-01-01 keeps $0.015 until 2027-03-15. Egress is free."
+      "note": "$0.015/GB-month applies to existing subscriptions through 2027-03-14; $0.0185 thereafter (and for new subscriptions from 2027-01-01). Egress is free."
     },
     "b2": {
       "label": "Backblaze B2 (eu-central-003)",

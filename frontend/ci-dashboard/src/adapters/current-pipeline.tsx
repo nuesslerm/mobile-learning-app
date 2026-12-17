@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { Link } from "react-router";
 import type { Run, Snapshot } from "../core/contracts";
 import { seconds } from "../core/contracts";
-import { hitLabel, latestPipeline, pipelineEvidence } from "../core/current-pipeline";
+import { hitLabel, latestPipeline, pipelineEvidence, preparationStages } from "../core/current-pipeline";
 import { readJobs, usePolling } from "./data";
 
 function RunEvidence({ run, snapshot }: { run: Run; snapshot?: Snapshot }) {
@@ -16,6 +16,9 @@ function RunEvidence({ run, snapshot }: { run: Run; snapshot?: Snapshot }) {
         <div><h2>Latest dev pipeline</h2><p>ci-compiled-graph · <code>{run.head_sha.slice(0, 7)}</code> · started {new Date(run.created_at).toLocaleString()}</p></div>
         <a className="button" href={run.html_url}>Open GitHub run ↗</a>
       </div>
+      <ol className="pipeline-stages" aria-label="Deployment and end-to-end test stages">
+        {preparationStages(jobs).map((stage) => <li key={stage.name}><strong>{stage.name}</strong><small>{stage.state}</small></li>)}
+      </ol>
       <section className="stats" aria-label="Current pipeline metrics">
         <article className="stat"><span>Status</span><strong>{(run.conclusion ?? run.status).replaceAll("_", " ")}</strong><small>{jobs.filter((job) => job.status === "completed").length}/{jobs.length} jobs finished</small></article>
         <article className="stat"><span>Wall time</span><strong>{seconds(timing?.wallSeconds)}</strong><small>Queue sum {seconds(timing?.queueSeconds)}</small></article>

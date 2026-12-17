@@ -1890,8 +1890,8 @@ Usage: wf ci [options] [command]
 
 What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
-request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
-everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db`
+request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
+everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci proven` names the shards that already passed on the same inputs, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke, `wf ci cache-misses` gives every task that ran instead of replaying its reason and `wf ci db`
 keeps the CI database (test runs, usage of the commands, health reports, the ledger) and `wf ci observatory` writes the per-lane snapshot of the CI Observatory.
 
 Options:
@@ -1900,15 +1900,35 @@ Options:
 Commands:
   plan <what> [options] Plan a push: tags, tests, legs, mimic.
   live [start]         Update the run's one comment on the pull request.
+  prune [options]      Delete the CI comments of older heads from the pull
+                       request.
   tidy [options]       Free the runner's disk when it is filling.
   preflight [options]  Check at the start that the cache, secrets, services and
                        runner are live and valid.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
-  cost         What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line
+  resources [options]  What each job's runner did (CPU, memory, I/O, pressure) and
+                       what each Nx task saw of it.
+  concurrency [options]
+                       Busy and queued runner slots of the account against the
+                       cap of 20.
+  generate [options]   One GitHub workflow from a job spec.
+  graph [options] [workflow...]
+                       The job graph of workflow files, reusable workflows
+                       expanded and stage-gated jobs dropped.
+  proven [options]     The shards of a stage that already passed on the same
+                       inputs, so they need no runner.
+  cost                 Postgres and blob billing, usage and explicit estimates,
+                       with a separate conservative cache-placement snapshot.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
+  cache-misses [options]
+                       Why each task of this run ran instead of replaying, and
+                       the replay rate per stage.
+  cargo-timings <cargo-timing.html> --started-ms <ms>
+                       The crates a cargo build compiled, one CI unit each, so
+                       the report breaks the build step down.
   compiler-output <export-dir|bundle.js>
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
@@ -2595,7 +2615,7 @@ Options:
 
 ### `wf ci cost`
 
-What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line.
+Postgres and blob billing, measured usage and explicit estimates, with a separate conservative cache-placement snapshot.
 
 Usage: `wf ci cost`
 
@@ -2610,23 +2630,37 @@ wf ci cost
 ```text
 Usage: wf ci cost
 
-What the three build-cache providers cost this month, as one JSON line:
-{ok, schemaVersion, generatedAt, providers: [{provider, ok, source, currency,
-spend, storedBytes, egressBytes, freeTier}]}. The CI dashboard publishes it
-beside metrics.v1.json.
+Postgres and blob billing/usage evidence as one costs.v1.json line:
+{ok, schemaVersion: 1, generatedAt, providers, placement}.
 
-  azure   the billed amount of Cost Management for the cache's resource group
-          (needs `az` signed in with Cost Management Reader), and the storage
-          account's egress and size.
-  r2      Cloudflare's own usage (GraphQL analytics) priced at list price above
-          the free tier (10 GB, 1M Class A, 10M Class B). Needs
-          CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
-  b2      the bucket's size priced at $6 a TB-month above 10 GB; Backblaze has no
-          billing API, so the source says `estimate`. Needs
-          BLOB_S3_READ_CREDENTIAL_B2.
+Each provider has scope, period, currency, collected timestamp and components
+(compute/storage/egress for databases; storage/requests/egress for blobs).
+Components distinguish actual billing, estimates and unavailable cost. Measured
+usage has its own source timestamp. Missing amounts remain null. Snapshot-based
+monthly run rates are not added to month-to-date costs or actual billed totals.
 
-A provider that cannot be read reports ok false with its reason. The exit code is
-always 0.
+  azure     Cost Management ActualCost for the exact cache storage account;
+            Monitor supplies storage, requests and egress independently.
+            Needs az login; billing also needs Cost Management Reader.
+  r2        Cloudflare GraphQL usage, priced from the shared versioned catalog.
+            Needs CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
+            Storage is a monthly run-rate projection; bandwidth excludes small
+            transfers. Contract rates and other storage classes may differ.
+  b2        Live objects in the cache bucket, from BLOB_S3_READ_CREDENTIAL_B2.
+            Snapshot excludes versions/multipart uploads and shared allowances.
+            Account egress needs access to Backblaze usage reports.
+  supabase  Current database bytes from SUPABASE_DB_URL.
+  neon      Current database bytes from NEON_DATABASE_URL.
+            Database credentials do not expose compute/egress billing.
+            Interactive Supabase/Neon management credentials are not used in CI.
+
+The placement object is a separate, legacy-compatible cache-usage snapshot.
+It preserves observed usage and treats unmeasured free allowances as consumed;
+assumedFields and basis identify assumptions, never billing observations.
+Pin .placement as WF_CACHE_USAGE for the same provider weights in every job.
+
+Partial or unavailable providers report their reasons without failing collection.
+The exit code is 0 when a report is produced; usage errors return 2.
 ```
 
 </details>
