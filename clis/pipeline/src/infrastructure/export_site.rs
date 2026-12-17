@@ -17,7 +17,7 @@ const STAMP: &str = "wf-export.json";
 
 /// What an export is built from: the app, its libraries, and what pnpm links them with. The app's other workspace links
 /// (the lockfile names them, e.g. `frontend/libraries/remote-chat-agent-contracts`) come on top.
-const INPUT_ROOTS: [&str; 8] = ["frontend", "libraries", "patches", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "babel.config.cjs"];
+const INPUT_ROOTS: [&str; 9] = ["frontend", "libraries", "patches", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "tsconfig.base.json", "babel.config.cjs"];
 
 /// Source maps go into the export: the browser debugger resolves logpoints and failure stacks through them.
 const SOURCE_MAPS: &str = "--source-maps";

@@ -6243,3 +6243,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - One local sample resolved the six fixture packages in 24.798 s through repeated Nx project queries. A single pnpm workspace query returned the same six paths in 0.344 s. The actual contract suite still uses Nx for task selection and replay.
 - Four local contracts passed in 119.20 s, covering integration replay, CLI E2E selection, direct-change comparison selection, and module cache invalidation.
+
+### 2026-12-17 — #131 isolate the TypeScript file inventory from native Nx hashes
+
+- The hosted setup with a changed TypeScript include list missed all six Nx executable results and took 317 s. sccache recorded 624 hits and 11 misses. The next hosted setup reused all six executable results in 22.013 s, made zero compiler requests, and finished in 173 s.
+- A local hash comparison held source and tool versions constant. Before the split, an include-list edit changed all six deploy hashes through Nx's TypeScript configuration input. With shared compiler options in the base config, the same class of edit changed the root typecheck hash and preserved all six deploy hashes. Changing a shared compiler option still changed all seven hashes. The focused real-Nx regression passed in 4.39 s.

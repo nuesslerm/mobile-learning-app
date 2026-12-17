@@ -94,6 +94,30 @@ fn caused_by(tasks: &[&str], inputs: &[&str]) -> BTreeMap<String, BTreeSet<Strin
 }
 
 #[test]
+fn typescript_file_inventory_keeps_native_hashes_stable() {
+    // Given a workspace with separate compiler options and a file inventory
+    let site = Site::new("tsconfig", "");
+    for config in ["tsconfig.json", "tsconfig.base.json"] {
+        std::fs::copy(repo_root().join(config), site.ws.join(config)).unwrap();
+    }
+    let table = site.ws.parent().unwrap().join("hashes.json");
+    let drift = |mode: &str| site.drift(&[mode, table.to_str().unwrap(), "--projects", "@fx/pure,crate-fx-crate", "--targets", "typecheck,cargo-clippy"], &[]);
+    let (code, saved) = drift("--save");
+    assert_eq!((code, &saved["tasks"]), (0, &json!(2)), "{saved}");
+
+    // When the TypeScript file inventory changes
+    let inventory = site.ws.join("tsconfig.json");
+    let mut config: Value = serde_json::from_slice(&std::fs::read(&inventory).unwrap()).unwrap();
+    config["include"].as_array_mut().unwrap().push(json!("clis/extra/**/*.mts"));
+    std::fs::write(inventory, config.to_string()).unwrap();
+
+    // Then only the TypeScript target has a different hash
+    let (code, report) = drift("--against");
+    assert_eq!((code, &report["same"]), (1, &json!(1)), "{report}");
+    assert_eq!(drifted(&report).into_keys().collect::<Vec<_>>(), ["@fx/pure:typecheck"], "{report}");
+}
+
+#[test]
 fn the_sandbox_and_the_runner_hash_alike() {
     const PURE: [&str; 4] = ["@fx/pure:lint", "@fx/pure:test:flow", "@fx/pure:test:unit", "@fx/pure:typecheck"];
     const NATIVE: [&str; 3] = ["@fx/native:test:flow", "crate-fx-crate:cargo-clippy", "crate-fx-crate:cargo-flow"];

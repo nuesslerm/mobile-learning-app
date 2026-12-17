@@ -319,7 +319,7 @@ pub(crate) fn glob_matches(glob: &str, path: &str) -> bool {
 /// A file that decides which projects exist, how they depend on each other, or what a task hashes.
 pub(crate) fn shapes_the_nx_graph(file: &str) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
-    matches!(file, "nx.json" | ".nxignore" | ".gitignore") || file.starts_with("tooling/nx/") || (file.starts_with("e2e/") && file.ends_with(".lua")) || matches!(name, "package.json" | "project.json" | "Cargo.toml")
+    matches!(file, "nx.json" | ".nxignore" | ".gitignore" | "tsconfig.base.json") || file.starts_with("tooling/nx/") || (file.starts_with("e2e/") && file.ends_with(".lua")) || matches!(name, "package.json" | "project.json" | "Cargo.toml")
 }
 
 /// Files of a crate that cannot move the Nx cache's contract. Only the modules that drive Nx or plan its tasks (`nx.rs`, `test_plan.rs`,
@@ -1362,10 +1362,10 @@ mod tests {
 
     #[test]
     fn the_files_that_shape_the_nx_graph_are_its_config_plugins_test_headers_and_manifests() {
-        for f in ["nx.json", ".nxignore", "tooling/nx/lua.ts", "e2e/voice-edit.lua", "frontend/mla-tamagui/features/settings/package.json", "frontend/mla-tamagui/features/leetcode/project.json", "backend/Cargo.toml"] {
+        for f in ["nx.json", ".nxignore", "tsconfig.base.json", "tooling/nx/lua.ts", "e2e/voice-edit.lua", "frontend/mla-tamagui/features/settings/package.json", "frontend/mla-tamagui/features/leetcode/project.json", "backend/Cargo.toml"] {
             assert!(shapes_the_nx_graph(f), "{f}");
         }
-        for f in ["docs/plan.md", "clis/wf/src/main.rs", "e2e/README.md", "frontend/mla-tamagui/app/_layout.tsx"] {
+        for f in ["docs/plan.md", "tsconfig.json", "clis/wf/src/main.rs", "e2e/README.md", "frontend/mla-tamagui/app/_layout.tsx"] {
             assert!(!shapes_the_nx_graph(f), "{f}");
         }
     }
