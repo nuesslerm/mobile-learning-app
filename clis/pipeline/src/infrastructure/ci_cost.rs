@@ -6,12 +6,12 @@ use serde_json::{json, Value};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+mod b2;
+
 const GB: f64 = 1e9;
 const CLOUDFLARE_ACCOUNT: &str = "93139439d2cb4fccc37162d404fd4160";
 const AZURE_ACCOUNT: &str = "mybuildcache2026";
 const AZURE_GROUP: &str = "rg-build-cache";
-const B2_ENDPOINT: &str = "https://s3.eu-central-003.backblazeb2.com";
-const B2_REGION: &str = "eu-central-003";
 const BUCKET: &str = "mla-sccache";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -154,36 +154,25 @@ fn r2(token: Option<String>, now: &str) -> Value {
     attempt().unwrap_or_else(|why| unavailable("r2", "Cloudflare account", &why, now))
 }
 
-/// The bucket's byte size from the S3 listing: `curl --aws-sigv4` signs the request, the pairs are `ACCESS:SECRET`.
 fn b2(credential: Option<String>, now: &str) -> Value {
     let Some(credential) = credential else { return unavailable("b2", BUCKET, "BLOB_S3_READ_CREDENTIAL_B2 does not resolve", now) };
-    let attempt = || -> Result<Value, String> {
-        let (mut total, mut token) = (0u64, String::new());
-        let started = std::time::Instant::now();
-        let mut pages = 0;
-        loop {
-            pages += 1;
-            if started.elapsed() > TIMEOUT || pages > 1000 { return Err("B2 listing exceeded its page budget; snapshot incomplete".into()); }
-            let mut url = format!("{B2_ENDPOINT}/{BUCKET}?list-type=2");
-            if !token.is_empty() {
-                url.push_str(&format!("&continuation-token={}", cli_http::encode_uri_component(&token)));
-            }
-            let xml = run("curl", &["-sf", "--max-time", "30", "--aws-sigv4", &format!("aws:amz:{B2_REGION}:s3"), "--user", &credential, &url])?;
-            if !xml.contains("<ListBucketResult") { return Err("B2 did not return an object listing".into()); }
-            total += xml.split("<Size>").skip(1).filter_map(|part| part.split('<').next()?.parse::<u64>().ok()).sum::<u64>();
-            match xml.split("<NextContinuationToken>").nth(1).and_then(|part| part.split('<').next()) {
-                Some(next) if xml.contains("<IsTruncated>true") => token = next.to_string(),
-                _ => break,
-            }
-        }
-        let storage = estimate(measured(component("storage", "B2 S3 ListObjectsV2 + shared price catalog", "Live-object snapshot only; excludes versions/multipart uploads and account-wide allowances"), total as f64, "bytes", now), Prices::committed().storage_list_cost("b2", total as f64 / GB).ok_or("B2 price unavailable")?, "monthly-run-rate");
-        let requests = estimate(component("requests", "Backblaze B2 pricing", "Transactions are free; request counts unavailable without usage reports"), 0.0, "month-to-date");
-        let egress = component("egress", "Backblaze usage reports", "Bucket-scoped object key does not supply billing-account usage reports; egress and 3x allowance consumption unknown");
-        let mut row = report("b2", BUCKET, &format!("{}-01T00:00:00Z", &now[..7]), now, vec![storage, requests, egress]);
-        row["storedBytes"] = json!(total);
-        Ok(row)
+    b2_report(b2::live_bytes(&credential), now)
+}
+
+fn b2_report(total: Result<u64, String>, now: &str) -> Value {
+    let total = match total {
+        Ok(bytes) => bytes,
+        Err(reason) => return unavailable("b2", BUCKET, &reason, now),
     };
-    attempt().unwrap_or_else(|why| unavailable("b2", BUCKET, &why, now))
+    let Some(cost) = Prices::committed().storage_list_cost("b2", total as f64 / GB) else {
+        return unavailable("b2", BUCKET, "B2 price unavailable", now);
+    };
+    let storage = estimate(measured(component("storage", "B2 Native b2_list_file_names + shared price catalog", "Live-object snapshot only; excludes versions/multipart uploads and account-wide allowances"), total as f64, "bytes", now), cost, "monthly-run-rate");
+    let requests = estimate(component("requests", "Backblaze B2 pricing", "Transactions are free; request counts unavailable without usage reports"), 0.0, "month-to-date");
+    let egress = component("egress", "Backblaze usage reports", "Bucket-scoped object key does not supply billing-account usage reports; egress and 3x allowance consumption unknown");
+    let mut row = report("b2", BUCKET, &format!("{}-01T00:00:00Z", &now[..7]), now, vec![storage, requests, egress]);
+    row["storedBytes"] = json!(total);
+    row
 }
 
 fn postgres(provider: &str, uri: Option<String>, now: &str) -> Value {
