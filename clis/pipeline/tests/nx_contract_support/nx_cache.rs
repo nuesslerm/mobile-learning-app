@@ -1,5 +1,5 @@
 //! The contract tests use a copy of the real Nx workspace. Task doubles write a log so tests can distinguish execution from replay.
-use crate::support::{lane_plan, lane_task, repo_root, run_wf, RunOpts, RunResult};
+use crate::support::{lane_plan, lane_task, repo_root, run_wf, spawn_bin, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -9,6 +9,7 @@ use std::time::Duration;
 pub(crate) const BROWSER: [&str; 4] = ["app-routes", "editor-typing", "tamil-writing", "voice-edit"];
 pub(crate) const ANDROID: [&str; 1] = ["tamil-native"];
 pub(crate) const HARNESS: [&str; 2] = ["@tooling/browser-harness", "@tooling/device-frame-ui"];
+const NODE_CHECKS: [(&str, &str); 3] = [("typecheck", "typecheck"), ("lint", "lint"), ("unit", "test:unit")];
 pub(crate) const SERVICES: [&str; 4] = ["@app/leetcode-auth-cookie-capture", "@app/leetcode-backend", "@app/remote-chat-agent", "@backend/reporting-service"];
 pub(crate) const CRATES: [&str; 17] = ["agent-config-sync", "cdp", "cli-http", "harness-flow", "knowledge", "rca-core", "rca-ladder", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"];
 
@@ -106,15 +107,38 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         }).collect()
     }
 
-    pub(crate) fn wf(&self, args: &[&str], env: &[(&str, &str)]) -> RunResult {
-        let mut opts = RunOpts::default().bin_dir(&self.bin).cwd(self.dir.path()).timeout(Duration::from_secs(300)).env("WF_TEST_REPO", &self.dir.path().display().to_string()).env("RAN_LOG", &self.log.display().to_string()).env("NX_DAEMON", "false").env("WF_NX_WHY", "0")
+    fn run_options(&self) -> RunOpts {
+        RunOpts::default().bin_dir(&self.bin).cwd(self.dir.path()).timeout(Duration::from_secs(300)).env("WF_TEST_REPO", &self.dir.path().display().to_string()).env("RAN_LOG", &self.log.display().to_string()).env("NX_DAEMON", "false").env("WF_NX_WHY", "0")
             // the copy shares the installed node_modules, so pnpm's check before `run` would reinstall it
             .env("pnpm_config_verify_deps_before_run", "false")
-            .env("WF_E2E_BIN", &self.bin.join("wf").display().to_string());
+            .env("WF_E2E_BIN", &self.bin.join("wf").display().to_string())
+    }
+
+    pub(crate) fn wf(&self, args: &[&str], env: &[(&str, &str)]) -> RunResult {
+        let mut opts = self.run_options();
         for (k, v) in env {
             opts = opts.env(k, v);
         }
         run_wf(args, &opts)
+    }
+
+    pub(crate) fn run_node_checks(&self, projects: &[&str]) -> BTreeSet<String> {
+        let _ = std::fs::remove_file(&self.log);
+        let targets = NODE_CHECKS.map(|(_, target)| target).join(",");
+        let projects = projects.join(",");
+        let args = ["run-many", "-t", &targets, "-p", &projects, "--parallel=4", "--outputStyle=stream"];
+        let opts = self.run_options().env("NX_ISOLATE_PLUGINS", "false").env("NX_NO_CLOUD", "true");
+        let mut nx = spawn_bin(&self.path("node_modules/.bin/nx"), &args, &opts);
+        assert_eq!(nx.wait(Duration::from_secs(300)), Some(0), "{}", nx.out());
+        self.ran_tasks()
+    }
+
+    fn ran_tasks(&self) -> BTreeSet<String> {
+        match std::fs::read_to_string(&self.log) {
+            Ok(log) => log.lines().map(str::to_string).collect(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeSet::new(),
+            Err(error) => panic!("{}: {error}", self.log.display()),
+        }
     }
 
     pub(crate) fn plan(&self, lane: &str, tags: &[&str], tests: Vec<Value>) -> PathBuf {
@@ -152,8 +176,7 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         let _ = std::fs::remove_file(&self.log);
         let out = self.aside.path().join(format!("out-{lane}"));
         let r = self.wf(&["test", "run", "--lane", lane, "--plan", plan.to_str().unwrap(), "--sha", sha, "--out", out.to_str().unwrap()], env);
-        let ran = std::fs::read_to_string(&self.log).unwrap_or_default().lines().map(str::to_string).collect();
-        (r, ran)
+        (r, self.ran_tasks())
     }
 
     /// Commits nothing with `message` at the copy's head (the first call makes the copy a git repository) and returns the sha.
@@ -198,7 +221,7 @@ pub(crate) fn package_plan(w: &Workspace) -> PathBuf {
 }
 
 pub(crate) fn checks(projects: &[&str]) -> Vec<Value> {
-    projects.iter().flat_map(|project| [("typecheck", "typecheck"), ("lint", "lint"), ("unit", "test:unit")]
+    projects.iter().flat_map(|project| NODE_CHECKS
         .map(|(kind, target)| lane_task(kind, &format!("{project}:{target}"), project))).collect()
 }
 

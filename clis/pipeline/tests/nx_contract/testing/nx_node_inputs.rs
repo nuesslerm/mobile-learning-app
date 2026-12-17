@@ -1,15 +1,14 @@
-use crate::nx_cache::{package_plan, ran, Workspace, HARNESS};
+use crate::nx_cache::{ran, Workspace, HARNESS};
 use std::collections::BTreeSet;
 
 #[test]
 fn given_warm_node_checks_when_an_input_changes_then_only_its_consumers_rerun() {
     // Given all package checks ran and replayed once
     let w = Workspace::copy();
-    let packages = package_plan(&w);
     let pkg = |names: &[&str], scripts: &[&str]| -> BTreeSet<String> { names.iter().flat_map(|n| scripts.iter().map(move |s| format!("{n} {s}"))).collect() };
-    let (r, did) = w.run_lane("node-checks", &packages, &[]);
-    assert_eq!((r.exit_code, did), (0, pkg(&HARNESS, &["typecheck", "lint", "test:unit"])), "{}", r.stderr);
-    assert_eq!(w.run_lane("node-checks", &packages, &[]).1, ran(&[]));
+    let checks = || w.run_node_checks(&HARNESS);
+    assert_eq!(checks(), pkg(&HARNESS, &["typecheck", "lint", "test:unit"]));
+    assert_eq!(checks(), ran(&[]));
 
     // When each input changes, Then only the expected checks run
     let typecheck_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
@@ -20,7 +19,7 @@ fn given_warm_node_checks_when_an_input_changes_then_only_its_consumers_rerun() 
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     for (what, file, expected) in typecheck_cases {
-        w.with_edit(file, || assert_eq!(w.run_lane("node-checks", &packages, &[]).1, expected, "{what}: {file}"));
+        w.with_edit(file, || assert_eq!(checks(), expected, "{what}: {file}"));
     }
-    assert_eq!(w.run_lane("node-checks", &packages, &[]).1, ran(&[]));
+    assert_eq!(checks(), ran(&[]));
 }

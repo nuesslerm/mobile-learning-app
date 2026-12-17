@@ -18,9 +18,14 @@ runs:
         if [[ -n "${BUILD_CACHE_READ_STORES:-}" ]]; then
           stores="$BUILD_CACHE_READ_STORES"
         else
-          stores=$(BWS_ACCESS_TOKEN="${BWS_CI_DEPLOY_ACCESS_TOKEN:?missing CI vault token}" bws secret list --output json |
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+          read_profile() {
+            local entries
+            entries=$(BWS_ACCESS_TOKEN="${BWS_CI_DEPLOY_ACCESS_TOKEN:?missing CI vault token}" bws secret list --output json) || return
             jq -er '[.[] | select(.key == "BUILD_CACHE_READ_STORES") | .value]
-              | if length == 1 and (.[0] | type) == "string" then .[0] else error("Expected one build-cache read profile") end')
+              | if length == 1 and (.[0] | type) == "string" then .[0] else error("Expected one build-cache read profile") end' <<< "$entries"
+          }
+          stores=$(waits_retry "read build-cache profile" --attempts 3 --first 1s --longest 4s -- read_profile)
         fi
         required=$(printf '%s' "$stores" | jq -Rsr '
           [split(",")[] | gsub("^\\s+|\\s+$"; "") | select(length > 0 and (startswith("-") | not))]
