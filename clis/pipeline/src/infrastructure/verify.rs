@@ -158,7 +158,7 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &library_versions {
         wf_kit::wf_err!("wf: library version rule broken ({found})");
     }
-    let db_drift = crate::db_drift::check(root, false, false).findings;
+    let db_drift = crate::db_drift::check(root, false, None).findings;
     for found in &db_drift {
         wf_kit::wf_err!("wf: database package drift ({found})");
     }
@@ -682,7 +682,7 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
 
 /// A staged `.rs` file in a crate's `domain/` or `application/` ring runs that crate's unit tests for the touched rings only
 /// (`cargo test --lib -- domain:: application::`): the outer rings are tested at push and in CI, as the doc's table says.
-fn rust_ring_gate(root: &Path, files: &[String]) -> i32 {
+fn rust_ring_gate(root: &Path, files: &[String], gate: Option<&NxGate>) -> i32 {
     let mut crates: std::collections::BTreeMap<String, std::collections::BTreeSet<&str>> = std::collections::BTreeMap::new();
     for file in files {
         let Some((dir, rest)) = file.split_once("/src/") else { continue };
@@ -691,20 +691,39 @@ fn rust_ring_gate(root: &Path, files: &[String]) -> i32 {
             crates.entry(dir.to_string()).or_default().insert(ring);
         }
     }
-    for (dir, rings) in crates {
-        let filters: Vec<String> = rings.iter().map(|ring| format!("{ring}::")).collect();
-        println!("verify: cargo test --lib {dir} {}", filters.join(" "));
-        let status = Command::new("cargo").args(["test", "--quiet", "--manifest-path"]).arg(root.join(&dir).join("Cargo.toml")).args(["--lib", "--"]).args(&filters).current_dir(root).status();
-        match status {
-            Ok(status) if status.success() => {}
-            Ok(status) => return status.code().unwrap_or(1),
+    if crates.is_empty() {
+        return 0;
+    }
+    let shim = if gate.is_some() {
+        None
+    } else {
+        match wf_bucket::cache::Shim::start_with(root, wf_bucket::cache::Scope::Staged, wf_bucket::cache::Layers { nx: false, sccache: true }) {
+            Ok(shim) => shim,
             Err(error) => {
-                wf_kit::wf_err!("wf: cargo test {dir}: {error}");
+                wf_kit::wf_err!("wf: {error}");
                 return 1;
             }
         }
+    };
+    let env = gate.map_or_else(|| wf_bucket::cache::env_of(&shim), NxGate::env);
+    let mut code = 0;
+    for (dir, rings) in crates {
+        let filters: Vec<String> = rings.iter().map(|ring| format!("{ring}::")).collect();
+        println!("verify: cargo test --lib {dir} {}", filters.join(" "));
+        let status = Command::new("cargo").args(["test", "--quiet", "--manifest-path"]).arg(root.join(&dir).join("Cargo.toml"))
+            .args(["--lib", "--"]).args(&filters).current_dir(root).envs(env.iter().map(|(key, value)| (*key, value))).status();
+        code = match status {
+            Ok(status) => status.code().unwrap_or(1),
+            Err(error) => {
+                wf_kit::wf_err!("wf: cargo test {dir}: {error}");
+                1
+            }
+        };
+        if code != 0 {
+            break;
+        }
     }
-    0
+    wf_bucket::cache::finish(shim, code)
 }
 
 fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
@@ -778,9 +797,9 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     if fixtures != 0 {
         return Some(fixtures);
     }
-    let rust = rust_ring_gate(&root, &files);
+    let rust = rust_ring_gate(&root, &files, gate.as_ref());
     if rust != 0 {
-        return Some(rust);
+        return Some(wf_bucket::cache::finish(gate.and_then(|g| g.shim), rust));
     }
     if let Some(g) = &gate {
         let bundle_code = run_project_checks(g, &root, &checks, &["check:bundle"]);
@@ -922,12 +941,25 @@ pub fn budget(args: &[String]) -> Option<i32> {
         return Some(i32::from(!report.findings.is_empty()));
     }
     if p.flag("db-drift") {
-        let report = crate::db_drift::check(&root, p.flag("write"), p.flag("bindings"));
+        let bindings = p.flag("bindings");
+        let shim = if bindings {
+            match wf_bucket::cache::Shim::start_with(&root, wf_bucket::cache::Scope::Tree, wf_bucket::cache::Layers { nx: false, sccache: true }) {
+                Ok(shim) => shim,
+                Err(error) => {
+                    wf_kit::wf_err!("wf: {error}");
+                    return Some(1);
+                }
+            }
+        } else {
+            None
+        };
+        let env = wf_bucket::cache::env_of(&shim);
+        let report = crate::db_drift::check(&root, p.flag("write"), bindings.then_some(env.as_slice()));
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: database package drift ({found})");
         }
-        return Some(i32::from(!report.findings.is_empty()));
+        return Some(wf_bucket::cache::finish(shim, i32::from(!report.findings.is_empty())));
     }
     if p.flag("library-versions") {
         if p.flag("write-known") {

@@ -90,7 +90,7 @@ impl Workspace {
         executable(&w.stub.path().join("bin/node"), &node_stub(&node));
         executable(&w.stub.path().join("bin/nx"), &nx_stub(&node));
         executable(&w.stub.path().join("bin/wf"), &wf_stub(&node));
-        executable(&w.stub.path().join("bin/cargo"), &wf_stub(&node).replace("tool: 'wf'", "tool: 'cargo'"));
+        executable(&w.stub.path().join("bin/cargo"), &wf_stub(&node).replace("tool: 'wf'", "tool: 'cargo', compilerCache: process.env.SCCACHE_WEBDAV_ENDPOINT || null"));
         // The fixture owns its tool versions; the host's mise must not replace its doubles.
         executable(&w.stub.path().join("bin/mise"), "#!/bin/sh\nexit 1\n");
         executable(&w.stub.path().join("bin/sccache"), "#!/bin/sh\ncase \"$1\" in --version) echo sccache-fixture;; --stop-server) printf 'Cache hits  0\\nCache misses  0\\nCache write errors  0\\n';; esac\n");
@@ -140,8 +140,12 @@ impl Workspace {
 
     /// What each `nx` call of the last run saw of the build cache: its server, `NO_PROXY`, `NX_SKIP_NX_CACHE` and the e2e nonce `WF_E2E_FRESH`.
     fn nx_calls(&self) -> Vec<Value> {
+        self.tool_calls("nx")
+    }
+
+    fn tool_calls(&self, tool: &str) -> Vec<Value> {
         let log = std::fs::read_to_string(self.stub.path().join("calls.log")).unwrap_or_default();
-        log.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|c| c["tool"] == "nx").collect()
+        log.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|c| c["tool"] == tool).collect()
     }
 
     /// Each call as `<tool> <argv> @<cwd relative to the repo>`.
@@ -196,12 +200,60 @@ fn a_staged_domain_or_application_file_runs_that_crates_unit_tests_for_those_rin
 
     // Then one cargo test runs the core's two inner rings, and the outer ring runs none
     assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
-    let cargo: Vec<Vec<String>> = std::fs::read_to_string(w.stub.path().join("calls.log")).unwrap_or_default().lines()
-        .map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|c| c["tool"] == "cargo")
+    let cargo: Vec<Vec<String>> = w.tool_calls("cargo").iter()
         .map(|c| c["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect()).collect();
     assert_eq!(cargo.len(), 1, "{cargo:?}");
     assert!(cargo[0].last().is_some_and(|last| last == "domain::" || last == "application::") && cargo[0].contains(&"domain::".to_string()) && cargo[0].contains(&"application::".to_string()), "{cargo:?}");
     assert!(cargo[0].iter().any(|a| a.ends_with("backend/svc/core/Cargo.toml")), "{cargo:?}");
+}
+
+#[test]
+fn staged_rust_ring_tests_use_the_shared_compiler_cache_with_or_without_nx_work() {
+    // Given a staged inner-ring change and a reachable shared cache
+    let w = Workspace::new();
+    let rust = "backend/svc/core/src/domain/rule.rs";
+    let ts = "libraries/a/x.ts";
+    w.put("backend/svc/core/Cargo.toml", "[package]\nname = \"svc-core\"\n");
+    w.put(rust, "");
+    w.put(ts, "export const x = 1;\n");
+    git(w.repo.path(), &["add", "."]);
+    let (_, links) = fake_bucket(&[]);
+    let env = borrowed(&links);
+
+    // When the gate runs the Rust change alone and beside a TypeScript change
+    for (files, nx) in [(["--files", rust].as_slice(), false), (&["--files", rust, ts], true)] {
+        let run = w.staged(files, json!([]), &env);
+        assert_eq!(run.exit_code, 0, "{run:?}");
+        let cargo = w.tool_calls("cargo");
+        // Then Cargo receives a compiler cache endpoint even without an Nx child
+        assert_eq!(cargo.len(), 1, "{cargo:?}");
+        assert!(cargo[0]["compilerCache"].as_str().is_some_and(|url| url.starts_with("http://127.0.0.1:")), "{cargo:?}");
+        assert_eq!(!w.nx_calls().is_empty(), nx);
+        assert_eq!(run.stderr.matches("\"kind\":\"sccache\"").count(), 1, "{}", run.stderr);
+    }
+}
+
+#[test]
+fn database_binding_export_starts_cargo_with_the_shared_compiler_cache() {
+    // Given a database package and a reachable shared cache
+    let w = Workspace::new();
+    std::fs::create_dir_all(w.repo.path().join("dbs/example/bindings")).unwrap();
+    std::fs::write(w.stub.path().join("exits.json"), "[]").unwrap();
+    let (_, links) = fake_bucket(&[]);
+    let mut opts = RunOpts::default().bin_dir(&w.stub.path().join("bin")).cwd(w.repo.path()).clean_env().env("STUB_DIR", w.stub.path().to_str().unwrap());
+    for (key, value) in borrowed(&links) {
+        opts = opts.env(key, value);
+    }
+    // When the standalone command exports bindings and writes the schema barrel
+    let run = run_wf(&["check", "--db-drift", "--bindings", "--write"], &opts);
+    // Then Cargo sees the compiler endpoint and verification finishes successfully
+    assert_eq!(run.exit_code, 0, "{run:?}");
+    let report: Value = serde_json::from_str(&run.stdout).unwrap();
+    assert_eq!(report["bindingsExported"], true);
+    let cargo = w.tool_calls("cargo");
+    assert_eq!(cargo.len(), 1, "{cargo:?}");
+    assert!(cargo[0]["compilerCache"].as_str().is_some_and(|url| url.starts_with("http://127.0.0.1:")), "{cargo:?}");
+    assert!(w.repo.path().join("dbs/example/ts/src/schema/index.ts").is_file());
 }
 
 #[test]
