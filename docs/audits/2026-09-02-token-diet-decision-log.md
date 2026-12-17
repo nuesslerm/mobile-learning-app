@@ -5998,3 +5998,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - A loopback cold/warm compile ran in 2.681 s and 2.016 s respectively (one sample each). Each recorded one sccache session event with typed compiler, WebDAV and store measurements. The cold compile missed once, stored one object, and the fresh warm compile hit once. Seeding and local gauges remain distinct from console records.
 - The cache flow suite passed all 74 tests. Two unrelated Git fixtures initially failed because global signing could not run in their temporary repository. Their setup now isolates the temporary repository from global Git config and checks every command result. The real commit continues using the configured signing key.
 - Nine report parser units and the mixed-format report/health fixture passed. The fixture verifies exact task and compiler totals and retained-object failures across historical lines and new events. The Cargo timing wrapper passed shell lint and fixtures for successful and failed timing collection.
+
+### 2026-12-17 — #131 dashboard trace coverage pilot
+
+- The existing frontend I/O tracing rule found three direct dashboard fetch sites. They now pass through the traced JSON reader. Both dashboard entry points install a browser User Timing exporter that retains the latest 64 HTTP spans without a network sink.
+- The package lint uses the existing guard and builds its plugin first through a tagged, cached Nx dependency. The normal cache-enabled Nx lint completed two misses in 21.0 s. An isolated bare fetch failed with `mobile-learn/no-untraced-io`. Direct lint measured 0.78 s against 0.53 s before the guard (one sample each).
+- Typecheck, 36 unit/contract tests, production build and CI graph check passed. User Timing fixtures observe success, HTTP error and network failure with trace and span IDs, and verify bounded retention.

@@ -2,18 +2,16 @@ import { useCallback } from "react";
 
 import { seconds } from "../core/contracts";
 import { lanesOverTarget, parseLanes, rateLabel, type Lane, type LaneSnapshot } from "../core/lanes";
-import { usePolling } from "./data";
+import { readJson, usePolling } from "./data";
 
 const lanesUrl = new URL("ci-lanes.v1.json", document.baseURI).href;
 
 async function readLanes(signal: AbortSignal): Promise<LaneSnapshot> {
-  const response = await fetch(lanesUrl, { signal, cache: "no-cache" });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
-  return parseLanes(await response.json());
+  return parseLanes(await readJson(lanesUrl, signal));
 }
 
 function Row({ lane, targetS }: { lane: Lane; targetS: number }) {
-  const units = [...lane.oversizedUnits.map((u) => `${u.unit} ${seconds(u.weightS)}`)];
+  const units = lane.oversizedUnits.map((u) => `${u.unit} ${seconds(u.weightS)}`);
   const moved = lane.disagreeingUnits.map((u) => `${u.unit} ${seconds(u.weightS)} → ${seconds(u.lastS)}`);
   return (
     <tr>

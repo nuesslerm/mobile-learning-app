@@ -1,3 +1,4 @@
+import { tracedFetch } from "@lib/tracing";
 import { useEffect, useState } from "react";
 
 import { parseSnapshot, type Job, type Run } from "../core/contracts";
@@ -30,29 +31,29 @@ export function usePolling<T>(read: (signal: AbortSignal) => Promise<T>, interva
   return result;
 }
 
-async function get<T>(url: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal, cache: "no-cache" });
+export async function readJson<T>(url: string, signal: AbortSignal): Promise<T> {
+  const response = await tracedFetch(url, { signal, cache: "no-cache" });
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
   return response.json();
 }
 
 export async function readSnapshot(signal: AbortSignal) {
-  return parseSnapshot(await get<unknown>(snapshotUrl, signal));
+  return parseSnapshot(await readJson<unknown>(snapshotUrl, signal));
 }
 
 export async function readRuns(signal: AbortSignal) {
-  if (preview) return get<{ workflow_runs: Run[] }>("preview-runs.json", signal);
-  return get<{ workflow_runs: Run[] }>(`${api}/runs?branch=dev&per_page=100`, signal);
+  if (preview) return readJson<{ workflow_runs: Run[] }>("preview-runs.json", signal);
+  return readJson<{ workflow_runs: Run[] }>(`${api}/runs?branch=dev&per_page=100`, signal);
 }
 
 export async function readJobs(id: string, signal: AbortSignal) {
   if (preview) {
-    const example = await get<{ runId: string; jobs: Job[] }>("preview-jobs.json", signal);
+    const example = await readJson<{ runId: string; jobs: Job[] }>("preview-jobs.json", signal);
     if (example.runId === id) return example;
   }
   const pages = [];
   for (let page = 1; page <= 4; page += 1) {
-    const data = await get<{ jobs: Job[]; total_count: number }>(`${api}/runs/${id}/jobs?per_page=100&page=${page}`, signal);
+    const data = await readJson<{ jobs: Job[]; total_count: number }>(`${api}/runs/${id}/jobs?per_page=100&page=${page}`, signal);
     pages.push(...data.jobs);
     if (pages.length >= data.total_count) break;
   }

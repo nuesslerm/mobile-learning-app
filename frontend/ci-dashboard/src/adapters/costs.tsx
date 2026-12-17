@@ -2,16 +2,14 @@ import { useCallback } from "react";
 
 import { bytesLabel } from "../core/contracts";
 import { freeTierUsed, moneyLabel, nearingFreeTier, parseCosts, type CostComponent, type CostSnapshot, type ProviderCost } from "../core/costs";
-import { usePolling } from "./data";
+import { readJson, usePolling } from "./data";
 
 const costsUrl = new URL("costs.v1.json", document.baseURI).href;
 const LABELS: Record<string, string> = { azure: "Azure Blob", r2: "Cloudflare R2", b2: "Backblaze B2", supabase: "Supabase Postgres", neon: "Neon Postgres" };
 const SOURCES: Record<string, string> = { billed: "actual billed total", "usage-at-list-price": "usage estimate", estimate: "estimate" };
 
 async function readCosts(signal: AbortSignal): Promise<CostSnapshot> {
-  const response = await fetch(costsUrl, { signal, cache: "no-cache" });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
-  return parseCosts(await response.json());
+  return parseCosts(await readJson(costsUrl, signal));
 }
 
 function Component({ item }: { item: CostComponent }) {

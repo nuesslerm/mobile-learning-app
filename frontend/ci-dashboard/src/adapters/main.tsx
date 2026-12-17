@@ -24,6 +24,7 @@ import { lcpTrend, screenTimings, slowestCalls } from "../core/traces";
 import { CostPanel } from "./costs";
 import { CurrentPipeline } from "./current-pipeline";
 import { LanesPanel } from "./lanes";
+import { installDashboardTracing } from "./tracing";
 import "./style.css";
 
 const emptyRuns: Run[] = [];
@@ -2549,6 +2550,7 @@ function SignIn({ client }: { client?: PublicClientApplication }) {
 }
 
 async function start() {
+  installDashboardTracing();
   const root = createRoot(document.getElementById("root")!);
   const showDashboard = () => root.render(<StrictMode><RouterProvider router={router} /></StrictMode>);
   if (preview) {

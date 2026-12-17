@@ -8,7 +8,16 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
-    "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings"
+    "lint": "oxlint -c .oxlintrc.json --deny-warnings"
+  },
+  "nx": {
+    "implicitDependencies": ["@lib/lint-rules"],
+    "targets": {
+      "lint": {
+        "dependsOn": [{ "projects": ["@lib/lint-rules"], "target": "build" }],
+        "inputs": ["default", "archRules", "^production"]
+      }
+    }
   },
   "dependencies": {
     "@azure/msal-browser": "^4.25.0",
