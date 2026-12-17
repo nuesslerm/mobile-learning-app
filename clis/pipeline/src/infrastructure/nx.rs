@@ -150,7 +150,7 @@ pub fn run_gate(nx: &Path, root: &Path, targets: &str, projects: &[String], para
     }
     let since = std::time::SystemTime::now();
     let Ok(out) = cmd.output() else { return Gated { code: 1, tasks: 0, replayed: 0 } };
-    crate::infrastructure::nx_ledger::why(since, "gate");
+    crate::infrastructure::nx_ledger::why(since);
     let code = out.status.code().unwrap_or(1);
     let stdout = String::from_utf8_lossy(&out.stdout);
     if code != 0 {

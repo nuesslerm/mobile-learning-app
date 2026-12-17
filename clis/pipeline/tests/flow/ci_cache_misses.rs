@@ -226,19 +226,20 @@ fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_rec
             ("WF_CACHE_STAGE", "core-tests-1of3".to_string()),
             ("WF_CACHE_RESTORED_KEY", "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1".to_string()),
             ("WF_CACHE_RESTORE_FILE", snapshot),
-            ("WF_NX_WHY", "0".to_string()),
+            ("WF_NX_WHY", "1".to_string()),
         ],
     );
 
     // Then the task's row names the workflow, job, attempt, cache stage and restored key, and says the directory held the hash while Nx's table did not
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
+    assert!(!r.stderr.contains("wf: nx why "), "the lane blocked on input history: {}", r.stderr);
     let rows = Connection::open(Path::new(&db))
         .unwrap()
-        .query("SELECT WORKFLOW, GH_JOB, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'")
+        .query("SELECT HASH, WORKFLOW, GH_JOB, ATTEMPT, CACHE_STAGE, RESTORED_KEY, DIR_HAS_HASH, DB_HAS_HASH, MISS_REASON FROM CI_TASK WHERE TASK = 'app:typecheck'")
         .unwrap_or_else(|e| panic!("{e}: the stage wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
     assert_eq!(
         rows,
-        vec![json!({ "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
+        vec![json!({ "hash": "42", "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
     );
 }
 

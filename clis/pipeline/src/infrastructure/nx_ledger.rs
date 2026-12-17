@@ -167,7 +167,6 @@ pub(crate) fn emit(since: SystemTime, scope: super::ci_units::RunScope<'_>, targ
     let units = crate::infrastructure::ci_units::spans(&std::env::var("GITHUB_RUN_ID").unwrap_or_default(), scope, &tasks);
     crate::infrastructure::ci_units::record(&units);
     report(scope, target, &tasks, &units, &tests);
-    why(since, "stage");
     flaky
 }
 
@@ -175,16 +174,15 @@ fn has_flaky(tests: &[wf_bucket::ci_db::TestRow]) -> bool {
     tests.iter().any(|t| t.outcome == crate::infrastructure::ci_tests::FLAKY)
 }
 
-/// The misses of the Nx run that started at `since`, each explained against the earlier runs of its task, and this run's inputs recorded
-/// for the next one (`wf: nx why {...}` on stderr: `wf cache nx --help` has the schema). A gate run says nothing unless something is wrong.
-pub fn why(since: SystemTime, kind: &str) {
+/// Records the local gate's cache input history and reports a failed diagnosis.
+pub fn why(since: SystemTime) {
     let Some(home) = std::env::var_os("HOME").filter(|_| wf_bucket::nx_why::enabled()) else { return };
     let tasks = wf_bucket::nx_why::run_tasks(Path::new(&home), since);
     if tasks.is_empty() {
         return;
     }
     let report = wf_bucket::nx_why::report(&crate::infrastructure::e2e_tests::repo(), &tasks, true);
-    if kind == "stage" || report["ok"] != true {
+    if report["ok"] != true {
         eprintln!("wf: nx why {report}");
     }
 }

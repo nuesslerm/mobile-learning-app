@@ -20,6 +20,8 @@ The R2 cost panel uses Cloudflare's rated billing-cycle usage for the total, sto
 
 Each cache layer writes one `cache.session.finished` JSON record to the CI log. It includes the run, job, outcome, duration, and store counters. For sccache, `compiler` counts compiler requests and `webdav` counts requests to the local cache server. Provider hit totals can include retention checks. The diagnostic readers also understand historical bootstrap logs. Cargo emits the CI timing summary as `cargo.build.timings`.
 
+Each Nx batch records its task hashes, results and timings in the shard ledger. The hosted report classifies cache misses from those uploaded rows and prior runs. `wf cache nx --why` collects input fingerprints for an explicit diagnosis.
+
 | Prefix | Required retention | Verified policy |
 |---|---:|---|
 | `nx/` | 14 days | R2, Azure and B2 |

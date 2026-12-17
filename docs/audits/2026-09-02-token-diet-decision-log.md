@@ -6306,3 +6306,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The first local install through separate release targets took 379.26 s. Cargo compiled the individual package dependency sets through the shared compiler cache. The warm install took 16.65 s. Nx replayed all seven tasks after moving the local `wf` and `knowledge` executables aside and restored both byte for byte.
 - The native release and hosted deploy targets share the dispatch inventory and each declare one executable output. The custom target-directory fixture exercised both cache layers and installed all seven outputs there. The real Nx contract, TypeScript, static policy and workflow drift checks passed. The hosted graph still schedules 893 tasks.
+
+### 2026-12-17 — #131 classify CI cache misses from the shard ledger
+
+- An alternating warm run of the real Console RN and Orca targets took 15.44–15.47 s with per-batch input hashing and 6.64–6.71 s after removing it. All four runs recorded both exact task hashes, cache hits and passing outcomes. The hosted report keeps the exact task ledger and classifies misses once.
+- The old fixture failed the new no-rehash assertion. Six miss-report flows, nine ledger units, nine explicit `wf cache nx --why` flows, strict Clippy, the zero-finding static scan and zero generated workflow drift passed. The hosted graph still schedules 893 tasks.
