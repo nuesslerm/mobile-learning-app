@@ -23,7 +23,6 @@ wf-kit = { path = "../wf-kit" }
 rca = { path = "../rca" }
 wf-bench = { path = "../wf-bench" }
 perf-stream = { path = "../perf-stream" }
-knowledge = { path = "../knowledge" }
 wf-bucket = { path = "../wf-bucket" }
 fuzzer-store = { version = "0.1.5", registry = "mla" }
 tokio = { version = "1", features = ["rt"] }

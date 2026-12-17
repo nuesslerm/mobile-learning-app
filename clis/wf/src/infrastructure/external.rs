@@ -30,6 +30,10 @@ pub fn mimic(rest: &[String]) -> Option<i32> {
     run("mimic", "mimic", rest)
 }
 
+pub fn knowledge(rest: &[String]) -> Option<i32> {
+    run("knowledge", "knowledge", rest)
+}
+
 /// `wf help <command>` for a command the help table has no row for: the binary's own `help <command>`, else commander's wording.
 pub fn help(rest: &[String]) -> Option<i32> {
     let [command] = rest else { return None };

@@ -6,6 +6,21 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::process::Command;
 
+#[test]
+fn the_knowledge_binary_serves_group_and_rank_help() {
+    // Given the help text that ships with the independent binary
+    let group = include_str!("../../src/infrastructure/help/wf__knowledge.txt");
+    let rank = include_str!("../../src/infrastructure/help/wf__knowledge__rank.txt");
+    // When the group, its help and a subcommand's help are requested
+    let bare = run_wf(&["knowledge"], &RunOpts::default());
+    let help = run_wf(&["help", "knowledge"], &RunOpts::default());
+    let subcommand = run_wf(&["knowledge", "rank", "--help"], &RunOpts::default());
+    // Then the normal usage text and exit codes are preserved
+    assert_eq!((bare.exit_code, bare.stderr.as_str()), (1, group));
+    assert_eq!((help.exit_code, help.stdout.as_str()), (0, group));
+    assert_eq!((subcommand.exit_code, subcommand.stdout.as_str()), (0, rank));
+}
+
 #[derive(Default)]
 struct Gap<'a> {
     status: Option<&'a str>,

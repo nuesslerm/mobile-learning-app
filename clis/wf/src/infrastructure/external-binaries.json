@@ -3,5 +3,6 @@
   "orca-serve": "orca-serve",
   "t3": "t3-serve",
   "exec": "rca-exec",
-  "mimic": "wf-mimic"
+  "mimic": "wf-mimic",
+  "knowledge": "knowledge"
 }

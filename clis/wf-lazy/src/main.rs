@@ -48,13 +48,35 @@ fn check_is_thin(rest: &[String]) -> bool {
     rest.iter().any(|a| GATES.contains(&a.as_str()))
 }
 
+fn command_words(mut args: &[String]) -> &[String] {
+    while let Some((first, rest)) = args.split_first() {
+        args = match first.as_str() {
+            "--json" => rest,
+            "--frontend" if !rest.is_empty() => &rest[1..],
+            option if option.starts_with("--frontend=") => rest,
+            _ => break,
+        };
+    }
+    args
+}
+
 fn target_of(args: &[String]) -> (&'static str, &'static str) {
+    let args = command_words(args);
+    if let [help, verb] = args {
+        if help == "help" {
+            return table_target(verb);
+        }
+    }
     match args.first().map(String::as_str) {
         Some("check") if check_is_thin(&args[1..]) => ("pipeline", "pipeline"),
         Some(verb) if router_only(verb, &args[1..]) => ("wf", "wf"),
-        Some(verb) => TABLE.iter().find(|(v, _, _)| *v == verb).map_or(("wf", "wf"), |(_, package, bin)| (package, bin)),
+        Some(verb) => table_target(verb),
         None => ("wf", "wf"),
     }
+}
+
+fn table_target(verb: &str) -> (&'static str, &'static str) {
+    TABLE.iter().find(|(v, _, _)| *v == verb).map_or(("wf", "wf"), |(_, package, bin)| (package, bin))
 }
 
 fn repo_root() -> PathBuf {

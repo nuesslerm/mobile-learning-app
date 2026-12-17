@@ -776,6 +776,12 @@ export const createNodes: CreateNodes = [
       const buildsDeploy = deployBins.has(c.name);
       if (buildsRca || buildsDeploy) {
         const sources = closure([c], (crate) => crate.buildDeps);
+        if (c.name === 'wf') {
+          const linked = sources.slice(1).filter(({ name }) => deployBins.has(name));
+          if (linked.length) {
+            throw new Error(`${c.manifest}: wf links its separately deployed binaries: ${linked.map(({ name }) => name).join(', ')}`);
+          }
+        }
         const projects = [...new Set(sources.slice(1).map(projectOf))];
         const inputs: Input[] = [
           'rustProduction',

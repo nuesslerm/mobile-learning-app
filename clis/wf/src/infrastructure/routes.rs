@@ -29,7 +29,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("perf", super::perf::run),
     ("buoy", super::buoy::run),
     ("bench", wf_bench::run),
-    ("knowledge", knowledge::run),
+    ("knowledge", external::knowledge),
     ("content", content),
     ("agent-config", agent_config_sync::verb::run),
     ("rca", rca::rca),

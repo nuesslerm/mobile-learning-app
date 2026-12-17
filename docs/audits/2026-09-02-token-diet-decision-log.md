@@ -6275,3 +6275,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The previous build-cache check accepted a conditional installer, a compiler call before installation and an unwrapped Docker exec-form Cargo build. A single fixture pass took 0.234–0.336 s per case. The stronger check rejected each case with its exact rule and reported line in 0.265–0.338 s. It also checks ignored installer failures and a Docker exec form that unsets the wrapper.
 - All five cache policy flows passed in 12.18 s. The real scan covered 5,085 files with zero findings and zero baseline entries. Strict Clippy and actionlint passed.
+
+### 2026-12-17 — #131 build knowledge separately from wf
+
+- An edit to one knowledge source file changed its own key out of seven deploy executable keys. Real Nx snapshots took 4.87 s before the edit, 4.89 s with the edit and 6.22 s after restoration. The restored keys matched the first snapshot. Restoring the old Cargo dependency made the graph reject the link in 4.65 s. The independent graph loaded in 4.68 s.
+- The old and new router and the checkout launcher returned identical output and exit codes for six help and command shapes. The Mac debug router changed from 125,078,752 to 124,446,288 bytes. Seven knowledge flows, fifteen launcher flows and nine router flows passed. The local postinstall fixture confirmed all seven packages come from the hosted dispatch inventory.

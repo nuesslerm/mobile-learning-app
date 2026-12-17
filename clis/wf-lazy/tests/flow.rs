@@ -108,6 +108,25 @@ fn a_verb_with_a_thin_binary_builds_only_its_package_and_runs_it_with_the_same_a
 }
 
 #[test]
+fn an_independent_verb_keeps_its_binary_when_called_with_program_options_or_as_help() {
+    // Given a checkout launcher with a cold build directory
+    let b = Bench::new(0);
+    // When callers use top-level options or the help command
+    for args in [
+        ["--json", "knowledge", "index"].as_slice(),
+        &["--frontend", "mla-tamagui", "knowledge", "rank", "file"],
+        &["--frontend=mla-tamagui", "knowledge", "rank", "file"],
+        &["help", "knowledge"],
+    ] {
+        let out = b.run(args);
+        // Then only that verb's binary runs with the original arguments
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(stdout(&out), format!("ran:knowledge {}", args.join(" ")));
+    }
+    assert!(b.builds().iter().all(|l| l.starts_with("build --locked -p knowledge --bin knowledge ")));
+}
+
+#[test]
 fn two_verbs_of_one_crate_share_its_binary_and_a_verb_of_another_crate_builds_another() {
     // Given a bench
     let b = Bench::new(0);

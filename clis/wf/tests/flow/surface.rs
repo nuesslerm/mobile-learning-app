@@ -275,7 +275,6 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
         (vec!["perf", "frames", "--help"], "Usage: wf perf frames"),
         (vec!["perf", "renders", "--help"], "Usage: wf perf renders"),
         (vec!["agent-config", "sync", "--help"], "Usage: wf agent-config sync"),
-        (vec!["knowledge", "rank", "--help"], "Usage: wf knowledge rank"),
         (vec!["rca", "ladder", "clear-cooldown", "--help"], "Usage: wf rca ladder clear-cooldown"),
     ] {
         let r = run_wf(&args, &RunOpts::default());

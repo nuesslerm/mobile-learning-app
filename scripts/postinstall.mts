@@ -1,21 +1,18 @@
 #!/usr/bin/env node
 // On a dev machine: build the Rust wf with cargo, sync the generated agent config, and link the slot registry.
 // A backend Dockerfile's filtered install (DOCKER_BUILD=true) and CI (install-wf builds wf) skip all of it.
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readlinkSync,
   symlinkSync,
   unlinkSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-function run(cmd: string) {
-  execSync(cmd, { stdio: 'inherit' });
-}
 
 // Upsert a symlink from repo-root/.local/registry.json to wf's machine-local
 // slot registry ($XDG_STATE_HOME/wf-registry/registry.json, default
@@ -54,10 +51,13 @@ if (process.env.DOCKER_BUILD === 'true') {
   // 15 to 40 minutes per job.
   process.stderr.write('[postinstall] CI: the wf binary comes from install-wf, not built here\n');
 } else {
-  run('cargo build --release -p wf -p t3-serve -p rca-exec -p wf-mimic --manifest-path clis/Cargo.toml');
+  const manifest = new URL('../clis/wf/src/infrastructure/external-binaries.json', import.meta.url);
+  const external: Record<string, string> = JSON.parse(readFileSync(manifest, 'utf8'));
+  const packages = ['wf', ...new Set(Object.values(external))];
+  execFileSync('cargo', ['build', '--locked', '--release', '--manifest-path', 'clis/Cargo.toml', ...packages.flatMap((name) => ['-p', name])], { stdio: 'inherit' });
   // The sync lives in the Rust wf binary; a fresh clone has none until cargo builds it.
   if (existsSync(new URL('../clis/target/release/wf', import.meta.url))) {
-    run('pnpm run sync:agent-config');
+    execFileSync('pnpm', ['run', 'sync:agent-config'], { stdio: 'inherit' });
   }
   ensureRegistrySymlink();
 }
