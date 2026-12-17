@@ -7,7 +7,7 @@ description: >-
   The disk driver configures sccache without restoring or saving an archive. The blob driver is set up by wf.
 inputs:
   driver:
-    description: github-actions, disk, blob, or off
+    description: github-actions, disk or blob
     default: github-actions
   mode:
     description: restore or save
@@ -46,7 +46,6 @@ runs:
         echo "period=$(LC_ALL=C date -u "$format")" >> "$GITHUB_OUTPUT"
     - uses: ./.github/actions/install-sccache
       if: ${{ inputs.mode == 'restore' && (inputs.driver == 'github-actions' || inputs.driver == 'disk') }}
-      continue-on-error: true
     - name: Restore the sccache directory
       id: restore
       if: ${{ inputs.mode == 'restore' && inputs.driver == 'github-actions' }}
@@ -67,8 +66,8 @@ runs:
         HIT: ${{ steps.restore.outputs.cache-hit }}
         MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
       run: |
-        # a failed download (install-sccache) leaves compiles uncached; it must not point cargo at a wrapper that is not there
-        command -v sccache >/dev/null || { echo "::warning::sccache is not installed: this job compiles without a cache"; exit 0; }
+        # the repo-root .cargo/config.toml names sccache, so a job without it cannot compile at all
+        command -v sccache >/dev/null || { echo "::error::sccache is not installed: cargo fails without the wrapper the repo-root .cargo/config.toml names"; exit 1; }
         mkdir -p "$HOME/.cache/sccache"
         {
           echo "RUSTC_WRAPPER=sccache"

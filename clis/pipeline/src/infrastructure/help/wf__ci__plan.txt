@@ -55,14 +55,14 @@ its jobs read to $GITHUB_OUTPUT.
                          append legs= and eas_update= to $GITHUB_OUTPUT).
                          --image-map accepts a complete JSON map of image names to deploy configs
                          ({"app":"<app>"}) or false. Forced legs still respect this map.
-  tags [--sha <commit>] [--services <a,b>] [--fresh] [--github-output]
+  tags [--sha <commit>] [--services <a,b>] [--github-output]
                          the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
                          limits the test jobs, [services:changed] (default) plans what the push changed,
                          [services:all] every test and service, [services:a,b] also the tests and legs of those
-                         names (--services adds names), [cache:no] or --fresh runs everything without the caches.
-                         Prints {ci, run: {flow, unit, service, browser, android}, services, force_tests,
-                         force_ship, fresh, warnings}; --github-output appends run_<job>=, force_tests=,
-                         force_ship= and fresh=
+                         names (--services adds names). No tag turns a cache off: a [cache:] tag is ignored
+                         with a warning. Prints {ci, run: {flow, unit, service, browser, android}, services,
+                         force_tests, force_ship, warnings}; --github-output appends run_<job>=, force_tests=
+                         and force_ship=
   mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans

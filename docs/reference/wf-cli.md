@@ -1865,6 +1865,10 @@ Options:
 
 </details>
 
+### `wf check --build-cache`
+
+Checks that Cargo uses sccache, Nx targets keep caching enabled, CI jobs install the compiler cache, and Docker build stages use it. Prints stable JSON with findings, file/line locations, and fixes; exits nonzero for an unrecorded violation. The explicit exceptions in `clis/pipeline/data/build-cache-known.json` may only shrink. Also runs in the local budget gate and CI root typecheck.
+
 ## ci
 
 ### `wf ci`

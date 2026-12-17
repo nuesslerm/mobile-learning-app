@@ -44,10 +44,6 @@ on:
       all:
         type: boolean
         default: false
-      # [cache:no] or a cold run: replay nothing from the Nx cache, run every planned test
-      fresh:
-        type: boolean
-        default: false
       flags:
         type: string
         required: false
@@ -136,7 +132,6 @@ jobs:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
       # CACHE_BACKENDS retains the switch for Metro and model downloads.
       CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
-      WF_BLOB_CACHE: ${{ (fromJSON(inputs.cache_drivers).nx.driver == 'blob' || fromJSON(inputs.cache_drivers).sccache == 'blob' || contains(vars.CACHE_BACKENDS || 'gha', 'blob')) && 'on' || 'off' }}
       PLATFORM: ${{ inputs.platform }}
       WF_NATIVE_SAMPLE: ${{ inputs.sample }}
       WF_E2E_SHA: ${{ inputs.sha || github.sha }}
@@ -191,7 +186,7 @@ jobs:
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
           sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
-          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh && !inputs.flags }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Which e2e tests
@@ -206,7 +201,7 @@ jobs:
           fi
           if [ -n "$PLAN" ]; then
             printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
-            select="--stage $PLATFORM-e2e-tests --plan $RUNNER_TEMP/plan.json${{ inputs.fresh && ' --fresh' || '' }}${{ inputs.shards > 1 && format(' --shard {0}/{1}', inputs.shard, inputs.shards) || '' }}"
+            select="--stage $PLATFORM-e2e-tests --plan $RUNNER_TEMP/plan.json${{ inputs.shards > 1 && format(' --shard {0}/{1}', inputs.shard, inputs.shards) || '' }}"
             # Nx replays every focused test whose feature code, test case and app shell are unchanged; the rest run
             # shellcheck disable=SC2086
             wf test run $select --probe | tee "$RUNNER_TEMP/probe.json"

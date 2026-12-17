@@ -16,7 +16,7 @@ const PACKAGES = ['coding-agent', 'shell'];
 // END generated:feature-map
 
 const cruisePaths = Object.keys(FEATURES).map((name) => `features/${name}`);
-const oxlintIgnore = (names) => names.map((name) => `--ignore-pattern=features/${name}/**`);
+const oxlintIgnore = (names: string[]) => names.map((name) => `--ignore-pattern=features/${name}/**`);
 const oxlintIgnores = oxlintIgnore(PACKAGES);
 
 module.exports = { FEATURES, PACKAGES, cruisePaths, oxlintIgnores };
@@ -28,6 +28,6 @@ if (require.main === module) {
     const manifest = join(__dirname, name, 'project.json');
     return existsSync(manifest) && require(manifest).metadata?.layerChecks;
   });
-  const lists = { cruise: cruisePaths, 'oxlint-ignore': oxlintIgnores, 'oxlint-ignore-scoped': oxlintIgnore([...PACKAGES, ...scoped]) };
+  const lists: Record<string, string[]> = { cruise: cruisePaths, 'oxlint-ignore': oxlintIgnores, 'oxlint-ignore-scoped': oxlintIgnore([...PACKAGES, ...scoped]) };
   process.stdout.write(`${(lists[process.argv[2]] ?? []).join(' ')}\n`);
 }

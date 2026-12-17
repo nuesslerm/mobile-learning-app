@@ -1,4 +1,4 @@
-const { tsFeature } = require('../../../feature-kit/depcruise.presets.cjs');
+const { tsFeature } = require('../../../feature-kit/depcruise.presets.cts');
 
 const base = tsFeature({ root: 'src', appPrefix: '../../' });
 

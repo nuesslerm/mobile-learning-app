@@ -195,17 +195,26 @@ type PulledTable = (Vec<Value>, Vec<Value>);
 
 /// A working copy holding the newest `days` days of the Postgres copy under the tables and names the readers know, so every reader of the CI database works on it unchanged.
 pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
+    let wanted = std::env::var("WF_CI_PG_TABLES").unwrap_or_default();
+    let tables: Vec<&str> = wanted.split(',').filter(|t| !t.is_empty()).collect();
+    let run = std::env::var("WF_CI_PG_RUN").ok().filter(|r| !r.is_empty());
+    pull_scoped(secret, days, &tables, run.as_deref())
+}
+
+/// Pulls only the named SQLite tables (empty means all); `None` keeps every run in the history window.
+pub fn pull_scoped(secret: &str, days: i64, wanted: &[&str], run: Option<&str>) -> Result<Working, String> {
+    for name in wanted {
+        if !TABLES.iter().any(|(from, _, _)| from == name) {
+            return Err(format!("unknown CI database table: {name}"));
+        }
+    }
+    let tables: Vec<_> = TABLES.iter().filter(|(from, _, _)| wanted.is_empty() || wanted.contains(from)).collect();
     let work = Working::detached()?;
     ci_db::query_file(&work.path, "SELECT 1")?;
     let newest = rows(secret, "SELECT MAX(ts) AS m FROM jobs")?.first().and_then(|r| r["m"].as_i64()).ok_or("the Postgres copy holds no job")?;
     let cutoff = newest - days * 86_400;
-    // a reader that needs few tables names them (`WF_CI_PG_TABLES`, SQLite names) and may want one run (`WF_CI_PG_RUN`): the heavy tables stay in Postgres
-    let wanted: Vec<String> = std::env::var("WF_CI_PG_TABLES").unwrap_or_default().split(',').filter(|t| !t.is_empty()).map(str::to_string).collect();
-    let run = std::env::var("WF_CI_PG_RUN").ok().filter(|r| !r.is_empty());
-    let tables: Vec<&(&str, &str, Recent)> = TABLES.iter().filter(|(from, _, _)| wanted.is_empty() || wanted.iter().any(|w| w == from)).collect();
     // one psql round trip pair per table: fetched side by side, since each is mostly connection latency
     let fetched: Vec<Result<PulledTable, String>> = std::thread::scope(|scope| {
-        let run = run.as_deref();
         let handles: Vec<_> = tables.iter().map(|(_, to, recent)| scope.spawn(move || {
             let columns = rows(secret, &format!("SELECT column_name AS col, data_type AS typ FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{to}' ORDER BY ordinal_position"))?;
             let data = rows(secret, &format!("SELECT * FROM {} {}", quote_ident(to), pg_filter(recent, cutoff, run)))?;
@@ -234,6 +243,12 @@ pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_an_unknown_table_when_scoped_history_is_requested_then_it_fails_before_connecting() {
+        let error = pull_scoped("UNUSED_SECRET", 14, &["CI_TSAK"], None).err().unwrap();
+        assert_eq!(error, "unknown CI database table: CI_TSAK");
+    }
 
     #[test]
     fn given_a_run_whose_jobs_kept_no_task_or_job_row_when_its_delta_is_scripted_then_it_sends_what_it_holds_and_does_not_need_every_table() {

@@ -1,10 +1,10 @@
-//! `wf ci run-targets --stage <stage> --target <target> --projects <a,b> [--parallel <n>] [--fresh]`: one Nx target over the named projects through the
+//! `wf ci run-targets --stage <stage> --target <target> --projects <a,b> [--parallel <n>]`: one Nx target over the named projects through the
 //! build cache, as `wf test run --stage` runs a stage's tasks. A generated job runs its targets with this instead of a bare `nx run-many`, so a task whose
 //! inputs hash the same as an earlier pass replays from the Nx cache, Rust compiles go through sccache, and the run lands in the CI ledger and the unit costs.
 use serde_json::json;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const SPEC: Spec = Spec { values: &["stage", "lane", "target", "projects", "parallel"], flags: &["fresh"], positional: Positional::None, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["stage", "lane", "target", "projects", "parallel"], positional: Positional::None, ..Spec::NONE };
 /// Two cores on a hosted runner, the same as the hand-written stages.
 const DEFAULT_PARALLEL: usize = 2;
 
@@ -28,10 +28,8 @@ pub fn run(rest: &[String]) -> Option<i32> {
             return Some(1);
         }
     };
-    let fresh = args.flag("fresh");
-    let shim = if fresh { None } else { wf_bucket::cache::Shim::start(&root, crate::infrastructure::test_plan::stage_scope()) };
-    let mut env: Vec<(&str, String)> = if fresh { vec![("NX_SKIP_NX_CACHE", "true".to_string())] } else { Vec::new() };
-    env.extend(wf_bucket::cache::env_of(&shim));
+    let shim = wf_bucket::cache::Shim::start(&root, crate::infrastructure::test_plan::stage_scope());
+    let env = wf_bucket::cache::env_of(&shim);
     let passed = crate::infrastructure::nx::run_many(&nx, &root, stage, target, &projects, parallel, &env);
     println!("{}", json!({ "ok": passed, "stage": stage, "target": target, "projects": projects, "verdict": if passed { "pass" } else { "fail" } }));
     Some(if passed { 0 } else { 1 })

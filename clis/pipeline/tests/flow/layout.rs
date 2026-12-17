@@ -218,6 +218,25 @@ fn a_ring_with_no_test_of_the_kind_its_type_requires_is_a_tests_finding() {
     assert!(!tests.iter().any(|m| m.starts_with("frontend/libraries/covered:") && m.contains("ring core")), "{tests:?}");
 }
 
+#[test]
+fn given_atomic_design_system_rings_when_checked_then_uncovered_atoms_are_rejected_without_rejecting_the_shape() {
+    let dir = repo_with_ring_tests();
+    let root = dir.path();
+    let base = "frontend/libraries/design-system";
+    put(root, &format!("{base}/package.json"), r#"{"name":"@lib/design-system","arch":{"type":"ts-design-system"}}"#);
+    put(root, &format!("{base}/src/index.ts"), "");
+    put(root, &format!("{base}/src/atoms/text.tsx"), "");
+    put(root, &format!("{base}/src/molecules/tabs.flow.test.tsx"), "");
+    put(root, &format!("{base}/src/organisms/header.flow.test.tsx"), "");
+
+    let found = report(&run(root, &[]));
+
+    assert!(messages(&found, "placement").is_empty(), "{found}");
+    assert_eq!(messages(&found, "tests"), [format!("{base}: ring atoms has no flow test")]);
+    put(root, &format!("{base}/src/atoms/text.flow.test.tsx"), "");
+    assert!(messages(&report(&run(root, &[])), "tests").is_empty());
+}
+
 const RINGS: [&str; 5] = ["domain", "state", "ui", "di", "routes"];
 
 #[test]
@@ -495,7 +514,7 @@ fn a_known_missing_required_file_is_recorded_and_a_planted_one_fails() {
     assert!(!messages(&found, "placement").iter().any(|m| m.starts_with("backend/svc/rs:")), "{found}");
 }
 
-const MAP_FILE: &str = "frontend/app/features/feature-map.cjs";
+const MAP_FILE: &str = "frontend/app/features/feature-map.cts";
 const MAP_REGION: &str = "// BEGIN generated:feature-map\n// END generated:feature-map\n";
 
 fn map_repo() -> tempfile::TempDir {

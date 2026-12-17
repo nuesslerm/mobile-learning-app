@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "note": "Places that run a build without its cache on purpose (`wf check --build-cache`), each with its reason. The file only shrinks: an entry that no longer occurs must be removed and an entry added since HEAD fails the check. A key is file, rule and the ordinal of the site in the file.",
+  "known": [
+    {
+      "key": "tooling/nx/rust.ts|nx-cache-off#1",
+      "reason": "cargo-verify-deployed asks the deployed service over its real interface: the result is a fact about the VM that no input hashes, so Nx must not replay it. Its compile still goes through sccache (the root wrapper); only the task result is uncached"
+    }
+  ]
+}

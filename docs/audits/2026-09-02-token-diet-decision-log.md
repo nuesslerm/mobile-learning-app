@@ -5897,3 +5897,38 @@ The Markdown note map built successfully, then the publish job received HTTP 403
 ## 2026-12-15 · #134 D4b close-out: no more molecule shells
 
 Measured: static styled Text batch 484 → 619 hoisted, scroll cpuMs flat (settings 3657 → 3576, coding-agent 2577 → 2596). Pressable-wrapper shells for Button/Card/ListItem/Chip keep a runtime stack inside the wrapper (the compiler never inlines components) and Separator/Badge are plain boxes at 7 and 16 sites, so the expected gain is under the run-to-run spread. Decision: stop at Text; reopen only if a Buoy mount profile shows the skin on top.
+
+## 2026-12-17 · #131 build-cache enforcement
+
+- Cheap n=1 benchmark: `mise exec -- wf check --build-cache` scanned 5,060 source/config files in 3,459 ms, including the launcher's freshness check. Exit 0; no unrecorded violations. One explicit exception: live deployment verification cannot replay a result about an external service; its compilation still uses sccache.
+- Negative fixtures exercise 23 ways to bypass caching (wrapper overrides, Nx bypasses, CI switches, missing job setup, and Docker stages); the CLI reports the offending file, line, and rule. Four focused lint flow tests pass. Launcher flow tests: 14 passed. Generated workflow drift check: no violations.
+- Decision: keep the lint in the local budget gate and CI root typecheck. Cargo defaults to sccache with incremental compilation disabled; CI cannot silently ignore compiler-cache setup failure. Fresh e2e runs hash a per-run nonce without disabling dependency caches.
+- Review found a pre-existing Mac flow-test failure: real mise replaced a fixture's fake Node and defeated its unpinned-version case. The fixture now doubles mise as unavailable; the formerly failing flow test passes. Hosted validation and blob-driver rollout remain separate acceptance gates.
+
+## 2026-12-17 · #131 layout gate recovery
+
+- Cheap n=1 benchmark: `mise exec -- wf check --layout --strict` took **1,464 ms**, exit 0, across 171 typed packages. All 15 new placement/coverage findings are resolved; the pre-existing 29 content findings are unchanged.
+- The atomic design-system type has explicit inward tier edges and flow obligations. A negative fixture rejects an uncovered atom and accepts it after coverage is added: **1 flow test passed in 0.96 s**. No blanket allowances or baseline entries were added.
+- Focused verification: **2 opencode contract tests**, the model-call shared-case contract, **4 skin parser contract tests**, and **3 design-system DOM flow tests** passed. Dashboard production build passed in **2.65 s** after relocating its entry.
+- Pairing now draws its code through the existing injected `IdSource`; the same production random adapter remains wired. The existing HTTP pairing flow passed in **0.21 s**; backend ast-grep and ls-lint pass.
+- Decision: keep explicit package roles and colocated boundary tests; remove only empty obsolete ring directories. Preserve public exports and UI behavior.
+
+## 2026-12-17 · #131 cache-miss report reads its evidence tables
+
+- Hosted run 49952328692 timed out at six minutes while waiting for `cache-misses`; timings, resources and concurrency finished after four seconds. The reader pulled all **21 tables / 43 Postgres queries**, although classification, workflow fallback and replay rates need only `CI_RUN`, `CI_TASK`, `CI_CACHE_EVENT`. The log does not identify the stalled internal fetch phase.
+- Bounded read-only n=1 probes: the 14-day window held 1,984 job run IDs. Required tables: **34,412 rows / 9,952,856 bytes** summed by `pg_column_size`; unused command history alone: **257,016 rows / 52,789,712 bytes**. Counts completed in 284–810 ms; these sizes are stored rows, not transferred bytes.
+- Explicit reader-owned scope now makes **7 queries**, retaining the full configured history window and ignoring ambient table/single-run overrides that could erase earlier executions. Live scoped report: **8,482 ms**, `ok:true`, one historical replay-rate stage. The timed-out run has no merged task rows; a generic broad pull was stopped at **20 s** without completing. Hosted completion still requires the next normal pushed run.
+- Verification: **6 cache-miss flow tests pass (2.06 s)**, including a fake Postgres boundary that preserves earlier successful executions, save events and workflow fallback; **3 Postgres-reader unit tests pass (0.10 s)**; both affected libraries pass clippy with warnings denied (**7.52 s**).
+- Decision: keep explicit table scope, preserve the existing 14-day history semantics, reject unknown table names before connecting. No workflow edits, skipped history or database writes. Full measurement notes: `.context/tmp/cache-miss-scope-verification.md`.
+
+### December 17 · Close cache-lint and restored-hook gaps
+
+The long-line cache bypass fixture failed against the recovered checker and passed after removing its 2,000-character exemption; all five build-cache flows passed in 6.26 s. The real pre-commit then exposed 12 arbitrary waits and two unbounded calls. Replaced guessed delays with readiness probes or explicit test completion, retained Hermes' sampling duration as named pacing, and bounded the process/download calls. Local n=1: perf-stream 12 unit + 3 HTTP flow tests passed (0.01 s + <0.01 s); perf-dashboard 27 tests passed in 1.35 s; reporting-boundary five DOM flow tests passed in 4.04 s. `wf check --waits` scanned 10,091 files with zero findings; generated workflow drift and actionlint pass. Decision: retain these gate repairs, without baseline additions. Hosted evidence remains pending the gated commit and push.
+
+## 2026-12-17 · #131 native TypeScript tooling configs
+
+- Cheap n=1 compatibility benchmark: **21 preset/loader unit and CLI integration fixtures passed in 1.919 s** on Node 22.22.0. The installed dependency-cruiser reads a typed `.cts` config and reports the deliberately forbidden dependency; its real app-config scan also passed (25 modules, 39 edges).
+- Converted the modified preset, feature map, lifecycle scripts and their 16 dependent configs to native TypeScript. A two-location dependency-cruiser 17.4.3 patch recognizes `.cts`/`.mts`; package versions stay unchanged. Narrowed the lockfile to patch references, preserving the staged workspace dependency addition; frozen offline installation passed in **68 ms**.
+- Decision: preserve runtime behavior and native Node loading; remove obsolete JavaScript baseline entries instead of adding exceptions. Strict typechecking of the preset, map and postinstall passed; native prepare skip smoke and generated layout/config checks passed. The full staged gate remains the release check.
+
+The restored real pre-commit hook passed for the full batch on 17 Dec. Its staged verification took 125 s against the reported 60 s target (not a hard failure); architecture and layout also passed. Keep the timing gap open rather than increasing the target. Dependency audit produced no verdict after a bounded four-minute attempt; the package version is unchanged and the patch's native-loader integration fixture plus frozen installation passed. Reporting-boundary evidence was published as local bundle `flow-4d8cad62d7f6dadf` with its test-metrics row posted.

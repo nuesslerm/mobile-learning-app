@@ -178,6 +178,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &hook_launcher {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
     }
+    let build_cache = crate::build_cache::check(root).findings;
+    for found in &build_cache {
+        wf_kit::wf_err!("wf: build cache rule broken ({found})");
+    }
     let cargo_inputs = crate::cargo_inputs::check(root).findings;
     for found in &cargo_inputs {
         wf_kit::wf_err!("wf: cargo task hashes npm packages ({found})");
@@ -229,6 +233,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
         // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
         Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
+        // No Rust compile or Nx task runs without its cache: the root cargo config names sccache and nothing turns a cache off (`build_cache`).
+        Budget { name: "build-cache-violations", value: build_cache.len(), limit: 0, gated: true },
         // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
@@ -824,7 +830,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "ci-graph", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "ci-graph", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -899,6 +905,17 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("build-cache") {
+        if p.flag("write-known") {
+            crate::build_cache::write_known(&root);
+        }
+        let report = crate::build_cache::check(&root);
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: build cache rule broken ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }

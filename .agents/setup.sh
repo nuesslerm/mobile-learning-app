@@ -57,6 +57,13 @@ step_mise() {
       fetch_tgz "https://pkgs.tailscale.com/stable/tailscale_${v}_${a}.tgz" tailscale "$BIN/tailscale" &&
         fetch_tgz "https://pkgs.tailscale.com/stable/tailscale_${v}_${a}.tgz" tailscaled "$BIN/tailscaled" && continue
     fi
+    if [ "$tool" = sccache ]; then
+      # the repo-root .cargo/config.toml names sccache as rustc-wrapper: without it no cargo in the checkout runs
+      local v target
+      v=$(grep -o 'sccache"\? *= *"v[0-9][0-9.]*' mise.toml | grep -o 'v[0-9][0-9.]*') target=$(uname -m | sed s/arm64/aarch64/)
+      target=$([ "$(os)" = darwin ] && echo "$target-apple-darwin" || echo "$target-unknown-linux-musl")
+      fetch_tgz "https://github.com/mozilla/sccache/releases/download/$v/sccache-$v-$target.tar.gz" sccache "$BIN/sccache" && continue
+    fi
     warn "$tool not provisioned"
   done
 }
@@ -209,11 +216,8 @@ step_agent_config() {
 
 if [ "${DOCKER_BUILD:-}" != true ]; then
   step_apt; step_mise; step_pinned_tools
-  cache_config="$HOME/.config/wf/cache.json"
-  if [ -z "${RUSTC_WRAPPER+x}" ] && command -v sccache >/dev/null 2>&1 &&
-    { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then
-    export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0
-  fi
+  # sccache refuses incremental compiles, so the launcher's own crates are cached too
+  export CARGO_INCREMENTAL=0
   step_wf; step_rtk; step_opencode; step_cua_driver
 fi
 step_pnpm

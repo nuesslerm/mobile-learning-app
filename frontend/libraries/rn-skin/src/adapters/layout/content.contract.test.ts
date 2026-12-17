@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseBlocks } from '../adapters/layout/content';
+import { parseBlocks } from './content';
 
 describe('parseBlocks', () => {
   it('given headings, lists, a quote, a fence and a paragraph, when parsed, then each becomes its block in order', () => {

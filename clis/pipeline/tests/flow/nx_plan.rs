@@ -350,7 +350,7 @@ fn nx_reruns_only_the_replays_of_the_t3_features_whose_files_changed() {
 }
 
 #[test]
-fn fresh_package_stage_runs_again_every_task_the_cache_would_replay() {
+fn a_package_stage_replays_what_its_inputs_prove_and_refuses_to_run_past_the_cache() {
     let w = Workspace::copy();
     let packages = package_plan(&w);
     let expected: BTreeSet<String> = HARNESS.iter().flat_map(|n| ["typecheck", "lint", "test:unit"].map(|s| format!("{n} {s}"))).collect();
@@ -365,13 +365,11 @@ fn fresh_package_stage_runs_again_every_task_the_cache_would_replay() {
 
     // Given every task of the stage passed once, and a second run with nothing changed replays them all
     let (r, did) = stage(&[]);
-    assert_eq!((r.exit_code, did), (0, expected.clone()), "{}", r.stderr);
+    assert_eq!((r.exit_code, did), (0, expected), "{}", r.stderr);
     assert_eq!(stage(&[]).1, ran(&[]));
 
-    // When the stage runs with --fresh, Then the log shows every task ran again and the summary says so
+    // When the stage is asked to run with --fresh, Then it refuses and no task runs
     let (r, did) = stage(&["--fresh"]);
-    assert_eq!((r.exit_code, did), (0, expected), "{}\n{}", r.stdout, r.stderr);
-    let summary = last_line(&r);
-    assert_eq!((summary["ok"].clone(), summary["fresh"].clone()), (json!(true), json!(true)), "{}", r.stdout);
-    assert!(summary["kinds"].as_array().unwrap().iter().all(|k| k["verdict"] == "pass"));
+    assert_eq!((r.exit_code, did), (2, ran(&[])), "{}\n{}", r.stdout, r.stderr);
+    assert_eq!(last_line(&r)["ok"], json!(false), "{}", r.stdout);
 }

@@ -980,6 +980,13 @@ impl Working {
         super::ci_pg::pull(&secret, days)
     }
 
+    /// A reader's tables over the whole history window, independent of ambient table or single-run filters.
+    pub fn fetch_tables(tables: &[&str]) -> Result<Working, String> {
+        let secret = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "SUPABASE_DB_URL".into());
+        let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
+        super::ci_pg::pull_scoped(&secret, days, tables, None)
+    }
+
     /// An empty working copy: what a reader fills from the Postgres copy, and what a test fills itself.
     pub fn detached() -> Result<Working, String> {
         let dir = tempfile::Builder::new().prefix("wf-ci-db-").tempdir().map_err(|e| e.to_string())?;

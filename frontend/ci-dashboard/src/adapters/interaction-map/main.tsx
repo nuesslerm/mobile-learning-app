@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
-import { InteractionMapPage, loadInteractionMap } from './adapters/interaction-map/page';
-import './adapters/interaction-map/style.css';
+import { InteractionMapPage, loadInteractionMap } from './page';
+import './style.css';
 
 const mount = document.getElementById('interaction-map');
 if (mount) {

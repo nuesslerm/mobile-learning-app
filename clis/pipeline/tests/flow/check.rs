@@ -46,7 +46,7 @@ fn node_stub(node: &str) -> String {
 /// headers and the closing line of a real Nx run with one of them replayed.
 fn nx_stub(node: &str) -> String {
     format!(
-        "#!{node}\nconst fs = require('fs');\nconst dir = process.env.STUB_DIR;\nconst args = process.argv.slice(2);\nconst env = process.env;\nfs.appendFileSync(dir + '/calls.log', JSON.stringify({{ tool: 'nx', args, cwd: process.cwd(), cache: env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER || null, noProxy: env.NO_PROXY || null, skip: env.NX_SKIP_NX_CACHE || null }}) + '\\n');\nconst exits = JSON.parse(fs.readFileSync(dir + '/exits.json', 'utf8'));\nconst line = args.join(' ');\nconst hit = exits.find((e) => line.includes(e.match));\nif (hit) {{ process.stderr.write(hit.stderr || ''); process.exit(hit.code); }}\n(async () => {{\n  if (env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER && env.STUB_NX_HASH) {{\n    const url = env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER + '/v1/cache/' + env.STUB_NX_HASH + '-' + args[2].replace(/[^a-z]/g, '');\n    const headers = {{ Authorization: 'Bearer ' + env.NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN }};\n    if ((await fetch(url, {{ headers }})).status === 404) await fetch(url, {{ method: 'PUT', headers, body: 'blob' }});\n  }}\n  console.log('\\n> nx run a:lint  [local cache]\\n\\n> nx run a:typecheck\\n\\nNx read the output from the cache instead of running the command for 1 out of 2 tasks.');\n}})();\n"
+        "#!{node}\nconst fs = require('fs');\nconst dir = process.env.STUB_DIR;\nconst args = process.argv.slice(2);\nconst env = process.env;\nfs.appendFileSync(dir + '/calls.log', JSON.stringify({{ tool: 'nx', args, cwd: process.cwd(), cache: env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER || null, noProxy: env.NO_PROXY || null, skip: env.NX_SKIP_NX_CACHE || null, fresh: env.WF_E2E_FRESH || null }}) + '\\n');\nconst exits = JSON.parse(fs.readFileSync(dir + '/exits.json', 'utf8'));\nconst line = args.join(' ');\nconst hit = exits.find((e) => line.includes(e.match));\nif (hit) {{ process.stderr.write(hit.stderr || ''); process.exit(hit.code); }}\n(async () => {{\n  if (env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER && env.STUB_NX_HASH) {{\n    const url = env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER + '/v1/cache/' + env.STUB_NX_HASH + '-' + args[2].replace(/[^a-z]/g, '');\n    const headers = {{ Authorization: 'Bearer ' + env.NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN }};\n    if ((await fetch(url, {{ headers }})).status === 404) await fetch(url, {{ method: 'PUT', headers, body: 'blob' }});\n  }}\n  console.log('\\n> nx run a:lint  [local cache]\\n\\n> nx run a:typecheck\\n\\nNx read the output from the cache instead of running the command for 1 out of 2 tasks.');\n}})();\n"
     )
 }
 
@@ -73,6 +73,8 @@ impl Workspace {
         w.put("package.json", &json!({ "name": "root-ws", "scripts": {} }).to_string());
         w.put("mise.toml", "[tools]\nnode = \"24.13.1\"\npnpm = \"11.5.2\"\n");
         w.put(".agents/config/hooks.json", &json!({ "claude": { "hooks": {} } }).to_string());
+        // as in the repository: a fixture with a Cargo.toml names the compiler cache, or the gate's build-cache budget fails it
+        w.put(".cargo/config.toml", "[build]\nrustc-wrapper = \"sccache\"\n");
         for (name, dir, deps) in PACKAGES {
             let deps: serde_json::Map<String, Value> = deps.iter().map(|d| (d.to_string(), json!("workspace:*"))).collect();
             w.put(&format!("{dir}/package.json"), &json!({ "name": name, "dependencies": deps }).to_string());
@@ -89,6 +91,8 @@ impl Workspace {
         executable(&w.stub.path().join("bin/nx"), &nx_stub(&node));
         executable(&w.stub.path().join("bin/wf"), &wf_stub(&node));
         executable(&w.stub.path().join("bin/cargo"), &wf_stub(&node).replace("tool: 'wf'", "tool: 'cargo'"));
+        // The fixture owns its tool versions; the host's mise must not replace its doubles.
+        executable(&w.stub.path().join("bin/mise"), "#!/bin/sh\nexit 1\n");
         w
     }
 
@@ -119,12 +123,17 @@ impl Workspace {
 
     /// The same stage over a plan that typechecks each of `packages`.
     fn stage_over(&self, packages: &[&str], extra: &[&str], env: &[(&str, &str)]) -> RunResult {
+        let tests: Vec<Value> = packages.iter().map(|p| json!({ "kind": "typecheck", "package": p })).collect();
+        self.stage_plan("typecheck-lint-unit-tests", tests, extra, env)
+    }
+
+    /// `wf test run --stage <stage>` over a plan holding `tests` for it.
+    fn stage_plan(&self, stage: &str, tests: Vec<Value>, extra: &[&str], env: &[(&str, &str)]) -> RunResult {
         let _ = std::fs::remove_file(self.stub.path().join("calls.log"));
         std::fs::write(self.stub.path().join("exits.json"), "[]").unwrap();
         let plan = self.stub.path().join("plan.json");
-        let tests: Vec<Value> = packages.iter().map(|p| json!({ "kind": "typecheck", "package": p })).collect();
-        std::fs::write(&plan, json!({ "stages": { "typecheck-lint-unit-tests": tests } }).to_string()).unwrap();
-        let mut full = vec!["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", plan.to_str().unwrap()];
+        std::fs::write(&plan, json!({ "stages": { stage: tests } }).to_string()).unwrap();
+        let mut full = vec!["test", "run", "--stage", stage, "--plan", plan.to_str().unwrap()];
         full.extend_from_slice(extra);
         let nx = self.stub.path().join("bin/nx").display().to_string();
         let stub = self.stub.path().display().to_string();
@@ -135,7 +144,7 @@ impl Workspace {
         run_wf(&full, &opts)
     }
 
-    /// What each `nx` call of the last run saw of the build cache: its server, `NO_PROXY` and `NX_SKIP_NX_CACHE`.
+    /// What each `nx` call of the last run saw of the build cache: its server, `NO_PROXY`, `NX_SKIP_NX_CACHE` and the e2e nonce `WF_E2E_FRESH`.
     fn nx_calls(&self) -> Vec<Value> {
         let log = std::fs::read_to_string(self.stub.path().join("calls.log")).unwrap_or_default();
         log.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|c| c["tool"] == "nx").collect()
@@ -575,7 +584,7 @@ fn the_staged_gate_gives_nx_the_build_cache_and_writes_to_it_only_from_a_clean_c
 }
 
 #[test]
-fn a_test_stage_starts_the_build_cache_shim_unless_it_is_fresh_or_a_link_is_missing() {
+fn a_test_stage_starts_the_build_cache_shim_unless_a_link_is_missing_and_never_runs_past_the_cache() {
     let w = Workspace::new();
     w.put("libraries/a/x.ts", "export const x = 1;\n");
     git(w.repo.path(), &["add", "-A"]);
@@ -594,16 +603,40 @@ fn a_test_stage_starts_the_build_cache_shim_unless_it_is_fresh_or_a_link_is_miss
     assert_eq!(w.nx_calls().iter().map(|c| c["cache"].is_string()).collect::<Vec<_>>(), [true]);
     assert_eq!((bucket_requests(&bucket, "PUT"), cache_stats(&r.stderr)["puts"].clone()), (1, json!(1)));
 
-    // When it runs fresh, Then Nx is told to skip its cache, is given no server, and nothing reaches the bucket
-    let r = ran(&["--fresh"], &borrowed(&links));
-    assert_eq!(w.nx_calls().iter().map(|c| (c["cache"].is_string(), c["skip"].clone())).collect::<Vec<_>>(), [(false, json!("true"))]);
-    assert_eq!((bucket.requests().len(), r.stderr.contains("wf: build cache")), (0, false));
+    // When it is asked to run fresh, Then it refuses before Nx runs: a package stage only ever runs through the cache
+    bucket.clear();
+    let r = w.stage(&["--fresh"], &borrowed(&links));
+    assert_eq!((r.exit_code, w.nx_calls().len(), bucket.requests().len()), (2, 0, 0), "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("--fresh reruns the tests of an e2e stage"), "{}", r.stdout);
 
     // When a link does not resolve, Then the run is the cold one it was before, now saying so: no server and nothing reaches the bucket
     let one: Vec<(&str, &str)> = borrowed(&links).into_iter().filter(|(k, _)| *k != "BUILD_CACHE_WRITE_PAR_URL").collect();
     let r = ran(&[], &one);
     assert_eq!(w.nx_calls().iter().map(|c| c["cache"].is_string()).collect::<Vec<_>>(), [false]);
     assert_eq!((bucket.requests().len(), r.stderr.contains("wf: build cache disabled for this run, no link"), r.stderr.contains("wf: build cache {")), (0, true, false), "{}", r.stderr);
+}
+
+#[test]
+fn a_fresh_e2e_stage_reruns_its_tests_through_the_cache_with_a_nonce_they_hash() {
+    let w = Workspace::new();
+    w.put("libraries/a/x.ts", "export const x = 1;\n");
+    git(w.repo.path(), &["add", "-A"]);
+    git(w.repo.path(), &["commit", "-qm", "base"]);
+    git(w.repo.path(), &["update-ref", "refs/remotes/origin/dev", "HEAD"]);
+    let (_bucket, links) = fake_bucket(&["h-e2e"]);
+    let fresh = || {
+        w.stage_plan("browser-e2e-tests", vec![json!({ "kind": "e2e", "name": "t" })], &["--fresh"], &borrowed(&links));
+        w.nx_calls()
+    };
+
+    // Given a browser e2e stage of one test, When it runs with --fresh twice
+    let (first, second) = (fresh(), fresh());
+    // Then each run gives Nx the shared cache's server and a nonce the test hashes, never a skip of the cache, and the nonce is new each run
+    assert_eq!((first.len(), second.len()), (1, 1), "{first:?} {second:?}");
+    for call in [&first[0], &second[0]] {
+        assert!(call["cache"].is_string() && call["skip"].is_null() && call["fresh"].is_string(), "{call}");
+    }
+    assert_ne!(first[0]["fresh"], second[0]["fresh"]);
 }
 
 #[test]
@@ -769,7 +802,7 @@ fn the_simplicity_budget_measures_the_repo_and_fails_only_on_gated_limits_unless
     let r = budget(&[]);
     assert_eq!((r.exit_code, r.stderr.as_str()), (0, ""));
     let out: Vec<&str> = r.stdout.trim().split('\n').collect();
-    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("ci-graph-violations", 0, 0, true), ("cargo-task-npm-inputs", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
+    let expected = [("pre-commit-jobs", 2, 5, true), ("root-claude-md-bytes", 7_300, 9_216, true), ("known-gaps-lines", 53, 200, true), ("concepts-dangling-links", 0, 0, true), ("backend-core-io-violations", 0, 0, true), ("core-ambient-calls", 0, 0, true), ("unused-workspace-dep-violations", 0, 0, true), ("workspace-crossing-violations", 0, 0, true), ("ts-package-violations", 0, 0, true), ("ci-scope-violations", 0, 0, true), ("unpinned-third-party-actions", 0, 0, true), ("env-file-in-artifacts", 0, 0, true), ("secrets-inherit", 0, 0, true), ("handrolled-recorder-violations", 0, 0, true), ("hook-launcher-violations", 0, 0, true), ("build-cache-violations", 0, 0, true), ("arbitrary-waits", 0, 0, true), ("unbounded-calls", 0, 0, true), ("ci-graph-violations", 0, 0, true), ("cargo-task-npm-inputs", 0, 0, true), ("versioned-library-path-deps", 0, 0, true), ("library-version-violations", 0, 0, true), ("db-drift-violations", 0, 0, true), ("wf-kit-lines", 0, 1200, true), ("root-scripts", 2, 15, false), ("agent-hooks", 1, 4, false)];
     assert_eq!(out.len(), expected.len());
     for (line, (name, value, limit, gated)) in out.iter().zip(expected) {
         assert!(measured("info", name, value, limit, gated).is_match(line), "{line}");

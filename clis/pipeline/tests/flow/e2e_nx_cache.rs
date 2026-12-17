@@ -13,10 +13,11 @@ fn the_e2e_workflow_connects_to_azure_before_it_probes_for_cached_results() {
     // When the login and replay probe steps are read
     let login = text.find("- uses: ./.github/actions/azure-nx-cache").unwrap();
     let probe = text.find("- name: Which e2e tests").unwrap();
-    // Then Azure is available at the probe, and fresh runs bypass the login
+    // Then Azure is available at the probe, and no run of the workflow can skip the cache: there is no fresh input
     assert!(login < probe);
     let step = &text[login..probe];
-    assert!(step.contains("!inputs.fresh") && step.contains("continue-on-error: true") && step.contains("!inputs.flags"), "{step}");
+    assert!(step.contains("continue-on-error: true") && !step.contains("inputs.fresh") && !step.contains("inputs.flags"), "{step}");
+    assert!(!text.contains("      fresh:\n"), "the workflow has no fresh input");
 }
 
 /// The command of an e2e target the way the generator writes it, for a test `probe` on `platform` in a scratch workspace.

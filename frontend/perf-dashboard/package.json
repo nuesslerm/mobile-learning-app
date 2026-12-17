@@ -15,7 +15,8 @@
     "@lib/tracing": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-native-web": "~0.21.4"
+    "react-native-web": "~0.21.4",
+    "@lib/waits": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "catalog:",

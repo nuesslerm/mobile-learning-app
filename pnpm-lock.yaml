@@ -86,6 +86,7 @@ overrides:
   '@react-types/switch': 3.5.17
 
 patchedDependencies:
+  dependency-cruiser@17.4.3: ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf
   '@gluestack-ui/core@5.0.15': 7d11cdb27022db74c329eab945607a9dd512a10487e66f33d814491ed6387977
   '@gorhom/bottom-sheet@5.2.14': 95207956157e962a74019be937430549b7dcdd1706ef0184f76a83311472f261
   '@quidone/react-native-wheel-picker@1.7.1': e025e9e2e4c1ede0e37cd0117e1eaa7ead11b9de51c02a168d83479c0b44b869
@@ -380,7 +381,7 @@ importers:
     devDependencies:
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -408,7 +409,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       expo-router:
         specifier: ~58.0.32
         version: 58.0.32(dffe09abffe86b86eb428a32a4ec5600)
@@ -423,7 +424,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -466,7 +467,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       expo-router:
         specifier: ~58.0.32
         version: 58.0.32(dffe09abffe86b86eb428a32a4ec5600)
@@ -509,7 +510,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
 
   frontend/libraries/device-frame:
     dependencies:
@@ -537,7 +538,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       jsdom:
         specifier: ^30.0.1
         version: 30.0.1(@noble/hashes@1.8.0)
@@ -561,7 +562,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       jsdom:
         specifier: ^30.0.1
         version: 30.0.1(@noble/hashes@1.8.0)
@@ -640,7 +641,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       expo-audio:
         specifier: ~58.0.12
         version: 58.0.12(expo-asset@58.0.21(@typescript/typescript6@6.0.2)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))(react@19.3.0))(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))(react@19.3.0)
@@ -701,7 +702,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
 
   frontend/libraries/keyboard:
     dependencies:
@@ -729,7 +730,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -781,7 +782,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       jsdom:
         specifier: ^30.0.1
         version: 30.0.1(@noble/hashes@1.8.0)
@@ -824,7 +825,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       expo-router:
         specifier: ~58.0.32
         version: 58.0.32(dffe09abffe86b86eb428a32a4ec5600)
@@ -910,7 +911,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
 
   frontend/libraries/rn-skin:
     dependencies:
@@ -1148,7 +1149,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       expo-glass-effect:
         specifier: ~58.0.5
         version: 58.0.5(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))(react@19.3.0)
@@ -1252,7 +1253,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
 
   frontend/mla-tamagui:
     dependencies:
@@ -1547,7 +1548,7 @@ importers:
         version: 58.0.26(@babel/core@7.29.7)(@babel/runtime@7.29.7)(expo@58.0.26)(react-refresh@0.17.0)(supports-color@7.2.0)
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       json-schema-to-zod:
         specifier: 2.8.1
         version: 2.8.1
@@ -1710,7 +1711,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       jsdom:
         specifier: ^30.0.1
         version: 30.0.1(@noble/hashes@1.8.0)
@@ -1828,7 +1829,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       oxlint:
         specifier: 'catalog:'
         version: 1.87.0(oxlint-tsgolint@7.0.2003)
@@ -1841,6 +1842,9 @@ importers:
       '@lib/tracing':
         specifier: workspace:*
         version: link:../../libraries/logging/ts-tracing
+      '@lib/waits':
+        specifier: workspace:*
+        version: link:../../libraries/waits/ts
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -1935,7 +1939,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       loglayer:
         specifier: ^9.2.0
         version: 9.3.0
@@ -1969,7 +1973,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
       oxlint:
         specifier: 'catalog:'
         version: 1.87.0(oxlint-tsgolint@7.0.2003)
@@ -1988,7 +1992,7 @@ importers:
         version: typescript@7.0.2
       dependency-cruiser:
         specifier: ^17.4.3
-        version: 17.4.3
+        version: 17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf)
 
   tooling/browser-harness:
     dependencies:
@@ -15913,7 +15917,7 @@ snapshots:
 
   depd@2.0.0: {}
 
-  dependency-cruiser@17.4.3:
+  dependency-cruiser@17.4.3(patch_hash=ae71fd11c6cffc52853c68673507da429914b4decb4a61945872e602f8a7c8bf):
     dependencies:
       acorn: 8.16.0
       acorn-jsx: 5.3.2(acorn@8.16.0)

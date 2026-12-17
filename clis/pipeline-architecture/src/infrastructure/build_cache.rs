@@ -1,0 +1,350 @@
+//! No Rust compile and no Nx task runs without its cache, here or in CI (`wf check --build-cache`). The repo-root `.cargo/config.toml` names
+//! sccache as the compiler wrapper, and cargo reads it for every workspace below the root, so a missing sccache fails the build instead of
+//! compiling uncached. No tracked file may turn the wrapper, the Nx cache or a CI cache layer off: an override of the wrapper, an Nx cache
+//! bypass, a `cache: false` target, a `compile-cache` switch or an `off` driver, a CI job that checks out without installing sccache, and a
+//! Dockerfile stage that runs cargo without the wrapper are findings. Read from the text, no toolchain; an exception is recorded with its
+//! reason in the shrink-only `data/build-cache-known.json`.
+use crate::infrastructure::known::{self, find, Finding};
+use regex::Regex;
+use serde_json::{json, Value as Json};
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+
+pub const KNOWN: &str = "clis/pipeline/data/build-cache-known.json";
+const ROOT_CONFIG: &str = ".cargo/config.toml";
+const SETUP_JOB: &str = ".github/actions/setup-job/action.yml";
+const INSTALL_SCCACHE: &str = "./.github/actions/install-sccache";
+const BLOB_BUDGET: &str = "blob-cache/data/budget.json";
+/// This check names every pattern it looks for.
+const OWN: [&str; 2] = ["clis/pipeline-architecture/src/infrastructure/build_cache.rs", KNOWN];
+
+const FIX_WRAPPER: &str = "remove it: the repo-root .cargo/config.toml makes every cargo compile go through sccache";
+const FIX_NX: &str = "remove it: a task that must run again hashes a nonce `env` input of its own, so its dependencies still replay from the cache";
+const FIX_TARGET: &str = "remove `cache: false`: every Nx target is cached by its inputs";
+const FIX_COMPILE_CACHE: &str = "remove the switch: setup-job installs sccache in every job, so the compile cache is always on";
+const FIX_OFF: &str = "remove the switch: a cache driver is github-actions, disk, azure, local or blob, and the shared build cache stays enabled";
+const FIX_DOCKER: &str = "install sccache in the stage (`COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache` and `RUN cargo-sccache --install`) and set `ENV RUSTC_WRAPPER=sccache` before it, or run it as `cargo-sccache <args>`";
+
+pub struct Report {
+    pub json: Json,
+    pub findings: Vec<String>,
+}
+
+struct Hit {
+    rule: &'static str,
+    file: String,
+    line: usize,
+    what: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Syntax {
+    Slashes,
+    Hash,
+    Json,
+    Lua,
+}
+
+fn exempt(path: &str) -> bool {
+    const DIRS: [&str; 7] = ["references/", "node_modules/", "target/", ".agents/tmp/", "tests/", "testing/", "__tests__/"];
+    path.starts_with("docs/") || path.ends_with(".md") || OWN.contains(&path) || DIRS.iter().any(|d| path.starts_with(d) || path.contains(&format!("/{d}")))
+}
+
+fn name_of(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// How a file comments, by its name: `None` is a file this check does not read, `Some(None)` a file without an extension (a script when it
+/// starts with `#!`).
+fn syntax_of(path: &str) -> Option<Option<Syntax>> {
+    let name = name_of(path);
+    if name.starts_with("Dockerfile") || name.starts_with(".env") || is_cargo_config(path) {
+        return Some(Some(Syntax::Hash));
+    }
+    match name.rsplit_once('.').map(|(_, ext)| ext) {
+        Some("rs" | "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs") => Some(Some(Syntax::Slashes)),
+        Some("sh" | "bash" | "zsh" | "yml" | "yaml" | "toml" | "py") => Some(Some(Syntax::Hash)),
+        Some("json") => Some(Some(Syntax::Json)),
+        Some("lua") => Some(Some(Syntax::Lua)),
+        None => Some(None),
+        _ => None,
+    }
+}
+
+fn is_comment(line: &str, syntax: Syntax) -> bool {
+    let t = line.trim_start();
+    match syntax {
+        Syntax::Slashes => t.starts_with("//") || t.starts_with("/*") || t.starts_with('*'),
+        Syntax::Hash => t.starts_with('#'),
+        Syntax::Lua => t.starts_with("--"),
+        Syntax::Json => false,
+    }
+}
+
+fn is_cargo_config(path: &str) -> bool {
+    path.ends_with(".cargo/config.toml") || path.ends_with(".cargo/config")
+}
+
+fn is_nx_config(path: &str) -> bool {
+    matches!(name_of(path), "nx.json" | "project.json" | "package.json") || path.starts_with("tooling/nx/")
+}
+
+fn is_sccache(value: &str) -> bool {
+    let value = value.trim().trim_matches(|c| c == '"' || c == '\'');
+    value == "sccache" || value.ends_with("/sccache")
+}
+
+struct Patterns {
+    assign: Regex,
+    key: Regex,
+    pair: Regex,
+    remove: Regex,
+    config_flag: Regex,
+    nx_skip: Regex,
+    target_off: Regex,
+    compile_cache: Regex,
+    driver_off: Regex,
+    expression: Regex,
+    off_branch: Regex,
+    cache_word: Regex,
+    blob_off: Regex,
+    blob_off_bare: Regex,
+    budget_off: Regex,
+}
+
+fn patterns() -> Patterns {
+    let re = |p: &str| Regex::new(p).expect("build-cache pattern");
+    let var = r"((?:CARGO_BUILD_)?RUSTC_WRAPPER)";
+    Patterns {
+        assign: re(r#"(?:^|[^A-Za-z0-9_])(?:CARGO_BUILD_)?RUSTC_WRAPPER=("[^"]*"|'[^']*'|[^\s;&|)"'`]*)"#),
+        key: re(&format!(r#"(?:^|[^A-Za-z0-9_]){var}["']?\s*:\s*("[^"]*"|'[^']*'|[^\s,}}#]*)"#)),
+        pair: re(&format!(r#"\(\s*"{var}"\s*,\s*([^,)]*)"#)),
+        remove: re(&format!(r#"(?:env_remove|remove_var)\(\s*"{var}"|\bunset\s[^;&|\n]*\b{var}\b|\benv\s+(?:-\S+\s+)*-u\s*{var}\b|\bdelete\s+process\.env(?:\.|\[["']){var}"#)),
+        config_flag: re(r"build\.rustc-wrapper"),
+        nx_skip: re(r"NX_SKIP_NX_CACHE|NX_DISABLE_NX_CACHE|NX_SKIP_REMOTE_CACHE|--skip-nx-cache|--skipNxCache|\bskipNxCache\b|--skip-remote-cache|\bskipRemoteCache\b"),
+        target_off: re(r#"(?:^|[^A-Za-z0-9_.])["']?cache["']?\s*:\s*false\b|\.cache\s*=\s*false\b"#),
+        compile_cache: re(r"\bcompile-cache\b"),
+        driver_off: re(r#"(?:^|[\s"'{,])(?:[a-z-]*driver|sccache|nx|pnpm)["']?\s*:\s*["']?off["']?(?:\s|,|\}|$)"#),
+        expression: re(r"\$\{\{"),
+        off_branch: re(r#"['"]off['"]"#),
+        cache_word: re(r"(?i)cache|driver"),
+        blob_off: re(r#"WF_BLOB_CACHE["']?\s*[:=]\s*["']off["']|\(\s*"WF_BLOB_CACHE"\s*,\s*"off""#),
+        blob_off_bare: re(r"WF_BLOB_CACHE\s*[:=]\s*off\b"),
+        budget_off: re(r#""enabled"\s*:\s*false"#),
+    }
+}
+
+/// The text rules: an override of the compiler wrapper, an Nx cache bypass, and a CI cache switched off.
+fn scan_text(path: &str, text: &str, syntax: Syntax, p: &Patterns, out: &mut Vec<Hit>) {
+    let cargo_config = is_cargo_config(path);
+    let nx_config = is_nx_config(path);
+    for (n, line) in text.lines().enumerate() {
+        if is_comment(line, syntax) {
+            continue;
+        }
+        let mut hit = |rule: &'static str, what: String| out.push(Hit { rule, file: path.to_string(), line: n + 1, what });
+        let overrides = p.assign.captures_iter(line).map(|c| c[1].to_string())
+            .chain(p.key.captures_iter(line).map(|c| c[2].to_string()))
+            .chain(p.pair.captures_iter(line).map(|c| c[2].trim().split('.').next().unwrap_or_default().to_string()));
+        for value in overrides.filter(|v| !is_sccache(v)).collect::<Vec<_>>() {
+            hit("wrapper-override", format!("sets the compiler wrapper to `{}`, not sccache; {FIX_WRAPPER}", value.trim()));
+        }
+        if p.remove.is_match(line) {
+            hit("wrapper-override", format!("removes the compiler wrapper; {FIX_WRAPPER}"));
+        }
+        if !cargo_config && p.config_flag.is_match(line) {
+            hit("wrapper-override", format!("overrides `build.rustc-wrapper`; {FIX_WRAPPER}"));
+        }
+        if let Some(m) = p.nx_skip.find(line) {
+            hit("nx-cache-bypass", format!("skips the Nx cache (`{}`); {FIX_NX}", m.as_str()));
+        }
+        if nx_config && p.target_off.is_match(line) {
+            hit("nx-cache-off", format!("turns a target's Nx cache off; {FIX_TARGET}"));
+        }
+        if p.compile_cache.is_match(line) {
+            hit("ci-compile-cache", format!("has a `compile-cache` switch; {FIX_COMPILE_CACHE}"));
+        }
+        let expression_off = p.expression.is_match(line) && p.off_branch.is_match(line) && p.cache_word.is_match(line);
+        // in code a bare `WF_BLOB_CACHE=off` is prose about the switch; only a shell or YAML line sets it unquoted
+        let blob_off = p.blob_off.is_match(line) || (syntax == Syntax::Hash && p.blob_off_bare.is_match(line));
+        let budget_off = path.ends_with(BLOB_BUDGET) && p.budget_off.is_match(line);
+        if p.driver_off.is_match(line) || blob_off || expression_off || budget_off {
+            hit("ci-cache-off", format!("switches a cache off; {FIX_OFF}"));
+        }
+    }
+}
+
+fn wrapper_line(text: &str) -> usize {
+    text.lines().position(|l| l.trim_start().starts_with("rustc-wrapper")).or_else(|| text.lines().position(|l| l.trim() == "[build]")).map_or(1, |i| i + 1)
+}
+
+/// The repo-root config names sccache, and no other cargo config names another wrapper.
+fn cargo_configs(root: &Path, paths: &[String], out: &mut Vec<Hit>) {
+    let wrapper_of = |text: &str| text.parse::<toml::Table>().ok().and_then(|t| t.get("build")?.get("rustc-wrapper")?.as_str().map(str::to_string));
+    if paths.iter().any(|p| name_of(p) == "Cargo.toml") {
+        let text = std::fs::read_to_string(root.join(ROOT_CONFIG)).unwrap_or_default();
+        let what = match wrapper_of(&text) {
+            Some(w) if is_sccache(&w) => None,
+            Some(w) => Some(format!("[build] rustc-wrapper is `{w}`, not \"sccache\"")),
+            None => Some("has no [build] rustc-wrapper = \"sccache\"".to_string()),
+        };
+        if let Some(what) = what {
+            out.push(Hit { rule: "root-wrapper", file: ROOT_CONFIG.to_string(), line: wrapper_line(&text), what: format!("{what}; set it: cargo reads this file for every workspace below the root, so a missing sccache fails the build instead of compiling uncached") });
+        }
+    }
+    for path in paths.iter().filter(|p| is_cargo_config(p) && p.as_str() != ROOT_CONFIG) {
+        let text = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+        if let Some(w) = wrapper_of(&text).filter(|w| !is_sccache(w)) {
+            out.push(Hit { rule: "wrapper-override", file: path.clone(), line: wrapper_line(&text), what: format!("sets [build] rustc-wrapper to `{w}`; {FIX_WRAPPER}") });
+        }
+    }
+}
+
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+fn significant(line: &str) -> bool {
+    !line.trim().is_empty() && !line.trim_start().starts_with('#')
+}
+
+/// Every job of a workflow that checks the repository out installs sccache: through setup-job, or the install-sccache action.
+fn workflow_jobs(path: &str, text: &str, out: &mut Vec<Hit>) {
+    let lines: Vec<&str> = text.lines().collect();
+    let Some(start) = lines.iter().position(|l| l.trim_end() == "jobs:") else { return };
+    let mut i = start + 1;
+    while i < lines.len() {
+        let line = lines[i];
+        if significant(line) && indent(line) == 0 {
+            break;
+        }
+        if !(significant(line) && indent(line) == 2 && line.trim_end().ends_with(':')) {
+            i += 1;
+            continue;
+        }
+        let name = line.trim().trim_end_matches(':').to_string();
+        let end = (i + 1..lines.len()).find(|&j| significant(lines[j]) && indent(lines[j]) <= 2).unwrap_or(lines.len());
+        let block: Vec<&str> = lines[i + 1..end].iter().copied().filter(|l| significant(l)).collect();
+        let checkout = block.iter().any(|l| l.contains("actions/checkout@") && l.contains("uses:"));
+        let sccache = block.iter().any(|l| l.contains("./.github/actions/setup-job") || l.contains(INSTALL_SCCACHE));
+        if checkout && !sccache {
+            out.push(Hit { rule: "job-without-sccache", file: path.to_string(), line: i + 1, what: format!("job {name} checks the repository out but installs no sccache; use ./.github/actions/setup-job (it installs sccache) or add a step `uses: {INSTALL_SCCACHE}`") });
+        }
+        i = end;
+    }
+}
+
+/// setup-job installs sccache in every job: the step has no `if:` and no `continue-on-error:`.
+fn setup_job(root: &Path, out: &mut Vec<Hit>) {
+    let Ok(text) = std::fs::read_to_string(root.join(SETUP_JOB)) else { return };
+    let lines: Vec<&str> = text.lines().collect();
+    let mut hit = |line: usize, what: &str| out.push(Hit { rule: "setup-job-sccache", file: SETUP_JOB.to_string(), line, what: what.to_string() });
+    let Some(at) = lines.iter().position(|l| l.trim_start().trim_start_matches("- ").starts_with("uses:") && l.contains(INSTALL_SCCACHE)) else {
+        hit(1, &format!("does not install sccache; add a step `- uses: {INSTALL_SCCACHE}` with no `if:`, so every job's cargo finds the wrapper the root config names"));
+        return;
+    };
+    let item = (0..=at).rev().find(|&j| lines[j].trim_start().starts_with("- ")).unwrap_or(at);
+    let depth = indent(lines[item]);
+    let end = (item + 1..lines.len()).find(|&j| significant(lines[j]) && (indent(lines[j]) < depth || (indent(lines[j]) == depth && lines[j].trim_start().starts_with("- ")))).unwrap_or(lines.len());
+    let guarded = lines[item..end].iter().any(|l| {
+        let key = l.trim_start().trim_start_matches("- ");
+        key.starts_with("if:") || key.starts_with("continue-on-error:")
+    });
+    if guarded {
+        hit(item + 1, "installs sccache only under a condition; remove its `if:` and `continue-on-error:` so every job has it");
+    }
+}
+
+/// Each stage of a Dockerfile that runs cargo has the wrapper: an `ENV RUSTC_WRAPPER=sccache` in it or a stage it is built from, or the
+/// `cargo-sccache` helper, which sets it.
+fn dockerfile(path: &str, text: &str, out: &mut Vec<Hit>) {
+    let cargo = Regex::new(r"(?:^|[\s;&|(])cargo\s+[a-z]").expect("cargo command");
+    let wrapper_env = Regex::new(r"\bRUSTC_WRAPPER[=\s]+sccache\b").expect("wrapper env");
+    let mut stages: HashMap<String, bool> = HashMap::new();
+    let (mut stage, mut wrapped) = (String::new(), false);
+    let lines: Vec<&str> = text.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let first = i;
+        let mut instruction = lines[i].trim_end().to_string();
+        while instruction.ends_with('\\') && i + 1 < lines.len() {
+            instruction.pop();
+            i += 1;
+            instruction.push(' ');
+            instruction.push_str(lines[i].trim());
+        }
+        i += 1;
+        let words: Vec<&str> = instruction.split_whitespace().collect();
+        match words.first().map(|w| w.to_ascii_uppercase()).as_deref() {
+            Some("FROM") => {
+                let image = words.iter().skip(1).find(|w| !w.starts_with("--")).map(|w| w.to_ascii_lowercase()).unwrap_or_default();
+                wrapped = stages.get(&image).copied().unwrap_or(false);
+                stage = words.iter().position(|w| w.eq_ignore_ascii_case("AS")).and_then(|k| words.get(k + 1)).map(|w| w.to_ascii_lowercase()).unwrap_or_default();
+            }
+            Some("ENV") if wrapper_env.is_match(&instruction) => wrapped = true,
+            Some("RUN") if !wrapped && cargo.is_match(&instruction) && !wrapper_env.is_match(&instruction) => {
+                out.push(Hit { rule: "docker-without-wrapper", file: path.to_string(), line: first + 1, what: format!("runs cargo without the sccache wrapper; {FIX_DOCKER}") });
+            }
+            _ => {}
+        }
+        if !stage.is_empty() {
+            stages.insert(stage.clone(), wrapped);
+        }
+    }
+}
+
+fn gather(root: &Path) -> (Vec<Hit>, usize) {
+    let paths: Vec<String> = crate::git_files(root, &[])
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|p| p.strip_prefix(root).ok().map(|r| r.to_string_lossy().replace('\\', "/")))
+        .filter(|p| !exempt(p))
+        .collect();
+    let p = patterns();
+    let mut hits = Vec::new();
+    cargo_configs(root, &paths, &mut hits);
+    setup_job(root, &mut hits);
+    for path in &paths {
+        let Some(syntax) = syntax_of(path) else { continue };
+        let Ok(text) = std::fs::read_to_string(root.join(path)) else { continue };
+        let Some(syntax) = syntax.or_else(|| text.starts_with("#!").then_some(Syntax::Hash)) else { continue };
+        scan_text(path, &text, syntax, &p, &mut hits);
+        if path.starts_with(".github/workflows/") && matches!(path.rsplit_once('.').map(|(_, e)| e), Some("yml" | "yaml")) {
+            workflow_jobs(path, &text, &mut hits);
+        }
+        if name_of(path).starts_with("Dockerfile") {
+            dockerfile(path, &text, &mut hits);
+        }
+    }
+    (hits, paths.len())
+}
+
+/// Each hit as a known-list finding, keyed by file, rule and the ordinal of the hit in the file, so a file may only lose sites.
+fn findings(hits: &[Hit]) -> Vec<Finding> {
+    let mut ordinal: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    hits.iter()
+        .map(|h| {
+            let k = ordinal.entry((h.file.as_str(), h.rule)).or_default();
+            *k += 1;
+            find(format!("{}|{}#{k}", h.file, h.rule), format!("{}:{}: {}", h.file, h.line, h.what))
+        })
+        .collect()
+}
+
+pub fn write_known(root: &Path) -> usize {
+    let note = "Places that run a build without its cache on purpose (`wf check --build-cache`), each with its reason. The file only shrinks: an entry that no longer occurs must be removed and an entry added since HEAD fails the check. A key is file, rule and the ordinal of the site in the file.";
+    known::write(root, KNOWN, note, &findings(&gather(root).0))
+}
+
+pub fn check(root: &Path) -> Report {
+    let (hits, scanned) = gather(root);
+    let found = findings(&hits);
+    let (violations, rows, known_count, baseline) = known::apply(root, KNOWN, &found);
+    let rows: Vec<Json> = hits.iter().zip(rows).map(|(h, row)| json!({ "key": row["key"], "rule": h.rule, "file": h.file, "line": h.line, "message": row["message"], "known": row["known"] })).collect();
+    let json = json!({ "ok": violations.is_empty(), "scanned": scanned, "findingsTotal": found.len(), "known": known_count, "baseline": baseline, "findings": rows, "violations": violations });
+    Report { json, findings: violations }
+}
+
+pub fn count(root: &Path) -> usize {
+    check(root).findings.len()
+}

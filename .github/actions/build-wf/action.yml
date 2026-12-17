@@ -9,11 +9,8 @@ inputs:
   upload:
     description: Hand the binaries to the other jobs as an artifact
     default: "false"
-  compile-cache:
-    description: Set up sccache when the wf binaries need to be built
-    default: "false"
   sccache-driver:
-    description: github-actions, disk, blob, or off
+    description: github-actions, disk or blob
     default: github-actions
   pin-weights:
     description: Pin the shard weights of the CI database beside wf in the artifact, so every shard of the run deals from one snapshot (needs bws-token)
@@ -28,7 +25,6 @@ runs:
     - name: This commit's wf
       uses: ./.github/actions/install-wf
       with:
-        compile-cache: ${{ inputs.compile-cache }}
         sccache-driver: ${{ inputs.sccache-driver }}
     - name: The binaries as one artifact
       if: ${{ inputs.upload == 'true' }}

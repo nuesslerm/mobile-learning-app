@@ -57,6 +57,8 @@ mod workflow_steps;
 mod e2e_nx_cache;
 #[path = "flow/hook_launcher.rs"]
 mod hook_launcher;
+#[path = "flow/build_cache.rs"]
+mod build_cache;
 #[path = "flow/layout.rs"]
 mod layout;
 #[path = "flow/library_versions.rs"]

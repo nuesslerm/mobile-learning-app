@@ -20,7 +20,7 @@ Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
 127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. It needs
 the stores below (the environment, then the vault); when they do not resolve, or
 every entry is disabled, nothing starts and Nx uses its local
-cache alone, as it does under `wf test run --fresh`. The same shim also serves Rust
+cache alone. The same shim also serves Rust
 compiles when `sccache` is on PATH: it adds RUSTC_WRAPPER=sccache, CARGO_INCREMENTAL=0
 (sccache refuses incremental compiles), a WebDAV endpoint on the loopback and its
 own server port to the Nx child, and prints `wf: compile cache {...}` and

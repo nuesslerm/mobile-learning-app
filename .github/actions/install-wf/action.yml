@@ -3,11 +3,8 @@ description: >-
   A static (musl) `wf` built from clis/ with the deploy profile, installed once per clis/ tree into the runner tool cache
   beside the binaries it runs for `wf t3` and `wf exec`, and put on PATH. A job whose clis/ tree is already installed builds nothing.
 inputs:
-  compile-cache:
-    description: Set up sccache when the wf binaries need to be built
-    default: "false"
   sccache-driver:
-    description: github-actions, disk, blob, or off
+    description: github-actions, disk or blob
     default: github-actions
 runs:
   using: composite
@@ -24,8 +21,7 @@ runs:
         path: ${{ runner.tool_cache }}/clis/${{ steps.tree.outputs.tree }}
         key: wfbin-${{ runner.arch }}-${{ steps.tree.outputs.tree }}-${{ steps.tree.outputs.pin }}
     - uses: ./.github/actions/sccache-cache
-      if: ${{ inputs.compile-cache == 'true' && steps.bins.outputs.cache-hit != 'true' }}
-      continue-on-error: true
+      if: ${{ steps.bins.outputs.cache-hit != 'true' }}
       env:
         SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
       with:
@@ -35,7 +31,6 @@ runs:
     - shell: bash
       env:
         CARGO_TARGET_DIR: ${{ github.workspace }}/../../wf-cargo-target
-        CARGO_PROFILE_DEPLOY_INCREMENTAL: "true"
       run: |
         tree=$(git rev-parse HEAD:clis)
         # no package ships a wf bin any more; one left in node_modules would shadow this wf inside pnpm run
@@ -74,8 +69,7 @@ runs:
         echo "$dir" >> "$GITHUB_PATH"
         echo "wf $tree at $dir"
     - uses: ./.github/actions/sccache-cache
-      if: ${{ !cancelled() && inputs.compile-cache == 'true' && steps.bins.outputs.cache-hit != 'true' }}
-      continue-on-error: true
+      if: ${{ !cancelled() && steps.bins.outputs.cache-hit != 'true' }}
       with:
         driver: ${{ inputs.sccache-driver }}
         mode: save

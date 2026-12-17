@@ -39,11 +39,11 @@
         "{workspaceRoot}/frontend/mla-tamagui/lib/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cjs",
         "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.json",
-        "{workspaceRoot}/frontend/mla-tamagui/features/feature-map.cjs",
+        "{workspaceRoot}/frontend/mla-tamagui/features/feature-map.cts",
         "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json"
       ],
       "options": {
-        "command": "depcruise app lib features/leetcode --config .dependency-cruiser.cjs --ignore-known",
+        "command": "depcruise app lib features/leetcode --config .dependency-cruiser.cts --ignore-known",
         "cwd": "frontend/mla-tamagui"
       }
     },

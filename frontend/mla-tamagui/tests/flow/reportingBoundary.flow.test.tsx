@@ -10,11 +10,12 @@ function Thrower(): never {
   throw new Error('route exploded');
 }
 
-function RaisesLater({ error }: { error: Error }) {
+function RaisesLater({ error, trigger }: { error: Error; trigger: Promise<void> }) {
   const raise = useRaise();
   useLifetime(() => {
-    const timer = setTimeout(() => raise(error), 0);
-    return () => clearTimeout(timer);
+    let active = true;
+    void trigger.then(() => { if (active) raise(error); });
+    return () => { active = false; };
   });
   return <span>still fine</span>;
 }
@@ -44,20 +45,23 @@ describe('given a boundary around part of the app', () => {
   });
 
   it('when a handler outside rendering raises an error, then it reaches the boundary and is reported', async () => {
-    // Given a child that raises from a timer
+    // Given a child that raises when an asynchronous operation completes
+    let complete!: () => void;
+    const trigger = new Promise<void>((resolve) => { complete = resolve; });
     expectWarning(/app\.render_crash/);
     expectWarning(/from a timer/);
     const before = (await loggedLines('app.render_crash')).length;
     render(
       <ReportingBoundary name="timers" fallback={<span>recovered view</span>}>
-        <RaisesLater error={new Error('from a timer')} />
+        <RaisesLater error={new Error('from a timer')} trigger={trigger} />
       </ReportingBoundary>,
     );
     expect(screen.getByText('still fine')).toBeTruthy();
 
-    // When the timer fires
+    // When the asynchronous operation completes
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      complete();
+      await trigger;
     });
 
     // Then the boundary shows its fallback and the error is in the log

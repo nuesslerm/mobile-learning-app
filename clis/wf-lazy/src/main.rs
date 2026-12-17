@@ -37,7 +37,7 @@ fn router_only(verb: &str, rest: &[String]) -> bool {
 /// `--dead-refs` is served alone or with `--staged` only, exactly as the router reads it.
 fn check_is_thin(rest: &[String]) -> bool {
     const ROUTER_ONLY: &[&str] = &["--health", "--visual", "--drift", "--deployed", "--arch", "--dry-run"];
-    const GATES: &[&str] = &["--staged", "--pushed", "--budget", "--unused-workspace-deps", "--unused-deps", "--workspace-crossings", "--ts-packages", "--library-versions", "--db-drift", "--hook-launcher", "--waits", "--cargo-inputs", "--layout"];
+    const GATES: &[&str] = &["--staged", "--pushed", "--budget", "--unused-workspace-deps", "--unused-deps", "--workspace-crossings", "--ts-packages", "--library-versions", "--db-drift", "--hook-launcher", "--build-cache", "--waits", "--cargo-inputs", "--layout"];
     if rest.iter().any(|a| ROUTER_ONLY.contains(&a.as_str())) {
         return false;
     }
@@ -60,22 +60,6 @@ fn target_of(args: &[String]) -> (&'static str, &'static str) {
 fn repo_root() -> PathBuf {
     let out = waits::output(Command::new("git").args(["rev-parse", "--show-toplevel"]), std::time::Duration::from_secs(300)).ok().filter(|o| o.status.success());
     out.map_or_else(|| PathBuf::from("."), |o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
-}
-
-fn disk_sccache() -> bool {
-    if std::env::var_os("RUSTC_WRAPPER").is_some() {
-        return false;
-    }
-    let Some(home) = std::env::var_os("HOME") else { return false; };
-    let config = PathBuf::from(home).join(".config/wf/cache.json");
-    let use_disk = r#"
-        const config = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
-        const driver = config?.sccache;
-        const object = config && typeof config === 'object' && !Array.isArray(config);
-        process.exit(object && (driver === undefined || driver === 'disk') ? 0 : 1);
-    "#;
-    waits::status(Command::new("sccache").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(1800)).is_ok_and(|status| status.success())
-        && (!config.is_file() || waits::status(Command::new("node").args(["-e", use_disk]).arg(config).stdout(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(1800)).is_ok_and(|status| status.success()))
 }
 
 /// A copy of the built binary that no later build touches. Cargo removes and re-creates `debug/<bin>` on every run, even a fresh one, so a process starting that path at that instant fails with ENOENT or stalls in the loader.
@@ -121,10 +105,8 @@ fn main() {
         }
     };
     let mut command = Command::new(&cargo);
-    command.args(build).env("CARGO_INCREMENTAL", "0").env_remove("CARGO_TARGET_DIR");
-    if disk_sccache() {
-        command.env("RUSTC_WRAPPER", "sccache");
-    }
+    // Cargo reads its config from the directory it runs in: the repo-root .cargo/config.toml names sccache, which refuses incremental compiles.
+    command.args(build).current_dir(&root).env("CARGO_INCREMENTAL", "0").env_remove("CARGO_TARGET_DIR");
     // Cargo's progress and replayed warnings would precede every verb's own output; they are shown only when the build fails.
     let log_path = target.join(".wf-lazy-build.log");
     if let Ok(log) = std::fs::File::create(&log_path) {

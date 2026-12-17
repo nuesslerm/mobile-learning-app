@@ -81,7 +81,7 @@ impl Analysis {
     pub(crate) fn open(run: &str, files: &[PathBuf]) -> Result<Analysis, String> {
         let work = match var("WF_CI_DB_FILE") {
             Some(path) => Working::open_file(&path)?,
-            None => Working::fetch()?,
+            None => Working::fetch_tables(&["CI_RUN", "CI_TASK", "CI_CACHE_EVENT"])?,
         };
         let conn = work.connect()?;
         ci_db::ensure_ledger(&conn)?;

@@ -72,6 +72,18 @@ Options:
                      wf` in a lefthook.yml job or an .lefthook script. Fails on
                      one not in clis/pipeline/data/hook-launcher-known.json
                      (each entry has a reason; the list only shrinks)
+  --build-cache      JSON report ({ok, findings}) of what lets a Rust compile or
+                     an Nx task run without its cache: the repo-root
+                     .cargo/config.toml must name sccache as rustc-wrapper; a
+                     tracked file must not override or remove the wrapper, skip
+                     the Nx cache, turn a target's cache off, carry a
+                     compile-cache switch or an `off` cache driver; a CI job
+                     that checks out installs sccache (setup-job does); a
+                     Dockerfile stage runs cargo through the wrapper. Each
+                     finding names file:line and the fix. Fails on one not in
+                     clis/pipeline/data/build-cache-known.json (each entry has a
+                     reason; the list only shrinks; --write-known rewrites it).
+                     Docs, references/ and tests/ are not read
   --waits            JSON report of arbitrary waits (a sleep, a timer promise or
                      a literal test timeout) outside the helpers in libraries/waits
                      (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.

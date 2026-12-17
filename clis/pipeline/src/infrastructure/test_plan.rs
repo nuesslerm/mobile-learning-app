@@ -797,7 +797,11 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
         },
         None => lane.map_or(tests.clone(), |lane| lane_tests(stage, lane, &tests)),
     };
-    run_package_stage(&nx, &root, stage, &tests, plan["sha"].as_str().unwrap_or_default(), parallel, rest.iter().any(|a| a == "--fresh"))
+    if rest.iter().any(|a| a == "--fresh") {
+        println!("{}", json!({ "ok": false, "stage": stage, "error": "--fresh reruns the tests of an e2e stage; a package stage replays what its inputs prove and runs only what changed", "next": format!("wf test run --stage {stage}") }));
+        return 2;
+    }
+    run_package_stage(&nx, &root, stage, &tests, plan["sha"].as_str().unwrap_or_default(), parallel)
 }
 
 /// The seconds of work one shard of a lane is sized for.
@@ -1149,13 +1153,11 @@ fn shard_onto(tests: &[Value], index: usize, count: usize, weights: &Weights, ba
     tests.iter().filter(|t| keys.iter().position(|k| *k == unit_key(t)).is_some_and(|p| at[p] == index - 1)).cloned().collect()
 }
 
-/// `fresh` runs every task again whatever Nx has cached: the weekly audit of the cache compares it with a cached run. The deployment verification
-/// stage tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the pushed `sha` unless the push
-/// left the service's graph alone, when it still runs the commit its image was built from.
-fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: &str, parallel: usize, fresh: bool) -> i32 {
-    let shim = if fresh { None } else { wf_bucket::cache::Shim::start(root, stage_scope()) };
-    let mut env: Vec<(&str, String)> = if fresh { vec![("NX_SKIP_NX_CACHE", "true".to_string())] } else { Vec::new() };
-    env.extend(wf_bucket::cache::env_of(&shim));
+/// The deployment verification stage tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the
+/// pushed `sha` unless the push left the service's graph alone, when it still runs the commit its image was built from.
+fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: &str, parallel: usize) -> i32 {
+    let shim = wf_bucket::cache::Shim::start(root, stage_scope());
+    let mut env: Vec<(&str, String)> = wf_bucket::cache::env_of(&shim);
     let expected = if stage == "deployment-verification-tests" { {
         let verified = verified_projects(tests);
         crate::infrastructure::legs::expected_revisions(&verified.iter().map(String::as_str).collect::<Vec<_>>(), sha, root)
@@ -1216,7 +1218,7 @@ fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: 
     let clippy: Vec<String> = tests.iter().filter(|t| t["kind"] == "clippy").filter_map(|t| t["crate"].as_str()).map(|c| format!("crate-{c}")).collect();
     run("clippy", "cargo-clippy", clippy, parallel);
     let ok = kinds.iter().all(|k| k["verdict"] == "pass");
-    let mut summary = json!({ "ok": ok, "stage": stage, "fresh": fresh, "kinds": kinds });
+    let mut summary = json!({ "ok": ok, "stage": stage, "kinds": kinds });
     if !expected.is_empty() {
         summary["expectedRevisions"] = json!(expected);
     }
@@ -1227,7 +1229,8 @@ fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: 
 /// An e2e stage: a focused test whose script, test data, features (with what they import) and app shell hash the
 /// same as an earlier pass is replayed with that pass's runs (bundles included); the others run one after another.
 /// `--probe` only says which would run, so the job boots the device only for them. Run flags (`-- --update-goldens`) and an
-/// `E2E-Fresh: <platform>` (or `all`) trailer on the commit always run fresh: the trailer buys repeated CI measurements.
+/// `E2E-Fresh: <platform>` (or `all`) trailer on the commit always run fresh: the trailer buys repeated CI measurements. A fresh run
+/// hands the tests a nonce they hash (`WF_E2E_FRESH`), so they miss and run while Nx and the shared build cache stay on.
 fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[String]) -> i32 {
     let platform = stage.trim_end_matches("-e2e-tests");
     let split = rest.iter().position(|a| a == "--").unwrap_or(rest.len());
@@ -1241,7 +1244,7 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
     let trailer = tq::git(&["log", "-1", "--format=%(trailers:key=E2E-Fresh,valueonly)", &sha]).unwrap_or_default();
     let benchmark = matches!(platform, "ios" | "android") && tq::git(&["log", "-1", "--format=%(trailers:key=Native-Samples,valueonly)", &sha]).is_some_and(|v| v.trim() == "3");
     let fresh = benchmark || !flags.is_empty() || own.iter().any(|a| a == "--fresh") || trailer.lines().map(str::trim).any(|v| v == platform || v == "all");
-    let shim = if fresh { None } else { wf_bucket::cache::Shim::start(root, stage_scope()) };
+    let shim = wf_bucket::cache::Shim::start(root, stage_scope());
     let shim_env = wf_bucket::cache::env_of(&shim);
     // a native test is keyed by the commit whose update it loads: Nx must hash the probe with the commit the run will carry
     let probe_env: Vec<(&str, String)> = shim_env.iter().cloned().chain([("WF_E2E_SHA", sha.clone())]).collect();
@@ -1270,7 +1273,8 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
     let me = std::env::var("WF_E2E_BIN").ok().or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string())).unwrap_or_default();
     let mut env = vec![("WF_E2E_BIN", me), ("WF_E2E_SHA", sha.clone()), ("WF_E2E_OUT", out.display().to_string()), ("WF_E2E_STATE", out.join("warm.json").display().to_string()), ("WF_E2E_FLAGS", flags.join(" "))];
     if fresh {
-        env.push(("NX_SKIP_NX_CACHE", "true".into()));
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        env.push(("WF_E2E_FRESH", format!("{nonce}-{}", std::process::id())));
     }
     env.extend(shim_env);
     let projects: Vec<String> = names.iter().map(|t| format!("e2e-{t}")).collect();

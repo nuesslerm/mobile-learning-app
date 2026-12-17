@@ -69,7 +69,7 @@
       "!{projectRoot}/**/*.stories.*",
       "!{projectRoot}/**/*.md",
       "!{projectRoot}/vitest*.ts",
-      "!{projectRoot}/.dependency-cruiser.cjs",
+      "!{projectRoot}/.dependency-cruiser.cts",
       "!{projectRoot}/.flow-goldens*/**"
     ],
     "contract": [

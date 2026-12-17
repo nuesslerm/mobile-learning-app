@@ -43,10 +43,11 @@ Actions:
                          lockfile or patches changed (a service has its own deployment verification), and otherwise replays its last pass with that
                          pass's runs; it prints a line per test {test, cached, ok, units, fromSha} and then {ok, stage, ran,
                          cached, units, warms}. --probe only prints {ok, stage, ran, cached, why} (nothing runs; why holds, per missing test, the nearest earlier run and the inputs that differ, `expired` or `never-stored`: schema in `wf cache nx --help`), so the job boots
-                         the device only when a test runs; test flags after `--` always run fresh, and so does --fresh (every
-                         task of the stage again whatever Nx cached: the cache audit's second pass). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
+                         the device only when a test runs; test flags after `--` always run the e2e stage's tests fresh, and so does
+                         --fresh: they hash a nonce (WF_E2E_FRESH), so they run while Nx and the shared cache stay on (a package
+                         stage refuses --fresh: it only runs what its inputs do not prove). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
                          goes to one part; the parts are dealt out by sorted name, so the n machines of a stage agree and together run each once). Nx also reads and writes the shared build cache through a loopback shim
-                         this command starts (`wf cache --help`); --fresh never starts it. No nx in the workspace is
+                         this command starts (`wf cache --help`). No nx in the workspace is
                          an error (pnpm install). Exit 0 only when everything passed
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|ios|browser] [--sha S] [--out DIR] [--serial S] [--device iOS-UDID] [--case name] [-- <test flags>]. A test whose header has

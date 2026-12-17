@@ -1,20 +1,26 @@
+import type { IConfiguration, IRegularForbiddenRuleType } from 'dependency-cruiser' with { 'resolution-mode': 'import' };
+
+type RingExtras = { widgets?: string[]; subFeatures?: string[] };
+type Preset = { forbidden: IRegularForbiddenRuleType[]; options: IConfiguration['options'] };
+
 // The dependency-cruiser presets per package type: docs/solutions/architecture/hexagonal-architecture-by-package-type.md.
 // Each returns an IConfiguration whose rules are all `error`, `no-circular` included. A package cruises its own `src`
 // (`root: 'src'`); the app cruises an in-app feature in place (`root: 'features/<name>'`).
-const { version: typescriptVersion } = require('typescript');
+const { version: typescriptVersion }: { version: string } = require('typescript');
 if (Number(typescriptVersion.split('.')[0]) >= 7) throw new Error(`dependency-cruiser needs the typescript API below 7, got ${typescriptVersion}`);
 
 const TESTS = ['(/__tests__/|\\.test\\.tsx?$)'];
-const NODE_BUILTINS = { dependencyTypes: ['core'] };
+const NODE_BUILTINS: IRegularForbiddenRuleType['to'] = { dependencyTypes: ['core'] };
 const APP_DI = '(^|/)(frontend/libraries/)?app-di/';
-const NON_SOURCE_NPM = ['npm', 'npm-dev', 'npm-peer', 'npm-optional', 'npm-bundled'];
-const EXTERNAL = [...NON_SOURCE_NPM, 'npm-no-pkg', 'npm-unknown', 'unknown'];
+const NON_SOURCE_NPM: NonNullable<IRegularForbiddenRuleType['to']['dependencyTypes']> = ['npm', 'npm-dev', 'npm-peer', 'npm-optional', 'npm-bundled'];
+const EXTERNAL: NonNullable<IRegularForbiddenRuleType['to']['dependencyTypes']> = [...NON_SOURCE_NPM, 'npm-no-pkg', 'npm-unknown', 'unknown'];
 
 // The ring names and edges of each feature type; generated from clis/pipeline/data/package-types.json by `wf check --layout --write`.
 // BEGIN generated:rings
 const RINGS = {
   'ts-feature': { domain: [], data: ['domain'], state: ['domain'], ui: ['domain', 'state'], di: ['domain', 'data', 'state'], routes: ['di', 'ui'] },
   'ts-lib': { ports: [], core: ['ports'], adapters: ['core', 'ports'], ui: ['core', 'ports'] },
+  'ts-design-system': { ports: [], core: ['ports'], adapters: ['core', 'ports'], atoms: ['core', 'ports'], molecules: ['atoms', 'core', 'ports'], organisms: ['molecules', 'atoms', 'core', 'ports'] },
   'db-ts': { schema: [] },
   'ts-tool': { core: [], adapters: ['core'] },
   'ts-app': { app: ['lib'], lib: [] },
@@ -33,7 +39,7 @@ const RING_CONTENT = {
 // Two files read a file from the device where they run: the recorder's upload in the terminal composer and the shell's boot skin choice. A data/ ring does not fit either yet.
 const IO_IN_PLACE = ['/ui/workspaceTabs/TerminalMedia\\.tsx$', '/ui/skin/bootSkin\\.native\\.ts$'];
 
-const options = () => ({
+const options = (): IConfiguration['options'] => ({
   doNotFollow: { path: 'node_modules' },
   tsPreCompilationDeps: true,
   tsConfig: { fileName: 'tsconfig.json' },
@@ -41,22 +47,22 @@ const options = () => ({
 });
 
 // A resolved package path ends in `node_modules/<pkg>/…`; one the cruise could not resolve is the bare specifier.
-const pkgPath = (alternatives) => `(^|/)node_modules/(${alternatives})(/|$)|^(${alternatives})(/|$)`;
+const pkgPath = (alternatives: string) => `(^|/)node_modules/(${alternatives})(/|$)|^(${alternatives})(/|$)`;
 /** `src` is a directory under the cruise cwd, or '.' when the package keeps its rings at its root. */
-const pfx = (src) => (src === '.' ? '' : `${src}/`);
-const rule = (name, comment, from, to) => ({ name, comment, severity: 'error', from, to });
+const pfx = (src: string) => (src === '.' ? '' : `${src}/`);
+const rule = (name: string, comment: string, from: IRegularForbiddenRuleType['from'], to: IRegularForbiddenRuleType['to']): IRegularForbiddenRuleType => ({ name, comment, severity: 'error', from, to });
 const noCircular = () => rule('no-circular', 'a cycle is an error', {}, { circular: true });
-const dirs = (names) => `(${names.join('|')})`;
+const dirs = (names: string[]) => `(${names.join('|')})`;
 
 /** The directories that count as `ring`: the ring itself, a widget for `ui`, and `<sub-feature>/<ring>` for every sub-feature. */
-const ringDirs = (ring, { widgets = [], subFeatures = [] } = {}) => [
+const ringDirs = (ring: string, { widgets = [], subFeatures = [] }: RingExtras = {}) => [
   ring,
   ...(ring === 'ui' ? widgets : []),
   ...subFeatures.map((sub) => `${sub}/${ring}`),
 ];
 
 /** One rule per ring: `ring` may import only the rings in `may` (and itself). */
-function ringRules(root, rings, extra = {}, testsFree = true) {
+function ringRules(root: string, rings: Record<string, string[]>, extra: RingExtras = {}, testsFree = true) {
   const names = Object.keys(rings);
   return names.map((ring) => {
     const may = rings[ring];
@@ -71,7 +77,7 @@ function ringRules(root, rings, extra = {}, testsFree = true) {
 }
 
 /** @param {{ root: string, appPrefix?: string, widgets?: string[], subFeatures?: string[] }} o root: 'src' or 'features/<name>'; appPrefix: where `app/` and `lib/` sit relative to the cruise cwd; widgets: self-contained directories that count as ui; subFeatures: directories that repeat the ring names inside themselves */
-function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [] } = {}) {
+function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [] }: RingExtras & { root?: string; appPrefix?: string } = {}): Preset {
   const extra = { widgets, subFeatures };
   const inApp = root.startsWith('features/');
   const own = inApp ? root.split('/')[1] : '';
@@ -79,7 +85,7 @@ function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [
   const production = { pathNot: TESTS };
   const notTesting = Object.keys(rings);
   const content = RING_CONTENT['ts-feature'];
-  const withRing = (names) => names.flatMap((ring) => ringDirs(ring, extra));
+  const withRing = (names: string[]) => names.flatMap((ring) => ringDirs(ring, extra));
   const nonIo = notTesting.filter((ring) => !content.io.includes(ring));
   return {
     forbidden: [
@@ -145,7 +151,7 @@ function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [
 }
 
 /** A flat `src/` of schemas: zod is the only dependency. */
-function contractsPackage({ root = 'src' } = {}) {
+function contractsPackage({ root = 'src' }: { root?: string } = {}): Preset {
   return {
     forbidden: [
       rule('contracts-import-only-zod', 'zod is the only dependency', { path: `^${root}/`, pathNot: TESTS }, { dependencyTypes: EXTERNAL, pathNot: pkgPath('zod') }),
@@ -157,7 +163,7 @@ function contractsPackage({ root = 'src' } = {}) {
 }
 
 /** The shell: `app/` and `lib/` reach features only through a barrel, `routes/*` or `testing`. */
-function appShell({ shell = ['app'], lib = 'lib' } = {}) {
+function appShell({ shell = ['app'], lib = 'lib' }: { shell?: string[]; lib?: string } = {}): Preset {
   const shellDirs = dirs(shell);
   return {
     forbidden: [
@@ -171,7 +177,7 @@ function appShell({ shell = ['app'], lib = 'lib' } = {}) {
 }
 
 /** Flat `src/`: relative modules and an allow-list of pure dependencies only. */
-function pure({ allow = ['zod'], src = 'src' } = {}) {
+function pure({ allow = ['zod'], src = 'src' }: { allow?: string[]; src?: string } = {}): Preset {
   return {
     forbidden: [
       rule('pure-no-node', 'no node built-ins', { path: `^${pfx(src)}`, pathNot: TESTS }, NODE_BUILTINS),
@@ -184,8 +190,8 @@ function pure({ allow = ['zod'], src = 'src' } = {}) {
 }
 
 /** Core, ports, adapters, testing: a library's folder names mapped to roles. */
-function hexagonal({ core = ['core'], ports = ['ports'], adapters = ['adapters'], testing = ['testing'], coreNpm = [], libraries = [], src = 'src' } = {}) {
-  const group = (names) => `^${pfx(src)}${dirs(names)}/`;
+function hexagonal({ core = ['core'], ports = ['ports'], adapters = ['adapters'], testing = ['testing'], coreNpm = [], libraries = [], src = 'src' }: Partial<Record<'core' | 'ports' | 'adapters' | 'testing' | 'coreNpm' | 'libraries', string[]>> & { src?: string } = {}): Preset {
+  const group = (names: string[]) => `^${pfx(src)}${dirs(names)}/`;
   const prod = { pathNot: TESTS };
   const libs = ['logging', ...libraries].join('|');
   const libraryPaths = libraries.length ? `(^|/)frontend/libraries/(${libraries.join('|')})/|^\\.\\./(${libraries.join('|')})/src/` : '^$';
@@ -211,13 +217,13 @@ function hexagonal({ core = ['core'], ports = ['ports'], adapters = ['adapters']
 }
 
 /** theme -> primitives, icons -> ui -> composites; lib is a leaf. */
-function component({ src = 'src', where = {} } = {}) {
-  const rings = { theme: ['lib'], primitives: ['theme', 'lib'], icons: ['lib'], ui: ['theme', 'primitives', 'icons', 'lib'], composites: ['theme', 'primitives', 'icons', 'ui', 'lib'], lib: [] };
+function component({ src = 'src', where = {} }: { src?: string; where?: Record<string, string> } = {}): Preset {
+  const rings: Record<string, string[]> = { theme: ['lib'], primitives: ['theme', 'lib'], icons: ['lib'], ui: ['theme', 'primitives', 'icons', 'lib'], composites: ['theme', 'primitives', 'icons', 'ui', 'lib'], lib: [] };
   return {
     forbidden: [
       ...Object.entries(rings).map(([ring, may]) => {
         const banned = Object.keys(rings).filter((o) => o !== ring && !may.includes(o));
-        const at = (name) => where[name] ?? name;
+        const at = (name: string) => where[name] ?? name;
         return rule(`${ring}-imports-${may.length ? may.join('-') : 'nothing'}`, `${ring} may import ${may.join(', ') || 'no other layer'}`, { path: `^${pfx(src)}${at(ring)}(/|\\.tsx?$)`, pathNot: TESTS }, { path: `^${pfx(src)}${dirs(banned.map(at))}(/|\\.tsx?$)` });
       }),
       rule('library-does-not-import-the-app', 'no library imports frontend/mla-tamagui', { path: `^${pfx(src)}` }, { path: '(^|/)mla-tamagui/' }),
@@ -228,7 +234,7 @@ function component({ src = 'src', where = {} } = {}) {
 }
 
 /** A test harness is feature-agnostic: it imports no app or feature code. */
-function harness({ src = 'src' } = {}) {
+function harness({ src = 'src' }: { src?: string } = {}): Preset {
   return {
     forbidden: [
       rule('harness-imports-no-app-or-feature', 'never imports app or feature code', { path: `^${pfx(src)}` }, { path: '(^|/)mla-tamagui/|(^|/)features/' }),

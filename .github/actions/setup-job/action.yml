@@ -50,6 +50,10 @@ runs:
         echo "BWS_SERVER_URL=https://vault.bitwarden.eu" >> "$GITHUB_ENV"
 
     - uses: ./.github/actions/mla-registry
+    # the repo-root .cargo/config.toml names sccache as rustc-wrapper, so every job's cargo needs it, whichever lane
+    - uses: ./.github/actions/install-sccache
+    - uses: ./.github/actions/install-actionlint
+      if: ${{ inputs.wf-source != 'none' }}
 
     - uses: ./.github/actions/hosted-dns
       if: ${{ runner.os == 'Linux' }}

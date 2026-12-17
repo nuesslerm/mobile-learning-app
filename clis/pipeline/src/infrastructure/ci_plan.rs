@@ -12,7 +12,7 @@ use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const WORDS: &str = "tags | tests | setup | shard-keys | needs | shard-weights | legs | mimic";
-const TAGS: Spec = Spec { values: &["sha", "services"], flags: &["fresh", "github-output"], positional: Positional::None, ..Spec::NONE };
+const TAGS: Spec = Spec { values: &["sha", "services"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 const LEGS: Spec = Spec { values: &["since", "also", "image-map"], flags: &["force", "github-output"], positional: Positional::None, ..Spec::NONE };
 const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 
@@ -93,7 +93,8 @@ fn commit_message(sha: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// `[ci:a,b]` limits the test jobs; `[services:all|changed|a,b]` and `--services` pick the tests and legs forced on; `[cache:no]` and `--fresh` drop the caches.
+/// `[ci:a,b]` limits the test jobs; `[services:all|changed|a,b]` and `--services` pick the tests and legs forced on. No tag turns a cache off:
+/// a `[cache:]` tag is ignored with a warning.
 fn tags(args: &[String]) -> Option<i32> {
     let p = parse_spec(args, &TAGS)?;
     let sha = p.val("sha").unwrap_or("HEAD");
@@ -126,14 +127,15 @@ fn tags(args: &[String]) -> Option<i32> {
         let ship = format!("--also {t}");
         (t, ship)
     };
-    let fresh = p.flag("fresh") || matches!(tag(&message, "cache").join(" ").as_str(), "no" | "false" | "off");
+    if !tag(&message, "cache").is_empty() {
+        warnings.push("[cache:] is ignored: every run reads and writes the caches".to_string());
+    }
     for w in &warnings {
         eprintln!("::warning::{w}");
     }
     let mut pairs: Vec<(String, String)> = run.iter().map(|(j, r)| (format!("run_{j}"), r.to_string())).collect();
     pairs.push(("force_tests".into(), force_tests.clone()));
     pairs.push(("force_ship".into(), force_ship.clone()));
-    pairs.push(("fresh".into(), fresh.to_string()));
     if p.flag("github-output") {
         if let Err(e) = github_output(&pairs) {
             return refused(&e, "run it in a workflow step, where GITHUB_OUTPUT is set");
@@ -143,7 +145,7 @@ fn tags(args: &[String]) -> Option<i32> {
         &json!({
             "schema": "ci-plan/1", "ok": true, "plan": "tags", "sha": sha,
             "ci": ci, "run": run.iter().map(|(j, r)| (j.to_string(), json!(r))).collect::<serde_json::Map<_, _>>(),
-            "services": if names.is_empty() { vec!["changed".to_string()] } else { names }, "force_tests": force_tests, "force_ship": force_ship, "fresh": fresh,
+            "services": if names.is_empty() { vec!["changed".to_string()] } else { names }, "force_tests": force_tests, "force_ship": force_ship,
             "warnings": warnings, "next": "wf ci plan tests --changed --base last-green --github-output",
         }),
         0,

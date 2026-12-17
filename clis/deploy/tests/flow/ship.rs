@@ -418,16 +418,22 @@ fn the_publish_script_exports_ios_and_android_for_all_with_the_env_baked_in_and_
 }
 
 const REGISTRY: &str = "clis/secrets/src/data/registry.json";
+const SCCACHE_HELPER: &str = "clis/deploy/docker/cargo-sccache.sh";
 
 #[test]
 fn every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what_it_builds() {
-    // Given each Dockerfile that copies from clis/ and the crates it builds (a backend image copies no crate of clis/: the shared libraries are
-    // registry dependencies), When its COPY lines are compared with the path closure of those crates, Then none lacks or adds a crate
+    // Given each Dockerfile that copies from clis/ and the crates it builds (a backend image copies no crate of clis/, only the sccache helper:
+    // the shared libraries are registry dependencies), When its COPY lines are compared with the path closure of those crates, Then none lacks or adds a crate
     let root = repo_root();
-    let images: [(&str, &[&str], &[&str]); 5] = [
+    let backend: &[&str] = &[SCCACHE_HELPER];
+    let images: [(&str, &[&str], &[&str]); 9] = [
+        ("backend/leetcode-auth-cookie-capture/Dockerfile", &[], backend),
+        ("backend/leetcode-backend/Dockerfile", &[], backend),
+        ("backend/remote-chat-agent/Dockerfile", &[], backend),
+        ("backend/reporting-service/Dockerfile", &[], backend),
         ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
-        ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY]),
+        ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY, SCCACHE_HELPER]),
         ("infra/mla-map/Dockerfile", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("infra/rca-exec/Dockerfile", &["clis/rca-exec"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
     ];

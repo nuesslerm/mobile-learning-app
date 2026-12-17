@@ -1,7 +1,7 @@
 use crate::domain::ports::{HostProbe, HostReading};
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Reads the processes whose command contains `needle` with `ps`; on macOS that sees a simulator's app process from the host.
 /// CPU is the change in CPU time between two reads over the wall time between them, since `ps %cpu` is a decayed average.
@@ -38,7 +38,7 @@ pub fn totals_of(ps_output: &str, needle: &str) -> Option<(f64, f64)> {
 
 impl HostProbe for PsProbe {
     fn read(&self) -> Option<HostReading> {
-        let output = Command::new("ps").args(["-A", "-o", "rss=,cputime=,command="]).output().ok()?;
+        let output = waits::output(Command::new("ps").args(["-A", "-o", "rss=,cputime=,command="]), Duration::from_secs(5)).ok()?;
         let (cpu_seconds, mem_mb) = totals_of(&String::from_utf8_lossy(&output.stdout), &self.needle)?;
         let now = Instant::now();
         let previous = self.last.lock().ok()?.replace((now, cpu_seconds));

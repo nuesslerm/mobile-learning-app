@@ -209,8 +209,7 @@ impl Shim {
             Err(why) => return disabled(&why),
         };
         let budget = Budget::committed();
-        let disk_compiles = layers.sccache && sccache == drivers::Sccache::Disk
-            && std::env::var_os("RUSTC_WRAPPER").is_none() && sccache_on_path();
+        let disk_compiles = layers.sccache && sccache == drivers::Sccache::Disk && std::env::var_os("RUSTC_WRAPPER").is_none();
         let blob_nx = layers.nx && matches!(nx, drivers::Nx::Blob);
         let blob_compiles = layers.sccache && sccache == drivers::Sccache::Blob;
         let mut shim = Shim { server: None, cache: None, compiles: None, disk_compiles, started: Instant::now() };
