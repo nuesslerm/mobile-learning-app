@@ -268,15 +268,11 @@ fn integration_scripts_are_planned_in_the_integration_stage_run_through_nx_and_r
         let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
         assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
         let plan = last_line(&r);
-        // Then the plan lists one integration entry, in integration-tests (after the deploy), for that package's script
-        let integration: Vec<(String, Value)> = plan["stages"]
-            .as_object()
-            .unwrap()
-            .iter()
-            .flat_map(|(stage, tests)| tests.as_array().unwrap().iter().filter(|t| t["kind"] == "integration").map(move |t| (stage.clone(), json!({ "package": t["package"], "script": t["script"], "why": t["why"] }))))
-            .collect();
-        assert_eq!(integration, vec![("integration-tests".to_string(), json!({ "package": name, "script": "test:integration", "why": ["changed"] }))], "{plan}");
-        // And the stage runs it
+        // Then the plan lists one integration task for the package's script.
+        let integration: Vec<Value> = plan["tasks"].as_array().unwrap().iter().filter(|task| task["kind"] == "integration")
+            .map(|task| json!({ "package": task["package"], "script": task["script"], "why": task["why"] })).collect();
+        assert_eq!(integration, [json!({ "package": name, "script": "test:integration", "why": ["changed"] })], "{plan}");
+        // And the integration lane runs it.
         let planned = w.plan("integration", &["run:integration"], vec![lane_task("integration", &format!("{name}:test:integration"), &name)]);
         let (r, did) = w.run_lane_at("integration", &planned, &sha, &[]);
         assert_eq!((r.exit_code, did), (0, only.clone()), "{}\n{}", r.stdout, r.stderr);
@@ -293,7 +289,7 @@ fn integration_scripts_are_planned_in_the_integration_stage_run_through_nx_and_r
 }
 
 #[test]
-fn a_crate_with_an_e2e_binary_is_planned_in_the_cli_e2e_stage_and_its_flow_binary_stays_in_flow() {
+fn a_crate_with_an_e2e_binary_has_distinct_e2e_and_flow_tasks() {
     let w = Workspace::copy();
     // Given the copy's files tracked (crates are found through the manifests git lists) and a commit that changes a crate holding
     // both tests/flow.rs and tests/e2e.rs
@@ -308,9 +304,9 @@ fn a_crate_with_an_e2e_binary_is_planned_in_the_cli_e2e_stage_and_its_flow_binar
         let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
         assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
         let plan = last_line(&r);
-        // Then its e2e test is a cli-e2e-tests entry and its flow test a flow-tests entry, both by crate
-        let of = |stage: &str, kind: &str| plan["stages"][stage].as_array().unwrap().iter().filter(|t| t["kind"] == kind && t["crate"] == "wf-bench").count();
-        assert_eq!((of("cli-e2e-tests", "e2e"), of("flow-tests", "flow"), of("flow-tests", "e2e")), (1, 1, 0), "{plan}");
+        // Then the plan selects both binaries as separate tasks for the crate.
+        let count = |kind: &str| plan["tasks"].as_array().unwrap().iter().filter(|task| task["kind"] == kind && task["crate"] == "wf-bench").count();
+        assert_eq!((count("e2e"), count("flow"), count("e2e-smoke")), (1, 1, 0), "{plan}");
     });
 }
 

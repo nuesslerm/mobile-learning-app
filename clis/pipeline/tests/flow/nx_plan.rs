@@ -65,7 +65,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
         });
         planned
     };
-    let planned = |file: &str| -> BTreeSet<String> { plan_of(file)["stages"]["flow-tests"].as_array().unwrap().iter().filter_map(|t| Some(format!("{} {}", t["crate"].as_str()?, t["why"][0].as_str()?))).collect() };
+    let planned = |file: &str| -> BTreeSet<String> { plan_of(file)["tasks"].as_array().unwrap().iter().filter(|task| matches!(task["kind"].as_str(), Some("flow" | "contract"))).filter_map(|t| Some(format!("{} {}", t["crate"].as_str()?, t["why"][0].as_str()?))).collect() };
     let dependants = |on: &str, names: &[&str]| -> BTreeSet<String> { names.iter().map(|n| format!("{n} depends on {on} (cargo)")).collect() };
     let with = |mut a: BTreeSet<String>, b: &[&str]| -> BTreeSet<String> {
         a.extend(b.iter().map(|s| s.to_string()));
@@ -114,7 +114,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("tooling/nx/lua.ts"), set(&["pipeline the Nx graph or its inputs changed (the cache's contract suite)", "deploy depends on pipeline (cargo)", "wf depends on pipeline (cargo)"]));
     // When a file of a crate the remote chat agent's flow tests build or run changes, outside the service's own package, Then the service's flow
     // suite is planned: the executor binary it runs (a file no case above edited: an edit the checkout already holds is no change)
-    let packages_of = |file: &str| -> Vec<String> { plan_of(file)["stages"]["flow-tests"].as_array().unwrap().iter().filter_map(|t| t["package"].as_str().map(str::to_string)).collect() };
+    let packages_of = |file: &str| -> Vec<String> { plan_of(file)["tasks"].as_array().unwrap().iter().filter(|task| matches!(task["kind"].as_str(), Some("flow" | "contract"))).filter_map(|t| t["package"].as_str().map(str::to_string)).collect() };
     assert_eq!(packages_of("clis/rca-exec/src/domain/mod.rs"), ["@app/remote-chat-agent"]);
     // When a file of a wire contract or of the test kit, both released to the registry, changes with no release, Then the service that takes it by
     // version plans nothing
@@ -156,7 +156,7 @@ fn a_crate_with_e2e_groups_plans_one_entry_per_group_for_a_change_of_its_own_and
             let sha = w.commit("Change one file");
             let r = w.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
             assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
-            entries = last_line(&r)["stages"]["cli-e2e-tests"].as_array().unwrap().iter().filter(|t| t["crate"] == "rca").map(|t| format!("{} {}", t["group"].as_str().unwrap_or("-"), t["target"].as_str().unwrap_or("-"))).collect();
+            entries = last_line(&r)["tasks"].as_array().unwrap().iter().filter(|task| matches!(task["kind"].as_str(), Some("e2e" | "e2e-smoke")) && task["crate"] == "rca").map(|t| format!("{} {}", t["group"].as_str().unwrap_or("-"), t["target"].as_str().unwrap_or("-"))).collect();
         });
         entries
     };

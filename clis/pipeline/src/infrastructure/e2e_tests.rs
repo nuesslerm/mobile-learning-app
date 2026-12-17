@@ -209,7 +209,7 @@ fn pin_graph_lanes(plan: &mut Value) -> Result<(), String> {
     super::ci_setup::pin_lanes(plan, graph, super::ci_setup::LanePlanScope::Local).map(|_| ())
 }
 
-/// `wf ci plan tests`: every stage's tests as JSON, or the e2e tests with the picked ones marked.
+/// `wf ci plan tests`: selected tasks and the runbook catalog, or the pinned Nx lane plan.
 pub(crate) fn plan(p: &Parsed) -> i32 {
     let sha = p.val("sha").map(str::to_string).unwrap_or_else(head_sha);
     let books = e2e_tests();
@@ -224,8 +224,6 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
         picked.retain(|i| books[*i].platform == platform);
     }
     let scripted: Vec<usize> = (0..books.len()).filter(|i| books[*i].script.is_some()).collect();
-    let rows: Vec<Value> = scripted.iter().map(|i| test_json(&books[*i], picked.contains(i))).collect();
-    // every stage's tests, package tests included (crate::infrastructure::test_plan)
     let named: Vec<String> = p.positional.iter().skip(1).cloned().collect();
     let base = resolve_base(p.val("base"), &sha);
     let scope = if !named.is_empty() {
@@ -274,7 +272,6 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
         }
         crate::infrastructure::test_plan::retain_area(&mut planned, area);
     }
-    planned["tests"] = json!(rows);
     if p.flag("lanes") {
         if let Err(why) = pin_graph_lanes(&mut planned) {
             println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
@@ -285,28 +282,17 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
                 tests.retain(|test| test["platform"].as_str().is_none_or(|value| value == platform));
             }
         }
-        if p.flag("github-output") {
-            if let Err(why) = super::ci_plan::github_output(&[("plan", planned.to_string())]) {
-                wf_kit::wf_err!("wf: {why}");
-                return 1;
-            }
-        }
-        println!("{planned}");
-        return 0;
+    } else {
+        let rows: Vec<Value> = scripted.iter().map(|i| test_json(&books[*i], picked.contains(i))).collect();
+        planned["tests"] = json!(rows);
     }
     if p.flag("github-output") {
-        let Some(path) = std::env::var_os("GITHUB_OUTPUT") else {
-            wf_kit::wf_err!("wf: --github-output needs GITHUB_OUTPUT");
-            return 1;
-        };
-        use std::io::Write;
-        let written = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| f.write_all(crate::infrastructure::test_plan::github_output(&planned).as_bytes()));
-        if let Err(e) = written {
-            wf_kit::wf_err!("wf: cannot write GITHUB_OUTPUT: {e}");
+        if let Err(why) = super::ci_plan::github_output(&[("plan", planned.to_string())]) {
+            wf_kit::wf_err!("wf: {why}");
             return 1;
         }
     }
-    if p.flag("json") || p.flag("github-output") {
+    if p.flag("lanes") || p.flag("json") || p.flag("github-output") {
         println!("{planned}");
     } else {
         for i in &scripted {

@@ -1,4 +1,4 @@
-//! `wf ci plan tests`: every test a push needs, by CI stage, decided in one place. Package tests (flow, integration, typecheck,
+//! `wf ci plan tests`: every test a push needs, decided in one place. Package tests (flow, integration, typecheck,
 //! lint, unit, deployment verification) follow pnpm's dependency graph from the changed files, and the crate graph for a package whose crates are
 //! projects of their own; the `e2e/*.lua` tests are the focused ones. Each
 //! entry says why it was picked. CI pins the exact Nx tasks once and every lane runs its part with `wf test run --lane
@@ -11,30 +11,22 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-/// The CI stages that run tests, in pipeline order.
-pub const STAGES: [&str; 8] = ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "deployment-verification-tests", "browser-e2e-tests", "android-e2e-tests", "ios-e2e-tests"];
-
-/// The flow scripts of the flow-tests stage, so a generated job can run each skin's as its own Nx task.
+/// The package flow targets used to create Nx tasks for the skins.
 pub(crate) fn flow_script_targets() -> impl Iterator<Item = &'static str> {
-    SCRIPTS.iter().filter(|(stage, _, _)| *stage == "flow-tests").map(|(_, _, script)| *script)
+    SCRIPTS.iter().filter(|(kind, _)| matches!(*kind, "flow" | "contract")).map(|(_, script)| *script)
 }
 
-/// Package scripts by stage and kind, in the order a stage runs them.
-const SCRIPTS: [(&str, &str, &str); 10] = [
-    ("flow-tests", "flow", "test:flow"),
-    // no package defines this script: the stage runs the crates' `cargo-contract`, the Nx cache's contract suite
-    ("flow-tests", "contract", "test:contract"),
-    ("typecheck-lint-unit-tests", "typecheck", "typecheck"),
-    ("typecheck-lint-unit-tests", "lint", "lint"),
-    ("typecheck-lint-unit-tests", "bundle", "check:bundle"),
-    ("typecheck-lint-unit-tests", "unit", "test:unit"),
-    ("integration-tests", "integration", "test:integration"),
-    // no package defines this script: the stage runs the crates' `cargo-e2e`. A package's own `test:e2e` runs against local services (a
-    // backend binary, an opencode server) that this job does not have; its deployed form is `test:verify:deployed`.
-    ("cli-e2e-tests", "e2e", "test:cli-e2e"),
-    // the crates' `cargo-e2e-smoke`: the same suite without the compare tests, for a crate reached only through a dependency
-    ("cli-e2e-tests", "e2e-smoke", "test:cli-e2e-smoke"),
-    ("deployment-verification-tests", "deployment-verification", "test:verify:deployed"),
+const SCRIPTS: [(&str, &str); 10] = [
+    ("flow", "test:flow"),
+    ("contract", "test:contract"),
+    ("typecheck", "typecheck"),
+    ("lint", "lint"),
+    ("bundle", "check:bundle"),
+    ("unit", "test:unit"),
+    ("integration", "test:integration"),
+    ("e2e", "test:cli-e2e"),
+    ("e2e-smoke", "test:cli-e2e-smoke"),
+    ("deployment-verification", "test:verify:deployed"),
 ];
 
 /// The workspace root is a package too: in scope when a file outside every package changed, for its typecheck only (its
@@ -115,7 +107,7 @@ pub(crate) fn cargo_lint_projects(root: &Path, packages: &[Package]) -> Result<V
     }).collect())
 }
 
-fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec<(String, Value)>, String> {
+fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec<Value>, String> {
     if matches!(scope, Scope::Named(_)) {
         return Ok(Vec::new());
     }
@@ -150,7 +142,7 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
     let owned_lint: HashSet<&str> = changed.map(|files| crate::infrastructure::check_projects::package_lint_files(files, &projects))
         .unwrap_or_default().iter().map(|file| crate::infrastructure::verify::owning_dir(file, &dirs)).collect();
     let mut out = Vec::new();
-    for (stage, kind, script) in SCRIPTS {
+    for (kind, script) in SCRIPTS {
         for (name, dir, why) in &in_scope {
             if name == ROOT && kind != "typecheck" {
                 continue;
@@ -165,16 +157,16 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
                 script
             };
             if scripts.contains(script) {
-                out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": dir, "script": script, "command": format!("pnpm --filter {name} run {script}"), "why": [why] })));
+                out.push(json!({ "kind": kind, "package": name, "dir": dir, "script": script, "command": format!("pnpm --filter {name} run {script}"), "why": [why] }));
             }
         }
     }
     for task in crate::infrastructure::check_projects::select(changed, packages, &projects) {
-        let Some((stage, kind, _)) = SCRIPTS.iter().find(|(_, _, script)| *script == task.script) else { continue };
+        let Some((kind, _)) = SCRIPTS.iter().find(|(_, script)| *script == task.script) else { continue };
         let name = &task.project.name;
         let target = task.target;
         let why = if changed.is_none() { "all" } else { "changed or reached through dependencies" };
-        out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": task.project.dir, "script": target, "command": format!("pnpm exec nx run {name}:{target}"), "why": [why] })));
+        out.push(json!({ "kind": kind, "package": name, "dir": task.project.dir, "script": target, "command": format!("pnpm exec nx run {name}:{target}"), "why": [why] }));
     }
     out.extend(crate_tests(root, scope, packages, every)?);
     Ok(out)
@@ -376,9 +368,9 @@ fn has_unit_tests(dir: &Path) -> bool {
     })
 }
 
-/// A crate's flow-tests entries: the suite, and for a crate with flow groups the rest of it (every group's module skipped, the Nx task `cargo-flow`) and one
+/// A crate's flow entries: the suite, and for a crate with flow groups the rest of it (every group's module skipped, the Nx task `cargo-flow`) and one
 /// entry per group, each the Nx task `cargo-flow-<group>` replayed on its own inputs.
-fn flow_entries(root: &Path, c: &Crate, reason: &str) -> Vec<(String, Value)> {
+fn flow_entries(root: &Path, c: &Crate, reason: &str) -> Vec<Value> {
     if !root.join(&c.dir).join("tests/flow.rs").is_file() {
         return vec![];
     }
@@ -386,17 +378,17 @@ fn flow_entries(root: &Path, c: &Crate, reason: &str) -> Vec<(String, Value)> {
     let skips: String = if c.flow_groups.is_empty() { String::new() } else { format!(" --{}", c.flow_groups.iter().map(|g| format!(" --skip {g}::")).collect::<String>()) };
     let rest = json!({ "kind": "flow", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command}{skips}"), "why": [reason] });
     let groups = c.flow_groups.iter().map(|g| json!({ "kind": "flow", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command} {g}::"), "group": g, "target": format!("cargo-flow-{g}"), "why": [reason] }));
-    std::iter::once(rest).chain(groups).map(|entry| ("flow-tests".to_string(), entry)).collect()
+    std::iter::once(rest).chain(groups).collect()
 }
 
 /// A crate's contract entries: the suite, and for a crate with `[package.metadata.contract.groups]` the rest of it (every group's module skipped, the Nx task
 /// `cargo-contract`) and one entry per group, each the Nx task `cargo-contract-<group>`.
-fn contract_entries(c: &Crate, reason: &str) -> Vec<(String, Value)> {
+fn contract_entries(c: &Crate, reason: &str) -> Vec<Value> {
     let command = format!("cargo test --locked -p {} --test nx_contract --manifest-path {}", c.name, c.manifest);
     let skips: String = if c.contract_groups.is_empty() { String::new() } else { format!(" --{}", c.contract_groups.iter().map(|g| format!(" --skip {g}::")).collect::<String>()) };
     let rest = json!({ "kind": "contract", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command}{skips}"), "why": [reason] });
     let groups = c.contract_groups.iter().map(|g| json!({ "kind": "contract", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command} {g}::"), "group": g, "target": format!("cargo-contract-{g}"), "why": [reason] }));
-    std::iter::once(rest).chain(groups).map(|entry| ("flow-tests".to_string(), entry)).collect()
+    std::iter::once(rest).chain(groups).collect()
 }
 
 /// The libtest module of a candidate's replay tests (`tests/integration/replay_features.rs`): one submodule per feature, each an Nx task of its own.
@@ -420,7 +412,7 @@ fn replay_sets(root: &Path, candidate: &Crate, rows: &[String]) -> Vec<String> {
 /// The replay entries of the mapping crates under each candidate crate, with one Nx task per configured replay slice: a mapping crate's rows replay when it
 /// is reached (changed, or a crate it depends on is), and all of them when the candidate's own wiring is (its own files, its cassettes and inputs, the
 /// crates it runs). A feature of a crate that names its files replays alone for a change confined to those files and the features without files.
-fn replay_entries(root: &Path, crates: &[Crate], scope: &Scope, reached: &HashSet<String>) -> Vec<(String, Value)> {
+fn replay_entries(root: &Path, crates: &[Crate], scope: &Scope, reached: &HashSet<String>) -> Vec<Value> {
     let mut out = Vec::new();
     for candidate in crates.iter().filter(|c| !c.replay_sets.is_empty()) {
         let nested = |c: &&Crate| c.dir.starts_with(&format!("{}/", candidate.dir)) && !c.replay_features.is_empty();
@@ -461,7 +453,7 @@ fn replay_entries(root: &Path, crates: &[Crate], scope: &Scope, reached: &HashSe
                     } else {
                         (format!("replay-{id}"), command.clone())
                     };
-                    out.push(("integration-tests".to_string(), json!({ "kind": "integration", "crate": candidate.name, "dir": candidate.dir, "manifest": candidate.manifest, "command": command, "group": target, "target": target, "replay": { "crate": m.name, "rows": f.rows, "sets": sets, "verbs": verbs }, "why": [reason] })));
+                    out.push(json!({ "kind": "integration", "crate": candidate.name, "dir": candidate.dir, "manifest": candidate.manifest, "command": command, "group": target, "target": target, "replay": { "crate": m.name, "rows": f.rows, "sets": sets, "verbs": verbs }, "why": [reason] }));
                 }
             }
         }
@@ -476,7 +468,7 @@ fn pending_rows(root: &Path, app: &str) -> Option<u64> {
 
 /// A crate's integration entries: the suite, and for a crate with integration groups the rest of it (its filters skipped) and one entry per group,
 /// each the Nx task `cargo-integration-<group>` replayed on its own inputs.
-fn integration_entry(root: &Path, c: &Crate, reason: &str) -> Vec<(String, Value)> {
+fn integration_entry(root: &Path, c: &Crate, reason: &str) -> Vec<Value> {
     if !root.join(&c.dir).join("tests/integration.rs").is_file() {
         return vec![];
     }
@@ -485,16 +477,16 @@ fn integration_entry(root: &Path, c: &Crate, reason: &str) -> Vec<(String, Value
     let skips: String = c.integration_groups.iter().map(|(_, filter)| format!(" --skip {filter}")).collect::<String>() + &replays;
     let rest = json!({ "kind": "integration", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command}{skips}"), "why": [reason] });
     let groups = c.integration_groups.iter().map(|(g, filter)| json!({ "kind": "integration", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command} {filter}"), "group": g, "target": format!("cargo-integration-{g}"), "why": [reason] }));
-    std::iter::once(rest).chain(groups).map(|entry| ("integration-tests".to_string(), entry)).collect()
+    std::iter::once(rest).chain(groups).collect()
 }
 
-/// The deployed service asked over its real interface (`tests/deployed_verification.rs`, the deployment-verification-tests stage): a crate that
+/// The deployed service asked over its real interface (`tests/deployed_verification.rs`): a crate that
 /// builds a service image has one, and it runs when the crate is reached, as a package's `test:verify:deployed` does.
-fn deployed_verification_entry(root: &Path, c: &Crate, reason: &str) -> Option<(String, Value)> {
-    root.join(&c.dir).join("tests/deployed_verification.rs").is_file().then(|| ("deployment-verification-tests".to_string(), json!({ "kind": "deployment-verification", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo test --locked -p {} --test deployed_verification --manifest-path {} -- --ignored --test-threads=1", c.name, c.manifest), "why": [reason] })))
+fn deployed_verification_entry(root: &Path, c: &Crate, reason: &str) -> Option<Value> {
+    root.join(&c.dir).join("tests/deployed_verification.rs").is_file().then(|| json!({ "kind": "deployment-verification", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo test --locked -p {} --test deployed_verification --manifest-path {} -- --ignored --test-threads=1", c.name, c.manifest), "why": [reason] }))
 }
 
-/// The Nx projects of a stage's tests: a package by its name, a crate as `crate-<name>`.
+/// The Nx projects of the tests: a package by its name, a crate as `crate-<name>`.
 fn verified_projects(tests: &[Value]) -> Vec<String> {
     tests.iter().filter_map(|t| t["package"].as_str().map(str::to_string).or_else(|| t["crate"].as_str().map(|c| format!("crate-{c}")))).collect()
 }
@@ -516,10 +508,8 @@ fn reached_crates(every: &[Crate], scope: &Scope) -> HashSet<String> {
 }
 
 /// The checks of the crates a change reaches, through their own files or a path dependency (cargo), and the flow (and, for a used
-/// crate, integration) tests alone of a crate whose `[package.metadata.flow]` names a changed file or a reached crate: the flow test (`tests/flow.rs`,
-/// a flow-tests stage entry), the integration test (`tests/integration.rs`, an integration-tests stage entry: the built binary as a black box, every dependency a fake, run once the services are deployed), the e2e test (`tests/e2e.rs`, a cli-e2e-tests stage entry: a real Chromium or ffmpeg), the inline unit tests and `cargo clippy -D warnings` (typecheck-lint-unit-tests stage entries). A crate inside a pnpm package
-/// is that package's to test.
-fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crate>) -> Result<Vec<(String, Value)>, String> {
+/// crate, integration) tests of a crate whose metadata names a changed file or a reached crate. A crate inside a pnpm package is tested by that package.
+fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crate>) -> Result<Vec<Value>, String> {
     if matches!(scope, Scope::Named(_)) {
         return Ok(Vec::new());
     }
@@ -591,7 +581,7 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
         out.extend(integration_entry(root, c, &reason));
     }
     // a chain that declares `evidence` runs whatever changed (the Nx cache replays it): the bundle it publishes refreshes the table, so a served table must not stop it
-    let planned: HashSet<String> = out.iter().filter(|(stage, _)| stage == "integration-tests").filter_map(|(_, v)| v["crate"].as_str().map(str::to_string)).collect();
+    let planned: HashSet<String> = out.iter().filter(|test| test["kind"] == "integration").filter_map(|test| test["crate"].as_str().map(str::to_string)).collect();
     for c in crates.iter().filter(|c| !known.contains(&c.name) && !planned.contains(&c.name)) {
         let Some(app) = c.integration_evidence.as_deref() else { continue };
         let reason = match pending_rows(root, app) {
@@ -604,7 +594,7 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
     out.extend(replay_entries(root, &crates, scope, &reached));
     for (name, reason) in why {
         let Some(c) = crates.iter().find(|c| c.name == name) else { continue };
-        out.push(("typecheck-lint-unit-tests".to_string(), json!({ "kind": "clippy", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo clippy --locked -p {} --all-targets --manifest-path {} -- -D warnings", c.name, c.manifest), "why": [reason.clone()] })));
+        out.push(json!({ "kind": "clippy", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo clippy --locked -p {} --all-targets --manifest-path {} -- -D warnings", c.name, c.manifest), "why": [reason.clone()] }));
         out.extend(flow_entries(root, c, &reason));
         if root.join(&c.dir).join("tests/nx_contract.rs").is_file() && contract_selected(scope, &reason, &c.dir) {
             out.extend(contract_entries(c, &reason));
@@ -628,13 +618,13 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
                     if let Some(g) = group {
                         entry["group"] = json!(g);
                     }
-                    out.push(("cli-e2e-tests".to_string(), entry));
+                    out.push(entry);
                 }
             }
         }
         if has_unit_tests(&root.join(&c.dir).join("src")) {
             let target = if root.join(&c.dir).join("src/lib.rs").is_file() { "--lib" } else { "--bins" };
-            out.push(("typecheck-lint-unit-tests".to_string(), json!({ "kind": "unit", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo test --locked -p {} {target} --manifest-path {}", c.name, c.manifest), "why": [reason] })));
+            out.push(json!({ "kind": "unit", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo test --locked -p {} {target} --manifest-path {}", c.name, c.manifest), "why": [reason] }));
         }
     }
     Ok(out)
@@ -676,50 +666,45 @@ fn e2e_reasons(t: &E2eTest, scope: &Scope) -> Option<Vec<String>> {
     Some(why)
 }
 
-/// The plan: `{sha, base, stages: {<stage>: [test, ...]}}`, every stage present, empty when it has nothing to run.
+/// Selects tasks before assigning their exact Nx targets and lanes.
 pub fn plan(root: &Path, sha: &str, base: Option<&str>, scope: &Scope, books: &[E2eTest], packages: &[Package]) -> Result<Value, String> {
-    let mut stages: Map<String, Value> = STAGES.iter().map(|s| (s.to_string(), json!([]))).collect();
-    for (stage, test) in package_tests(root, scope, packages)? {
-        stages[&stage].as_array_mut().expect("stage list").push(test);
+    let mut tasks = package_tests(root, scope, packages)?;
+    for test in books.iter().filter(|test| matches!(test.platform.as_str(), "android" | "browser" | "ios")) {
+        let Some(why) = e2e_reasons(test, scope) else { continue };
+        let units: Vec<String> = test.units.iter().map(|unit| tq::unit_key(unit)).collect();
+        tasks.push(json!({ "kind": "e2e", "platform": test.platform, "name": test.name, "script": test.script, "against": test.against, "units": units, "why": why }));
     }
-    for t in books {
-        let Some(why) = e2e_reasons(t, scope) else { continue };
-        let stage = format!("{}-e2e-tests", t.platform);
-        let Some(list) = stages.get_mut(&stage).and_then(Value::as_array_mut) else { continue };
-        let units: Vec<String> = t.units.iter().map(|u| tq::unit_key(u)).collect();
-        list.push(json!({ "kind": "e2e", "platform": t.platform, "name": t.name, "script": t.script, "against": t.against, "units": units, "why": why }));
-    }
-    Ok(json!({ "sha": sha, "base": base, "stages": stages }))
+    Ok(json!({ "sha": sha, "base": base, "tasks": tasks }))
 }
 
-/// `--force all|a,b`: tests the change did not pick, added to the plan whatever changed. `all` adds every test; names add the tests of those packages,
-/// crates and e2e tests (a package's flow, unit and typecheck tests alike), each marked `why: ["forced"]`. A test the plan holds already is not doubled.
+/// Adds tasks not already selected, by package, crate, runbook name or `all`.
 pub fn force(planned: &mut Value, everything: &Value, names: &[String]) {
-    let all = names.iter().any(|n| n == "all");
-    let key = |t: &Value| {
-        let mut bare = t.clone();
-        if let Some(o) = bare.as_object_mut() {
-            o.remove("why");
+    let all = names.iter().any(|name| name == "all");
+    let key = |task: &Value| {
+        let mut bare = task.clone();
+        if let Some(fields) = bare.as_object_mut() {
+            fields.remove("why");
         }
         bare.to_string()
     };
-    let named = |t: &Value| ["package", "crate", "name"].iter().filter_map(|k| t[*k].as_str()).any(|v| names.iter().any(|n| n == v || format!("crate-{n}") == v));
-    for stage in STAGES {
-        let Some(candidates) = everything["stages"][stage].as_array() else { continue };
-        let Some(have) = planned["stages"][stage].as_array_mut() else { continue };
-        let mut seen: std::collections::HashSet<String> = have.iter().map(key).collect();
-        for t in candidates {
-            if (all || named(t)) && seen.insert(key(t)) {
-                let mut forced = t.clone();
-                forced["why"] = json!(["forced"]);
-                have.push(forced);
-            }
+    let named = |task: &Value| {
+        ["package", "crate", "name"].iter()
+            .filter_map(|field| task[*field].as_str())
+            .any(|value| names.iter().any(|name| name == value || format!("crate-{name}") == value))
+    };
+    let Some(candidates) = everything["tasks"].as_array() else { return };
+    let Some(have) = planned["tasks"].as_array_mut() else { return };
+    let mut seen: HashSet<String> = have.iter().map(key).collect();
+    for task in candidates {
+        if (all || named(task)) && seen.insert(key(task)) {
+            let mut forced = task.clone();
+            forced["why"] = json!(["forced"]);
+            have.push(forced);
         }
     }
 }
 
-/// The area of the repository a test's directory belongs to, so CI can run the core tests as one workflow per area: the app and its libraries (`frontend/`, the workspace
-/// root), the command line tools (`clis/`) and everything else (the backend services and their libraries).
+/// The area of the repository a test belongs to: frontend and the workspace root, CLI, or backend and its libraries.
 pub fn area_of(dir: &str) -> &'static str {
     if dir == "." || dir.starts_with("frontend/") {
         "mobile"
@@ -732,22 +717,11 @@ pub fn area_of(dir: &str) -> &'static str {
 
 pub const AREAS: [&str; 3] = ["mobile", "cli", "backend"];
 
-/// Keeps the tests of `area` in every stage; a test with no directory (an e2e test) stays.
+/// Keeps the area's tasks and device runbooks, which have no package directory.
 pub fn retain_area(plan: &mut Value, area: &str) {
-    for stage in STAGES {
-        if let Some(tests) = plan["stages"][stage].as_array_mut() {
-            tests.retain(|t| t["dir"].as_str().is_none_or(|d| area_of(d) == area));
-        }
+    if let Some(tasks) = plan["tasks"].as_array_mut() {
+        tasks.retain(|task| task["dir"].as_str().is_none_or(|dir| area_of(dir) == area));
     }
-}
-
-/// `--github-output`: the plan as one line, and each stage's test count, for the CI jobs' `if:`.
-pub fn github_output(plan: &Value) -> String {
-    let mut out = format!("plan={plan}\n");
-    for s in STAGES {
-        out.push_str(&format!("{}={}\n", s.replace('-', "_"), plan["stages"][s].as_array().map_or(0, Vec::len)));
-    }
-    out
 }
 
 /// The write scope of a lane run: `wf check --pushed` sets `WF_PUSH_TO_DEV` for a push to `dev`, whose HEAD is about to be on
@@ -1316,16 +1290,16 @@ mod tests {
     fn given_a_plan_of_all_areas_when_one_area_is_kept_then_only_its_tests_stay_and_an_e2e_test_with_no_directory_stays() {
         use super::retain_area;
         // Given tests of the app, the root workspace, a cli crate, a backend crate and a library, and an e2e test
-        let mut plan = json!({"stages": {"flow-tests": [
+        let mut plan = json!({"tasks": [
             {"package": "mla-tamagui", "dir": "frontend/mla-tamagui"}, {"package": "root", "dir": "."},
             {"crate": "pipeline", "dir": "clis/pipeline"}, {"crate": "rca", "dir": "backend/remote-chat-agent/service"}, {"crate": "agent-api-hosted", "dir": "libraries/agent-api/agent-api-hosted"},
-            {"name": "e2e-thing"}]}});
+            {"name": "e2e-thing"}]});
 
         // When each area is kept in a copy of the plan
         let names = |area: &str| {
             let mut copy = plan.clone();
             retain_area(&mut copy, area);
-            copy["stages"]["flow-tests"].as_array().unwrap().iter().map(|t| t["package"].as_str().or(t["crate"].as_str()).or(t["name"].as_str()).unwrap().to_string()).collect::<Vec<_>>()
+            copy["tasks"].as_array().unwrap().iter().map(|t| t["package"].as_str().or(t["crate"].as_str()).or(t["name"].as_str()).unwrap().to_string()).collect::<Vec<_>>()
         };
 
         // Then the app and the root are mobile, the clis are cli, the rest is backend, and every area keeps the test with no directory
@@ -1333,7 +1307,7 @@ mod tests {
         assert_eq!(names("cli"), ["pipeline", "e2e-thing"]);
         assert_eq!(names("backend"), ["rca", "agent-api-hosted", "e2e-thing"]);
         retain_area(&mut plan, "cli");
-        assert_eq!(plan["stages"]["flow-tests"].as_array().unwrap().len(), 2);
+        assert_eq!(plan["tasks"].as_array().unwrap().len(), 2);
     }
 
     use super::{contract_selected, deployed_verification_entry, compare_selected, shapes_the_nx_graph, verified_projects, Crate, Scope};
@@ -1344,7 +1318,7 @@ mod tests {
     }
 
     #[test]
-    fn given_a_crate_with_a_deployed_verification_test_when_planned_then_it_is_a_deployment_verification_entry_the_stage_runs_by_its_project_name() {
+    fn given_a_deployed_verification_test_when_planned_then_it_names_the_crate_project() {
         // Given a crate directory with and one without tests/deployed_verification.rs
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(root.path().join("with/tests")).unwrap();
@@ -1353,10 +1327,10 @@ mod tests {
         // When each is planned
         let with = deployed_verification_entry(root.path(), &crate_at("with"), "changed");
         let without = deployed_verification_entry(root.path(), &crate_at("without"), "changed");
-        // Then only the first has an entry, in the verification stage, naming the ignored test binary, and the stage asks for the crate's project
-        let (stage, test) = with.expect("an entry");
+        // Then the verification task names the ignored test binary and the crate's project
+        let test = with.expect("an entry");
         assert!(without.is_none());
-        assert_eq!((stage.as_str(), test["kind"].as_str()), ("deployment-verification-tests", Some("deployment-verification")));
+        assert_eq!(test["kind"], "deployment-verification");
         assert!(test["command"].as_str().unwrap().contains("--test deployed_verification") && test["command"].as_str().unwrap().contains("--ignored"), "{test}");
         assert_eq!(verified_projects(&[test, json!({"kind": "deployment-verification", "package": "@app/x"})]), ["crate-svc", "@app/x"]);
     }

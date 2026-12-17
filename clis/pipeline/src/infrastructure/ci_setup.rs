@@ -59,33 +59,30 @@ fn planned_task(test: &Value, roots: &BTreeMap<&str, &str>) -> Option<String> {
 pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, scope: LanePlanScope) -> Result<LaneProjects, String> {
     let nodes = graph["graph"]["nodes"].as_object().ok_or("the Nx graph has no projects")?;
     let roots = nodes.iter().filter_map(|(name, node)| Some((node["data"]["root"].as_str()?, name.as_str()))).collect();
-    let stages = plan.as_object_mut().and_then(|plan| plan.remove("stages")).ok_or("the test plan has no test lists")?;
-    let stages = stages.as_object().ok_or("the test plan's test lists must be an object")?;
+    let selected = plan.as_object_mut().and_then(|plan| plan.remove("tasks")).ok_or("the test plan has no tasks")?;
+    let Value::Array(selected) = selected else { return Err("the test plan's tasks must be an array".into()) };
     let mut tasks = BTreeMap::new();
-    for (stage, tests) in stages {
-        let tests = tests.as_array().ok_or_else(|| format!("{stage} is not a test list"))?;
-        for test in tests {
-            if scope == LanePlanScope::Hosted && test["kind"] == "deployment-verification" {
-                continue;
+    for test in selected {
+        if scope == LanePlanScope::Hosted && test["kind"] == "deployment-verification" {
+            continue;
+        }
+        let id = planned_task(&test, &roots).ok_or_else(|| format!("cannot identify the Nx task for {test}"))?;
+        let (project, target) = id.split_once(':').expect("planned task has a project and target");
+        let targets = nodes.get(project).and_then(|node| node["data"]["targets"].as_object()).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
+        let config = targets.get(target).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
+        if config["metadata"]["job"] == "none" {
+            let prefix = format!("{target}:");
+            let mut parts = targets.keys().filter(|key| key.strip_prefix(&prefix).is_some_and(|suffix| suffix.rsplit(':').next().is_some_and(|n| n.parse::<u32>().is_ok()))).peekable();
+            if parts.peek().is_none() {
+                return Err(format!("local aggregate {id} has no numbered CI targets in the Nx graph"));
             }
-            let id = planned_task(test, &roots).ok_or_else(|| format!("cannot identify the Nx task for {test}"))?;
-            let (project, target) = id.split_once(':').expect("planned task has a project and target");
-            let targets = nodes.get(project).and_then(|node| node["data"]["targets"].as_object()).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
-            let config = targets.get(target).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
-            if config["metadata"]["job"] == "none" {
-                let prefix = format!("{target}:");
-                let mut parts = targets.keys().filter(|key| key.strip_prefix(&prefix).is_some_and(|suffix| suffix.rsplit(':').next().is_some_and(|n| n.parse::<u32>().is_ok()))).peekable();
-                if parts.peek().is_none() {
-                    return Err(format!("local aggregate {id} has no numbered CI targets in the Nx graph"));
-                }
-                for part in parts {
-                    let mut slice = test.clone();
-                    slice["script"] = json!(part);
-                    tasks.entry(format!("{project}:{part}")).or_insert(slice);
-                }
-            } else {
-                tasks.entry(id).or_insert_with(|| test.clone());
+            for part in parts {
+                let mut slice = test.clone();
+                slice["script"] = json!(part);
+                tasks.entry(format!("{project}:{part}")).or_insert(slice);
             }
+        } else {
+            tasks.entry(id).or_insert(test);
         }
     }
     let assigned = super::ci_lanes::read(graph, &tasks.keys().cloned().collect::<Vec<_>>())?;
@@ -296,14 +293,14 @@ mod tests {
         let mut graph = graph();
         graph["graph"]["nodes"]["crate-a"]["data"]["targets"]["cargo-flow"]["metadata"]["tags"] = json!(["on:rust", "run:checks"]);
         let entry = json!({"kind": "flow", "crate": "a"});
-        let mut plan = json!({"stages": {"flow-tests": [entry, entry]}});
+        let mut plan = json!({"tasks": [entry, entry]});
         // When setup pins the plan and counts its shards
         pin_lanes(&mut plan, &graph, LanePlanScope::Hosted).unwrap();
         let checks = lane_entries(&plan, "rust-checks");
         let weights = Weights { units: BTreeMap::from([("crate-a".into(), 5)]), default: SHARD_TARGET_S };
         // Then the old lane is empty and the new lane owns one identified task and weighted unit
         assert!(lane_entries(&plan, "rust-flow").is_empty());
-        assert!(plan.get("stages").is_none());
+        assert!(plan.get("tasks").is_none() && plan.get("stages").is_none());
         assert_eq!(plan["tests"].as_array().unwrap().len(), 1);
         assert_eq!(checks.len(), 1);
         assert_eq!(checks[0]["nxTask"], "crate-a:cargo-flow");
@@ -316,7 +313,7 @@ mod tests {
         // Given a selected target present in Nx without inherited or target lane tags
         let mut graph = graph();
         graph["graph"]["nodes"]["crate-a"]["data"]["targets"]["cargo-flow"] = json!({});
-        let mut plan = json!({"stages": {"flow-tests": [{"kind": "flow", "crate": "a"}]}});
+        let mut plan = json!({"tasks": [{"kind": "flow", "crate": "a"}]});
         // When setup pins the plan, then it fails with the selected target id
         let error = pin_lanes(&mut plan, &graph, LanePlanScope::Hosted).unwrap_err();
         assert!(error.contains("carry no `on:`/`run:` tag") && error.contains("crate-a:cargo-flow"), "{error}");
@@ -331,10 +328,10 @@ mod tests {
         for (project, target) in [("crate-a", "cargo-verify-deployed"), ("pkg", "test:verify:deployed")] {
             graph["graph"]["nodes"][project]["data"]["targets"][target] = json!({"metadata": {"tags": ["run:deployment-verification"]}});
         }
-        let mut local = json!({"stages": {"deployment-verification-tests": [
+        let mut local = json!({"tasks": [
             {"kind": "deployment-verification", "crate": "a"},
             {"kind": "deployment-verification", "package": "pkg", "dir": "frontend/pkg", "script": "test:verify:deployed"}
-        ]}});
+        ]});
         let mut hosted = local.clone();
         // When each planner pins the graph, then only the local plan includes both exact tasks
         pin_lanes(&mut hosted, &graph, LanePlanScope::Hosted).unwrap();
@@ -357,7 +354,7 @@ mod tests {
         for slice in ["test:flow:orca:1", "test:flow:orca:2"] {
             graph["graph"]["nodes"]["pkg"]["data"]["targets"][slice] = json!({"metadata": {"tags": ["run:flow"]}});
         }
-        let mut plan = json!({"stages": {"flow-tests": [{"kind": "flow", "package": "pkg", "dir": "frontend/pkg", "script": "test:flow"}]}});
+        let mut plan = json!({"tasks": [{"kind": "flow", "package": "pkg", "dir": "frontend/pkg", "script": "test:flow"}]});
         // When the CI plan is pinned, then each slice gets its own Nx task and weight key
         pin_lanes(&mut plan, &graph, LanePlanScope::Hosted).unwrap();
         let tasks = super::super::test_plan::lane_entries(&plan, "node-flow");

@@ -56,8 +56,7 @@ impl Lane {
     }
 }
 
-/// The tags of a stage of the plan (`wf ci plan tests` still groups its entries by stage, as does the CI database's history): the tags a task of that stage
-/// carries in the Nx graph, with the toolchain only where a stage holds both.
+/// Maps a historical CI record to its current lane tags, using the toolchain for labels shared by Rust and Node.
 pub fn of_stage(stage: &str, rust: bool) -> Option<Lane> {
     let toolchain = if rust { "on:rust" } else { "on:node" };
     let tags: &[&str] = match stage {

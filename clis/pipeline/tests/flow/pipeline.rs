@@ -143,8 +143,19 @@ impl Workspace {
     }
 }
 
-fn entries<'a>(v: &'a Value, stage: &str) -> Vec<(&'a str, &'a str)> {
-    v["stages"][stage].as_array().unwrap().iter().map(|t| (t["kind"].as_str().unwrap(), t["package"].as_str().or(t["name"].as_str()).unwrap())).collect()
+const CHECKS: &[&str] = &["typecheck", "lint", "bundle", "unit", "clippy"];
+const FLOW: &[&str] = &["flow", "contract"];
+
+fn tasks_by_kind<'a>(plan: &'a Value, kinds: &'a [&str]) -> impl Iterator<Item = &'a Value> {
+    plan["tasks"].as_array().unwrap().iter().filter(move |task| task["kind"].as_str().is_some_and(|kind| kinds.contains(&kind)))
+}
+
+fn labels<'a>(tasks: impl Iterator<Item = &'a Value>) -> Vec<(&'a str, &'a str)> {
+    tasks.map(|task| (task["kind"].as_str().unwrap(), task["package"].as_str().or(task["name"].as_str()).unwrap())).collect()
+}
+
+fn e2e_on<'a>(plan: &'a Value, platform: &'a str) -> impl Iterator<Item = &'a Value> {
+    tasks_by_kind(plan, &["e2e"]).filter(move |task| task["platform"] == platform)
 }
 
 #[test]
@@ -171,7 +182,7 @@ fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
     w.commit("feature layers");
 
     let feature_tasks = |v: &Value| {
-        let mut tasks: Vec<String> = v["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+        let mut tasks: Vec<String> = tasks_by_kind(v, CHECKS)
             .filter(|t| t["package"] == "feature-tamil")
             .map(|t| t["script"].as_str().unwrap().to_string()).collect();
         tasks.sort();
@@ -182,7 +193,7 @@ fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
     w.commit("UI edit");
     let (plan, _) = w.plan("HEAD~1");
     assert_eq!(feature_tasks(&plan), ["check:imports", "lint:ui", "test:unit:ui"]);
-    assert!(!entries(&plan, "typecheck-lint-unit-tests").contains(&("lint", "app")));
+    assert!(!labels(tasks_by_kind(&plan, CHECKS)).contains(&("lint", "app")));
     let plan = lane_plan("node-checks", &["on:node", "run:checks"], vec![
         lane_task("lint", "feature-tamil:check:imports", "feature-tamil"),
         lane_task("lint", "feature-tamil:lint:ui", "feature-tamil"),
@@ -205,7 +216,7 @@ fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
     w.commit("shell edit");
     let (plan, _) = w.plan("HEAD~1");
     assert!(feature_tasks(&plan).is_empty());
-    assert!(plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+    assert!(tasks_by_kind(&plan, CHECKS)
         .any(|task| task["package"] == "app" && task["script"] == "lint:affected"));
 }
 
@@ -246,7 +257,7 @@ fn ci_plans_nested_layers_and_generated_bundle_inputs() {
         w.write(file, "one edit");
         w.commit(file);
         let (plan, _) = w.plan("HEAD~1");
-        let mut scripts: Vec<_> = plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+        let mut scripts: Vec<_> = tasks_by_kind(&plan, CHECKS)
             .filter(|task| task["package"] == "feature-leetcode")
             .map(|task| task["script"].as_str().unwrap()).collect();
         scripts.sort();
@@ -256,7 +267,7 @@ fn ci_plans_nested_layers_and_generated_bundle_inputs() {
     let run = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);
     assert_eq!(run.exit_code, 0, "{}", run.stderr);
     let all: Value = serde_json::from_str(&run.stdout).unwrap();
-    let mut scripts: Vec<_> = all["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+    let mut scripts: Vec<_> = tasks_by_kind(&all, CHECKS)
         .filter(|task| task["package"] == "feature-leetcode")
         .map(|task| task["script"].as_str().unwrap()).collect();
     scripts.sort();
@@ -274,7 +285,7 @@ fn ci_plans_standalone_feature_units_for_feature_changes_and_full_runs() {
     w.write("repo/frontend/app/features/tamil/ui/Practice.ts", "export {}");
     w.commit("lesson edit");
     let (changed, _) = w.plan("HEAD~1");
-    let feature_units = |plan: &Value| entries(plan, "typecheck-lint-unit-tests").into_iter()
+    let feature_units = |plan: &Value| labels(tasks_by_kind(plan, CHECKS)).into_iter()
         .filter(|(kind, project)| *kind == "unit" && project.starts_with("feature-"))
         .map(|(_, project)| project.to_string()).collect::<Vec<_>>();
     assert_eq!(feature_units(&changed), ["feature-tamil"]);
@@ -291,28 +302,26 @@ fn ci_plans_standalone_feature_units_for_feature_changes_and_full_runs() {
 }
 
 #[test]
-fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
+fn ci_plans_tasks_a_change_reaches_and_runs_pinned_lanes() {
     // Given a commit that changed only the library the app depends on
     let w = Workspace::new("wf-flow-plan-");
 
     // When it is planned against the commit before it
     let (v, gh) = w.plan("HEAD~1");
-    // Then each stage lists the package tests pnpm's graph reaches, with the reason, and every focused e2e test, whatever changed
+    // Then the plan lists the package tests pnpm's graph reaches, with the reason, and every focused e2e test, whatever changed
     // (focus alone picks them, owner 18 Oct)
-    assert_eq!(entries(&v, "flow-tests"), [("flow", "app")]);
-    assert_eq!(entries(&v, "typecheck-lint-unit-tests"), [("typecheck", "app"), ("typecheck", "lib"), ("lint", "app"), ("unit", "lib")]);
-    let why = v["stages"]["flow-tests"][0]["why"][0].as_str().unwrap();
+    assert_eq!(labels(tasks_by_kind(&v, FLOW)), [("flow", "app")]);
+    assert_eq!(labels(tasks_by_kind(&v, CHECKS)), [("typecheck", "app"), ("typecheck", "lib"), ("lint", "app"), ("unit", "lib")]);
+    let why = tasks_by_kind(&v, FLOW).next().unwrap()["why"][0].as_str().unwrap();
     assert!(why.contains("lib") && why.contains("pnpm"), "{why}");
-    assert!(entries(&v, "deployment-verification-tests").is_empty(), "{v}");
-    assert_eq!(entries(&v, "browser-e2e-tests"), [("e2e", "broken"), ("e2e", "slow"), ("e2e", "svc")]);
-    assert_eq!(entries(&v, "android-e2e-tests"), [("e2e", "shaky"), ("e2e", "typing")]);
-    assert_eq!(v["stages"]["android-e2e-tests"][1]["why"], json!(["focused"]));
-    assert_eq!(v["stages"]["android-e2e-tests"][1]["units"], json!(["problem=two-sum", "problem=valid-palindrome"]));
-    // and --github-output wrote the plan and each stage's count for the CI jobs
-    assert!(gh.lines().any(|l| l.starts_with("plan={")), "{gh}");
-    for line in ["flow_tests=1", "typecheck_lint_unit_tests=4", "deployment_verification_tests=0", "browser_e2e_tests=3", "android_e2e_tests=2"] {
-        assert!(gh.lines().any(|l| l == line), "{line} missing: {gh}");
-    }
+    assert!(labels(tasks_by_kind(&v, &["deployment-verification"])).is_empty(), "{v}");
+    assert_eq!(labels(e2e_on(&v, "browser")), [("e2e", "broken"), ("e2e", "slow"), ("e2e", "svc")]);
+    assert_eq!(labels(e2e_on(&v, "android")), [("e2e", "shaky"), ("e2e", "typing")]);
+    let typing = e2e_on(&v, "android").find(|task| task["name"] == "typing").unwrap();
+    assert_eq!(typing["why"], json!(["focused"]));
+    assert_eq!(typing["units"], json!(["problem=two-sum", "problem=valid-palindrome"]));
+    assert!(v.get("stages").is_none());
+    assert_eq!(gh, format!("plan={v}\n"));
 
     // When the pinned checks lane runs and lint fails
     w.write_checks_plan();
@@ -371,11 +380,11 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     let (v, _) = w.plan("HEAD~1");
     // Then the service's deployment verification suite and unit tests come in, the root runs its typecheck, the app's flow tests are out,
     // and the e2e stages are the focused tests as before
-    assert_eq!(entries(&v, "deployment-verification-tests"), [("deployment-verification", "svc")], "{v}");
-    let checks = entries(&v, "typecheck-lint-unit-tests");
+    assert_eq!(labels(tasks_by_kind(&v, &["deployment-verification"])), [("deployment-verification", "svc")], "{v}");
+    let checks = labels(tasks_by_kind(&v, CHECKS));
     assert!(checks.contains(&("unit", "svc")) && checks.iter().any(|(k, p)| *k == "typecheck" && (*p == "ws" || *p == "expo-hello-world-app-2-workspace")), "{checks:?}");
-    assert!(entries(&v, "flow-tests").is_empty(), "{v}");
-    assert_eq!(entries(&v, "browser-e2e-tests"), [("e2e", "broken"), ("e2e", "slow"), ("e2e", "svc")], "{v}");
+    assert!(labels(tasks_by_kind(&v, FLOW)).is_empty(), "{v}");
+    assert_eq!(labels(e2e_on(&v, "browser")), [("e2e", "broken"), ("e2e", "slow"), ("e2e", "svc")], "{v}");
 
     // When CI plans since the last green run: gh lists a passing run of a commit not in this history, then one of the first commit
     let first = w.git(&["rev-parse", "HEAD~2"]);
@@ -387,7 +396,7 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     // Then the base is the newest green ancestor, and without gh it is the commit before
     let v: Value = serde_json::from_str(green.stdout.trim()).unwrap_or_else(|_| panic!("{}{}", green.stdout, green.stderr));
     assert_eq!(v["base"], first.as_str());
-    assert_eq!(entries(&v, "flow-tests"), [("flow", "app")]);
+    assert_eq!(labels(tasks_by_kind(&v, FLOW)), [("flow", "app")]);
     let v: Value = serde_json::from_str(no_gh.stdout.trim()).unwrap();
     assert!(v["base"].as_str().unwrap().ends_with("~1"), "{}", v["base"]);
 
@@ -407,17 +416,17 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     w.s.stub("cargo", "echo 'the plan must not need cargo' >&2; exit 101");
     let (v, gh) = w.plan("HEAD~1");
     // Then the flow binaries of core and of the crate that depends on it are planned, each with its cargo command and reason
-    let crates: Vec<(String, Value)> = v["stages"]["flow-tests"].as_array().unwrap().iter().map(|t| (t["crate"].as_str().unwrap_or_default().to_string(), t.clone())).collect();
+    let crates: Vec<(String, Value)> = tasks_by_kind(&v, FLOW).map(|t| (t["crate"].as_str().unwrap_or_default().to_string(), t.clone())).collect();
     assert_eq!(crates.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>(), ["cli", "core"], "{v}");
     assert_eq!(crates[0].1["why"], json!(["depends on core (cargo)"]));
     assert_eq!((crates[1].1["kind"].as_str(), crates[1].1["dir"].as_str(), crates[1].1["why"].clone()), (Some("flow"), Some("tools/core"), json!(["changed"])));
     assert_eq!(crates[1].1["command"], "cargo test --locked -p core --test flow --manifest-path tools/Cargo.toml");
-    assert!(gh.lines().any(|l| l == "flow_tests=2"), "{gh}");
+    assert_eq!(gh, format!("plan={v}\n"));
     // and only core has inline unit tests, planned in the unit stage with its lib command
-    let units: Vec<&Value> = v["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter().filter(|t| t["kind"] == "unit").collect();
+    let units: Vec<&Value> = tasks_by_kind(&v, &["unit"]).collect();
     assert_eq!(units.len(), 1, "{v}");
     // and clippy with -D warnings is planned for every crate the change reaches, whatever its tests
-    let clippy: Vec<String> = v["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter().filter(|t| t["kind"] == "clippy").map(|t| t["command"].as_str().unwrap_or_default().to_string()).collect();
+    let clippy: Vec<String> = tasks_by_kind(&v, &["clippy"]).map(|t| t["command"].as_str().unwrap_or_default().to_string()).collect();
     assert_eq!(clippy, ["cli", "core", "docs"].map(|c| format!("cargo clippy --locked -p {c} --all-targets --manifest-path tools/Cargo.toml -- -D warnings")), "{v}");
     assert_eq!((units[0]["kind"].clone(), units[0]["crate"].clone(), units[0]["command"].clone()), (json!("unit"), json!("core"), json!("cargo test --locked -p core --lib --manifest-path tools/Cargo.toml")));
     // When the pinned Rust flow lane runs
@@ -594,28 +603,28 @@ fn a_crate_s_flow_test_alone_is_planned_when_a_flow_input_outside_its_dir_or_a_c
     w.commit("a crate with flow inputs");
     let input = manifest.parse::<toml::Table>().unwrap()["package"]["metadata"]["flow"]["inputs"][0].as_str().unwrap().replace("../../", "").replace("**", "t3.json");
     // the entries of crates (a stage also holds the workspace's own checks, which any file outside every package plans)
-    let why_of = |v: &Value, stage: &str| -> Vec<(String, String)> { v["stages"][stage].as_array().unwrap().iter().filter_map(|t| Some((t["crate"].as_str()?.to_string(), t["why"][0].as_str().unwrap_or_default().to_string()))).collect() };
+    let why_of = |v: &Value, kinds: &[&str]| -> Vec<(String, String)> { tasks_by_kind(v, kinds).filter_map(|t| Some((t["crate"].as_str()?.to_string(), t["why"][0].as_str().unwrap_or_default().to_string()))).collect() };
 
     // When a commit edits a file the flow inputs name
     w.write(&format!("repo/{input}"), "{\"rows\": []}\n");
     w.commit("edit the table");
     let (v, _) = w.plan("HEAD~1");
     // Then the crate's flow test is planned for that file, and nothing else of it
-    assert_eq!(why_of(&v, "flow-tests"), [("app".to_string(), format!("a flow input changed: {input}"))], "{v}");
-    assert_eq!(why_of(&v, "typecheck-lint-unit-tests"), [], "{v}");
+    assert_eq!(why_of(&v, FLOW), [("app".to_string(), format!("a flow input changed: {input}"))], "{v}");
+    assert_eq!(why_of(&v, CHECKS), [], "{v}");
 
     // When a commit edits a file beside them that they do not name, Then no flow test is planned
     w.write("repo/docs/other.md", "edited\n");
     w.commit("edit another doc");
-    assert_eq!(why_of(&w.plan("HEAD~1").0, "flow-tests"), [], "a file outside the flow inputs planned a flow test");
+    assert_eq!(why_of(&w.plan("HEAD~1").0, FLOW), [], "a file outside the flow inputs planned a flow test");
 
     // When a commit edits the crate whose binary the flow tests run
     w.write("repo/tools/helper/src/main.rs", "fn main() {\n}\n");
     w.commit("edit the helper");
     let (v, _) = w.plan("HEAD~1");
     // Then the user's flow test is planned beside the helper's own checks
-    assert!(why_of(&v, "flow-tests").contains(&("app".to_string(), "its flow tests run helper".to_string())), "{v}");
-    assert_eq!(why_of(&v, "typecheck-lint-unit-tests").iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>(), ["helper"], "{v}");
+    assert!(why_of(&v, FLOW).contains(&("app".to_string(), "its flow tests run helper".to_string())), "{v}");
+    assert_eq!(why_of(&v, CHECKS).iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>(), ["helper"], "{v}");
 }
 
 #[test]
@@ -635,7 +644,7 @@ fn a_crate_s_integration_test_alone_is_planned_when_an_integration_input_or_a_cr
     w.write("repo/docs/tables/t3.json", "{}\n");
     w.write("repo/docs/other.md", "\n");
     w.commit("a chain with integration inputs");
-    let why_of = |v: &Value, stage: &str| -> Vec<(String, String)> { v["stages"][stage].as_array().unwrap().iter().filter_map(|t| Some((t["crate"].as_str()?.to_string(), t["why"][0].as_str().unwrap_or_default().to_string()))).collect() };
+    let why_of = |v: &Value, kinds: &[&str]| -> Vec<(String, String)> { tasks_by_kind(v, kinds).filter_map(|t| Some((t["crate"].as_str()?.to_string(), t["why"][0].as_str().unwrap_or_default().to_string()))).collect() };
     let input = manifest.parse::<toml::Table>().unwrap()["package"]["metadata"]["integration"]["inputs"][0].as_str().unwrap().replace("../../", "").replace("**", "t3.json");
 
     // When a commit edits the binary the chain runs, which lives inside a pnpm package
@@ -643,29 +652,29 @@ fn a_crate_s_integration_test_alone_is_planned_when_an_integration_input_or_a_cr
     w.commit("edit the service");
     let (v, _) = w.plan("HEAD~1");
     // Then the chain's integration test is planned for it, and none of its flow, check or unit tests
-    assert_eq!(why_of(&v, "integration-tests"), [("chain".to_string(), "its integration tests run svc-bin".to_string())], "{v}");
-    assert_eq!(why_of(&v, "flow-tests"), [], "{v}");
-    assert_eq!(why_of(&v, "typecheck-lint-unit-tests"), [], "{v}");
+    assert_eq!(why_of(&v, &["integration"]), [("chain".to_string(), "its integration tests run svc-bin".to_string())], "{v}");
+    assert_eq!(why_of(&v, FLOW), [], "{v}");
+    assert_eq!(why_of(&v, CHECKS), [], "{v}");
 
     // When a commit edits the table the integration tests name
     w.write(&format!("repo/{input}"), "{\"rows\": []}\n");
     w.commit("edit the table");
     let (v, _) = w.plan("HEAD~1");
     // Then the integration test is planned for that file, and the flow test still is not
-    assert_eq!(why_of(&v, "integration-tests"), [("chain".to_string(), format!("an integration input changed: {input}"))], "{v}");
-    assert_eq!(why_of(&v, "flow-tests"), [], "{v}");
+    assert_eq!(why_of(&v, &["integration"]), [("chain".to_string(), format!("an integration input changed: {input}"))], "{v}");
+    assert_eq!(why_of(&v, FLOW), [], "{v}");
 
     // When a commit edits a file beside them that they do not name, Then no integration test is planned
     w.write("repo/docs/other.md", "edited\n");
     w.commit("edit another doc");
-    assert_eq!(why_of(&w.plan("HEAD~1").0, "integration-tests"), [], "a file outside the integration inputs planned an integration test");
+    assert_eq!(why_of(&w.plan("HEAD~1").0, &["integration"]), [], "a file outside the integration inputs planned an integration test");
 
     // When a commit edits the chain itself, Then its own checks, flow and integration tests are planned, each once
     w.write("repo/tools/chain/src/main.rs", "fn main() {\n}\n");
     w.commit("edit the chain");
     let (v, _) = w.plan("HEAD~1");
-    assert_eq!(why_of(&v, "integration-tests").len(), 1, "{v}");
-    assert_eq!(why_of(&v, "flow-tests").len(), 1, "{v}");
+    assert_eq!(why_of(&v, &["integration"]).len(), 1, "{v}");
+    assert_eq!(why_of(&v, FLOW).len(), 1, "{v}");
 }
 
 #[test]
@@ -690,7 +699,7 @@ fn a_package_that_opts_in_to_crate_projects_is_planned_when_a_crate_it_builds_or
     w.commit("a service package with crates outside it");
     let input = manifest.parse::<toml::Table>().unwrap()["package"]["metadata"]["flow"]["inputs"][0].as_str().unwrap().replace("../../../", "").replace("**", "t3.json");
     // why the package's flow test is planned: the package entries only, not the crates'
-    let why_of = |v: &Value| -> Vec<String> { v["stages"]["flow-tests"].as_array().unwrap().iter().filter(|t| t["package"] == "svc").map(|t| t["why"][0].as_str().unwrap_or_default().to_string()).collect() };
+    let why_of = |v: &Value| -> Vec<String> { tasks_by_kind(v, FLOW).filter(|t| t["package"] == "svc").map(|t| t["why"][0].as_str().unwrap_or_default().to_string()).collect() };
 
     // When a commit edits the library crate the package's crate depends on
     w.write("repo/tools/shared/src/lib.rs", "pub fn f() {}\n");
@@ -740,7 +749,7 @@ fn a_crate_with_flow_groups_is_planned_the_rest_and_one_flow_entry_per_group_and
     // When the commit is planned
     let (v, _) = w.plan("HEAD~1");
     // Then the crate's flow tests are the rest (every group's module skipped) and one entry per group, each its own Nx target, filtered to the group's module
-    let planned: Vec<(String, String, String)> = v["stages"]["flow-tests"].as_array().unwrap().iter().map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
+    let planned: Vec<(String, String, String)> = tasks_by_kind(&v, FLOW).map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
     let skips: String = format!(" --{}", groups.iter().map(|g| format!(" --skip {g}::")).collect::<String>());
     let rest = ("-".to_string(), "-".to_string(), format!("cargo test --locked -p app --test flow --manifest-path tools/Cargo.toml{skips}"));
     let expected: Vec<(String, String, String)> = std::iter::once(rest).chain(groups.iter().map(|g| (g.clone(), format!("cargo-flow-{g}"), format!("cargo test --locked -p app --test flow --manifest-path tools/Cargo.toml {g}::")))).collect();
@@ -770,7 +779,7 @@ fn a_change_to_one_flow_group_s_module_plans_the_rest_and_every_group_for_nx_to_
     w.write("repo/tools/app/tests/flow/support/mod.rs", "\n");
     w.write("repo/tools/app/src/main.rs", "fn main() {}\n");
     w.commit("a grouped crate");
-    let targets = |v: &Value| -> Vec<String> { v["stages"]["flow-tests"].as_array().unwrap().iter().map(|t| t["target"].as_str().unwrap_or("cargo-flow").to_string()).collect() };
+    let targets = |v: &Value| -> Vec<String> { tasks_by_kind(v, FLOW).map(|t| t["target"].as_str().unwrap_or("cargo-flow").to_string()).collect() };
     let all = ["cargo-flow", "cargo-flow-threads", "cargo-flow-vcs"].map(String::from).to_vec();
     w.write("repo/tools/app/tests/flow/threads.rs", "// edited\n");
     w.commit("edit one group's module");
@@ -800,7 +809,7 @@ fn a_crate_with_contract_groups_is_planned_the_rest_of_its_contract_suite_and_on
     let (v, _) = w.plan("HEAD~1");
 
     // Then the contract tests are the rest (both modules skipped) and one entry per group filtered to its module, each group its own Nx target
-    let planned: Vec<(String, String, String)> = v["stages"]["flow-tests"].as_array().unwrap().iter().filter(|t| t["kind"] == "contract").map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
+    let planned: Vec<(String, String, String)> = tasks_by_kind(&v, &["contract"]).map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
     let base = "cargo test --locked -p app --test nx_contract --manifest-path tools/Cargo.toml";
     let expected = vec![
         ("-".to_string(), "-".to_string(), format!("{base} -- --skip slow_a:: --skip slow_b::")),
@@ -833,7 +842,7 @@ fn replay_workspace(prefix: &str) -> Workspace {
 
 /// The replay entries of a plan: `(target, sets, why)`.
 fn replays(v: &Value) -> Vec<(String, Vec<String>, String)> {
-    let mut out: Vec<(String, Vec<String>, String)> = v["stages"]["integration-tests"].as_array().unwrap().iter().filter(|t| t["replay"].is_object()).map(|t| (t["target"].as_str().unwrap().to_string(), t["replay"]["sets"].as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect(), t["why"][0].as_str().unwrap().to_string())).collect();
+    let mut out: Vec<(String, Vec<String>, String)> = tasks_by_kind(v, &["integration"]).filter(|t| t["replay"].is_object()).map(|t| (t["target"].as_str().unwrap().to_string(), t["replay"]["sets"].as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect(), t["why"][0].as_str().unwrap().to_string())).collect();
     out.sort();
     out
 }
@@ -849,7 +858,7 @@ fn a_change_to_one_mapping_crate_plans_the_replay_of_its_rows_alone_over_the_set
     // Then one replay entry is planned, as the Nx task `replay-map-b`, over the one set that holds its rows, and the rest of the suite skips every replay
     let r = replays(&v);
     assert_eq!(r.iter().map(|(t, s, _)| (t.as_str(), s.clone())).collect::<Vec<_>>(), [("replay-map-b", vec!["set-2".to_string()])], "{v}");
-    let all = v["stages"]["integration-tests"].as_array().unwrap();
+    let all: Vec<_> = tasks_by_kind(&v, &["integration"]).collect();
     let entry = all.iter().find(|t| t["target"] == "replay-map-b").unwrap();
     assert_eq!(entry["command"], "cargo test --locked -p cand --test integration --manifest-path tools/Cargo.toml -- --test-threads=1 replay_features::map_b::", "{entry}");
     assert_eq!(entry["replay"]["verbs"][0], "wf mimic replay tools/cand/cassettes/set-2 --rows rpc:b. --gaps check", "{entry}");
@@ -877,7 +886,7 @@ fn a_sliced_replay_is_planned_as_the_numbered_nx_targets_and_units() {
     w.commit("split alpha replay");
     // When the change is planned
     let (plan, _) = w.plan("HEAD~1");
-    let entries = plan["stages"]["integration-tests"].as_array().unwrap();
+    let entries: Vec<_> = tasks_by_kind(&plan, &["integration"]).collect();
     let alpha: Vec<_> = entries.iter().filter(|test| test["target"].as_str().is_some_and(|target| target.starts_with("replay-map-big-alpha"))).collect();
     // Then every slice names its Nx target, weight key and corresponding replay command
     assert_eq!(alpha.len(), 2, "{plan}");
@@ -1036,7 +1045,7 @@ fn a_crate_with_integration_groups_is_planned_the_rest_and_a_group_entry_each_an
     // When the commit is planned
     let (v, _) = w.plan("HEAD~1");
     // Then the suite is one entry that skips both sets, and one entry per set, each its own Nx target, filtered to the set's tests
-    let planned: Vec<(String, String, String)> = v["stages"]["integration-tests"].as_array().unwrap().iter().map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
+    let planned: Vec<(String, String, String)> = tasks_by_kind(&v, &["integration"]).map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
     let command = "cargo test --locked -p app --test integration --manifest-path tools/Cargo.toml -- --test-threads=1";
     let expected = [
         ("-", "-", format!("{command} --skip sets::north:: --skip sets::south::")),
@@ -1135,7 +1144,7 @@ fn evidence_workspace(prefix: &str, pending: u64) -> Workspace {
 }
 
 fn integration_crates(v: &Value) -> Vec<(String, String)> {
-    v["stages"]["integration-tests"].as_array().unwrap().iter().map(|t| (t["crate"].as_str().unwrap().to_string(), t["why"][0].as_str().unwrap().to_string())).collect()
+    tasks_by_kind(v, &["integration"]).map(|t| (t["crate"].as_str().unwrap().to_string(), t["why"][0].as_str().unwrap().to_string())).collect()
 }
 
 #[test]

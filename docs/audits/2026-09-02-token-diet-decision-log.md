@@ -6105,3 +6105,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - One local invocation of the same empty pinned checks lane returned identical JSON before and after the change. The first invocation took 0.87 s before and 1.85 s after, including process startup. This sample sets no performance claim. The generated workflow is identical.
 - The runtime now requires exact pinned Nx tasks. Real Nx checks passed for warm replay and refusal of package `--fresh` (39.73 s), independent CLI e2e groups (61.71 s), and browser and Android fresh trailers (52.43 s). The 161 unit tests, main CLI flow and strict Clippy passed. The full Mac pipeline flows had 344 passes, one ignored, and two existing backend failures in Linux-only process detection.
+
+### 2026-12-17 — #131 flatten test selection before pinning lanes
+
+- On one fixed Nx graph and SHA, the full local lane plan took 1.83 s before and 2.46 s after, including process startup. All 483 exact Nx tasks across ten lanes returned byte-identical JSON. The Android catalog invocation took 1.44 s before and 1.31 s after. Both versions selected the same three Android runbooks and zero other platforms, and the 473 candidate task rows matched after sorting.
+- Keep the focused runbook catalog and remove stage grouping and unused stage counts. These single samples establish output equivalence.

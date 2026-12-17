@@ -374,7 +374,7 @@ fn a_change_two_crates_down_reruns_the_dependant_and_leaves_an_unrelated_crate_r
     // Then the plan lists A, B and C and not D
     let r = site.wf(&["ci", "plan", "tests", "--changed", "--base", &base, "--sha", &sha, "--json"], &[]);
     assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
-    let planned: BTreeSet<String> = last_line(&r)["stages"]["flow-tests"].as_array().unwrap().iter().map(|t| format!("{} {}", t["crate"].as_str().unwrap(), t["why"][0].as_str().unwrap())).collect();
+    let planned: BTreeSet<String> = last_line(&r)["tasks"].as_array().unwrap().iter().filter(|task| matches!(task["kind"].as_str(), Some("flow" | "contract"))).map(|t| format!("{} {}", t["crate"].as_str().unwrap(), t["why"][0].as_str().unwrap())).collect();
     assert_eq!(planned, set(&["fx-a depends on fx-b (cargo)", "fx-b depends on fx-c (cargo)", "fx-c changed"]));
     // And the stage reruns A, B and C through the Nx cache and replays D
     let (r, did) = site.run_plan("rust-flow", &pinned, &[]);
