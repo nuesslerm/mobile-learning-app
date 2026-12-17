@@ -101,7 +101,8 @@
   },
   "plugins": [
     "./tooling/nx/lua.ts",
-    "./tooling/nx/rust.ts"
+    "./tooling/nx/rust.ts",
+    "./tooling/nx/vite.ts"
   ],
   "targetDefaults": {
     "lint": {

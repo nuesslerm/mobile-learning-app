@@ -327,7 +327,7 @@ jobs:
           cat "$RUNNER_TEMP/chromium.log"
           [ "$(cat "$RUNNER_TEMP/chromium.rc")" = 0 ] || { echo "::error::the Chromium install failed"; exit 1; }
           # the device-frame page every browser run opens; a fresh runner has none
-          pnpm --filter @tooling/browser-harness run build
+          wf cache nx -- pnpm exec nx run @tooling/browser-harness:build
           # a daemon left by an earlier job runs that job's wf; this job's runs start one from this commit's
           wf browser stop || echo "no browser daemon was running"
       - uses: ./.github/actions/playwright-cache

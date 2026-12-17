@@ -298,7 +298,7 @@ fn a_failed_job_of_runner_2_338_2_shows_its_cause_not_the_runner_header() {
          2026-10-31T14:08:30.1100000Z wf test flow --all\n\
          2026-10-31T14:08:30.1200000Z ##[endgroup]\n\
          2026-10-31T14:09:10.2000000Z test deploy::ship::a_redeploy_is_sent_once ... FAILED\n\
-         2026-10-31T14:09:10.2100000Z thread 'deploy::ship::a_redeploy_is_sent_once' panicked at clis/deploy/tests/flow_units/ship.rs:88:9:\n\
+         2026-10-31T14:09:10.2100000Z thread 'deploy::ship::a_redeploy_is_sent_once' panicked at clis/deploy/tests/flow_units/testing/ship.rs:88:9:\n\
          2026-10-31T14:09:10.2200000Z assertion `left == right` failed: one redeploy\n\
          2026-10-31T14:09:10.2300000Z ##[error]Process completed with exit code 101.\n"
     );
@@ -313,7 +313,7 @@ fn a_failed_job_of_runner_2_338_2_shows_its_cause_not_the_runner_header() {
     let shown = last_json(&preview);
     assert_eq!((preview.exit_code, shown["failedJobs"].clone()), (0, json!(["flow-tests"])), "{}{}", preview.stdout, preview.stderr);
     let body = shown["body"].as_str().unwrap();
-    for cause in ["test deploy::ship::a_redeploy_is_sent_once ... FAILED", "panicked at clis/deploy/tests/flow_units/ship.rs:88:9:", "assertion `left == right` failed: one redeploy"] {
+    for cause in ["test deploy::ship::a_redeploy_is_sent_once ... FAILED", "panicked at clis/deploy/tests/flow_units/testing/ship.rs:88:9:", "assertion `left == right` failed: one redeploy"] {
         assert!(body.contains(cause), "{cause} missing from {body}");
     }
     let failure = body.split("### Jobs").next().unwrap();

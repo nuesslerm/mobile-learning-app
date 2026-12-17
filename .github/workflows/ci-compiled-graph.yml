@@ -291,6 +291,14 @@ jobs:
           job: "cli-e2e-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - uses: ./.github/actions/install-test-deps
         with:
           playwright: "true"
@@ -305,14 +313,6 @@ jobs:
           mode: restore
           stage: cli-e2e-tests
           shard: "${{ matrix.n }}"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        with:
-          driver: blob
-          sccache-driver: blob
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -370,6 +370,14 @@ jobs:
           for tool in playwright rust references; do
           grep -Eq "^${tool}=(true|false)$" "$GITHUB_OUTPUT" || { echo "::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT"; exit 1; }
           done
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
@@ -382,14 +390,6 @@ jobs:
           mode: restore
           stage: integration-tests
           shard: "${{ matrix.n }}"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        with:
-          driver: blob
-          sccache-driver: blob
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: integration
         run: "wf test run --lane integration --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/sccache-cache
@@ -424,11 +424,6 @@ jobs:
           job: "node-checks-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          playwright: "true"
-          rust: "true"
-          references: "true"
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
         with:
@@ -437,6 +432,11 @@ jobs:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
+          rust: "true"
+          references: "true"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -468,11 +468,6 @@ jobs:
           job: "node-flow-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
-      - uses: ./.github/actions/install-test-deps
-        with:
-          playwright: "true"
-          rust: "true"
-          references: "true"
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
         with:
@@ -481,6 +476,11 @@ jobs:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
+      - uses: ./.github/actions/install-test-deps
+        with:
+          playwright: "true"
+          rust: "true"
+          references: "true"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -512,6 +512,14 @@ jobs:
           job: "rust-checks-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
@@ -525,14 +533,6 @@ jobs:
           mode: restore
           stage: flow-tests
           shard: "${{ matrix.n }}"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        with:
-          driver: blob
-          sccache-driver: blob
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:
@@ -572,6 +572,14 @@ jobs:
           job: "rust-flow-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
+          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
+          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
@@ -585,14 +593,6 @@ jobs:
           mode: restore
           stage: flow-tests
           shard: "${{ matrix.n }}"
-      - uses: ./.github/actions/azure-nx-cache
-        timeout-minutes: 2
-        with:
-          driver: blob
-          sccache-driver: blob
-          azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
-          account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
-          identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
       - name: "The test plan"
         uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
         with:

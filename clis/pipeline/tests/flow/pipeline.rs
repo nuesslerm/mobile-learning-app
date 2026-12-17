@@ -752,17 +752,18 @@ fn a_split_flow_suite_uses_the_graph_targets_for_module_changes_and_shared_input
     let w = Workspace::new("wf-flow-plan-units-");
     w.write("repo/tools/Cargo.toml", "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n");
     w.write("repo/tools/app/Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.flow]\ninputs = [\"../fixture.json\"]\n");
-    w.write("repo/tools/app/tests/flow.rs", "#[path = \"flow_units/threads.rs\"]\nmod threads;\n#[path = \"flow_units/vcs.rs\"]\nmod vcs;\n#[path = \"flow/support/mod.rs\"]\nmod support;\n");
-    w.write("repo/tools/app/tests/flow_units/threads.rs", "#[test]\nfn waits() {}\n");
-    w.write("repo/tools/app/tests/flow_units/vcs.rs", "#[test]\nfn commits() {}\n");
+    w.write("repo/tools/app/tests/flow.rs", "#[path = \"flow_units/testing/threads.rs\"]\nmod threads;\n#[path = \"flow_units/testing/vcs.rs\"]\nmod vcs;\n#[path = \"flow/support/mod.rs\"]\nmod support;\n");
+    w.write("repo/tools/app/tests/flow_units/testing/threads.rs", "#[test]\nfn waits() {}\n");
+    w.write("repo/tools/app/tests/flow_units/testing/vcs.rs", "#[test]\nfn commits() {}\n");
     w.write("repo/tools/app/tests/flow/support/mod.rs", "pub(crate) fn common() {}\n");
     w.write("repo/tools/app/src/main.rs", "fn main() {}\n");
     w.write("repo/tools/fixture.json", "{}\n");
     w.commit("a split suite");
     let command = "cargo test --locked -p app --test flow --manifest-path tools/Cargo.toml";
+    let tags = ["ring:testing", "package:crate-app", "language:rust"];
     let targets = json!({
-        "cargo-flow-threads": {"options": {"command": format!("{command} threads::")}},
-        "cargo-flow-vcs": {"options": {"command": format!("{command} vcs::")}}
+        "cargo-flow-threads": {"metadata": {"tags": tags}, "options": {"command": format!("{command} threads::")}},
+        "cargo-flow-vcs": {"metadata": {"tags": tags}, "options": {"command": format!("{command} vcs::")}}
     });
     let graph = |targets| json!({"graph": {"nodes": {"crate-app": {"data": {"root": "tools/app", "targets": targets}}}, "dependencies": {}}}).to_string();
     let flags = ["ci", "plan", "tests", "--changed", "--base", "HEAD~1", "--json"];
@@ -775,7 +776,7 @@ fn a_split_flow_suite_uses_the_graph_targets_for_module_changes_and_shared_input
 
     // When module, support and external files change separately, Then Nx receives the exact two graph targets and can replay unaffected units
     for (rel, contents) in [
-        ("repo/tools/app/tests/flow_units/threads.rs", "#[test]\nfn joins() {}\n"),
+        ("repo/tools/app/tests/flow_units/testing/threads.rs", "#[test]\nfn joins() {}\n"),
         ("repo/tools/app/tests/flow/support/mod.rs", "pub(crate) fn common() { }\n"),
         ("repo/tools/fixture.json", "{\"different\":true}\n"),
     ] {
@@ -786,6 +787,7 @@ fn a_split_flow_suite_uses_the_graph_targets_for_module_changes_and_shared_input
         let plan: Value = serde_json::from_str(&planned.stdout).unwrap();
         let rows: Vec<_> = tasks_by_kind(&plan, FLOW).filter(|t| t["crate"] == "app").map(|t| {
             let get = |key| t[key].as_str().unwrap().to_string();
+            assert_eq!((get("layer"), get("package"), get("language")), ("testing".into(), "crate-app".into(), "rust".into()));
             (get("group"), get("target"), get("command"))
         }).collect();
         assert_eq!(rows, expected, "{plan}");
@@ -799,9 +801,15 @@ fn a_split_flow_suite_uses_the_graph_targets_for_module_changes_and_shared_input
     assert_eq!(w.s.calls("nx"), ["run-many -t cargo-flow-threads,cargo-flow-vcs -p crate-app --parallel=4 --outputStyle=stream"]);
 
     // An unfiltered aggregate or missing targets make a split suite invalid
+    let mut missing_tags = targets.clone();
+    missing_tags["cargo-flow-threads"]["metadata"]["tags"] = json!(["package:crate-app", "language:rust"]);
     let mut unfiltered = targets;
     unfiltered["cargo-flow"] = json!({"options": {"command": command}});
-    for (targets, error) in [(unfiltered, "unfiltered crate-app:cargo-flow"), (json!({}), "no crate-app:cargo-flow-*")] {
+    for (targets, error) in [
+        (unfiltered, "unfiltered crate-app:cargo-flow"),
+        (json!({}), "no crate-app:cargo-flow-*"),
+        (missing_tags, "needs exactly one ring: tag"),
+    ] {
         w.write("graph.json", &graph(targets));
         let r = w.wf(&flags, &env);
         assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
@@ -815,9 +823,9 @@ fn a_contract_suite_uses_the_targets_and_commands_from_the_nx_graph() {
     let w = Workspace::new("wf-contract-plan-groups-");
     w.write("repo/tools/Cargo.toml", "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n");
     w.write("repo/tools/app/Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
-    w.write("repo/tools/app/tests/nx_contract.rs", "#[path = \"nx_contract/slow_a.rs\"]\nmod slow_a;\n#[path = \"nx_contract/slow_b.rs\"]\nmod slow_b;\n");
-    w.write("repo/tools/app/tests/nx_contract/slow_a.rs", "#[test]\nfn first() {}\n");
-    w.write("repo/tools/app/tests/nx_contract/slow_b.rs", "#[test]\nfn second() {}\n");
+    w.write("repo/tools/app/tests/nx_contract.rs", "#[path = \"nx_contract/testing/slow_a.rs\"]\nmod slow_a;\n#[path = \"nx_contract/testing/slow_b.rs\"]\nmod slow_b;\n");
+    w.write("repo/tools/app/tests/nx_contract/testing/slow_a.rs", "#[test]\nfn first() {}\n");
+    w.write("repo/tools/app/tests/nx_contract/testing/slow_b.rs", "#[test]\nfn second() {}\n");
     w.write("repo/tools/app/src/main.rs", "fn main() {}\n");
     w.commit("a crate with a contract suite");
     w.write("repo/tools/app/src/main.rs", "fn main() { }\n");
@@ -831,9 +839,10 @@ fn a_contract_suite_uses_the_targets_and_commands_from_the_nx_graph() {
 
     // When the graph names the suite's targets, Then planning uses their exact commands
     let base = "cargo test --locked -p app --test nx_contract --manifest-path tools/Cargo.toml";
+    let tags = ["ring:testing", "package:crate-app", "language:rust"];
     w.write("graph.json", &json!({"graph": {"nodes": {"crate-app": {"data": {"root": "tools/app", "targets": {
-        "cargo-contract-slow_a": {"options": {"command": format!("{base} slow_a::")}},
-        "cargo-contract-slow_b": {"options": {"command": format!("{base} slow_b::")}},
+        "cargo-contract-slow_a": {"metadata": {"tags": tags}, "options": {"command": format!("{base} slow_a::")}},
+        "cargo-contract-slow_b": {"metadata": {"tags": tags}, "options": {"command": format!("{base} slow_b::")}},
         "cargo-clippy": {"options": {"command": "cargo clippy"}},
     }}}}, "dependencies": {}}}).to_string());
     let r = w.wf(&args, &[("WF_NX_GRAPH_FILE", w.path("graph.json"))]);

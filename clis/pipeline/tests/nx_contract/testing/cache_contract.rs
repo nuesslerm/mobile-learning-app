@@ -49,6 +49,10 @@ fn every_contract_test_has_one_cached_nx_target() {
     for module in discovered {
         let target = &targets[&format!("cargo-contract-{module}")];
         assert_eq!(target["cache"], true, "{module}");
+        let tags = target["metadata"]["tags"].as_array().unwrap();
+        for required in ["ring:testing", "package:crate-pipeline", "language:rust", "on:rust", "run:flow"] {
+            assert!(tags.iter().any(|tag| tag == required), "{module}: missing {required}");
+        }
         let filter = target["options"]["command"].as_str().unwrap().split_whitespace().last().unwrap();
         assert_eq!(filter, format!("{module}::"));
         let expected = catalog.iter().filter(|test| test.starts_with(filter)).cloned().collect();

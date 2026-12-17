@@ -545,6 +545,7 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
         steps.push(json!({"id": "needs", "name": "Which tools this shard needs", "env": {"LANE": class_name, "SHARD": (index + 1).to_string(), "COUNT": shards.to_string()}, "run": NEEDS_SCRIPT}));
         tools["playwright"] = json!("${{ steps.needs.outputs.playwright }}");
     }
+    steps.push(azure_nx_cache_step());
     if tools.as_object().is_some_and(|t| !t.is_empty()) {
         steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": tools}));
     }
@@ -559,7 +560,6 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     if let Some((restore, _)) = &sccache {
         steps.push(restore.clone());
     }
-    steps.push(azure_nx_cache_step());
     for command in template["prepare"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         steps.push(json!({"name": command, "run": command}));
     }

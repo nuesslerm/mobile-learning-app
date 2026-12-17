@@ -206,7 +206,9 @@ pub(crate) fn flow_plan(w: &Workspace) -> PathBuf {
         let project = format!("crate-{krate}");
         let units = w.path(&format!("clis/{krate}/tests/flow_units"));
         if units.is_dir() {
-            let mut modules: Vec<_> = std::fs::read_dir(units).unwrap().map(|entry| entry.unwrap().path()).collect();
+            let mut modules: Vec<_> = std::fs::read_dir(units).unwrap().flat_map(|layer| {
+                std::fs::read_dir(layer.unwrap().path()).unwrap().map(|entry| entry.unwrap().path())
+            }).collect();
             modules.sort();
             tests.extend(modules.iter().map(|file| {
                 let module = file.file_stem().unwrap().to_str().unwrap();

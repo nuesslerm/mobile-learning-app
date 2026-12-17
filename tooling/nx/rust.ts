@@ -36,6 +36,7 @@ interface E2e {
   extra?: string[];
 }
 interface Metadata {
+  arch?: { type: string };
   flow?: { platform?: boolean; inputs?: string[]; uses?: string[] };
   integration?: { inputs?: string[]; uses?: string[]; sources?: string[]; groups?: IntegrationGroups; replay?: Replay };
   e2e?: E2e;
@@ -59,6 +60,7 @@ interface Feature {
 }
 interface Crate {
   name: string;
+  architecture: string | undefined;
   dir: string;
   manifest: string;
   deps: string[];
@@ -123,6 +125,7 @@ function crates(root: string, manifest: string): Crate[] {
     }
     return {
       name: pkg.name,
+      architecture: pkg.metadata?.arch?.type,
       dir: relative(root, resolve(root, dir)),
       manifest,
       deps,
@@ -271,38 +274,51 @@ const cpuDependent = (root: string, dir: string): boolean => {
 // Only the crate's own flag counts: a dependent of a platform crate keeps the default tier.
 const platformTier = (root: string, c: Crate) => c.platform ?? cpuDependent(root, c.dir);
 
-function testModules(root: string, dir: string, binary: 'nx_contract' | 'flow', units: string): string[] {
+const PACKAGE_TYPES = 'clis/pipeline/data/package-types.json';
+type TestModule = { name: string; layer: string; file: string };
+
+function testModules(root: string, { dir, architecture }: Crate, binary: 'nx_contract' | 'flow', units: string): TestModule[] {
   const modules = join(root, dir, 'tests', units);
   const suite = join(dir, 'tests', `${binary}.rs`);
   if (!existsSync(modules) && (binary === 'flow' || !existsSync(join(root, suite)))) return [];
   const source = readFileSync(join(root, suite), 'utf8');
-  const names = readdirSync(modules, { withFileTypes: true }).map((entry) => {
-    if (!entry.isFile() || !/^[a-z][a-z0-9_]*\.rs$/.test(entry.name)) {
-      throw new Error(`${dir}/tests/${units}/${entry.name}: expected a Rust test module file`);
+  const { types } = JSON.parse(readFileSync(join(root, PACKAGE_TYPES), 'utf8')) as {
+    types: Record<string, { ecosystem: string; rings: Record<string, string[]>; ringTests: Record<string, string> }>;
+  };
+  const type = architecture && types[architecture];
+  if (!type || type.ecosystem !== 'rust') throw new Error(`${dir}/Cargo.toml: cached test modules require a Rust package type`);
+  const entries = readdirSync(modules, { withFileTypes: true }).flatMap((entry) => {
+    const layer = entry.name;
+    if (!entry.isDirectory() || !(Object.hasOwn(type.rings, layer) || Object.hasOwn(type.ringTests, layer))) {
+      throw new Error(`${dir}/tests/${units}/${layer}: expected a layer declared by the ${architecture} architecture`);
     }
-    return entry.name.slice(0, -3);
-  }).sort();
+    return readdirSync(join(modules, layer), { withFileTypes: true }).map((file) => {
+      if (!file.isFile() || !/^[a-z][a-z0-9_]*\.rs$/.test(file.name)) {
+        throw new Error(`${dir}/tests/${units}/${layer}/${file.name}: expected a Rust test module file`);
+      }
+      return { name: file.name.slice(0, -3), layer, file: `${units}/${layer}/${file.name}` };
+    });
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  const names = entries.map(({ name }) => name);
+  if (new Set(names).size !== names.length) throw new Error(`${suite}: module names must be unique across layers`);
   if (names.length === 0) throw new Error(`${suite}: expected at least one test module in tests/${units}`);
   for (const name of names) {
     const overlap = names.find((other) => other !== name && other.endsWith(name));
     if (overlap) throw new Error(`${suite}: the Rust test filter ${name}:: also matches ${overlap}::`);
   }
-  const missing = new Set(names);
-  const support: string[] = [];
+  const missing = new Map(entries.map(({ name, file }) => [name, file]));
   const supportPaths = binary === 'flow' ? 'flow/support' : 'nx_contract_support|flow/support';
-  const declarations = new RegExp(String.raw`^#\[path\s*=\s*"((?:${units}|${supportPaths})/[a-z][a-z0-9_]*\.rs)"\]\s*mod\s+([a-z][a-z0-9_]*)\s*;`, 'gm');
+  const declarations = new RegExp(String.raw`^#\[path\s*=\s*"((?:${units}/[a-z][a-z0-9_]*|${supportPaths})/[a-z][a-z0-9_]*\.rs)"\]\s*mod\s+([a-z][a-z0-9_]*)\s*;`, 'gm');
   if (source.replace(declarations, '').replace(/^\s*\/\/[^\n]*/gm, '').trim()) {
     throw new Error(`${suite}: expected only path declarations for test and support modules`);
   }
   for (const [, file, name] of source.matchAll(declarations)) {
-    if (!file.startsWith(`${units}/`)) {
-      support.push(join(dir, 'tests', file));
-    } else if (file !== `${units}/${name}.rs` || !missing.delete(name)) {
+    if (file.startsWith(`${units}/`) && (file !== missing.get(name) || !missing.delete(name))) {
       throw new Error(`${suite}: mod ${name} must declare a matching test module file exactly once`);
     }
   }
   if (missing.size > 0) {
-    throw new Error(`${suite}: missing module declarations for ${[...missing].join(', ')}`);
+    throw new Error(`${suite}: missing module declarations for ${[...missing.keys()].join(', ')}`);
   }
   const rule = 'clis/arch-rules/nx-contract-module-owns-only-its-tests.yml';
   const check = (args: string[]) => {
@@ -313,10 +329,10 @@ function testModules(root: string, dir: string, binary: 'nx_contract' | 'flow', 
     return result.stdout;
   };
   check(['scan', '--rule', rule, modules]);
-  const flowSupport = join(dir, 'tests/flow/support');
-  const scannedSupport = binary === 'flow' && existsSync(join(root, flowSupport)) ? [flowSupport] : support;
-  const tests = JSON.parse(check(['run', '--lang', 'rust', '--pattern', '#[test]', '--json=compact', modules, ...scannedSupport])) as { file: string }[];
-  const owning = new Set(names.map((name) => join(dir, 'tests', units, `${name}.rs`)));
+  const support = supportPaths.split('|').map((path) => join(dir, 'tests', path)).filter((path) => existsSync(join(root, path)));
+  const attributes = JSON.parse(check(['run', '--lang', 'rust', '--kind', 'attribute_item', '--json=compact', modules, ...support])) as { file: string; text: string }[];
+  const tests = attributes.filter(({ text }) => /^#\[\s*(?:[\w]+\s*::\s*)*test\s*[(\]]/.test(text));
+  const owning = new Set(entries.map(({ file }) => join(dir, 'tests', file)));
   const tested = new Set(tests.map(({ file }) => relative(root, resolve(root, file))));
   for (const file of tested) {
     if (!owning.has(file)) throw new Error(`${file}: move tests into an independently cached test module`);
@@ -324,7 +340,7 @@ function testModules(root: string, dir: string, binary: 'nx_contract' | 'flow', 
   for (const file of owning) {
     if (!tested.has(file)) throw new Error(`${file}: a test module must contain a test`);
   }
-  return names;
+  return entries;
 }
 
 // Inline unit tests: a `#[cfg(test)]` module anywhere under the crate's src
@@ -407,17 +423,21 @@ const RCA_SERVICE = 'rca-service';
 const RCA_EXEC = 'rca-exec';
 const RCA_BINS = '.agents/tmp/rca-bins';
 const WF_BINARIES = ['t3-serve', 'conductor-serve', 'orca-serve', 'rca-exec', 'wf-mimic', 'wf'];
+const withModuleTags = (project: string, module: TestModule, task: RustTask): RustTask => ({
+  ...task,
+  metadata: { tags: [`ring:${module.layer}`, `package:${project}`, 'language:rust'] },
+});
 const withCiTags = (targets: Record<string, RustTask | undefined>): Record<string, RustTask | undefined> =>
   Object.fromEntries(
     Object.entries(targets).map(([name, task]) => [
       name,
-      !task ? task : name === 'build' ? { ...task, metadata: { job: 'wf-build' } } : ciTags(name) ? { ...task, metadata: { tags: ciTags(name)! } } : task,
+      !task ? task : name === 'build' ? { ...task, metadata: { job: 'wf-build' } } : ciTags(name) ? { ...task, metadata: { ...task.metadata, tags: [...ciTags(name)!, ...(task.metadata?.tags ?? [])] } } : task,
     ])
   );
 
 // Nx re-runs the plugin when a matched file changes. Package scripts declare crate dependencies and contract modules declare targets.
 export const createNodes: CreateNodes = [
-  '**/{Cargo.toml,package.json,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml}',
+  '**/{Cargo.toml,package.json,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
   (files: readonly string[], _options: unknown, context: CreateNodesContext) => {
     const root = context.workspaceRoot;
     const workspaces = files.filter(
@@ -564,7 +584,7 @@ export const createNodes: CreateNodes = [
       const testTarget = (file: string, command: string, inputs: Input[], records?: string): RustTask | null =>
         !pkg && existsSync(join(root, c.dir, 'tests', file)) ? rustTask(inputs, command, records) : null;
       const flowCommand = `cargo test --locked -p ${c.name} --test flow --manifest-path ${c.manifest}`;
-      const flowUnits = testModules(root, c.dir, 'flow', 'flow_units');
+      const flowUnits = testModules(root, c, 'flow', 'flow_units');
       if (pkg && flowUnits.length) throw new Error(`${c.dir}/tests/flow_units: a split flow suite must belong to a Cargo project`);
       const flow = flowUnits.length ? null : testTarget('flow.rs', flowCommand, [...OWN, ...tier, ...extra(c, [], 'flow')]);
       // the built binaries as a black box with every dependency a fake, one test at a time on a port of its own, after the services are deployed
@@ -647,12 +667,12 @@ export const createNodes: CreateNodes = [
       // the Nx cache's contract, proved against the real Nx on a copy of the repository: minutes of work, so a task of its own that
       // `wf ci plan tests` selects only when a file that can move the contract changed. What decides a task's inputs is an input of it.
       // Private test modules in tests/nx_contract each own a target. Shared fixtures live outside that directory.
-      const contractGroups = testModules(root, c.dir, 'nx_contract', 'nx_contract');
+      const contractGroups = testModules(root, c, 'nx_contract', 'nx_contract');
       const contractCommand = `cargo test --locked -p ${c.name} --test nx_contract --manifest-path ${c.manifest}`;
       const withoutContractGroups = (except: string): Input[] =>
         contractGroups
-          .filter((g) => g !== except)
-          .map((g) => `tests/nx_contract/${g}.rs`)
+          .filter(({ name }) => name !== except)
+          .map(({ file }) => `tests/${file}`)
           .flatMap((f) => [{ fileset: `!{projectRoot}/${f}` }, { fileset: `!{workspaceRoot}/${own(f)}` }]);
       // The same rule as `outside_the_contract` in `test_plan.rs`: only the modules that drive Nx or plan its tasks, the contract's own tests and their
       // support can move it. Every other module of the crate is not an input, so a change to one replays the suite from the cache (the weekly cold run is the backstop).
@@ -673,13 +693,17 @@ export const createNodes: CreateNodes = [
         ...extra(c, [], false),
         ...contractDriving,
         { fileset: '{workspaceRoot}/nx.json' },
+        { fileset: `{workspaceRoot}/${PACKAGE_TYPES}` },
         { fileset: '{workspaceRoot}/.nxignore' },
         { fileset: '{workspaceRoot}/tooling/nx/**/*' },
         { fileset: '{workspaceRoot}/clis/arch-rules/nx-contract-module-owns-only-its-tests.yml' },
         { fileset: '{workspaceRoot}/**/project.json' },
         { fileset: '{workspaceRoot}/**/package.json' },
       ];
-      const contractTargets = Object.fromEntries(contractGroups.map((g) => [`cargo-contract-${g}`, rustTask([...contractInputs, ...withoutContractGroups(g)], `${contractCommand} ${g}::`)]));
+      const contractTargets = Object.fromEntries(contractGroups.map((module) => [
+        `cargo-contract-${module.name}`,
+        withModuleTags(projectOf(c), module, rustTask([...contractInputs, ...withoutContractGroups(module.name)], `${contractCommand} ${module.name}::`)),
+      ]));
       // A crate whose e2e suite is slow lists its groups in `[package.metadata.e2e]` (`groups`: a module of `tests/e2e.rs` each,
       // `shared`: files every group reads, `src`: the crate sources the suite exercises, `extra`: other repo files, all from the
       // crate dir): one `cargo-e2e-<group>` task each, keyed by those files alone, so a change reruns only the groups it can move.
@@ -700,11 +724,17 @@ export const createNodes: CreateNodes = [
           },
         ])
       );
-      const flowTargets = Object.fromEntries(flowUnits.map((name) => {
-        const files = ['Cargo.toml', 'tests/flow.rs', 'tests/flow/support/**', `tests/flow_units/${name}.rs`];
+      const flowTargets = Object.fromEntries(flowUnits.map((module) => {
+        const files = ['Cargo.toml', 'tests/flow.rs', 'tests/flow/support/**', `tests/${module.file}`];
         const production = closure(deps).filter((d) => d.name !== c.name).map(projectOf);
         const dependencyInputs: Input[] = production.length ? [{ input: 'rustProduction', projects: [...new Set(production)] }] : [];
-        return [`cargo-flow-${name}`, rustTask(['rustProduction', ...tier, ...dependencyInputs, OWN[2], ...extra(c, files.map(own), 'flow')], `${flowCommand} ${name}::`)];
+        return [
+          `cargo-flow-${module.name}`,
+          withModuleTags(projectOf(c), module, rustTask(
+            ['rustProduction', ...tier, ...dependencyInputs, OWN[2], { fileset: `{workspaceRoot}/${PACKAGE_TYPES}` }, ...extra(c, files.map(own), 'flow')],
+            `${flowCommand} ${module.name}::`
+          )),
+        ];
       }));
       // `crate-wf:build` is the `build-wf` action's `cargo build` of `wf` and the binaries beside it, keyed by their sources and lockfile slice
       const bins = c.name === 'wf' ? WF_BINARIES.map((n) => all.get(n)).filter((b): b is Crate => Boolean(b)) : [];

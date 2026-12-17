@@ -3,8 +3,8 @@ language: Rust
 severity: error
 message: Cached test modules may contain private tests and helpers with no conditional or ignored tests.
 files:
-  - "**/tests/nx_contract/*.rs"
-  - "**/tests/flow_units/*.rs"
+  - "**/tests/nx_contract/*/*.rs"
+  - "**/tests/flow_units/*/*.rs"
 rule:
   any:
     - kind: visibility_modifier

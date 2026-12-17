@@ -2,83 +2,83 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "nx_contract/cache_contract.rs"]
+#[path = "nx_contract/testing/cache_contract.rs"]
 mod cache_contract;
 #[path = "nx_contract_support/nx_cache.rs"]
 mod nx_cache;
 
-#[path = "nx_contract/e2e_fresh.rs"]
+#[path = "nx_contract/testing/e2e_fresh.rs"]
 mod e2e_fresh;
 
-#[path = "nx_contract/integration_replay.rs"]
+#[path = "nx_contract/testing/integration_replay.rs"]
 mod integration_replay;
 
-#[path = "nx_contract/cli_e2e_selection.rs"]
+#[path = "nx_contract/testing/cli_e2e_selection.rs"]
 mod cli_e2e_selection;
 
-#[path = "nx_contract/service_check_replay.rs"]
+#[path = "nx_contract/testing/service_check_replay.rs"]
 mod service_check_replay;
 
 #[path = "nx_contract_support/nx_crates.rs"]
 mod nx_crates;
 
-#[path = "nx_contract/crate_chain_flow.rs"]
+#[path = "nx_contract/testing/crate_chain_flow.rs"]
 mod crate_chain_flow;
 
-#[path = "nx_contract/crate_chain_inputs.rs"]
+#[path = "nx_contract/testing/crate_chain_inputs.rs"]
 mod crate_chain_inputs;
 
-#[path = "nx_contract/crate_discovery.rs"]
+#[path = "nx_contract/testing/crate_discovery.rs"]
 mod crate_discovery;
 
-#[path = "nx_contract/crate_flow_groups.rs"]
+#[path = "nx_contract/testing/crate_flow_groups.rs"]
 mod crate_flow_groups;
 
-#[path = "nx_contract/crate_flow_inputs.rs"]
+#[path = "nx_contract/testing/crate_flow_inputs.rs"]
 mod crate_flow_inputs;
 
-#[path = "nx_contract/crate_lock_inputs.rs"]
+#[path = "nx_contract/testing/crate_lock_inputs.rs"]
 mod crate_lock_inputs;
 
-#[path = "nx_contract/crate_platform_tiers.rs"]
+#[path = "nx_contract/testing/crate_platform_tiers.rs"]
 mod crate_platform_tiers;
 
-#[path = "nx_contract/crate_service_inputs.rs"]
+#[path = "nx_contract/testing/crate_service_inputs.rs"]
 mod crate_service_inputs;
 
-#[path = "nx_contract/crate_workspace_inputs.rs"]
+#[path = "nx_contract/testing/crate_workspace_inputs.rs"]
 mod crate_workspace_inputs;
 
-#[path = "nx_contract/nx_hash.rs"]
+#[path = "nx_contract/testing/nx_hash.rs"]
 mod nx_hash;
-#[path = "nx_contract/nx_flow_plan.rs"]
+#[path = "nx_contract/testing/nx_flow_plan.rs"]
 mod nx_flow_plan;
-#[path = "nx_contract/nx_cli_e2e_groups.rs"]
+#[path = "nx_contract/testing/nx_cli_e2e_groups.rs"]
 mod nx_cli_e2e_groups;
-#[path = "nx_contract/nx_chain_inputs.rs"]
+#[path = "nx_contract/testing/nx_chain_inputs.rs"]
 mod nx_chain_inputs;
-#[path = "nx_contract/nx_replay_inputs.rs"]
+#[path = "nx_contract/testing/nx_replay_inputs.rs"]
 mod nx_replay_inputs;
-#[path = "nx_contract/nx_node_checks_replay.rs"]
+#[path = "nx_contract/testing/nx_node_checks_replay.rs"]
 mod nx_node_checks_replay;
-#[path = "nx_contract/nx_e2e_1.rs"]
+#[path = "nx_contract/testing/nx_e2e_1.rs"]
 mod nx_e2e_1;
-#[path = "nx_contract/nx_e2e_2.rs"]
+#[path = "nx_contract/testing/nx_e2e_2.rs"]
 mod nx_e2e_2;
-#[path = "nx_contract/nx_e2e_3.rs"]
+#[path = "nx_contract/testing/nx_e2e_3.rs"]
 mod nx_e2e_3;
 #[path = "nx_contract_support/nx_rerun.rs"]
 mod nx_rerun;
-#[path = "nx_contract/nx_rerun_partition.rs"]
+#[path = "nx_contract/testing/nx_rerun_partition.rs"]
 mod nx_rerun_partition;
-#[path = "nx_contract/nx_node_inputs.rs"]
+#[path = "nx_contract/testing/nx_node_inputs.rs"]
 mod nx_node_inputs;
-#[path = "nx_contract/nx_flow_rerun_1.rs"]
+#[path = "nx_contract/testing/nx_flow_rerun_1.rs"]
 mod nx_flow_rerun_1;
-#[path = "nx_contract/nx_flow_rerun_2.rs"]
+#[path = "nx_contract/testing/nx_flow_rerun_2.rs"]
 mod nx_flow_rerun_2;
-#[path = "nx_contract/nx_flow_rerun_3.rs"]
+#[path = "nx_contract/testing/nx_flow_rerun_3.rs"]
 mod nx_flow_rerun_3;
-#[path = "nx_contract/nx_flow_rerun_4.rs"]
+#[path = "nx_contract/testing/nx_flow_rerun_4.rs"]
 mod nx_flow_rerun_4;
 

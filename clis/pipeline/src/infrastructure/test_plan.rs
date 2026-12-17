@@ -384,7 +384,17 @@ fn module_entries(root: &Path, c: &Crate, reason: &str, kind: &str) -> Result<Ve
     for (name, target) in targets.as_object().into_iter().flatten() {
         let Some(group) = name.strip_prefix(&prefix) else { continue };
         let command = target["options"]["command"].as_str().ok_or_else(|| format!("the Nx target {project}:{name} has no command"))?;
-        entries.push(json!({ "kind": kind, "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": command, "group": group, "target": name, "why": [reason] }));
+        let tags = target["metadata"]["tags"].as_array().ok_or_else(|| format!("the Nx target {project}:{name} has no module ownership tags"))?;
+        let owner = |prefix| {
+            let mut matching = tags.iter().filter_map(|tag| tag.as_str()?.strip_prefix(prefix));
+            let value = matching.next().filter(|value| !value.is_empty() && matching.next().is_none());
+            value.ok_or_else(|| format!("the Nx target {project}:{name} needs exactly one {prefix} tag"))
+        };
+        let (layer, package, language) = (owner("ring:")?, owner("package:")?, owner("language:")?);
+        if package != project || language != "rust" {
+            return Err(format!("the Nx target {project}:{name} must be owned by package:{project} and language:rust"));
+        }
+        entries.push(json!({ "kind": kind, "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": command, "group": group, "target": name, "layer": layer, "package": package, "language": language, "why": [reason] }));
     }
     if entries.is_empty() {
         return Err(format!("the Nx graph has no {project}:{prefix}* targets"));
@@ -1357,8 +1367,8 @@ mod tests {
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/ci_comment.rs", "clis/pipeline/src/infrastructure/nx.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/test_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract_support/nx_cache.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/nx_hash.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/nx_flow_plan.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/testing/nx_hash.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/testing/nx_flow_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/Cargo.toml"]), "changed", dir), "a manifest moves what the suite builds");
         for other in ["clis/pipeline/src/infrastructure/legs.rs", "clis/pipeline/src/infrastructure/image_hash.rs", "clis/pipeline/src/brand_new_module.rs", "clis/pipeline/tests/flow/pipeline.rs"] {
             assert!(!contract_selected(&changed(&[other]), "changed", dir), "{other} does not touch Nx");

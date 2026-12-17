@@ -86,8 +86,9 @@ impl Fixture {
         for file in std::fs::read_dir(repo.join("tooling/nx")).unwrap().flatten() {
             put_file(&ws, &format!("tooling/nx/{}", file.file_name().to_string_lossy()), &std::fs::read_to_string(file.path()).unwrap());
         }
-        let ownership_rule = "clis/arch-rules/nx-contract-module-owns-only-its-tests.yml";
-        put_file(&ws, ownership_rule, &std::fs::read_to_string(repo.join(ownership_rule)).unwrap());
+        for path in ["clis/arch-rules/nx-contract-module-owns-only-its-tests.yml", "clis/pipeline/data/package-types.json"] {
+            put_file(&ws, path, &std::fs::read_to_string(repo.join(path)).unwrap());
+        }
         std::os::unix::fs::symlink(repo.join("node_modules"), ws.join("node_modules")).unwrap();
         put_file(&ws, "package.json", &json!({ "name": "fx-root", "private": true }).to_string());
         put_file(&ws, "pnpm-workspace.yaml", "packages:\n  - backend/*\n");
@@ -120,13 +121,13 @@ if [ "$sub" = test ] && [ -n "$WF_TEST_OUTPUT_DIR" ]; then mkdir -p "$WF_TEST_OU
         put_file(
             &ws,
             "clis/tool/Cargo.toml",
-            &manifest("tool", "kit = { path = \"../kit\" }\ntool-alpha = { path = \"alpha\" }\n", "\n[package.metadata.flow]\ninputs = [\"../assets/**\"]\nuses = [\"helper\"]\n"),
+            &manifest("tool", "kit = { path = \"../kit\" }\ntool-alpha = { path = \"alpha\" }\n", "\n[package.metadata.arch]\ntype = \"rust-cli\"\n[package.metadata.flow]\ninputs = [\"../assets/**\"]\nuses = [\"helper\"]\n"),
         );
         put_file(&ws, "clis/tool/src/main.rs", "fn main() {}\n");
         let mut flow_source = "#[path = \"flow/support/mod.rs\"]\nmod support;\n".to_string();
         for module in ["alpha", "beta", "misc"] {
-            flow_source.push_str(&format!("#[path = \"flow_units/{module}.rs\"]\nmod {module};\n"));
-            put_file(&ws, &format!("clis/tool/tests/flow_units/{module}.rs"), "#[test]\nfn runs() {}\n");
+            flow_source.push_str(&format!("#[path = \"flow_units/testing/{module}.rs\"]\nmod {module};\n"));
+            put_file(&ws, &format!("clis/tool/tests/flow_units/testing/{module}.rs"), "#[test]\nfn runs() {}\n");
         }
         put_file(&ws, "clis/tool/tests/flow.rs", &flow_source);
         put_file(&ws, "clis/tool/tests/flow/support/mod.rs", "pub fn tool() {}\n");

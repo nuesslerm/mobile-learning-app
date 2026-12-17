@@ -6178,3 +6178,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - One local web export via the Nx target took 69.00 s with a fresh task cache. Removing the 788 MiB output and running the same target restored the full directory in 3.84 s wall time. Nx reported an exact hit and every restored file matched.
 - The browser export flow passed in 13.53 s. Five build-cache flows passed in 7.94 s and rejected unwrapped Expo build commands. Hosted web and EAS jobs now use the same blob-backed Nx driver as the test lanes. The browser shards consume a verified run artifact and the Metro archive action is retired.
+
+### 2026-12-17 — #131 infer Vite outputs and Rust module ownership tags
+
+- Three real Vite builds took 6.66 s wall time in one parallel sample. Removing the outputs and replaying all three took 2.35 s and restored matching contents. Changing the dashboard preview environment produced a miss. The hosted callers use Nx and add dashboard data after the compiled bundle.
+- The checked-in architecture schema now governs the layer directory for generated Rust flow and contract modules. One project graph took 3.22 s. The graph contained 47 tagged modules and retained their task IDs. The fixture ran isolated file and shared-input cache tests in 35.58 s and rejected a test placed in a shared helper. The planner fixture passed in 3.00 s and rejected a target with a missing layer tag.

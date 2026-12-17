@@ -114,7 +114,7 @@ runs:
     - name: Device-frame page
       if: ${{ inputs.browser-harness == 'true' }}
       shell: bash
-      run: pnpm --filter @tooling/browser-harness run build
+      run: wf cache nx -- pnpm exec nx run @tooling/browser-harness:build
     # The pinned static build (see install-ffmpeg); apt stays the fallback when it is unavailable.
     - uses: ./.github/actions/install-ffmpeg
       if: ${{ inputs.ffmpeg == 'true' }}

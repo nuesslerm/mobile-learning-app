@@ -63,10 +63,18 @@ jobs:
         with:
           manager: pnpm
           mode: restore
+      - uses: ./.github/actions/azure-nx-cache
+        timeout-minutes: 2
+        with:
+          driver: blob
+          sccache-driver: blob
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Build the dashboard
         run: |
-          pnpm --filter @tooling/ci-dashboard... --filter mla-tamagui... install --frozen-lockfile --ignore-scripts
-          pnpm --filter @tooling/ci-dashboard build
+          pnpm --filter . --filter @tooling/ci-dashboard... --filter mla-tamagui... install --frozen-lockfile --ignore-scripts
+          wf cache nx -- pnpm exec nx run @tooling/ci-dashboard:build
       - name: Export the app interaction map
         run: |
           wf fuzzer interaction-map --out "$RUNNER_TEMP/interaction-map.json"
