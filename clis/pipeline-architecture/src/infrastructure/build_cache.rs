@@ -193,9 +193,9 @@ fn ci_cache_command(line: &str, p: &Patterns) -> Option<(&'static str, String)> 
     let nx = cache.unwrap_or(command);
     let runs_nx = ["nx ", "pnpm nx ", "pnpm exec nx "].iter().any(|prefix| nx.starts_with(prefix)) && p.ci_nx_run.is_match(nx);
     let exports_app = ["wf test prepare --web", "wf ship eas"].iter().any(|prefix| nx.starts_with(prefix));
-    let compiles_rca = nx.split_whitespace().any(|arg| arg.trim_end_matches(['"', '\'']).ends_with(":build-rca"));
-    if (runs_nx || exports_app) && (cache.is_none() || compiles_rca && compile.is_none()) {
-        let wrapper = if compiles_rca { "wf cache sccache -- wf cache nx --" } else { "wf cache nx --" };
+    let compiles_rust = nx.contains("cargo-build-native");
+    if (runs_nx || exports_app) && (cache.is_none() || compiles_rust && compile.is_none()) {
+        let wrapper = if compiles_rust { "wf cache sccache -- wf cache nx --" } else { "wf cache nx --" };
         return Some(("ci-shared-nx-cache", format!("runs an Nx task outside the required cache wrapper; use `{wrapper}`")));
     }
     None

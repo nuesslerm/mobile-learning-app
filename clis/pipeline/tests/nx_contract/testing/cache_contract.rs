@@ -24,6 +24,33 @@ fn outputs_of(target: &Value) -> usize {
 }
 
 #[test]
+fn each_rca_executable_is_a_separate_cached_input_to_integration_tests() {
+    // Given the actual Nx graph of the integration suites.
+    let root = repo_root();
+    let result = Command::new(root.join("node_modules/.bin/nx")).args(["graph", "--print"]).current_dir(root).env("NX_DAEMON", "false").output().unwrap();
+    assert!(result.status.success() && result.stderr.is_empty(), "{}", String::from_utf8_lossy(&result.stderr));
+    let graph: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let nodes = &graph["graph"]["nodes"];
+    let bins = ["rca-service", "rca-exec"];
+
+    // When Nx builds the prerequisites, Then each crate owns one executable output for the host.
+    for bin in bins {
+        let build = &nodes[format!("crate-{bin}")]["data"]["targets"]["cargo-build-native"];
+        assert_eq!(build["cache"], true);
+        assert_eq!(build["outputs"], serde_json::json!([format!("{{workspaceRoot}}/.agents/tmp/rca-bins/{bin}")]));
+        assert!(build["inputs"].as_array().unwrap().iter().any(|entry| entry == "platform"));
+    }
+
+    // The test task depends on both exact providers and hashes the executables it runs.
+    let provides = bins.map(|bin| format!("crate-{bin}:cargo-build-native"));
+    for krate in ["crate-t3-serve", "crate-orca-serve", "crate-conductor-serve"] {
+        let test = &nodes[krate]["data"]["targets"]["cargo-integration"];
+        assert_eq!(test["dependsOn"], serde_json::json!(provides), "{krate}");
+        assert!(test["inputs"].as_array().unwrap().iter().any(|entry| entry["dependentTasksOutputFiles"] == ".agents/tmp/rca-bins/*"), "{krate}");
+    }
+}
+
+#[test]
 fn every_contract_test_has_one_cached_nx_target() {
     // Given the contract binary's test catalog and the real Nx graph
     let exe = std::env::current_exe().unwrap();

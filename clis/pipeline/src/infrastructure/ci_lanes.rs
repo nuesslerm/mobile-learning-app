@@ -111,7 +111,7 @@ pub fn read(doc: &Value, ids: &[String]) -> Result<BTreeMap<String, Lane>, Strin
     for id in ids {
         let (project, target) = id.split_once(':').unwrap_or((id, ""));
         let node = &doc["graph"]["nodes"][project]["data"];
-        // a task that names a workflow job of its own (`metadata.job`, such as `crate-wf:build`) is scaffold: it is no lane's task and no error
+        // A task marked `metadata.job` prepares an artifact outside the test lanes.
         if node["targets"][target]["metadata"]["job"].is_string() {
             continue;
         }

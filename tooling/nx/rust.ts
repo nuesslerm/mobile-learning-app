@@ -9,7 +9,7 @@ import { parse } from 'smol-toml';
 type ProjectConfiguration = NonNullable<CreateNodesResult['projects']>[string];
 
 // A task input as Nx reads it: a named input, a file set, a runtime command, the external dependencies, or another project's named input
-type Input = string | { fileset: string } | { runtime: string } | { externalDependencies: string[] } | { input: string; projects: string[] };
+type Input = string | { fileset: string } | { runtime: string } | { env: string } | { dependentTasksOutputFiles: string } | { externalDependencies: string[] } | { input: string; projects: string[] };
 
 interface RustTask {
   dependsOn?: string[];
@@ -48,7 +48,7 @@ interface Manifest {
   dependencies?: Dependencies;
   'dev-dependencies'?: Dependencies;
   'build-dependencies'?: Dependencies;
-  target?: Record<string, { dependencies?: Dependencies; 'dev-dependencies'?: Dependencies }>;
+  target?: Record<string, { dependencies?: Dependencies; 'dev-dependencies'?: Dependencies; 'build-dependencies'?: Dependencies }>;
 }
 
 interface Feature {
@@ -64,6 +64,7 @@ interface Crate {
   dir: string;
   manifest: string;
   deps: string[];
+  buildDeps: string[];
   e2e: E2e | null;
   platform: boolean | null;
   flow: { inputs: string[]; uses: string[] };
@@ -86,35 +87,24 @@ function crates(root: string, manifest: string): Crate[] {
   return dirs.map((dir) => {
     const m = toml(root, join(dir, 'Cargo.toml'));
     const pkg = m.package!;
-    const sections = [
+    const targetDependencies = Object.values(m.target ?? {});
+    const production = [
       m.dependencies,
-      m['dev-dependencies'],
       m['build-dependencies'],
-      ...Object.values(m.target ?? {}).flatMap((t) => [
-        t.dependencies,
-        t['dev-dependencies'],
-      ]),
+      ...targetDependencies.flatMap((t) => [t.dependencies, t['build-dependencies']]),
     ];
-    const paths = sections
+    const pathDependencies = (sections: (Dependencies | undefined)[]) => sections
       .flatMap((deps) => Object.entries(deps ?? {}))
       .map(([key, spec]) => {
         const fromWorkspace =
           typeof spec !== 'string' && spec.workspace === true ? ws.workspace?.dependencies?.[key] : null;
         if (fromWorkspace?.path) return join(wsDir, fromWorkspace.path);
         return typeof spec !== 'string' && spec.path ? join(dir, spec.path) : null;
-      });
-    // a path dependency is named by its own manifest, whatever key the dependent gives it
-    const deps = [
-      ...new Set(
-        paths
-          .filter((d): d is string => Boolean(d))
-          .map(
-            (d) =>
-              toml(root, join(relative(root, resolve(root, d)), 'Cargo.toml'))
-                .package!.name
-          )
-      ),
-    ];
+      })
+      .filter((d): d is string => Boolean(d))
+      .map((d) => toml(root, join(relative(root, resolve(root, d)), 'Cargo.toml')).package!.name);
+    const buildDeps = [...new Set(pathDependencies(production))];
+    const deps = [...new Set([...buildDeps, ...pathDependencies([m['dev-dependencies'], ...targetDependencies.map((t) => t['dev-dependencies'])])])];
     const flow = pkg.metadata?.flow ?? {};
     const integration = pkg.metadata?.integration ?? {};
     if (pkg.metadata && 'contract' in pkg.metadata) {
@@ -129,6 +119,7 @@ function crates(root: string, manifest: string): Crate[] {
       dir: relative(root, resolve(root, dir)),
       manifest,
       deps,
+      buildDeps,
       e2e: pkg.metadata?.e2e ?? null,
       // `[package.metadata.flow] platform`: true opts in to the platform tier, false opts out of the scan's verdict, absent leaves it to the scan
       platform: typeof flow.platform === 'boolean' ? flow.platform : null,
@@ -417,12 +408,11 @@ const ciTags = (target: string): string[] | null => {
   if (target === 'cargo-verify-deployed') return ['run:deployment-verification'];
   return null;
 };
-// `build` is no lane: it is the `wf` build, keyed so its cache entry says when the binaries must be rebuilt
-// The binaries `install-wf` builds in one `cargo build` and puts beside `wf`
 const RCA_SERVICE = 'rca-service';
 const RCA_EXEC = 'rca-exec';
 const RCA_BINS = '.agents/tmp/rca-bins';
-const WF_BINARIES = ['t3-serve', 'conductor-serve', 'orca-serve', 'rca-exec', 'wf-mimic', 'wf'];
+const RCA_BINARIES = [RCA_SERVICE, RCA_EXEC];
+const NATIVE_BUILD = 'cargo-build-native';
 const withModuleTags = (project: string, module: TestModule, task: RustTask): RustTask => ({
   ...task,
   metadata: { tags: [`ring:${module.layer}`, `package:${project}`, 'language:rust'] },
@@ -431,7 +421,7 @@ const withCiTags = (targets: Record<string, RustTask | undefined>): Record<strin
   Object.fromEntries(
     Object.entries(targets).map(([name, task]) => [
       name,
-      !task ? task : name === 'build' ? { ...task, metadata: { job: 'wf-build' } } : ciTags(name) ? { ...task, metadata: { ...task.metadata, tags: [...ciTags(name)!, ...(task.metadata?.tags ?? [])] } } : task,
+      task && ciTags(name) ? { ...task, metadata: { ...task.metadata, tags: [...ciTags(name)!, ...(task.metadata?.tags ?? [])] } } : task,
     ])
   );
 
@@ -480,12 +470,12 @@ export const createNodes: CreateNodes = [
       throw new Error(reason);
     };
     // the crates given and every crate they reach through path dependencies
-    const closure = (start: Crate[]): Crate[] => {
+    const closure = (start: Crate[], dependencies = (c: Crate) => c.deps): Crate[] => {
       const seen = new Map<string, Crate>();
       const visit = (c: Crate) => {
         if (seen.has(c.name)) return;
         seen.set(c.name, c);
-        c.deps.filter((d) => all.has(d)).forEach((d) => visit(all.get(d)!));
+        dependencies(c).filter((d) => all.has(d)).forEach((d) => visit(all.get(d)!));
       };
       start.forEach(visit);
       return [...seen.values()];
@@ -736,58 +726,42 @@ export const createNodes: CreateNodes = [
           )),
         ];
       }));
-      // `crate-wf:build` is the `build-wf` action's `cargo build` of `wf` and the binaries beside it, keyed by their sources and lockfile slice
-      const bins = c.name === 'wf' ? WF_BINARIES.map((n) => all.get(n)).filter((b): b is Crate => Boolean(b)) : [];
-      const build = bins.length
-        ? {
-            build: {
-              ...rustTask(
-                [
-                  'rustProduction',
-                  '^rustProduction',
-                  { externalDependencies: [] },
-                  ...tier,
-                  { input: 'rustProduction', projects: [...new Set(closure(bins).filter((b) => b.name !== c.name).map(projectOf))] },
-                  ...fileSets([], workspaceFiles(c.manifest)),
-                  lockSlice(c.manifest, bins.map((b) => b.name)),
-                ],
-                `cargo build --locked --profile deploy --manifest-path ${c.manifest} ${bins.map((b) => `-p ${b.name}`).join(' ')}`
-              ),
-              outputs: bins.map((b) => `{workspaceRoot}/${dirname(c.manifest)}/target/deploy/${b.name}`),
-            },
-          }
-        : {};
-      // `build-rca`: `rca-service` and `rca-exec` built once and cached, copied to RCA_BINS; the integration tasks of a crate that `uses`
-      // both depend on it and get `RCA_SERVICE_BIN` and `RCA_EXEC_BIN`, so no test builds them cold (the helpers build only when unset)
-      const rcaBins = c.name === RCA_SERVICE ? [all.get(RCA_SERVICE), all.get(RCA_EXEC)].filter((b): b is Crate => Boolean(b)) : [];
-      const buildRca = rcaBins.length === 2
-        ? {
-            'build-rca': {
-              ...rustTask(
-                [
-                  'rustProduction',
-                  '^rustProduction',
-                  { externalDependencies: [] },
-                  ...tier,
-                  { input: 'rustProduction', projects: [...new Set(closure(rcaBins).filter((b) => b.name !== c.name).map(projectOf))] },
-                  ...fileSets([], rcaBins.flatMap((b) => workspaceFiles(b.manifest))),
-                  ...rcaBins.map((b) => lockSlice(b.manifest, [b.name])),
-                ],
-                `mkdir -p ${RCA_BINS} && ${rcaBins
-                  .map((b) => `cargo build --locked -p ${b.name} --bin ${b.name} --manifest-path ${b.manifest} && cp ${dirname(b.manifest)}/target/debug/${b.name} ${RCA_BINS}/${b.name}`)
-                  .join(' && ')}`
-              ),
-              outputs: rcaBins.map((b) => `{workspaceRoot}/${RCA_BINS}/${b.name}`),
-              metadata: { job: 'rca-build' },
-            },
-          }
-        : {};
-      const usesRca = [RCA_SERVICE, RCA_EXEC].every((n) => c.integration.uses.includes(n)) && all.has(RCA_SERVICE);
+      const buildNative: Record<string, RustTask> = {};
+      if (RCA_BINARIES.includes(c.name)) {
+        const sources = closure([c], (crate) => crate.buildDeps);
+        const projects = [...new Set(sources.slice(1).map(projectOf))];
+        const inputs: Input[] = [
+          'rustProduction',
+          'platform',
+          { runtime: 'rustc -vV' },
+          { runtime: 'cc --version' },
+          { externalDependencies: [] },
+          ...['RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CC', 'CFLAGS'].map((env) => ({ env })),
+          ...fileSets([], ['.cargo/config.toml', 'rust-toolchain.toml', ...sources.flatMap((crate) => workspaceFiles(crate.manifest))]),
+          { input: 'rustProduction', projects },
+          lockSlice(c.manifest, [c.name]),
+        ];
+        const command = [
+          "host=$(rustc -vV | sed -n 's/^host: //p')",
+          'test -n "$host"',
+          `target="$PWD/${dirname(c.manifest)}/target"`,
+          `cargo build --locked --target "$host" --target-dir "$target" -p ${c.name} --bin ${c.name} --manifest-path ${c.manifest}`,
+          `mkdir -p ${RCA_BINS}`,
+          `install -m 755 "$target/$host/debug/${c.name}" ${RCA_BINS}/${c.name}`,
+        ].join(' && ');
+        buildNative[NATIVE_BUILD] = {
+          ...rustTask(inputs, command),
+          outputs: [`{workspaceRoot}/${RCA_BINS}/${c.name}`],
+          metadata: { job: 'build', tags: [`package:${projectOf(c)}`, 'language:rust'] },
+        };
+      }
+      const usesRca = RCA_BINARIES.every((name) => c.integration.uses.includes(name));
       const withRcaBins = (t: RustTask): RustTask =>
         usesRca
           ? {
               ...t,
-              dependsOn: [`${projectOf(all.get(RCA_SERVICE)!)}:build-rca`],
+              dependsOn: RCA_BINARIES.map((name) => `${projectOf(named(`${c.name} integration binary`)(name))}:${NATIVE_BUILD}`),
+              inputs: [...t.inputs, { dependentTasksOutputFiles: `${RCA_BINS}/*` }],
               options: { ...t.options, command: t.options.command.replace('cargo test', `RCA_SERVICE_BIN="$PWD/${RCA_BINS}/${RCA_SERVICE}" RCA_EXEC_BIN="$PWD/${RCA_BINS}/${RCA_EXEC}" cargo test`) },
             }
           : t;
@@ -808,7 +782,7 @@ export const createNodes: CreateNodes = [
         tags: ['rust'],
         namedInputs: NATIVE,
         implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
-        targets: withCiTags({ ...clippy, ...targets, ...unit, ...build, ...buildRca }) as ProjectConfiguration['targets'],
+        targets: withCiTags({ ...clippy, ...targets, ...unit, ...buildNative }) as ProjectConfiguration['targets'],
       };
     }
     // a pnpm package whose scripts run `cargo ... -p <crate>` for a crate outside it builds that crate too

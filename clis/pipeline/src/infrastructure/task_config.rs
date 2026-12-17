@@ -178,16 +178,16 @@ mod tests {
     #[test]
     fn given_cross_project_build_dependencies_when_validating_then_only_existing_tasks_pass() {
         // Given a build provider and a local task whose name also contains a colon
-        let nodes = json!({"provider":{"data":{"targets":{"build-rca":{},"build:native":{}}}}});
+        let nodes = json!({"provider":{"data":{"targets":{"cargo-build-native":{},"build:native":{}}}}});
         let own = json!({"test:unit":{}});
         let valid = |name| dependency_valid(&json!(name), own.as_object().unwrap(), nodes.as_object().unwrap());
 
         // When Nx dependencies name a local task or a task in another project
         // Then valid references pass and missing projects or targets still fail
         assert!(valid("test:unit"));
-        assert!(valid("provider:build-rca"));
+        assert!(valid("provider:cargo-build-native"));
         assert!(valid("provider:build:native"));
-        assert!(!valid("absent:build-rca"));
+        assert!(!valid("absent:cargo-build-native"));
         assert!(!valid("provider:absent"));
     }
 

@@ -45,7 +45,7 @@ A Rust service that has its own Cargo workspace (`backend/<service>/Cargo.toml` 
 ## Rules
 
 - A cached Nx target that writes files lists them in `outputs`; one that only passes or fails lists none. `clis/pipeline/tests/nx_contract/testing/cache_contract.rs` fails on a cached target that is neither a known verdict nor a declared file writer.
-- Nx restores declared outputs on an exact input hash. Cargo builds reuse individual compiler results through sccache.
+- Nx restores declared outputs on an exact input hash. Cargo builds reuse individual compiler results through sccache. The native RCA build targets each stage their package executable. Integration tasks depend on both targets and hash the executables they run.
 - Vite packages use a single build command that writes a clean package `dist`. The workspace infers its Nx output and hashes the effective Vite environment. Hosted dashboard and browser harness builds replay it through the blob backend. Live dashboard data is added after the bundle is built.
 - The web and EAS exports are the cached Nx targets `export:web` and `export:eas`. Their keys contain the source and build environment, including Expo dotenv files. The hosted exports use the blob-backed Nx cache. `publish:eas` uploads the prepared output with `eas update --skip-bundler`. Browser shards consume the one stamped export uploaded by the web-export job.
 - Invalidation is by key, never by hand: Nx by input hash, sccache by source, flags, compiler version and dependency hashes, the tarballs by lockfile and config hash; every prefix also expires by the bucket's lifecycle rule (`infra/oracle-cloud/build-cache.tf`).

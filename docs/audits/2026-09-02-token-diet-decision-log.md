@@ -6183,3 +6183,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Three real Vite builds took 6.66 s wall time in one parallel sample. Removing the outputs and replaying all three took 2.35 s and restored matching contents. Changing the dashboard preview environment produced a miss. The hosted callers use Nx and add dashboard data after the compiled bundle.
 - The checked-in architecture schema now governs the layer directory for generated Rust flow and contract modules. One project graph took 3.22 s. The graph contained 47 tagged modules and retained their task IDs. The fixture ran isolated file and shared-input cache tests in 35.58 s and rejected a test placed in a shared helper. The planner fixture passed in 3.00 s and rejected a target with a missing layer tag.
+
+### 2026-12-17 — #131 cache the two RCA executables independently
+
+- A serial local Nx sample built both host executables in 132.16 s. With both staged outputs removed, Nx restored byte-identical executable files in 3.12 s. A change to the `rca-exec` source then rebuilt only that task. `rca-service` restored its original executable from the cache.
+- The graph contract verified both artifact dependencies and their output hashes for the three consuming integration suites. Five cache enforcement flows and generated workflow drift passed. The two build tasks use Cargo's compiler wrapper with Nx retaining each staged executable.
