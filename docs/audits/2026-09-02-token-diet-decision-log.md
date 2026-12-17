@@ -6193,3 +6193,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The old LeetCode UI target took 37.68 s wall time locally. The generated plan owns all 89 in-app feature files found by Vitest plus the four-test shell file. One parallel run of the 21 targets passed 862 tests across 90 files in 1m53s with 13 skips. Editing one console flow ran the console module while the editor module replayed. Removing the About module's report directory and replaying its target restored `report.json`.
 - The compiled planner now starts from lane-tagged Nx tasks and includes their prerequisites. The local layout found 806 tagged runtime tasks, up from 730 with membership derived from the cost snapshot. The full test plan lists all 21 generated flow owners once. A changed-only fixture requires that editing a flow test select its exact module.
+
+### 2026-12-17 — #131 split exec-testkit flow tasks by module
+
+- The pre-migration binary listed 47 flow tests and ran in 3.32 s wall time with compilation warm. The new graph pins 11 cached testing-layer tasks. One Nx run executed the same 47 cases exactly once in 4.62 s. A warm replay hit all 11 entries in 1.26 s. The separate unit run passed 16 tests, and strict Clippy and workflow drift checks passed.
+- The fake program host resolves one exact libtest entry name from its catalog. The flow suite hosts it in the CLI module, and the unit suite exercises the original root-level entry. Both ran with the real fake process protocol.

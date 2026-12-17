@@ -6,9 +6,9 @@ title: Build cache layers and backends
 
 ## Current generated CI (17 December 2026)
 
-`ci-compiled-graph.yml` selects the shared blob driver for Nx results and compiler entries. The provider pool is Cloudflare R2, Backblaze B2 and Azure Blob; the versioned price catalog and observed usage determine placement. An explicitly required cache fails on unavailable startup or lost writes. Successful provider failover remains valid.
+`ci-compiled-graph.yml` selects the shared blob driver for Nx results and compiler entries. The active CI cache profile routes reads and writes to Cloudflare R2. The placement model uses the versioned price catalog and observed usage when a profile configures multiple providers. An explicitly required cache fails on unavailable startup or lost writes.
 
-Setup downloads a checksum-pinned cache bootstrap, compiles the current commit's tools, and uploads the `clis` artifact. Downstream jobs consume that artifact. The small exact-key `wfbin` Actions cache still avoids unchanged tool builds; compiler objects no longer use per-shard Actions archives. The bootstrap is only a cache tool, never the workflow's application/tool artifact.
+Setup downloads a checksum-pinned cache bootstrap, compiles the current commit's tools through blob-backed sccache, and uploads the `clis` artifact for downstream jobs. GitHub Actions caches the pnpm store and Cargo registry downloads under exact keys. The retired `wfbin` and compiler archives are outside the current workflow's restore path. Nx stores the declared Web, EAS and Vite outputs, and stages the two RCA executables as separate build artifacts.
 
 `wf ci cost` reports Postgres and blob observations separately from billed totals and estimates. Its separate placement snapshot reserves unknown free allowances; assumptions are not billing evidence. Setup collects one placement snapshot before compilation, then passes that unchanged snapshot beside the tools to every downstream job.
 
@@ -16,14 +16,14 @@ Each cache layer writes one `cache.session.finished` JSON record to the CI log. 
 
 | Prefix | Required retention | Verified policy |
 |---|---:|---|
-| `nx/` | 14 days | Azure and B2 |
-| `pnpm/` | 60 days | Azure and B2 |
-| `metro/` | 14 days | Azure and B2 |
-| `sccache/` | 7 days | Azure and B2 |
-| `probe/` | 1 day | Azure and B2 |
-| `meta/` | No expiry | Azure and B2 |
+| `nx/` | 14 days | R2, Azure and B2 |
+| `pnpm/` | 60 days | R2, Azure and B2 |
+| `metro/` | 14 days | R2, Azure and B2 |
+| `sccache/` | 7 days | R2, Azure and B2 |
+| `probe/` | 1 day | R2, Azure and B2 |
+| `meta/` | No expiry | R2, Azure and B2 |
 
-R2 lifecycle management remains blocked by insufficient permissions; object read/write credentials cannot manage bucket lifecycle. Its policy has not been overwritten without a readable backup. Hosted cold/write/warm evidence and remaining migration work are tracked in [issue 131](https://github.com/nuesslerm/mobile-learning-app/issues/131).
+The authenticated `cf` CLI returned the original R2 policy before replacement and the scoped policy after it. Use `cf r2 buckets lifecycle get mla-sccache` to read the current rules. Hosted cold and warm cache evidence is tracked in [issue 131](https://github.com/nuesslerm/mobile-learning-app/issues/131).
 
 <details><summary>Historical pipelines and earlier cache investigations</summary>
 

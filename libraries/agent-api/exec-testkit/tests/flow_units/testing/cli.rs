@@ -261,3 +261,8 @@ fn given_a_symlink_to_an_installed_program_when_it_is_started_then_it_plays_the_
     // Then the stdout is exactly the scripted version: the host test binary printed nothing of its own
     assert_eq!((out.status.code(), String::from_utf8_lossy(&out.stdout).into_owned()), (Some(0), "2.1.7 (Claude Code)\n".to_string()));
 }
+
+#[test]
+fn exec_testkit_fake() {
+    exec_testkit::run_fake_if_asked();
+}
