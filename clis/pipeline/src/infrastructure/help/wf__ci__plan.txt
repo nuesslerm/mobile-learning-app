@@ -16,10 +16,9 @@ its jobs read to $GITHUB_OUTPUT.
   shard-weights --report [--run <id>] [--plan <path>] [--send] [--db-file <path>]
                          compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
                          observations are null. Reports without a plan reconstruct historical stages. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
-  needs --stage core --shard <i> --count <n> --plan <file> [--github-output]
-                         the tools the core-tests machine of shard i installs, {playwright, ffmpeg, restic-sqlite, bun, java, rust, references, opencode,
-                         browser-harness} as booleans: the union over the units of flow shard i and typecheck-lint-unit-tests shard count+1-i (data/test-needs.json);
-                         a unit the data does not list needs every tool. --github-output appends the same keys to $GITHUB_OUTPUT.
+  needs --lane <lane> --shard <i> --count <n> --plan <file> [--github-output]
+                         the tool decisions for one pinned lane shard, including Chromium for integration tasks that need it.
+                         --github-output appends the same boolean keys to GITHUB_OUTPUT.
   tests [options]        every test a change needs. --lanes prints a graph-derived lane plan for `wf test run --lane`. Scope: --all, --changed [--base <ref>] (default
                          HEAD~1; `last-green`: the newest commit on dev whose CI passed, via gh), or e2e test names; [--sha S]. Package tests (flow test:flow, integration
                          test:integration, typecheck, lint, unit test:unit, deployment-verification test:verify:deployed) follow pnpm's

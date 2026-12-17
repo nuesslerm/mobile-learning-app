@@ -6090,3 +6090,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - `wf test run --lane` plans a local lane from the Nx graph when invoked without an artifact. An explicitly supplied stage-only plan now gets an actionable refusal. Count requests validate the pinned lane weights and return an error when the pin is missing. The direct no-work `node-flow` invocation took 3.80 s in one sample with no weights file present.
 - The flow fixture executes the exact target of a locally retagged project and verifies that the old artifact cannot trigger any Nx call. The coverage-evidence fixture checks that pending traces still select their integration task after the unused proof command was removed. 165 units, 31 planning flows, nine shard-weight flows and strict Clippy for `pipeline` and `wf` passed.
+
+### 2026-12-17 — #131 tool selection uses only pinned lane shards
+
+- `wf ci plan needs --lane` validates the lane tags and exact shard membership before producing tool decisions. A retagged integration lane still uses the browserless map. On the downloaded plan from run 50071949531, the integration decision took 0.08 seconds in one local sample and requested Rust, references and Chromium.
+- 164 Rust units, ten tool-selection flows, strict Clippy, actionlint and zero workflow drift passed. The flow covers differing tools across adjacent shards and refusal before writing outputs when the requested count disagrees with the plan.
