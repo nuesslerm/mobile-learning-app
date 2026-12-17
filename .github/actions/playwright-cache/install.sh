@@ -10,8 +10,8 @@ sudo=()
 debs="$HOME/playwright-debs"
 # a restored cache holds the browser and the .deb files, never the marker: the system packages are this machine's own to install
 if ls "$debs"/*.deb >/dev/null 2>&1; then
-  # Resolve dependencies before unpacking so an incomplete archive leaves the runner usable.
-  if timeout -k 10 150 "${sudo[@]}" apt-get -y --no-install-recommends --no-remove install "$debs"/*.deb &&
+  # An incomplete archive can use the bounded mirror installer immediately.
+  if timeout -k 10 150 "${sudo[@]}" apt-get -y --no-install-recommends --no-remove --no-download install "$debs"/*.deb &&
     timeout -k 10 150 pnpm --filter @lib/browser-client exec playwright install chromium; then
     mkdir -p "$(dirname "$marker")" && touch "$marker"; echo "playwright: installed from the cache"; exit 0
   fi

@@ -6130,3 +6130,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The old `nx_cache` group took 152.805 s in hosted run 50090410052, including 84.37 s in the test binary. Setup pinned its historical weight at 459 s in run 50093980409, where it replayed. Give the four cases fresh unit IDs so the planner can measure each one and pack the units independently.
 - All four flow tests passed on the Mac in 63.33 s, 43.57 s, 46.77 s and 97.95 s in declaration order. These local test spans exclude compilation. The exact test list still contains 35 cases, and the pinned plan names the four new `rust-flow` targets once each. The graph excludes sibling case files and includes the shared fixture across all consumers. Strict Clippy, actionlint and the workflow drift check passed.
+
+### 2026-12-17 — #131 keep the Playwright package restore offline
+
+- The restored APT archive requested missing fonts over the network and hit the cache path timeout after 150.704 s, 151.155 s and 150.774 s in jobs 154405177766, 154431836834 and 154439000861. The online installer then ran anyway. Disable downloads during the cached install and refresh the known incomplete archive with a new key suffix.
+- Six local flow tests passed in 1.61 s, or 8.77 s including the Cargo invocation. The fixture checks that a complete archive avoids the online installer and an incomplete archive reaches it once. Bash syntax, ShellCheck and actionlint passed. The hosted apt and cache telemetry will measure the real change.

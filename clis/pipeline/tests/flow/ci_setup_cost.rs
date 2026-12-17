@@ -22,7 +22,7 @@ fn chromium_and_its_system_packages_come_from_a_cache_keyed_by_version_and_image
     assert!(action.contains("playwright-$version-$ImageVersion-"));
     assert!(action.contains("[ -n \"${ImageVersion:-}\" ] || exit 0"));
     // And APT resolves the local archive before the bounded mirror path is needed.
-    let offline = "apt-get -y --no-install-recommends --no-remove install";
+    let offline = "apt-get -y --no-install-recommends --no-remove --no-download install";
     assert!(script.find(offline).unwrap() < script.find("install --with-deps chromium").unwrap());
     assert!(!script.contains("dpkg -i"));
     assert!(script.contains("timeout -k 10 150") && script.contains("Keep-Downloaded-Packages"));
@@ -166,6 +166,7 @@ fn an_installed_chromium_is_left_alone_and_a_restored_cache_installs_through_apt
     // Then APT installs the files, only the browser is fetched (no --with-deps, no apt configuration), and the marker is written
     assert!(ok && marker, "{calls:?}");
     assert_eq!(count(&calls, "apt-get -y"), 1);
+    assert_eq!(count(&calls, "--no-download"), 1);
     assert_eq!(count(&calls, "--with-deps"), 0);
     assert_eq!(count(&calls, "tee"), 0);
 }
@@ -178,6 +179,7 @@ fn a_cached_install_that_fails_falls_back_to_the_mirror_and_a_stalled_mirror_is_
     let (ok, calls, marker) = broken.run(&[("APT_FAILS", "1")]);
     // Then the mirror path installs once, keeps the downloads (the apt configuration is written) and writes the marker
     assert!(ok && marker, "{calls:?}");
+    assert_eq!(count(&calls, "--no-download"), 1);
     assert_eq!(count(&calls, "--with-deps"), 1);
     assert_eq!(count(&calls, "tee"), 1);
 

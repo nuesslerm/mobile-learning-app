@@ -21,7 +21,7 @@ runs:
         # no ImageVersion (a container job): no key, so debs built for one image are never restored onto another
         [ -n "${ImageVersion:-}" ] || exit 0
         version=$(pnpm --filter @lib/browser-client exec playwright --version | tr -c '0-9a-z.\n' '_')
-        echo "key=playwright-$version-$ImageVersion-$(uname -m)" >> "$GITHUB_OUTPUT"
+        echo "key=playwright-$version-$ImageVersion-$(uname -m)-v2" >> "$GITHUB_OUTPUT"
     - name: Restore Chromium and the system packages
       id: restore
       if: ${{ inputs.mode == 'restore' && contains(env.CACHE_BACKENDS || 'gha', 'gha') && steps.key.outputs.key != '' }}
