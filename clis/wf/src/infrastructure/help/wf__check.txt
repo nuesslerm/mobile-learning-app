@@ -81,11 +81,9 @@ Options:
                      in Rust, TS and shell. Fails on one not in clis/pipeline/
                      data/unbounded-known.json (the list only shrinks;
                      --write-known rewrites it)
-  --ci-graph         the compiled CI areas (clis/pipeline/data/ci-graph-areas.json):
-                     each is regenerated and compared with its workflow file,
-                     goes through actionlint, and its simulated critical path
-                     (costs from the committed snapshot) must stay inside its
-                     budget; --write regenerates the workflow files
+  --ci-graph         the generated workflow (.github/workflows/ci-compiled-graph.yml):
+                     regenerated from the Nx task graph and compared with the
+                     committed file (wf ci layout --emit <path> rewrites it)
   --graph-parity     the crate edges the Cargo manifests declare equal the crate
                      edges of the Nx project graph (runs `nx graph`, or reads
                      --nx-graph <file>); fails on an edge only one side has

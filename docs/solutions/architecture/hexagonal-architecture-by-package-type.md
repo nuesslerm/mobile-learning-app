@@ -96,6 +96,8 @@ frontend/                                              (landed 21 Nov; was propo
 
 ## Package types
 
+The definition of each type (what decides membership) and the closed list of roles each ring may hold (value object, handler, controller, adapter, module, ...): [`package-types-and-roles.md`](package-types-and-roles.md) (proposed 17 Dec 2026).
+
 Ten types. A package has any subset of its type's rings, always with `testing/` when it has a double or fixture (see the dependency rule).
 
 | Type | Rings, inside to out | Edges inside a package | Members |
