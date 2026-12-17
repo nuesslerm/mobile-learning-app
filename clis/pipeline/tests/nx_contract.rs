@@ -53,10 +53,26 @@ mod crate_workspace_inputs;
 mod nx_hash;
 #[path = "nx_contract/testing/nx_flow_plan.rs"]
 mod nx_flow_plan;
-#[path = "nx_contract/testing/nx_cli_e2e_groups.rs"]
-mod nx_cli_e2e_groups;
-#[path = "nx_contract/testing/nx_chain_inputs.rs"]
-mod nx_chain_inputs;
+#[path = "nx_contract_support/cli_e2e_fixture.rs"]
+mod cli_e2e_fixture;
+#[path = "nx_contract/testing/nx_cli_e2e_plan.rs"]
+mod nx_cli_e2e_plan;
+#[path = "nx_contract/testing/nx_cli_e2e_modules.rs"]
+mod nx_cli_e2e_modules;
+#[path = "nx_contract/testing/nx_cli_e2e_dependencies.rs"]
+mod nx_cli_e2e_dependencies;
+#[path = "nx_contract/testing/nx_cli_e2e_exclusions.rs"]
+mod nx_cli_e2e_exclusions;
+#[path = "nx_contract_support/chain_hashes.rs"]
+mod chain_hashes;
+#[path = "nx_contract/testing/nx_chain_build.rs"]
+mod nx_chain_build;
+#[path = "nx_contract/testing/nx_chain_suite.rs"]
+mod nx_chain_suite;
+#[path = "nx_contract/testing/nx_chain_references.rs"]
+mod nx_chain_references;
+#[path = "nx_contract/testing/nx_chain_excluded.rs"]
+mod nx_chain_excluded;
 #[path = "nx_contract/testing/nx_replay_inputs.rs"]
 mod nx_replay_inputs;
 #[path = "nx_contract/testing/nx_node_checks_replay.rs"]

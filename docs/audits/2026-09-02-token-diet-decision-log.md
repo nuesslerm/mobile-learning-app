@@ -6248,3 +6248,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The hosted setup with a changed TypeScript include list missed all six Nx executable results and took 317 s. sccache recorded 624 hits and 11 misses. The next hosted setup reused all six executable results in 22.013 s, made zero compiler requests, and finished in 173 s.
 - A local hash comparison held source and tool versions constant. Before the split, an include-list edit changed all six deploy hashes through Nx's TypeScript configuration input. With shared compiler options in the base config, the same class of edit changed the root typecheck hash and preserved all six deploy hashes. Changing a shared compiler option still changed all seven hashes. The focused real-Nx regression passed in 4.39 s.
+
+### 2026-12-17 — #131 split the T3 chain and CLI E2E cache contracts by behavior
+
+- Hosted task spans for the old T3 chain and CLI E2E group units were 434.103 s and 364.295 s. The local old suites passed in 126.98 s and 131.26 s. Four independently keyed modules now own each suite. The local split suites passed all eight contracts in 139.95 s and 140.39 s, respectively, with two test threads per suite. Replicated setup adds work. Independent hosted timings will establish the new critical path.
+- The full planner lists each of the eight modules once in rust-flow. The split preserves every file mutation, every manifest-relative reference check, both planner cases, and cold, warm and restored-input replay. Cache assertions now also require the test command to succeed.
