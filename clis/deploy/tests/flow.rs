@@ -8,8 +8,10 @@ mod support;
 mod ci_build;
 #[path = "flow/deploy_legs.rs"]
 mod deploy_legs;
-#[path = "flow/legs_cases_1.rs"]
-mod legs_cases_1;
+#[path = "flow/legs_cases_1_first.rs"]
+mod legs_cases_1_first;
+#[path = "flow/legs_cases_1_second.rs"]
+mod legs_cases_1_second;
 #[path = "flow/legs_cases_2.rs"]
 mod legs_cases_2;
 #[path = "flow/legs_cases_3.rs"]

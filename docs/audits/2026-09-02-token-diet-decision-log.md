@@ -6115,3 +6115,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - One local pin from the live Postgres ledger took 5.38 s before and 3.76 s after, including the graph and database reads. The eight runtime lanes retained all 312 measured unit weights and lane defaults. The old pin also included the build scaffold lane, which is absent from the current snapshot.
 - Graph task tags now supply fallback weights for reusable or retagged jobs. The regression exercises both job types, a removed historical target and unit-span precedence. Keep historical SQLite pin and report support.
+
+### 2026-12-17 — #131 split the deployment planner's first case group
+
+- The previous `legs_cases_1` task took 136.882 s in hosted run 50081094326 and 162.411 s in run 50067926832. The two replacement groups split that same residue of the case table and hash the case runner and test support. The partition check confirms every case belongs to one group.
+- Local Mac flow tests passed in 165.02 s and 143.81 s using workspace temporary directories. The first attempt in the system temporary directory failed because the fixture could not read the render manifest from Git. The diagnostic workspace fixture contained the manifest in its base and case commits. These times differ in environment from the historical hosted results. Confirm the new unit weights on hosted runners before enforcing the 150 s work target.
