@@ -59,6 +59,10 @@ jobs:
           clis-run-id: ${{ steps.clis.outputs.run-id }}
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+      - uses: ./.github/actions/package-cache
+        with:
+          manager: pnpm
+          mode: restore
       - name: Build the dashboard
         run: |
           pnpm --filter @tooling/ci-dashboard... --filter mla-tamagui... install --frozen-lockfile --ignore-scripts

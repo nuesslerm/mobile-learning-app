@@ -21,6 +21,7 @@
     },
     "tools": {
       "playwright": "true",
+      "rust": "true",
       "references": "true"
     }
   },

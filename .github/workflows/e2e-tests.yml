@@ -22,7 +22,7 @@ on:
         default: ''
       cache_drivers:
         type: string
-        default: '{"nx":{"driver":"blob"},"sccache":"blob","pnpm":"github-actions"}'
+        default: '{"nx":{"driver":"blob"},"sccache":"blob"}'
       benchmark_drivers:
         type: boolean
         default: false
@@ -78,9 +78,9 @@ on:
   workflow_dispatch:
     inputs:
       cache_drivers:
-        description: JSON object selecting nx, sccache and pnpm drivers
+        description: JSON object selecting Nx and sccache drivers
         type: string
-        default: '{"nx":{"driver":"blob"},"sccache":"blob","pnpm":"github-actions"}'
+        default: '{"nx":{"driver":"blob"},"sccache":"blob"}'
       platform:
         description: The harness whose tests run
         type: choice
@@ -157,7 +157,6 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
-          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}${{ inputs.sample > 1 && format('-sample-{0}', inputs.sample) || '' }}
           keep-android: ${{ inputs.platform == 'android' }}
           apt-packages: ${{ inputs.platform == 'android' && 'ffmpeg libpulse0 libnss3 libxkbcommon0 libgl1' || 'ffmpeg' }}
@@ -225,6 +224,7 @@ jobs:
         if: steps.pick.outputs.any == 'true'
         with:
           opencode: 'true'
+          rust: 'true'
       # the sidecar loads its model from the Hub's local cache; a runner the Hub refuses has nothing to load unless the cache came with it
       - name: The speech model, kept between runs
         if: steps.pick.outputs.any == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha')

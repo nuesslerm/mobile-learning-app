@@ -407,16 +407,20 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"uses": "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1", "with": {"run_install": false}}),
         json!({"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}}),
         json!({"uses": "./.github/actions/mla-registry"}),
+        json!({"id": "pnpm-packages", "uses": "./.github/actions/package-cache", "with": {"manager": "pnpm", "mode": "restore"}}),
         json!({"name": "pnpm install, beside the wf build", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
         json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
+        json!({"id": "cargo-packages", "uses": "./.github/actions/package-cache", "with": {"manager": "cargo", "mode": "restore"}}),
         azure_nx_cache_step(),
-        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "sccache-driver": "blob", "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
+        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "pnpm install, joined", "run": join}),
         json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"},
             "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from SUPABASE_DB_URL --github-output"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "clis", "path": "${{ runner.temp }}/clis-bin", "retention-days": 1, "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": NX_GRAPH_ARTIFACT, "path": "${{ runner.temp }}/nx-graph.json", "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
+        json!({"if": "steps.pnpm-packages.outputs.hit != 'true'", "uses": "./.github/actions/package-cache", "with": {"manager": "pnpm", "mode": "save"}}),
+        json!({"if": "steps.cargo-packages.outputs.hit != 'true'", "uses": "./.github/actions/package-cache", "with": {"manager": "cargo", "mode": "save"}}),
         json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": SETUP_JOB}}),
     ];
     json!({"id": SETUP_JOB, "name": SETUP_JOB, "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": steps})
@@ -625,7 +629,12 @@ mod tests {
         let at = |f: &dyn Fn(&Value) -> bool| steps.iter().position(f).unwrap();
         let (install, build, join, plan) = (at(&|s| s["name"] == "pnpm install, beside the wf build"), at(&|s| s["uses"] == "./.github/actions/build-wf"), at(&|s| s["name"] == "pnpm install, joined"), at(&|s| s["id"] == "plan"));
         assert!(install < build && build < join && join < plan);
-        assert_eq!(steps[build]["with"]["sccache-driver"], "blob");
+        for (manager, consumer) in [("pnpm", install), ("cargo", build)] {
+            let restore = at(&|s| s["with"] == json!({"manager": manager, "mode": "restore"}));
+            let save = at(&|s| s["with"] == json!({"manager": manager, "mode": "save"}));
+            assert!(restore < consumer && plan < save);
+            assert_eq!(steps[save]["if"], format!("steps.{manager}-packages.outputs.hit != 'true'"));
+        }
         assert_eq!(steps[build]["with"]["pin-costs"], true);
         assert_eq!(steps[build]["with"]["prepare-artifact"], true);
         assert!(steps[plan]["run"].as_str().unwrap().contains("--pin-weights"));

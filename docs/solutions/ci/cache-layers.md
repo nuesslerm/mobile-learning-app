@@ -65,7 +65,7 @@ A Rust service that has its own Cargo workspace (`backend/<service>/Cargo.toml` 
 
 ## CI cache backends
 
-Nx, sccache, and pnpm use `cache_drivers`. Set `pnpm` to `disk` to skip the Actions archive. Metro and reference caches still use `CACHE_BACKENDS`:
+Nx and sccache use `cache_drivers`. Setup and its consumers restore the pnpm and Cargo download stores from GitHub Actions cache. Setup seeds a missing store once. Metro and reference caches use `CACHE_BACKENDS`:
 
 | `CACHE_BACKENDS` | Actions archives for Metro and references | Blob store selection |
 |---|---|---|
@@ -110,7 +110,7 @@ Local `wf cache nx`, `wf cache sccache`, `wf test run --lane`, and `wf check --s
 
 Nx supports `local`, `azure`, and `blob`. An explicit file defaults to `local` for Nx and `disk` for sccache. With no file, a local run assumes the shared Azure Nx cache (account `mybuildcache2026`, or the one `WF_NX_AZURE_ACCOUNT` names) and the disk compiler cache, so a developer needs no config, only `az login`. `WF_CACHE_DEFAULT=local` keeps Nx on disk and `WF_CACHE_DEFAULT=blob` selects the blob stores (the flow tests set it, so a fixture never reaches Azure). pnpm installs from the local store and needs no driver. `--fresh` bypasses the bridge in `wf test run`.
 
-The reusable CI workflows take the JSON input `cache_drivers`. They default to `{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}`. Set `nx.driver` to `local` for the runner's Nx disk cache, `sccache` to `disk` for a runner-local compiler cache, or `pnpm` to `disk` to install using the runner store without restoring or saving an archive. The compiler driver `off` skips automatic wrapper setup. The `blob` drivers require configured blob stores. CI writes its effective Nx and sccache choices to the same config path as the local CLI.
+The reusable CI workflows take the JSON input `cache_drivers`. The active E2E workflow defaults to `{"nx":{"driver":"blob"},"sccache":"blob"}`. Set `nx.driver` to `local` for the runner's Nx disk cache, `sccache` to `disk` for a runner-local compiler cache. The compiler driver `off` skips automatic wrapper setup. The `blob` drivers require configured blob stores. CI writes its effective Nx and sccache choices to the same config path as the local CLI.
 
 
 ## GitHub Actions sccache pilot
@@ -146,7 +146,7 @@ The hosted core, integration, CLI, browser, Android, and iOS E2E jobs on `dev` a
 
 `pnpm run setup` installs the pinned sccache through mise. Cargo builds during bootstrap and pnpm postinstall use the disk cache when sccache is installed and `RUSTC_WRAPPER` is unset, unless the file selects a different compiler driver. The local `wf-lazy` launcher also uses disk sccache to build its commands when the config selects it. The same setting applies to Cargo tasks in `wf test run --lane` and `wf check --staged`, including when Nx is set to `local`. The default macOS directory is `~/Library/Caches/Mozilla.sccache`. Check reuse with `sccache --show-stats`.
 
-Local pnpm uses the disk store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI enforces the committed lockfile and its `github-actions` driver restores the store before install.
+Local pnpm uses the disk store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI restores the store before the frozen install. Cargo restores `registry/index` and `registry/cache` using a key derived from tracked lockfiles, Cargo configuration, toolchain and the public registry revision. Setup fetches all tracked Cargo lockfiles before saving a cold key. Rust compiler results use blob-backed sccache. Setup uploads this run’s CLI binaries as the `clis` artifact.
 
 ## The tenancy cap
 

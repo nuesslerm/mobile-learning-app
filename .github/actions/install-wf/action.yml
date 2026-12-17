@@ -1,45 +1,24 @@
 name: Install wf
-description: >-
-  A static (musl) `wf` built from clis/ with the deploy profile, installed once per clis/ tree into the runner tool cache
-  beside the binaries it runs for `wf t3` and `wf exec`, and put on PATH. A job whose clis/ tree is already installed builds nothing.
+description: Build the run's static CLI bundle through the blob-backed Rust compiler cache.
 inputs:
-  sccache-driver:
-    description: github-actions, disk or blob
-    default: github-actions
   pin-costs:
     description: Collect provider usage before compiling, using the cache bootstrap
     default: "false"
 runs:
   using: composite
   steps:
-    # a hosted runner is fresh, so the tool cache starts empty: the build is cached by the clis/ tree (exact key, no restore keys) and a commit that leaves clis/ alone builds nothing
-    - id: tree
-      shell: bash
-      run: |
-        echo "tree=$(git rev-parse HEAD:clis)" >> "$GITHUB_OUTPUT"
-        echo "pin=$(sha256sum rust-toolchain.toml .github/actions/install-wf/action.yml | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-    - id: bins
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-      with:
-        path: ${{ runner.tool_cache }}/clis/${{ steps.tree.outputs.tree }}
-        key: wfbin-${{ runner.arch }}-${{ steps.tree.outputs.tree }}-${{ steps.tree.outputs.pin }}
     - uses: ./.github/actions/install-cache-bootstrap
-      if: ${{ inputs.sccache-driver == 'blob' && (steps.bins.outputs.cache-hit != 'true' || inputs.pin-costs == 'true') }}
       with:
         url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-8ddef92c1/wf-cache-linux-x64.tar.gz
         sha256: e7acced73e0501a2952592bf33326df405dd1627502b1951eaed1492d4360a3c
     - uses: ./.github/actions/sccache-cache
-      if: ${{ steps.bins.outputs.cache-hit != 'true' }}
-      env:
-        SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
       with:
-        driver: ${{ inputs.sccache-driver }}
+        driver: blob
         mode: restore
         stage: wf-build
     - name: Prepare tools and pin provider usage before compiling
       shell: bash
       env:
-        SCCACHE_DRIVER: ${{ inputs.sccache-driver }}
         PIN_COSTS: ${{ inputs.pin-costs }}
         CARGO_TARGET_DIR: ${{ github.workspace }}/../../wf-cargo-target
       run: |
@@ -50,27 +29,24 @@ runs:
         dir=$root/$tree
         # External commands use the binaries beside wf.
         bins="t3-serve conductor-serve orca-serve rca-exec wf-mimic wf"
-        complete=true; for bin in $bins; do [ -x "$dir/$bin" ] || complete=false; done
         cost_pid=
-        if [ "$SCCACHE_DRIVER" = blob ] && [ "$PIN_COSTS" = true ]; then
+        if [ "$PIN_COSTS" = true ]; then
           placement=$RUNNER_TEMP/cache-placement
           mkdir -p "$placement"
           "$WF_CACHE_BOOTSTRAP" ci cost > "$placement/costs.v1.json" &
           cost_pid=$!
           trap 'kill "$cost_pid" 2>/dev/null || true; wait "$cost_pid" 2>/dev/null || true' EXIT
         fi
-        if [ "$complete" = false ]; then
-          target=$(uname -m)-unknown-linux-musl
-          # a cancelled job can stop an install half way; finish it first, or every later apt-get refuses to run
-          { command -v cc && command -v musl-gcc; } >/dev/null || $sudo dpkg --configure -a
-          command -v cc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq build-essential; }
-          command -v musl-gcc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq musl-tools; }
-          command -v cargo >/dev/null || curl --max-time 300 --connect-timeout 15 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-          pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-          cargo --version >/dev/null 2>&1 || { rustup toolchain uninstall "$pin" || true; rustup toolchain install --profile minimal; }
-          rustup target add "$target" >/dev/null
-        fi
+        target=$(uname -m)-unknown-linux-musl
+        # a cancelled job can stop an install half way; finish it first, or every later apt-get refuses to run
+        { command -v cc && command -v musl-gcc; } >/dev/null || $sudo dpkg --configure -a
+        command -v cc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq build-essential; }
+        command -v musl-gcc >/dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq musl-tools; }
+        command -v cargo >/dev/null || curl --max-time 300 --connect-timeout 15 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+        [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+        pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+        cargo --version >/dev/null 2>&1 || { rustup toolchain uninstall "$pin" || true; rustup toolchain install --profile minimal; }
+        rustup target add "$target" >/dev/null
         if [ -n "$cost_pid" ]; then
           cost_status=0
           wait "$cost_pid" || cost_status=$?
@@ -84,24 +60,13 @@ runs:
           jq -e '.placement | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
           printf 'WF_CACHE_COST_SNAPSHOT=%s\nWF_CACHE_USAGE=%s\n' "$WF_CACHE_COST_SNAPSHOT" "$WF_CACHE_USAGE" >> "$GITHUB_ENV"
         fi
-        if [ "$complete" = false ]; then
-          # the clis/ tree, not the commit, so a commit that leaves clis/ alone neither rebuilds nor reinstalls
-          export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
-          packages=(); for bin in $bins; do packages+=(-p "$bin"); done
-          started_ms=$(date +%s%3N)
-          cache=()
-          if [ "$SCCACHE_DRIVER" = blob ]; then
-            test -x "${WF_CACHE_BOOTSTRAP:-}" || { echo "::error::The shared compiler cache needs its pinned bootstrap before building wf"; exit 1; }
-            cache=("$WF_CACHE_BOOTSTRAP" cache sccache --)
-          fi
-          (cd clis && "${cache[@]}" cargo build --profile deploy --timings "${packages[@]}" --target "$target")
-          mkdir -p "$root" && tmp=$(mktemp -d "$root/.new-XXXXXX")
-          for bin in $bins; do cp "$CARGO_TARGET_DIR/$target/deploy/$bin" "$tmp/$bin" && chmod 755 "$tmp/$bin"; done
-          chmod 755 "$tmp"
-          # a tree installed before a binary joined the list holds wf alone
-          rm -rf "$dir"
-          mv -T "$tmp" "$dir" 2>/dev/null || rm -rf "$tmp"
-        fi
+        export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
+        packages=(); for bin in $bins; do packages+=(-p "$bin"); done
+        started_ms=$(date +%s%3N)
+        test -x "$WF_CACHE_BOOTSTRAP"
+        (cd clis && "$WF_CACHE_BOOTSTRAP" cache sccache -- cargo build --locked --profile deploy --timings "${packages[@]}" --target "$target")
+        mkdir -p "$dir"
+        for bin in $bins; do install -m 755 "$CARGO_TARGET_DIR/$target/deploy/$bin" "$dir/$bin"; done
         # the crates this build compiled, one CI unit each, so the report breaks the step down (U5e); best effort
         page="$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html"
         if [ -n "${started_ms:-}" ] && [ -f "$page" ]; then
@@ -114,13 +79,8 @@ runs:
         echo "$dir" >> "$GITHUB_PATH"
         echo "wf $tree at $dir"
     - uses: ./.github/actions/sccache-cache
-      if: ${{ !cancelled() && steps.bins.outputs.cache-hit != 'true' }}
+      if: ${{ !cancelled() }}
       with:
-        driver: ${{ inputs.sccache-driver }}
+        driver: blob
         mode: save
         stage: wf-build
-    - if: ${{ steps.bins.outputs.cache-hit != 'true' }}
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-      with:
-        path: ${{ runner.tool_cache }}/clis/${{ steps.tree.outputs.tree }}
-        key: wfbin-${{ runner.arch }}-${{ steps.tree.outputs.tree }}-${{ steps.tree.outputs.pin }}
