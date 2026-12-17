@@ -1,4 +1,4 @@
-//! `wf check --pushed`: the lefthook pre-push gate. What CI would run for the commits being pushed, in the stages the sandbox can run
+//! `wf check --pushed`: the lefthook pre-push gate. What CI would run for the commits being pushed, in the lanes the sandbox can run
 //! (typecheck, lint, unit, flow and integration tests, and the browser e2e tests), run here through the same Nx cache, so CI replays them instead of running them. A push
 //! to `dev` also lets the run write its passes to the shared cache (`Scope::Pushed`): a pre-push run is the one that proves them.
 use std::io::{IsTerminal, Read};
@@ -6,33 +6,35 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use wf_kit::args::{parse_spec, Positional, Spec};
 use wf_kit::root::repo_root;
+use super::ci_lanes::Lane;
 
 pub const PUSHED: Spec = Spec { values: &["base"], flags: &["pushed"], positional: Positional::None, ..Spec::NONE };
 
-/// The CI stages the sandbox runs before a push, in CI's order. The rest (deploys, the services' e2e, the browser and Android tests)
-/// need the VM, the deployed services or the device.
-const STAGES: &[&str] = &["typecheck-lint-unit-tests", "flow-tests", "integration-tests", "browser-e2e-tests"];
-
-/// The crates' live-model e2e suite: a push runs it here, so its passes reach the shared Nx cache and CI replays them instead of
-/// spending about 40 minutes on the VM. `WF_PUSH_CLI_E2E=0` is the only way to leave it out; without the vault's model key the push fails before any stage runs.
-const CLI_E2E: &str = "cli-e2e-tests";
-
-/// The stages this push runs: the fixed ones, then the live-model e2e unless it is switched off; no key to run it with is an error.
-fn stages(root: &Path) -> Result<Vec<&'static str>, String> {
-    let mut stages = STAGES.to_vec();
+fn local_lanes(root: &Path, plan: &[u8]) -> Result<Vec<Lane>, String> {
+    let plan: serde_json::Value = serde_json::from_slice(plan).map_err(|why| format!("pushed: invalid test plan: {why}"))?;
+    let lanes = plan["lanes"].as_object().ok_or("pushed: the test plan has no graph lanes")?;
+    let mut runnable = Vec::new();
+    for (name, tags) in lanes {
+        let lane = tags.as_array().and_then(|tags| Lane::from_tags(tags.iter().filter_map(serde_json::Value::as_str)))
+            .filter(|lane| lane.name() == *name).ok_or_else(|| format!("pushed: invalid graph tags for lane {name}"))?;
+        if !lane.has("android") && !lane.has("macos") {
+            runnable.push(lane);
+        }
+    }
     if std::env::var("WF_PUSH_CLI_E2E").is_ok_and(|v| v == "0") {
-        return Ok(stages);
+        runnable.retain(|lane| !lane.has("cli-e2e"));
+    } else if runnable.iter().any(|lane| lane.has("cli-e2e")) {
+        let key = waits::output(me(root, &["secret", "get", "OPENCODE_GO_API_KEY", "--backend", "bitwarden"]).stderr(Stdio::null()), std::time::Duration::from_secs(600)).is_ok_and(|o| o.status.success() && !o.stdout.is_empty());
+        if !key {
+            return Err("pushed: the vault has no OPENCODE_GO_API_KEY for this machine. Fix the vault, or set WF_PUSH_CLI_E2E=0 to skip the CLI E2E lanes.".into());
+        }
     }
-    let key = waits::output(me(root, &["secret", "get", "OPENCODE_GO_API_KEY", "--backend", "bitwarden"]).stderr(Stdio::null()), std::time::Duration::from_secs(600)).is_ok_and(|o| o.status.success() && !o.stdout.is_empty());
-    if !key {
-        return Err(format!("pushed: the vault has no OPENCODE_GO_API_KEY for this machine, so {CLI_E2E} cannot run here and CI would spend its 40 minutes on it. Fix the vault, or set WF_PUSH_CLI_E2E=0 to push without it."));
-    }
-    stages.push(CLI_E2E);
-    Ok(stages)
+    runnable.sort_by_cached_key(|lane| {
+        let priority = ["checks", "flow", "integration", "browser", "cli-e2e"].iter().position(|tag| lane.has(tag)).unwrap_or(1);
+        (priority, lane.name())
+    });
+    Ok(runnable)
 }
-
-/// The stage whose tests need a web export of the commit, baked with the backends' tailnet addresses and the gateway token.
-const BROWSER: &str = "browser-e2e-tests";
 
 /// Whether the ref lines git hands a pre-push hook (`<local ref> <local sha> <remote ref> <remote sha>`) include a push to `dev`.
 pub fn pushes_to_dev(lines: &str) -> bool {
@@ -117,8 +119,8 @@ fn browser_env(root: &Path) -> Result<Vec<(String, String)>, String> {
 }
 
 /// What the browser stage would run: the tests its `--probe` says are not replays.
-fn browser_would_run(root: &Path, plan: &str, to_dev: bool, local_cache: &Path) -> bool {
-    let mut cmd = me(root, &["test", "run", "--stage", BROWSER, "--plan", plan, "--probe"]);
+fn browser_would_run(root: &Path, lane: &str, plan: &str, to_dev: bool, local_cache: &Path) -> bool {
+    let mut cmd = me(root, &["test", "run", "--lane", lane, "--plan", plan, "--probe"]);
     if to_dev {
         cmd.env("WF_PUSH_TO_DEV", "1").env("NX_CACHE_DIRECTORY", local_cache);
     }
@@ -156,23 +158,23 @@ pub fn seeded_counts(stderr: &str) -> Option<(u64, u64)> {
 }
 
 /// The verdict of a stage that passed on a push to dev: an event, and `ci.gate.seeded{stage}` as 1 or 0.
-fn report_seeding(stage: &str, seeded: &Result<(), String>, counts: Option<(u64, u64)>) {
+fn report_seeding(lane: &str, seeded: &Result<(), String>, counts: Option<(u64, u64)>) {
     use wf_bucket::ci_metrics::{event, Gauges, ALL};
     let why = seeded.as_ref().err().cloned().unwrap_or_default();
     let (present, checked) = counts.unwrap_or((0, 0));
     event(
         if seeded.is_ok() { "info" } else { "warn" },
         "gate.seeding",
-        &[("stage", stage.to_string()), ("seeded", seeded.is_ok().to_string()), ("present", present.to_string()), ("checked", checked.to_string()), ("why", why)],
+        &[("lane", lane.to_string()), ("seeded", seeded.is_ok().to_string()), ("present", present.to_string()), ("checked", checked.to_string()), ("why", why)],
     );
     if checked > 0 {
-        eprintln!("pushed: {stage} seeded {present} of {checked} entries it wrote");
+        eprintln!("pushed: {lane} seeded {present} of {checked} entries it wrote");
     }
-    Gauges::new().set("ci.gate.seeded", stage, ALL, f64::from(u8::from(seeded.is_ok()))).send();
+    Gauges::new().set("ci.gate.seeded", lane, ALL, f64::from(u8::from(seeded.is_ok()))).send();
 }
 
 /// Runs one stage with its stderr shown as it comes; for a push to dev also says whether the run seeded the cache.
-fn run_stage(mut cmd: Command, to_dev: bool) -> (bool, Result<(), String>, Option<(u64, u64)>) {
+fn run_lane(mut cmd: Command, to_dev: bool) -> (bool, Result<(), String>, Option<(u64, u64)>) {
     use std::io::BufRead;
     let Ok(mut child) = cmd.stdout(Stdio::inherit()).stderr(Stdio::piped()).spawn() else { return (false, Ok(()), None) };
     let mut seen = String::new();
@@ -261,7 +263,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     drop_stale_graph(&root);
 
-    let planned = waits::output(me(&root, &["ci", "plan", "tests", "--changed", "--base", &base, "--json"]).stderr(Stdio::inherit()), std::time::Duration::from_secs(600));
+    let planned = waits::output(me(&root, &["ci", "plan", "tests", "--changed", "--base", &base, "--lanes", "--json"]).stderr(Stdio::inherit()), std::time::Duration::from_secs(600));
     let plan = match planned {
         Ok(o) if o.status.success() => o.stdout,
         Ok(o) => {
@@ -270,6 +272,13 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         Err(e) => {
             wf_kit::wf_err!("wf: cannot run the plan: {e}");
+            return Some(1);
+        }
+    };
+    let lanes = match local_lanes(&root, &plan) {
+        Ok(lanes) => lanes,
+        Err(message) => {
+            wf_kit::wf_err!("{message}");
             return Some(1);
         }
     };
@@ -283,22 +292,17 @@ pub fn run(args: &[String]) -> Option<i32> {
     // Nx writes to the shared cache only a task it ran: a pass its local cache already holds would never reach CI, which then runs it again
     let local_cache = std::env::temp_dir().join(format!("wf-pushed-nx-{}", std::process::id()));
     let mut failed = Vec::new();
-    let stages = match stages(&root) {
-        Ok(stages) => stages,
-        Err(message) => {
-            wf_kit::wf_err!("{message}");
-            return Some(1);
-        }
-    };
-    for stage in &stages {
-        eprintln!("pushed: {stage}{}", if to_dev { " (writes to the shared cache)" } else { "" });
-        let mut cmd = me(&root, &["test", "run", "--stage", stage, "--plan", &plan_arg]);
+    let mut ran = Vec::new();
+    for lane in lanes {
+        let name = lane.name();
+        eprintln!("pushed: {name}{}", if to_dev { " (writes to the shared cache)" } else { "" });
+        let mut cmd = me(&root, &["test", "run", "--lane", &name, "--plan", &plan_arg]);
         // A one-shot gate gains nothing from incremental compile state, which is gigabytes the sandbox's disk does not have
         cmd.env("CARGO_INCREMENTAL", "0");
         if to_dev {
             cmd.env("WF_PUSH_TO_DEV", "1").env("NX_CACHE_DIRECTORY", &local_cache);
         }
-        if *stage == BROWSER && browser_would_run(&root, &plan_arg, to_dev, &local_cache) {
+        if lane.has("browser") && browser_would_run(&root, &name, &plan_arg, to_dev, &local_cache) {
             // a test that runs needs the export CI's browser job builds; an all-replay stage needs nothing
             match browser_env(&root).and_then(|env| waits::status(me(&root, &["test", "prepare", "--web"]).envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str()))).stdout(Stdio::null()), std::time::Duration::from_secs(1800)).map_err(|e| e.to_string()).and_then(|s| if s.success() { Ok(()) } else { Err("`wf test prepare --web` failed".to_string()) }).map(|()| env)) {
                 Ok(env) => {
@@ -307,33 +311,35 @@ pub fn run(args: &[String]) -> Option<i32> {
                 }
                 Err(why) => {
                     wf_kit::wf_err!("wf: the browser e2e tests cannot run here: {why}");
-                    failed.push(*stage);
+                    failed.push(name);
                     continue;
                 }
             }
         }
-        let (ok, seeded, counts) = run_stage(cmd, to_dev);
+        let (ok, seeded, counts) = run_lane(cmd, to_dev);
         if ok && to_dev {
-            report_seeding(stage, &seeded, counts);
+            report_seeding(&name, &seeded, counts);
         }
         // after a failure nothing more is deleted: the failed stage's executables are the evidence
         if ok && failed.is_empty() {
             let freed = prune_test_binaries(&root);
             if freed > 0 {
-                eprintln!("pushed: {stage} passed, freed {} MB of test binaries", freed / 1_000_000);
+                eprintln!("pushed: {name} passed, freed {} MB of test binaries", freed / 1_000_000);
             }
         }
         if !ok {
-            failed.push(*stage);
+            failed.push(name);
         } else if let Err(why) = seeded {
-            wf_kit::wf_err!("wf: {stage} passed here but did not seed the shared cache, so CI would run it again: {why}");
-            failed.push(*stage);
+            wf_kit::wf_err!("wf: {name} passed here but did not seed the shared cache, so CI would run it again: {why}");
+            failed.push(name);
+        } else {
+            ran.push(name);
         }
     }
     let _ = std::fs::remove_file(&file);
     let _ = std::fs::remove_dir_all(&local_cache);
     if failed.is_empty() {
-        eprintln!("pushed: {} passed here, so CI replays them", stages.join(" and "));
+        eprintln!("pushed: {} passed here, so CI replays them", ran.join(" and "));
         Some(0)
     } else {
         wf_kit::wf_err!("wf: not pushing: {} failed here; CI would run the same tasks", failed.join(" and "));

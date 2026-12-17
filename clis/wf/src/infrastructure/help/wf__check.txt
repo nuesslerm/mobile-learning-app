@@ -34,9 +34,9 @@ Options:
                      (`wf vm net up`), waits for the services the tests call,
                      bakes their addresses and the vault's gateway token into
                      `wf test prepare --web`, and stops the push naming what is
-                     missing; an all-replay browser stage needs none of it. Plans
-                     `--changed --base origin/dev` (`--base <ref>` changes it),
-                     runs each stage with `wf test run --stage`, and exits 1
+                     missing. An all-replay browser lane skips the export. Plans
+                     `--changed --base origin/dev --lanes` (`--base <ref>` changes it),
+                     runs each local lane with `wf test run --lane`, and exits 1
                      when one fails, which stops the push. A push to dev (read
                      from the ref lines git gives the hook) writes its passes
                      to the shared cache from a clean tree; any other push

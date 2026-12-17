@@ -368,6 +368,22 @@ pub(crate) fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
 
 /// `WF_NX_GRAPH_FILE` names a file holding `nx graph --print` made elsewhere (the CI plan job has the workspace installed, the job that sizes the lanes does not); without it Nx prints the graph.
 fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let graph = nx_project_graph(root)?;
+    let roots: std::collections::HashMap<&str, &str> = graph["graph"]["nodes"].as_object().into_iter().flatten().filter_map(|(n, v)| Some((n.as_str(), v["data"]["root"].as_str()?))).collect();
+    Ok(graph["graph"]["dependencies"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(from, deps)| deps.as_array().into_iter().flatten().filter_map(|d| Some((roots.get(from.as_str())?.to_string(), roots.get(d["target"].as_str()?)?.to_string()))).collect::<Vec<_>>())
+        .collect())
+}
+
+pub(crate) fn nx_project_graph(root: &Path) -> Result<&'static Value, String> {
+    static GRAPH: std::sync::OnceLock<Result<Value, String>> = std::sync::OnceLock::new();
+    GRAPH.get_or_init(|| read_nx_project_graph(root)).as_ref().map_err(Clone::clone)
+}
+
+fn read_nx_project_graph(root: &Path) -> Result<Value, String> {
     let printed = match std::env::var("WF_NX_GRAPH_FILE") {
         Ok(file) => std::fs::read(&file).map_err(|e| format!("cannot read WF_NX_GRAPH_FILE {file}: {e}"))?,
         Err(_) => {
@@ -379,14 +395,7 @@ fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
             out.stdout
         }
     };
-    let graph: Value = serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))?;
-    let roots: std::collections::HashMap<&str, &str> = graph["graph"]["nodes"].as_object().into_iter().flatten().filter_map(|(n, v)| Some((n.as_str(), v["data"]["root"].as_str()?))).collect();
-    Ok(graph["graph"]["dependencies"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .flat_map(|(from, deps)| deps.as_array().into_iter().flatten().filter_map(|d| Some((roots.get(from.as_str())?.to_string(), roots.get(d["target"].as_str()?)?.to_string()))).collect::<Vec<_>>())
-        .collect())
+    serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))
 }
 
 /// Adds the edges between two workspace packages that the manifests do not state: a package whose dependency is imported, not declared, is affected with it.

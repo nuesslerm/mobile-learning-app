@@ -1794,9 +1794,9 @@ Options:
                      (`wf vm net up`), waits for the services the tests call,
                      bakes their addresses and the vault's gateway token into
                      `wf test prepare --web`, and stops the push naming what is
-                     missing; an all-replay browser stage needs none of it. Plans
-                     `--changed --base origin/dev` (`--base <ref>` changes it),
-                     runs each stage with `wf test run --stage`, and exits 1
+                     missing. An all-replay browser lane skips the export. Plans
+                     `--changed --base origin/dev --lanes` (`--base <ref>` changes it),
+                     runs each local lane with `wf test run --lane`, and exits 1
                      when one fails, which stops the push. A push to dev (read
                      from the ref lines git gives the hook) writes its passes
                      to the shared cache from a clean tree; any other push
@@ -1987,7 +1987,7 @@ its jobs read to $GITHUB_OUTPUT.
                          the tools the core-tests machine of shard i installs, {playwright, ffmpeg, restic-sqlite, bun, java, rust, references, opencode,
                          browser-harness} as booleans: the union over the units of flow shard i and typecheck-lint-unit-tests shard count+1-i (data/test-needs.json);
                          a unit the data does not list needs every tool. --github-output appends the same keys to $GITHUB_OUTPUT.
-  tests [options]        every test a change needs, by CI stage; runs nothing. Scope: --all, --changed [--base <ref>] (default
+  tests [options]        every test a change needs. --lanes prints a graph-derived lane plan for `wf test run --lane`. Scope: --all, --changed [--base <ref>] (default
                          HEAD~1; `last-green`: the newest commit on dev whose CI passed, via gh), or e2e test names; [--sha S]. Package tests (flow test:flow, integration
                          test:integration, typecheck, lint, unit test:unit, deployment-verification test:verify:deployed) follow pnpm's
                          dependency graph from the changed files; flow and integration run in the flow-tests stage. The

@@ -270,6 +270,27 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
         crate::infrastructure::test_plan::retain_area(&mut planned, area);
     }
     planned["tests"] = json!(rows);
+    if p.flag("lanes") {
+        use super::{ci_setup, verify};
+        let result = verify::nx_project_graph(&repo()).and_then(|graph| ci_setup::pin_lanes(&mut planned, graph, &ci_setup::lane_projects(graph)));
+        if let Err(why) = result {
+            println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
+            return 1;
+        }
+        if let Some(platform) = p.val("platform") {
+            if let Some(tests) = planned["tests"].as_array_mut() {
+                tests.retain(|test| test["platform"].as_str().is_none_or(|value| value == platform));
+            }
+        }
+        if p.flag("github-output") {
+            if let Err(why) = super::ci_plan::github_output(&[("plan", planned.to_string())]) {
+                wf_kit::wf_err!("wf: {why}");
+                return 1;
+            }
+        }
+        println!("{planned}");
+        return 0;
+    }
     if p.flag("github-output") {
         let Some(path) = std::env::var_os("GITHUB_OUTPUT") else {
             wf_kit::wf_err!("wf: --github-output needs GITHUB_OUTPUT");

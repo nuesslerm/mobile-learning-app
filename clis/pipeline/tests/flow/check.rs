@@ -1060,19 +1060,32 @@ fn the_pre_push_hook_runs_the_sandbox_stages_and_the_agent_cannot_skip_it() {
     assert!(denies_push_no_verify, "git push --no-verify is not denied");
 }
 
+fn pushed_stub(path: &Path, script: &str) {
+    let plan = json!({"lanes": {
+        "node-checks": ["on:node", "run:checks"],
+        "node-flow-verify": ["on:node", "run:flow", "run:verify"],
+        "integration": ["run:integration"],
+        "browser": ["on:browser"],
+        "cli-e2e": ["run:cli-e2e"],
+        "android": ["on:android"],
+        "macos": ["on:macos"]
+    }, "tests": []});
+    executable(path, &script.replace("<plan>", &plan.to_string()));
+}
+
 #[test]
-fn the_pushed_gate_plans_the_push_runs_every_sandbox_stage_and_stops_the_push_on_a_red_one() {
-    // Given a repository, and a stub `wf` that records each call, prints an empty plan, says the browser stage is all replays, and
-    // fails the flow stage unless STUB_PASS is set
+fn the_pushed_gate_plans_the_push_runs_every_sandbox_lane_and_stops_the_push_on_a_red_one() {
+    // Given a repository, and a stub `wf` that records each call, prints an empty plan, says the browser lane is all replays, and
+    // fails the flow lane unless STUB_PASS is set
     let dir = tempfile::Builder::new().prefix("wf-flow-pushed-").tempdir().unwrap();
     let root = dir.path();
     git(root, &["init", "-q"]);
     let log = root.join("calls.log");
     let stub = root.join("stub-wf");
-    executable(
+    pushed_stub(
         &stub,
         &format!(
-            "#!/bin/sh\necho \"$* | nx=${{NX_CACHE_DIRECTORY:-shared}} push=${{WF_PUSH_TO_DEV:-no}}\" >> {}\n[ -z \"$STUB_UNSEEDED\" ] || case \"$*\" in *\"--stage flow-tests\"*) echo 'wf: build cache reads only for this run, dirty: 1 file' >&2;; esac\ncase \"$*\" in\n  *\"secret get OPENCODE_GO_API_KEY\"*) [ -z \"$STUB_NOKEY\" ] && echo model-key || exit 1;;\n  *\"ci plan tests\"*) echo '{{\"stages\":{{}}}}';;\n  *--probe*) echo '{{\"ok\":true,\"ran\":[],\"cached\":[]}}';;\n  *\"--stage flow-tests\"*) [ -n \"$STUB_PASS\" ] || exit 1;;\nesac\n",
+            "#!/bin/sh\necho \"$* | nx=${{NX_CACHE_DIRECTORY:-shared}} push=${{WF_PUSH_TO_DEV:-no}}\" >> {}\n[ -z \"$STUB_UNSEEDED\" ] || case \"$*\" in *\"--lane node-flow-verify\"*) echo 'wf: build cache reads only for this run, dirty: 1 file' >&2;; esac\ncase \"$*\" in\n  *\"secret get OPENCODE_GO_API_KEY\"*) [ -z \"$STUB_NOKEY\" ] && echo model-key || exit 1;;\n  *\"ci plan tests\"*) echo '<plan>';;\n  *--probe*) echo '{{\"ok\":true,\"ran\":[],\"cached\":[]}}';;\n  *\"--lane node-flow-verify\"*) [ -n \"$STUB_PASS\" ] || exit 1;;\nesac\n",
             log.display()
         ),
     );
@@ -1086,63 +1099,63 @@ fn the_pushed_gate_plans_the_push_runs_every_sandbox_stage_and_stops_the_push_on
         (r, std::fs::read_to_string(&log).unwrap())
     };
 
-    // When a push to a feature branch runs with the flow stage red
+    // When a push to a feature branch runs with the flow lane red
     let (r, calls) = run("refs/heads/x aaa refs/heads/claude/device-lab bbb\n", false);
 
-    // Then the push is planned against origin/dev, the four stages run in CI's order (the red one does not skip the rest), nothing is
-    // written to the shared cache, a browser stage that is all replays asks for no export, and the gate exits 1 naming the stage
+    // Then the push is planned against origin/dev, the four lanes run in CI's order (the red one does not skip the rest), nothing is
+    // written to the shared cache, a browser lane that is all replays asks for no export, and the gate exits 1 naming the lane
     let lines: Vec<&str> = calls.lines().collect();
-    assert!(lines[0].starts_with("ci plan tests --changed --base origin/dev --json"), "{calls}");
-    let stages: Vec<&str> = lines.iter().filter(|l| l.contains("test run --stage") && !l.contains("--probe")).map(|l| l.split_whitespace().nth(3).unwrap()).collect();
-    assert_eq!(stages, ["typecheck-lint-unit-tests", "flow-tests", "integration-tests", "browser-e2e-tests", "cli-e2e-tests"], "{calls}");
+    assert!(lines[0].starts_with("ci plan tests --changed --base origin/dev --lanes --json"), "{calls}");
+    let lanes: Vec<&str> = lines.iter().filter(|l| l.contains("test run --lane") && !l.contains("--probe")).map(|l| l.split_whitespace().nth(3).unwrap()).collect();
+    assert_eq!(lanes, ["node-checks", "node-flow-verify", "integration", "browser", "cli-e2e"], "{calls}");
     assert!(lines.iter().all(|l| l.ends_with("push=no")) && !calls.contains("vm net"), "{calls}");
     // Then a push that is not to dev keeps the developer's own Nx cache
     assert!(lines.iter().all(|l| l.contains("nx=shared")), "{calls}");
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    assert!(r.stderr.contains("not pushing: flow-tests failed here"), "{}", r.stderr);
+    assert!(r.stderr.contains("not pushing: node-flow-verify failed here"), "{}", r.stderr);
 
-    // When a push to dev passes every stage
+    // When a push to dev passes every lane
     let (r, calls) = run("refs/heads/claude/device-lab aaa refs/heads/dev bbb\n", true);
 
-    // Then each stage runs with the write scope of a push to dev, and the gate exits 0
-    assert!(calls.lines().filter(|l| l.contains("test run --stage")).all(|l| l.ends_with("push=1") && !l.contains("nx=shared")), "{calls}");
+    // Then each lane runs with the write scope of a push to dev, and the gate exits 0
+    assert!(calls.lines().filter(|l| l.contains("test run --lane")).all(|l| l.ends_with("push=1") && !l.contains("nx=shared")), "{calls}");
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert!(r.stderr.contains("passed here, so CI replays them"), "{}", r.stderr);
 
-    // When a stage of that push passes but says it only read the shared cache (a dirty tree: its passes reach no one)
+    // When a lane of that push passes but says it only read the shared cache (a dirty tree: its passes reach no one)
     std::fs::write(&log, "").unwrap();
     let opts = RunOpts::default().cwd(root).clean_env().env("WF_PUSHED_EXE", stub.to_str().unwrap()).env("STUB_PASS", "1").env("STUB_UNSEEDED", "1").input("refs/heads/claude/device-lab aaa refs/heads/dev bbb\n");
     let unseeded = run_wf(&["check", "--pushed"], &opts);
 
-    // Then the push is refused naming the stage, because CI would run it again
+    // Then the push is refused naming the lane, because CI would run it again
     assert_eq!(unseeded.exit_code, 1, "{}{}", unseeded.stdout, unseeded.stderr);
-    assert!(unseeded.stderr.contains("flow-tests passed here but did not seed the shared cache"), "{}", unseeded.stderr);
+    assert!(unseeded.stderr.contains("node-flow-verify passed here but did not seed the shared cache"), "{}", unseeded.stderr);
 
-    // When the developer switches the suite off (WF_PUSH_CLI_E2E=0), the push goes through on the other four stages
-    let stages_of = |calls: &str| -> Vec<String> { calls.lines().filter(|l| l.contains("test run --stage") && !l.contains("--probe")).map(|l| l.split_whitespace().nth(3).unwrap().to_string()).collect() };
+    // When the developer switches the suite off (WF_PUSH_CLI_E2E=0), the push goes through on the other four lanes
+    let lanes_of = |calls: &str| -> Vec<String> { calls.lines().filter(|l| l.contains("test run --lane") && !l.contains("--probe")).map(|l| l.split_whitespace().nth(3).unwrap().to_string()).collect() };
     std::fs::write(&log, "").unwrap();
     let opts = RunOpts::default().cwd(root).clean_env().env("WF_PUSHED_EXE", stub.to_str().unwrap()).env("STUB_PASS", "1").env("WF_PUSH_CLI_E2E", "0").input("refs/heads/claude/device-lab aaa refs/heads/dev bbb\n");
     let r = run_wf(&["check", "--pushed"], &opts);
     let calls = std::fs::read_to_string(&log).unwrap();
-    assert_eq!(stages_of(&calls), ["typecheck-lint-unit-tests", "flow-tests", "integration-tests", "browser-e2e-tests"], "{calls}");
+    assert_eq!(lanes_of(&calls), ["node-checks", "node-flow-verify", "integration", "browser"], "{calls}");
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
 
-    // And when the vault has no model key the push is refused before any stage runs, and the refusal names the way out
+    // And when the vault has no model key the push is refused before any lane runs, and the refusal names the way out
     std::fs::write(&log, "").unwrap();
     let opts = RunOpts::default().cwd(root).clean_env().env("WF_PUSHED_EXE", stub.to_str().unwrap()).env("STUB_PASS", "1").env("STUB_NOKEY", "1").input("refs/heads/claude/device-lab aaa refs/heads/dev bbb\n");
     let r = run_wf(&["check", "--pushed"], &opts);
     let calls = std::fs::read_to_string(&log).unwrap();
     assert_ne!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert!(r.stderr.contains("OPENCODE_GO_API_KEY") && r.stderr.contains("WF_PUSH_CLI_E2E=0"), "{}", r.stderr);
-    assert!(stages_of(&calls).is_empty(), "{calls}");
+    assert!(lanes_of(&calls).is_empty(), "{calls}");
 
-    // And a push to dev with the key runs the suite last, writing to the shared cache like every other stage, so CI replays it
+    // And a push to dev with the key runs the suite last, writing to the shared cache like every other lane, so CI replays it
     std::fs::write(&log, "").unwrap();
     let opts = RunOpts::default().cwd(root).clean_env().env("WF_PUSHED_EXE", stub.to_str().unwrap()).env("STUB_PASS", "1").input("refs/heads/claude/device-lab aaa refs/heads/dev bbb\n");
     let with_e2e = run_wf(&["check", "--pushed"], &opts);
     let calls = std::fs::read_to_string(&log).unwrap();
-    assert_eq!(stages_of(&calls).last().map(String::as_str), Some("cli-e2e-tests"), "{calls}");
-    assert!(calls.lines().filter(|l| l.contains("--stage cli-e2e-tests")).all(|l| l.ends_with("push=1")), "{calls}");
+    assert_eq!(lanes_of(&calls).last().map(String::as_str), Some("cli-e2e"), "{calls}");
+    assert!(calls.lines().filter(|l| l.contains("--lane cli-e2e")).all(|l| l.ends_with("push=1")), "{calls}");
     assert_eq!(with_e2e.exit_code, 0, "{}{}", with_e2e.stdout, with_e2e.stderr);
 }
 
@@ -1184,7 +1197,7 @@ fn the_pushed_gate_refuses_a_push_to_dev_that_lacks_a_main_commit_and_proceeds_o
     git(root, &["checkout", "-q", "dev"]);
     let log = root.join("calls.log");
     let stub = root.join("stub-wf");
-    executable(&stub, &format!("#!/bin/sh\necho \"$*\" >> {}\ncase \"$*\" in *\"ci plan tests\"*) echo '{{\"stages\":{{}}}}';; *--probe*) echo '{{\"ok\":true,\"ran\":[],\"cached\":[]}}';; esac\n", log.display()));
+    pushed_stub(&stub, &format!("#!/bin/sh\necho \"$*\" >> {}\ncase \"$*\" in *\"ci plan tests\"*) echo '<plan>';; *--probe*) echo '{{\"ok\":true,\"ran\":[],\"cached\":[]}}';; esac\n", log.display()));
     let run = |lines: &str| {
         let _ = std::fs::write(&log, "");
         let opts = RunOpts::default().cwd(root).clean_env().env("WF_PUSHED_EXE", stub.to_str().unwrap()).env("WF_PUSH_CLI_E2E", "0").input(lines);
@@ -1198,7 +1211,7 @@ fn the_pushed_gate_refuses_a_push_to_dev_that_lacks_a_main_commit_and_proceeds_o
     // When the gate runs for a push to dev
     let (r, calls) = run(&format!("refs/heads/dev {dev_sha} refs/heads/dev bbb\n"));
 
-    // Then it refuses with the next step and runs no stage
+    // Then it refuses with the next step and runs no lane
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
     assert!(r.stderr.contains("dev does not contain origin/main: git fetch origin main && git merge origin/main, resolve conflicts"), "{}", r.stderr);
     assert!(calls.is_empty(), "{calls}");
@@ -1221,24 +1234,24 @@ fn the_pushed_gate_refuses_a_push_to_dev_that_lacks_a_main_commit_and_proceeds_o
     git(root, &["merge", "-q", "--no-edit", "main"]);
     let (r, calls) = run(&format!("refs/heads/dev {} refs/heads/dev bbb\n", rev("dev")));
 
-    // Then the gate proceeds to plan and run its stages
-    assert!(calls.contains("ci plan tests") && calls.contains("test run --stage"), "{calls}");
+    // Then the gate proceeds to plan and run its lanes
+    assert!(calls.contains("ci plan tests") && calls.contains("test run --lane"), "{calls}");
     assert!(!r.stderr.contains("does not contain origin/main"), "{}", r.stderr);
 }
 
 #[test]
-fn the_pushed_gate_prepares_the_export_for_a_browser_stage_that_would_run_even_when_the_tailnet_has_no_dns() {
-    // Given a stub `wf` for which the browser stage would run, whose tailnet join works but whose services probe and name lookup find
+fn the_pushed_gate_prepares_the_export_for_a_browser_lane_that_would_run_even_when_the_tailnet_has_no_dns() {
+    // Given a stub `wf` for which the browser lane would run, whose tailnet join works but whose services probe and name lookup find
     // nothing (the sandbox's userspace tailnet), and a vault that holds the gateway token
     let dir = tempfile::Builder::new().prefix("wf-flow-pushed-browser-").tempdir().unwrap();
     let root = dir.path();
     git(root, &["init", "-q"]);
     let log = root.join("calls.log");
     let stub = root.join("stub-wf");
-    executable(
+    pushed_stub(
         &stub,
         &format!(
-            "#!/bin/sh\necho \"$* | api=${{EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL:-none}}\" >> {}\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '{{\"stages\":{{}}}}';;\n  *--probe*) echo '{{\"ok\":true,\"ran\":[\"editor-typing\"],\"cached\":[]}}';;\n  *\"vm ops probe\"*|*\"vm net resolve\"*) exit 1;;\n  *\"secret get VM_GATEWAY_AUTH_SEED\"*) echo token-value;;\n  *\"secret get\"*) exit 1;;\nesac\n",
+            "#!/bin/sh\necho \"$* | api=${{EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL:-none}}\" >> {}\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '<plan>';;\n  *--probe*) echo '{{\"ok\":true,\"ran\":[\"editor-typing\"],\"cached\":[]}}';;\n  *\"vm ops probe\"*|*\"vm net resolve\"*) exit 1;;\n  *\"secret get VM_GATEWAY_AUTH_SEED\"*) echo token-value;;\n  *\"secret get\"*) exit 1;;\nesac\n",
             log.display()
         ),
     );
@@ -1247,13 +1260,13 @@ fn the_pushed_gate_prepares_the_export_for_a_browser_stage_that_would_run_even_w
     let r = run_wf(&["check", "--pushed"], &RunOpts::default().cwd(root).clean_env().env("WF_PUSHED_EXE", stub.to_str().unwrap()).env("WF_PUSH_CLI_E2E", "0").input(""));
     let calls = std::fs::read_to_string(&log).unwrap();
 
-    // Then it joins the tailnet, bakes the bare tailnet names, prepares the web export before the stage and gives the stage the same
+    // Then it joins the tailnet, bakes the bare tailnet names, prepares the web export before the lane and gives the lane the same
     // environment, says the services were not probed, and passes
     let at = |needle: &str| calls.lines().position(|l| l.contains(needle)).unwrap_or(usize::MAX);
-    let ran = calls.lines().position(|l| l.contains("test run --stage browser-e2e-tests --plan") && !l.contains("--probe")).unwrap_or(usize::MAX);
+    let ran = calls.lines().position(|l| l.contains("test run --lane browser --plan") && !l.contains("--probe")).unwrap_or(usize::MAX);
     assert!(at("vm net up") < at("test prepare --web") && at("test prepare --web") < ran, "{calls}");
     assert!(calls.lines().any(|l| l.starts_with("test prepare --web") && l.ends_with("api=http://leetcode-backend-prod:8789")), "{calls}");
-    assert!(calls.lines().any(|l| l.starts_with("test run --stage browser-e2e-tests --plan") && !l.contains("--probe") && l.ends_with("api=http://leetcode-backend-prod:8789")), "{calls}");
+    assert!(calls.lines().any(|l| l.starts_with("test run --lane browser --plan") && !l.contains("--probe") && l.ends_with("api=http://leetcode-backend-prod:8789")), "{calls}");
     assert!(r.stderr.contains("services were not probed from here"), "{}", r.stderr);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
 }
@@ -1383,19 +1396,19 @@ fn staging_the_code_a_set_is_pinned_to_verifies_it_and_re_records_it_once_the_dr
 }
 
 #[test]
-fn the_pushed_gate_reports_per_stage_whether_the_run_seeded_the_shared_cache() {
-    // Given a repository, a stub `wf` whose flow stage passes but says it only read the shared cache, and a metrics source
+fn the_pushed_gate_reports_per_lane_whether_the_run_seeded_the_shared_cache() {
+    // Given a repository, a stub `wf` whose flow lane passes but says it only read the shared cache, and a metrics source
     let dir = tempfile::Builder::new().prefix("wf-flow-seeding-").tempdir().unwrap();
     let root = dir.path();
     git(root, &["init", "-q"]);
     let stub = root.join("stub-wf");
-    executable(
+    pushed_stub(
         &stub,
-        "#!/bin/sh\ncase \"$*\" in *\"--stage flow-tests\"*) echo 'wf: build cache reads only for this run, dirty: 1 file' >&2;; esac\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '{\"stages\":{}}';;\n  *--probe*) echo '{\"ok\":true,\"ran\":[],\"cached\":[]}';;\nesac\n",
+        "#!/bin/sh\ncase \"$*\" in *\"--lane node-flow-verify\"*) echo 'wf: build cache reads only for this run, dirty: 1 file' >&2;; esac\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '<plan>';;\n  *--probe*) echo '{\"ok\":true,\"ran\":[],\"cached\":[]}';;\nesac\n",
     );
     let source = MockServer::start(None);
 
-    // When a push to dev runs every stage
+    // When a push to dev runs every lane
     let opts = RunOpts::default()
         .cwd(root)
         .clean_env()
@@ -1405,55 +1418,55 @@ fn the_pushed_gate_reports_per_stage_whether_the_run_seeded_the_shared_cache() {
         .input("refs/heads/claude/device-lab aaa refs/heads/dev bbb\n");
     let r = run_wf(&["check", "--pushed"], &opts);
 
-    // Then the push is refused for the unseeded stage, and each stage has an event with its verdict and a gauge of 1 or 0
+    // Then the push is refused for the unseeded lane, and each lane has an event with its verdict and a gauge of 1 or 0
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
     let verdicts: Vec<&str> = r.stderr.lines().filter(|l| l.contains("msg=\"gate.seeding\"")).collect();
     assert_eq!(verdicts.len(), 4, "{}", r.stderr);
-    assert!(verdicts.iter().any(|l| l.contains("stage=flow-tests") && l.contains("seeded=false") && l.contains("level=warn") && l.contains("reads only for this run")), "{verdicts:?}");
-    assert!(verdicts.iter().any(|l| l.contains("stage=integration-tests") && l.contains("seeded=true") && l.contains("level=info")), "{verdicts:?}");
+    assert!(verdicts.iter().any(|l| l.contains("lane=node-flow-verify") && l.contains("seeded=false") && l.contains("level=warn") && l.contains("reads only for this run")), "{verdicts:?}");
+    assert!(verdicts.iter().any(|l| l.contains("lane=integration") && l.contains("seeded=true") && l.contains("level=info")), "{verdicts:?}");
     let seeded: std::collections::BTreeMap<String, f64> = crate::support::otlp::gauges(&source.requests()).into_iter().filter(|g| g.metric == "ci.gate.seeded").map(|g| (g.scope, g.value)).collect();
-    assert_eq!(seeded.get("flow-tests"), Some(&0.0), "{seeded:?}");
-    assert_eq!(seeded.get("integration-tests"), Some(&1.0), "{seeded:?}");
+    assert_eq!(seeded.get("node-flow-verify"), Some(&0.0), "{seeded:?}");
+    assert_eq!(seeded.get("integration"), Some(&1.0), "{seeded:?}");
     assert_eq!(seeded.len(), 4, "{seeded:?}");
 }
 
 #[test]
-fn the_pushed_gate_refuses_a_stage_whose_acknowledged_writes_the_store_does_not_hold() {
-    // Given a stub `wf` whose flow stage wrote 10 entries and finds 7 of them when it asks again, and whose integration stage finds all 4
+fn the_pushed_gate_refuses_a_lane_whose_acknowledged_writes_the_store_does_not_hold() {
+    // Given a stub `wf` whose flow lane wrote 10 entries and finds 7 of them when it asks again, and whose integration lane finds all 4
     let dir = tempfile::Builder::new().prefix("wf-flow-seeded-n-of-m-").tempdir().unwrap();
     let root = dir.path();
     git(root, &["init", "-q"]);
     let stub = root.join("stub-wf");
-    executable(
+    pushed_stub(
         &stub,
-        "#!/bin/sh\ncase \"$*\" in\n  *\"--stage flow-tests\"*) echo 'wf: build cache {\"seeded\":{\"checked\":10,\"present\":7}}' >&2;;\n  *\"--stage integration-tests\"*) echo 'wf: build cache {\"seeded\":{\"checked\":4,\"present\":4}}' >&2;;\nesac\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '{\"stages\":{}}';;\n  *--probe*) echo '{\"ok\":true,\"ran\":[],\"cached\":[]}';;\nesac\n",
+        "#!/bin/sh\ncase \"$*\" in\n  *\"--lane node-flow-verify\"*) echo 'wf: build cache {\"seeded\":{\"checked\":10,\"present\":7}}' >&2;;\n  *\"--lane integration\"*) echo 'wf: build cache {\"seeded\":{\"checked\":4,\"present\":4}}' >&2;;\nesac\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '<plan>';;\n  *--probe*) echo '{\"ok\":true,\"ran\":[],\"cached\":[]}';;\nesac\n",
     );
 
-    // When a push to dev runs every stage
+    // When a push to dev runs every lane
     let opts = RunOpts::default().cwd(root).clean_env().env("WF_PUSHED_EXE", stub.to_str().unwrap()).env("WF_PUSH_CLI_E2E", "0").env("WF_CI_METRICS", "off").input("refs/heads/claude/x aaa refs/heads/dev bbb\n");
     let r = run_wf(&["check", "--pushed"], &opts);
 
-    // Then the push is refused for the stage that lost entries, with the counts, and the stage that kept them says so
+    // Then the push is refused for the lane that lost entries, with the counts, and the lane that kept them says so
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    assert!(r.stderr.contains("flow-tests passed here but did not seed the shared cache") && r.stderr.contains("seeded 7 of 10"), "{}", r.stderr);
-    assert!(r.stderr.contains("pushed: integration-tests seeded 4 of 4 entries it wrote"), "{}", r.stderr);
-    assert!(!r.stderr.contains("integration-tests passed here but did not seed"), "{}", r.stderr);
+    assert!(r.stderr.contains("node-flow-verify passed here but did not seed the shared cache") && r.stderr.contains("seeded 7 of 10"), "{}", r.stderr);
+    assert!(r.stderr.contains("pushed: integration seeded 4 of 4 entries it wrote"), "{}", r.stderr);
+    assert!(!r.stderr.contains("integration passed here but did not seed"), "{}", r.stderr);
 }
 
 #[test]
-fn the_pushed_gate_deletes_a_passed_stages_test_executables_and_keeps_a_failed_stages() {
-    // Given a target directory, and a stub `wf` whose every stage leaves a test executable in it and a library beside it, and whose
-    // flow stage fails when STUB_FAIL is set
+fn the_pushed_gate_deletes_a_passed_lanes_test_executables_and_keeps_a_failed_lanes() {
+    // Given a target directory, and a stub `wf` whose every lane leaves a test executable in it and a library beside it, and whose
+    // flow lane fails when STUB_FAIL is set
     let dir = tempfile::Builder::new().prefix("wf-flow-prune-").tempdir().unwrap();
     let root = dir.path();
     git(root, &["init", "-q"]);
     let deps = root.join("tgt/debug/deps");
     std::fs::create_dir_all(&deps).unwrap();
     let stub = root.join("stub-wf");
-    executable(
+    pushed_stub(
         &stub,
         &format!(
-            "#!/bin/sh\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '{{\"stages\":{{}}}}';;\n  *--probe*) echo '{{\"ok\":true,\"ran\":[],\"cached\":[]}}';;\n  *\"test run --stage\"*) s=$4; printf '#!/bin/sh\\n' > {d}/$s-0123456789abcdef; chmod +x {d}/$s-0123456789abcdef; echo lib > {d}/lib$s-0123456789abcdef.rlib; [ \"$s\" = flow-tests ] && [ -n \"$STUB_FAIL\" ] && exit 1;;\nesac\nexit 0\n",
+            "#!/bin/sh\ncase \"$*\" in\n  *\"ci plan tests\"*) echo '<plan>';;\n  *--probe*) echo '{{\"ok\":true,\"ran\":[],\"cached\":[]}}';;\n  *\"test run --lane\"*) s=$4; printf '#!/bin/sh\\n' > {d}/$s-0123456789abcdef; chmod +x {d}/$s-0123456789abcdef; echo lib > {d}/lib$s-0123456789abcdef.rlib; [ \"$s\" = node-flow-verify ] && [ -n \"$STUB_FAIL\" ] && exit 1;;\nesac\nexit 0\n",
             d = deps.display()
         ),
     );
@@ -1473,22 +1486,22 @@ fn the_pushed_gate_deletes_a_passed_stages_test_executables_and_keeps_a_failed_s
         names
     };
 
-    // When the flow stage fails
+    // When the flow lane fails
     let r = run(true);
 
-    // Then the executable of the stage that passed before the failure is gone, the failed stage's and the later ones are kept for debugging, and libraries and the hard-linked binary stay
+    // Then the executable of the lane that passed before the failure is gone, the failed lane's and the later ones are kept for debugging, and libraries and the hard-linked binary stay
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
     assert_eq!(
         left(),
-        ["browser-e2e-tests-0123456789abcdef", "flow-tests-0123456789abcdef", "integration-tests-0123456789abcdef", "libbrowser-e2e-tests-0123456789abcdef.rlib", "libflow-tests-0123456789abcdef.rlib", "libintegration-tests-0123456789abcdef.rlib", "libtypecheck-lint-unit-tests-0123456789abcdef.rlib", "thin-0123456789abcdef"],
+        ["browser-0123456789abcdef", "integration-0123456789abcdef", "libbrowser-0123456789abcdef.rlib", "libintegration-0123456789abcdef.rlib", "libnode-checks-0123456789abcdef.rlib", "libnode-flow-verify-0123456789abcdef.rlib", "node-flow-verify-0123456789abcdef", "thin-0123456789abcdef"],
         "{}",
         r.stderr
     );
 
-    // When every stage passes
+    // When every lane passes
     let r = run(false);
 
-    // Then no stage's executable is left, the passing run says how much it freed, and the binary the next stage runs is intact
+    // Then no lane's executable is left, the passing run says how much it freed, and the binary the next lane runs is intact
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert!(left().iter().all(|n| n.starts_with("lib") || n.starts_with("thin-")), "{:?}", left());
     assert!(bin.exists() && deps.join("thin-0123456789abcdef").exists());

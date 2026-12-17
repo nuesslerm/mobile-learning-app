@@ -45,7 +45,7 @@ fn planned_task(test: &Value, roots: &BTreeMap<&str, &str>) -> Option<String> {
     Some(format!("{project}:{}", test["script"].as_str()?))
 }
 
-fn pin_lanes(plan: &mut Value, graph: &Value, lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>) -> Result<(), String> {
+pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>) -> Result<(), String> {
     let nodes = graph["graph"]["nodes"].as_object().ok_or("the Nx graph has no projects")?;
     let roots = nodes.iter().filter_map(|(name, node)| Some((node["data"]["root"].as_str()?, name.as_str()))).collect();
     let stages = plan.as_object_mut().and_then(|plan| plan.remove("stages")).ok_or("the test plan has no test lists")?;
