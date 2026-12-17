@@ -6227,3 +6227,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The hosted planner refused a complete Nx graph when it received the delayed spinner on stderr. A reproducing flow failed in 2.05 s before the fix. The complete-graph and partial-graph flows passed together in 1.90 s after the fix. The two contracts that failed in the hosted shard passed locally in 72.15 s.
 - A private-port probe of sccache 0.10.0 returned exit 2 on shutdown after the daemon with a one-second idle limit exited. A run with idle expiry disabled returned exit 0 after the same 2.5 seconds of inactivity. The wrapper now keeps its daemon for the session and still requires explicit shutdown and final statistics.
+
+### 2026-12-17 — #131 restore setup executables independently
+
+- The previous shared-compiler warm setup took 149 s and still called Cargo for the whole bundle. A local executor probe with Cargo doubled took 7.29 s to produce six declared outputs. After all six files were removed, Nx restored all six as executable in 4.93 s with no Cargo calls. An Orca source edit rebuilt only Orca and replayed the other five in 4.88 s.
+- The dispatch table now defines the setup executable set. The hosted setup joins pnpm before Nx runs the static MUSL targets. Each binary keeps the commit recorded when it was built. The GitHub artifact carries the restored or newly built files to the jobs of the same run.

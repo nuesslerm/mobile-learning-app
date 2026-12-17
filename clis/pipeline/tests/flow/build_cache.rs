@@ -70,6 +70,7 @@ fn each_way_around_a_cache_is_one_finding_naming_its_rule_file_and_line() {
         ("scripts/test.sh", "#!/bin/sh\nnx run-many -t test --skip-nx-cache\n", "nx-cache-bypass", 2),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: pnpm exec nx run crate-rca-service:cargo-build-native\n", "ci-shared-nx-cache", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf cache nx -- pnpm exec nx run-many -t cargo-build-native -p crate-rca-service,crate-rca-exec\n", "ci-shared-nx-cache", 3),
+        (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf cache nx -- pnpm exec nx run-many -t cargo-build-deploy\n", "ci-shared-nx-cache", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf test prepare --web\n", "ci-shared-nx-cache", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf ship eas --platform android\n", "ci-shared-nx-cache", 3),
         (".github/actions/build/action.yml", "runs:\n  steps:\n    - run: wf test backends up --only leetcode-backend\n", "ci-shared-compiler-cache", 3),

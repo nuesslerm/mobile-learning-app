@@ -1,5 +1,5 @@
 name: Install wf
-description: Build the run's static CLI bundle through the blob-backed Rust compiler cache.
+description: Restore or build each static CLI executable through Nx and sccache.
 inputs:
   pin-costs:
     description: Collect provider usage before compiling, using the cache bootstrap
@@ -22,13 +22,10 @@ runs:
         PIN_COSTS: ${{ inputs.pin-costs }}
         CARGO_TARGET_DIR: ${{ github.workspace }}/../../wf-cargo-target
       run: |
-        tree=$(git rev-parse HEAD:clis)
         # no package ships a wf bin any more; one left in node_modules would shadow this wf inside pnpm run
         rm -f node_modules/.bin/wf
-        root=$RUNNER_TOOL_CACHE/clis; sudo=$([ "$(id -u)" = 0 ] || echo sudo)
-        dir=$root/$tree
-        # External commands use the binaries beside wf.
-        bins="t3-serve conductor-serve orca-serve rca-exec wf-mimic wf"
+        sudo=$([ "$(id -u)" = 0 ] || echo sudo)
+        dir="$PWD/.agents/tmp/deploy-bins"
         cost_pid=
         if [ "$PIN_COSTS" = true ]; then
           placement=$RUNNER_TEMP/cache-placement
@@ -60,24 +57,25 @@ runs:
           jq -e '.placement | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
           printf 'WF_CACHE_COST_SNAPSHOT=%s\nWF_CACHE_USAGE=%s\n' "$WF_CACHE_COST_SNAPSHOT" "$WF_CACHE_USAGE" >> "$GITHUB_ENV"
         fi
-        export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
-        packages=(); for bin in $bins; do packages+=(-p "$bin"); done
-        started_ms=$(date +%s%3N)
+        export WF_CLI_DEPLOY_TARGET="$target" "CC_${target//-/_}=musl-gcc"
         test -x "$WF_CACHE_BOOTSTRAP"
-        (cd clis && "$WF_CACHE_BOOTSTRAP" cache sccache -- cargo build --locked --profile deploy --timings "${packages[@]}" --target "$target")
-        mkdir -p "$dir"
-        for bin in $bins; do install -m 755 "$CARGO_TARGET_DIR/$target/deploy/$bin" "$dir/$bin"; done
-        # the crates this build compiled, one CI unit each, so the report breaks the step down (U5e); best effort
-        page="$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html"
-        if [ -n "${started_ms:-}" ] && [ -f "$page" ]; then
-          ("$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms" || true) |
-            jq -c --arg runId "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" '
-              . + {msg:"cargo.build.timings", source:"ci-build", schemaVersion:1, runId:$runId, commit:$commit,
+        (
+          export PATH="$(dirname "$WF_CACHE_BOOTSTRAP"):$PATH"
+          wf cache sccache -- wf cache nx -- pnpm exec nx run-many -t cargo-build-deploy --parallel=1 --outputStyle=stream
+        )
+        external=$(jq -er '.[]' clis/wf/src/infrastructure/external-binaries.json)
+        for binary in wf $external; do
+          test -x "$dir/$binary"
+        done
+        for start in "$CARGO_TARGET_DIR"/cli-deploy-timings/*.start; do
+          [ -f "$start" ] || continue
+          ("$dir/wf" ci cargo-timings "${start%.start}.html" --started-ms "$(cat "$start")" || true) |
+            jq -c --arg runId "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" --arg binary "$(basename "$start" .start)" '
+              . + {msg:"cargo.build.timings", source:"ci-build", schemaVersion:1, runId:$runId, commit:$commit, binary:$binary,
                    ts:(now * 1000 | floor), level:(if .ok then "info" else "error" end),
                    outcome:(if .ok then "ok" else "error" end)}' >&2
-        fi
+        done
         echo "$dir" >> "$GITHUB_PATH"
-        echo "wf $tree at $dir"
     - uses: ./.github/actions/sccache-cache
       if: ${{ !cancelled() }}
       with:

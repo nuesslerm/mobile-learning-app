@@ -44,6 +44,7 @@ interface Metadata {
 type Dependencies = Record<string, string | { workspace?: boolean; path?: string }>;
 interface Manifest {
   package?: { name: string; metadata?: Metadata };
+  bin?: { name: string }[];
   workspace?: { members?: string[]; dependencies?: Record<string, { path?: string }> };
   dependencies?: Dependencies;
   'dev-dependencies'?: Dependencies;
@@ -60,6 +61,7 @@ interface Feature {
 }
 interface Crate {
   name: string;
+  binaries: string[];
   architecture: string | undefined;
   dir: string;
   manifest: string;
@@ -115,6 +117,7 @@ function crates(root: string, manifest: string): Crate[] {
     }
     return {
       name: pkg.name,
+      binaries: (m.bin ?? []).map(({ name }) => name),
       architecture: pkg.metadata?.arch?.type,
       dir: relative(root, resolve(root, dir)),
       manifest,
@@ -413,6 +416,9 @@ const RCA_EXEC = 'rca-exec';
 const RCA_BINS = '.agents/tmp/rca-bins';
 const RCA_BINARIES = [RCA_SERVICE, RCA_EXEC];
 const NATIVE_BUILD = 'cargo-build-native';
+const DEPLOY_BUILD = 'cargo-build-deploy';
+const DEPLOY_BINS = '.agents/tmp/deploy-bins';
+const WF_EXTERNAL = 'clis/wf/src/infrastructure/external-binaries.json';
 const withModuleTags = (project: string, module: TestModule, task: RustTask): RustTask => ({
   ...task,
   metadata: { tags: [`ring:${module.layer}`, `package:${project}`, 'language:rust'] },
@@ -427,7 +433,7 @@ const withCiTags = (targets: Record<string, RustTask | undefined>): Record<strin
 
 // Nx re-runs the plugin when a matched file changes. Package scripts declare crate dependencies and contract modules declare targets.
 export const createNodes: CreateNodes = [
-  '**/{Cargo.toml,package.json,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
+  '**/{Cargo.toml,package.json,wf/src/infrastructure/external-binaries.json,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
   (files: readonly string[], _options: unknown, context: CreateNodesContext) => {
     const root = context.workspaceRoot;
     const workspaces = files.filter(
@@ -469,6 +475,17 @@ export const createNodes: CreateNodes = [
       process.stderr.write(`tooling/nx/rust.ts: ${reason}\n`);
       throw new Error(reason);
     };
+    const deployBins = new Set<string>();
+    if (all.has('wf')) {
+      const external = JSON.parse(readFileSync(join(root, WF_EXTERNAL), 'utf8')) as Record<string, string>;
+      for (const name of ['wf', ...Object.values(external)]) {
+        const crate = named(WF_EXTERNAL)(name);
+        if (heldBy(crate) || !crate.binaries.includes(name)) {
+          throw new Error(`${WF_EXTERNAL}: ${name} requires its own Nx crate and a matching Cargo binary`);
+        }
+        deployBins.add(name);
+      }
+    }
     // the crates given and every crate they reach through path dependencies
     const closure = (start: Crate[], dependencies = (c: Crate) => c.deps): Crate[] => {
       const seen = new Map<string, Crate>();
@@ -727,7 +744,9 @@ export const createNodes: CreateNodes = [
         ];
       }));
       const buildNative: Record<string, RustTask> = {};
-      if (RCA_BINARIES.includes(c.name)) {
+      const buildsRca = RCA_BINARIES.includes(c.name);
+      const buildsDeploy = deployBins.has(c.name);
+      if (buildsRca || buildsDeploy) {
         const sources = closure([c], (crate) => crate.buildDeps);
         const projects = [...new Set(sources.slice(1).map(projectOf))];
         const inputs: Input[] = [
@@ -741,19 +760,39 @@ export const createNodes: CreateNodes = [
           { input: 'rustProduction', projects },
           lockSlice(c.manifest, [c.name]),
         ];
-        const command = [
-          "host=$(rustc -vV | sed -n 's/^host: //p')",
-          'test -n "$host"',
-          `target="$PWD/${dirname(c.manifest)}/target"`,
-          `cargo build --locked --target "$host" --target-dir "$target" -p ${c.name} --bin ${c.name} --manifest-path ${c.manifest}`,
-          `mkdir -p ${RCA_BINS}`,
-          `install -m 755 "$target/$host/debug/${c.name}" ${RCA_BINS}/${c.name}`,
-        ].join(' && ');
-        buildNative[NATIVE_BUILD] = {
-          ...rustTask(inputs, command),
-          outputs: [`{workspaceRoot}/${RCA_BINS}/${c.name}`],
-          metadata: { job: 'build', tags: [`package:${projectOf(c)}`, 'language:rust'] },
+        const artifact = (dir: string, binary: string, command: string[], extraInputs: Input[], job: string): RustTask => {
+          const output = `${dir}/${c.name}`;
+          const commands = [...command, `mkdir -p ${dir}`, `install -m 755 "${binary}" ${output}`];
+          return {
+            ...rustTask([...inputs, ...extraInputs], commands.join(' && ')),
+            outputs: [`{workspaceRoot}/${output}`],
+            metadata: { job, tags: ['ring:bin', `package:${projectOf(c)}`, 'language:rust'] },
+          };
         };
+        const binary = `-p ${c.name} --bin ${c.name} --manifest-path ${c.manifest}`;
+        if (buildsRca) {
+          buildNative[NATIVE_BUILD] = artifact(RCA_BINS, `$target/$host/debug/${c.name}`, [
+            "host=$(rustc -vV | sed -n 's/^host: //p')",
+            'test -n "$host"',
+            `target="$PWD/${dirname(c.manifest)}/target"`,
+            `cargo build --locked --target "$host" --target-dir "$target" ${binary}`,
+          ], [], 'build');
+        }
+        if (buildsDeploy) {
+          buildNative[DEPLOY_BUILD] = artifact(DEPLOY_BINS, `$CARGO_TARGET_DIR/$WF_CLI_DEPLOY_TARGET/deploy/${c.name}`, [
+            'test -n "$WF_CLI_DEPLOY_TARGET" && test -n "$CARGO_TARGET_DIR"',
+            'build_sha=$(git rev-parse HEAD)',
+            'started=$(date +%s%3N)',
+            `WF_BUILD_SHA="$build_sha" cargo build --locked --profile deploy --timings --target "$WF_CLI_DEPLOY_TARGET" ${binary}`,
+            'timings="$CARGO_TARGET_DIR/cli-deploy-timings"',
+            'mkdir -p "$timings"',
+            `cp "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" "$timings/${c.name}.html"`,
+            `printf '%s\\n' "$started" > "$timings/${c.name}.start"`,
+          ], [
+            { runtime: 'musl-gcc --version' },
+            ...['WF_CLI_DEPLOY_TARGET', 'CC_x86_64_unknown_linux_musl', 'CFLAGS_x86_64_unknown_linux_musl', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER', 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS'].map((env) => ({ env })),
+          ], 'wf-build');
+        }
       }
       const usesRca = RCA_BINARIES.every((name) => c.integration.uses.includes(name));
       const withRcaBins = (t: RustTask): RustTask =>

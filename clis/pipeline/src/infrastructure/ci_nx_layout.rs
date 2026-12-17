@@ -407,8 +407,7 @@ fn layout(rest: &[String]) -> Option<i32> {
     Some(0)
 }
 
-/// The one `setup` job every other job needs: it builds `wf` (cached by the build action) while `pnpm install` runs beside it, then one `wf ci plan setup` reads the Nx graph, the affected set and the lane tags
-/// and writes the outputs the lane jobs read (per lane whether it has work, and its shard count and matrix), the nx graph and the test plan. `lanes` is each lane and whether it is a runtime lane.
+/// Setup installs packages beside runner preparation, restores or builds the CLI targets, and writes the graph and lane matrices.
 fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
     let mut outputs = serde_json::Map::new();
     let out = |key: &str| json!(format!("${{{{ steps.plan.outputs.{key} }}}}"));
@@ -428,12 +427,12 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}}),
         json!({"uses": "./.github/actions/mla-registry"}),
         json!({"id": "pnpm-packages", "uses": "./.github/actions/package-cache", "with": {"manager": "pnpm", "mode": "restore"}}),
-        json!({"name": "pnpm install, beside the wf build", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
+        json!({"name": "pnpm install, beside runner preparation", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
         json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
         json!({"id": "cargo-packages", "uses": "./.github/actions/package-cache", "with": {"manager": "cargo", "mode": "restore"}}),
         azure_nx_cache_step(),
-        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "pnpm install, joined", "run": join}),
+        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"},
             "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from SUPABASE_DB_URL --github-output"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "clis", "path": "${{ runner.temp }}/clis-bin", "retention-days": 1, "if-no-files-found": "error"}}),
@@ -661,11 +660,11 @@ mod tests {
         let mut keys: Vec<&str> = job["outputs"].as_object().unwrap().keys().map(String::as_str).collect();
         keys.sort_unstable();
         assert_eq!(keys, ["affected", "macos", "rust-flow", "rust_flow_count", "rust_flow_matrix"]);
-        // And wf is built and the pnpm install runs beside it, joined before the plan step
+        // And pnpm installs beside runner preparation, then Nx can build wf before planning lanes
         let steps = job["steps"].as_array().unwrap();
         let at = |f: &dyn Fn(&Value) -> bool| steps.iter().position(f).unwrap();
-        let (install, build, join, plan) = (at(&|s| s["name"] == "pnpm install, beside the wf build"), at(&|s| s["uses"] == "./.github/actions/build-wf"), at(&|s| s["name"] == "pnpm install, joined"), at(&|s| s["id"] == "plan"));
-        assert!(install < build && build < join && join < plan);
+        let (install, prepare, join, build, plan) = (at(&|s| s["name"] == "pnpm install, beside runner preparation"), at(&|s| s["uses"] == "./.github/actions/setup-job"), at(&|s| s["name"] == "pnpm install, joined"), at(&|s| s["uses"] == "./.github/actions/build-wf"), at(&|s| s["id"] == "plan"));
+        assert!(install < prepare && prepare < join && join < build && build < plan);
         for (manager, consumer) in [("pnpm", install), ("cargo", build)] {
             let restore = at(&|s| s["with"] == json!({"manager": manager, "mode": "restore"}));
             let save = at(&|s| s["with"] == json!({"manager": manager, "mode": "save"}));

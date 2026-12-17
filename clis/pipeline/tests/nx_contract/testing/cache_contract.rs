@@ -51,6 +51,32 @@ fn each_rca_executable_is_a_separate_cached_input_to_integration_tests() {
 }
 
 #[test]
+fn each_setup_executable_is_a_separate_cached_deploy_output() {
+    // Given wf's external dispatch table and the real build targets
+    let root = repo_root();
+    let external: std::collections::BTreeMap<String, String> =
+        serde_json::from_slice(&std::fs::read(root.join("clis/wf/src/infrastructure/external-binaries.json")).unwrap()).unwrap();
+    let result = Command::new(root.join("node_modules/.bin/nx")).args(["graph", "--print"]).current_dir(root).env("NX_DAEMON", "false").output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    let graph: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let projects = graph["graph"]["nodes"].as_object().unwrap();
+    let binaries: BTreeSet<_> = external.into_values().chain(["wf".into()]).collect();
+
+    // When the setup deploy targets are compared with the dispatch table
+    let owners: BTreeSet<_> = projects.iter().filter(|(_, node)| node["data"]["targets"].get("cargo-build-deploy").is_some()).map(|(name, _)| name.clone()).collect();
+
+    // Then each binary has one cache owner and each owner restores precisely that file
+    assert_eq!(owners, binaries.iter().map(|name| format!("crate-{name}")).collect());
+    for binary in binaries {
+        let target = &projects[&format!("crate-{binary}")]["data"]["targets"]["cargo-build-deploy"];
+        assert_eq!(target["cache"], true);
+        assert_eq!(target["metadata"]["job"], "wf-build");
+        assert_eq!(target["outputs"], serde_json::json!([format!("{{workspaceRoot}}/.agents/tmp/deploy-bins/{binary}")]));
+        assert!(target["options"]["command"].as_str().unwrap().contains(&format!("-p {binary} --bin {binary} ")));
+    }
+}
+
+#[test]
 fn every_contract_test_has_one_cached_nx_target() {
     // Given the contract binary's test catalog and the real Nx graph
     let exe = std::env::current_exe().unwrap();

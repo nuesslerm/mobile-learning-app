@@ -61,7 +61,7 @@ jobs:
         with:
           manager: pnpm
           mode: restore
-      - name: "pnpm install, beside the wf build"
+      - name: "pnpm install, beside runner preparation"
         run: "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"
       - uses: ./.github/actions/setup-job
         with:
@@ -84,18 +84,18 @@ jobs:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
           account: "${{ vars.AZURE_NX_CACHE_ACCOUNT }}"
           identity: "${{ vars.AZURE_NX_CACHE_IDENTITY }}"
-      - name: "This commit's wf"
-        uses: ./.github/actions/build-wf
-        with:
-          prepare-artifact: true
-          pin-costs: true
-          bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
       - name: "pnpm install, joined"
         run: |-
           source libraries/waits/sh/wait.sh
           waits_until "pnpm install completion" --within 15m -- test -f "$RUNNER_TEMP/pnpm.exit"
           cat "$RUNNER_TEMP/pnpm.log"
           test "$(cat "$RUNNER_TEMP/pnpm.exit")" = 0
+      - name: "This commit's wf"
+        uses: ./.github/actions/build-wf
+        with:
+          prepare-artifact: true
+          pin-costs: true
+          bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
       - id: plan
         name: "The affected lanes, the test plan and the shards per lane"
         env:
