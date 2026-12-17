@@ -6280,3 +6280,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - An edit to one knowledge source file changed its own key out of seven deploy executable keys. Real Nx snapshots took 4.87 s before the edit, 4.89 s with the edit and 6.22 s after restoration. The restored keys matched the first snapshot. Restoring the old Cargo dependency made the graph reject the link in 4.65 s. The independent graph loaded in 4.68 s.
 - The old and new router and the checkout launcher returned identical output and exit codes for six help and command shapes. The Mac debug router changed from 125,078,752 to 124,446,288 bytes. Seven knowledge flows, fifteen launcher flows and nine router flows passed. The local postinstall fixture confirmed all seven packages come from the hosted dispatch inventory.
+
+### 2026-12-17 — #131 require the build-cache policy during hosted setup
+
+- The real policy scan took 3.20 s for 5,085 files on the Mac and reported zero findings and zero baseline entries. The generated job runs it once after the current commit's CLI builds and before it publishes the test plan and binaries. The generated graph still schedules 893 tasks.
+- Eleven layout units and nineteen cache flows passed. Both retired compiler driver values now fail before launching the requested command. The disk and shared blob flows still pass. Strict Clippy, actionlint and workflow drift checks passed.

@@ -93,6 +93,8 @@ jobs:
           prepare-artifact: true
           pin-costs: true
           bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
+      - name: "Enforce build cache policy"
+        run: "wf check --build-cache"
       - id: plan
         name: "The affected lanes, the test plan and the shards per lane"
         env:

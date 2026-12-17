@@ -12,7 +12,6 @@ pub(super) enum Nx {
 pub(super) enum Sccache {
     Disk,
     Blob,
-    External,
 }
 
 pub(super) struct Drivers {
@@ -60,8 +59,7 @@ impl Drivers {
             Some(value) => match value.as_str() {
                 Some("disk") => Sccache::Disk,
                 Some("blob") => Sccache::Blob,
-                Some("github-actions" | "off") => Sccache::External,
-                _ => return Err("sccache must be disk, blob, github-actions, or off"),
+                _ => return Err("sccache must be disk or blob"),
             },
         };
         Ok(Self { nx, sccache })

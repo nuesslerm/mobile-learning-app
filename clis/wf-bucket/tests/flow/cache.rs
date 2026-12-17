@@ -360,6 +360,23 @@ fn cache_drivers_are_selected_independently_by_the_config_file() {
 }
 
 #[test]
+fn a_retired_compiler_driver_is_refused_before_the_command_runs() {
+    // Given a user's cache config selecting a retired driver
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join(".config/wf/cache.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let opts = RunOpts::default().clean_env().env("HOME", home.path().to_str().unwrap());
+    for driver in ["off", "github-actions"] {
+        std::fs::write(&config, serde_json::json!({"sccache": driver}).to_string()).unwrap();
+        // When a command asks the compiler wrapper to run it
+        let result = run_wf(&["cache", "sccache", "--", "sh", "-c", "echo started"], &opts);
+        // Then the command never starts and the error names the supported drivers
+        assert_eq!((result.exit_code, result.stdout.as_str()), (1, ""), "{result:?}");
+        assert!(result.stderr.contains("sccache must be disk or blob"), "{result:?}");
+    }
+}
+
+#[test]
 fn given_no_cache_config_when_nx_requests_a_result_then_the_shared_blob_cache_answers() {
     // Given a developer home without a cache config and a shared store holding one result
     let home = tempfile::tempdir().unwrap();
@@ -387,7 +404,7 @@ fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
     let home = tempfile::tempdir().unwrap();
     let config = home.path().join(".config/wf/cache.json");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
-    std::fs::write(&config, r#"{"nx":{"driver":"azure","account":"fixturecache"},"sccache":"off"}"#).unwrap();
+    std::fs::write(&config, r#"{"nx":{"driver":"azure","account":"fixturecache"}}"#).unwrap();
     let calls = home.path().join("az-calls");
     create_stub(&home.path().join("az"), r#"echo called >> "$HOME/az-calls"; echo 'AADSTS700024: fixture-secret-assertion' >&2; exit 1"#);
     let opts = RunOpts::default().clean_env().bin_dir(home.path()).cwd(home.path()).env("HOME", home.path().to_str().unwrap());

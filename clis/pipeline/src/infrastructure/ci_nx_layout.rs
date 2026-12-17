@@ -433,6 +433,7 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         azure_nx_cache_step(),
         json!({"name": "pnpm install, joined", "run": join}),
         json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
+        json!({"name": "Enforce build cache policy", "run": "wf check --build-cache"}),
         json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"},
             "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from SUPABASE_DB_URL --github-output"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "clis", "path": "${{ runner.temp }}/clis-bin", "retention-days": 1, "if-no-files-found": "error"}}),
@@ -646,11 +647,13 @@ mod tests {
         let mut keys: Vec<&str> = job["outputs"].as_object().unwrap().keys().map(String::as_str).collect();
         keys.sort_unstable();
         assert_eq!(keys, ["affected", "macos", "rust-flow", "rust_flow_count", "rust_flow_matrix"]);
-        // And pnpm installs beside runner preparation, then Nx can build wf before planning lanes
+        // And pnpm installs beside runner preparation, then this commit's wf checks the cache policy before planning lanes
         let steps = job["steps"].as_array().unwrap();
         let at = |f: &dyn Fn(&Value) -> bool| steps.iter().position(f).unwrap();
         let (install, prepare, join, build, plan) = (at(&|s| s["name"] == "pnpm install, beside runner preparation"), at(&|s| s["uses"] == "./.github/actions/setup-job"), at(&|s| s["name"] == "pnpm install, joined"), at(&|s| s["uses"] == "./.github/actions/build-wf"), at(&|s| s["id"] == "plan"));
-        assert!(install < prepare && prepare < join && join < build && build < plan);
+        let policy = at(&|s| s["run"] == "wf check --build-cache");
+        assert!(install < prepare && prepare < join && join < build && build < policy && policy < plan);
+        assert!(steps[policy].get("if").is_none());
         for (manager, consumer) in [("pnpm", install), ("cargo", build)] {
             let restore = at(&|s| s["with"] == json!({"manager": manager, "mode": "restore"}));
             let save = at(&|s| s["with"] == json!({"manager": manager, "mode": "save"}));
