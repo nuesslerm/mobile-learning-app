@@ -1,7 +1,7 @@
 //! Against the deployed service (REPORTING_SERVICE_BASE_URL, default http://reporting-service:8791): what it logs reaches BetterStack.
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_a_request_in_a_fresh_trace_when_the_deployed_service_answers_then_its_log_line_reaches_betterstack() {
     let base = std::env::var("REPORTING_SERVICE_BASE_URL").unwrap_or_else(|_| "http://reporting-service:8791".to_string());
     let line = service_kit::e2e::logged_request(&format!("{base}/health")).await;
@@ -19,7 +19,7 @@ async fn get(path: &str) -> (u16, serde_json::Value) {
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_service_when_health_is_asked_then_it_is_ok_with_its_rows_and_the_pushed_commit() {
     // When health is asked
     let (status, health) = get("/health").await;
@@ -30,7 +30,7 @@ async fn given_the_deployed_service_when_health_is_asked_then_it_is_ok_with_its_
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_service_when_a_metrics_window_is_asked_then_it_answers_points_and_refuses_an_unknown_window() {
     // When a series is asked for the default window and then for a window that does not exist
     let (status, series) = get("/api/metrics/series").await;
@@ -41,7 +41,7 @@ async fn given_the_deployed_service_when_a_metrics_window_is_asked_then_it_answe
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_service_when_the_report_pages_are_asked_then_current_headroom_and_plans_answer_their_shape() {
     // When the current samples, the headroom report and the plan list are asked
     let ((current_status, current), (headroom_status, headroom), (plans_status, plans)) = (get("/api/metrics/current").await, get("/api/headroom").await, get("/api/plans").await);
@@ -52,7 +52,7 @@ async fn given_the_deployed_service_when_the_report_pages_are_asked_then_current
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_service_when_an_unknown_path_or_a_write_is_sent_then_it_is_not_found() {
     // When a path that is not served is read and a write is sent to a served one
     let (missing, body) = get("/api/not-served").await;

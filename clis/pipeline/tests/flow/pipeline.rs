@@ -59,7 +59,7 @@ impl Workspace {
         w.write("repo/package.json", r#"{"name":"ws","scripts":{"typecheck":"tsc"}}"#);
         w.write("repo/libraries/lib/package.json", r#"{"name":"lib","scripts":{"typecheck":"tsc","test:unit":"vitest"}}"#);
         w.write("repo/frontend/app/package.json", r#"{"name":"app","dependencies":{"lib":"workspace:*"},"scripts":{"test:flow":"vitest","typecheck":"tsc","lint":"eslint"}}"#);
-        w.write("repo/backend/svc/package.json", r#"{"name":"svc","scripts":{"test:unit":"vitest","test:verify:deployed":"vitest"}}"#);
+        w.write("repo/backend/svc/package.json", r#"{"name":"svc","scripts":{"test:unit":"vitest"}}"#);
         for (name, header) in [
             ("typing", "platform: android\nagainst: update\npackages: frontend/app\ntimeout: 60\nunits: problem=two-sum; problem=valid-palindrome\nfocus: true\n"),
             ("svc", "platform: browser\nagainst: export\npackages: backend/svc\nfocus: true\n"),
@@ -377,7 +377,12 @@ fn ci_plans_tasks_a_change_reaches_and_runs_pinned_lanes() {
     w.write("repo/backend/svc/main.ts", "x");
     w.write("repo/README.md", "docs");
     w.commit("three");
-    let (v, _) = w.plan("HEAD~1");
+    w.write("deploy-graph.json", &json!({"graph": {"nodes": {"svc": {"data": {"root": "backend/svc", "targets": {
+        "cargo-build-deployment-probe-service": {"metadata": {"deploymentProbe": {"crate": "service", "dir": "backend/svc/service", "owner": "svc"}}}
+    }}}}, "dependencies": {}}}).to_string());
+    let result = w.wf(&["ci", "plan", "tests", "--changed", "--base", "HEAD~1", "--json"], &[("WF_NX_GRAPH_FILE", w.path("deploy-graph.json"))]);
+    assert_eq!(result.exit_code, 0, "{}\n{}", result.stdout, result.stderr);
+    let v = last_json(&result);
     // Then the service's deployment verification suite and unit tests come in, the root runs its typecheck, the app's flow tests are out,
     // and the e2e stages are the focused tests as before
     assert_eq!(labels(tasks_by_kind(&v, &["deployment-verification"])), [("deployment-verification", "svc")], "{v}");
@@ -1016,23 +1021,34 @@ fn a_pinned_lane_runs_only_its_exact_nx_tasks_even_when_its_name_is_new() {
 
 #[test]
 fn deployment_verification_passes_expected_revisions_to_a_manual_lane_and_refuses_hosted_execution() {
-    // Given a pinned deployment plan and an Nx stub that records the revisions
+    // Given a pinned deployment plan and a probe that records the revision it checks
     let w = Workspace::new("wf-deployment-lane-");
     let sha = w.git(&["rev-parse", "HEAD"]);
     let plan = json!({"sha": sha, "lanes": {"deployment-verification": ["run:deployment-verification"]}, "tests": [
-        {"kind": "deployment-verification", "lane": "deployment-verification", "nxTask": "crate-orca-serve:cargo-verify-deployed", "unit": "crate-orca-serve", "crate": "orca-serve"}
+        {"kind": "deployment-verification", "lane": "deployment-verification", "nxTask": "crate-orca-serve:cargo-build-deployment-probe-orca-serve", "unit": "crate-orca-serve", "deploymentOwner": "crate-orca-serve", "crate": "orca-serve", "dir": "backend/svc"}
     ]});
     w.write("pinned.json", &plan.to_string());
-    w.s.stub("nx", "printf '%s\n' \"$WF_EXPECTED_REVISIONS\" >> \"$(dirname \"$0\")/nx.log\"");
-    // When the lane runs manually, then Nx and the summary receive the expected service revision
+    w.s.stub("probe", r#"test "$*" = '--ignored --test-threads=1' || exit 2
+printf '%s\n' "$WF_EXPECTED_REVISIONS" >> "$PROBE_LOG"
+test -z "$PROBE_FAIL""#);
+    w.s.stub("nx", r#"printf '%s\n' "$*" >> "$(dirname "$0")/nx.log"
+mkdir -p .agents/tmp/deployment-probes
+cp "$(dirname "$0")/probe" .agents/tmp/deployment-probes/orca-serve"#);
+    // When the lane runs manually, Then the executable and summary receive the expected revision
     let path = w.path("pinned.json");
     let args = ["test", "run", "--lane", "deployment-verification", "--plan", &path];
-    let result = w.wf(&args, &[("GITHUB_ACTIONS", "false".to_string())]);
+    let result = w.wf(&args, &[("GITHUB_ACTIONS", "false".to_string()), ("PROBE_LOG", w.path("probe.log"))]);
     assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     let summary = last_json(&result);
-    assert_eq!(summary["kinds"][0]["target"], "cargo-verify-deployed");
+    assert_eq!(summary["kinds"][0]["target"], "cargo-build-deployment-probe-orca-serve");
+    assert_eq!(summary["kinds"][1]["verdict"], "pass");
     assert_eq!(summary["expectedRevisions"][0]["commit"], sha);
-    assert_eq!(w.s.calls("nx"), [json!({"orca-serve": sha}).to_string()]);
+    assert_eq!(std::fs::read_to_string(w.path("probe.log")).unwrap().trim(), json!({"orca-serve": sha}).to_string());
+    // When the live probe fails on the same inputs, Then the previous success does not replay
+    let failed = w.wf(&args, &[("GITHUB_ACTIONS", "false".to_string()), ("PROBE_LOG", w.path("probe.log")), ("PROBE_FAIL", "1".into())]);
+    assert_eq!(failed.exit_code, 1, "{}{}", failed.stdout, failed.stderr);
+    assert_eq!(last_json(&failed)["kinds"][1]["verdict"], "fail");
+    assert_eq!(std::fs::read_to_string(w.path("probe.log")).unwrap().lines().count(), 2);
     // When hosted CI requests the same lane, then Nx is untouched
     w.s.forget("nx");
     let hosted = w.wf(&args, &[("GITHUB_ACTIONS", "true".to_string())]);

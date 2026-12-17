@@ -6253,3 +6253,10 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Hosted task spans for the old T3 chain and CLI E2E group units were 434.103 s and 364.295 s. The local old suites passed in 126.98 s and 131.26 s. Four independently keyed modules now own each suite. The local split suites passed all eight contracts in 139.95 s and 140.39 s, respectively, with two test threads per suite. Replicated setup adds work. Independent hosted timings will establish the new critical path.
 - The full planner lists each of the eight modules once in rust-flow. The split preserves every file mutation, every manifest-relative reference check, both planner cases, and cold, warm and restored-input replay. Cache assertions now also require the test command to succeed.
+
+### 2026-12-17 — #131 cache deployment probe binaries
+
+- The previous graph carried five live verification targets without cached results and one build-cache policy baseline. Source discovery now emits five cached binary preparations. The manual lane executes the prepared binaries against the live service on each invocation. The hosted planner still excludes the manual lane.
+- The real Nx contract passed in 21.92 s. The first invocation compiled the probe once and observed success. After deleting the executable and changing the observed response, Nx restored the executable with no compile call and the lane returned failure. An RCA probe-source edit moved only RCA's key. An Orca flow-test edit moved none, and an Orca production edit moved only Orca's probe key.
+- The actual RCA probe built through sccache in a 6.835 s wrapper session with a warm local Cargo target. Its four migrated HTTP checks passed against the actual loopback service in 0.43 s. The 33 pipeline flow cases, manual-versus-hosted planning units, graph policy and strict Clippy passed.
+- The other four native probe executables staged successfully through the same compiler wrapper in 19.50–56.26 s each. A direct preparation call without the configured compiler wrapper was refused before Cargo ran.

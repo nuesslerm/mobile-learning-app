@@ -35,6 +35,7 @@ pub mod ci_trend;
 pub mod ci_units;
 pub mod copy_closure;
 pub mod dead_refs;
+pub(crate) mod deployment_probe;
 pub mod device_run;
 pub mod e2e_backends;
 pub mod e2e_run;

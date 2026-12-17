@@ -162,8 +162,8 @@ carries is inferred:
   run and job, duration, outcome and the fields needed to compare or diagnose it.
   Keep command results on stdout. For example, `cache.session.finished` has
   separate structured fields for compiler, WebDAV and store activity.
-- **Proof at the sink**: each service's `rs/tests/deployed_verification.rs` (its
-  `test:verify:deployed`, run by CI's deployment-verification stage after the deploy) requests
+- **Proof at the sink**: each service's `tests/deployed_verification.rs`, run
+  by `wf test run --lane deployment-verification` after deployment, requests
   the deployed service in a fresh trace and polls the backend logs table until
   that request's `http.request` line arrives, carrying the inferred attributes
   above (`service_kit::e2e`).

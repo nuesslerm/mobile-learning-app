@@ -2,7 +2,7 @@ Usage: wf test [options] <run|prepare|backends|drift|publish|results|goldens|ios
 
 The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
 `wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
-`wf test run --lane deployment-verification` checks deployed services and their expected revisions on a manual run.
+`wf test run --lane deployment-verification` prepares cached probe executables and checks deployed services and their expected revisions on a manual run.
 
 Actions:
   prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
@@ -33,7 +33,7 @@ Actions:
                          Nx replays tasks with matching inputs and runs the rest. Package lanes group exact targets by project set,
                          with --parallel defaulting to 4. Integration and CLI e2e tasks run one at a time. The lane attempts every
                          batch and prints {ok, lane, kinds:[{kind, target, projects, verdict, durationS}], expectedRevisions}.
-                         The deployment-verification lane passes WF_EXPECTED_REVISIONS by service name and lists {app, commit, why}.
+                         Nx restores or prepares the deployment probe executables. The lane runs them against the live service on every invocation and passes WF_EXPECTED_REVISIONS by service name.
                          Browser and device lanes print {ok, lane, ran, cached, units, warms}. --probe prints which tests would run
                          and why. --fresh or test flags after -- give browser and device tests a nonce while keeping Nx and the shared
                          build cache enabled. --shard <i>/<n> selects the i-th part of the pinned assignment and verifies its count.

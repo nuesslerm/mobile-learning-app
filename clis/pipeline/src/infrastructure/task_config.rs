@@ -33,8 +33,8 @@ pub(crate) fn relevant(file: &str) -> bool {
 
 fn managed(target: &str) -> bool {
     matches!(target, "lint" | "check:imports" | "typecheck" | "test:unit" | "test:flow" | "test:integration")
-        || (target.starts_with("cargo-") && target != "cargo-verify-deployed")
-        || ["lint:", "test:unit:", "test:flow:", "e2e-", "replay-"].iter().any(|prefix| target.starts_with(prefix))
+        || target.starts_with("cargo-")
+        || ["lint:", "test:unit:", "test:flow:", "test:verify:", "e2e-", "replay-"].iter().any(|prefix| target.starts_with(prefix))
 }
 
 fn path_input(path: &str) -> bool {

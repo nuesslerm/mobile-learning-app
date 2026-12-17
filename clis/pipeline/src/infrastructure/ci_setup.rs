@@ -42,11 +42,11 @@ pub(crate) fn lane_projects(graph: &Value, scope: LanePlanScope) -> LaneProjects
 }
 
 fn planned_task(test: &Value, roots: &BTreeMap<&str, &str>) -> Option<String> {
+    if test["kind"] == "deployment-verification" {
+        return Some(format!("{}:{}", test["project"].as_str()?, test["target"].as_str()?));
+    }
     if let Some(krate) = test["crate"].as_str() {
-        let target = test["target"].as_str().map(str::to_string).or_else(|| test["kind"].as_str().map(|kind| match kind {
-            "deployment-verification" => "cargo-verify-deployed".to_string(),
-            _ => format!("cargo-{kind}"),
-        }))?;
+        let target = test["target"].as_str().map(str::to_string).or_else(|| test["kind"].as_str().map(|kind| format!("cargo-{kind}")))?;
         return Some(format!("crate-{krate}:{target}"));
     }
     if let Some(platform) = test["platform"].as_str() {
@@ -311,12 +311,12 @@ mod tests {
         let mut graph = graph();
         graph["graph"]["nodes"]["pkg"]["data"]["root"] = json!("frontend/pkg");
         graph["graph"]["nodes"]["pkg"]["data"]["tags"] = json!([]);
-        for (project, target) in [("crate-a", "cargo-verify-deployed"), ("pkg", "test:verify:deployed")] {
+        for (project, target) in [("crate-a", "cargo-build-deployment-probe-a"), ("pkg", "cargo-build-deployment-probe-b")] {
             graph["graph"]["nodes"][project]["data"]["targets"][target] = json!({"metadata": {"tags": ["run:deployment-verification"]}});
         }
         let mut local = json!({"tasks": [
-            {"kind": "deployment-verification", "crate": "a"},
-            {"kind": "deployment-verification", "package": "pkg", "dir": "frontend/pkg", "script": "test:verify:deployed"}
+            {"kind": "deployment-verification", "project": "crate-a", "target": "cargo-build-deployment-probe-a", "crate": "a"},
+            {"kind": "deployment-verification", "project": "pkg", "target": "cargo-build-deployment-probe-b", "crate": "b"}
         ]});
         let mut hosted = local.clone();
         // When each planner pins the graph, then only the local plan includes both exact tasks
@@ -327,7 +327,7 @@ mod tests {
         assert_eq!(local["lanes"]["deployment-verification"], json!(["run:deployment-verification"]));
         let tasks = super::super::test_plan::lane_entries(&local, "deployment-verification");
         assert_eq!(tasks.iter().map(|test| test["nxTask"].as_str().unwrap()).collect::<Vec<_>>(), [
-            "crate-a:cargo-verify-deployed", "pkg:test:verify:deployed"
+            "crate-a:cargo-build-deployment-probe-a", "pkg:cargo-build-deployment-probe-b"
         ]);
     }
 

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-const SCRIPTS: [(&str, &str); 10] = [
+const SCRIPTS: [(&str, &str); 9] = [
     ("flow", "test:flow"),
     ("contract", "test:contract"),
     ("typecheck", "typecheck"),
@@ -21,7 +21,6 @@ const SCRIPTS: [(&str, &str); 10] = [
     ("integration", "test:integration"),
     ("e2e", "test:cli-e2e"),
     ("e2e-smoke", "test:cli-e2e-smoke"),
-    ("deployment-verification", "test:verify:deployed"),
 ];
 
 /// The workspace root is a package too: in scope when a file outside every package changed, for its typecheck only (its
@@ -171,6 +170,14 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
         out.push(json!({ "kind": kind, "package": name, "dir": task.project.dir, "script": target, "command": format!("pnpm exec nx run {name}:{target}"), "why": [why] }));
     }
     out.extend(crate_tests(root, scope, packages, every)?);
+    let mut selected: BTreeMap<String, &str> = in_scope.iter().map(|(name, _, why)| (name.clone(), why.as_str())).collect();
+    for task in &out {
+        if let (Some(name), Some(why)) = (task["crate"].as_str(), task["why"][0].as_str()) {
+            selected.entry(format!("crate-{name}")).or_insert(why);
+        }
+    }
+    let probes = deployed_verification_entries(graph, &selected)?;
+    out.extend(probes);
     Ok(out)
 }
 
@@ -510,15 +517,32 @@ fn integration_entry(root: &Path, c: &Crate, reason: &str) -> Vec<Value> {
     std::iter::once(rest).chain(groups).collect()
 }
 
-/// The deployed service asked over its real interface (`tests/deployed_verification.rs`): a crate that
-/// builds a service image has one, and it runs when the crate is reached, as a package's `test:verify:deployed` does.
-fn deployed_verification_entry(root: &Path, c: &Crate, reason: &str) -> Option<Value> {
-    root.join(&c.dir).join("tests/deployed_verification.rs").is_file().then(|| json!({ "kind": "deployment-verification", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo test --locked -p {} --test deployed_verification --manifest-path {} -- --ignored --test-threads=1", c.name, c.manifest), "why": [reason] }))
+fn deployed_verification_entries(graph: &Value, selected: &BTreeMap<String, &str>) -> Result<Vec<Value>, String> {
+    let mut entries = Vec::new();
+    for (project, node) in graph["graph"]["nodes"].as_object().into_iter().flatten() {
+        for (target, config) in node["data"]["targets"].as_object().into_iter().flatten() {
+            let Some(probe) = config["metadata"].get("deploymentProbe") else { continue };
+            let field = |key| probe[key].as_str().filter(|value| !value.is_empty()).ok_or_else(|| format!("{project}:{target} has no deployment probe {key}"));
+            let owner = field("owner")?;
+            let name = field("crate")?;
+            let dir = field("dir")?;
+            let Some(why) = selected.get(owner) else { continue };
+            let mut entry = json!({
+                "kind": "deployment-verification", "crate": name, "dir": dir,
+                "deploymentOwner": owner, "project": project, "target": target,
+                "command": "wf test run --lane deployment-verification", "why": [why],
+            });
+            if owner != format!("crate-{name}") {
+                entry["package"] = json!(owner);
+            }
+            entries.push(entry);
+        }
+    }
+    Ok(entries)
 }
 
-/// The Nx projects of the tests: a package by its name, a crate as `crate-<name>`.
 fn verified_projects(tests: &[Value]) -> Vec<String> {
-    tests.iter().filter_map(|t| t["package"].as_str().map(str::to_string).or_else(|| t["crate"].as_str().map(|c| format!("crate-{c}")))).collect()
+    tests.iter().filter_map(|test| test["deploymentOwner"].as_str().map(str::to_string)).collect()
 }
 
 /// The names of every crate a change reaches, the crates inside a pnpm package too: those with a changed file, and those that depend on one.
@@ -645,7 +669,6 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
             out.extend(module_entries(root, c, &reason, "contract")?);
         }
         out.extend(integration_entry(root, c, &reason));
-        out.extend(deployed_verification_entry(root, c, &reason));
         out.extend(e2e_entries(root, c, &reason, compare_selected(scope, &reason, &c.dir))?);
         if has_unit_tests(&root.join(&c.dir).join("src")) {
             let target = if root.join(&c.dir).join("src/lib.rs").is_file() { "--lib" } else { "--bins" };
@@ -1085,14 +1108,12 @@ fn run_package_lane(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value]
         Ok(shim) => shim,
         Err(error) => return json!({ "ok": false, (key): stage, "error": error }),
     };
-    let mut env: Vec<(&str, String)> = wf_bucket::cache::env_of(&shim);
+    let env = wf_bucket::cache::env_of(&shim);
     let expected = if tests.iter().any(|test| test["kind"] == "deployment-verification") {
         let verified = verified_projects(tests);
         crate::infrastructure::legs::expected_revisions(&verified.iter().map(String::as_str).collect::<Vec<_>>(), sha, root)
     } else { Vec::new() };
     if !expected.is_empty() {
-        let by_app: Map<String, Value> = expected.iter().filter_map(|e| Some((e["app"].as_str()?.to_string(), e["commit"].clone()))).collect();
-        env.push(("WF_EXPECTED_REVISIONS", Value::Object(by_app).to_string()));
         for e in &expected {
             wf_kit::wf_err!("wf: {stage}: {} should run {} ({})", e["app"].as_str().unwrap_or_default(), e["commit"].as_str().unwrap_or_default(), e["why"].as_str().unwrap_or_default());
         }
@@ -1109,9 +1130,21 @@ fn run_package_lane(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value]
     };
     for ((kind, projects), targets) in exact_batches(tests) {
         let concurrency = if matches!(kind, "integration" | "e2e" | "e2e-smoke") { 1 } else { parallel };
-        run(kind, &targets.join(","), projects.into_iter().map(str::to_string).collect(), concurrency);
+        let stage = if kind == "deployment-verification" { "deployment-probe-build" } else { kind };
+        run(stage, &targets.join(","), projects.into_iter().map(str::to_string).collect(), concurrency);
     }
-    let ok = wf_bucket::cache::finish(shim, i32::from(!kinds.iter().all(|k| k["verdict"] == "pass"))) == 0;
+    let prepared = wf_bucket::cache::finish(shim, i32::from(!kinds.iter().all(|k| k["verdict"] == "pass"))) == 0;
+    if prepared {
+        let by_app: Map<String, Value> = expected.iter().filter_map(|e| Some((e["app"].as_str()?.to_string(), e["commit"].clone()))).collect();
+        let revisions = Value::Object(by_app).to_string();
+        for test in tests.iter().filter(|test| test["kind"] == "deployment-verification") {
+            let started = Instant::now();
+            let result = super::deployment_probe::observe(root, test, &revisions);
+            let verdict = if matches!(result, Ok(true)) { "pass" } else { "fail" };
+            kinds.push(json!({ "kind": "deployment-verification", "target": test["nxTask"], "projects": [test["deploymentOwner"]], "verdict": verdict, "durationS": started.elapsed().as_secs_f64(), "error": result.err() }));
+        }
+    }
+    let ok = prepared && kinds.iter().all(|kind| kind["verdict"] == "pass");
     let mut summary = json!({ "ok": ok, (key): stage, "kinds": kinds });
     if !expected.is_empty() {
         summary["expectedRevisions"] = json!(expected);
@@ -1335,29 +1368,23 @@ mod tests {
         assert_eq!(plan["tasks"].as_array().unwrap().len(), 2);
     }
 
-    use super::{contract_selected, deployed_verification_entry, compare_selected, shapes_the_nx_graph, verified_projects, Crate, Scope};
+    use super::{contract_selected, deployed_verification_entries, compare_selected, shapes_the_nx_graph, verified_projects, Scope};
     use serde_json::json;
 
-    fn crate_at(dir: &str) -> Crate {
-        Crate { name: "svc".into(), dir: dir.into(), manifest: format!("{dir}/Cargo.toml"), deps: vec![], e2e_files: vec![], e2e_uses: vec![], e2e_prerequisites: vec![], flow_files: vec![], flow_uses: vec![], integration_files: vec![], integration_uses: vec![], integration_evidence: None, integration_groups: vec![], replay_sets: vec![], replay_features: vec![] }
-    }
-
     #[test]
-    fn given_a_deployed_verification_test_when_planned_then_it_names_the_crate_project() {
-        // Given a crate directory with and one without tests/deployed_verification.rs
-        let root = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(root.path().join("with/tests")).unwrap();
-        std::fs::write(root.path().join("with/tests/deployed_verification.rs"), "").unwrap();
-        std::fs::create_dir_all(root.path().join("without/tests")).unwrap();
-        // When each is planned
-        let with = deployed_verification_entry(root.path(), &crate_at("with"), "changed");
-        let without = deployed_verification_entry(root.path(), &crate_at("without"), "changed");
-        // Then the verification task names the ignored test binary and the crate's project
-        let test = with.expect("an entry");
-        assert!(without.is_none());
-        assert_eq!(test["kind"], "deployment-verification");
-        assert!(test["command"].as_str().unwrap().contains("--test deployed_verification") && test["command"].as_str().unwrap().contains("--ignored"), "{test}");
-        assert_eq!(verified_projects(&[test, json!({"kind": "deployment-verification", "package": "@app/x"})]), ["crate-svc", "@app/x"]);
+    fn given_a_deployment_probe_when_its_service_changes_then_the_plan_names_its_build_and_owner() {
+        // Given a source-owned probe whose Nx build project differs from its service package
+        let graph = json!({"graph": {"nodes": {"crate-svc": {"data": {"targets": {
+            "cargo-build-deployment-probe-svc": {"metadata": {"deploymentProbe": {"crate": "svc", "dir": "backend/svc/service", "owner": "@app/svc"}}}
+        }}}}}});
+        // When the service package changes, Then the plan prepares the crate's probe and checks the package's revision
+        let selected = std::collections::BTreeMap::from([("@app/svc".to_string(), "changed")]);
+        let entries = deployed_verification_entries(&graph, &selected).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["project"], "crate-svc");
+        assert_eq!(entries[0]["target"], "cargo-build-deployment-probe-svc");
+        assert_eq!(verified_projects(&entries), ["@app/svc"]);
+        assert!(deployed_verification_entries(&graph, &std::collections::BTreeMap::new()).unwrap().is_empty());
     }
 
     #[test]

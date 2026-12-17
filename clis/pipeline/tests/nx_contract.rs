@@ -4,6 +4,8 @@ mod support;
 
 #[path = "nx_contract/testing/cache_contract.rs"]
 mod cache_contract;
+#[path = "nx_contract/testing/deployment_probe_cache.rs"]
+mod deployment_probe_cache;
 #[path = "nx_contract_support/nx_cache.rs"]
 mod nx_cache;
 

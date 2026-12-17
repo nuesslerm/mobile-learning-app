@@ -42,6 +42,7 @@ pub fn run_test(rest: &[String]) -> Option<i32> {
     match rest.first().map(String::as_str)? {
         "publish" => publish_verb(rest),
         "drift" => nx_drift::run(&rest[1..]),
+        "prepare-deployment-probe" => infrastructure::deployment_probe::prepare(&rest[1..]),
         "backends" => Some(e2e_backends::run(&rest[1..])),
         "run" if rest.iter().take_while(|a| a.as_str() != "--").any(|a| a == "--stage" || a == "--lane") => Some(e2e_tests::run_lane(&rest[1..])),
         _ => None,

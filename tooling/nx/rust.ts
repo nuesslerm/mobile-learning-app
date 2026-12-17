@@ -18,7 +18,7 @@ interface RustTask {
   inputs: Input[];
   outputs: string[];
   options: { cwd: string; command: string };
-  metadata?: { tags?: string[]; job?: string };
+  metadata?: { tags?: string[]; job?: string; deploymentProbe?: { crate: string; dir: string; owner: string } };
 }
 
 type IntegrationGroups = Record<string, { filter: string; files: string[] }>;
@@ -416,7 +416,6 @@ const ciTags = (target: string): string[] | null => {
   if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return ['on:rust', 'run:flow'];
   if (target.startsWith('cargo-e2e')) return ['run:cli-e2e'];
   if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return ['run:integration'];
-  if (target === 'cargo-verify-deployed') return ['run:deployment-verification'];
   return null;
 };
 const RCA_SERVICE = 'rca-service';
@@ -441,7 +440,7 @@ const withCiTags = (targets: Record<string, RustTask | undefined>): Record<strin
 
 // Nx re-runs the plugin when a matched file changes. Package scripts declare crate dependencies and contract modules declare targets.
 export const createNodes: CreateNodes = [
-  '**/{Cargo.toml,package.json,wf/src/infrastructure/external-binaries.json,tests/e2e.rs,tests/e2e_units/**/*,tests/e2e_support/**/*,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
+  '**/{Cargo.toml,package.json,wf/src/infrastructure/external-binaries.json,tests/deployed_verification.rs,tests/e2e.rs,tests/e2e_units/**/*,tests/e2e_support/**/*,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
   (files: readonly string[], _options: unknown, context: CreateNodesContext) => {
     const root = context.workspaceRoot;
     const workspaces = files.filter(
@@ -574,6 +573,8 @@ export const createNodes: CreateNodes = [
         };
     }
     const packageDeps: Record<string, Set<string>> = {};
+    const packageProbes: Record<string, Record<string, RustTask>> = {};
+    const packageProbeInputs: Record<string, Record<string, Input[]>> = {};
     const addTo = (pkg: string, deps: (string | null)[]) =>
       deps
         .filter((d): d is string => Boolean(d))
@@ -581,8 +582,42 @@ export const createNodes: CreateNodes = [
     for (const c of all.values()) {
       const pkg = packageOf(root, c.dir);
       const deps = c.deps.filter((d) => all.has(d)).map((d) => all.get(d)!);
+      const probeTargets: Record<string, RustTask> = {};
+      const probeInputs: Record<string, Input[]> = {};
+      if (existsSync(join(root, c.dir, 'tests/deployed_verification.rs'))) {
+        const owner = pkg ? packageJson(root, pkg).name : projectOf(c);
+        const sources = closure([c], (crate) => crate === c ? crate.deps : crate.buildDeps);
+        const production = sources.flatMap(({ dir }) => [
+          `${dir}/**`,
+          ...['target/**', 'tests/**', 'benches/**', '**/*.md'].map((glob) => `!${dir}/${glob}`),
+        ]);
+        const sourceInput = `deploymentProbeSources-${c.name}`;
+        probeInputs[sourceInput] = fileSets(production, ['.cargo/config.toml', 'rust-toolchain.toml', 'clis/pipeline/src/infrastructure/deployment_probe.rs', ...sources.flatMap((source) => workspaceFiles(source.manifest))]);
+        const inputs: Input[] = [
+          'platform',
+          { runtime: 'rustc -vV' },
+          { runtime: 'cc --version' },
+          { externalDependencies: [] },
+          ...['RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CC', 'CFLAGS'].map((env) => ({ env })),
+          { input: sourceInput, projects: [projectOf(c)] },
+          ...fileSets([`${c.dir}/tests/deployed_verification.rs`, `${c.dir}/tests/deployed_verification/**/*`], []),
+          lockSlice(c.manifest, [c.name]),
+        ];
+        probeTargets[`cargo-build-deployment-probe-${c.name}`] = {
+          ...rustTask(inputs, `wf test prepare-deployment-probe --crate ${c.name} --manifest ${c.manifest}`),
+          outputs: [`{workspaceRoot}/.agents/tmp/deployment-probes/${c.name}`],
+          metadata: {
+            tags: ['run:deployment-verification', 'ring:testing', `package:${projectOf(c)}`, 'language:rust'],
+            deploymentProbe: { crate: c.name, dir: c.dir, owner },
+          },
+        };
+      }
       if (heldBy(c)) {
         addTo(pkg!, [workspaceProject(c.manifest), ...deps.filter((d) => heldBy(d) !== pkg).map(projectOf)]);
+        if (Object.keys(probeTargets).length) {
+          Object.assign(packageProbes[pkg!] ??= {}, probeTargets);
+          Object.assign(packageProbeInputs[pkg!] ??= {}, probeInputs);
+        }
         continue;
       }
       // an opted-in package's crates are its dependencies, with their checks here and their tests in the package's scripts
@@ -670,9 +705,6 @@ export const createNodes: CreateNodes = [
           })
         )
       );
-      // the deployed service asked over its real interface: its result is a fact about the VM, so no cache replays it
-      const verifyDeployed = testTarget('deployed_verification.rs', `cargo test --locked -p ${c.name} --test deployed_verification --manifest-path ${c.manifest} -- --ignored --test-threads=1`, checks);
-      if (verifyDeployed) verifyDeployed.cache = false;
       // the Nx cache's contract, proved against the real Nx on a copy of the repository: minutes of work, so a task of its own that
       // `wf ci plan tests` selects only when a file that can move the contract changed. What decides a task's inputs is an input of it.
       // Private test modules in tests/nx_contract each own a target. Shared fixtures live outside that directory.
@@ -806,14 +838,14 @@ export const createNodes: CreateNodes = [
         ...(integration ? { 'cargo-integration': withRcaBins(integration) } : {}),
         ...Object.fromEntries(Object.entries(integrationTargets).map(([k, t]) => [k, withRcaBins(t)])),
         ...(integration ? Object.fromEntries(Object.entries(replayTargets).map(([k, t]) => [k, withRcaBins(t)])) : {}),
-        ...(verifyDeployed ? { 'cargo-verify-deployed': verifyDeployed } : {}),
+        ...probeTargets,
         ...contractTargets,
         ...e2eTargets,
       };
       byManifest.get(c.manifest)![c.dir] = {
         name: `crate-${c.name}`,
         tags: ['rust'],
-        namedInputs: NATIVE,
+        namedInputs: { ...NATIVE, ...probeInputs },
         implicitDependencies: [...new Set([...deps.map(projectOf), ...readProjects(c)])],
         targets: withCiTags({ ...clippy, ...targets, ...unit, ...buildNative }) as ProjectConfiguration['targets'],
       };
@@ -850,17 +882,17 @@ export const createNodes: CreateNodes = [
       ]);
     };
     const results: CreateNodesResultArray = workspaces.map((m) => [m, { projects: byManifest.get(m) }] as const);
-    const packages = Object.fromEntries(
-      Object.entries(packageDeps).map(([pkg, deps]) => [
-        pkg,
-        {
-          implicitDependencies: [...deps],
-          ...(optedIn(pkg)
-            ? { namedInputs: { cargoFlow: suite(pkg, 'test:flow', 'flow'), cargoIntegration: suite(pkg, 'test:integration', 'integration') } }
-            : {}),
-        },
-      ])
-    );
+    const packages = Object.fromEntries([...new Set([...Object.keys(packageDeps), ...Object.keys(packageProbes)])].map((pkg) => {
+      const inputs = {
+        ...packageProbeInputs[pkg],
+        ...(optedIn(pkg) ? { cargoFlow: suite(pkg, 'test:flow', 'flow'), cargoIntegration: suite(pkg, 'test:integration', 'integration') } : {}),
+      };
+      return [pkg, {
+        implicitDependencies: [...(packageDeps[pkg] ?? [])],
+        ...(packageProbes[pkg] ? { targets: packageProbes[pkg] } : {}),
+        ...(Object.keys(inputs).length ? { namedInputs: inputs } : {}),
+      }];
+    }));
     if (results.length) Object.assign(results[0][1].projects!, packages);
     return results;
   },

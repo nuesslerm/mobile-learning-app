@@ -1,7 +1,7 @@
 //! Against the deployed service (LEETCODE_BACKEND_BASE_URL, default http://leetcode-backend-prod:8789): what it logs reaches BetterStack.
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_a_request_in_a_fresh_trace_when_the_deployed_service_answers_then_its_log_line_reaches_betterstack() {
     let base = std::env::var("LEETCODE_BACKEND_BASE_URL").unwrap_or_else(|_| "http://leetcode-backend-prod:8789".to_string());
     let line = service_kit::e2e::logged_request(&format!("{base}/health")).await;
@@ -13,7 +13,7 @@ fn base() -> String {
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_service_when_health_is_asked_then_it_is_ok_and_runs_the_pushed_commit() {
     // When health is asked
     let response = reqwest::get(format!("{}/health", base())).await.unwrap();
@@ -25,7 +25,7 @@ async fn given_the_deployed_service_when_health_is_asked_then_it_is_ok_and_runs_
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_service_when_the_leetcode_api_is_called_without_the_bearer_then_every_route_refuses_it() {
     let client = reqwest::Client::new();
     // When each leetcode route is called with no bearer and with a wrong one
@@ -46,7 +46,7 @@ async fn given_the_deployed_service_when_the_leetcode_api_is_called_without_the_
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_the_deployed_service_when_an_unknown_path_is_asked_then_it_is_not_found() {
     // When a path that is not served is asked
     let status = reqwest::get(format!("{}/api/not-served", base())).await.unwrap().status().as_u16();
