@@ -791,7 +791,7 @@ fn a_flow_test_planted_in_an_inner_ring_is_reported_with_its_path_and_the_rule_n
 
 #[test]
 fn a_ring_target_that_reads_the_wrong_rings_or_lacks_its_ring_tag_is_a_triggers_finding() {
-    // Given a feature whose di unit target skips data/, whose ui flow target reads domain/, and whose lint:ui has no ring tag; a flow test in routes/ has no target
+    // Given a feature whose di unit target skips data, whose UI flow target is declared manually, and whose UI lint lacks its tag.
     let dir = repo();
     let root = dir.path();
     let base = "frontend/app/features/planted";
@@ -808,8 +808,7 @@ fn a_ring_target_that_reads_the_wrong_rings_or_lacks_its_ring_tag_is_a_triggers_
     triggers.sort();
     assert_eq!(triggers, [
         format!("{base}: lint:ui lacks the ring:ui tag"),
-        format!("{base}: ring routes holds flow tests but has no test:flow:routes target"),
-        format!("{base}: test:flow:ui reads the inner ring {{projectRoot}}/domain/: an inner-ring change must not rerun flow tests"),
+        format!("{base}: remove test:flow:ui: Nx infers in-app flow targets from their source modules"),
         format!("{base}: test:unit:di does not read {{projectRoot}}/data/, a ring di imports"),
     ]);
 }

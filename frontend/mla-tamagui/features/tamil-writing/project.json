@@ -304,56 +304,6 @@
           "ring:di"
         ]
       }
-    },
-    "test:flow:ui": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "metadata": {
-        "tags": [
-          "on:node",
-          "run:flow",
-          "ring:ui"
-        ]
-      },
-      "inputs": [
-        "{projectRoot}/ui/**/*",
-        "{projectRoot}/testing/**/*",
-        "unitShared",
-        "{workspaceRoot}/frontend/libraries/{skin,tamagui-skin,rn-skin,orca-skin,shadcn-skin,flow-test-harness}/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/tests/flow/mascotRenderer.setup.ts",
-        "{workspaceRoot}/frontend/mla-tamagui/lib/webview/ReactNativeWebView.web.tsx",
-        "^outerRings",
-        "^native"
-      ],
-      "options": {
-        "command": "vitest run --config vitest.flow.config.ts --configLoader runner --passWithNoTests features/tamil-writing/ui/",
-        "cwd": "frontend/mla-tamagui"
-      }
-    },
-    "test:flow:di": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "metadata": {
-        "tags": [
-          "on:node",
-          "run:flow",
-          "ring:di"
-        ]
-      },
-      "inputs": [
-        "{projectRoot}/di/**/*",
-        "{projectRoot}/testing/**/*",
-        "unitShared",
-        "{workspaceRoot}/frontend/libraries/{skin,tamagui-skin,rn-skin,orca-skin,shadcn-skin,flow-test-harness}/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/tests/flow/mascotRenderer.setup.ts",
-        "{workspaceRoot}/frontend/mla-tamagui/lib/webview/ReactNativeWebView.web.tsx",
-        "^outerRings",
-        "^native"
-      ],
-      "options": {
-        "command": "vitest run --config vitest.flow.config.ts --configLoader runner --passWithNoTests features/tamil-writing/di/",
-        "cwd": "frontend/mla-tamagui"
-      }
     }
   }
 }

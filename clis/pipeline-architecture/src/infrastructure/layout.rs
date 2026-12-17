@@ -227,6 +227,11 @@ fn ring_triggers(base: &Path, p: &Package, project: &Json, spec: &Json, out: &mu
     let reads = |target: &str, ring: &str| strings(&project["targets"][target]["inputs"]).iter().any(|i| i.starts_with(&format!("{{projectRoot}}/{under}{ring}/")));
     let mut add = |message: String| out.push(Finding { pass: "triggers", dir: p.dir.clone(), message });
     let in_app = !base.join("package.json").is_file();
+    if in_app {
+        for (name, _) in project["targets"].as_object().into_iter().flatten().filter(|(name, _)| *name == "test:flow" || name.starts_with("test:flow:")) {
+            add(format!("remove {name}: Nx infers in-app flow targets from their source modules"));
+        }
+    }
     let ring_dirs = |ring: &str| -> Vec<(String, String)> {
         let mut dirs = vec![(ring.to_string(), ring.to_string())];
         dirs.extend(strings(&p.options["subFeatures"]).into_iter().map(|sub| (format!("{sub}/{ring}"), format!("{sub}-{ring}"))));
@@ -246,13 +251,7 @@ fn ring_triggers(base: &Path, p: &Package, project: &Json, spec: &Json, out: &mu
     for ring in spec["rings"].as_object().into_iter().flat_map(|r| r.keys()) {
         for (dir, suffix) in ring_dirs(ring) {
             let target = format!("test:flow:{suffix}");
-            let mut files = Vec::new();
-            walk_files(&base.join(&dir), &mut files);
-            let holds_flow = files.iter().any(|f| f.file_name().is_some_and(|n| n.to_string_lossy().contains(".flow.test.")));
-            let has = project["targets"].get(&target).is_some();
-            if in_app && holds_flow && flow.get(ring).is_some() && !has {
-                add(format!("ring {dir} holds flow tests but has no {target} target"));
-            }
+            let has = !in_app && project["targets"].get(&target).is_some();
             if has && inner.contains(ring) {
                 add(format!("{target} runs flow tests of the inner ring {ring}: only {} rings trigger flow tests", flow.as_object().map(|f| f.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default()));
             }

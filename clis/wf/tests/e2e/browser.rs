@@ -98,7 +98,7 @@ fn the_visual_tier_screenshots_changed_routes_and_judges_them_against_baselines(
     let no_files = visual(&[], &[], None);
     let store = visual(&["--files", ok, "--baseline-store", "gcs"], &[], None);
     // Then each exits 2 saying how to fix it
-    assert!(no_export.exit_code == 2 && no_export.stderr.contains("no web export at") && no_export.stderr.contains("export:web"), "{}", no_export.stderr);
+    assert!(no_export.exit_code == 2 && no_export.stderr.contains("no web export at") && no_export.stderr.contains("wf test prepare --web"), "{}", no_export.stderr);
     assert!(no_files.exit_code == 2 && no_files.stderr.contains("--files is required") && no_files.stderr.contains("usage:"), "{}", no_files.stderr);
     assert!(store.exit_code == 2 && store.stderr.contains("--baseline-store must be fs or oci"), "{}", store.stderr);
 

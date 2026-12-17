@@ -101,6 +101,7 @@
   },
   "plugins": [
     "./tooling/nx/lua.ts",
+    "./tooling/nx/feature-flow.ts",
     "./tooling/nx/rust.ts",
     "./tooling/nx/vite.ts"
   ],

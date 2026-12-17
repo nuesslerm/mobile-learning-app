@@ -197,7 +197,11 @@
           },
           {
             "fileset": "{workspaceRoot}/backend/leetcode-backend/service/harness/python.py"
-          }
+          },
+          "{workspaceRoot}/tooling/nx/feature-flow.ts",
+          "{workspaceRoot}/clis/pipeline/data/package-types.json",
+          "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/project.json",
+          "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/**/*.flow.test.{ts,tsx}"
         ]
       },
       "test:flow": {

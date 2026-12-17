@@ -441,56 +441,6 @@
         "command": "node scripts/pyodide-bundle.mts --check",
         "cwd": "frontend/mla-tamagui"
       }
-    },
-    "test:flow:ui": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "metadata": {
-        "tags": [
-          "on:node",
-          "run:flow",
-          "ring:ui"
-        ]
-      },
-      "inputs": [
-        "{projectRoot}/ui/**/*",
-        "{projectRoot}/testing/**/*",
-        "unitShared",
-        "{workspaceRoot}/frontend/libraries/{skin,tamagui-skin,rn-skin,orca-skin,shadcn-skin,flow-test-harness}/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/tests/flow/mascotRenderer.setup.ts",
-        "{workspaceRoot}/frontend/mla-tamagui/lib/webview/ReactNativeWebView.web.tsx",
-        "^outerRings",
-        "^native"
-      ],
-      "options": {
-        "command": "vitest run --config vitest.flow.config.ts --configLoader runner --passWithNoTests features/leetcode/ui/",
-        "cwd": "frontend/mla-tamagui"
-      }
-    },
-    "test:flow:plan-ui": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "metadata": {
-        "tags": [
-          "on:node",
-          "run:flow",
-          "ring:ui"
-        ]
-      },
-      "inputs": [
-        "{projectRoot}/plan/ui/**/*",
-        "{projectRoot}/testing/**/*",
-        "unitShared",
-        "{workspaceRoot}/frontend/libraries/{skin,tamagui-skin,rn-skin,orca-skin,shadcn-skin,flow-test-harness}/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/tests/flow/mascotRenderer.setup.ts",
-        "{workspaceRoot}/frontend/mla-tamagui/lib/webview/ReactNativeWebView.web.tsx",
-        "^outerRings",
-        "^native"
-      ],
-      "options": {
-        "command": "vitest run --config vitest.flow.config.ts --configLoader runner --passWithNoTests features/leetcode/plan/ui/",
-        "cwd": "frontend/mla-tamagui"
-      }
     }
   },
   "metadata": {

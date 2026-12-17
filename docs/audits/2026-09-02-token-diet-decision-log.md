@@ -6188,3 +6188,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - A serial local Nx sample built both host executables in 132.16 s. With both staged outputs removed, Nx restored byte-identical executable files in 3.12 s. A change to the `rca-exec` source then rebuilt only that task. `rca-service` restored its original executable from the cache.
 - The graph contract verified both artifact dependencies and their output hashes for the three consuming integration suites. Five cache enforcement flows and generated workflow drift passed. The two build tasks use Cargo's compiler wrapper with Nx retaining each staged executable.
+
+### 2026-12-17 — #131 plan app-runtime TypeScript flows from their module owners
+
+- The old LeetCode UI target took 37.68 s wall time locally. The generated plan owns all 89 in-app feature files found by Vitest plus the four-test shell file. One parallel run of the 21 targets passed 862 tests across 90 files in 1m53s with 13 skips. Editing one console flow ran the console module while the editor module replayed. Removing the About module's report directory and replaying its target restored `report.json`.
+- The compiled planner now starts from lane-tagged Nx tasks and includes their prerequisites. The local layout found 806 tagged runtime tasks, up from 730 with membership derived from the cost snapshot. The full test plan lists all 21 generated flow owners once. A changed-only fixture requires that editing a flow test select its exact module.

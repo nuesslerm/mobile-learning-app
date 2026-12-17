@@ -147,6 +147,8 @@ The hosted core, integration, CLI, browser, Android, and iOS E2E jobs on `dev` a
 
 Local pnpm uses the disk store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI restores the store before the frozen install. Cargo restores `registry/index` and `registry/cache` using a key derived from tracked lockfiles, Cargo configuration, toolchain and the public registry revision. Setup fetches all tracked Cargo lockfiles before saving a cold key. Rust compiler results use blob-backed sccache. Setup uploads this run’s CLI binaries as the `clis` artifact.
 
+Nx derives app-runtime TypeScript flow targets from each feature's architecture layers and capabilities. Each module declares its own test files and report directory, which the blob cache restores with the task result. The lane planner reads the task graph's tags and dependencies.
+
 ## The tenancy cap
 
 The 20 GB Object Storage cap is the tenancy's, not the bucket's: build-cache, verification-artifacts, pnpm-cache, goldens and tfstate share it, and `always-free-quota.tf` stops writes at it. On 6 Nov it was full and every cache PUT was refused with HTTP 400 `StorageQuotaExceeded`, silently (a rejected PUT only skips the entry, so runs stayed green and cold). The `wf cache guard` verb that evicted above 85 percent ran through agent-shell and vm-ops-api. It was removed with them (issue 114, O1a); `wf cache gc --evict-to <bytes>` evicts by hand. Two things keep a full tenancy loud:

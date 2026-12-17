@@ -11,11 +11,6 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-/// The package flow targets used to create Nx tasks for the skins.
-pub(crate) fn flow_script_targets() -> impl Iterator<Item = &'static str> {
-    SCRIPTS.iter().filter(|(kind, _)| matches!(*kind, "flow" | "contract")).map(|(_, script)| *script)
-}
-
 const SCRIPTS: [(&str, &str); 10] = [
     ("flow", "test:flow"),
     ("contract", "test:contract"),
@@ -159,6 +154,13 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
             if scripts.contains(script) {
                 out.push(json!({ "kind": kind, "package": name, "dir": dir, "script": script, "command": format!("pnpm --filter {name} run {script}"), "why": [why] }));
             }
+        }
+    }
+    for (name, dir, why) in in_scope.iter().filter(|(_, dir, _)| dir.starts_with("frontend/mla-tamagui/features/")) {
+        let graph = super::verify::nx_project_graph(root)?;
+        let targets = graph["graph"]["nodes"][name]["data"]["targets"].as_object().into_iter().flatten();
+        for (target, _) in targets.filter(|(_, config)| config["metadata"]["flowFiles"].is_array()) {
+            out.push(json!({ "kind": "flow", "package": name, "dir": dir, "script": target, "command": format!("pnpm exec nx run {name}:{target}"), "why": [why] }));
         }
     }
     for task in crate::infrastructure::check_projects::select(changed, packages, &projects) {

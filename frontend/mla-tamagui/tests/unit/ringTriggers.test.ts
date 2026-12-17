@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, it } from 'vitest';
+
+import { createNodes } from '../../../../tooling/nx/feature-flow';
 
 type Target = { inputs?: (string | object)[]; metadata?: { tags?: string[] } };
 type Project = { targets: Record<string, Target>; namedInputs: Record<string, string[]> };
@@ -15,7 +17,16 @@ const dir = (input: string) => input.replace(/^!?\{projectRoot\}\//, '').replace
 const reads = (inputs: (string | object)[] = [], file: string) =>
   inputs.some((input) => typeof input === 'string' && input.startsWith('{projectRoot}/') && file.startsWith(dir(input)));
 const outerRingsRead = (file: string) => !project.namedInputs.outerRings.some((input) => input.startsWith('!') && file.startsWith(dir(input)));
-const flowTargets = Object.entries(project.targets).filter(([name]) => name.startsWith('test:flow:'));
+const featureRoot = 'frontend/mla-tamagui/features/leetcode';
+const flowFiles = readdirSync(join(features, 'leetcode'), { recursive: true, encoding: 'utf8' })
+  .filter((file) => /\.flow\.test\.tsx?$/.test(file))
+  .map((file) => `${featureRoot}/${file}`);
+const [[, inferred]] = await createNodes[1](
+  [`${featureRoot}/project.json`, ...flowFiles],
+  undefined,
+  { workspaceRoot: fileURLToPath(new URL('../../../../', import.meta.url)), nxJsonConfiguration: {} },
+);
+const flowTargets = Object.entries(inferred.projects?.[featureRoot].targets as Record<string, Target>);
 
 it('does not rerun a flow test or an e2e test when only an inner ring of the feature changes', () => {
   // Given the leetcode feature's flow targets and the named input its e2e targets read
@@ -31,9 +42,9 @@ it('reruns the ui flow target, and the e2e input, when a ui file changes', () =>
   // Given the same targets
   // When a ui file and a plan sub-feature ui file change
   // Then the ring's own flow target and the e2e input read it, and the other ring's flow target does not
-  expect(reads(project.targets['test:flow:ui'].inputs, 'ui/ProblemEditor.tsx')).toBe(true);
-  expect(reads(project.targets['test:flow:plan-ui'].inputs, 'plan/ui/PlanScreen.tsx')).toBe(true);
-  expect(reads(project.targets['test:flow:plan-ui'].inputs, 'ui/ProblemEditor.tsx')).toBe(false);
+  expect(flowTargets.filter(([, target]) => reads(target.inputs, 'ui/ProblemEditor.tsx')).map(([name]) => name)).toContain('test:flow:ui:editor');
+  expect(flowTargets.filter(([, target]) => reads(target.inputs, 'plan/ui/PlanScreen.tsx')).map(([name]) => name)).toEqual(['test:flow:ui:plan:state']);
+  expect(flowTargets.filter(([, target]) => reads(target.inputs, 'ui/ProblemEditor.tsx')).map(([name]) => name)).not.toContain('test:flow:ui:plan:state');
   expect(outerRingsRead('ui/ProblemEditor.tsx')).toBe(true);
 });
 
@@ -48,12 +59,12 @@ it('makes the di unit target read the data and state it wires', () => {
 
 it('tags every ring-scoped target with its ring and flow targets with the flow lane', () => {
   // Given the ring-scoped targets
-  const scoped = Object.entries(project.targets).filter(([name]) => /^(lint|test:unit|test:flow):(domain|data|state|ui|di|routes|testing|plan-)/.test(name));
+  const scoped = Object.entries(project.targets).filter(([name]) => /^(lint|test:unit):(domain|data|state|ui|di|routes|testing|plan-)/.test(name));
   // When their tags are read
   // Then each carries a ring tag, and a flow target the flow lane tags too
   expect(scoped.length).toBeGreaterThan(0);
-  for (const [name, target] of scoped) {
+  for (const [name, target] of [...scoped, ...flowTargets]) {
     expect(target.metadata?.tags?.some((tag) => tag.startsWith('ring:')), name).toBe(true);
-    if (name.startsWith('test:flow:')) expect(target.metadata?.tags, name).toEqual(expect.arrayContaining(['on:node', 'run:flow']));
+    if (name.startsWith('test:flow:')) expect(target.metadata?.tags, name).toEqual(expect.arrayContaining(['on:node', 'run:flow', 'package:feature-leetcode', 'language:typescript']));
   }
 });

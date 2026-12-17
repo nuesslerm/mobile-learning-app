@@ -239,8 +239,9 @@ export async function flowTestConfig(
     },
   } as NonNullable<UserConfig['plugins']>[number]);
 
-  const reportDir =
-    options.report?.dir ?? path.join(options.packageDir, '.flow-report');
+  const { NX_TASK_TARGET_PROJECT: project, NX_TASK_TARGET_TARGET: target, FLOW_SKIN: skin } = process.env;
+  const task = project && target ? [project, target, ...(skin ? [skin] : [])].map(encodeURIComponent) : [];
+  const reportDir = options.report?.dir ?? process.env.WF_TEST_OUTPUT_DIR ?? path.join(options.packageDir, '.flow-report', ...task);
   const debugOut =
     process.env.FLOW_DEBUG_OUT ?? path.join(reportDir, 'debug.jsonl');
   const reporter = new FlowReporter({

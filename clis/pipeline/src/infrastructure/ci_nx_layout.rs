@@ -48,12 +48,6 @@ fn split(id: &str) -> (&str, &str) {
     id.split_once(':').unwrap_or((id, ""))
 }
 
-/// The lane of every task of the graph, read from the Nx project graph; a task without a lane tag is an error, there is no default placement.
-fn read_tags(ids: &[String]) -> Result<BTreeMap<String, Lane>, String> {
-    let graph = super::verify::nx_project_graph(&super::e2e_tests::repo())?;
-    super::ci_lanes::read(graph, ids)
-}
-
 /// The runner a class runs on: the simulator needs macOS, everything else Linux.
 fn runner(class_name: &str) -> &'static str {
     if class_name.contains("macos") {
@@ -186,9 +180,23 @@ fn write_snapshot(table: &BTreeMap<String, (f64, f64)>, lanes: &BTreeMap<String,
     std::fs::write(COSTS_FILE, serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n").map_err(|e| format!("{COSTS_FILE}: {e}"))
 }
 
-fn targets_run(costs: &BTreeMap<String, (f64, f64)>) -> BTreeSet<String> {
-    let measured = costs.keys().filter_map(|t| t.split_once(':').map(|(_, target)| target.to_string()));
-    measured.chain(super::test_plan::flow_script_targets().map(str::to_string)).collect()
+fn hosted_tasks(graph: &Value) -> Result<BTreeSet<String>, String> {
+    let nodes = graph["graph"]["nodes"].as_object().ok_or("the Nx graph has no projects")?;
+    Ok(nodes.iter().flat_map(|(project, node)| {
+        node["data"]["targets"].as_object().into_iter().flatten().map(move |(target, _)| format!("{project}:{target}"))
+    }).filter(|task| super::ci_lanes::task_lane(graph, task).is_some_and(|lane| !lane.manual_only())).collect())
+}
+
+fn with_prerequisites(roots: &BTreeSet<String>, ids: &[String], deps: &[Vec<String>]) -> Result<Vec<String>, String> {
+    let dependencies = ids.iter().zip(deps).collect::<BTreeMap<_, _>>();
+    let mut tasks = roots.iter().collect::<Vec<_>>();
+    let mut seen = BTreeSet::new();
+    while let Some(task) = tasks.pop() {
+        if seen.insert(task) {
+            tasks.extend(dependencies.get(task).ok_or_else(|| format!("the Nx task graph is missing {task}"))?.iter());
+        }
+    }
+    Ok(seen.into_iter().cloned().collect())
 }
 
 fn layout(rest: &[String]) -> Option<i32> {
@@ -211,12 +219,21 @@ fn layout(rest: &[String]) -> Option<i32> {
             Err(e) => return fail(format!("{e} (`wf ci layout --refresh` writes it from the CI database)")),
         }
     };
+    let graph = match super::verify::nx_project_graph(&super::e2e_tests::repo()) {
+        Ok(graph) => graph,
+        Err(error) => return fail(error),
+    };
+    let hosted = match hosted_tasks(graph) {
+        Ok(tasks) if !tasks.is_empty() => tasks,
+        Ok(_) => return fail("the Nx graph has no hosted tasks".into()),
+        Err(error) => return fail(error),
+    };
     let dir = match tempfile::tempdir() {
         Ok(d) => d,
         Err(e) => return fail(e.to_string()),
     };
     let file = dir.path().join("tasks.json");
-    let targets: Vec<String> = targets_run(&table).into_iter().collect();
+    let targets: Vec<&str> = hosted.iter().map(|task| split(task).1).collect::<BTreeSet<_>>().into_iter().collect();
     let child = std::process::Command::new("node_modules/.bin/nx")
         .args(["run-many", "-t", &targets.join(","), &format!("--graph={}", file.display())])
         .env("NX_DAEMON", "false")
@@ -240,12 +257,15 @@ fn layout(rest: &[String]) -> Option<i32> {
         Ok(g) => g,
         Err(e) => return fail(e),
     };
-    // scaffold tasks (`metadata.job`, such as the `wf` build the `setup` job does) carry no lane and are never packed
-    let mut tags = match read_tags(&ids) {
+    let reachable = match with_prerequisites(&hosted, &ids, &deps) {
+        Ok(tasks) => tasks,
+        Err(error) => return fail(error),
+    };
+    let mut tags = match super::ci_lanes::read(graph, &reachable) {
         Ok(t) => t,
         Err(e) => return fail(e),
     };
-    for (id, dependencies) in ids.iter().zip(&deps).filter(|(id, _)| !tags.get(*id).is_some_and(Lane::manual_only)) {
+    for (id, dependencies) in ids.iter().zip(&deps).filter(|(id, _)| reachable.binary_search(*id).is_ok() && !tags.get(*id).is_some_and(Lane::manual_only)) {
         if let Some(dependency) = dependencies.iter().find(|dep| tags.get(*dep).is_some_and(Lane::manual_only)) {
             return fail(format!("hosted task {id} depends on manual task {dependency}"));
         }
@@ -582,6 +602,24 @@ pub fn run(verb: &str, rest: &[String]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn declared_tasks_and_their_prerequisites_define_the_layout_before_measurement() {
+        // Given a declared flow, a same-name local task and an artifact dependency.
+        let project = json!({"graph": {"nodes": {
+            "feature-a": {"data": {"targets": {"test:flow:ui": {"metadata": {"tags": ["on:node", "run:flow"]}}}}},
+            "local": {"data": {"targets": {"test:flow:ui": {}}}},
+            "artifact": {"data": {"targets": {"build": {"metadata": {"job": "build"}}}}}
+        }}});
+        let ids = ["feature-a:test:flow:ui", "local:test:flow:ui", "artifact:build"].map(str::to_string);
+        let deps = [vec!["artifact:build".to_string()], vec![], vec![]];
+
+        // When the graph is selected, Then the measurement table plays no part in membership.
+        let roots = hosted_tasks(&project).unwrap();
+        assert_eq!(roots, [ids[0].clone()].into_iter().collect());
+        assert_eq!(with_prerequisites(&roots, &ids, &deps).unwrap(), [ids[2].clone(), ids[0].clone()]);
+        assert!(with_prerequisites(&roots, &ids[..2], &deps[..2]).unwrap_err().contains("artifact:build"));
+    }
 
     fn task(id: &str, cost_s: f64, deps: &[usize]) -> Task {
         Task { id: id.to_string(), cost_s, deps: deps.to_vec() }

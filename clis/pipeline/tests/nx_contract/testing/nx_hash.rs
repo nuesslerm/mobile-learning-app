@@ -116,15 +116,16 @@ fn the_sandbox_and_the_runner_hash_alike() {
     let (code, report) = against(&runner, &[]);
     assert_eq!((code, report["ok"].clone()), (0, json!(true)), "{report}");
 
-    // When the runner is another platform, Then no task differs: the fixture has no crate in the platform tier, so the pure ones, the Rust ones and the browser test all replay across platforms (the tier's own key is covered in nx_crates)
+    // When the runner is another platform, Then only the Expo export needs a platform-specific result
     let (code, report) = against(&runner, &[("FX_PLATFORM", "linux-arm64")]);
-    assert_eq!((code, report["ok"].clone(), report["same"].clone()), (0, json!(true), json!(10)), "{report}");
+    let export = ["mla-tamagui:export:web"];
+    assert_eq!((code, report["same"].clone(), drifted(&report)), (1, json!(9), caused_by(&export, &["runtime:node -p \"process.platform+'-'+process.arch\""])), "{report}");
 
     // When Node and pnpm are other versions, Then the tasks run by pnpm differ, naming each, and the crate's does not
     let (code, report) = against(&runner, &[("FX_NODE", "24.14.0"), ("FX_PNPM", "11.6.0")]);
-    let expected = caused_by(&[&PURE[..], &NATIVE[..1]].concat(), &["runtime:node --version", "runtime:pnpm --version"]);
+    let expected = caused_by(&[&PURE[..], &NATIVE[..1], &export[..]].concat(), &["runtime:node --version", "runtime:pnpm --version"]);
     assert_eq!((code, drifted(&report)), (1, expected), "{report}");
-    assert_eq!(report["causes"]["runtime:node --version"], json!({ "kind": "runtime", "mine": "v24.14.0", "theirs": "v24.13.1", "tasks": 5 }), "{report}");
+    assert_eq!(report["causes"]["runtime:node --version"], json!({ "kind": "runtime", "mine": "v24.14.0", "theirs": "v24.13.1", "tasks": 6 }), "{report}");
 
     // When the Rust toolchain differs, Then the native tasks differ and the TypeScript ones do not
     let (code, report) = against(&runner, &[("FX_RUSTC", "1.98.0")]);
@@ -136,9 +137,9 @@ fn the_sandbox_and_the_runner_hash_alike() {
     assert_eq!((code, report["ok"].clone(), report["same"].clone()), (0, json!(true), json!(10)), "{report}");
     std::fs::remove_dir_all(runner.ws.join("frontend/mla-tamagui/.flow-goldens")).unwrap();
 
-    // When the export bakes another Better Stack token, Then only the export differs, on that variable
+    // When the export bakes another Better Stack token, Then only its environment digest differs
     let (code, report) = against(&runner, &[("EXPO_PUBLIC_BETTERSTACK_TOKEN", "another")]);
-    assert_eq!((code, drifted(&report)), (1, caused_by(&["mla-tamagui:export:web"], &["env:EXPO_PUBLIC_BETTERSTACK_TOKEN"])), "{report}");
+    assert_eq!((code, drifted(&report)), (1, caused_by(&export, &["runtime:node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/expo-env.ts"])), "{report}");
 
     // When the runner hashes fewer targets than the table holds, Then the report is red but --blocking is not: nothing both sides hash differs
     let (code, report) = runner.drift(&["--against", table.to_str().unwrap(), "--projects", "@fx/pure", "--targets", "test:unit"], &[]);
