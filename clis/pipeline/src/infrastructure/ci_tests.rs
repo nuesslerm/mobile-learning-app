@@ -399,7 +399,8 @@ fn serial(task: &str) -> bool {
 pub(crate) const FLAKY: &str = "flaky";
 const FLAKY_NOTE: &str = "passed after failing earlier in this job: root-cause it, never rerun it";
 
-pub(crate) fn rows(run: &str, stage: &str, target: &str, seen: &[Seen], replayed: &[&str], failed_before: &[(String, String, String)]) -> Vec<TestRow> {
+pub(crate) fn rows(run: &str, scope: super::ci_units::RunScope<'_>, target: &str, seen: &[Seen], replayed: &[&str], failed_before: &[(String, String, String)]) -> Vec<TestRow> {
+    let stage = scope.label();
     let job = crate::infrastructure::ci_units::row_job_of(stage);
     let first = target.split(',').next().unwrap_or_default();
     let mut out: Vec<TestRow> = Vec::new();
@@ -409,7 +410,7 @@ pub(crate) fn rows(run: &str, stage: &str, target: &str, seen: &[Seen], replayed
         if replayed.contains(&task.as_str()) {
             continue;
         }
-        let unit = crate::infrastructure::shard_weights::unit_of(stage, &task).unwrap_or_else(|| s.project.clone());
+        let unit = scope.unit_of(&task).unwrap_or_else(|| s.project.clone());
         let key = (unit.clone(), s.suite.clone(), s.test.clone());
         if s.ms < ROW_MIN_MS && s.passed && !failed_before.contains(&key) {
             continue;
@@ -436,7 +437,8 @@ pub(crate) fn rows(run: &str, stage: &str, target: &str, seen: &[Seen], replayed
 }
 
 /// The counts of the binaries that ran (a replayed task printed old ones), each in the unit its task belongs to.
-pub(crate) fn totals(run: &str, stage: &str, target: &str, seen: &[SeenTotal], replayed: &[&str]) -> Vec<CiTestTotal> {
+pub(crate) fn totals(run: &str, scope: super::ci_units::RunScope<'_>, target: &str, seen: &[SeenTotal], replayed: &[&str]) -> Vec<CiTestTotal> {
+    let stage = scope.label();
     let job = crate::infrastructure::ci_units::row_job_of(stage);
     let first = target.split(',').next().unwrap_or_default();
     let mut out: BTreeMap<(String, String), CiTestTotal> = BTreeMap::new();
@@ -445,7 +447,7 @@ pub(crate) fn totals(run: &str, stage: &str, target: &str, seen: &[SeenTotal], r
         if replayed.contains(&task.as_str()) {
             continue;
         }
-        let unit = crate::infrastructure::shard_weights::unit_of(stage, &task).unwrap_or_else(|| t.project.clone());
+        let unit = scope.unit_of(&task).unwrap_or_else(|| t.project.clone());
         let row = out.entry((unit.clone(), t.suite.clone())).or_insert(CiTestTotal { run_id: run.into(), job: job.clone(), stage: stage.into(), unit, suite: t.suite.clone(), passed: 0, failed: 0, skipped: 0, ms: None });
         row.passed += t.passed;
         row.failed += t.failed;
@@ -459,16 +461,17 @@ pub(crate) fn totals(run: &str, stage: &str, target: &str, seen: &[SeenTotal], r
 }
 
 /// What the Nx run printed, as rows in the job-local database; `replayed` are the tasks Nx took from its cache.
-pub(crate) fn persist(stage: &str, target: &str, captured: &Captured, replayed: &[&str]) -> Vec<TestRow> {
-    let Some(run) = std::env::var("GITHUB_RUN_ID").ok().filter(|v| !v.is_empty()).filter(|_| crate::infrastructure::shard_weights::weighted(stage)) else { return Vec::new() };
-    let counted = totals(&run, stage, target, &captured.totals, replayed);
+pub(crate) fn persist(scope: super::ci_units::RunScope<'_>, target: &str, captured: &Captured, replayed: &[&str]) -> Vec<TestRow> {
+    let Some(run) = std::env::var("GITHUB_RUN_ID").ok().filter(|v| !v.is_empty()).filter(|_| scope.weighted()) else { return Vec::new() };
+    let stage = scope.label();
+    let counted = totals(&run, scope, target, &captured.totals, replayed);
     if !counted.is_empty() {
         if let Err(why) = ci_db::record_test_totals_local(&counted) {
             wf_kit::wf_err!("wf: ci test counts not recorded: {why}");
         }
     }
     let failed_before = ci_db::failed_tests_local(&run, &crate::infrastructure::ci_units::row_job_of(stage), stage);
-    let rows = rows(&run, stage, target, &captured.seen, replayed, &failed_before);
+    let rows = rows(&run, scope, target, &captured.seen, replayed, &failed_before);
     if rows.is_empty() {
         return rows;
     }
@@ -491,14 +494,15 @@ pub(crate) fn snapshot(capture: &Mutex<Capture>) -> Captured {
 /// One e2e unit's run (`wf test run`) as a test row of its stage with the script's `run_flow` steps, so the Tests tab shows its steps and failure; nothing off CI.
 pub(crate) fn record_e2e(platform: &str, test: &str, slug: &str, script: &str, result: &serde_json::Value) {
     let Some(run) = std::env::var("GITHUB_RUN_ID").ok().filter(|v| !v.is_empty()) else { return };
-    let (row, steps) = e2e_rows(&run, platform, test, slug, script, result);
+    let lane = std::env::var("WF_CI_LANE").ok().filter(|v| !v.is_empty());
+    let (row, steps) = e2e_rows(&run, platform, lane.as_deref(), test, slug, script, result);
     if let Err(why) = ci_db::record_tests_local(&[row]).and_then(|_| ci_db::record_test_steps_local(&steps)) {
         wf_kit::wf_err!("wf: e2e test not recorded: {why}");
     }
 }
 
-pub(crate) fn e2e_rows(run: &str, platform: &str, test: &str, slug: &str, script: &str, result: &serde_json::Value) -> (TestRow, Vec<ci_db::CiTestStep>) {
-    let stage = format!("{platform}-e2e-tests");
+pub(crate) fn e2e_rows(run: &str, platform: &str, lane: Option<&str>, test: &str, slug: &str, script: &str, result: &serde_json::Value) -> (TestRow, Vec<ci_db::CiTestStep>) {
+    let stage = lane.map_or_else(|| format!("{platform}-e2e-tests"), str::to_string);
     let job = crate::infrastructure::ci_units::row_job_of(&stage);
     // an iOS case is its own unit (`ci_units::ios_case`); a browser or Android test is the unit the plan names
     let unit = if platform == "ios" { slug.to_string() } else { test.to_string() };
@@ -537,8 +541,8 @@ pub(crate) fn gauges(into: &mut Gauges, rows: &[TestRow]) {
 }
 
 /// Whether a stage's Nx output is read at all: a CI job of a weighted stage.
-pub(crate) fn capturing(stage: &str) -> bool {
-    std::env::var("GITHUB_RUN_ID").is_ok_and(|v| !v.is_empty()) && crate::infrastructure::shard_weights::weighted(stage)
+pub(crate) fn capturing(scope: super::ci_units::RunScope<'_>) -> bool {
+    std::env::var("GITHUB_RUN_ID").is_ok_and(|v| !v.is_empty()) && scope.weighted()
 }
 
 pub(crate) fn shared() -> Arc<Mutex<Capture>> {
@@ -585,7 +589,7 @@ mod tests {
     #[test]
     fn given_an_nx_header_when_a_test_follows_then_the_row_names_that_task_and_the_serial_targets_are_exact() {
         let seen = feed(&[(0, "> nx run crate-x:cargo-integration"), (0, "crate-x: running 1 test"), (3000, "crate-x: test t ... ok")]);
-        let rows = rows("1", "integration-tests", "cargo-integration", &seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("integration-tests"), "cargo-integration", &seen, &[], &[]);
         assert_eq!((rows[0].unit.as_str(), rows[0].basis.as_str(), rows[0].ms), ("crate-x", "serial", 3000));
     }
 
@@ -598,7 +602,7 @@ mod tests {
     #[test]
     fn given_fast_passing_tests_when_rows_are_made_then_only_slow_and_failed_ones_are_kept() {
         let s = |test: &str, ms, passed| Seen { project: "p".into(), task: String::new(), suite: "flow".into(), test: test.into(), ms, passed, reported: false, failure: None };
-        let rows = rows("1", "flow-tests", "cargo-flow", &[s("quick", 10, true), s("slow", 400, true), s("bad", 5, false)], &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &[s("quick", 10, true), s("slow", 400, true), s("bad", 5, false)], &[], &[]);
         assert_eq!(rows.iter().map(|r| r.test.as_str()).collect::<Vec<_>>(), ["slow", "bad"]);
     }
 
@@ -611,7 +615,7 @@ mod tests {
     #[test]
     fn given_a_run_with_no_prefix_when_one_task_header_was_seen_then_its_lines_belong_to_that_task() {
         let seen = feed(&[(0, "> nx run app:cargo-integration  [local cache]"), (0, "running 1 test"), (3000, "test t ... ok")]);
-        let rows = rows("1", "integration-tests", "cargo-integration", &seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("integration-tests"), "cargo-integration", &seen, &[], &[]);
         assert_eq!((seen[0].project.as_str(), seen[0].task.as_str(), rows[0].unit.as_str(), rows[0].basis.as_str()), ("app", "app:cargo-integration", "app", "serial"));
     }
 
@@ -631,14 +635,14 @@ mod tests {
     #[test]
     fn given_a_task_nx_replayed_when_rows_are_made_then_its_old_output_is_not_a_row() {
         let seen = feed(&[(0, "> nx run app:test"), (0, "app:  ✓ src/b.test.ts (4 tests) 845ms")]);
-        assert!(rows("1", "typecheck-lint-unit-tests", "test", &seen, &["app:test"], &[]).is_empty());
-        assert_eq!(rows("1", "typecheck-lint-unit-tests", "test", &seen, &[], &[]).len(), 1);
+        assert!(rows("1", crate::infrastructure::ci_units::RunScope::stage("typecheck-lint-unit-tests"), "test", &seen, &["app:test"], &[]).is_empty());
+        assert_eq!(rows("1", crate::infrastructure::ci_units::RunScope::stage("typecheck-lint-unit-tests"), "test", &seen, &[], &[]).len(), 1);
     }
 
     #[test]
     fn given_the_same_vitest_title_twice_when_rows_are_made_then_the_longer_one_is_kept() {
         let seen = feed(&[(0, "app:  ✓ a.test.ts > same 300ms"), (0, "app:  ✓ a.test.ts > same 900ms"), (0, "app:  ✓ a.test.ts > same 400ms")]);
-        let rows = rows("1", "flow-tests", "test", &seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "test", &seen, &[], &[]);
         assert_eq!(rows.iter().map(|r| r.ms).collect::<Vec<_>>(), [900]);
     }
 
@@ -646,7 +650,7 @@ mod tests {
     fn given_a_failed_row_of_an_earlier_call_when_the_retry_passes_fast_then_it_is_recorded_as_flaky_not_ok() {
         let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... ok")]);
         let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
-        let rows = rows("1", "flow-tests", "cargo-flow", &seen, &[], &failed);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &seen, &[], &failed);
         assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), [FLAKY]);
     }
 
@@ -654,7 +658,7 @@ mod tests {
     fn given_a_failed_row_of_an_earlier_call_when_the_retry_fails_again_then_it_stays_failed_not_flaky() {
         let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... FAILED")]);
         let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
-        let rows = rows("1", "flow-tests", "cargo-flow", &seen, &[], &failed);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &seen, &[], &failed);
         assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), ["failed"]);
     }
 
@@ -662,7 +666,7 @@ mod tests {
     fn given_a_retry_that_passes_after_a_failure_when_the_row_is_made_then_it_says_to_root_cause_it() {
         let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... ok")]);
         let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
-        let rows = rows("1", "flow-tests", "cargo-flow", &seen, &[], &failed);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &seen, &[], &failed);
         assert_eq!(rows[0].failure.as_deref(), Some(FLAKY_NOTE));
     }
 
@@ -699,7 +703,7 @@ mod tests {
             "p: test result: FAILED. 3 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.50s",
         ]);
 
-        let rows = rows("1", "flow-tests", "cargo-flow", &c.seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &c.seen, &[], &[]);
 
         assert_eq!(rows[0].failure.as_deref(), Some("assertion `left == right` failed\nleft: 1\nright: 2"));
         assert_eq!(rows[0].location.as_deref(), Some("clis/p/tests/flow.rs:42"));
@@ -723,7 +727,7 @@ mod tests {
             "app:    Duration  1m 20s (transform 2s)",
         ]);
 
-        let rows = rows("1", "flow-tests", "test:flow", &c.seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "test:flow", &c.seen, &[], &[]);
 
         assert_eq!((rows[0].suite.as_str(), rows[0].test.as_str()), ("CI home", "given a run, then a chip"));
         assert_eq!(rows[0].failure.as_deref(), Some("AssertionError: expected '1 failed' to be '2 failed'\nExpected: \"2 failed\""));
@@ -737,7 +741,7 @@ mod tests {
     fn given_counts_of_a_replayed_task_and_of_one_that_ran_when_totals_are_made_then_only_the_one_that_ran_counts() {
         let c = captured(&["> nx run a:test", "a:       Tests  5 passed (5)", "> nx run b:test", "b:       Tests  7 passed (7)"]);
 
-        let totals = totals("1", "typecheck-lint-unit-tests", "test", &c.totals, &["a:test"]);
+        let totals = totals("1", crate::infrastructure::ci_units::RunScope::stage("typecheck-lint-unit-tests"), "test", &c.totals, &["a:test"]);
 
         assert_eq!(totals.iter().map(|t| (t.unit.as_str(), t.passed)).collect::<Vec<_>>(), [("b", 7)]);
     }
@@ -754,11 +758,14 @@ mod tests {
             ] }
         });
 
-        let (row, steps) = e2e_rows("9", "browser", "editor-typing", "editor-typing", "e2e/editor-typing.lua", &result);
+        let (row, steps) = e2e_rows("9", "browser", None, "editor-typing", "editor-typing", "e2e/editor-typing.lua", &result);
 
         assert_eq!((row.stage.as_str(), row.unit.as_str(), row.ms, row.outcome.as_str()), ("browser-e2e-tests", "editor-typing", 61_500, "failed"));
         assert_eq!((row.failure.as_deref(), row.location.as_deref()), (Some("the editor never showed the method body"), Some("e2e/editor-typing.lua:58")));
         assert_eq!(steps.iter().map(|s| (s.name.as_str(), s.t0_ms, s.ms, s.outcome.as_str())).collect::<Vec<_>>(), [("open the editor", 200, 4000, "ok"), ("type three lines", 4200, 50_000, "error")]);
+        let (row, steps) = e2e_rows("9", "browser", Some("browser-priority"), "editor-typing", "editor-typing", "e2e/editor-typing.lua", &result);
+        assert_eq!((row.stage.as_str(), row.unit.as_str()), ("browser-priority", "editor-typing"));
+        assert!(steps.iter().all(|step| step.stage == "browser-priority"));
     }
 
     struct Interrupting(u8);

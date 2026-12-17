@@ -4,6 +4,7 @@
 //! entry says why it was picked. CI writes the plan once and every stage job runs its part with `wf test run --stage
 //! <stage> --plan <file>`, through the Nx cache when the workspace has one (`nx.rs`).
 use crate::infrastructure::e2e_tests::{self as tq, E2eTest};
+use crate::infrastructure::ci_units::RunScope;
 use crate::infrastructure::verify::Package;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashSet};
@@ -780,7 +781,7 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
             };
             names = shard_names(&names, index, count, &Weights::of_stage(stage));
         }
-        return run_e2e_stage(&nx, &root, stage, &names, rest);
+        return run_e2e_stage(&nx, &root, RunScope::stage(stage), &names, rest);
     }
     let parallel = match parallelism(rest) {
         Ok(n) => n,
@@ -807,7 +808,7 @@ pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
         println!("{}", json!({ "ok": false, "stage": stage, "error": "--fresh reruns the tests of an e2e stage; a package stage replays what its inputs prove and runs only what changed", "next": format!("wf test run --stage {stage}") }));
         return 2;
     }
-    let result = run_package_stage(&nx, &root, stage, &tests, plan["sha"].as_str().unwrap_or_default(), parallel);
+    let result = run_package_stage(&nx, &root, RunScope::stage(stage), &tests, plan["sha"].as_str().unwrap_or_default(), parallel);
     println!("{result}");
     i32::from(result["ok"] != true)
 }
@@ -822,9 +823,12 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
         println!("{}", json!({"ok": false, "lane": lane, "error": error}));
         2
     };
-    if plan["lanes"].get(lane).is_none() {
+    let Some(tags) = plan["lanes"][lane].as_array() else {
         return fail("lane is absent from the pinned test plan");
-    }
+    };
+    let Some(definition) = super::ci_lanes::Lane::from_tags(tags.iter().filter_map(Value::as_str)).filter(|definition| definition.name() == lane) else {
+        return fail("lane tags do not match the lane name in the pinned test plan");
+    };
     if rest.iter().any(|a| a == "--count") {
         return print_lane_count(plan, rest);
     }
@@ -844,12 +848,15 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
         Ok(nx) => nx,
         Err(error) => return fail(&error),
     };
-    if let Some(platform) = tests[0]["platform"].as_str() {
-        if tests.iter().any(|test| test["platform"] != platform) {
-            return fail("a device lane must use one harness platform");
-        }
+    let platform = tests[0]["platform"].as_str();
+    if tests.iter().any(|test| test["platform"].as_str() != platform) {
+        return fail("a lane must use one test runner");
+    }
+    if let Some(platform) = platform {
         let names = tests.iter().filter_map(|test| test["name"].as_str().map(str::to_string)).collect::<Vec<_>>();
-        return run_e2e_stage(&nx, &root, &format!("{platform}-e2e-tests"), &names, rest);
+        let stage = format!("{platform}-e2e-tests");
+        let scope = RunScope { stage: &stage, lane: Some((lane, &definition)) };
+        return run_e2e_stage(&nx, &root, scope, &names, rest);
     }
     if rest.iter().any(|a| a == "--fresh") {
         return fail("--fresh is only supported by device and browser tests");
@@ -863,7 +870,8 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     for (stage, tests) in plan["stages"].as_object().into_iter().flatten() {
         let tests: Vec<Value> = tests.as_array().into_iter().flatten().filter(|test| test["nxTask"].as_str().is_some_and(|id| selected.contains(id))).cloned().collect();
         if !tests.is_empty() {
-            groups.push(run_package_stage(&nx, &root, stage, &tests, plan["sha"].as_str().unwrap_or_default(), parallel));
+            let scope = RunScope { stage, lane: Some((lane, &definition)) };
+            groups.push(run_package_stage(&nx, &root, scope, &tests, plan["sha"].as_str().unwrap_or_default(), parallel));
         }
     }
     let ok = groups.iter().all(|result| result["ok"] == true);
@@ -1236,7 +1244,8 @@ fn shard_onto(tests: &[Value], index: usize, count: usize, weights: &Weights, ba
 
 /// The deployment verification stage tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the
 /// pushed `sha` unless the push left the service's graph alone, when it still runs the commit its image was built from.
-fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: &str, parallel: usize) -> Value {
+fn run_package_stage(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value], sha: &str, parallel: usize) -> Value {
+    let stage = scope.stage;
     let shim = match wf_bucket::cache::Shim::start(root, stage_scope()) {
         Ok(shim) => shim,
         Err(error) => return json!({ "ok": false, "stage": stage, "error": error }),
@@ -1260,7 +1269,7 @@ fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: 
         }
         wf_kit::wf_err!("wf: {stage}: {kind} in {}", projects.join(", "));
         let started = Instant::now();
-        let ok = crate::infrastructure::nx::run_many(nx, root, stage, target, &projects, parallel, &env);
+        let ok = crate::infrastructure::nx::run_many(nx, root, scope, target, &projects, parallel, &env);
         kinds.push(json!({ "kind": kind, "target": target, "projects": projects, "verdict": if ok { "pass" } else { "fail" }, "durationS": (started.elapsed().as_secs_f64() * 10.0).round() / 10.0 }));
     };
     if tests.iter().all(|test| test["nxTask"].is_string()) {
@@ -1339,7 +1348,8 @@ fn run_stage_targets(stage: &str, tests: &[Value], parallel: usize, mut run: imp
 /// `--probe` only says which would run, so the job boots the device only for them. Run flags (`-- --update-goldens`) and an
 /// `E2E-Fresh: <platform>` (or `all`) trailer on the commit always run fresh: the trailer buys repeated CI measurements. A fresh run
 /// hands the tests a nonce they hash (`WF_E2E_FRESH`), so they miss and run while Nx and the shared build cache stay on.
-fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[String]) -> i32 {
+fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], rest: &[String]) -> i32 {
+    let stage = scope.stage;
     let platform = stage.trim_end_matches("-e2e-tests");
     let split = rest.iter().position(|a| a == "--").unwrap_or(rest.len());
     let (own, flags) = (&rest[..split], rest.get(split + 1..).unwrap_or_default());
@@ -1384,13 +1394,16 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
     // each test's own run is this wf; WF_E2E_BIN already set (a test's double) is kept
     let me = std::env::var("WF_E2E_BIN").ok().or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string())).unwrap_or_default();
     let mut env = vec![("WF_E2E_BIN", me), ("WF_E2E_SHA", sha.clone()), ("WF_E2E_OUT", out.display().to_string()), ("WF_E2E_STATE", out.join("warm.json").display().to_string()), ("WF_E2E_FLAGS", flags.join(" "))];
+    if let Some((lane, _)) = scope.lane {
+        env.push(("WF_CI_LANE", lane.to_string()));
+    }
     if fresh {
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
         env.push(("WF_E2E_FRESH", format!("{nonce}-{}", std::process::id())));
     }
     env.extend(shim_env);
     let projects: Vec<String> = names.iter().map(|t| format!("e2e-{t}")).collect();
-    crate::infrastructure::nx::run_many(nx, root, stage, &format!("e2e-{platform}"), &projects, 1, &env);
+    crate::infrastructure::nx::run_many(nx, root, scope, &format!("e2e-{platform}"), &projects, 1, &env);
     let mut units: Vec<Value> = Vec::new();
     let mut warms: Vec<Value> = Vec::new();
     let mut ok = true;

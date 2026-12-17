@@ -38,13 +38,13 @@ fn command(nx: &Path, root: &Path, target: &str, projects: &[String], parallel: 
 }
 
 /// Runs `target` of `projects`, its output on stderr (stdout carries this command's JSON lines); true when every task passed.
-pub fn run_many(nx: &Path, root: &Path, stage: &str, target: &str, projects: &[String], parallel: usize, env: &[(&str, String)]) -> bool {
+pub fn run_many(nx: &Path, root: &Path, scope: super::ci_units::RunScope<'_>, target: &str, projects: &[String], parallel: usize, env: &[(&str, String)]) -> bool {
     let mut cmd = command(nx, root, target, projects, parallel, env);
-    let capture = crate::infrastructure::ci_tests::capturing(stage).then(crate::infrastructure::ci_tests::shared);
+    let capture = crate::infrastructure::ci_tests::capturing(scope).then(crate::infrastructure::ci_tests::shared);
     // a stage's output is read for its test results while it is passed on to stderr as it arrives
     cmd.stdout(if capture.is_some() { Stdio::piped() } else { Stdio::from(std::io::stderr()) });
     let since = std::time::SystemTime::now();
-    crate::infrastructure::ci_units::started(stage, target, projects);
+    crate::infrastructure::ci_units::started(scope, target, projects);
     let (cpu_before, written_before) = children_cost();
     let passed = match traced_status(&mut cmd, capture.as_ref()) {
         Ok(status) if status.success() => true,
@@ -62,10 +62,10 @@ pub fn run_many(nx: &Path, root: &Path, stage: &str, target: &str, projects: &[S
     let cpu_seconds = ((cpu_after - cpu_before) * 10.0).round() / 10.0;
     eprintln!("wf: nx cost {}", serde_json::json!({ "target": target, "cpuSeconds": cpu_seconds, "writtenBytes": written_after.saturating_sub(written_before), "seconds": (seconds * 10.0).round() / 10.0 }));
     let seen = capture.map(|c| crate::infrastructure::ci_tests::snapshot(&c)).unwrap_or_default();
-    let flaky = crate::infrastructure::nx_ledger::emit(since, stage, target, cpu_seconds, &seen);
-    crate::infrastructure::ci_units::clear_running(stage);
+    let flaky = crate::infrastructure::nx_ledger::emit(since, scope, target, cpu_seconds, &seen);
+    crate::infrastructure::ci_units::clear_running(scope);
     if flaky {
-        eprintln!("::error::a test of stage {stage} passed after failing earlier in this job: root-cause it, never rerun it (see its `flaky` row)");
+        eprintln!("::error::a test of {} passed after failing earlier in this job: root-cause it, never rerun it (see its `flaky` row)", scope.label());
     }
     passed && !flaky
 }

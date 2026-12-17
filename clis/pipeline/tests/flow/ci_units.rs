@@ -65,6 +65,26 @@ fn a_stage_run_outside_a_job_with_a_database_writes_no_unit_rows_and_does_not_fa
 }
 
 #[test]
+fn a_retagged_task_records_its_timing_under_the_pinned_lane() {
+    // Given a pinned lane with one task moved from the legacy checks stage
+    let w = Workspace::new("wf-flow-pinned-lane-units-");
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("rows.sqlite");
+    let plan = json!({"lanes": {"node-flow": ["on:node", "run:flow"]}, "stages": {"typecheck-lint-unit-tests": [
+        {"kind": "typecheck", "lane": "node-flow", "nxTask": "app:typecheck", "unit": "app"}
+    ]}});
+    std::fs::write(w.path("pinned.json"), plan.to_string()).unwrap();
+    // When Nx runs that task in a job-local ledger
+    let result = w.wf(&["test", "run", "--lane", "node-flow", "--plan", &w.path("pinned.json")], &[
+        ("WF_CI_DB", db.display().to_string()), ("GITHUB_RUN_ID", "777".into()), ("GITHUB_SHA", "abc1234".into()), ("GITHUB_JOB", "node-flow".into()),
+    ]);
+    // Then the shard weight and replay summary attribute the task to its new lane
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+    assert_eq!(json!(rows(&db, "SELECT STAGE, UNIT, OUTCOME, MS FROM CI_UNIT")), json!([{"stage": "node-flow", "unit": "app", "outcome": "ran", "ms": 2000}]));
+    assert!(result.stderr.lines().any(|line| line.contains("nx.stage.summary") && line.contains("lane=node-flow")), "{}", result.stderr);
+}
+
+#[test]
 fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() {
     // Given a run with one running flow-tests job, and a job-local database that holds a unit started 90 s before and one that ended
     let run = json!({"id": 77, "status": "in_progress", "conclusion": null, "created_at": "2026-11-19T10:00:00Z", "head_sha": "abc", "workflow_id": 5, "head_branch": "dev"});

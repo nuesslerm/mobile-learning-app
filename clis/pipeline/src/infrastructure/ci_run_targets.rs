@@ -33,7 +33,7 @@ pub fn run(rest: &[String]) -> Option<i32> {
         Err(error) => { println!("{}", json!({ "ok": false, "stage": stage, "error": error })); return Some(1); }
     };
     let env = wf_bucket::cache::env_of(&shim);
-    let passed = crate::infrastructure::nx::run_many(&nx, &root, stage, target, &projects, parallel, &env);
+    let passed = crate::infrastructure::nx::run_many(&nx, &root, super::ci_units::RunScope::stage(stage), target, &projects, parallel, &env);
     let code = wf_bucket::cache::finish(shim, i32::from(!passed));
     let passed = code == 0;
     println!("{}", json!({ "ok": passed, "stage": stage, "target": target, "projects": projects, "verdict": if passed { "pass" } else { "fail" } }));

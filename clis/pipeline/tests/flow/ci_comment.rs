@@ -1027,6 +1027,20 @@ fn the_cache_health_verb_does_not_blame_the_gate_for_a_docs_only_push_whose_only
     assert_eq!((unseeded.exit_code, out["findings"].clone()), (0, json!([])), "{}{}", unseeded.stdout, unseeded.stderr);
 }
 
+#[test]
+fn the_cache_health_verb_reports_the_pinned_lane_and_uses_its_seeding_expectation() {
+    // Given a pinned lane whose cache does not come from the push gate
+    let github = Github::start();
+    let jobs = json!([job(501, "node-checks-priority 1/1", "success", "2026-10-23T10:02:00Z", json!([]))]);
+    let log = typecheck_log("mla-tamagui:typecheck").replace("replay_ratio=0.00", "replay_ratio=0.00 lane=node-checks-priority seed_expected=false");
+    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &log);
+    // When the cache health check reads the run, then it reports the lane without blaming the gate
+    let result = health_wf(&github, "push");
+    let out = last_json(&result);
+    assert_eq!((result.exit_code, out["findings"].clone()), (0, json!([])), "{out}");
+    assert_eq!(out["stages"][0]["stage"], "node-checks-priority");
+}
+
 const COLD_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.run\" kind=sccache hits=0 misses=0 puts=0 skipped=9 requests=0 bytes=0 degraded=unreachable seeded_checked=0 seeded_present=0
 2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=3.0 error_class=rejected error_status=503
 2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=4 replayed=0 replay_ratio=0.00

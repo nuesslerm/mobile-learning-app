@@ -117,8 +117,9 @@ pub fn slow_tasks(tasks: &[TaskRun]) -> Vec<(&str, f64)> {
 }
 
 /// The stage's event and gauges: `ci.nx.tasks{stage,outcome}`, `ci.nx.replay_ratio{stage}` and `ci.nx.task_s{stage,task}` for each task that ran for 2 s or more.
-fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_db::UnitSpan], tests: &[wf_bucket::ci_db::TestRow]) {
+fn report(scope: super::ci_units::RunScope<'_>, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_db::UnitSpan], tests: &[wf_bucket::ci_db::TestRow]) {
     use wf_bucket::ci_metrics::{event, Gauges, ALL};
+    let stage = scope.label();
     let (ran, hit, _) = replay_ratio(tasks);
     let (stage_ran, stage_hit) = {
         let mut totals = STAGE_TOTALS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -128,7 +129,12 @@ fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_d
         *total
     };
     let ratio = if stage_ran + stage_hit == 0 { 1.0 } else { stage_hit as f64 / (stage_ran + stage_hit) as f64 };
-    event("info", "nx.stage.summary", &[("stage", stage.to_string()), ("target", target.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))]);
+    let mut fields = vec![("stage", scope.stage.to_string()), ("target", target.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))];
+    if let Some((name, lane)) = scope.lane {
+        fields.push(("lane", name.to_string()));
+        fields.push(("seed_expected", (!lane.has("android") && !lane.has("macos")).to_string()));
+    }
+    event("info", "nx.stage.summary", &fields);
     let mut gauges = Gauges::new();
     gauges.set("ci.nx.tasks", stage, "ran", stage_ran as f64).set("ci.nx.tasks", stage, "hit", stage_hit as f64).set("ci.nx.replay_ratio", stage, ALL, ratio);
     for (task, seconds) in slow_tasks(tasks) {
@@ -140,9 +146,9 @@ fn report(stage: &str, target: &str, tasks: &[TaskRun], units: &[wf_bucket::ci_d
 }
 
 /// Prints the ledger line of the Nx run that started at `since` (nothing when it left no `run.json`); true when a test of the stage passed after failing earlier in the job.
-pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) -> bool {
+pub(crate) fn emit(since: SystemTime, scope: super::ci_units::RunScope<'_>, target: &str, cpu_seconds: f64, seen: &crate::infrastructure::ci_tests::Captured) -> bool {
     let Some(home) = std::env::var_os("HOME") else {
-        return has_flaky(&crate::infrastructure::ci_tests::persist(stage, target, seen, &[]));
+        return has_flaky(&crate::infrastructure::ci_tests::persist(scope, target, seen, &[]));
     };
     let mut tasks = read_unreported(Path::new(&home), since);
     // the two stages of a core-tests job share one run.json: keep this run's own targets
@@ -151,17 +157,17 @@ pub(crate) fn emit(since: SystemTime, stage: &str, target: &str, cpu_seconds: f6
         tasks.retain(|t| own.contains(&target_of(&t.task)));
     }
     let replayed: Vec<&str> = tasks.iter().filter(|t| t.outcome == "hit").map(|t| t.task.as_str()).collect();
-    let tests = crate::infrastructure::ci_tests::persist(stage, target, seen, &replayed);
+    let tests = crate::infrastructure::ci_tests::persist(scope, target, seen, &replayed);
     let flaky = has_flaky(&tests);
     if tasks.is_empty() {
         return flaky;
     }
     let list: Vec<Value> = tasks.iter().map(|t| json!({ "task": t.task, "hash": t.hash, "outcome": t.outcome, "ms": t.ms, "passed": t.passed })).collect();
     eprintln!("wf: nx ledger {}", json!({ "tasks": list }));
-    record(stage, &tasks, cpu_seconds);
-    let units = crate::infrastructure::ci_units::spans(&std::env::var("GITHUB_RUN_ID").unwrap_or_default(), stage, &tasks);
+    record(scope.label(), &tasks, cpu_seconds);
+    let units = crate::infrastructure::ci_units::spans(&std::env::var("GITHUB_RUN_ID").unwrap_or_default(), scope, &tasks);
     crate::infrastructure::ci_units::record(&units);
-    report(stage, target, &tasks, &units, &tests);
+    report(scope, target, &tasks, &units, &tests);
     why(since, "stage");
     flaky
 }

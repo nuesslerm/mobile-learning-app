@@ -14,7 +14,7 @@ const SPEC: Spec = Spec { flags: &["json"], positional: Positional::None, ..Spec
 const SLOW_PNPM_SAVE_SECONDS: f64 = 60.0;
 
 /// The stages the pre-push gate runs and seeds for a push to dev (`pushed.rs`): CI should replay every task of them.
-const GATE_STAGES: &[&str] = &["typecheck-lint-unit-tests", "flow-tests", "integration-tests", "browser-e2e-tests", "cli-e2e-tests"];
+const LEGACY_GATE_STAGES: &[&str] = &["typecheck-lint-unit-tests", "flow-tests", "integration-tests", "browser-e2e-tests", "cli-e2e-tests"];
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Finding {
@@ -84,7 +84,7 @@ pub(crate) fn assess(logs: &[(String, String)], gate: bool) -> Health {
         found.entry((kind, job.to_string())).or_insert(detail);
     };
     let mut shim: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut stages: BTreeMap<(String, String), (u64, u64)> = BTreeMap::new();
+    let mut stages: BTreeMap<(String, String), (u64, u64, bool)> = BTreeMap::new();
     // The workspace root's tasks hash every npm package under the name the runner's node_modules hoists it by, so a gate on another install
     // never seeds the hash CI computes; they are no evidence that the gate's seeding failed.
     let mut root_ran: BTreeMap<&str, u64> = BTreeMap::new();
@@ -170,9 +170,16 @@ pub(crate) fn assess(logs: &[(String, String)], gate: bool) -> Health {
                 }
                 "nx.stage.summary" => {
                     let (ran, replayed) = (number(&f, "ran") as u64, number(&f, "replayed") as u64);
-                    let total = stages.entry((job.clone(), get(&f, "stage").to_string())).or_default();
+                    let (stage, lane) = (get(&f, "stage"), get(&f, "lane"));
+                    let (label, seed_expected) = if lane.is_empty() {
+                        (stage, LEGACY_GATE_STAGES.contains(&stage))
+                    } else {
+                        (lane, get(&f, "seed_expected") == "true")
+                    };
+                    let total = stages.entry((job.clone(), label.to_string())).or_default();
                     total.0 += ran;
                     total.1 += replayed;
+                    total.2 |= seed_expected;
                 }
                 "drift.report" if number(&f, "drifted") > 0.0 => {
                     flag("drift", job, format!("{} of {} task(s) hashed differently ({})", get(&f, "drifted"), get(&f, "compared"), get(&f, "causes")));
@@ -184,9 +191,9 @@ pub(crate) fn assess(logs: &[(String, String)], gate: bool) -> Health {
             }
         }
     }
-    for ((job, stage), (ran, replayed)) in stages {
+    for ((job, stage), (ran, replayed, seed_expected)) in stages {
         health.stages.push((job.clone(), stage.clone(), replayed, ran + replayed));
-        if gate && replayed == 0 && ran > root_ran.get(job.as_str()).copied().unwrap_or(0) && GATE_STAGES.contains(&stage.as_str()) {
+        if gate && seed_expected && replayed == 0 && ran > root_ran.get(job.as_str()).copied().unwrap_or(0) {
             flag("replayed-nothing", &job, format!("{stage} ran {ran} task(s) and replayed none, though the push gate seeded it"));
         }
     }

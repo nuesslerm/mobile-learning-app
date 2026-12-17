@@ -6,6 +6,30 @@ use std::collections::BTreeMap;
 use wf_bucket::ci_db::{self, UnitSpan};
 use wf_bucket::ci_metrics::Gauges;
 
+#[derive(Clone, Copy)]
+pub(crate) struct RunScope<'a> {
+    pub stage: &'a str,
+    pub lane: Option<(&'a str, &'a super::ci_lanes::Lane)>,
+}
+
+impl<'a> RunScope<'a> {
+    pub fn stage(stage: &'a str) -> Self {
+        Self { stage, lane: None }
+    }
+
+    pub fn label(self) -> &'a str {
+        self.lane.map_or(self.stage, |(name, _)| name)
+    }
+
+    pub fn weighted(self) -> bool {
+        super::shard_weights::weighted(self.stage)
+    }
+
+    pub fn unit_of(self, task: &str) -> Option<String> {
+        super::shard_weights::unit_of(self.lane.map_or(self.stage, |(_, lane)| lane.kind()), task)
+    }
+}
+
 /// A unit shorter than this is not a gauge: the series would be many and say nothing.
 const GAUGE_MIN_S: f64 = 2.0;
 
@@ -25,13 +49,14 @@ pub(crate) fn row_job_of(stage: &str) -> String {
 }
 
 /// A row per project the stage's Nx run is about to run, `running` until the run ends.
-pub(crate) fn started(stage: &str, target: &str, projects: &[String]) {
-    let Some(run) = var("GITHUB_RUN_ID").filter(|_| crate::infrastructure::shard_weights::weighted(stage)) else { return };
+pub(crate) fn started(scope: RunScope<'_>, target: &str, projects: &[String]) {
+    let Some(run) = var("GITHUB_RUN_ID").filter(|_| scope.weighted()) else { return };
+    let stage = scope.label();
     let (job, now) = (row_job_of(stage), wf_kit::time::now_ms() as i64);
     let first = target.split(',').next().unwrap_or_default();
     let spans: Vec<UnitSpan> = projects
         .iter()
-        .filter_map(|p| crate::infrastructure::shard_weights::unit_of(stage, &format!("{p}:{first}")))
+        .filter_map(|p| scope.unit_of(&format!("{p}:{first}")))
         .map(|unit| UnitSpan { run: run.clone(), job: job.clone(), stage: stage.to_string(), unit, started_ms: now, ended_ms: None, ms: None, outcome: "running".to_string() })
         .collect();
     if let Err(why) = ci_db::record_units_local(&spans) {
@@ -41,14 +66,15 @@ pub(crate) fn started(stage: &str, target: &str, projects: &[String]) {
 
 /// The spans of the units the tasks of one Nx run belong to: the first start to the last end, the milliseconds of the tasks that ran, `ran` when any did,
 /// `failed` when any failed and `hit` when all were replayed.
-pub(crate) fn spans(run: &str, stage: &str, tasks: &[TaskRun]) -> Vec<UnitSpan> {
-    if !crate::infrastructure::shard_weights::weighted(stage) {
+pub(crate) fn spans(run: &str, scope: RunScope<'_>, tasks: &[TaskRun]) -> Vec<UnitSpan> {
+    if !scope.weighted() {
         return Vec::new();
     }
+    let stage = scope.label();
     let job = row_job_of(stage);
     let mut by_unit: BTreeMap<String, Vec<&TaskRun>> = BTreeMap::new();
     for t in tasks {
-        if let Some(unit) = crate::infrastructure::shard_weights::unit_of(stage, &t.task) {
+        if let Some(unit) = scope.unit_of(&t.task) {
             by_unit.entry(unit).or_default().push(t);
         }
     }
@@ -93,8 +119,9 @@ pub(crate) fn gauges(into: &mut Gauges, spans: &[UnitSpan]) {
 }
 
 /// The run ended: whatever it left `running` is dropped.
-pub(crate) fn clear_running(stage: &str) {
-    if let (Some(run), true) = (var("GITHUB_RUN_ID"), crate::infrastructure::shard_weights::weighted(stage)) {
+pub(crate) fn clear_running(scope: RunScope<'_>) {
+    let stage = scope.label();
+    if let (Some(run), true) = (var("GITHUB_RUN_ID"), scope.weighted()) {
         if let Err(why) = ci_db::clear_running_units(&run, &row_job_of(stage), stage) {
             wf_kit::wf_err!("wf: ci units not cleared: {why}");
         }
