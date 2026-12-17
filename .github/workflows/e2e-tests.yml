@@ -267,7 +267,7 @@ jobs:
       - name: rca-service and rca-exec, from the Nx cache
         if: steps.pick.outputs.any == 'true'
         run: |
-          pnpm exec nx run crate-rca-service:build-rca
+          wf cache sccache -- wf cache nx -- pnpm exec nx run crate-rca-service:build-rca
           echo "RCA_SERVICE_BIN=$PWD/.agents/tmp/rca-bins/rca-service" >> "$GITHUB_ENV"
           echo "RCA_EXEC_BIN=$PWD/.agents/tmp/rca-bins/rca-exec" >> "$GITHUB_ENV"
       - name: The backends on this runner
@@ -287,7 +287,7 @@ jobs:
           # the device suite's paired case pairs the app with a desktop on this runner; a page has no such case
           desktop=$([ "$PLATFORM" = android ] && echo ",agent-desktop" || true)
           # shellcheck disable=SC2086
-          wf test backends up --only "stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
+          wf cache sccache -- wf test backends up --only "stt,rca-service,rca-exec,leetcode-backend$desktop" $ports --wait 240 | tee "$RUNNER_TEMP/backends.json"
           jq -e '.ok' "$RUNNER_TEMP/backends.json" >/dev/null
       # Chromium installs beside the web export (the export needs no browser and no apt): the install starts here, after the apt steps above have released
       # the dpkg lock, and the step after the export joins it. A step's own children are killed when it ends, so it detaches (as plan's preflight does).

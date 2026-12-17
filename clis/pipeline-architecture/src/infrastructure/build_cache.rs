@@ -110,6 +110,7 @@ struct Patterns {
     blob_off: Regex,
     blob_off_bare: Regex,
     budget_off: Regex,
+    ci_nx_run: Regex,
 }
 
 fn patterns() -> Patterns {
@@ -131,6 +132,7 @@ fn patterns() -> Patterns {
         blob_off: re(r#"WF_BLOB_CACHE["']?\s*[:=]\s*["']off["']|\(\s*"WF_BLOB_CACHE"\s*,\s*"off""#),
         blob_off_bare: re(r"WF_BLOB_CACHE\s*[:=]\s*off\b"),
         budget_off: re(r#""enabled"\s*:\s*false"#),
+        ci_nx_run: re(r"\bnx\s+(?:run|run-many|affected)\s"),
     }
 }
 
@@ -171,7 +173,31 @@ fn scan_text(path: &str, text: &str, syntax: Syntax, p: &Patterns, out: &mut Vec
         if p.driver_off.is_match(line) || blob_off || expression_off || budget_off {
             hit("ci-cache-off", format!("switches a cache off; {FIX_OFF}"));
         }
+        if path.starts_with(".github/") && matches!(name_of(path).rsplit_once('.'), Some((_, "yml" | "yaml"))) {
+            if let Some((rule, message)) = ci_cache_command(line, p) {
+                hit(rule, message);
+            }
+        }
     }
+}
+
+fn ci_cache_command(line: &str, p: &Patterns) -> Option<(&'static str, String)> {
+    let line = line.trim_start().trim_start_matches("- ");
+    let command = line.strip_prefix("run:").unwrap_or(line).trim_start_matches([' ', '\t', '"', '\'']);
+    let compile = command.strip_prefix("wf cache sccache -- ");
+    let command = compile.unwrap_or(command);
+    if command.starts_with("wf test backends up ") && compile.is_none() && !command.split_whitespace().any(|arg| arg.trim_end_matches(['"', '\'']) == "--no-build") {
+        return Some(("ci-shared-compiler-cache", "can compile backends without shared sccache; run it through `wf cache sccache --`".into()));
+    }
+    let cache = command.strip_prefix("wf cache nx -- ");
+    let nx = cache.unwrap_or(command);
+    let runs_nx = ["nx ", "pnpm nx ", "pnpm exec nx "].iter().any(|prefix| nx.starts_with(prefix)) && p.ci_nx_run.is_match(nx);
+    let compiles_rca = nx.split_whitespace().any(|arg| arg.trim_end_matches(['"', '\'']).ends_with(":build-rca"));
+    if runs_nx && (cache.is_none() || compiles_rca && compile.is_none()) {
+        let wrapper = if compiles_rca { "wf cache sccache -- wf cache nx --" } else { "wf cache nx --" };
+        return Some(("ci-shared-nx-cache", format!("runs an Nx task outside the required cache wrapper; use `{wrapper}`")));
+    }
+    None
 }
 
 fn wrapper_line(text: &str) -> usize {

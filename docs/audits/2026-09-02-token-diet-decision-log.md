@@ -6014,3 +6014,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Hosted run 50044405330 emitted the `cargo.build.timings` record for 167 crates. Its setup finished in 337 s with 375 compiler hits, 76 misses and no write errors. The earlier pinned bootstrap still produced the legacy compiler lines in this run.
 - Refreshed the pin from that setup job's verified `clis` artifact 17111211518 (SHA-256 `47768a6568ec2ef99c3806e63979c0397d37ffc9e3f7ef77908eaf6c9f7309b0`). The new static Linux x64 build includes wide cache records and native Backblaze usage collection. The published asset is 12,865,952 bytes. The exact bootstrap installation step downloaded, verified and extracted it in 1.13 s (one local sample), with byte identity to the hosted executable.
+
+### 2026-12-17 — #131 device-lane shared build caches
+
+- Hosted Android run 50040573934 spent 154 s building RCA binaries and 89 s bringing up backends. Direct Nx and backend startup had the checkout's sccache wrapper but never started the configured blob shims. Device lanes now run the RCA target with shared Nx and sccache, and backend startup with shared sccache. The static check rejects those CI build commands when their wrappers are missing.
+- Five static flow tests passed, including planted CI commands with missing wrappers. A loopback cold/warm compile verified the nested wrappers expose both endpoints, keep one stored object, and return a warm compiler hit on a fresh process (3.734 s cold, 2.823 s warm, one sample each). This is reuse evidence rather than a hosted lane timing comparison. Android also spent 260 s running tests, which the compiler cache cannot shorten.
