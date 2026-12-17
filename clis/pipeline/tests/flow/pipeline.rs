@@ -1034,22 +1034,21 @@ fn cache_authentication_follows_the_enabled_store_profile() {
     let path = format!("{}:{}", temp.path().display(), std::env::var("PATH").unwrap());
 
     // When the job resolves the profile, Then only an enabled Azure backend requires sign-in
-    let resolve = |driver: &str, profile: Value| {
+    let resolve = |profile: Value| {
         std::fs::write(&output, "").unwrap();
         let result = waits::output(std::process::Command::new("bash").args(["-eo", "pipefail", "-c", decision])
-            .env("PATH", &path).env("NX_DRIVER", driver).env("SCCACHE_DRIVER", "blob").env("GITHUB_OUTPUT", &output)
+            .env("PATH", &path).env("GITHUB_OUTPUT", &output)
             .env("VAULT_FIXTURE", profile.to_string()).env("BWS_CI_DEPLOY_ACCESS_TOKEN", "fixture-token")
             .env_remove("BUILD_CACHE_READ_STORES"), std::time::Duration::from_secs(30)).unwrap();
         assert!(result.stdout.is_empty(), "the action must keep profile values out of the log");
         (result.status.success(), std::fs::read_to_string(&output).unwrap())
     };
     let profile = |value| json!([{"key": "BUILD_CACHE_READ_STORES", "value": value}]);
-    assert_eq!(resolve("blob", profile("s3://cache/r2, -azure://account/container")), (true, "azure=false\n".into()));
-    assert_eq!(resolve("blob", profile("s3://cache/r2, azure://account/container")), (true, "azure=true\n".into()));
-    assert_eq!(resolve("local", profile("azure://account/container")), (true, "azure=true\n".into()));
-    assert_eq!(resolve("azure", json!([])), (true, "azure=true\n".into()));
-    assert_eq!(resolve("blob", json!([])), (false, String::new()));
-    assert_eq!(resolve("blob", profile("-azure://account/container")), (false, String::new()));
+    assert_eq!(resolve(profile("s3://cache/r2, -azure://account/container")), (true, "azure=false\n".into()));
+    assert_eq!(resolve(profile("s3://cache/r2, azure://account/container")), (true, "azure=true\n".into()));
+    assert_eq!(resolve(profile("azure://account/container")), (true, "azure=true\n".into()));
+    assert_eq!(resolve(json!([])), (false, String::new()));
+    assert_eq!(resolve(profile("-azure://account/container")), (false, String::new()));
 }
 
 #[test]

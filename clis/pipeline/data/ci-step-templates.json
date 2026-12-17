@@ -10,8 +10,7 @@
       "playwright": "true",
       "opencode": "true",
       "bun": "true"
-    },
-    "sccache": "flow-tests"
+    }
   },
   "node": {
     "runs_on": "ubuntu-24.04",
@@ -55,8 +54,7 @@
       "ffmpeg": "true",
       "opencode": "true",
       "rust": "true"
-    },
-    "sccache": "cli-e2e-tests"
+    }
   },
   "integration": {
     "runs_on": "ubuntu-24.04",
@@ -71,7 +69,6 @@
       "playwright": "true",
       "references": "true"
     },
-    "sccache": "integration-tests",
     "sized_tools": true
   }
 }

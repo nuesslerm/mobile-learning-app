@@ -11,11 +11,6 @@ runs:
       with:
         url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-8ddef92c1/wf-cache-linux-x64.tar.gz
         sha256: e7acced73e0501a2952592bf33326df405dd1627502b1951eaed1492d4360a3c
-    - uses: ./.github/actions/sccache-cache
-      with:
-        driver: blob
-        mode: restore
-        stage: wf-build
     - name: Prepare tools and pin provider usage before compiling
       shell: bash
       env:
@@ -76,9 +71,3 @@ runs:
                    outcome:(if .ok then "ok" else "error" end)}' >&2
         done
         echo "$dir" >> "$GITHUB_PATH"
-    - uses: ./.github/actions/sccache-cache
-      if: ${{ !cancelled() }}
-      with:
-        driver: blob
-        mode: save
-        stage: wf-build

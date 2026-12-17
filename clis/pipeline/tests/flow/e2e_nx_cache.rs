@@ -21,13 +21,11 @@ fn the_e2e_workflow_requires_blob_cache_before_it_probes_for_cached_results() {
     assert!(cache < probe);
     assert!(step["if"].is_badvalue());
     assert!(step["continue-on-error"].is_badvalue() || step["continue-on-error"] == yaml_rust2::Yaml::Boolean(false));
-    assert_eq!(step["with"]["driver"].as_str(), Some("${{ fromJSON(inputs.cache_drivers).nx.driver }}"));
-    assert_eq!(step["with"]["sccache-driver"].as_str(), Some("${{ fromJSON(inputs.cache_drivers).sccache }}"));
+    assert!(step["with"]["driver"].is_badvalue());
+    assert!(step["with"]["sccache-driver"].is_badvalue());
     for event in ["workflow_call", "workflow_dispatch"] {
         let inputs = &workflow["on"][event]["inputs"];
-        let drivers: serde_json::Value = serde_json::from_str(inputs["cache_drivers"]["default"].as_str().unwrap()).unwrap();
-        assert_eq!(drivers["nx"]["driver"], "blob");
-        assert_eq!(drivers["sccache"], "blob");
+        assert!(inputs["cache_drivers"].is_badvalue(), "the workflow uses the shared cache");
         assert!(inputs["fresh"].is_badvalue(), "the workflow has no cache-bypass input");
     }
     assert!(steps[probe]["run"].as_str().unwrap().contains("wf test run $select --probe"));

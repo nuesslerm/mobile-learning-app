@@ -1,18 +1,9 @@
 name: Configure Nx cache
 description: Write the cache drivers for wf and sign in to Azure when the enabled cache profile uses it.
 inputs:
-  driver:
-    required: true
-    description: Nx driver (azure, local, or blob).
-  sccache-driver:
-    required: true
-    description: The compiler cache driver in this job.
   azure-enabled:
     required: true
     description: Whether this run may use the Azure cache.
-  account:
-    required: true
-    description: Azure Storage account containing the private nx-cache container.
   identity:
     required: true
     description: JSON containing the clientId and tenantId of the CI identity.
@@ -23,25 +14,17 @@ runs:
       id: provider
       if: ${{ inputs.azure-enabled == 'true' }}
       shell: bash
-      env:
-        NX_DRIVER: ${{ inputs.driver }}
-        SCCACHE_DRIVER: ${{ inputs.sccache-driver }}
       run: |
-        required=false
-        if [[ "$NX_DRIVER" == azure ]]; then
-          required=true
-        elif [[ "$NX_DRIVER" == blob || "$SCCACHE_DRIVER" == blob ]]; then
-          if [[ -n "${BUILD_CACHE_READ_STORES:-}" ]]; then
-            stores="$BUILD_CACHE_READ_STORES"
-          else
-            stores=$(BWS_ACCESS_TOKEN="${BWS_CI_DEPLOY_ACCESS_TOKEN:?missing CI vault token}" bws secret list --output json |
-              jq -er '[.[] | select(.key == "BUILD_CACHE_READ_STORES") | .value]
-                | if length == 1 and (.[0] | type) == "string" then .[0] else error("Expected one build-cache read profile") end')
-          fi
-          required=$(printf '%s' "$stores" | jq -Rsr '
-            [split(",")[] | gsub("^\\s+|\\s+$"; "") | select(length > 0 and (startswith("-") | not))]
-            | if length == 0 then error("The build-cache read profile has no enabled store") else any(startswith("azure://")) end')
+        if [[ -n "${BUILD_CACHE_READ_STORES:-}" ]]; then
+          stores="$BUILD_CACHE_READ_STORES"
+        else
+          stores=$(BWS_ACCESS_TOKEN="${BWS_CI_DEPLOY_ACCESS_TOKEN:?missing CI vault token}" bws secret list --output json |
+            jq -er '[.[] | select(.key == "BUILD_CACHE_READ_STORES") | .value]
+              | if length == 1 and (.[0] | type) == "string" then .[0] else error("Expected one build-cache read profile") end')
         fi
+        required=$(printf '%s' "$stores" | jq -Rsr '
+          [split(",")[] | gsub("^\\s+|\\s+$"; "") | select(length > 0 and (startswith("-") | not))]
+          | if length == 0 then error("The build-cache read profile has no enabled store") else any(startswith("azure://")) end')
         printf 'azure=%s\n' "$required" >> "$GITHUB_OUTPUT"
     - name: Install Azure CLI on macOS when absent
       if: ${{ runner.os == 'macOS' && steps.provider.outputs.azure == 'true' && inputs.identity != '' }}
@@ -59,25 +42,15 @@ runs:
     - name: Write the cache driver config for wf
       shell: bash
       env:
-        NX_DRIVER: ${{ inputs.driver }}
-        SCCACHE_DRIVER: ${{ inputs.sccache-driver }}
         AZURE_LOGIN: ${{ steps.login.outcome }}
         AZURE_REQUIRED: ${{ steps.provider.outputs.azure }}
-        STORAGE_ACCOUNT: ${{ inputs.account }}
       run: |
         if [[ "$AZURE_REQUIRED" == true && "$AZURE_LOGIN" != success ]]; then
           echo "::error::The required Azure cache login is unavailable"
           exit 1
         fi
-        if [[ "$NX_DRIVER" == azure && ( "$AZURE_LOGIN" != success || ! "$STORAGE_ACCOUNT" =~ ^[a-z0-9]{3,24}$ ) ]]; then
-          echo "::error::The required Azure cache login or account is unavailable"
-          exit 1
-        fi
         dir="$HOME/.config/wf"
         mkdir -p "$dir"
         config=$(mktemp "$dir/cache.XXXXXX")
-        jq -n --arg driver "$NX_DRIVER" --arg account "$STORAGE_ACCOUNT" --arg sccache "$SCCACHE_DRIVER" '
-          {nx: {driver: $driver}, sccache: $sccache}
-          | if $driver == "azure" then .nx += {account: $account, namespace: "hosted"} else . end
-        ' > "$config"
+        printf '%s\n' '{"nx":{"driver":"blob"},"sccache":"blob"}' > "$config"
         mv "$config" "$dir/cache.json"

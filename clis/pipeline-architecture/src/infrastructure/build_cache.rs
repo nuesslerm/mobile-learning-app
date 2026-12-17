@@ -22,7 +22,7 @@ const FIX_WRAPPER: &str = "remove it: the repo-root .cargo/config.toml makes eve
 const FIX_NX: &str = "remove it: a task that must run again hashes a nonce `env` input of its own, so its dependencies still replay from the cache";
 const FIX_TARGET: &str = "remove `cache: false`: every Nx target is cached by its inputs";
 const FIX_COMPILE_CACHE: &str = "remove the switch: setup-job installs sccache in every job, so the compile cache is always on";
-const FIX_OFF: &str = "remove the switch: a cache driver is github-actions, disk, azure, local or blob, and the shared build cache stays enabled";
+const FIX_OFF: &str = "remove the switch and keep the shared blob cache enabled";
 const FIX_DOCKER: &str = "install sccache in the stage (`COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache` and `RUN cargo-sccache --install`) and set `ENV RUSTC_WRAPPER=sccache` before it, or run it as `cargo-sccache <args>`";
 
 pub struct Report {
@@ -183,6 +183,16 @@ fn scan_text(path: &str, text: &str, syntax: Syntax, p: &Patterns, out: &mut Vec
 
 fn ci_cache_command(line: &str, p: &Patterns) -> Option<(&'static str, String)> {
     let line = line.trim_start().trim_start_matches("- ");
+    if let Some((key, value)) = line.split_once(':') {
+        let key = key.trim().trim_matches(['"', '\'']);
+        let value = value.trim().trim_matches(['"', '\'']);
+        if matches!(key, "cache_drivers" | "cache-drivers" | "sccache-driver") {
+            return Some(("ci-cache-driver-input", "lets a workflow select cache drivers; use the shared cache configuration".into()));
+        }
+        if (key == "key" && (value.starts_with("sccache-") || value.starts_with("wfbin-"))) || (key == "path" && value.ends_with("/.cache/sccache")) {
+            return Some(("ci-compile-archive", "stores compiler outputs as a CI archive; use the shared sccache backend".into()));
+        }
+    }
     let command = line.strip_prefix("run:").unwrap_or(line).trim_start_matches([' ', '\t', '"', '\'']);
     let compile = command.strip_prefix("wf cache sccache -- ");
     let command = compile.unwrap_or(command);

@@ -68,36 +68,28 @@ fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_i
 }
 
 #[test]
-fn given_a_core_shard_with_half_day_rotation_when_utc_passes_noon_then_the_archive_key_changes() {
-    // Given the real key step and a fixed UTC clock that can cross noon
-    let source = read(".github/actions/sccache-cache/action.yml");
+fn given_a_hosted_job_when_cache_is_configured_then_both_layers_use_blobs() {
+    // Given the composite action and a runner home
+    let source = read(".github/actions/azure-nx-cache/action.yml");
     let yaml = yaml_rust2::YamlLoader::load_from_str(&source).unwrap();
     let steps = yaml[0]["runs"]["steps"].as_vec().unwrap();
-    let key = steps.iter().find(|step| step["id"].as_str() == Some("key")).unwrap()["run"].as_str().unwrap();
-    let clock = r#"date() {
-      case "$2" in
-        '+%F') echo 2026-11-30 ;;
-        '+%F-%p') echo "2026-11-30-$SLOT" ;;
-        '+%G-W%V') echo 2026-W49 ;;
-        *) return 1 ;;
-      esac
-    }"#;
+    let write = steps.iter().find(|step| step["name"].as_str() == Some("Write the cache driver config for wf")).unwrap()["run"].as_str().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join(".config/wf/cache.json");
+    let run = |required: &str, login: &str| {
+        waits::output(std::process::Command::new("bash").args(["-eo", "pipefail", "-c", write])
+            .env("HOME", home.path()).env("AZURE_REQUIRED", required).env("AZURE_LOGIN", login), std::time::Duration::from_secs(30)).unwrap()
+    };
 
-    for (stage, rotation, slot, expected) in [
-        ("flow-tests", "half-day", "AM", "2026-11-30-AM"),
-        ("flow-tests", "half-day", "PM", "2026-11-30-PM"),
-        ("flow-tests", "auto", "PM", "2026-11-30"),
-        ("integration-tests", "auto", "PM", "2026-W49"),
-    ] {
-        // When the key step runs for the selected rotation
-        let output = tempfile::NamedTempFile::new().unwrap();
-        let result = std::process::Command::new("bash").args(["-e", "-c", &format!("{clock}\n{key}")])
-            .env("STAGE", stage).env("ROTATION", rotation).env("SLOT", slot).env("GITHUB_OUTPUT", output.path()).output().unwrap();
+    // When the profile needs Azure and login fails, Then work cannot start
+    assert!(!run("true", "failure").status.success());
+    assert!(!config.exists());
 
-        // Then it writes the expected archive period
-        assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
-        assert_eq!(std::fs::read_to_string(output.path()).unwrap(), format!("period={expected}\n"));
-    }
+    // When the enabled profile needs no login, Then both runners use the shared cache
+    let result = run("false", "skipped");
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    let written: serde_json::Value = serde_json::from_slice(&std::fs::read(config).unwrap()).unwrap();
+    assert_eq!(written, serde_json::json!({"nx": {"driver": "blob"}, "sccache": "blob"}));
 }
 
 struct Install {

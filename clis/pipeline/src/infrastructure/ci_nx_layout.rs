@@ -504,7 +504,7 @@ const NEEDS_SCRIPT: &str = concat!(
 
 /// The Nx cache driver config for wf, and the Azure sign-in it needs on a push to dev.
 fn azure_nx_cache_step() -> Value {
-    json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "with": {"driver": "blob", "sccache-driver": "blob", "azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "account": "${{ vars.AZURE_NX_CACHE_ACCOUNT }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}})
+    json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "with": {"azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}})
 }
 
 /// One matrix job for a runtime lane: a shard per entry the `lanes` job wrote, each dealing the shared plan by measured seconds.
@@ -568,17 +568,6 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     if tools.as_object().is_some_and(|t| !t.is_empty()) {
         steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": tools}));
     }
-    // the compiler cache and the Nx cache: without them every shard compiles and runs every task cold
-    let sccache = template["sccache"].as_str().map(|cache_key| {
-        let shard = (index + 1).to_string();
-        let step = |mode: &str| json!({"uses": "./.github/actions/sccache-cache", "timeout-minutes": 5, "with": {"driver": "blob", "mode": mode, "stage": cache_key, "shard": shard}});
-        let mut save = step("save");
-        save["if"] = json!("${{ !cancelled() }}");
-        (step("restore"), save)
-    });
-    if let Some((restore, _)) = &sccache {
-        steps.push(restore.clone());
-    }
     for command in template["prepare"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         steps.push(json!({"name": command, "run": command}));
     }
@@ -586,9 +575,6 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
         steps.push(plan_step);
     }
     steps.push(json!({"name": class_name, "run": format!("wf test run --lane {class_name} --plan \"$RUNNER_TEMP/plan.json\" --shard {}/{shards}", index + 1)}));
-    if let Some((_, save)) = sccache {
-        steps.push(save);
-    }
     steps.push(json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": id}}));
     json!({"id": id, "name": format!("{class_name} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "when": GENERATED_WHEN, "steps": steps})
 }
@@ -728,13 +714,11 @@ mod tests {
         let spec = lane_matrix_job("integration", &template_of(&["run:integration"]));
         let steps = spec["steps"].as_array().unwrap();
         let at = |pred: &dyn Fn(&Value) -> bool| steps.iter().position(pred).unwrap_or_else(|| panic!("no such step in {steps:?}"));
-        let cache = |mode: &str| at(&|s| s["uses"] == "./.github/actions/sccache-cache" && s["with"]["mode"] == mode);
         let tests = at(&|s| s["name"] == "integration");
-        // Then the compiler cache of the shard is restored before the tests and saved after them, under the template's cache key
-        assert!(cache("restore") < tests && tests < cache("save"));
-        assert_eq!((steps[cache("restore")]["with"]["stage"].clone(), steps[cache("restore")]["with"]["shard"].clone()), (json!("integration-tests"), json!("${{ matrix.n }}")));
-        // And the Nx cache is configured before the tests, so a task Nx already stored is replayed
-        assert!(at(&|s| s["uses"] == "./.github/actions/azure-nx-cache") < tests);
+        // Then runner setup installs the compiler wrapper and the shared configuration precedes the tests
+        let setup = at(&|s| s["uses"] == "./.github/actions/setup-job");
+        let cache = at(&|s| s["uses"] == "./.github/actions/azure-nx-cache");
+        assert!(setup < cache && cache < tests);
         // And the shard's tools are read from the plan before they are installed, Chromium following the answer
         let needs = at(&|s| s["id"] == "needs");
         let deps = at(&|s| s["uses"] == "./.github/actions/install-test-deps");
@@ -751,13 +735,9 @@ mod tests {
             let steps = job["steps"].as_array().unwrap();
             let config = steps.iter().find(|step| step["uses"] == "./.github/actions/azure-nx-cache").unwrap();
             // Then both layers use shared blobs and configuration failure cannot be ignored.
-            assert_eq!(config["with"]["driver"], "blob");
-            assert_eq!(config["with"]["sccache-driver"], "blob");
+            assert!(config["with"].get("driver").is_none());
+            assert!(config["with"].get("sccache-driver").is_none());
             assert_ne!(config["continue-on-error"], true);
-            for cache in steps.iter().filter(|step| step["uses"] == "./.github/actions/sccache-cache") {
-                assert_eq!(cache["with"]["driver"], "blob");
-                assert_ne!(cache["continue-on-error"], true);
-            }
         }
     }
 
@@ -768,7 +748,7 @@ mod tests {
         let publish = steps.iter().find(|s| s["id"] == json!("publish")).unwrap();
         assert_eq!(publish["env"]["WF_NATIVE_UPDATE_BRANCH"], json!("e2e"));
         assert!(publish["run"].as_str().unwrap().contains("wf cache nx -- wf ship eas --platform android --branch e2e --pointer"));
-        assert!(steps.iter().any(|s| s["uses"] == "./.github/actions/azure-nx-cache" && s["with"]["driver"] == "blob"));
+        assert!(steps.iter().any(|s| s["uses"] == "./.github/actions/azure-nx-cache"));
         assert!(steps.iter().any(|s| s["with"]["name"] == json!("eas-pointer")));
     }
 

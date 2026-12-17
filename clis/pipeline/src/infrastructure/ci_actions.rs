@@ -103,7 +103,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 10.0,
         red: 20.0,
         higher_is_better: false,
-        action: "The disk is the limit: shrink the `nx-cache` or `sccache-cache` entry the step saves, or put the step's working directory on tmpfs.",
+        action: "Check package-cache extraction and task output sizes in the affected job before increasing concurrency.",
     },
     Rule {
         signal: Signal::Pressure,
@@ -162,10 +162,10 @@ impl Category {
         match self {
             Category::Setup => "setup is paid once per runner: keep the toolchain in the runner image or cache it in `setup-job`",
             Category::Install => "make the dependency install a cache hit (`install-test-deps`) so each shard restores instead of installing",
-            Category::Cache => "a cache step over 60 s is not paying for itself: check the entry size of that cache (`nx-cache`, `sccache-cache`, `playwright-cache`, `metro-cache`)",
+            Category::Cache => "compare package-cache restore time with install time and check blob transfer times for Nx and compiler outputs",
             Category::TestWait => "the machine waits inside the test or build step: run more tasks at once in it, or split what is serial",
             Category::E2eBoot => "start the device or the browser while the build runs, not after it",
-            Category::Teardown => "teardown is the runner stopping: shrink what the `Post` steps save (the `nx-cache` and `sccache-cache` entries)",
+            Category::Teardown => "check package-cache saves and artifact uploads in the job's final steps",
             Category::Other => "look at what the step does while the CPU waits",
         }
     }
@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(actions.len(), RULES.len());
         assert!(actions.iter().all(|a| !a.is_empty()));
         assert!(Category::Install.lever().contains("make the dependency install a cache hit (`install-test-deps`) so each shard restores instead of installing"));
-        assert!(Category::Cache.lever().contains("a cache step over 60 s is not paying for itself: check the entry size of that cache"));
+        assert!(Category::Cache.lever().contains("package-cache restore time") && Category::Cache.lever().contains("blob transfer times"));
         assert!(RULES.iter().map(|r| r.action).chain([Category::Setup, Category::Install, Category::Teardown].map(Category::lever)).all(|a| !a.contains("merge") && !a.contains("fewer, longer")));
         assert!(rule(Signal::Replay).action.contains("skip the runner"));
     }

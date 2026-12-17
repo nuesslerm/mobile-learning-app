@@ -66,10 +66,7 @@ jobs:
       - uses: ./.github/actions/azure-nx-cache
         timeout-minutes: 2
         with:
-          driver: blob
-          sccache-driver: blob
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Build the dashboard
         run: |
