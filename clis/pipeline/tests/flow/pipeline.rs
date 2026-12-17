@@ -856,19 +856,22 @@ fn a_sliced_replay_is_planned_as_the_numbered_nx_targets_and_units() {
 fn a_pinned_lane_runs_only_its_exact_nx_tasks_even_when_its_name_is_new() {
     // Given a pinned lane with different target sets per project and another lane's task in the same list
     let w = Workspace::new("wf-pinned-lane-");
-    let plan = serde_json::json!({"lanes": {"rust-contract": ["on:rust", "run:contract"], "rust-flow": ["on:rust", "run:flow"]}, "stages": {"flow-tests": [
+    let plan = serde_json::json!({"lanes": {"rust-contract": ["on:rust", "run:contract"], "rust-flow": ["on:rust", "run:flow"]}, "shards": {"rust-contract": {"units": [["crate-a/alpha","crate-b/beta"]],"oversized":[],"unmeasured":[]}}, "stages": {"flow-tests": [
         {"kind": "contract", "lane": "rust-contract", "nxTask": "crate-a:cargo-contract-alpha", "unit": "crate-a/alpha"},
         {"kind": "contract", "lane": "rust-contract", "nxTask": "crate-b:cargo-contract-beta", "unit": "crate-b/beta"},
         {"kind": "contract", "lane": "rust-flow", "nxTask": "crate-b:cargo-contract-alpha", "unit": "crate-b/alpha"}
     ]}});
     w.write("pinned.json", &plan.to_string());
     // When the new lane executes through Nx
-    let result = w.wf(&["test", "run", "--lane", "rust-contract", "--plan", &w.path("pinned.json")], &[]);
+    let result = w.wf(&["test", "run", "--lane", "rust-contract", "--plan", &w.path("pinned.json"), "--shard", "1/1"], &[]);
     // Then only its two exact project-target pairs are passed to Nx
     assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     let invocations = std::fs::read_to_string(w.s.bin_dir.join("nx.log")).unwrap();
     let tasks = invocations.lines().filter_map(|line| line.split_once(" --parallel=").map(|(task, _)| task)).collect::<Vec<_>>();
     assert_eq!(tasks, ["run-many -t cargo-contract-alpha -p crate-a", "run-many -t cargo-contract-beta -p crate-b"]);
+    let mismatch = w.wf(&["test", "run", "--lane", "rust-contract", "--plan", &w.path("pinned.json"), "--shard", "1/2"], &[]);
+    assert_eq!(mismatch.exit_code, 2);
+    assert!(mismatch.stdout.contains("has 1 pinned shards, requested 2"), "{}", mismatch.stdout);
 }
 
 #[test]

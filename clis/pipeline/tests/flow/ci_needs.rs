@@ -118,7 +118,7 @@ fn a_core_shard_for_tamil_writing_needs_no_extra_tools() {
 }
 
 #[test]
-fn a_plan_that_cannot_be_read_is_refused_so_the_workflow_can_fall_back_to_every_tool() {
+fn a_plan_that_cannot_be_read_is_refused_so_the_workflow_reports_the_error() {
     // Given a plan path that is not a file
     // When the verb is asked
     let r = run_wf(&["ci", "plan", "needs", "--stage", "core", "--shard", "1", "--count", "1", "--plan", "/nonexistent/plan.json"], &RunOpts::default());
@@ -277,41 +277,37 @@ fn spawns_any(path: &Path, re: &Regex) -> Option<usize> {
 }
 
 /// The step "Which tools this shard needs" of the integration job, run as the runner runs it with a stub `wf` that does `body`; its step outputs and stdout.
-fn tools_step(body: &str) -> (std::collections::BTreeMap<String, String>, String) {
+fn tools_step(body: &str) -> (i32, BTreeMap<String, String>, String) {
     use crate::workflow_steps::{read, step_script, Scratch};
     let scratch = Scratch::new();
     scratch.stub("wf", body);
     let out = scratch.path("gh-output");
     let script = step_script(&read(".github/workflows/ci-compiled-graph.yml"), "Which tools this shard needs");
-    let run = scratch.run(&script, &[("SHARD", "1"), ("COUNT", "2"), ("GITHUB_OUTPUT", &out.display().to_string())], false, false);
-    assert!(run.status.success(), "the step never fails the job: {}", String::from_utf8_lossy(&run.stderr));
+    let run = scratch.run(&script, &[("LANE", "integration-priority"), ("SHARD", "1"), ("COUNT", "2"), ("GITHUB_OUTPUT", &out.display().to_string())], false, false);
     let outputs = std::fs::read_to_string(&out).unwrap_or_default().lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    (outputs, String::from_utf8_lossy(&run.stdout).into_owned())
+    (run.status.code().unwrap(), outputs, String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
 #[test]
-fn a_tools_step_whose_verb_exits_zero_without_printing_the_tools_installs_every_tool() {
-    // Given a wf that exits 0 and writes nothing to the step outputs (an empty output reads as false in install-test-deps)
+fn a_tools_step_whose_verb_exits_zero_without_printing_the_tools_fails() {
+    // Given a wf that exits 0 and writes no tool decisions
     // When the step runs
-    let (outputs, log) = tools_step("exit 0");
-    // Then every tool install-test-deps is given is true, with a warning, and the job is not red
-    let want: Vec<(&str, &str)> = ["playwright", "rust", "references"].iter().map(|t| (*t, "true")).collect();
-    let mut got: Vec<(&str, &str)> = outputs.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    let mut want_sorted = want.clone();
-    got.sort();
-    want_sorted.sort();
-    assert_eq!(got, want_sorted, "{log}");
-    assert!(log.contains("::warning"), "{log}");
+    let (status, outputs, log) = tools_step("exit 0");
+    // Then the step fails and names its missing tool, lane and shard
+    assert_eq!(status, 1);
+    assert!(outputs.is_empty());
+    assert!(log.contains("Missing tool decision for playwright in integration-priority 1/2"), "{log}");
 }
 
 #[test]
-fn a_tools_step_whose_verb_fails_installs_every_tool_and_one_that_answers_keeps_its_answer() {
+fn a_tools_step_requires_a_successful_tool_decision_for_the_exact_lane() {
     // Given a wf that fails, and a wf that prints every key with playwright off
-    let (failed, _) = tools_step("exit 2");
-    let answer = "for t in playwright rust references; do echo \"$t=$([ $t = playwright ] && echo false || echo true)\" >> \"$GITHUB_OUTPUT\"; done";
-    let (answered, log) = tools_step(answer);
-    // Then the failure turns every tool on, and the answer is passed on as it is, without a warning
-    assert!(failed.len() == 3 && failed.values().all(|v| v == "true"), "{failed:?}");
+    let (status, failed, _) = tools_step("exit 2");
+    let answer = "test \"$5\" = integration-priority || exit 3; for t in playwright rust references; do echo \"$t=$([ $t = playwright ] && echo false || echo true)\" >> \"$GITHUB_OUTPUT\"; done";
+    let (answered_status, answered, log) = tools_step(answer);
+    // Then a failing command stops the step and a complete decision passes through unchanged
+    assert_eq!((status, answered_status), (2, 0), "{log}");
+    assert!(failed.is_empty(), "{failed:?}");
     assert_eq!((answered["playwright"].as_str(), answered["rust"].as_str()), ("false", "true"), "{answered:?}");
-    assert!(!log.contains("::warning"), "{log}");
+    assert!(!log.contains("::error"), "{log}");
 }

@@ -77,10 +77,8 @@ jobs:
       - name: "This commit's wf"
         uses: ./.github/actions/build-wf
         with:
-          name: clis
-          upload: true
+          prepare-artifact: true
           sccache-driver: blob
-          pin-weights: true
           pin-costs: true
           bws-token: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
       - name: "pnpm install, joined"
@@ -95,8 +93,13 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
           BASE: "${{ github.event.before }}"
           MSG: "${{ github.event.head_commit.message }}"
-          WF_SHARD_WEIGHTS_FILE: "${{ runner.temp }}/clis-bin/shard-weights.json"
-        run: "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --github-output"
+        run: "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from SUPABASE_DB_URL --github-output"
+      - uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+        with:
+          name: clis
+          path: "${{ runner.temp }}/clis-bin"
+          retention-days: 1
+          if-no-files-found: error
       - uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
         with:
           name: nx-graph
@@ -337,7 +340,11 @@ jobs:
           LANE: integration
           SHARD: "${{ matrix.n }}"
           COUNT: "${{ matrix.of }}"
-        run: "wf ci plan needs --lane \"$LANE\" --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output"
+        run: |
+          wf ci plan needs --lane "$LANE" --shard "$SHARD" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output
+          for tool in playwright rust references; do
+          grep -Eq "^${tool}=(true|false)$" "$GITHUB_OUTPUT" || { echo "::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT"; exit 1; }
+          done
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"

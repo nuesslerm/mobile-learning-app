@@ -139,19 +139,30 @@ pub fn measure_pg(secret: &str) -> Result<Measured, String> {
 /// The weights a run deals from, measured from the CI database: per lane the median seconds of each unit over its runs, and the lane's median as the default for a unit not measured yet. A database
 /// A lane the plan's weighted stages can put units in that the database holds no measurement for is an error: there is nothing to deal by, and a guess would only hide that it lost its history.
 fn weights_of(measured: &BTreeMap<String, BTreeMap<String, u64>>) -> Result<Value, String> {
-    let mut lanes = Map::new();
     for lane in STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)) {
         if measured.get(&lane.name()).is_none_or(BTreeMap::is_empty) {
             return Err(format!("the CI database holds no measured unit of {}", lane.name()));
         }
     }
-    for (lane, units) in measured.iter().filter(|(_, u)| !u.is_empty()) {
-        let mut seconds: Vec<u64> = units.values().copied().collect();
-        seconds.sort_unstable();
-        let mut ordered: Vec<(&String, &u64)> = units.iter().collect();
-        ordered.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
-        lanes.insert(lane.clone(), json!({"default": seconds[seconds.len() / 2].max(FLOOR_S), "units": ordered.into_iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>()}));
+    let lanes = measured.iter().filter(|(_, u)| !u.is_empty()).map(|(lane, units)| (lane.clone(), lane_weights(units))).collect::<Map<_, _>>();
+    Ok(json!({"schema": 2, "lanes": lanes}))
+}
+
+fn lane_weights(units: &BTreeMap<String, u64>) -> Value {
+    let mut seconds: Vec<u64> = units.values().copied().collect();
+    seconds.sort_unstable();
+    let default = seconds.get(seconds.len() / 2).copied().unwrap_or(super::test_plan::SHARD_TARGET_S).max(FLOOR_S);
+    let mut ordered: Vec<_> = units.iter().collect();
+    ordered.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    json!({"default": default, "units": ordered.into_iter().map(|(key, value)| (key.clone(), json!(value))).collect::<Map<_, _>>()})
+}
+
+pub(crate) fn graph_weights<'a>(measured: &BTreeMap<String, BTreeMap<String, u64>>, lanes: impl Iterator<Item = &'a str>) -> Result<Value, String> {
+    if measured.values().all(BTreeMap::is_empty) {
+        return Err("the CI database holds no measured shard weights".into());
     }
+    let empty = BTreeMap::new();
+    let lanes = lanes.map(|lane| (lane.to_string(), lane_weights(measured.get(lane).unwrap_or(&empty)))).collect::<Map<_, _>>();
     Ok(json!({"schema": 2, "lanes": lanes}))
 }
 
@@ -325,6 +336,26 @@ fn report_run(work: &Working, run_id: Option<String>, send: bool) -> Option<i32>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_a_renamed_graph_lane_when_weights_are_pinned_then_it_has_an_explicit_unmeasured_table() {
+        use super::super::test_plan::Weights;
+        // Given measured history for the current flow lane and one lane removed from the graph
+        let measured = BTreeMap::from([
+            ("rust-flow".to_string(), BTreeMap::from([("crate-a".to_string(), 81)])),
+            ("retired".to_string(), BTreeMap::from([("crate-b".to_string(), 99)])),
+        ]);
+        // When setup builds the snapshot for the current graph lanes
+        let snapshot = graph_weights(&measured, ["rust-flow", "node-checks-priority"].into_iter()).unwrap();
+        // Then the renamed lane can collect its first weights, but a missing or malformed entry fails on read
+        assert_eq!(Weights::checked_lane(&snapshot, "rust-flow").unwrap().units["crate-a"], 81);
+        assert!(Weights::checked_lane(&snapshot, "node-checks-priority").unwrap().units.is_empty());
+        assert!(Weights::checked_lane(&snapshot, "retired").is_err());
+        let mut malformed = snapshot;
+        malformed["lanes"]["rust-flow"]["units"]["crate-a"] = json!(0);
+        assert!(Weights::checked_lane(&malformed, "rust-flow").is_err());
+        assert!(graph_weights(&BTreeMap::new(), ["rust-flow"].into_iter()).is_err());
+    }
 
     fn row(run: &str, job: &str, task: &str, ms: u64) -> Value {
         json!({"RUN_ID": run, "JOB": job, "TASK": task, "MS": ms})

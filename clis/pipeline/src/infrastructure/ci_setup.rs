@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const SPEC: Spec = Spec { values: &["base", "head", "message", "graph-file", "plan-file"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["base", "head", "message", "graph-file", "plan-file", "pin-weights", "weights-from"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 const NX: &str = "node_modules/.bin/nx";
 const NX_DEADLINE: Duration = Duration::from_secs(600);
 const ZERO_SHA: &str = "0000000000000000000000000000000000000000";
@@ -187,29 +187,49 @@ pub fn run(args: &[String]) -> Option<i32> {
     if let Err(e) = pin_lanes(&mut plan, &graph, &lanes) {
         return fail(e);
     }
+    let runtime = || lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane));
+    let weights = match (p.val("pin-weights"), p.val("weights-from")) {
+        (Some(_), Some(secret)) => super::shard_weights::measure_pg(secret).and_then(|measured| super::shard_weights::graph_weights(&measured.seconds, runtime().map(|(name, _)| name.as_str()))),
+        (None, None) => super::test_plan::read_pinned_weights(),
+        _ => return fail("--pin-weights and --weights-from must be passed together".into()),
+    };
+    let weights = match weights {
+        Ok(weights) => weights,
+        Err(e) => return fail(e),
+    };
     let mut counts = BTreeMap::new();
-    for (name, (lane, _)) in &lanes {
-        if super::ci_nx_layout::runtime(lane) {
-            let entries = super::test_plan::lane_entries(&plan, name);
-            match super::test_plan::lane_shard_count(name, &entries, &super::test_plan::Weights::of_lane(name), super::test_plan::SHARD_TARGET_S, false) {
-                Ok(c) => {
-                    counts.insert(name.clone(), c.count);
-                }
-                Err(e) => return fail(format!("{name}: {e}")),
-            }
-        }
+    let mut shards = BTreeMap::new();
+    for (name, (lane, _)) in runtime() {
+        let entries = super::test_plan::lane_entries(&plan, name);
+        let single_device = lane.has("android");
+        let deal = super::test_plan::Weights::checked_lane(&weights, name).and_then(|weights| {
+            super::test_plan::deal_lane(name, &entries, &weights, super::test_plan::SHARD_TARGET_S, false, single_device)
+        });
+        let deal = match deal {
+            Ok(deal) => deal,
+            Err(e) => return fail(e),
+        };
+        super::test_plan::warn_lane(name, &deal, single_device);
+        counts.insert(name.clone(), deal.units.len());
+        shards.insert(name.clone(), deal);
     }
     let out = match outputs(&lanes, affected.as_ref(), &counts) {
         Ok(out) => out,
         Err(e) => return fail(e),
     };
+    if let Some(path) = p.val("pin-weights") {
+        if let Err(e) = std::fs::write(path, weights.to_string()) {
+            return fail(format!("{path}: {e}"));
+        }
+    }
+    plan["shards"] = Value::Object(shards.iter().map(|(lane, deal)| (lane.clone(), json!({"units": deal.units, "oversized": deal.oversized, "unmeasured": deal.unmeasured}))).collect());
     if let Some(file) = p.val("plan-file") {
         if let Err(e) = std::fs::write(file, plan.to_string()) {
             return fail(format!("{file}: {e}"));
         }
     }
     if let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") {
-        let lines: String = counts.iter().map(|(l, c)| format!("{}\n", json!({"lane": l, "count": c}))).collect();
+        let lines: String = shards.iter().map(|(lane, deal)| format!("{}\n", json!({"lane": lane, "count": deal.units.len(), "target_s": super::test_plan::SHARD_TARGET_S, "oversized": deal.oversized, "unmeasured": deal.unmeasured}))).collect();
         let _ = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| std::io::Write::write_all(&mut f, format!("### Lane shards\n```json\n{lines}```\n").as_bytes()));
     }
     if p.flag("github-output") {
@@ -250,7 +270,7 @@ mod tests {
 
     #[test]
     fn given_a_retagged_task_when_the_plan_is_pinned_then_it_moves_once_to_the_graph_lane() {
-        use super::super::test_plan::{lane_entries, lane_shard_count, SHARD_TARGET_S, Weights};
+        use super::super::test_plan::{deal_lane, lane_entries, SHARD_TARGET_S, Weights};
         // Given a selected flow test, a duplicate planner entry and a target retagged into checks
         let mut graph = graph();
         graph["graph"]["nodes"]["crate-a"]["data"]["targets"]["cargo-flow"]["metadata"]["tags"] = json!(["on:rust", "run:checks"]);
@@ -265,7 +285,7 @@ mod tests {
         assert_eq!(checks.len(), 1);
         assert_eq!(checks[0]["nxTask"], "crate-a:cargo-flow");
         assert_eq!(checks[0]["unit"], "crate-a");
-        assert_eq!(lane_shard_count("rust-checks", &checks, &weights, SHARD_TARGET_S, true).unwrap().count, 1);
+        assert_eq!(deal_lane("rust-checks", &checks, &weights, SHARD_TARGET_S, true, false).unwrap().units.len(), 1);
     }
 
     #[test]

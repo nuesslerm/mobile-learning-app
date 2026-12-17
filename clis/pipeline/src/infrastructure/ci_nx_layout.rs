@@ -421,10 +421,11 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"name": "pnpm install, beside the wf build", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
         json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
         azure_nx_cache_step(),
-        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"name": "clis", "upload": true, "sccache-driver": "blob", "pin-weights": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
+        json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "sccache-driver": "blob", "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "pnpm install, joined", "run": join}),
-        json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}", "WF_SHARD_WEIGHTS_FILE": "${{ runner.temp }}/clis-bin/shard-weights.json"},
-            "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --github-output"}),
+        json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"},
+            "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from SUPABASE_DB_URL --github-output"}),
+        json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "clis", "path": "${{ runner.temp }}/clis-bin", "retention-days": 1, "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": NX_GRAPH_ARTIFACT, "path": "${{ runner.temp }}/nx-graph.json", "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
         json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": SETUP_JOB}}),
@@ -483,7 +484,12 @@ fn output_key(class_name: &str) -> String {
 }
 
 /// A template with `sized_tools` installs Chromium only when a unit its shard holds needs it.
-const NEEDS_SCRIPT: &str = "wf ci plan needs --lane \"$LANE\" --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output";
+const NEEDS_SCRIPT: &str = concat!(
+    "wf ci plan needs --lane \"$LANE\" --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output\n",
+    "for tool in playwright rust references; do\n",
+    "grep -Eq \"^${tool}=(true|false)$\" \"$GITHUB_OUTPUT\" || { echo \"::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT\"; exit 1; }\n",
+    "done\n",
+);
 
 /// The Nx cache driver config for wf, and the Azure sign-in it needs on a push to dev.
 fn azure_nx_cache_step() -> Value {
@@ -631,6 +637,9 @@ mod tests {
         assert!(install < build && build < join && join < plan);
         assert_eq!(steps[build]["with"]["sccache-driver"], "blob");
         assert_eq!(steps[build]["with"]["pin-costs"], true);
+        assert_eq!(steps[build]["with"]["prepare-artifact"], true);
+        assert!(steps[plan]["run"].as_str().unwrap().contains("--pin-weights"));
+        assert!(plan < at(&|s| s["with"]["name"] == "clis"));
         assert!(at(&|s| s["uses"] == "./.github/actions/azure-nx-cache") < build);
         assert!(steps[install]["run"].as_str().unwrap().ends_with(") &"));
         let upload = steps.last().unwrap();

@@ -30,12 +30,12 @@ pub(crate) fn needs_in_plan(plan: &Value, index: usize, count: usize, map: &Valu
 
 /// An integration shard always needs rust and the reference trees; Chromium only when it holds a unit not listed as browserless (`integration.browserless` of the data: an exact
 /// unit key, or a prefix ending in `*`), so a unit added tomorrow gets the browser and the mistake costs time, never a red shard.
-pub(crate) fn integration_needs_in_plan(plan: &Value, lane: Option<&str>, index: usize, count: usize, map: &Value) -> BTreeSet<&'static str> {
+pub(crate) fn integration_needs_in_plan(plan: &Value, lane: Option<&str>, index: usize, count: usize, map: &Value) -> Result<BTreeSet<&'static str>, String> {
     let browserless: Vec<&str> = map["integration"]["browserless"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     let free = |key: &str| browserless.iter().any(|b| b.strip_suffix('*').map_or(key == *b, |prefix| key.starts_with(prefix)));
     let mut tools = BTreeSet::from(["rust", "references"]);
     let shard = match lane {
-        Some(lane) => crate::infrastructure::test_plan::shard_in_lane(lane, plan, index, count),
+        Some(lane) => crate::infrastructure::test_plan::shard_in_lane(lane, plan, index, count)?,
         None => crate::infrastructure::test_plan::shard_in_plan("integration-tests", plan, index, count),
     };
     for t in shard {
@@ -43,7 +43,7 @@ pub(crate) fn integration_needs_in_plan(plan: &Value, lane: Option<&str>, index:
             tools.insert("playwright");
         }
     }
-    tools
+    Ok(tools)
 }
 
 pub(crate) fn run(args: &[String]) -> Option<i32> {
@@ -74,7 +74,14 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
             return refuse(&format!("lane {lane} is absent from the pinned test plan"));
         }
     }
-    let tools = if stage == Some("core") { needs_in_plan(&plan, shard, count, &mapping()) } else { integration_needs_in_plan(&plan, lane, shard, count, &mapping()) };
+    let tools = if stage == Some("core") {
+        needs_in_plan(&plan, shard, count, &mapping())
+    } else {
+        match integration_needs_in_plan(&plan, lane, shard, count, &mapping()) {
+            Ok(tools) => tools,
+            Err(error) => return refuse(&error),
+        }
+    };
     let pairs: Vec<(&str, String)> = TOOLS.iter().map(|k| (*k, tools.contains(k).to_string())).collect();
     println!("{}", Value::Object(pairs.iter().map(|(k, v)| (k.to_string(), json!(v == "true"))).collect()));
     if p.flag("github-output") {
@@ -98,7 +105,7 @@ mod tests {
     }
 
     fn tools(units: &[Value]) -> Vec<&'static str> {
-        integration_needs_in_plan(&json!({"sha": "abc", "stages": {"integration-tests": units}}), None, 1, 1, &mapping()).into_iter().collect()
+        integration_needs_in_plan(&json!({"sha": "abc", "stages": {"integration-tests": units}}), None, 1, 1, &mapping()).unwrap().into_iter().collect()
     }
 
     #[test]
@@ -128,9 +135,10 @@ mod tests {
 
     #[test]
     fn given_a_retagged_integration_lane_when_asked_for_tools_then_its_browser_task_is_included() {
-        let plan = json!({"lanes": {"integration-priority": ["run:integration", "run:priority"]}, "stages": {"integration-tests": [
+        let plan = json!({"lanes": {"integration-priority": ["run:integration", "run:priority"]}, "shards": {"integration-priority": {"units": [["crate-orca-serve"]], "oversized": [], "unmeasured": []}}, "stages": {"integration-tests": [
             {"lane": "integration-priority", "nxTask": "crate-orca-serve:cargo-integration", "unit": "crate-orca-serve"}
         ]}});
-        assert!(integration_needs_in_plan(&plan, Some("integration-priority"), 1, 1, &mapping()).contains(&"playwright"));
+        assert!(integration_needs_in_plan(&plan, Some("integration-priority"), 1, 1, &mapping()).unwrap().contains(&"playwright"));
+        assert!(integration_needs_in_plan(&plan, Some("integration-priority"), 1, 2, &mapping()).is_err());
     }
 }

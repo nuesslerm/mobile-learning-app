@@ -835,7 +835,10 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     let tests = match rest.iter().position(|a| a == "--shard") {
         None => lane_entries(plan, lane),
         Some(i) => match rest.get(i + 1).and_then(|v| parse_shard(v)) {
-            Some((index, count)) => shard_in_lane(lane, plan, index, count),
+            Some((index, count)) => match shard_in_lane(lane, plan, index, count) {
+                Ok(tests) => tests,
+                Err(error) => return fail(&error),
+            },
             None => return fail("--shard wants <index>/<count> with 1 <= index <= count"),
         },
     };
@@ -888,43 +891,61 @@ pub const SHARD_TARGET_S: u64 = 150;
 /// weight yet. A new unit can only be measured by running, so each unmeasured unit is sized as one full shard of its own and listed for a warning. With `strict` a unit over the target fails;
 /// until the oversized units are split it is only reported and sets the shard size.
 #[derive(Debug)]
-pub struct LaneCount {
-    pub count: usize,
+pub(crate) struct LaneDeal {
+    pub units: Vec<Vec<String>>,
     pub oversized: Vec<String>,
     pub unmeasured: Vec<String>,
 }
 
-pub fn lane_shard_count(lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool) -> Result<LaneCount, String> {
-    let mut keys: Vec<String> = tests.iter().map(|t| t["name"].as_str().map_or_else(|| unit_key(t), str::to_string)).collect();
-    keys.sort();
-    keys.dedup();
-    let (mut costs, mut oversized, mut unmeasured) = (Vec::new(), Vec::new(), Vec::new());
-    for key in &keys {
-        let Some(cost) = weights.units.get(key).copied() else {
+pub(crate) fn deal_lane(lane: &str, tests: &[Value], weights: &Weights, target_s: u64, strict: bool, single_device: bool) -> Result<LaneDeal, String> {
+    if target_s == 0 {
+        return Err("the shard target must be positive".into());
+    }
+    let keys: std::collections::BTreeSet<String> = tests.iter().map(unit_key).collect();
+    let (mut measured, mut isolated, mut oversized, mut unmeasured) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut work_s = 0u128;
+    for key in keys {
+        let Some(cost) = weights.units.get(&key).copied() else {
             unmeasured.push(key.clone());
+            isolated.push(vec![key]);
             continue;
         };
+        if cost == 0 {
+            return Err(format!("{key} of {lane} has a zero weight"));
+        }
         if cost > target_s {
             if strict {
                 return Err(format!("{key} of {lane} takes {cost} s, over the {target_s} s a shard is sized for: split the unit"));
             }
             oversized.push(format!("{key} ({cost} s)"));
-        }
-        costs.push(cost);
-    }
-    // first-fit decreasing into shards of the target: a unit over it fills a shard alone, so two big units never share one
-    costs.sort_unstable_by(|a, b| b.cmp(a));
-    let mut bins: Vec<u64> = Vec::new();
-    for cost in costs {
-        match bins.iter_mut().find(|b| **b + cost <= target_s) {
-            Some(bin) => *bin += cost,
-            None => bins.push(cost),
+            isolated.push(vec![key]);
+        } else {
+            work_s += u128::from(cost);
+            measured.push(key);
         }
     }
-    let count = bins.len() + unmeasured.len();
-    // one emulator at a time: the android lane is one shard
-    let count = if lane == "android" { count.min(1) } else { count };
-    Ok(LaneCount { count, oversized, unmeasured })
+    let units = if single_device && !(measured.is_empty() && isolated.is_empty()) {
+        vec![measured.into_iter().chain(isolated.into_iter().flatten()).collect()]
+    } else {
+        let mut shards = vec![Vec::new(); work_s.div_ceil(u128::from(target_s)) as usize];
+        let at = assign(&measured, shards.len(), weights);
+        for (key, shard) in measured.into_iter().zip(at) {
+            shards[shard].push(key);
+        }
+        shards.extend(isolated);
+        shards
+    };
+    Ok(LaneDeal { units, oversized, unmeasured })
+}
+
+pub(crate) fn warn_lane(lane: &str, deal: &LaneDeal, single_device: bool) {
+    for key in &deal.unmeasured {
+        let placement = if single_device { "it runs on the single device shard" } else { "it gets a shard of its own" };
+        eprintln!("::warning title=unmeasured unit::{key} of {lane} has no measured weight yet: {placement}");
+    }
+    for key in &deal.oversized {
+        eprintln!("::warning title=oversized unit::{key} of {lane} exceeds the shard work target");
+    }
 }
 
 /// `wf test run --lane <lane> --count`: the shards the lane needs on this push, from the entries of the plan that carry its tags.
@@ -934,13 +955,34 @@ fn print_lane_count(plan: &Value, rest: &[String]) -> i32 {
         println!("{}", json!({ "ok": false, "error": "--count wants --lane <lane>", "next": "--lane rust-flow --count" }));
         return 2;
     };
-    let target = value("--target-s").and_then(|v| v.parse().ok()).unwrap_or(SHARD_TARGET_S);
-    match lane_shard_count(lane, &lane_entries(plan, lane), &Weights::of_lane(lane), target, rest.iter().any(|a| a == "--strict")) {
-        Ok(c) => {
-            for key in &c.unmeasured {
-                eprintln!("::warning title=unmeasured unit::{key} of {lane} has no measured weight yet: it gets a shard of its own so this run measures it");
+    let target = if rest.iter().any(|arg| arg == "--target-s") {
+        let Some(target) = value("--target-s").and_then(|v| v.parse::<u64>().ok()).filter(|n| *n > 0) else {
+            println!("{}", json!({"ok":false,"lane":lane,"error":"--target-s wants a positive number of seconds"}));
+            return 2;
+        };
+        target
+    } else {
+        SHARD_TARGET_S
+    };
+    let strict = rest.iter().any(|a| a == "--strict");
+    let single_device = lane == "android" || plan["lanes"][lane].as_array().is_some_and(|tags| tags.iter().any(|tag| tag == "on:android"));
+    let result = if plan["shards"].is_object() {
+        read_lane_deal(lane, plan).and_then(|deal| {
+            if target != SHARD_TARGET_S {
+                return Err("--target-s cannot override the pinned shard assignment".into());
             }
-            println!("{}", json!({ "ok": true, "lane": lane, "count": c.count, "target_s": target, "oversized": c.oversized, "unmeasured": c.unmeasured }));
+            if let Some(unit) = deal.oversized.first().filter(|_| strict) {
+                return Err(format!("{unit} of {lane} exceeds the shard work target: split the unit"));
+            }
+            Ok(deal)
+        })
+    } else {
+        deal_lane(lane, &lane_entries(plan, lane), &Weights::of_lane(lane), target, strict, single_device)
+    };
+    match result {
+        Ok(deal) => {
+            warn_lane(lane, &deal, single_device);
+            println!("{}", json!({ "ok": true, "lane": lane, "count": deal.units.len(), "target_s": target, "oversized": deal.oversized, "unmeasured": deal.unmeasured }));
             0
         }
         Err(error) => {
@@ -991,6 +1033,9 @@ pub(crate) fn unit_key(t: &Value) -> String {
     if let Some(unit) = t["unit"].as_str() {
         return unit.to_string();
     }
+    if let Some(name) = t["name"].as_str() {
+        return name.to_string();
+    }
     let unit = t["package"].as_str().map(str::to_string).or_else(|| t["crate"].as_str().map(|c| format!("crate-{c}"))).unwrap_or_default();
     match (t["kind"].as_str(), t["group"].as_str()) {
         (Some("flow" | "contract" | "integration" | "e2e"), Some(group)) => format!("{unit}/{group}"),
@@ -1009,20 +1054,36 @@ pub struct Weights {
 #[cfg(not(test))]
 pub(crate) const PINNED_WEIGHTS: &str = "shard-weights.json";
 
-fn pinned_weights() -> Value {
+pub(crate) fn read_pinned_weights() -> Result<Value, String> {
     #[cfg(test)]
-    return serde_json::from_str(include_str!("../../data/shard-weights.fixture.json")).expect("the weights fixture parses");
+    return serde_json::from_str(include_str!("../../data/shard-weights.fixture.json")).map_err(|e| e.to_string());
     #[cfg(not(test))]
     {
         let named = std::env::var_os("WF_SHARD_WEIGHTS_FILE").map(PathBuf::from);
         let beside = || std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join(PINNED_WEIGHTS)));
-        let path = named.or_else(beside).expect("no path for the pinned shard weights");
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("no pinned shard weights at {}: {e}; the run's build step pins them with `wf ci plan shard-weights --pin`", path.display()));
-        serde_json::from_str(&text).unwrap_or_else(|e| panic!("the pinned shard weights at {} do not parse: {e}", path.display()))
+        let path = named.or_else(beside).ok_or("no path for the pinned shard weights")?;
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("no pinned shard weights at {}: {e}", path.display()))?;
+        serde_json::from_str(&text).map_err(|e| format!("the pinned shard weights at {} do not parse: {e}", path.display()))
     }
 }
 
+fn pinned_weights() -> Value {
+    read_pinned_weights().unwrap_or_else(|e| panic!("{e}"))
+}
+
 impl Weights {
+    pub(crate) fn checked_lane(snapshot: &Value, lane: &str) -> Result<Weights, String> {
+        if snapshot["schema"] != 2 {
+            return Err("the pinned shard weights require schema 2".into());
+        }
+        let entry = snapshot["lanes"].get(lane).ok_or_else(|| format!("lane {lane} is missing from the pinned shard weights"))?;
+        let default = entry["default"].as_u64().filter(|v| *v > 0).ok_or_else(|| format!("lane {lane} has an invalid default weight"))?;
+        let units = entry["units"].as_object().ok_or_else(|| format!("lane {lane} has no unit weight table"))?.iter().map(|(unit, weight)| {
+            weight.as_u64().filter(|v| *v > 0).map(|v| (unit.clone(), v)).ok_or_else(|| format!("lane {lane} has an invalid weight for unit {unit}"))
+        }).collect::<Result<_, _>>()?;
+        Ok(Weights { units, default })
+    }
+
     pub fn of_lane(lane: &str) -> Weights {
         Weights::in_file(&pinned_weights(), std::slice::from_ref(&lane.to_string()))
     }
@@ -1211,8 +1272,28 @@ pub fn shard_with(tests: &[Value], index: usize, count: usize, weights: &Weights
     shard_onto(tests, index, count, weights, &[])
 }
 
-pub(crate) fn shard_in_lane(lane: &str, plan: &Value, index: usize, count: usize) -> Vec<Value> {
-    shard_with(&lane_entries(plan, lane), index, count, &Weights::of_lane(lane))
+pub(crate) fn shard_in_lane(lane: &str, plan: &Value, index: usize, count: usize) -> Result<Vec<Value>, String> {
+    let deal = read_lane_deal(lane, plan)?;
+    if deal.units.len() != count {
+        return Err(format!("lane {lane} has {} pinned shards, requested {count}", deal.units.len()));
+    }
+    let units = index.checked_sub(1).and_then(|i| deal.units.get(i)).ok_or_else(|| format!("lane {lane} has no shard {index}/{count}"))?;
+    let tests: Vec<Value> = lane_entries(plan, lane).into_iter().filter(|test| units.contains(&unit_key(test))).collect();
+    if tests.iter().map(unit_key).collect::<HashSet<_>>().len() != units.len() {
+        return Err(format!("lane {lane} has duplicate or unknown units in shard {index}/{count}"));
+    }
+    Ok(tests)
+}
+
+fn read_lane_deal(lane: &str, plan: &Value) -> Result<LaneDeal, String> {
+    let deal = plan["shards"].get(lane).ok_or_else(|| format!("lane {lane} has no pinned shard assignment"))?;
+    (|| -> serde_json::Result<LaneDeal> {
+        Ok(LaneDeal {
+            units: serde_json::from_value(deal["units"].clone())?,
+            oversized: serde_json::from_value(deal["oversized"].clone())?,
+            unmeasured: serde_json::from_value(deal["unmeasured"].clone())?,
+        })
+    })().map_err(|e| format!("invalid pinned shard assignment for {lane}: {e}"))
 }
 
 /// `shard_of` for a stage of a plan. A `core-tests` machine runs flow shard i beside typecheck shard `count + 1 - i`, so the typecheck deal starts from
@@ -1429,26 +1510,38 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, names: &[String], 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn given_a_lane_s_live_units_when_counted_then_shards_are_the_work_over_the_target_and_an_unmeasured_unit_fails() {
+    fn given_oversized_and_unseen_units_when_dealt_then_each_is_isolated_and_strict_rejects_oversized_units() {
         // Given a flow stage with one crate unit and one package unit, weighed by the fixture
         let tests = vec![json!({"crate": "pipeline", "kind": "flow", "group": "nx_cache"}), json!({"crate": "deploy", "kind": "flow"})];
         let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
         // When counted against a 300 s target, then the oversized unit fills a shard alone and is reported
         let plan = json!({"stages": {"flow-tests": tests}});
         let rust = super::lane_entries(&plan, "rust-flow");
-        let c = super::lane_shard_count("rust-flow", &rust, &weights, 300, false).unwrap();
-        assert_eq!((c.count, c.oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
+        let c = super::deal_lane("rust-flow", &rust, &weights, 300, false, false).unwrap();
+        assert_eq!((c.units.len(), c.oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
         // Then strict mode fails on it, and a lane with no live unit needs no shard
-        assert!(super::lane_shard_count("rust-flow", &rust, &weights, 300, true).unwrap_err().contains("split the unit"));
-        assert_eq!(super::lane_shard_count("node-flow", &super::lane_entries(&plan, "node-flow"), &weights, 300, true).unwrap().count, 0);
+        assert!(super::deal_lane("rust-flow", &rust, &weights, 300, true, false).unwrap_err().contains("split the unit"));
+        assert!(super::deal_lane("node-flow", &super::lane_entries(&plan, "node-flow"), &weights, 300, true, false).unwrap().units.is_empty());
         // And big units never share a shard: one of 457 s and three of 250 s take four, not the three the biggest unit's size would give
         let four: Vec<_> = ["a", "b", "c", "d"].iter().map(|c| json!({"crate": c, "kind": "flow"})).collect();
         let big = super::Weights { units: [("crate-a".to_string(), 457), ("crate-b".to_string(), 250), ("crate-c".to_string(), 250), ("crate-d".to_string(), 250)].into(), default: 1 };
-        assert_eq!(super::lane_shard_count("rust-flow", &four, &big, 150, false).unwrap().count, 4);
+        assert_eq!(super::deal_lane("rust-flow", &four, &big, 150, false, false).unwrap().units.len(), 4);
         // And a unit without a measured weight gets a shard of its own and is listed
         let none = super::Weights { units: Default::default(), default: 1 };
-        let c = super::lane_shard_count("rust-flow", &rust, &none, 300, false).unwrap();
-        assert_eq!((c.count, c.unmeasured.len()), (2, 2));
+        let c = super::deal_lane("rust-flow", &rust, &none, 300, false, false).unwrap();
+        assert_eq!((c.units.len(), c.unmeasured.len()), (2, 2));
+    }
+
+    #[test]
+    fn given_measured_and_unseen_units_when_dealt_then_the_measured_work_is_rounded_up_and_the_new_unit_runs_alone() {
+        let tests: Vec<_> = ["a", "b", "c", "new"].into_iter().map(|unit| json!({"unit": unit})).collect();
+        let weights = super::Weights { units: ["a", "b", "c"].into_iter().map(|key| (key.to_string(), 80)).collect(), default: 1 };
+        let deal = super::deal_lane("integration", &tests, &weights, 150, false, false).unwrap();
+        assert_eq!(json!(deal.units), json!([["a", "c"], ["b"], ["new"]]));
+        assert_eq!(deal.unmeasured, ["new"]);
+        // The emulator constraint stays even if the Android lane name changes.
+        let device = super::deal_lane("android-priority", &tests, &weights, 150, false, true).unwrap();
+        assert_eq!(json!(device.units), json!([["a", "b", "c", "new"]]));
     }
 
     #[test]
