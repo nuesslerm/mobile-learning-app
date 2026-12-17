@@ -6222,3 +6222,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - One local sample with warm compiler outputs after the baseline took 10.57 s from a fresh Nx cache, including 3.8 s for the three tasks. All four original tests passed. Replaying all three targets took 4.51 s wall time, including 113 ms for Nx task replay. The baseline ran all four tests in 47.06 s with a colder compiler state. These samples verify cache behavior under different build conditions.
 - A temporary edit to the generated-bundle test module executed that target alone and replayed the recorded-manifest and wire-replay targets. The pinned planner listed each owner once. The graph includes the recorded manifest among the inputs.
+
+### 2026-12-17 — #131 keep slow Nx graphs and idle compiler sessions valid
+
+- The hosted planner refused a complete Nx graph when it received the delayed spinner on stderr. A reproducing flow failed in 2.05 s before the fix. The complete-graph and partial-graph flows passed together in 1.90 s after the fix. The two contracts that failed in the hosted shard passed locally in 72.15 s.
+- A private-port probe of sccache 0.10.0 returned exit 2 on shutdown after the daemon with a one-second idle limit exited. A run with idle expiry disabled returned exit 0 after the same 2.5 seconds of inactivity. The wrapper now keeps its daemon for the session and still requires explicit shutdown and final statistics.

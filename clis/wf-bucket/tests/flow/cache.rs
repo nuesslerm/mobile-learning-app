@@ -297,7 +297,7 @@ esac"#,
 
 #[test]
 fn the_compile_cache_server_is_already_running_when_the_command_makes_its_first_compile() {
-    // Given an `sccache` that records, when asked to start its server, the port it was given
+    // Given an `sccache` that records the port and idle timeout it starts with
     let bucket = Bucket::start();
     let bin = tempfile::tempdir().expect("a temp dir");
     let marker = bin.path().join("started");
@@ -306,7 +306,7 @@ fn the_compile_cache_server_is_already_running_when_the_command_makes_its_first_
         &format!(
             r#"case "$1" in
   --version) echo "sccache 0.10.0" ;;
-  --start-server) echo "$SCCACHE_SERVER_PORT" > {} ;;
+  --start-server) printf '%s %s\n' "$SCCACHE_SERVER_PORT" "$SCCACHE_IDLE_TIMEOUT" > {} ;;
   --stop-server) printf 'Cache hits                            0\nCache misses                          0\nCache write errors                    0\n' ;;
   *) ;;
 esac"#,
@@ -314,15 +314,15 @@ esac"#,
         ),
     );
 
-    // When a command that reads what the server was started with, and the port it is told to use, runs under `wf cache sccache`
+    // When the wrapper starts with a shorter idle timeout in the parent environment
     let script = format!("cat {} 2>/dev/null; echo $SCCACHE_SERVER_PORT", marker.display());
-    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", &script], &with_links(&bucket.url).bin_dir(bin.path()));
+    let r = run_wf(&["cache", "sccache", "--", "sh", "-c", &script], &with_links(&bucket.url).bin_dir(bin.path()).env("SCCACHE_IDLE_TIMEOUT", "1"));
 
-    // Then the server had been started, with that very port, before the command began
+    // Then the server starts on the command's port and stays up until the wrapper stops it
     assert_eq!(r.exit_code, 0, "{r:?}");
-    let ports: Vec<&str> = r.stdout.split_whitespace().collect();
-    assert_eq!(ports.len(), 2, "the server was started before the command ran: {r:?}");
-    assert_eq!(ports[0], ports[1], "{r:?}");
+    let settings: Vec<&str> = r.stdout.split_whitespace().collect();
+    assert_eq!(settings.len(), 3, "the server was started before the command ran: {r:?}");
+    assert_eq!(settings[..2], [settings[2], "0"], "{r:?}");
 }
 
 #[test]

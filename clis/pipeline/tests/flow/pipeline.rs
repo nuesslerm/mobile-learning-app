@@ -491,10 +491,23 @@ fn a_plan_without_a_readable_nx_graph_fails_and_says_so_instead_of_planning_on_t
 }
 
 #[test]
+fn a_slow_nx_graph_can_plan_ci_after_reporting_progress() {
+    // Given a complete graph and the progress Nx prints during a slow graph build
+    let w = Workspace::new("wf-slow-nx-graph-");
+    w.s.stub("nx", "printf '%s\\n' 'Creating project graph nodes with 2 plugins' '  - ./tooling/nx/feature-flow.ts' '  - ./tooling/nx/rust.ts' 'Creating project graph nodes with ./tooling/nx/rust.ts' >&2; printf '{\"graph\":{\"nodes\":{},\"dependencies\":{}}}'");
+
+    // When the CI plan reads the graph
+    let r = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);
+
+    // Then the planner uses the graph
+    assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
+}
+
+#[test]
 fn a_partial_nx_graph_cannot_plan_ci_even_if_nx_exits_successfully() {
-    // Given Nx writes readable graph JSON and reports an error on stderr
+    // Given Nx writes readable graph JSON and reports an error after its progress
     let w = Workspace::new("wf-partial-nx-graph-");
-    w.s.stub("nx", "printf '{\"graph\":{\"nodes\":{},\"dependencies\":{}}}'; echo 'Showing partial graph.' >&2");
+    w.s.stub("nx", "printf '{\"graph\":{\"nodes\":{},\"dependencies\":{}}}'; printf '%s\\n' 'Creating project graph nodes with ./tooling/nx/rust.ts' 'Showing partial graph.' >&2");
 
     // When the CI plan reads the graph
     let r = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);

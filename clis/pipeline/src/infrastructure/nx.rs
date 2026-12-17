@@ -18,8 +18,12 @@ pub(crate) fn project_graph_output(root: &Path) -> Result<String, String> {
     let mut command = Command::new(bin(root)?);
     command.args(["graph", "--print"]).current_dir(root).env("NX_DAEMON", "false").stdin(Stdio::null());
     let output = waits::output(&mut command, std::time::Duration::from_secs(600)).map_err(|why| why.to_string())?;
-    let diagnostics = String::from_utf8_lossy(&output.stderr);
-    // Nx writes a partial graph to stdout and can exit zero after a project graph error.
+    // Nx can exit zero after a graph error. Its delayed non-interactive spinner also writes to stderr.
+    static PROGRESS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?m)^(?:(?:Creating project graph (?:nodes|dependencies)|Creating project metadata) with (?:[0-9]+ plugins(?:\r?\n  - \S+)+|\S+)|Waiting for graph construction in another process to complete)\r?$").expect("Nx graph progress pattern")
+    });
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let diagnostics = PROGRESS.replace_all(&stderr, "");
     if !output.status.success() || !diagnostics.trim().is_empty() {
         return Err(format!("nx graph --print: {}: {}", output.status, diagnostics.trim()));
     }

@@ -422,6 +422,7 @@ fn start_sccache(compiles: &Compiles) -> Result<(), String> {
     let started = waits::status(Command::new("sccache")
         .arg("--start-server")
         .env("SCCACHE_SERVER_PORT", compiles.port.to_string())
+        .env("SCCACHE_IDLE_TIMEOUT", "0")
         .env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url())
         .env("SCCACHE_WEBDAV_TOKEN", compiles.server.token())
         .stdin(Stdio::null())
