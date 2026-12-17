@@ -873,12 +873,12 @@ fn print_lane_count(plan: &Value, rest: &[String]) -> i32 {
 pub fn lane_of(stage: &str, test: &Value) -> Option<String> {
     let lane = crate::infrastructure::ci_lanes::of_stage(stage, test["crate"].is_string())?;
     let toolchain = lane.has("rust") || lane.has("node");
-    (!toolchain || test["crate"].is_string() || test["package"].is_string()).then_some(lane.name)
+    (!toolchain || test["crate"].is_string() || test["package"].is_string()).then_some(lane.name())
 }
 
 /// The stage of the plan whose entries the lane holds: the one whose lanes include it.
 pub fn stage_of_lane(lane: &str) -> Option<&'static str> {
-    STAGES.into_iter().find(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s).iter().any(|l| l.name == lane))
+    STAGES.into_iter().find(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s).iter().any(|l| l.name() == lane))
 }
 
 /// Every entry of the plan that is in `lane`, whichever stage groups it.
@@ -940,7 +940,7 @@ impl Weights {
 
     /// The weights of every lane of a stage together (units of different lanes never share a key); the default is the largest of theirs.
     pub fn of_stage(stage: &str) -> Weights {
-        let lanes: Vec<String> = crate::infrastructure::ci_lanes::lanes_of_stage(stage).into_iter().map(|l| l.name).collect();
+        let lanes: Vec<String> = crate::infrastructure::ci_lanes::lanes_of_stage(stage).into_iter().map(|l| l.name()).collect();
         Weights::in_file(&pinned_weights(), &lanes)
     }
 

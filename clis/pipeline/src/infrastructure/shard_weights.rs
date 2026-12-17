@@ -68,7 +68,7 @@ pub fn costs(rows: &[Value]) -> BTreeMap<String, BTreeMap<String, u64>> {
         let Some(stage) = stage_of(job, task) else { continue };
         let Some(lane) = crate::infrastructure::ci_lanes::of_stage(stage, task.starts_with("crate-")) else { continue };
         let Some(unit) = unit_of(lane.kind(), task) else { continue };
-        *sums.entry((lane.name, unit)).or_default().entry(run.to_string()).or_default() += ms;
+        *sums.entry((lane.name(), unit)).or_default().entry(run.to_string()).or_default() += ms;
     }
     let mut out: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
     for ((stage, unit), runs) in sums {
@@ -139,8 +139,8 @@ pub fn measure_pg(secret: &str) -> Result<Measured, String> {
 fn weights_of(measured: &BTreeMap<String, BTreeMap<String, u64>>) -> Result<Value, String> {
     let mut lanes = Map::new();
     for lane in STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)) {
-        if measured.get(&lane.name).is_none_or(BTreeMap::is_empty) {
-            return Err(format!("the CI database holds no measured unit of {}", lane.name));
+        if measured.get(&lane.name()).is_none_or(BTreeMap::is_empty) {
+            return Err(format!("the CI database holds no measured unit of {}", lane.name()));
         }
     }
     for (lane, units) in measured.iter().filter(|(_, u)| !u.is_empty()) {
@@ -408,7 +408,7 @@ mod tests {
     fn given_measured_units_when_the_weights_are_made_then_each_lane_defaults_to_its_median_and_a_lane_without_a_measurement_is_an_error() {
         // Given every lane of the weighted stages measured with three units of 10, 20 and 300 s but one lane left out
         let units = || BTreeMap::from([("a".to_string(), 10u64), ("b".to_string(), 20), ("c".to_string(), 300)]);
-        let mut measured: BTreeMap<String, BTreeMap<String, u64>> = STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)).map(|l| (l.name, units())).collect();
+        let mut measured: BTreeMap<String, BTreeMap<String, u64>> = STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)).map(|l| (l.name(), units())).collect();
         measured.remove("android");
         // When the weights are made
         let missing = weights_of(&measured);

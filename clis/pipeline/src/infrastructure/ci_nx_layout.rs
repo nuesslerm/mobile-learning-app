@@ -83,7 +83,7 @@ fn runner(class_name: &str) -> &'static str {
 
 /// The tasks of one class with their edges renumbered; an edge that leaves the class is dropped (it is a job-level `needs`).
 fn in_class(tasks: &[Task], class_name: &str, tags: &BTreeMap<String, Lane>) -> Vec<Task> {
-    let keep: Vec<usize> = (0..tasks.len()).filter(|i| tags[&tasks[*i].id].name == class_name).collect();
+    let keep: Vec<usize> = (0..tasks.len()).filter(|i| tags[&tasks[*i].id].name() == class_name).collect();
     let at = |old: usize| keep.iter().position(|k| *k == old);
     keep.iter().map(|k| Task { id: tasks[*k].id.clone(), cost_s: tasks[*k].cost_s, deps: tasks[*k].deps.iter().filter_map(|d| at(*d)).collect() }).collect()
 }
@@ -274,7 +274,7 @@ fn layout(rest: &[String]) -> Option<i32> {
             Task { id: id.clone(), cost_s: if parsed.flag("cold") { cold } else { cold * share }, deps: deps[i].iter().filter_map(|d| index.get(d.as_str()).copied()).collect() }
         })
         .collect();
-    let lanes: BTreeMap<String, Lane> = tags.values().map(|l| (l.name.clone(), l.clone())).collect();
+    let lanes: BTreeMap<String, Lane> = tags.values().map(|l| (l.name().clone(), l.clone())).collect();
     let templates: Value = serde_json::from_str(TEMPLATES).unwrap_or(Value::Null);
     let parts: Vec<(&str, Vec<Task>)> = lanes.keys().map(|name| (name.as_str(), in_class(&tasks, name, &tags))).filter(|(_, t)| !t.is_empty()).collect();
     for (name, _) in &parts {
@@ -283,10 +283,11 @@ fn layout(rest: &[String]) -> Option<i32> {
         }
     }
     // the jobs a lane waits on besides `setup`: the lanes whose tasks its tasks depend on, from the Nx task graph
+    let task_lane: BTreeMap<&String, String> = tags.iter().map(|(id, lane)| (id, lane.name())).collect();
     let mut lane_needs: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for t in &tasks {
         for d in &t.deps {
-            let (from, to) = (tags[&t.id].name.as_str(), tags[&tasks[*d].id].name.as_str());
+            let (from, to) = (task_lane[&t.id].as_str(), task_lane[&tasks[*d].id].as_str());
             if from != to {
                 lane_needs.entry(from).or_default().insert(to);
             }

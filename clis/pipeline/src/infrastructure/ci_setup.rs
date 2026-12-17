@@ -26,7 +26,7 @@ pub fn lane_projects(graph: &Value) -> BTreeMap<String, (Lane, BTreeSet<String>)
         for target in node["data"]["targets"].as_object().into_iter().flatten().map(|(_, t)| t) {
             let tags = own.iter().cloned().chain(strings(&target["metadata"]["tags"])).collect::<Vec<_>>();
             if let Some(lane) = Lane::from_tags(tags.iter().map(String::as_str)) {
-                out.entry(lane.name.clone()).or_insert_with(|| (lane, BTreeSet::new())).1.insert(project.clone());
+                out.entry(lane.name().clone()).or_insert_with(|| (lane, BTreeSet::new())).1.insert(project.clone());
             }
         }
     }

@@ -7,10 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const ON: &str = "on:";
 pub const RUN: &str = "run:";
 
-/// The tags of a lane (`on:rust`, `run:checks`) and its name.
+/// A lane is its tags (`on:rust`, `run:checks`); its name is derived from them (`rust-checks`), never stored.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Lane {
-    pub name: String,
     pub tags: BTreeSet<String>,
 }
 
@@ -20,8 +19,12 @@ impl Lane {
         if tags.is_empty() {
             return None;
         }
-        let name = tags.iter().map(|t| t.split_once(':').map_or(t.as_str(), |(_, v)| v)).collect::<Vec<_>>().join("-");
-        Some(Lane { name, tags })
+        Some(Lane { tags })
+    }
+
+    /// The values of the sorted tags joined with `-`.
+    pub fn name(&self) -> String {
+        self.tags.iter().map(|t| t.split_once(':').map_or(t.as_str(), |(_, v)| v)).collect::<Vec<_>>().join("-")
     }
 
     /// The values of the tags: `rust`, `checks`.
@@ -38,8 +41,8 @@ impl Lane {
         let named: Vec<&str> = self.values().filter(|v| templates.get(*v).is_some()).collect();
         match named.as_slice() {
             [one] => Ok(&templates[*one]),
-            [] => Err(format!("lane {} has no tag naming a step template", self.name)),
-            many => Err(format!("lane {} has several tags naming a step template: {}", self.name, many.join(", "))),
+            [] => Err(format!("lane {} has no tag naming a step template", self.name())),
+            many => Err(format!("lane {} has several tags naming a step template: {}", self.name(), many.join(", "))),
         }
     }
 
@@ -74,7 +77,7 @@ pub fn lanes_of_stage(stage: &str) -> Vec<Lane> {
 /// The lane a row of the CI database counts for: its label is a stage (rows measured before lanes) or already a lane name.
 pub fn of_label(label: &str, unit: &str) -> Option<String> {
     match of_stage(label, unit.starts_with("crate-")) {
-        Some(lane) => Some(lane.name),
+        Some(lane) => Some(lane.name()),
         None if label.ends_with("-tests") || label == "macos" => None,
         None => Some(label.to_string()),
     }
@@ -130,11 +133,11 @@ mod tests {
         // When the lanes are read
         let lanes = read(&graph(), &ids).unwrap();
         // Then each is named by its sorted tag values, the scope tag taking no part
-        assert_eq!(lanes["crate-a:cargo-unit"].name, "rust-checks");
-        assert_eq!(lanes["pkg:lint"].name, "node-checks");
+        assert_eq!(lanes["crate-a:cargo-unit"].name(), "rust-checks");
+        assert_eq!(lanes["pkg:lint"].name(), "node-checks");
         // And a scaffold task naming its own job is neither a lane's nor an error
         assert!(read(&graph(), &["crate-a:build".to_string()]).unwrap().is_empty());
-        assert_eq!(lanes["e2e-x:e2e-browser"].name, "browser");
+        assert_eq!(lanes["e2e-x:e2e-browser"].name(), "browser");
     }
 
     #[test]
@@ -146,7 +149,7 @@ mod tests {
         let (plain, ringed) = (read(&doc(false), &ids).unwrap(), read(&doc(true), &ids).unwrap());
         // Then the ring tag takes no part: same lane, same name, same tags, and a ring-only task is still untagged
         assert_eq!(plain, ringed);
-        assert_eq!(ringed["feature-a:test:flow:ui"].name, "node-flow");
+        assert_eq!(ringed["feature-a:test:flow:ui"].name(), "node-flow");
         assert!(Lane::from_tags(["ring:ui"]).is_none());
         let templates = json!({"node": {"id": 1}});
         assert_eq!(ringed["feature-a:test:flow:ui"].template(&templates).unwrap()["id"], 1);
@@ -159,7 +162,7 @@ mod tests {
         // When read
         let lanes = read(&graph(), &ids).unwrap();
         // Then one project sits in two lanes, the e2e one carrying only its kind
-        assert_eq!((lanes["crate-a:cargo-unit"].name.as_str(), lanes["crate-a:cargo-e2e"].name.as_str()), ("rust-checks", "cli-e2e"));
+        assert_eq!((lanes["crate-a:cargo-unit"].name().as_str(), lanes["crate-a:cargo-e2e"].name().as_str()), ("rust-checks", "cli-e2e"));
     }
 
     #[test]
@@ -182,7 +185,7 @@ mod tests {
         assert_eq!(of_label("integration-tests", "crate-wf/replay").as_deref(), Some("integration"));
         assert_eq!(of_label("node-checks", "@app/x").as_deref(), Some("node-checks"));
         assert_eq!(of_label("deployment-verification-tests", "x"), None);
-        assert_eq!(lanes_of_stage("typecheck-lint-unit-tests").iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["node-checks", "rust-checks"]);
+        assert_eq!(lanes_of_stage("typecheck-lint-unit-tests").iter().map(Lane::name).collect::<Vec<_>>(), ["node-checks", "rust-checks"]);
     }
 
     #[test]
