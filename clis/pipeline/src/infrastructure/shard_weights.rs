@@ -1,4 +1,4 @@
-//! `wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--send]] [--sealed-file <path>]`: `--pin` writes the weights the database measures beside the run's `wf` binary so every shard of the run deals from one snapshot; the cost of each flow, typecheck, integration, cli-e2e,
+//! `wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--send]] [--db-file <path>]`: `--pin` writes the weights the database measures beside the run's `wf` binary so every shard of the run deals from one snapshot; the cost of each flow, typecheck, integration, cli-e2e,
 //! browser and Android unit as the CI database measured it, in the format of `data/shard-weights.json`, so the shard split follows what the stages took and not a
 //! guess. The measure is the shard runner's own span of the unit (`CI_UNIT`); a unit it has none for falls back to its Nx tasks (`CI_TASK`: the milliseconds of
 //! every task that ran). A unit's cost in one run is that sum; its weight is the median over the runs, in seconds. `--report` sets the split of one run against
@@ -245,11 +245,11 @@ pub fn shard_counts<'a>(jobs: impl IntoIterator<Item = &'a str>) -> BTreeMap<Str
 }
 
 fn flags_help() -> &'static str {
-    "wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--send]] [--sealed-file <path>]"
+    "wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--send]] [--db-file <path>]"
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
-    let (mut report_mode, mut send, mut sealed, mut run_id) = (false, false, None, None);
+    let (mut report_mode, mut send, mut history, mut run_id) = (false, false, None, None);
     let (mut pin, mut from) = (None, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -259,20 +259,20 @@ pub fn run(args: &[String]) -> Option<i32> {
             "--report" => report_mode = true,
             "--send" => send = true,
             "--run" => run_id = it.next().cloned(),
-            "--sealed-file" => sealed = it.next().cloned(),
+            "--db-file" => history = it.next().cloned(),
             other => return fail(format!("unknown argument {other}"), flags_help()),
         }
     }
     if let (Some(path), Some(secret)) = (&pin, &from) {
         return pin_to(measure_pg(secret), path);
     }
-    let work = match &sealed {
+    let work = match &history {
         None => Working::fetch(),
-        Some(path) => ci_db::key().and_then(|k| Working::from_sealed(k, std::fs::read(path).ok())),
+        Some(path) => Working::open_file(path),
     };
     let work = match work {
         Ok(w) => w,
-        Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+        Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
     };
     if let Some(path) = pin {
         return pin_to(measure(&work.path), &path);
@@ -282,7 +282,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     let Measured { seconds: measured, runs, unit_rows, task_rows } = match measure(&work.path) {
         Ok(m) => m,
-        Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+        Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
     };
     println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": weights_of(&measured).ok().map(|w| w["lanes"].clone())}));
     Some(0)
@@ -294,13 +294,13 @@ fn report_run(work: &Working, run_id: Option<String>, send: bool) -> Option<i32>
         None => match ci_db::latest_unit_run_at(&work.path) {
             Ok(Some(id)) => id,
             Ok(None) => return fail("CI_UNIT holds no run yet", "run the shard stages in CI first, then `wf ci db merge`"),
-            Err(e) => return fail(e, "check CI_DB_KEY"),
+            Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL)"),
         },
     };
     let spans = match ci_db::units_of(&work.path, Some(&run)) {
         Ok(s) if !s.is_empty() => s,
         Ok(_) => return fail(format!("CI_UNIT holds no rows of run {run}"), "pass --run <id> of a run the report job has merged"),
-        Err(e) => return fail(e, "check CI_DB_KEY"),
+        Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL)"),
     };
     let names = ci_db::job_names_at(&work.path, &run).unwrap_or_default();
     let counts = shard_counts(names.iter().map(String::as_str));

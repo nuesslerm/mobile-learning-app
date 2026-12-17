@@ -1,6 +1,6 @@
 //! `wf ci db merge|record|query`: the CI database of `wf_bucket::ci_db`, which keeps what CI used to send to HEALTH_RPT. `merge` folds the
-//! jobs' local files into the sealed database on the state ref (the report job), `record` adds one JSON row to the job's local file, and
-//! `query` runs one SQL statement on an unsealed working copy. `--sealed-file <path>` uses a sealed file instead of the state ref.
+//! jobs' local files into a working copy of the Postgres copy and sends the new rows back (the report job), `record` adds one JSON row to the
+//! job's local file, and `query` runs one SQL statement on a working copy. `--db-file <path>` uses a plain SQLite file instead of Postgres (tests).
 use serde_json::{json, Map, Value};
 use wf_bucket::ci_db::{self, Working};
 
@@ -21,14 +21,15 @@ fn take(args: &mut Vec<String>, flag: &str) -> Result<Option<String>, String> {
     }
 }
 
-fn working(sealed_file: &Option<String>) -> Result<Working, String> {
-    match sealed_file {
+fn working(db_file: &Option<String>) -> Result<Working, String> {
+    match db_file {
         None => Working::fetch(),
-        Some(path) => Working::from_sealed(ci_db::key()?, std::fs::read(path).ok()),
+        Some(path) if std::path::Path::new(path).is_file() => Working::from_file(std::path::Path::new(path)),
+        Some(_) => Working::detached(),
     }
 }
 
-/// The rows a read-only statement returns from the sealed database on `refs/wf/state`.
+/// The rows a read-only statement returns from a working copy of the Postgres copy.
 pub(crate) fn rows(statement: &str) -> Result<Vec<Value>, String> {
     working(&None).and_then(|work| ci_db::query_file(&work.path, statement))
 }
@@ -43,39 +44,37 @@ fn row_counts(conn: &ci_db::Connection) -> Result<std::collections::BTreeMap<Str
     Ok(counts)
 }
 
-/// The commit message of a merge: what it merged, then each table's row change, the runs pruned and the runs it covers. The state ref keeps one snapshot, so the message is the record of the change.
-fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTreeMap<String, i64>, after: &std::collections::BTreeMap<String, i64>, pruned: usize) -> String {
+/// The commit message of a merge: what it merged, then each table's row change and the runs it covers.
+fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTreeMap<String, i64>, after: &std::collections::BTreeMap<String, i64>) -> String {
     let changes: Vec<String> = after.iter().filter_map(|(table, n)| {
         let was = before.get(table).copied().unwrap_or(0);
         (*n != was).then(|| format!("{table}: {was} -> {n} ({:+})", n - was))
     }).collect();
     let mut message = format!("ci db: {merged} rows from {} run(s)\n\n", runs.len());
     message.push_str(&format!("runs: {}\n", if runs.is_empty() { "none".to_string() } else { runs.join(", ") }));
-    message.push_str(&format!("pruned runs: {pruned}\n"));
     message.push_str(&if changes.is_empty() { "tables: no row changed\n".to_string() } else { format!("tables:\n  {}\n", changes.join("\n  ")) });
     message
 }
 
-/// The Postgres copies a run writes to: the one it reads (`WF_CI_PG_SOURCE`) and the mirrors (`WF_CI_PG_MIRRORS`, comma separated). Empty when the database is still the sealed file.
+/// The Postgres copies a run writes to: the one it reads (`WF_CI_PG_SOURCE`, default `SUPABASE_DB_URL`) and the mirrors (`WF_CI_PG_MIRRORS`, comma separated).
 fn postgres_targets() -> Vec<String> {
-    let Ok(source) = std::env::var("WF_CI_PG_SOURCE") else { return Vec::new() };
+    let source = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "SUPABASE_DB_URL".into());
     let mirrors = std::env::var("WF_CI_PG_MIRRORS").unwrap_or_default();
     std::iter::once(source).chain(mirrors.split(',').filter(|m| !m.is_empty()).map(str::to_string)).collect()
 }
 
-fn save(work: &Working, sealed_file: &Option<String>, message: &str, runs: &[String]) -> Result<Value, String> {
+/// Sends the merged runs' rows to the Postgres copies; with `--db-file` the working copy is written to that file instead (the test seam, never a CI path).
+fn save(work: &Working, db_file: &Option<String>, message: &str, runs: &[String]) -> Result<Value, String> {
+    if let Some(path) = db_file {
+        work.connect()?.execute_batch("VACUUM")?;
+        return std::fs::copy(&work.path, path).map(|_| Value::Null).map_err(|e| format!("{path}: {e}"));
+    }
     let targets = postgres_targets();
-    if !targets.is_empty() {
-        let sent: Vec<Value> = std::thread::scope(|scope| {
-            let handles: Vec<_> = targets.iter().map(|t| scope.spawn(move || wf_bucket::ci_pg::load(work, t, 2, &[], runs))).collect();
-            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("a Postgres load panicked".into()))).collect::<Result<_, _>>()
-        })?;
-        return Ok(json!({ "postgres": targets, "message": message, "sent": sent }));
-    }
-    match sealed_file {
-        None => work.publish(message).map(|commit| json!(commit)),
-        Some(path) => std::fs::write(path, work.sealed()?).map(|()| Value::Null).map_err(|e| format!("{path}: {e}")),
-    }
+    let sent: Vec<Value> = std::thread::scope(|scope| {
+        let handles: Vec<_> = targets.iter().map(|t| scope.spawn(move || wf_bucket::ci_pg::load(work, t, 2, &[], runs))).collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("a Postgres load panicked".into()))).collect::<Result<_, _>>()
+    })?;
+    Ok(json!({ "postgres": targets, "message": message, "sent": sent }))
 }
 
 const FRAME_POINTS: u64 = 90;
@@ -248,7 +247,7 @@ fn read_baseline(path: &str) -> Result<Vec<String>, String> {
 /// The static document the Pages job publishes next to `perf/report.json`: `ok` first, then the report; the file is replaced atomically.
 fn report(work: &Working, out: Option<&str>) -> Result<Value, String> {
     let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    let document = ci_db::report_at(&work.path, generated_at, "ci/ci.sqlite.sealed")?;
+    let document = ci_db::report_at(&work.path, generated_at, "postgres")?;
     let mut value = json!({ "ok": true });
     if let (Some(into), Value::Object(fields)) = (value.as_object_mut(), serde_json::to_value(&document).map_err(|e| e.to_string())?) {
         into.extend(fields);
@@ -269,7 +268,7 @@ fn report(work: &Working, out: Option<&str>) -> Result<Value, String> {
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     let mut rest = rest.to_vec();
-    let sealed_file = match take(&mut rest, "--sealed-file") {
+    let db_file = match take(&mut rest, "--db-file") {
         Ok(v) => v,
         Err(e) => return Some(fail(e, "wf ci db --help")),
     };
@@ -278,7 +277,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             if rest.is_empty() {
                 return Some(fail("merge wants the jobs' database files", "wf ci db merge <rows.sqlite>..."));
             }
-            let merge = || working(&sealed_file).and_then(|work| {
+            let merge = || working(&db_file).and_then(|work| {
                 let conn = work.connect()?;
                 let before = row_counts(&conn)?;
                 let mut merged = 0;
@@ -291,6 +290,8 @@ pub fn run(args: &[String]) -> Option<i32> {
                 }
                 // each task that ran in the merged runs gets its reason now, with the whole history in the database
                 let mut runs: Vec<String> = rest.iter().flat_map(|f| crate::infrastructure::ci_cache_misses::runs_of(std::path::Path::new(f))).collect();
+                // a run whose jobs kept no Nx task row (nothing ran) is still the run being reported: an empty list would send the whole window
+                runs.extend(std::env::var("GITHUB_RUN_ID").ok().filter(|r| !r.is_empty()));
                 runs.sort();
                 runs.dedup();
                 let mut classified = 0;
@@ -301,25 +302,17 @@ pub fn run(args: &[String]) -> Option<i32> {
                         Err(e) => unclassified.push(json!({ "run": run, "error": e })),
                     }
                 }
-                let pruned = ci_db::prune(&conn, ci_db::KEEP_RUNS)?;
                 let after = row_counts(&conn)?;
                 drop(conn);
-                let published = save(&work, &sealed_file, &merge_message(merged, &runs, &before, &after, pruned), &runs)?;
-                Ok(json!({ "ok": true, "merged": merged, "prunedRuns": pruned, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
+                let published = save(&work, &db_file, &merge_message(merged, &runs, &before, &after), &runs)?;
+                Ok(json!({ "ok": true, "merged": merged, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
             });
-            let mut outcome = merge();
-            for _ in 0..2 {
-                if !outcome.as_ref().is_err_and(|error| error.contains("changed while preparing the update")) {
-                    break;
-                }
-                outcome = merge();
-            }
-            match outcome {
+            match merge() {
                 Ok(out) => {
                     println!("{out}");
                     0
                 }
-                Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+                Err(e) => fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
             }
         }
         "record" => {
@@ -339,12 +332,12 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         }
         "dashboard" if rest.is_empty() => {
-            match working(&sealed_file).and_then(dashboard) {
+            match working(&db_file).and_then(dashboard) {
                 Ok(snapshot) => {
                     println!("{snapshot}");
                     0
                 }
-                Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+                Err(e) => fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
             }
         }
         "report" => {
@@ -357,9 +350,9 @@ pub fn run(args: &[String]) -> Option<i32> {
                 Err(e) => return Some(fail(e, "wf ci db report --out <file> --baseline clis/pipeline/data/ci-uncovered-steps.json")),
             };
             if !rest.is_empty() {
-                return Some(fail("report takes no argument but --out, --baseline and --sealed-file", "wf ci db report --out <file>"));
+                return Some(fail("report takes no argument but --out, --baseline and --db-file", "wf ci db report --out <file>"));
             }
-            match working(&sealed_file).and_then(|work| report(&work, out.as_deref())) {
+            match working(&db_file).and_then(|work| report(&work, out.as_deref())) {
                 Ok(document) => {
                     let uncovered: Vec<String> = document["uncovered"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(str::to_string)).collect();
                     let new: Vec<&String> = baseline.as_ref().map(|known| uncovered.iter().filter(|k| !known.contains(*k)).collect()).unwrap_or_default();
@@ -377,7 +370,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                     println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len), "tests": tests, "uncovered": uncovered, "newUncovered": new, "staleBaseline": stale }) } else { document });
                     0
                 }
-                Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+                Err(e) => fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
             }
         }
         "record-react" if rest.len() == 1 => {
@@ -390,7 +383,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         }
         "suggest" if rest.len() == 1 => {
-            match working(&sealed_file).and_then(|work| crate::infrastructure::ci_dashboard_suggest::record(work, &rest[0])) {
+            match working(&db_file).and_then(|work| crate::infrastructure::ci_dashboard_suggest::record(work, &rest[0])) {
                 Ok(result) => {
                     println!("{result}");
                     0
@@ -408,22 +401,22 @@ pub fn run(args: &[String]) -> Option<i32> {
                 (Err(e), _) | (_, Err(e)) => return Some(fail(e, "wf ci db --help")),
                 _ => return Some(fail("pg-load wants --to <SECRET>", "wf ci db pg-load --to SUPABASE_DB_URL")),
             };
-            match days.and_then(|days| working(&sealed_file).and_then(|work| wf_bucket::ci_pg::load(&work, &to, days, &only, &[]))) {
+            match days.and_then(|days| working(&db_file).and_then(|work| wf_bucket::ci_pg::load(&work, &to, days, &only, &[]))) {
                 Ok(done) => {
                     println!("{done}");
                     0
                 }
-                Err(e) => fail(e, "check the secret, psql and CI_DB_KEY"),
+                Err(e) => fail(e, "check the secret and psql"),
             }
         }
         "query" => {
             let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOB'")) };
-            match working(&sealed_file).and_then(|work| ci_db::query_file(&work.path, statement)) {
+            match working(&db_file).and_then(|work| ci_db::query_file(&work.path, statement)) {
                 Ok(rows) => {
                     println!("{}", json!({ "ok": true, "rows": rows }));
                     0
                 }
-                Err(e) => fail(e, "check the statement and CI_DB_KEY"),
+                Err(e) => fail(e, "check the statement and the Postgres secret"),
             }
         }
         _ => return None,
@@ -436,7 +429,7 @@ mod tests {
 
     #[test]
     fn given_private_ledger_values_when_dashboard_is_exported_then_only_public_measurements_are_present() {
-        let work = Working::from_sealed([1; 32], None).unwrap();
+        let work = Working::detached().unwrap();
         let conn = work.connect().unwrap();
         ci_db::ensure_ledger(&conn).unwrap();
         use wf_bucket::frame_history::{merge_profile, write_new, FrameSeries, MetricSeries, PerfReport};
@@ -468,7 +461,7 @@ mod tests {
         let screens_id = screens.id.clone();
         merge_profile(&work.path, screens, vec![profile_row(&screens_id, "home", "mount", "", 2, 0, Some(3))]).unwrap();
         drop(conn);
-        let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
+        let reopened = work;
         let snapshot = dashboard(reopened).unwrap();
         assert_eq!(snapshot["frames"].as_array().unwrap().len(), 2);
         let journeys: Vec<_> = snapshot["frames"].as_array().unwrap().iter().map(|f| f["journey"].as_str().unwrap()).collect();
@@ -480,7 +473,7 @@ mod tests {
 
     #[test]
     fn given_ci_run_telemetry_when_dashboard_is_exported_then_cache_jobs_steps_and_failures_appear() {
-        let work = Working::from_sealed([1; 32], None).unwrap();
+        let work = Working::detached().unwrap();
         let conn = work.connect().unwrap();
         ci_db::ensure_ledger(&conn).unwrap();
         let path = &work.path;
@@ -499,7 +492,7 @@ mod tests {
              VALUES ('500','abc',1,'flow-tests','cli:flow','h1','ran',220000,0,'flow-tests','never-stored');",
         ).unwrap();
         drop(conn);
-        let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
+        let reopened = work;
         let snapshot = dashboard(reopened).unwrap();
         assert_eq!(snapshot["runs"][0]["workflow"], "cli-core");
         assert_eq!(snapshot["runs"][0]["criticalPathJob"], "flow-tests");

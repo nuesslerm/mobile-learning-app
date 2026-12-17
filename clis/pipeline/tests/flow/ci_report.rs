@@ -14,7 +14,7 @@ fn step(run: &str, job: &str, no: i64, name: &str, secs: i64) -> StepRow {
 }
 
 fn ledger(dir: &std::path::Path) -> String {
-    let work = ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let work = ci_db::Working::detached().unwrap();
     let conn = work.connect().unwrap();
     ci_db::ensure_ledger(&conn).unwrap();
     for run in ["1", "2"] {
@@ -27,7 +27,7 @@ fn ledger(dir: &std::path::Path) -> String {
     ci_db::record_commands_at(&work.path, &[command(0, "cargo build"), command(1, "cargo test")]).unwrap();
     drop(conn);
     let sealed = dir.join("ledger.sealed");
-    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     sealed.display().to_string()
 }
 
@@ -41,7 +41,7 @@ fn given_a_ledger_when_the_report_is_written_with_out_then_the_file_holds_the_do
     let sealed = ledger(dir.path());
     let out = dir.path().join("site/ci/report.json");
 
-    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed, "--out", &out.display().to_string()]);
+    let printed = run(&["ci", "db", "report", "--db-file", &sealed, "--out", &out.display().to_string()]);
 
     assert_eq!(printed.exit_code, 0, "{}{}", printed.stdout, printed.stderr);
     assert_eq!(last_json(&printed)["runs"], json!(2));
@@ -58,7 +58,7 @@ fn given_a_run_with_skipped_and_placeholder_jobs_when_reported_then_they_are_kep
     let dir = tempfile::tempdir().unwrap();
     let sealed = ledger(dir.path());
 
-    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed]);
+    let printed = run(&["ci", "db", "report", "--db-file", &sealed]);
 
     let doc = last_json(&printed);
     let run2 = &doc["runs"][0];
@@ -80,7 +80,7 @@ fn given_a_step_in_both_runs_when_reported_then_the_aggregate_compares_the_newer
     let dir = tempfile::tempdir().unwrap();
     let sealed = ledger(dir.path());
 
-    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed]);
+    let printed = run(&["ci", "db", "report", "--db-file", &sealed]);
 
     let doc = last_json(&printed);
     assert_eq!(doc["period"], json!({ "currentRuns": 1, "previousRuns": 1, "currentFrom": 200 }));
@@ -101,7 +101,7 @@ fn given_an_unknown_argument_when_reported_then_it_fails_and_names_the_usage() {
 }
 
 fn long_step_ledger(dir: &std::path::Path) -> String {
-    let work = ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let work = ci_db::Working::detached().unwrap();
     let conn = work.connect().unwrap();
     ci_db::ensure_ledger(&conn).unwrap();
     for run in ["1", "2"] {
@@ -111,7 +111,7 @@ fn long_step_ledger(dir: &std::path::Path) -> String {
     ci_db::record_steps_at(&work.path, &[step("1", "build", 1, "Compile", 150), step("2", "build", 1, "Compile", 170), step("2", "build", 2, "Lint", 20)]).unwrap();
     drop(conn);
     let sealed = dir.join("ledger.sealed");
-    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     sealed.display().to_string()
 }
 
@@ -122,7 +122,7 @@ fn given_a_long_step_without_a_breakdown_that_the_baseline_does_not_list_when_re
     let (out, baseline) = (dir.path().join("report.json"), dir.path().join("baseline.json"));
     std::fs::write(&baseline, "[]").unwrap();
 
-    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed, "--out", &out.display().to_string(), "--baseline", &baseline.display().to_string()]);
+    let printed = run(&["ci", "db", "report", "--db-file", &sealed, "--out", &out.display().to_string(), "--baseline", &baseline.display().to_string()]);
 
     assert_eq!(printed.exit_code, 1, "{}{}", printed.stdout, printed.stderr);
     assert_eq!(last_json(&printed)["newUncovered"], json!(["build / Compile"]));
@@ -137,7 +137,7 @@ fn given_a_baseline_that_lists_the_uncovered_step_and_one_now_covered_when_repor
     let (out, baseline) = (dir.path().join("report.json"), dir.path().join("baseline.json"));
     std::fs::write(&baseline, r#"["build / Compile", "ios / Run learner journeys"]"#).unwrap();
 
-    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed, "--out", &out.display().to_string(), "--baseline", &baseline.display().to_string()]);
+    let printed = run(&["ci", "db", "report", "--db-file", &sealed, "--out", &out.display().to_string(), "--baseline", &baseline.display().to_string()]);
 
     assert_eq!(printed.exit_code, 0, "{}{}", printed.stdout, printed.stderr);
     let summary = last_json(&printed);
@@ -147,7 +147,7 @@ fn given_a_baseline_that_lists_the_uncovered_step_and_one_now_covered_when_repor
 #[test]
 fn given_a_failed_flow_test_and_its_binarys_counts_when_reported_then_the_tests_section_counts_the_run_and_carries_the_failure() {
     let dir = tempfile::tempdir().unwrap();
-    let work = ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let work = ci_db::Working::detached().unwrap();
     let conn = work.connect().unwrap();
     ci_db::ensure_ledger(&conn).unwrap();
     ci_db::record_run_profile_at(&work.path, &ci_db::RunProfile { run: "3".into(), workflow: "core".into(), wall_s: 120.0, runner_s: 120.0, peak_jobs: 1, avg_jobs: 1.0, queue_s_total: 0.0, queue_s_max: 0.0, jobs: 1, critical_path_job: "core-tests (3/6)".into(), critical_path_s: 120.0, parallel_efficiency: 1.0 }).unwrap();
@@ -162,10 +162,10 @@ fn given_a_failed_flow_test_and_its_binarys_counts_when_reported_then_the_tests_
     ci_db::record_test_totals_at(&work.path, &[total]).unwrap();
     drop(conn);
     let sealed = dir.path().join("ledger.sealed");
-    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     let out = dir.path().join("report.json");
 
-    let printed = run(&["ci", "db", "report", "--sealed-file", &sealed.display().to_string(), "--out", &out.display().to_string()]);
+    let printed = run(&["ci", "db", "report", "--db-file", &sealed.display().to_string(), "--out", &out.display().to_string()]);
 
     assert_eq!(printed.exit_code, 0, "{}{}", printed.stdout, printed.stderr);
     assert_eq!(last_json(&printed)["tests"]["flow"], json!({ "runs": 1, "tests": 1, "failing": 1, "flaky": 0 }));

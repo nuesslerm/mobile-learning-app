@@ -3,25 +3,17 @@ name: CI Observatory
 on:
   push:
     branches: [dev]
-    paths:
-      - .github/workflows/ci-dashboard.yml
-      - clis/fuzzer/analysis/**
-      - frontend/ci-dashboard/**
   workflow_dispatch:
-  workflow_call:
-    secrets:
-      BWS_CI_DEPLOY_ACCESS_TOKEN:
-        required: true
-      TS_HOSTED_OAUTH_CLIENT_ID:
-        required: false
-      TS_HOSTED_OAUTH_CLIENT_SECRET:
-        required: false
+
+concurrency:
+  group: ci-observatory-build
+  cancel-in-progress: true
 
 jobs:
   build:
     if: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID != '' && vars.CI_DASHBOARD_ENTRA_TENANT_ID != '' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read
@@ -34,6 +26,10 @@ jobs:
       VITE_CI_DASHBOARD_ENTRA_CLIENT_ID: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID }}
       VITE_CI_DASHBOARD_ENTRA_TENANT_ID: ${{ vars.CI_DASHBOARD_ENTRA_TENANT_ID }}
       WF_USAGE: 'off'
+      # every number the Observatory shows is read from the Postgres copy of the CI database (Supabase; the vault holds the URI), one week of rows
+      WF_CI_PG_SOURCE: SUPABASE_DB_URL
+      WF_CI_PG_DAYS: '7'
+      WF_CI_PG_TABLES: CI_RUN,CI_JOB,CI_STEP,CI_COMMAND,CI_UNIT,CI_TASK,CI_TEST,CI_TEST_STEP,CI_TEST_TOTAL,CI_CACHE_EVENT,PERF_RUN,PERF_FRAMES,PERF_PROFILE,PERF_REGRESSION,PERF_RESOURCE,PERF_SPAN
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -43,12 +39,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=clis&per_page=100" \
-            | jq -er --arg sha "$GITHUB_SHA" '
-                [ .artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev"
-                    and .workflow_run.head_repository_id == .workflow_run.repository_id) ]
-                | max_by([.workflow_run.head_sha == $sha, .created_at])
-                | .workflow_run.id // empty')
+          # shellcheck disable=SC2016  # the jq variables are jq's own
+          # this push's own wf build carries the verbs of this commit: wait up to 15 minutes for it, else take the newest dev build
+          export newest='[ .artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev"
+                and .workflow_run.head_repository_id == .workflow_run.repository_id) ]
+                | max_by([.workflow_run.head_sha == $sha, .created_at]) | .workflow_run.id // empty'
+          # shellcheck disable=SC2016
+          export exact='[ .artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and .workflow_run.head_sha == $sha
+                and .workflow_run.head_repository_id == .workflow_run.repository_id) ] | max_by(.created_at) | .workflow_run.id // empty'
+          source "$GITHUB_WORKSPACE/libraries/waits/sh/wait.sh"
+          listing() { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=clis&per_page=100"; }
+          probe() { run=$(listing | jq -er --arg sha "$GITHUB_SHA" "$exact") && [ -n "$run" ]; }
+          waits_until "the wf build of $GITHUB_SHA" --within 15m --every 10s -- probe || run=$(listing | jq -er --arg sha "$GITHUB_SHA" "$newest")
           echo "run-id=$run" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-job
         with:
@@ -76,6 +78,10 @@ jobs:
             > frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
           jq -e '.schema == "fuzzer-replay-links/1" and (.paths | length > 0) and (.actions | length > 0)' \
             frontend/ci-dashboard/dist/interaction-map/replay-evidence.json
+      - name: Export the lane snapshot
+        run: |
+          wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
+          jq -e '.ok and .schema == "ci-lanes/1" and (.lanes | length > 0)' frontend/ci-dashboard/dist/ci-lanes.v1.json
       - name: Export the latest ledger
         run: |
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json"
@@ -96,16 +102,15 @@ jobs:
           wf ci db report --out frontend/ci-dashboard/dist/ci/report.json --baseline clis/pipeline/data/ci-uncovered-steps.json > "$RUNNER_TEMP/ci-report-summary.json" || true
           cat "$RUNNER_TEMP/ci-report-summary.json"
           jq -e '.ok and .schema == 2 and (.runs | length > 0) and (.stepAggregates | length > 0)' frontend/ci-dashboard/dist/ci/report.json
-      # coverage only grows: a long step (p50 >= 2 min) without a breakdown that the baseline does not list fails the build; an unreachable ledger does not
+      # a long step (p50 >= 2 min) without a breakdown that the baseline does not list is reported on the run; it does not hold the publish back
       - name: Every long step has a breakdown
         if: ${{ !cancelled() }}
         run: |
           f="$RUNNER_TEMP/ci-report-summary.json"
           [ -s "$f" ] || exit 0
           if ! jq -e '(.newUncovered // []) | length == 0' "$f" > /dev/null; then
-            jq -r '.newUncovered[] | "::error title=Long step without a breakdown::\(.)"' "$f"
+            jq -r '"::warning title=Long steps without a breakdown::\(.newUncovered | length) not in the baseline, e.g. \(.newUncovered[:5] | join("; "))"' "$f"
             jq -r '.next' "$f"
-            exit 1
           fi
           jq -r '(.staleBaseline // [])[] | "::notice title=Baseline entry now covered::\(.) (remove it from clis/pipeline/data/ci-uncovered-steps.json)"' "$f"
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0

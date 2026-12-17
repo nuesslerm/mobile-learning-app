@@ -77,7 +77,7 @@ impl Fixture {
         event(&now, c, 1_900, WORKFLOW, "integration-tests", "3of4", "restore", &key_of("integration-tests-3of4", c), None, "error", Some("Failed to restore: HTTP 503"));
         drop(now);
         let fixture = Fixture { dir, current: c.to_string() };
-        let r = run_wf(&["ci", "db", "merge", "--sealed-file", &fixture.sealed().display().to_string(), &fixture.path("history.sqlite").display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
+        let r = run_wf(&["ci", "db", "merge", "--db-file", &fixture.sealed().display().to_string(), &fixture.path("history.sqlite").display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
         assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
         fixture
     }
@@ -100,7 +100,7 @@ impl Fixture {
 
     /// The environment of a report job that holds the jobs' databases and the sealed history.
     pub(crate) fn env(&self, opts: RunOpts) -> RunOpts {
-        opts.env("CI_DB_KEY", KEY).env("WF_CI_SEALED_FILE", &self.sealed().display().to_string()).env("WF_CI_LEDGERS", &self.ledgers().display().to_string()).env("GITHUB_RUN_ID", &self.current)
+        opts.env("CI_DB_KEY", KEY).env("WF_CI_DB_FILE", &self.sealed().display().to_string()).env("WF_CI_LEDGERS", &self.ledgers().display().to_string()).env("GITHUB_RUN_ID", &self.current)
     }
 }
 
@@ -111,7 +111,7 @@ fn reasons(out: &Value) -> Vec<(String, String)> {
 }
 
 fn rows_of(sealed: &Path, sql: &str) -> Value {
-    let r = run_wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), sql], &RunOpts::default().env("CI_DB_KEY", KEY));
+    let r = run_wf(&["ci", "db", "query", "--db-file", &sealed.display().to_string(), sql], &RunOpts::default().env("CI_DB_KEY", KEY));
     last_json(&r)["rows"].clone()
 }
 
@@ -175,7 +175,7 @@ fn given_the_merge_when_a_job_database_is_folded_in_then_each_task_that_ran_keep
     let f = Fixture::new("100", "200");
 
     // When the report job merges the job database into the sealed one
-    let r = run_wf(&["ci", "db", "merge", "--sealed-file", &f.sealed().display().to_string(), &f.job_file().display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
+    let r = run_wf(&["ci", "db", "merge", "--db-file", &f.sealed().display().to_string(), &f.job_file().display().to_string()], &RunOpts::default().env("CI_DB_KEY", KEY));
 
     // Then the verb says how many it classified, and the sealed rows hold the reason and its sentence
     assert_eq!((r.exit_code, last_json(&r)["classified"].clone()), (0, json!(8)), "{}{}", r.stdout, r.stderr);
@@ -191,16 +191,18 @@ fn given_the_merge_when_a_job_database_is_folded_in_then_each_task_that_ran_keep
 
 #[test]
 fn given_no_readable_history_when_the_misses_are_explained_then_the_verb_says_so_and_still_exits_zero() {
-    // Given a report job whose sealed database does not open with its key
+    // Given a report job whose database file is not a database
     let f = Fixture::new("100", "200");
+    let garbage = f.path("garbage.sqlite");
+    std::fs::write(&garbage, "this is not a database").unwrap();
 
     // When the misses are explained
-    let r = run_wf(&["ci", "cache-misses"], &f.env(RunOpts::default()).env("CI_DB_KEY", &"08".repeat(32)));
+    let r = run_wf(&["ci", "cache-misses"], &f.env(RunOpts::default()).env("WF_CI_DB_FILE", &garbage.display().to_string()));
 
     // Then no reason is guessed: the answer is null with the cause, and the run is not failed
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let out = last_json(&r);
-    assert!(out["ok"].is_null() && out["reason"].as_str().unwrap().contains("does not open"), "{out}");
+    assert!(out["ok"].is_null() && out["reason"].as_str().unwrap().contains("not a database"), "{out}");
 }
 
 #[test]

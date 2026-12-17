@@ -219,23 +219,14 @@ fn seal(args: &[String]) -> Option<i32> {
 }
 
 fn share_history(path: &std::path::Path) -> Result<usize, String> {
-    use wf_bucket::{ci_db, frame_history};
-    let attempt = || {
-        let work = ci_db::Working::fetch()?;
-        let shared = frame_history::copy(&work.path, path, true)?;
-        if shared > 0 {
-            work.publish("ci db: share local frame benchmarks")?;
-        }
-        Ok(shared)
-    };
-    let mut result = attempt();
-    for _ in 0..2 {
-        if !result.as_ref().is_err_and(|error: &String| error.contains("changed while preparing the update")) {
-            break;
-        }
-        result = attempt();
+    use wf_bucket::{ci_db, ci_pg, frame_history};
+    let work = ci_db::Working::detached()?;
+    let shared = frame_history::copy(&work.path, path, true)?;
+    if shared > 0 {
+        let perf: Vec<String> = ["perf_runs", "perf_frames", "perf_profiles", "perf_regressions", "perf_resources", "perf_spans"].map(String::from).to_vec();
+        ci_pg::load(&work, "SUPABASE_DB_URL", 36_500, &perf, &[])?;
     }
-    result
+    Ok(shared)
 }
 
 fn sync_history(path: &std::path::Path) -> Result<Value, String> {

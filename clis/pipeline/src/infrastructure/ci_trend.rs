@@ -1,4 +1,4 @@
-//! The "Trend" section of the CI comment: the last successful runs of each hosted workflow from the sealed CI database, this run against their median,
+//! The "Trend" section of the CI comment: the last successful runs of each hosted workflow from the Postgres copy of the CI database, this run against their median,
 //! and the job and step that made this run long. The section is left out whenever the database cannot be read.
 use crate::infrastructure::ci_comment::{cell, multi_line_chart, slowest_of, span_secs, text, var};
 use crate::ci_insights::span;
@@ -28,22 +28,22 @@ pub(crate) struct Past {
     queue: f64,
 }
 
-/// The sealed CI database, read once for a comment: the successful runs before this one, newest first, and queries for what the other blocks need of them.
-pub(crate) struct Sealed {
+/// The Postgres copy of the CI database, read once for a comment: the successful runs before this one, newest first, and queries for what the other blocks need of them.
+pub(crate) struct History {
     work: Working,
     pub past: Vec<Past>,
 }
 
-impl Sealed {
-    /// `WF_CI_SEALED_FILE` names a sealed file to read instead of the state ref (tests, offline replay).
-    pub(crate) fn open(run: &str) -> Result<Sealed, String> {
-        let work = match var("WF_CI_SEALED_FILE") {
-            Some(path) => Working::from_sealed(ci_db::key()?, std::fs::read(path).ok())?,
+impl History {
+    /// `WF_CI_DB_FILE` names a SQLite file to read instead of the Postgres copy (tests, offline replay).
+    pub(crate) fn open(run: &str) -> Result<History, String> {
+        let work = match var("WF_CI_DB_FILE") {
+            Some(path) => Working::open_file(&path)?,
             None => Working::fetch()?,
         };
         ci_db::ensure_store(&work.path)?;
         let past = history(&work, run)?;
-        Ok(Sealed { work, past })
+        Ok(History { work, past })
     }
 
     pub(crate) fn path(&self) -> &std::path::Path {
@@ -127,9 +127,9 @@ impl JobLine {
 }
 
 /// The job instances of these runs, longest first by their median; the report and the budget are left out.
-fn instances(sealed: &Sealed, runs: &[&Past]) -> Vec<JobLine> {
+fn instances(history: &History, runs: &[&Past]) -> Vec<JobLine> {
     let ids: Vec<&str> = runs.iter().map(|p| p.run.as_str()).collect();
-    let rows = ci_db::job_seconds_at(sealed.path(), &ids.iter().map(|id| id.to_string()).collect::<Vec<_>>()).unwrap_or_default();
+    let rows = ci_db::job_seconds_at(history.path(), &ids.iter().map(|id| id.to_string()).collect::<Vec<_>>()).unwrap_or_default();
     let mut lines: Vec<JobLine> = Vec::new();
     for r in &rows {
         let Some(at) = ids.iter().position(|id| *id == text(r, "run")) else { continue };
@@ -179,12 +179,12 @@ fn drawn(all: Vec<JobLine>, total: usize) -> Drawn {
 
 /// One line chart of this workflow's last runs, minutes, oldest first: the total wall time, then its longest job instances, each in its own colour and named in the line
 /// under the chart (Mermaid draws no legend), over the window of runs they all have. Empty below `MIN_CHART` runs.
-fn chart(sealed: &Sealed, key: &str) -> String {
-    let runs = last_of(&sealed.past, key);
+fn chart(history: &History, key: &str) -> String {
+    let runs = last_of(&history.past, key);
     if runs.len() < MIN_CHART {
         return String::new();
     }
-    let Drawn { lines: jobs, window, omitted, gappy } = drawn(instances(sealed, &runs), runs.len());
+    let Drawn { lines: jobs, window, omitted, gappy } = drawn(instances(history, &runs), runs.len());
     let shown = &runs[runs.len() - window..];
     let labels: Vec<String> = (1..=window).map(|i| i.to_string()).collect();
     let mut series = vec![shown.iter().map(|p| p.wall / 60.0).collect::<Vec<f64>>()];
@@ -241,14 +241,14 @@ fn cell_of(now: &Now, figure: Option<f64>, typical: Option<f64>) -> String {
 
 /// Empty for a workflow that is not a hosted one, an unreadable database and a database with no history: those are known before the run ends and stay so. Otherwise the
 /// heading, the table and the chart are there from the first render (the chart is history), with this run's cells `pending` until its profile exists.
-pub(crate) fn section(sealed: Option<&Sealed>, workflow: &str, now: &Now) -> String {
+pub(crate) fn section(history: Option<&History>, workflow: &str, now: &Now) -> String {
     if !workflow.contains('+') {
         return String::new();
     }
-    let Some(all) = sealed.map(|s| &s.past) else { return String::new() };
+    let Some(all) = history.map(|s| &s.past) else { return String::new() };
     let key = key_of(workflow);
     let past = key.map(|k| last_of(all, k)).unwrap_or_default();
-    let chart = key.zip(sealed).map(|(k, s)| chart(s, k)).unwrap_or_default();
+    let chart = key.zip(history).map(|(k, s)| chart(s, k)).unwrap_or_default();
     if chart.is_empty() && past.is_empty() {
         return String::new();
     }

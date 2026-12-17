@@ -205,3 +205,4 @@ footer a { display: flex; align-items: center; gap: 4px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+td.bad { color: #ff8a8a; font-weight: 600; }

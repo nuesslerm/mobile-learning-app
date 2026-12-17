@@ -65,9 +65,9 @@ fn a_stage_whose_tests_print_results_leaves_a_row_per_slow_or_failed_test_a_gaug
     assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRIC WHERE METRIC = 'ci.test.duration_s'")[0]["n"], json!(1));
 
     // And the report job's merge folds the rows into the sealed database, where a query names the slowest test first
-    let merged = w.wf(&["ci", "db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &env());
+    let merged = w.wf(&["ci", "db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &env());
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = w.wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT UNIT, TEST, MS FROM CI_TEST ORDER BY MS DESC LIMIT 1"], &env());
+    let q = w.wf(&["ci", "db", "query", "--db-file", &sealed.display().to_string(), "SELECT UNIT, TEST, MS FROM CI_TEST ORDER BY MS DESC LIMIT 1"], &env());
     assert_eq!(last_json(&q)["rows"], json!([{"unit": "app", "test": "suite::reported", "ms": 12500}]), "{}{}", q.stdout, q.stderr);
 }
 

@@ -173,9 +173,19 @@ impl Github {
             .env("NO_PROXY", "127.0.0.1")
             .env("no_proxy", "127.0.0.1");
         let opts = env.iter().fold(opts, |opts, (key, value)| opts.env(key, value));
+        // the key `UNREADABLE_KEY` stands for a history that cannot be read: its database file is not a database
+        let garbage = tempfile::tempdir().unwrap();
+        let opts = if env.contains(&("CI_DB_KEY", UNREADABLE_KEY)) {
+            std::fs::write(garbage.path().join("db.sqlite"), "this is not a database").unwrap();
+            opts.env("WF_CI_DB_FILE", &garbage.path().join("db.sqlite").display().to_string())
+        } else {
+            opts
+        };
         run_wf(&argv, &opts)
     }
 }
+
+const UNREADABLE_KEY: &str = "0808080808080808080808080808080808080808080808080808080808080808";
 
 fn job(id: u64, name: &str, conclusion: &str, done: &str, steps: Value) -> Value {
     json!({ "id": id, "name": name, "status": "completed", "conclusion": conclusion, "started_at": "2026-10-23T10:00:00Z", "completed_at": done, "html_url": format!("https://github.com/o/r/actions/runs/77/job/{id}"), "steps": steps })
@@ -1098,7 +1108,7 @@ fn the_comment_lists_each_failed_restore_under_cache_problems_the_reasons_tasks_
     let sealed = f.sealed().display().to_string();
 
     // When the report job builds the comment
-    let body = dry_body(&github, &[("CI_DB_KEY", crate::ci_cache_misses::KEY), ("WF_CI_SEALED_FILE", sealed.as_str()), ("WF_CI_LEDGERS", ledgers.as_str())]);
+    let body = dry_body(&github, &[("CI_DB_KEY", crate::ci_cache_misses::KEY), ("WF_CI_DB_FILE", sealed.as_str()), ("WF_CI_LEDGERS", ledgers.as_str())]);
 
     // Then the Cache problems block has the failed restore with its layer, job, key and reason (once, though the database holds it too), and the skipped save
     let block = under(&body, "### Cache problems");
@@ -1852,7 +1862,7 @@ fn sealed_history(dir: &std::path::Path, runs: &[(String, &str, f64, f64, i64, &
         wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
     }
     let sealed = dir.join("ci.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
@@ -1869,7 +1879,7 @@ fn sealed_jobs(dir: &std::path::Path, runs: &[JobRun]) -> String {
         wf_bucket::ci_db::record_jobs_at(&local, &rows).unwrap();
     }
     let sealed = dir.join("jobs.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
@@ -1895,7 +1905,7 @@ fn trend_run(github: &Github, workflow: &str) {
 }
 
 fn trend_body(github: &Github, sealed: &str, key: &str) -> String {
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_CI_SEALED_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
+    let r = github.comment_wf_with(&["--dry-run"], &[("WF_CI_DB_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     last_json(&r)["body"].as_str().unwrap_or_default().to_string()
 }
@@ -1911,10 +1921,10 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
             "android.loopGrowthBytes": { "unit": "bytes", "median": memory, "min": memory, "max": memory, "values": [memory] }
         }
     });
-    let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let work = wf_bucket::ci_db::Working::detached().unwrap();
     wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let sealed = dir.path().join("history.sealed");
-    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     let path = dir.path().join("ci-db-android-performance/rows.sqlite");
     wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let github = Github::start();
@@ -1923,7 +1933,7 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
     github.serve(&jobs, json!([]), created(), updated());
     let result = github.comment_wf_with(&["--dry-run"], &[
         ("WF_CI_LABEL", "mobile_build+publish"), ("WF_CI_LEDGERS", dir.path().to_str().unwrap()),
-        ("WF_CI_SEALED_FILE", sealed.to_str().unwrap()), ("CI_DB_KEY", DB_KEY),
+        ("WF_CI_DB_FILE", sealed.to_str().unwrap()), ("CI_DB_KEY", DB_KEY),
     ]);
     let output = last_json(&result);
     let body = output["body"].as_str().unwrap();
@@ -2137,15 +2147,15 @@ fn a_workflow_with_fewer_than_three_runs_has_no_chart_and_other_workflows_jobs_a
 
 #[test]
 fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_comment_as_it_was() {
-    // Given a sealed database with history, and a key that does not open it
+    // Given a file that is not a database
     let dir = tempfile::tempdir().unwrap();
     let runs: Vec<(String, &str, f64, f64, i64, &str)> = (0..5).map(|i| (format!("{}", 1000 + i), "backend_core+publish", 400.0, 10.0, 100 + i, "success")).collect();
     let sealed = sealed_history(dir.path(), &runs);
     let github = Github::start();
     trend_run(&github, "backend_core+publish");
 
-    // When the comment is previewed with the wrong key, and then for a run of a workflow that is not a hosted one
-    let unreadable = trend_body(&github, &sealed, &"08".repeat(32));
+    // When the comment is previewed from it, and then for a run of a workflow that is not a hosted one
+    let unreadable = trend_body(&github, &sealed, UNREADABLE_KEY);
     let not_hosted = {
         let other = Github::start();
         trend_run(&other, "CI core");
@@ -2154,7 +2164,7 @@ fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_commen
 
     // Then the trend is missing, the cache problems block says the reasons are unavailable and why, and the rest is the body a run outside the hosted workflows gets
     assert!(!unreadable.contains("Trend") && unreadable.contains("### Jobs"), "{unreadable}");
-    let notice = "\n\n_why tasks ran is unavailable: ci database: it does not open with CI_DB_KEY (another key, or changed)_";
+    let notice = "\n\n_why tasks ran is unavailable: ci database: error returned from database: (code: 26) file is not a database_";
     assert!(unreadable.contains(notice), "{unreadable}");
     assert_eq!(unreadable.replace(notice, ""), not_hosted);
 }
@@ -2193,7 +2203,7 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &w
     more(&local, &conn);
     drop(conn);
     let sealed = dir.join("actions.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
@@ -2240,7 +2250,7 @@ fn actions_body(github: &Github, dir: &std::path::Path, sealed: &str, key: &str)
 
 fn actions_body_with(github: &Github, dir: &std::path::Path, sealed: &str, key: &str, extra: &[(&str, &str)]) -> String {
     let (stats, ledgers, now) = (dir.join("runner-stats").display().to_string(), dir.join("ci-db").display().to_string(), iso(BASE));
-    let mut env = vec![("WF_CI_SEALED_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", ""), ("WF_CI_RUNNER_STATS_DIR", stats.as_str()), ("WF_CI_LEDGERS", ledgers.as_str()), ("WF_CI_NOW", now.as_str())];
+    let mut env = vec![("WF_CI_DB_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", ""), ("WF_CI_RUNNER_STATS_DIR", stats.as_str()), ("WF_CI_LEDGERS", ledgers.as_str()), ("WF_CI_NOW", now.as_str())];
     env.extend_from_slice(extra);
     let r = github.comment_wf_with(&["--dry-run"], &env);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
@@ -2346,7 +2356,7 @@ fn a_run_with_no_step_rows_and_no_samples_has_a_none_idle_block_and_no_overhead_
 
     // When both comments are previewed, and the second again with a key that does not open the database
     let without = actions_body(&bare, &bare_dir, &sealed, DB_KEY);
-    let unreadable = actions_body(&full, &full_dir, &sealed, &"08".repeat(32));
+    let unreadable = actions_body(&full, &full_dir, &sealed, UNREADABLE_KEY);
 
     // Then the first has its idle heading over the table whose This run cell is a none sentence (no overhead line of its own, no loading text), and the previous run's
     // overhead stands in the Last run cell
@@ -2467,12 +2477,12 @@ fn a_section_that_does_not_apply_is_in_no_render() {
         let jobs = if partial { json!([job(500, "plan", "success", &iso(BASE + 100), json!([])), queued]) } else { json!([job(500, "plan", "success", &iso(BASE + 100), json!([]))]) };
         github.serve(&jobs, json!([]), created(), updated());
         let sealed = sealed_actions(dir.path());
-        let body = dry_body(&github, &[("WF_CI_SEALED_FILE", sealed.as_str()), ("CI_DB_KEY", DB_KEY), ("WF_CI_LABEL", "GitHub-hosted"), ("WF_VM_STATS_URL", "http://127.0.0.1:9")]);
+        let body = dry_body(&github, &[("WF_CI_DB_FILE", sealed.as_str()), ("CI_DB_KEY", DB_KEY), ("WF_CI_LABEL", "GitHub-hosted"), ("WF_VM_STATS_URL", "http://127.0.0.1:9")]);
         (body, partial)
     };
 
     // When it is rendered while it runs and when it is over, and a hosted run is rendered with a key that does not open its history
-    let hosted = |partial| (skeleton_body(partial, "backend_core+publish", &"08".repeat(32)), partial);
+    let hosted = |partial| (skeleton_body(partial, "backend_core+publish", UNREADABLE_KEY), partial);
     for (body, partial) in [plain(true), plain(false)] {
         // Then neither has a trend (not a hosted workflow) or a VM section (a labelled pipeline), both have the runners heading (only the report job knows the sampler directory), and both keep the sections of every run
         let list = headings(&body);

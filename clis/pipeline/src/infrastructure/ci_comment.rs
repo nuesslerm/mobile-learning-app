@@ -978,16 +978,16 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     out.push_str(&format!("{}\n\n", glance.join(" · ")));
     let finished_jobs: Vec<&Value> = shown.iter().map(|(j, _)| *j).collect();
     let gathered = crate::infrastructure::ci_telemetry::gather(env, &finished_jobs, !running && !shown.is_empty());
-    let sealed = Some(gathered.workflow.as_str()).filter(|w| w.contains('+')).and_then(|_| crate::infrastructure::ci_trend::Sealed::open(&env.run).ok());
+    let history = Some(gathered.workflow.as_str()).filter(|w| w.contains('+')).and_then(|_| crate::infrastructure::ci_trend::History::open(&env.run).ok());
     if let Some(job) = jobs.iter().find(|job| text(job, "name").rsplit('/').next().is_some_and(|name| name.trim() == "android-performance") && job["status"] == "completed" && job["conclusion"] != "skipped") {
         let ledgers = var("WF_CI_LEDGERS");
-        out.push_str(&crate::infrastructure::ci_frame_history::section(sealed.as_ref(), ledgers.as_deref().map(std::path::Path::new), &env.run, job["html_url"].as_str().unwrap_or(&run)));
+        out.push_str(&crate::infrastructure::ci_frame_history::section(history.as_ref(), ledgers.as_deref().map(std::path::Path::new), &env.run, job["html_url"].as_str().unwrap_or(&run)));
     }
     let wall_so_far = started.filter(|_| running).map(|from| (now - from).max(0));
-    let last = sealed.as_ref().and_then(|s| crate::infrastructure::ci_last_run::read(s, &gathered.workflow, &env.run, &base));
+    let last = history.as_ref().and_then(|s| crate::infrastructure::ci_last_run::read(s, &gathered.workflow, &env.run, &base));
     let mut held = Lasts::default();
-    let trend = crate::infrastructure::ci_trend::section(sealed.as_ref(), &gathered.workflow, &crate::infrastructure::ci_trend::Now { profile: gathered.profile.as_ref(), wall_so_far, running, jobs: &finished_jobs });
-    let (idle, todo) = crate::infrastructure::ci_actions::section(sealed.as_ref(), &gathered);
+    let trend = crate::infrastructure::ci_trend::section(history.as_ref(), &gathered.workflow, &crate::infrastructure::ci_trend::Now { profile: gathered.profile.as_ref(), wall_so_far, running, jobs: &finished_jobs });
+    let (idle, todo) = crate::infrastructure::ci_actions::section(history.as_ref(), &gathered);
     let telemetry = crate::infrastructure::ci_telemetry::section(&gathered, &failed_names(failures));
     let line = |text: &str, what: &str, why: &str| if text.is_empty() { format!("{}\n\n", pending(running, what, why)) } else { format!("{text}\n\n") };
     out.push_str(&line(&telemetry.headline, "the run to finish for its wall, runner time and parallel efficiency", "no job ran to completion, so the run has no profile"));
@@ -1027,8 +1027,8 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     if env.label.is_some() {
         out.push_str(&crate::ci_skeleton::summary_table(&mut held, RUNNERS, prev(&|l| &l.runners), &runner_section(env, running), "Runners as sampled:", wait("the first runner samples", "no runner samples were stored for this run")));
     }
-    // the report job (it has the jobs' databases, or a sealed file) reads the database for why tasks ran and how each stage replayed over the last runs
-    let reads_database = !running && (var("WF_CI_LEDGERS").is_some() || var("WF_CI_SEALED_FILE").is_some());
+    // the report job (it has the jobs' databases, or a history file) reads the database for why tasks ran and how each stage replayed over the last runs
+    let reads_database = !running && (var("WF_CI_LEDGERS").is_some() || var("WF_CI_DB_FILE").is_some());
     let database = reads_database.then(|| crate::infrastructure::ci_cache_misses::Analysis::open(&env.run, &crate::infrastructure::ci_cache_misses::local_files()).and_then(|a| crate::infrastructure::ci_cache_misses::analyse(&a)));
     let rates = match &database {
         Some(Ok(found)) => crate::infrastructure::ci_cache_misses::rates_block(&found.rates),
@@ -1426,6 +1426,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),
         "cargo-timings" => return crate::infrastructure::ci_cargo_timings::run(rest),
         "db" => return crate::infrastructure::ci_db_verb::run(rest),
+        "observatory" => return crate::infrastructure::ci_observatory::run(rest),
         "preflight" => return crate::infrastructure::ci_preflight::run(rest),
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),

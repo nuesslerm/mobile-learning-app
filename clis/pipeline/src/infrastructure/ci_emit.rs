@@ -125,7 +125,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value) -> Result<Value, 
         out.insert(id.to_string(), Value::Object(body));
     }
     let all: Vec<&String> = out.keys().collect();
-    // once at the end of the run: the jobs' CI database rows go into the sealed database, which also stores the shard weights the next run deals from
+    // once at the end of the run: the jobs' CI database rows go into the Postgres copy, which also stores the shard weights the next run deals from
     out.insert(
         "ci-report".into(),
         json!({

@@ -1,4 +1,4 @@
-//! The Postgres copy of the CI database (Neon, Supabase). `load` writes it, `pull` reads it into a working copy.
+//! The Postgres copy of the CI database (Neon, Supabase), the only shared one: `load` writes it, `pull` reads it into a working copy.
 //! `wf ci db pg-load --to <SECRET> [--days N]`: copy the table schemas and the newest days of rows of the CI database into a Postgres (Neon, Supabase)
 //! under readable table names. The connection URI is the secret `<SECRET>` (the environment first, else the vault). Re-running adds only rows not held.
 use serde_json::Value;
@@ -76,18 +76,24 @@ fn recent_filter(recent: &Recent, cutoff_s: i64, runs: &[String]) -> String {
 }
 
 fn script(path: &std::path::Path, days: i64, only: &[String], runs: &[String]) -> Result<(String, Vec<(String, usize)>), String> {
-    let cutoff = if runs.is_empty() {
+    let selected = || TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to));
+    let cutoff = if runs.is_empty() && selected().all(|(_, _, recent)| !matches!(recent, Recent::Runs(_))) {
+        // no run-keyed table is sent (the shared frame benchmarks): the window runs back from now
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) - days * 86_400
+    } else if runs.is_empty() {
         let newest = ci_db::query_file(path, "SELECT MAX(ts) AS m FROM CI_JOB")?.first().and_then(|r| r["m"].as_i64()).ok_or("CI_JOB holds no run")?;
         newest - days * 86_400
     } else {
         // the delta of a merge: time-keyed tables from an hour before the runs' first task or job
         let list = runs.iter().map(|r| literal(&Value::String(r.clone()))).collect::<Vec<_>>().join(", ");
         let first = format!("SELECT MIN(ts) AS m FROM (SELECT ts FROM CI_TASK WHERE run_id IN ({list}) UNION ALL SELECT ts FROM CI_JOB WHERE run_id IN ({list}))");
-        ci_db::query_file(path, &first)?.first().and_then(|r| r["m"].as_i64()).ok_or("the CI database holds no task or job of the merged runs")? - 3600
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        // a run whose jobs kept no task or job row (nothing ran) still sends its other rows: the window is the last day, and a row held is kept once
+        ci_db::query_file(path, &first)?.first().and_then(|r| r["m"].as_i64()).map_or(now - 86_400, |first| first - 3600)
     };
     let mut sql = String::from("BEGIN;\n");
     let mut counts = Vec::new();
-    for (from, to, recent) in TABLES.iter().filter(|(_, to, _)| only.is_empty() || only.iter().any(|o| o == to)) {
+    for (from, to, recent) in selected() {
         let columns = ci_db::query_file(path, &format!("SELECT name, type, pk FROM pragma_table_info('{from}') ORDER BY cid"))?;
         if columns.is_empty() && !runs.is_empty() {
             // a delta only holds the tables the merged files carried; the others were not pulled and have no new rows
@@ -228,6 +234,17 @@ pub fn pull(secret: &str, days: i64) -> Result<Working, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_a_run_whose_jobs_kept_no_task_or_job_row_when_its_delta_is_scripted_then_it_sends_what_it_holds_and_does_not_need_every_table() {
+        // Given a merged database with the ledger tables empty and no perf table, and the run being reported
+        let work = Working::detached().unwrap();
+        ci_db::ensure_ledger(&work.connect().unwrap()).unwrap();
+        // When the delta of that run is scripted
+        let script = script(&work.path, 2, &[], &["77".to_string()]);
+        // Then it succeeds, and the tables the files did not carry are skipped instead of failing the report job
+        assert!(script.is_ok(), "{script:?}");
+    }
 
     #[test]
     fn given_a_value_with_a_quote_when_made_a_literal_then_the_quote_is_doubled() {

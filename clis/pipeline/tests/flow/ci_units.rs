@@ -44,9 +44,9 @@ fn a_stage_run_in_a_job_leaves_one_span_per_unit_the_merge_carries_into_the_seal
     assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRIC WHERE METRIC = 'ci.unit.duration_s'")[0]["n"], json!(1));
 
     // And the report job's merge folds the rows into the sealed database, where a query reads them
-    let merged = w.wf(&["ci", "db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &env(&[]));
+    let merged = w.wf(&["ci", "db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &env(&[]));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = w.wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT UNIT, OUTCOME, MS FROM CI_UNIT WHERE UNIT = 'app'"], &env(&[]));
+    let q = w.wf(&["ci", "db", "query", "--db-file", &sealed.display().to_string(), "SELECT UNIT, OUTCOME, MS FROM CI_UNIT WHERE UNIT = 'app'"], &env(&[]));
     assert_eq!(last_json(&q)["rows"], json!([{"unit": "app", "outcome": "ran", "ms": 2000}]), "{}{}", q.stdout, q.stderr);
 }
 

@@ -122,11 +122,11 @@ fn given_a_finished_run_when_its_timings_are_read_in_a_job_with_a_local_database
 
     // When the timings are read and the report job merges the local database
     let r = wf(&server, &["timings", "--run", "78"], &[("WF_CI_DB", &local.display().to_string())]);
-    let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+    let merged = wf(&server, &["db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
 
     // Then the sealed database holds one CI_JOB row per job with its seconds and its wait
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT KIND, JOB, SECS, QUEUED, SHA, CONCLUSION, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--db-file", &sealed.display().to_string(), "SELECT KIND, JOB, SECS, QUEUED, SHA, CONCLUSION, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
     assert_eq!(
         line(&q)["rows"],
         json!([{"kind": "flow-tests", "job": "flow-tests (1/6)", "secs": 600, "queued": 30, "sha": "feedbeef", "conclusion": "success", "group_key": null}, {"kind": "wf-build", "job": "wf-build", "secs": 120, "queued": 1, "sha": "feedbeef", "conclusion": "success", "group_key": null}]),
@@ -170,11 +170,11 @@ fn given_a_shard_replaced_while_pending_when_the_timings_are_kept_then_it_is_a_c
 
     // When the report job keeps the timings with the plan's shard keys and merges
     let r = wf(&server, &["timings", "--run", "80"], &[("WF_CI_DB", &local.display().to_string()), ("WF_CI_SHARD_KEYS", r#"["","k-one","k-two"]"#), ("GITHUB_WORKFLOW", "CI core")]);
-    let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+    let merged = wf(&server, &["db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
 
     // Then the replaced shard is a cancelled row with no start, the 240 s it waited and its group, and the shard that ran has its own group
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT JOB, CONCLUSION, STARTED > 0 AS started, SECS, QUEUED, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--db-file", &sealed.display().to_string(), "SELECT JOB, CONCLUSION, STARTED > 0 AS started, SECS, QUEUED, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
     assert_eq!(
         line(&q)["rows"],
         json!([{"job": "integration-tests (1/2)", "conclusion": "success", "started": 1, "secs": 540, "queued": 5, "group_key": "hosted-integration-CI core-1-k-one"}, {"job": "integration-tests (2/2)", "conclusion": "cancelled", "started": 0, "secs": 0, "queued": 240, "group_key": "hosted-integration-CI core-2-k-two"}]),
@@ -209,11 +209,11 @@ fn given_a_fresh_run_with_three_keyed_stages_when_the_timings_are_kept_then_each
     ];
     let envs: Vec<(&str, &str)> = envs.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let r = wf(&server, &["timings", "--run", "82"], &envs);
-    let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+    let merged = wf(&server, &["db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
 
     // Then core and cli e2e carry -fresh and integration does not (its group never did); no group holds the run id
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT JOB, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--db-file", &sealed.display().to_string(), "SELECT JOB, GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
     assert_eq!(
         line(&q)["rows"],
         json!([
@@ -248,11 +248,11 @@ fn given_a_failed_job_when_the_timings_are_kept_then_the_failed_step_and_the_lin
 
     // When the timings are kept and merged
     let r = wf(&server, &["timings", "--run", "81"], &[("WF_CI_DB", &local.display().to_string())]);
-    let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+    let merged = wf(&server, &["db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
 
     // Then the row names the red step and holds the panic line
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-    let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT CONCLUSION, STEP, EXCERPT FROM CI_JOB"], &[("CI_DB_KEY", key)]);
+    let q = wf(&server, &["db", "query", "--db-file", &sealed.display().to_string(), "SELECT CONCLUSION, STEP, EXCERPT FROM CI_JOB"], &[("CI_DB_KEY", key)]);
     let row = &line(&q)["rows"][0];
     assert_eq!((row["conclusion"].as_str(), row["step"].as_str()), (Some("failure"), Some("Flow tests")), "{row}");
     assert!(row["excerpt"].as_str().is_some_and(|e| e.contains("panicked at src/lib.rs")), "{row}");
@@ -415,9 +415,9 @@ fn given_a_plan_with_several_empty_shards_when_the_timings_of_two_runs_are_kept_
     let groups_of = |id: &str| -> Vec<String> {
         let (local, sealed) = (dir.path().join(format!("rows{id}.sqlite")), dir.path().join(format!("ci{id}.sealed")));
         let r = wf(&server, &["timings", "--run", id], &[("WF_CI_DB", &local.display().to_string()), ("WF_CI_SHARD_KEYS", &keys), ("GITHUB_WORKFLOW", "CI core")]);
-        let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+        let merged = wf(&server, &["db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
         assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
-        let q = wf(&server, &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
+        let q = wf(&server, &["db", "query", "--db-file", &sealed.display().to_string(), "SELECT GROUP_KEY FROM CI_JOB ORDER BY JOB"], &[("CI_DB_KEY", key)]);
         line(&q)["rows"].as_array().unwrap().iter().map(|r| r["group_key"].as_str().unwrap().to_string()).collect()
     };
     let (first, second) = (groups_of("90"), groups_of("91"));
@@ -462,12 +462,12 @@ fn given_a_job_with_step_logs_when_timings_are_kept_then_commands_record_categor
     let key = "0707070707070707070707070707070707070707070707070707070707070707";
 
     let r = wf(&server, &["timings", "--run", "92"], &[("WF_CI_DB", &local.display().to_string())]);
-    let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+    let merged = wf(&server, &["db", "merge", "--db-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
     assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
 
     let q = wf(
         &server,
-        &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMAND ORDER BY STEP_NO, SEQ"],
+        &["db", "query", "--db-file", &sealed.display().to_string(), "SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMAND ORDER BY STEP_NO, SEQ"],
         &[("CI_DB_KEY", key)],
     );
     assert_eq!(

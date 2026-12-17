@@ -23,16 +23,16 @@ fn history(path: &Path) {
 }
 
 fn ledger(dir: &Path) -> String {
-    let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
+    let work = wf_bucket::ci_db::Working::detached().unwrap();
     let sealed = dir.join("ledger.sealed");
-    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     sealed.display().to_string()
 }
 
 fn dashboard(dir: &Path, database: &Path) -> Value {
     let sealed = ledger(dir);
     let opts = RunOpts::default().env("CI_DB_KEY", KEY).env("WF_PERFORMANCE_DB", &database.display().to_string());
-    last_json(&run_wf(&["ci", "db", "dashboard", "--sealed-file", &sealed], &opts))
+    last_json(&run_wf(&["ci", "db", "dashboard", "--db-file", &sealed], &opts))
 }
 
 #[test]

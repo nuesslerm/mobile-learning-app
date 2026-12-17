@@ -1,4 +1,4 @@
-use crate::infrastructure::{ci_comment::{cell, frame_line_chart, text}, ci_trend::Sealed};
+use crate::infrastructure::{ci_comment::{cell, frame_line_chart, text}, ci_trend::History};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use wf_bucket::frame_history::{self, FrameQuery};
@@ -58,11 +58,11 @@ fn render(rows: &[Value], run: &str, job_url: &str) -> String {
     out
 }
 
-/// The trend rows of the databases a comment can see: the sealed ledger and this job's own file, which is not merged into it yet.
-fn trend_rows(sealed: Option<&Sealed>, ledgers: Option<&Path>) -> Result<Vec<Value>, String> {
-    let sealed_path = sealed.map(|history| history.path().to_path_buf());
+/// The trend rows of the databases a comment can see: the Postgres ledger and this job's own file, which is not merged into it yet.
+fn trend_rows(history: Option<&History>, ledgers: Option<&Path>) -> Result<Vec<Value>, String> {
+    let history_path = history.map(|history| history.path().to_path_buf());
     let job_path = ledgers.map(|dir| dir.join("ci-db-android-performance/rows.sqlite"));
-    let paths: Vec<&Path> = sealed_path.iter().chain(job_path.iter()).map(PathBuf::as_path).collect();
+    let paths: Vec<&Path> = history_path.iter().chain(job_path.iter()).map(PathBuf::as_path).collect();
     let query = FrameQuery { journey: Some("tamil-review".into()), metrics: METRICS.map(String::from).to_vec(), per_series: 12, ..FrameQuery::default() };
     let mut points = frame_history::trend(&paths, &query)?;
     points.sort_by(|a, b| (&a.run.source, std::cmp::Reverse(a.run.recorded_at), std::cmp::Reverse(&a.run.id), &a.metric.name).cmp(&(&b.run.source, std::cmp::Reverse(b.run.recorded_at), std::cmp::Reverse(&b.run.id), &b.metric.name)));
@@ -74,6 +74,6 @@ fn trend_rows(sealed: Option<&Sealed>, ledgers: Option<&Path>) -> Result<Vec<Val
     })).collect())
 }
 
-pub(super) fn section(sealed: Option<&Sealed>, ledgers: Option<&Path>, run: &str, job_url: &str) -> String {
-    render(&trend_rows(sealed, ledgers).unwrap_or_default(), run, job_url)
+pub(super) fn section(history: Option<&History>, ledgers: Option<&Path>, run: &str, job_url: &str) -> String {
+    render(&trend_rows(history, ledgers).unwrap_or_default(), run, job_url)
 }

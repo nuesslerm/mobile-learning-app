@@ -42,10 +42,10 @@ fn given_an_exported_bundle_when_its_compiler_output_is_counted_then_the_counts_
     );
     // And the readings are in the job's database, one per measure, under the run
     let sealed_arg = sealed.display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed_arg, &db.display().to_string()], &opts);
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed_arg, &db.display().to_string()], &opts);
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     let q = run_wf(
-        &["ci", "db", "query", "--sealed-file", &sealed_arg, "SELECT NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' AND RUN_ID = '77' AND SCOPE = 'tamagui' ORDER BY NAME"],
+        &["ci", "db", "query", "--db-file", &sealed_arg, "SELECT NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' AND RUN_ID = '77' AND SCOPE = 'tamagui' ORDER BY NAME"],
         &opts,
     );
     assert_eq!(
@@ -95,8 +95,8 @@ fn given_a_bundle_with_a_source_map_when_its_compiler_output_is_counted_then_the
     assert_eq!(out["leftovers"], json!([{ "file": "Screen.tsx", "stacks": 2 }]), "{}", r.stdout);
     // And the same file is a gauge of the job's database, which the dashboard lists per build
     let sealed = dir.path().join("ci.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &dir.path().join("rows.sqlite").display().to_string()], &opts);
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &dir.path().join("rows.sqlite").display().to_string()], &opts);
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = run_wf(&["ci", "db", "query", "--sealed-file", &sealed, "SELECT NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' AND NAME LIKE 'leftover:%'"], &opts);
+    let q = run_wf(&["ci", "db", "query", "--db-file", &sealed, "SELECT NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' AND NAME LIKE 'leftover:%'"], &opts);
     assert_eq!(last_json(&q)["rows"], json!([{ "name": "leftover:Screen.tsx", "value": 2.0 }]), "{}{}", q.stdout, q.stderr);
 }

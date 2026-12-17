@@ -23,9 +23,9 @@ fn query(local: &Path, sql: &str) -> Value {
     let dir = local.parent().unwrap();
     let sealed = dir.join("ci.sealed").display().to_string();
     let opts = RunOpts::default().env("CI_DB_KEY", KEY);
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &opts);
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &opts);
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = run_wf(&["ci", "db", "query", "--sealed-file", &sealed, sql], &opts);
+    let q = run_wf(&["ci", "db", "query", "--db-file", &sealed, sql], &opts);
     line(&q)["rows"].clone()
 }
 

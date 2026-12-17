@@ -145,9 +145,9 @@ fn read_only_build_cache(why: &str) -> Check {
 }
 
 fn ledger() -> Check {
-    match crate::infrastructure::ci_ledger::open().and_then(|l| l.ensure()) {
-        Ok(()) => pass("ledger", "the database answers and its tables exist"),
-        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the sealed ledger key (`CI_DB_KEY`) is missing or the state ref cannot be read: budget checks of tasks are skipped meanwhile")),
+    match wf_bucket::ci_pg::rows("SUPABASE_DB_URL", "SELECT COUNT(*) AS n FROM (SELECT 1 FROM jobs LIMIT 1) j") {
+        Ok(_) => pass("ledger", "the Postgres copy answers and its tables exist"),
+        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the Postgres copy (`SUPABASE_DB_URL`) is not reachable: budget checks of tasks are skipped meanwhile")),
     }
 }
 

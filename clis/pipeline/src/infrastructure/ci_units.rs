@@ -1,6 +1,6 @@
 //! The shard runner's per-unit rows (`CI_UNIT`): a row when a test unit of a weighted stage starts and its span when it ends, so a long step shows which
 //! unit it is in and the series of spans regenerates `data/shard-weights.json` (`wf ci plan shard-weights`). The rows go to the job-local database; the report
-//! job's merge folds them into the sealed one, and nothing pushes the state ref from a job.
+//! job's merge sends them to Postgres, and no job holds a database credential.
 use crate::infrastructure::nx_ledger::TaskRun;
 use std::collections::BTreeMap;
 use wf_bucket::ci_db::{self, UnitSpan};

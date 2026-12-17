@@ -1,5 +1,5 @@
-//! `wf ci db` through the built binary: two jobs' local databases are merged into a sealed file, a row both hold is kept once, the
-//! sealed file opens only with its key, and the queries read what was merged. No state ref is touched (`--sealed-file`).
+//! `wf ci db` through the built binary: two jobs' local databases are merged into one file, a row both hold is kept once, and the queries
+//! read what was merged. No Postgres is touched (`--db-file`).
 use crate::support::{last_json, run_wf, RunOpts};
 use serde_json::json;
 
@@ -10,7 +10,7 @@ fn opts(db: &std::path::Path) -> RunOpts {
 }
 
 #[test]
-fn given_two_jobs_rows_when_merged_into_the_sealed_database_then_each_row_is_kept_once_and_the_queries_read_them() {
+fn given_two_jobs_rows_when_merged_into_one_database_then_each_row_is_kept_once_and_the_queries_read_them() {
     // Given two jobs that each recorded rows into their own local database, one row in both
     let dir = tempfile::tempdir().unwrap();
     let (a, b, sealed) = (dir.path().join("a.sqlite"), dir.path().join("b.sqlite"), dir.path().join("ci.sealed"));
@@ -18,22 +18,18 @@ fn given_two_jobs_rows_when_merged_into_the_sealed_database_then_each_row_is_kep
         let r = run_wf(&["ci", "db", "record", table, row], &opts(db));
         assert_eq!((r.exit_code, last_json(&r)["recorded"].clone()), (0, json!(true)), "{}{}", r.stdout, r.stderr);
     }
-    // When both are merged into a sealed file
+    // When both are merged into one file
     let sealed_arg = sealed.display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed_arg, &a.display().to_string(), &b.display().to_string()], &opts(&a));
-    // Then two distinct rows went in, and the file is sealed (no SQLite header readable)
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed_arg, &a.display().to_string(), &b.display().to_string()], &opts(&a));
+    // Then two distinct rows went in, 
     assert_eq!((merged.exit_code, last_json(&merged)["merged"].clone()), (0, json!(2)), "{}{}", merged.stdout, merged.stderr);
-    assert!(std::fs::read(&sealed).unwrap().starts_with(b"WFCIDB2\n"));
     // And a query reads each table's row once, by its JSON fields
-    let q = run_wf(&["ci", "db", "query", "--sealed-file", &sealed_arg, "SELECT (SELECT COUNT(*) FROM TEST_RESULTS) AS runs, (SELECT COMMAND FROM WF_USAGE) AS cmd"], &opts(&a));
+    let q = run_wf(&["ci", "db", "query", "--db-file", &sealed_arg, "SELECT (SELECT COUNT(*) FROM TEST_RESULTS) AS runs, (SELECT COMMAND FROM WF_USAGE) AS cmd"], &opts(&a));
     assert_eq!(last_json(&q)["rows"], json!([{"runs": 1, "cmd": "test run"}]), "{}{}", q.stdout, q.stderr);
     // And merging the same file again adds nothing
-    let again = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed_arg, &b.display().to_string()], &opts(&a));
+    let again = run_wf(&["ci", "db", "merge", "--db-file", &sealed_arg, &b.display().to_string()], &opts(&a));
     assert_eq!(last_json(&again)["merged"], json!(0));
-    // And another key cannot open it, and an unknown table is refused before anything is written
-    let wrong = run_wf(&["ci", "db", "query", "--sealed-file", &sealed_arg, "SELECT 1"], &opts(&a).env("CI_DB_KEY", &"08".repeat(32)));
-    assert_eq!((wrong.exit_code, last_json(&wrong)["ok"].clone()), (1, json!(false)));
-    assert!(last_json(&wrong)["error"].as_str().unwrap().contains("does not open"), "{}", wrong.stdout);
+    // And an unknown table is refused before anything is written
     let refused = run_wf(&["ci", "db", "record", "USERS", "{}"], &opts(&a));
     assert!(last_json(&refused)["error"].as_str().unwrap().contains("is not one of"), "{}", refused.stdout);
 }

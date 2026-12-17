@@ -1,6 +1,6 @@
 //! The per-test rows (`CI_TEST`) of a weighted stage, read from what its Nx run already prints: a libtest `test <name> ... ok` line (stable libtest prints no time, so the
 //! time is the one since the previous result of the same project, or since its binary started) or a vitest result line that ends in its own milliseconds. Nothing is run
-//! twice and no runner flag changes, so no task hash moves. The rows go to the job-local database like `CI_UNIT`; the report job's merge folds them into the sealed one.
+//! twice and no runner flag changes, so no task hash moves. The rows go to the job-local database like `CI_UNIT`; the report job's merge sends them to Postgres.
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};
@@ -10,7 +10,7 @@ use wf_bucket::ci_metrics::Gauges;
 /// The longest line kept whole: a line with no newline must not grow the buffer without limit.
 const MAX_LINE: usize = 64 * 1024;
 
-/// A test shorter than this (and passing) is not a row: a crate has thousands and the sealed database would carry all of them for nothing.
+/// A test shorter than this (and passing) is not a row: a crate has thousands and the Postgres copy would carry all of them for nothing.
 const ROW_MIN_MS: i64 = 250;
 /// A test of this many seconds or more is also a gauge.
 const GAUGE_MIN_S: f64 = 10.0;

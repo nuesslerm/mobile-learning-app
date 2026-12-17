@@ -22,6 +22,7 @@ import {
 } from "../core/contracts";
 import { lcpTrend, screenTimings, slowestCalls } from "../core/traces";
 import { CostPanel } from "./costs";
+import { LanesPanel } from "./lanes";
 import "./style.css";
 
 const emptyRuns: Run[] = [];
@@ -1810,6 +1811,8 @@ function Dashboard() {
             </section>
 
             <FailureAlerts jobs={relevantJobs} runs={allRuns} nxTasks={relevantNxTasks} />
+
+            <LanesPanel />
 
             <CostPanel />
 
