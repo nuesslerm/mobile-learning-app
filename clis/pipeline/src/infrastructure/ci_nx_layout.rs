@@ -427,6 +427,7 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
             "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --github-output"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": NX_GRAPH_ARTIFACT, "path": "${{ runner.temp }}/nx-graph.json", "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
+        json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": SETUP_JOB}}),
     ];
     json!({"id": SETUP_JOB, "name": SETUP_JOB, "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": steps})
 }
@@ -632,6 +633,9 @@ mod tests {
         assert_eq!(steps[build]["with"]["pin-costs"], true);
         assert!(at(&|s| s["uses"] == "./.github/actions/azure-nx-cache") < build);
         assert!(steps[install]["run"].as_str().unwrap().ends_with(") &"));
+        let upload = steps.last().unwrap();
+        assert_eq!(upload["uses"], "./.github/actions/hosted-stats");
+        assert_eq!(upload["with"], json!({"mode": "upload", "job": "setup"}));
         assert!(job.get("needs").is_none());
     }
 

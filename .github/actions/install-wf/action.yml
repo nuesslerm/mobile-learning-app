@@ -28,15 +28,6 @@ runs:
       with:
         url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-2782f293e/wf-cache-linux-x64.tar.gz
         sha256: 13e5ffb243ce70389586ae70025b13312707ca06ef17720f664b9a223a6192b0
-    - name: Pin provider usage before compiling
-      if: ${{ inputs.sccache-driver == 'blob' && inputs.pin-costs == 'true' }}
-      shell: bash
-      run: |
-        mkdir -p "$RUNNER_TEMP/cache-placement"
-        "$WF_CACHE_BOOTSTRAP" ci cost > "$RUNNER_TEMP/cache-placement/costs.v1.json"
-        jq -e '.placement | select(.providers | type == "array")' "$RUNNER_TEMP/cache-placement/costs.v1.json" > "$RUNNER_TEMP/cache-placement/usage.json"
-        echo "WF_CACHE_COST_SNAPSHOT=$RUNNER_TEMP/cache-placement/costs.v1.json" >> "$GITHUB_ENV"
-        echo "WF_CACHE_USAGE=$RUNNER_TEMP/cache-placement/usage.json" >> "$GITHUB_ENV"
     - uses: ./.github/actions/sccache-cache
       if: ${{ steps.bins.outputs.cache-hit != 'true' }}
       env:
@@ -45,9 +36,11 @@ runs:
         driver: ${{ inputs.sccache-driver }}
         mode: restore
         stage: wf-build
-    - shell: bash
+    - name: Prepare tools and pin provider usage before compiling
+      shell: bash
       env:
         SCCACHE_DRIVER: ${{ inputs.sccache-driver }}
+        PIN_COSTS: ${{ inputs.pin-costs }}
         CARGO_TARGET_DIR: ${{ github.workspace }}/../../wf-cargo-target
       run: |
         tree=$(git rev-parse HEAD:clis)
@@ -58,6 +51,14 @@ runs:
         # External commands use the binaries beside wf.
         bins="t3-serve conductor-serve orca-serve rca-exec wf-mimic wf"
         complete=true; for bin in $bins; do [ -x "$dir/$bin" ] || complete=false; done
+        cost_pid=
+        if [ "$SCCACHE_DRIVER" = blob ] && [ "$PIN_COSTS" = true ]; then
+          placement=$RUNNER_TEMP/cache-placement
+          mkdir -p "$placement"
+          "$WF_CACHE_BOOTSTRAP" ci cost > "$placement/costs.v1.json" &
+          cost_pid=$!
+          trap 'kill "$cost_pid" 2>/dev/null || true; wait "$cost_pid" 2>/dev/null || true' EXIT
+        fi
         if [ "$complete" = false ]; then
           target=$(uname -m)-unknown-linux-musl
           # a cancelled job can stop an install half way; finish it first, or every later apt-get refuses to run
@@ -69,6 +70,21 @@ runs:
           pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
           cargo --version >/dev/null 2>&1 || { rustup toolchain uninstall "$pin" || true; rustup toolchain install --profile minimal; }
           rustup target add "$target" >/dev/null
+        fi
+        if [ -n "$cost_pid" ]; then
+          cost_status=0
+          wait "$cost_pid" || cost_status=$?
+          trap - EXIT
+          if [ "$cost_status" -ne 0 ]; then
+            echo "::error::Provider usage collection failed with exit code $cost_status"
+            exit "$cost_status"
+          fi
+          export WF_CACHE_COST_SNAPSHOT="$placement/costs.v1.json"
+          export WF_CACHE_USAGE="$placement/usage.json"
+          jq -e '.placement | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
+          printf 'WF_CACHE_COST_SNAPSHOT=%s\nWF_CACHE_USAGE=%s\n' "$WF_CACHE_COST_SNAPSHOT" "$WF_CACHE_USAGE" >> "$GITHUB_ENV"
+        fi
+        if [ "$complete" = false ]; then
           # the clis/ tree, not the commit, so a commit that leaves clis/ alone neither rebuilds nor reinstalls
           export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
           packages=(); for bin in $bins; do packages+=(-p "$bin"); done

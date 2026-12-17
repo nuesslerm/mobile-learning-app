@@ -107,6 +107,11 @@ jobs:
           name: test-plan
           path: "${{ runner.temp }}/plan.json"
           if-no-files-found: error
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: setup
   eas-android:
     name: "Expo deploy · EAS Update"
     needs:
