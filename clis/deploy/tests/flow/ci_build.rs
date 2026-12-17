@@ -1,7 +1,6 @@
 //! `wf ship build <app> --tag <tag>`: the images of an app are built and pushed with the docker CLI against whatever daemon DOCKER_HOST names.
 //! The docker CLI is a stub first on PATH that records each call and what it was given on stdin, as the daemon's front door.
-use crate::ship::Ship;
-use crate::support::{create_stub, RunResult};
+use crate::support::{create_stub, RunResult, Ship};
 
 const TOKEN: &str = "dckr_pat_super-secret-registry-credential";
 const HASH: &str = "0123456789abcdef01234567";

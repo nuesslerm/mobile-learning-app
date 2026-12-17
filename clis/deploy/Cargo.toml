@@ -9,16 +9,16 @@ description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `s
 # with the leg's trigger paths and runs the app's publish script. The repo copy the leg plans read is pipeline's contract, not listed here.
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json", "../vnc-auth-capture/Dockerfile", "../vnc-auth-capture/listener/Cargo.toml", "../wf-login/Cargo.toml", "../cdp/Cargo.toml", "../telemetry/Cargo.toml", "../../frontend/mla-tamagui/app.config.ts", "../../frontend/mla-tamagui/scripts/publish-eas-update.cts"]
-shared = ["tests/flow/support/mod.rs"]
+shared = ["tests/flow/support/**", "tests/flow/deploy_legs.rs"]
 
 [package.metadata.flow.groups]
 ship = []
 tailnet = []
-legs_cases_1_first = ["tests/flow/deploy_legs.rs"]
-legs_cases_1_second = ["tests/flow/deploy_legs.rs"]
-legs_cases_2 = ["tests/flow/deploy_legs.rs"]
-legs_cases_3 = ["tests/flow/deploy_legs.rs"]
-legs_tail = ["tests/flow/deploy_legs.rs"]
+legs_cases_1_first = []
+legs_cases_1_second = []
+legs_cases_2 = []
+legs_cases_3 = []
+legs_tail = []
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]

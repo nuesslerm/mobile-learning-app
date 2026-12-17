@@ -6120,3 +6120,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The previous `legs_cases_1` task took 136.882 s in hosted run 50081094326 and 162.411 s in run 50067926832. The two replacement groups split that same residue of the case table and hash the case runner and test support. The partition check confirms every case belongs to one group.
 - Local Mac flow tests passed in 165.02 s and 143.81 s using workspace temporary directories. The first attempt in the system temporary directory failed because the fixture could not read the render manifest from Git. The diagnostic workspace fixture contained the manifest in its base and case commits. These times differ in environment from the historical hosted results. Confirm the new unit weights on hosted runners before enforcing the 150 s work target.
+
+### 2026-12-17 — #131 hash shared deployment test fixtures in their consumers
+
+- The first deployment split declared `deploy_legs.rs` as a group-owned file. Nx therefore excluded it from the bare flow target even though that target runs its tests. The Docker-build tests also shared a fixture declared inside the independently cached shipping test module. Both files now sit in the shared input set or the common support directory.
+- The real Nx shared-input and replay flow passed in 41.14 s. Fourteen `ci_build` tests took 5.81 s and the pointer flow took 2.35 s on the Mac. The generated job graph stayed the same, and the per-group inputs now explicitly include the common fixture and case helper.
