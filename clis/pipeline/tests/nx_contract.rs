@@ -79,12 +79,26 @@ mod nx_chain_excluded;
 mod nx_replay_inputs;
 #[path = "nx_contract/testing/nx_node_checks_replay.rs"]
 mod nx_node_checks_replay;
-#[path = "nx_contract/testing/nx_e2e_1.rs"]
-mod nx_e2e_1;
-#[path = "nx_contract/testing/nx_e2e_2.rs"]
-mod nx_e2e_2;
-#[path = "nx_contract/testing/nx_e2e_3.rs"]
-mod nx_e2e_3;
+#[path = "nx_contract/testing/nx_e2e_app_inputs.rs"]
+mod nx_e2e_app_inputs;
+#[path = "nx_contract/testing/nx_e2e_backend_isolation.rs"]
+mod nx_e2e_backend_isolation;
+#[path = "nx_contract/testing/nx_e2e_browser_runtime.rs"]
+mod nx_e2e_browser_runtime;
+#[path = "nx_contract/testing/nx_e2e_cli_routing.rs"]
+mod nx_e2e_cli_routing;
+#[path = "nx_contract/testing/nx_e2e_development_inputs.rs"]
+mod nx_e2e_development_inputs;
+#[path = "nx_contract/testing/nx_e2e_device_drivers.rs"]
+mod nx_e2e_device_drivers;
+#[path = "nx_contract/testing/nx_e2e_feature_rings.rs"]
+mod nx_e2e_feature_rings;
+#[path = "nx_contract/testing/nx_e2e_feature_scope.rs"]
+mod nx_e2e_feature_scope;
+#[path = "nx_contract/testing/nx_e2e_replay.rs"]
+mod nx_e2e_replay;
+#[path = "nx_contract/testing/nx_e2e_runbook_inputs.rs"]
+mod nx_e2e_runbook_inputs;
 #[path = "nx_contract_support/nx_rerun.rs"]
 mod nx_rerun;
 #[path = "nx_contract/testing/nx_rerun_partition.rs"]

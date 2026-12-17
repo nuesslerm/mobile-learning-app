@@ -56,11 +56,6 @@ runs:
       with:
         bun-version: 1.4.5
     - uses: ./.github/actions/install-bws
-    - name: Rust toolchain
-      shell: bash
-      run: |
-        rustup toolchain install --profile minimal
-        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
       with:
         name: ${{ inputs.clis-artifact }}
@@ -90,7 +85,23 @@ runs:
       with:
         manager: pnpm
         mode: restore
-    - name: pnpm install
-      if: ${{ inputs.install == 'true' }}
+    - name: Rust toolchain and workspace dependencies
       shell: bash
-      run: pnpm install --frozen-lockfile --prefer-offline
+      env:
+        INSTALL_WORKSPACE: ${{ inputs.install }}
+      run: |
+        if [ "$INSTALL_WORKSPACE" = true ]; then
+          log="$RUNNER_TEMP/hosted-pnpm-install.log"
+          pnpm install --frozen-lockfile --prefer-offline > "$log" 2>&1 &
+          install_pid=$!
+          trap 'kill "$install_pid" 2>/dev/null || true' EXIT
+        fi
+        rustup toolchain install --profile minimal
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        if [ "$INSTALL_WORKSPACE" = true ]; then
+          status=0
+          wait "$install_pid" || status=$?
+          trap - EXIT
+          cat "$log"
+          exit "$status"
+        fi

@@ -1,5 +1,4 @@
 use crate::nx_cache::{flow_plan, ran, set, Workspace, ANDROID, BROWSER, CRATES, SERVICES};
-use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 /// The round-robin share `part` of `parts` of a table of cases.
@@ -66,9 +65,7 @@ pub(crate) fn rerun_flow_cases(part: usize) {
     assert_eq!(w.run_lane("flow", &flows, &[]).1, ran(&[]));
 }
 
-
-/// The e2e cases (`nx_e2e_<n>`): a share of the table of edits (`cases`, round-robin `(part, parts)`) and the runs after it (`tail`), so no one test runs both.
-pub(crate) fn e2e_cases(cases: Option<(usize, usize)>, tail: bool) {
+pub(crate) fn warm_e2e_harnesses() -> Workspace {
     let w = Workspace::copy();
 
     // Given every focused test passed once on each harness
@@ -81,79 +78,27 @@ pub(crate) fn e2e_cases(cases: Option<(usize, usize)>, tail: bool) {
     }
     // Then nothing changed means nothing runs
     assert_eq!((w.would_run("browser"), w.would_run("android")), (set(&[]), set(&[])));
+    w
+}
 
-    let (all_b, all_a) = (set(&BROWSER), set(&ANDROID));
-    let table: Vec<(&str, &str, BTreeSet<String>, BTreeSet<String>)> = vec![
-        ("an in-app feature's outer ring (ui)", "frontend/mla-tamagui/features/tamil-writing/ui/TamilCourseScreen.tsx", set(&["app-routes", "tamil-writing"]), set(&["tamil-native"])),
-        ("an in-app feature's inner ring (data): unit tests cover it, e2e does not rerun", "frontend/mla-tamagui/features/tamil-writing/data/tamilCourse.ts", set(&[]), set(&[])),
-        ("the leetcode feature's code", "frontend/mla-tamagui/features/leetcode/auth/LeetCodeBridge.tsx", set(&["app-routes", "editor-typing", "voice-edit"]), set(&[])),
-        ("a new file in a feature's outer ring", "frontend/mla-tamagui/features/tamil-writing/ui/Added.tsx", set(&["app-routes", "tamil-writing"]), set(&["tamil-native"])),
-        ("a feature package's code", "frontend/mla-tamagui/features/coding-agent/src/contracts/dispatchRuns.ts", set(&["app-routes", "voice-edit"]), set(&[])),
-        // the whole-app test is app-routes in the browser; no focused Android test is, so an app change none of them names publishes an update
-        // no Android run loads (progress ledger, 22 Oct S3 stage 1: open items)
-        ("a feature package no test names", "frontend/mla-tamagui/features/shell/src/index.ts", set(&["app-routes"]), set(&[])),
-        ("one test case's script", "e2e/editor-typing.lua", set(&["editor-typing"]), set(&[])),
-        ("the Android warm-up every Android test starts with", "e2e/warm-app.lua", set(&[]), all_a.clone()),
-        ("an Android golden", "docs/runbooks/goldens/android/editor-two-sum-result.json", set(&[]), all_a.clone()),
-        ("a browser golden", "docs/runbooks/goldens/browser/web-home.json", all_b.clone(), set(&[])),
-        ("the app shell", "frontend/mla-tamagui/app/_layout.tsx", all_b.clone(), all_a.clone()),
-        ("a library every feature imports", "frontend/libraries/tamagui-design-system/src/organisms/collapsing-header.tsx", all_b.clone(), all_a.clone()),
-        ("a library the app tooling imports outside the features", "libraries/browser-client/src/index.mjs", set(&["app-routes"]), set(&[])),
-        // a service has its own deployment verification tests (owner, 18 Oct), and the lockfile counts only through the packages the code imports
-        ("the backend a test calls", "backend/remote-chat-agent/service/src/api/app.rs", set(&[]), set(&[])),
-        ("a crate that backend builds", "libraries/rca-core/src/file_store.rs", set(&[]), set(&[])),
-        ("the lockfile, no package changed", "pnpm-lock.yaml", set(&[]), set(&[])),
-        ("a patch file alone (pnpm records its hash in the lockfile)", "patches/sonner-native@0.26.4.patch", set(&[]), set(&[])),
-        ("the rest of wf (owner, 18 Oct)", "clis/wf/src/main.rs", set(&[]), set(&[])),
-        // the device harness reruns the tests it drives (A5, 20 Oct): each platform's driver its own, the shared Lua API both
-        ("the Android driver", "clis/harness-android/src/infrastructure/driver.rs", set(&[]), all_a.clone()),
-        ("the browser driver", "clis/harness-browser/src/infrastructure/browser_launch.rs", all_b.clone(), set(&[])),
-        ("the Lua API both drivers serve", "clis/harness-core/src/infrastructure/device/lua.rs", all_b.clone(), all_a.clone()),
-        ("the command dispatcher both drivers serve", "clis/harness-core/src/infrastructure/device/commands.rs", all_b.clone(), all_a.clone()),
-        ("the browser's page finder", "clis/harness-browser/src/infrastructure/browser_find.js", all_b.clone(), set(&[])),
-        ("the server of the web export the browser tests load", "clis/pipeline/src/infrastructure/export_site.rs", all_b.clone(), set(&[])),
-        ("the HTTP listener that server answers through", "clis/harness-core/src/infrastructure/staticd.rs", all_b.clone(), set(&[])),
-        // the stage runner only starts browser units and hands each its base; a native unit also gets the update it loads from it
-        ("the runner that picks each unit's target", "clis/pipeline/src/infrastructure/e2e_run.rs", set(&[]), all_a.clone()),
-        ("the resolver of the update an Android unit loads", "clis/pipeline/src/infrastructure/device_run.rs", set(&[]), all_a.clone()),
-        ("the CDP crate the browser driver runs on", "clis/cdp/src/infrastructure/attached.rs", all_b.clone(), set(&[])),
-        ("a feature's unit test", "frontend/mla-tamagui/features/leetcode/auth/__tests__/webBridgeClient.test.ts", set(&[]), set(&[])),
-        ("a doc", "docs/plans/nx-cache/plan.md", set(&[]), set(&[])),
-        ("a service no test calls", "backend/leetcode-backend/service/src/main.rs", set(&[]), set(&[])),
-    ];
-    for (what, file, browser, android) in share(table, cases.map_or(0, |c| c.0), cases.map_or(1, |c| c.1)).into_iter().filter(|_| cases.is_some()) {
-        // When one file changes, Then exactly the tests that read it run, on each harness
-        w.with_edit(file, || assert_eq!((w.would_run("browser"), w.would_run("android")), (browser, android), "{what}: {file}"));
+pub(crate) struct E2eEdit {
+    pub scenario: &'static str,
+    pub path: &'static str,
+    pub browser: &'static [&'static str],
+    pub android: &'static [&'static str],
+}
+
+pub(crate) fn check_e2e_edits(edits: &[E2eEdit]) {
+    // Given both harnesses have cached results
+    let w = warm_e2e_harnesses();
+    for edit in edits {
+        // When one file changes, Then exactly the tests that read it run on each harness
+        w.with_edit(edit.path, || {
+            assert_eq!(
+                (w.would_run("browser"), w.would_run("android")),
+                (set(edit.browser), set(edit.android)),
+                "{}: {}", edit.scenario, edit.path,
+            );
+        });
     }
-    if !tail {
-        return;
-    }
-    // When a package the leetcode feature imports is patched anew (its patch hash in the lockfile), Then the tests that drive
-    // leetcode run, and Tamil's, which never loads it, stays replayed
-    let sonner = std::fs::read_to_string(w.path("pnpm-lock.yaml")).unwrap().lines().find(|l| l.starts_with("  sonner-native@")).unwrap().to_string();
-    let repatched = format!("{}0", &sonner[..sonner.len() - 1]);
-    w.with_replace("pnpm-lock.yaml", &sonner, &repatched, || {
-        assert_eq!((w.would_run("browser"), w.would_run("android")), (set(&["app-routes", "editor-typing", "voice-edit"]), set(&[])), "sonner-native patched");
-    });
-    // And once each file is back, every test is replayed again
-    assert_eq!((w.would_run("browser"), w.would_run("android")), (set(&[]), set(&[])), "every edit put back");
-
-    // Given a test fails after its feature changed, When it is run again unchanged, Then it runs again: a failure is never replayed
-    w.with_edit("frontend/mla-tamagui/features/tamil-writing/ui/TamilCourseScreen.tsx", || {
-        let plan = w.e2e_plan("android");
-        let (r, did) = w.run_lane("android", &plan, &[("FAIL_TEST", "tamil-native")]);
-        assert_eq!((r.exit_code, did), (1, set(&["e2e android tamil-native"])), "{}", r.stdout);
-        assert_eq!(w.would_run("android"), set(&["tamil-native"]), "the failure is not cached");
-        let (r, did) = w.run_lane("android", &plan, &[]);
-        assert_eq!((r.exit_code, did), (0, set(&["e2e android tamil-native"])));
-        let summary: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap();
-        assert_eq!((summary["ran"].clone(), summary["cached"].as_array().unwrap().len()), (json!(["tamil-native"]), ANDROID.len() - 1), "the others are replayed with their earlier runs");
-        assert_eq!(w.would_run("android"), set(&[]), "the pass is cached");
-    });
-
-    // Given run flags (an --update-goldens run), Then every test runs, cache or not
-    let plan = w.e2e_plan("browser");
-    let r = w.wf(&["test", "run", "--lane", "browser", "--plan", plan.to_str().unwrap(), "--sha", "seeded", "--out", w.aside.path().join("flags").to_str().unwrap(), "--", "--update-goldens"], &[]);
-    let summary: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap();
-    assert_eq!(summary["ran"].as_array().unwrap().len(), 4, "{}", r.stdout);
 }

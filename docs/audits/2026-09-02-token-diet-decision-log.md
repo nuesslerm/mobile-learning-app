@@ -6311,3 +6311,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - An alternating warm run of the real Console RN and Orca targets took 15.44–15.47 s with per-batch input hashing and 6.64–6.71 s after removing it. All four runs recorded both exact task hashes, cache hits and passing outcomes. The hosted report keeps the exact task ledger and classifies misses once.
 - The old fixture failed the new no-rehash assertion. Six miss-report flows, nine ledger units, nine explicit `wf cache nx --why` flows, strict Clippy, the zero-finding static scan and zero generated workflow drift passed. The hosted graph still schedules 893 tasks.
+
+### 2026-12-17 — #131 split E2E cache contracts and overlap hosted dependency setup
+
+- Ten behavior-owned Nx E2E contracts passed locally in 398.09 s with two test threads. The split preserves all 31 source edits and their expected browser and Android outcomes. The real graph reported one cached Nx target for every contract test. An edit to one contract source changed exactly one of the ten E2E keys. The first, edited and restored graph snapshots took 6.04, 4.09 and 4.11 s respectively.
+- A controlled shell benchmark with one sample per variant finished in 1.712 s with sequential Rust and pnpm setup and 0.720 s with the overlap. Failure fixtures preserved pnpm exit 23 and rustup exit 24. A job that skips the workspace install still provisions Rust. Hosted wall time is pending.
+- Strict Clippy, actionlint, the static cache scan and generated workflow drift checks passed. The hosted graph now schedules 900 tasks.
