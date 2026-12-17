@@ -1,7 +1,7 @@
 //! The Nx cache's planning contract for crates and e2e groups: which crates' flow tests a change plans, one entry per e2e group,
 //! and what reruns in the t3-serve chain and its replays. Split from `nx_cache.rs` so the halves are units the shards deal out separately.
 use crate::nx_cache::{last_line, package_plan, ran, set, write_script, Workspace, HARNESS};
-use crate::support::repo_root;
+use crate::support::{lane_task, repo_root};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -174,16 +174,16 @@ fn nx_reruns_an_e2e_group_exactly_when_its_test_file_or_what_every_group_reads_c
     declare_rca_e2e_groups(&w);
     // the double logs the crate and the test filter each task was asked for
     write_script(&w.bin.join("cargo"), "if [ \"$1\" = metadata ]; then echo 'the Nx graph must not need cargo' >&2; exit 1; fi\nwhile [ $# -gt 0 ]; do [ \"$1\" = -p ] && p=\"$2\"; last=\"$1\"; shift; done\necho \"cargo $p $last\" >> \"$RAN_LOG\"\n");
-    let entries: Vec<Value> = RCA_GROUPS.iter().map(|g| json!({ "kind": "e2e", "crate": "rca", "group": g, "target": format!("cargo-e2e-{g}") })).collect();
-    let plan = w.plan("cli-e2e-tests", entries);
+    let entries = RCA_GROUPS.iter().map(|g| lane_task("e2e", &format!("crate-rca:cargo-e2e-{g}"), &format!("crate-rca/{g}"))).collect();
+    let plan = w.plan("cli-e2e", &["run:cli-e2e"], entries);
     let groups = |names: &[&str]| -> BTreeSet<String> { names.iter().map(|g| format!("cargo rca {g}::")).collect() };
     let every = groups(&RCA_GROUPS);
 
     // Given every group passed once
-    let (r, did) = w.run_stage("cli-e2e-tests", &plan, &[]);
+    let (r, did) = w.run_lane("cli-e2e", &plan, &[]);
     assert_eq!((r.exit_code, did), (0, every.clone()), "{}\n{}", r.stdout, r.stderr);
     // Then nothing changed means nothing runs
-    assert_eq!(w.run_stage("cli-e2e-tests", &plan, &[]).1, ran(&[]));
+    assert_eq!(w.run_lane("cli-e2e", &plan, &[]).1, ran(&[]));
 
     // When a file changes, Then exactly the groups that read it run again
     let cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
@@ -201,10 +201,10 @@ fn nx_reruns_an_e2e_group_exactly_when_its_test_file_or_what_every_group_reads_c
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     for (what, file, expected) in cases {
-        w.with_edit(file, || assert_eq!(w.run_stage("cli-e2e-tests", &plan, &[]).1, expected, "{what}: {file}"));
+        w.with_edit(file, || assert_eq!(w.run_lane("cli-e2e", &plan, &[]).1, expected, "{what}: {file}"));
     }
     // And once each file is back, everything is replayed again
-    assert_eq!(w.run_stage("cli-e2e-tests", &plan, &[]).1, ran(&[]));
+    assert_eq!(w.run_lane("cli-e2e", &plan, &[]).1, ran(&[]));
 }
 
 /// The repo-relative files the t3-serve chain names through `concat!(env!("CARGO_MANIFEST_DIR"), "/<path>")`, a directory as one file in it.
@@ -356,7 +356,7 @@ fn a_package_stage_replays_what_its_inputs_prove_and_refuses_to_run_past_the_cac
     let expected: BTreeSet<String> = HARNESS.iter().flat_map(|n| ["typecheck", "lint", "test:unit"].map(|s| format!("{n} {s}"))).collect();
     let stage = |extra: &[&str]| {
         let _ = std::fs::remove_file(&w.log);
-        let mut args = vec!["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", packages.to_str().unwrap()];
+        let mut args = vec!["test", "run", "--lane", "node-checks", "--plan", packages.to_str().unwrap()];
         args.extend_from_slice(extra);
         let r = w.wf(&args, &[]);
         let did: BTreeSet<String> = std::fs::read_to_string(&w.log).unwrap_or_default().lines().map(str::to_string).collect();

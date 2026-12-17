@@ -1,8 +1,8 @@
 //! `wf ci plan tests`: every test a push needs, by CI stage, decided in one place. Package tests (flow, integration, typecheck,
 //! lint, unit, deployment verification) follow pnpm's dependency graph from the changed files, and the crate graph for a package whose crates are
 //! projects of their own; the `e2e/*.lua` tests are the focused ones. Each
-//! entry says why it was picked. CI writes the plan once and every stage job runs its part with `wf test run --stage
-//! <stage> --plan <file>`, through the Nx cache when the workspace has one (`nx.rs`).
+//! entry says why it was picked. CI pins the exact Nx tasks once and every lane runs its part with `wf test run --lane
+//! <lane> --plan <file>` through the Nx cache (`nx.rs`).
 use crate::infrastructure::e2e_tests::{self as tq, E2eTest};
 use crate::infrastructure::ci_units::RunScope;
 use crate::infrastructure::verify::Package;
@@ -750,68 +750,10 @@ pub fn github_output(plan: &Value) -> String {
     out
 }
 
-/// The write scope of a stage run: `wf check --pushed` sets `WF_PUSH_TO_DEV` for a push to `dev`, whose HEAD is about to be on
+/// The write scope of a lane run: `wf check --pushed` sets `WF_PUSH_TO_DEV` for a push to `dev`, whose HEAD is about to be on
 /// origin/dev; every other run is a clean-tree run.
-pub(crate) fn stage_scope() -> wf_bucket::cache::Scope {
+fn lane_cache_scope() -> wf_bucket::cache::Scope {
     if std::env::var_os("WF_PUSH_TO_DEV").is_some_and(|v| !v.is_empty()) { wf_bucket::cache::Scope::Pushed } else { wf_bucket::cache::Scope::Tree }
-}
-
-/// `wf test run --stage <stage> --plan <file>`: the stage's tests through the Nx cache (owner, 18 Oct): a package stage runs
-/// each kind's script over its packages and the crates' flow tests, an e2e stage its focused tests; a task whose inputs hash
-/// the same as an earlier pass is replayed, the rest run.
-pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
-    let tests = plan["stages"][stage].as_array().cloned().unwrap_or_default();
-    if rest.iter().any(|a| a == "--count") {
-        println!("{}", json!({"ok": false, "error": "--count needs a graph lane plan", "next": "wf test run --lane <lane> --count"}));
-        return 2;
-    }
-    let root = tq::repo();
-    let nx = match crate::infrastructure::nx::bin(&root) {
-        Ok(nx) => nx,
-        Err(e) => {
-            println!("{}", json!({ "ok": false, "stage": stage, "error": e, "next": "pnpm install --frozen-lockfile" }));
-            return 1;
-        }
-    };
-    if matches!(stage, "browser-e2e-tests" | "android-e2e-tests" | "ios-e2e-tests") {
-        let mut names: Vec<String> = tests.iter().filter_map(|t| t["name"].as_str().map(str::to_string)).collect();
-        if let Some(i) = rest.iter().position(|a| a == "--shard") {
-            let Some((index, count)) = rest.get(i + 1).and_then(|v| parse_shard(v)) else {
-                println!("{}", json!({ "ok": false, "stage": stage, "error": "--shard wants <index>/<count> with 1 <= index <= count", "next": "--shard 2/3" }));
-                return 2;
-            };
-            names = shard_names(&names, index, count, &Weights::of_stage(stage));
-        }
-        return run_e2e_stage(&nx, &root, RunScope::stage(stage), stage.trim_end_matches("-e2e-tests"), &names, rest);
-    }
-    let parallel = match parallelism(rest) {
-        Ok(n) => n,
-        Err(error) => {
-            println!("{}", json!({ "ok": false, "stage": stage, "error": error, "next": "--parallel 2" }));
-            return 2;
-        }
-    };
-    let lane = rest.iter().position(|a| a == "--lane").and_then(|i| rest.get(i + 1)).map(String::as_str);
-    let tests = match rest.iter().position(|a| a == "--shard") {
-        Some(i) => match rest.get(i + 1).and_then(|v| parse_shard(v)) {
-            Some((index, count)) => match lane {
-                Some(lane) => shard_with(&lane_tests(stage, lane, &tests), index, count, &Weights::of_lane(lane)),
-                None => shard_in_plan(stage, plan, index, count),
-            },
-            None => {
-                println!("{}", json!({ "ok": false, "stage": stage, "error": "--shard wants <index>/<count> with 1 <= index <= count", "next": "--shard 2/4" }));
-                return 2;
-            }
-        },
-        None => lane.map_or(tests.clone(), |lane| lane_tests(stage, lane, &tests)),
-    };
-    if rest.iter().any(|a| a == "--fresh") {
-        println!("{}", json!({ "ok": false, "stage": stage, "error": "--fresh reruns the tests of an e2e stage; a package stage replays what its inputs prove and runs only what changed", "next": format!("wf test run --stage {stage}") }));
-        return 2;
-    }
-    let result = run_package_stage(&nx, &root, RunScope::stage(stage), &tests, plan["sha"].as_str().unwrap_or_default(), parallel);
-    println!("{result}");
-    i32::from(result["ok"] != true)
 }
 
 fn parallelism(args: &[String]) -> Result<usize, &'static str> {
@@ -858,7 +800,10 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     let root = tq::repo();
     let nx = match crate::infrastructure::nx::bin(&root) {
         Ok(nx) => nx,
-        Err(error) => return fail(&error),
+        Err(error) => {
+            println!("{}", json!({"ok": false, "lane": lane, "error": error, "next": "pnpm install --frozen-lockfile"}));
+            return 1;
+        }
     };
     let platform = tests[0]["platform"].as_str();
     if tests.iter().any(|test| test["platform"].as_str() != platform) {
@@ -867,7 +812,7 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     let scope = RunScope::lane(lane, &definition);
     if let Some(platform) = platform {
         let names = tests.iter().filter_map(|test| test["name"].as_str().map(str::to_string)).collect::<Vec<_>>();
-        return run_e2e_stage(&nx, &root, scope, platform, &names, rest);
+        return run_e2e_lane(&nx, &root, scope, platform, &names, rest);
     }
     if options.iter().any(|a| a == "--fresh") {
         return fail("--fresh is only supported by device and browser tests");
@@ -876,7 +821,7 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
         Ok(n) => n,
         Err(error) => return fail(error),
     };
-    let summary = run_package_stage(&nx, &root, scope, &tests, plan["sha"].as_str().unwrap_or_default(), parallel);
+    let summary = run_package_lane(&nx, &root, scope, &tests, plan["sha"].as_str().unwrap_or_default(), parallel);
     println!("{summary}");
     i32::from(summary["ok"] != true)
 }
@@ -985,25 +930,11 @@ fn print_lane_count(lane: &str, single_device: bool, plan: &Value, rest: &[Strin
     }
 }
 
-/// The lane a plan entry of `stage` is in: the tags its Nx target carries (`ci_lanes`), the toolchain read off the entry (a crate or a package). The plan still groups its entries by stage.
-pub fn lane_of(stage: &str, test: &Value) -> Option<String> {
-    let lane = crate::infrastructure::ci_lanes::of_stage(stage, test["crate"].is_string())?;
-    let toolchain = lane.has("rust") || lane.has("node");
-    (!toolchain || test["crate"].is_string() || test["package"].is_string()).then_some(lane.name())
-}
-
-/// Every exact task in the pinned lane, including the older grouped artifact format.
+/// Every exact task in the pinned lane.
 pub fn lane_entries(plan: &Value, lane: &str) -> Vec<Value> {
     let mut seen = HashSet::new();
-    let legacy = plan["stages"].as_object();
-    let flat = plan["tests"].as_array().filter(|_| legacy.is_none());
-    legacy.into_iter().flat_map(|stages| stages.values()).flat_map(|tests| tests.as_array().into_iter().flatten())
-        .chain(flat.into_iter().flatten()).filter(|test| test["lane"] == lane && test["nxTask"].as_str().is_some_and(|id| seen.insert(id))).cloned().collect()
-}
-
-/// The entries of `stage` that belong to `lane`.
-fn lane_tests(stage: &str, lane: &str, tests: &[Value]) -> Vec<Value> {
-    tests.iter().filter(|t| lane_of(stage, t).as_deref() == Some(lane)).cloned().collect()
+    plan["tests"].as_array().into_iter().flatten()
+        .filter(|test| test["lane"] == lane && test["nxTask"].as_str().is_some_and(|id| seen.insert(id))).cloned().collect()
 }
 
 /// `--shard 2/4`: the second of four machines' parts of a package stage.
@@ -1070,10 +1001,6 @@ impl Weights {
         Ok(Weights { units, default })
     }
 
-    pub fn of_lane(lane: &str) -> Weights {
-        Weights::in_file(&pinned_weights(), std::slice::from_ref(&lane.to_string()))
-    }
-
     /// The weights of every lane of a stage together (units of different lanes never share a key); the default is the largest of theirs.
     pub fn of_stage(stage: &str) -> Weights {
         let lanes: Vec<String> = crate::infrastructure::ci_lanes::lanes_of_stage(stage).into_iter().map(|l| l.name()).collect();
@@ -1117,21 +1044,13 @@ pub fn assign_onto(keys: &[String], count: usize, weights: &Weights, base: &[u64
 }
 
 /// One shard's e2e tests by name: the names dealt longest first over the stage's weights, as the package stages' units are.
-pub fn shard_names(names: &[String], index: usize, count: usize, weights: &Weights) -> Vec<String> {
+#[cfg(test)]
+fn shard_names(names: &[String], index: usize, count: usize, weights: &Weights) -> Vec<String> {
     let mut keys: Vec<String> = names.to_vec();
     keys.sort();
     keys.dedup();
     let at = assign(&keys, count, weights);
     keys.into_iter().zip(at).filter(|(_, shard)| *shard == index - 1).map(|(name, _)| name).collect()
-}
-
-/// One shard's tests of `stage`: its units by `assign` over the weights of the stage.
-pub fn shard_of(stage: &str, tests: &[Value], index: usize, count: usize) -> Vec<Value> {
-    shard_with(tests, index, count, &Weights::of_stage(stage))
-}
-
-pub fn shard_with(tests: &[Value], index: usize, count: usize, weights: &Weights) -> Vec<Value> {
-    shard_onto(tests, index, count, weights, &[])
 }
 
 pub(crate) fn shard_in_lane(lane: &str, plan: &Value, index: usize, count: usize) -> Result<Vec<Value>, String> {
@@ -1158,39 +1077,12 @@ fn read_lane_deal(lane: &str, plan: &Value) -> Result<LaneDeal, String> {
     })().map_err(|e| format!("invalid pinned shard assignment for {lane}: {e}"))
 }
 
-/// `shard_of` for a stage of a plan. A `core-tests` machine runs flow shard i beside typecheck shard `count + 1 - i`, so the typecheck deal starts from
-/// what the flow deal put on the machine it mirrors: the machine, not the stage, is what ends the job.
-pub fn shard_in_plan(stage: &str, plan: &Value, index: usize, count: usize) -> Vec<Value> {
-    let tests = plan["stages"][stage].as_array().cloned().unwrap_or_default();
-    if stage != "typecheck-lint-unit-tests" {
-        return shard_of(stage, &tests, index, count);
-    }
-    let flow_tests = plan["stages"]["flow-tests"].as_array().cloned().unwrap_or_default();
-    let flow = Weights::of_stage("flow-tests");
-    let mut flow_keys: Vec<String> = flow_tests.iter().map(unit_key).collect();
-    flow_keys.sort();
-    flow_keys.dedup();
-    let at = assign(&flow_keys, count, &flow);
-    let mut flow_load = vec![0u64; count];
-    flow_keys.iter().zip(at).for_each(|(k, s)| flow_load[s] += flow.cost(k));
-    let base: Vec<u64> = (0..count).map(|s| flow_load[count - 1 - s]).collect();
-    shard_onto(&tests, index, count, &Weights::of_stage(stage), &base)
-}
-
-fn shard_onto(tests: &[Value], index: usize, count: usize, weights: &Weights, base: &[u64]) -> Vec<Value> {
-    let mut keys: Vec<String> = tests.iter().map(unit_key).collect();
-    keys.sort();
-    keys.dedup();
-    let at = assign_onto(&keys, count, weights, base);
-    tests.iter().filter(|t| keys.iter().position(|k| *k == unit_key(t)).is_some_and(|p| at[p] == index - 1)).cloned().collect()
-}
-
 /// Deployment verification tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the
 /// pushed `sha` unless the push left the service's graph alone, when it still runs the commit its image was built from.
-fn run_package_stage(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value], sha: &str, parallel: usize) -> Value {
+fn run_package_lane(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value], sha: &str, parallel: usize) -> Value {
     let stage = scope.label();
     let key = scope.label_key();
-    let shim = match wf_bucket::cache::Shim::start(root, stage_scope()) {
+    let shim = match wf_bucket::cache::Shim::start(root, lane_cache_scope()) {
         Ok(shim) => shim,
         Err(error) => return json!({ "ok": false, (key): stage, "error": error }),
     };
@@ -1216,13 +1108,9 @@ fn run_package_stage(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value
         let ok = crate::infrastructure::nx::run_many(nx, root, scope, target, &projects, parallel, &env);
         kinds.push(json!({ "kind": kind, "target": target, "projects": projects, "verdict": if ok { "pass" } else { "fail" }, "durationS": (started.elapsed().as_secs_f64() * 10.0).round() / 10.0 }));
     };
-    if tests.iter().all(|test| test["nxTask"].is_string()) {
-        for ((kind, projects), targets) in exact_batches(tests) {
-            let concurrency = if matches!(kind, "integration" | "e2e" | "e2e-smoke") { 1 } else { parallel };
-            run(kind, &targets.join(","), projects.into_iter().map(str::to_string).collect(), concurrency);
-        }
-    } else {
-        run_stage_targets(stage, tests, parallel, run);
+    for ((kind, projects), targets) in exact_batches(tests) {
+        let concurrency = if matches!(kind, "integration" | "e2e" | "e2e-smoke") { 1 } else { parallel };
+        run(kind, &targets.join(","), projects.into_iter().map(str::to_string).collect(), concurrency);
     }
     let ok = wf_bucket::cache::finish(shim, i32::from(!kinds.iter().all(|k| k["verdict"] == "pass"))) == 0;
     let mut summary = json!({ "ok": ok, (key): stage, "kinds": kinds });
@@ -1246,53 +1134,12 @@ fn exact_batches(tests: &[Value]) -> BTreeMap<(&str, Vec<&str>), Vec<&str>> {
     batches
 }
 
-fn run_stage_targets(stage: &str, tests: &[Value], parallel: usize, mut run: impl FnMut(&str, &str, Vec<String>, usize)) {
-    for (_, kind, script) in SCRIPTS.iter().filter(|(s, _, _)| *s == stage) {
-        let mut by_target = BTreeMap::<&str, Vec<String>>::new();
-        for test in tests.iter().filter(|t| t["kind"] == *kind) {
-            if let Some(package) = test["package"].as_str() {
-                by_target.entry(test["script"].as_str().unwrap_or(script)).or_default().push(package.to_string());
-            }
-        }
-        let mut projects = by_target.remove(script).unwrap_or_default();
-        for (target, names) in by_target {
-            run(kind, target, names, parallel);
-        }
-        let mut crates: Vec<String> = tests.iter().filter(|t| t["kind"] == *kind).filter_map(|t| t["crate"].as_str()).map(|c| format!("crate-{c}")).collect();
-        crates.dedup();
-        // a crate's e2e groups are targets of their own, run beside the crate's other cargo task
-        let groups: Vec<&str> = tests.iter().filter(|t| t["kind"] == *kind).filter_map(|t| t["group"].as_str().and(t["target"].as_str())).collect();
-        // the crates' tests run beside the packages' in one call: cargo serialises builds that share a target directory,
-        // and the crates' (clis/) is not the packages' (18 Oct: one after the other overran the job)
-        let target = if !crates.is_empty() && matches!(*kind, "flow" | "unit" | "integration" | "e2e" | "e2e-smoke" | "contract" | "deployment-verification") {
-            // a crate whose groups are all this shard holds of its suite (the groups of a flow, integration or e2e suite deal out one by one) runs them
-            // in a call of its own: beside the others it would also run the task for the rest of the suite, which another shard's entry runs
-            if matches!(*kind, "flow" | "contract" | "integration" | "e2e") {
-                let whole = |c: &String| tests.iter().any(|t| t["kind"] == *kind && t["group"].is_null() && t["crate"].as_str().is_some_and(|n| format!("crate-{n}") == *c));
-                let (kept, only_groups): (Vec<String>, Vec<String>) = crates.into_iter().partition(whole);
-                crates = kept;
-                run(kind, &groups.join(","), only_groups, 1);
-            }
-            projects.extend(crates);
-            let cargo = if *kind == "deployment-verification" { "cargo-verify-deployed".to_string() } else { format!("cargo-{kind}") };
-            [script.to_string(), cargo].into_iter().chain(groups.iter().map(|g| g.to_string())).collect::<Vec<_>>().join(",")
-        } else {
-            script.to_string()
-        };
-        // each e2e binary launches real Chromiums, and two side by side starve each other's page loads; an integration suite runs
-        // the built binary on a port of its own, one at a time too
-        run(kind, &target, projects, if matches!(*kind, "integration" | "e2e" | "e2e-smoke") { 1 } else { parallel });
-    }
-    let clippy: Vec<String> = tests.iter().filter(|t| t["kind"] == "clippy").filter_map(|t| t["crate"].as_str()).map(|c| format!("crate-{c}")).collect();
-    run("clippy", "cargo-clippy", clippy, parallel);
-}
-
-/// An e2e stage: a focused test whose script, test data, features (with what they import) and app shell hash the
+/// An e2e lane: a focused test whose script, test data, features (with what they import) and app shell hash the
 /// same as an earlier pass is replayed with that pass's runs (bundles included); the others run one after another.
 /// `--probe` only says which would run, so the job boots the device only for them. Run flags (`-- --update-goldens`) and an
 /// `E2E-Fresh: <platform>` (or `all`) trailer on the commit always run fresh: the trailer buys repeated CI measurements. A fresh run
 /// hands the tests a nonce they hash (`WF_E2E_FRESH`), so they miss and run while Nx and the shared build cache stay on.
-fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, names: &[String], rest: &[String]) -> i32 {
+fn run_e2e_lane(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, names: &[String], rest: &[String]) -> i32 {
     let stage = scope.label();
     let key = scope.label_key();
     let split = rest.iter().position(|a| a == "--").unwrap_or(rest.len());
@@ -1306,7 +1153,7 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, na
     let trailer = tq::git(&["log", "-1", "--format=%(trailers:key=E2E-Fresh,valueonly)", &sha]).unwrap_or_default();
     let benchmark = matches!(platform, "ios" | "android") && tq::git(&["log", "-1", "--format=%(trailers:key=Native-Samples,valueonly)", &sha]).is_some_and(|v| v.trim() == "3");
     let fresh = benchmark || !flags.is_empty() || own.iter().any(|a| a == "--fresh") || trailer.lines().map(str::trim).any(|v| v == platform || v == "all");
-    let shim = match wf_bucket::cache::Shim::start(root, stage_scope()) {
+    let shim = match wf_bucket::cache::Shim::start(root, lane_cache_scope()) {
         Ok(shim) => shim,
         Err(error) => { println!("{}", json!({ "ok": false, (key): stage, "error": error })); return 1; }
     };
@@ -1422,20 +1269,6 @@ mod tests {
             units.sort();
             assert_eq!(units, ["a", "b", "c", "d", "new"], "target {target} seconds");
         }
-    }
-
-    #[test]
-    fn given_a_stage_shared_by_two_toolchains_when_dealt_by_lane_then_each_lane_holds_only_its_own_units() {
-        // Given the typecheck stage holding a crate's clippy and a package's lint, and the flow stage a crate's and a package's flow test
-        let clippy = json!({ "kind": "clippy", "crate": "wf" });
-        let lint = json!({ "kind": "lint", "package": "@app/x" });
-        let crate_flow = json!({ "kind": "flow", "crate": "wf", "group": "a" });
-        let package_flow = json!({ "kind": "flow", "package": "@app/x" });
-        // When each is asked for its lane
-        let lanes = [super::lane_of("typecheck-lint-unit-tests", &clippy), super::lane_of("typecheck-lint-unit-tests", &lint), super::lane_of("flow-tests", &crate_flow), super::lane_of("flow-tests", &package_flow), super::lane_of("integration-tests", &crate_flow)];
-        // Then rust and node entries never share a lane, and a stage of one lane ignores the toolchain
-        assert_eq!(lanes, [Some("rust-checks".to_string()), Some("node-checks".into()), Some("rust-flow".into()), Some("node-flow".into()), Some("integration".into())]);
-        assert_eq!(super::lane_tests("flow-tests", "rust-flow", &[crate_flow.clone(), package_flow]), vec![crate_flow]);
     }
 
     fn dealt(stage: &str, names: &[&str]) -> (Vec<String>, Vec<String>) {
@@ -1602,37 +1435,6 @@ mod shard_tests {
         load
     }
 
-    fn unit_test(c: &str) -> Value {
-        json!({"kind": "unit", "crate": c})
-    }
-
-    fn flow_test(c: &str) -> Value {
-        json!({"kind": "flow", "crate": c})
-    }
-
-    #[test]
-    fn given_a_flow_stage_that_loads_one_machine_when_typecheck_is_dealt_then_the_machines_flow_heavy_part_gets_the_lighter_typecheck_and_every_unit_runs_once() {
-        // Given a plan whose flow stage has crate-deploy (302 s, alone on its shard) and light crates, and many typecheck units
-        let flow: Vec<Value> = ["crate-deploy", "crate-orca-serve", "crate-rca"].iter().map(|c| flow_test(c.trim_start_matches("crate-"))).collect();
-        let unit: Vec<Value> = ["wf", "cdp", "harness-browser", "rca-exec", "wf-tailnet", "harness-core", "orca-serve", "pipeline"].iter().map(|c| unit_test(c)).collect();
-        let plan = json!({"stages": {"flow-tests": flow, "typecheck-lint-unit-tests": unit}});
-        // When typecheck is dealt to three shards, as core-tests runs it mirrored against the flow shards
-        let parts: Vec<Vec<Value>> = (1..=3).map(|i| shard_in_plan("typecheck-lint-unit-tests", &plan, i, 3)).collect();
-        let flow_shard = |i: usize| shard_in_plan("flow-tests", &plan, i, 3);
-        // Then every typecheck unit is on exactly one shard
-        let mut all: Vec<String> = parts.iter().flatten().map(unit_key).collect();
-        all.sort();
-        let mut want: Vec<String> = plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter().map(unit_key).collect();
-        want.sort();
-        assert_eq!(all, want);
-        // And the machine that runs the heaviest flow shard holds the fewest typecheck seconds
-        let heavy = (1..=3).find(|i| flow_shard(*i).iter().any(|t| unit_key(t) == "crate-deploy")).unwrap();
-        let w = Weights::of_stage("typecheck-lint-unit-tests");
-        let seconds = |part: &Vec<Value>| part.iter().map(|t| w.cost(&unit_key(t))).sum::<u64>();
-        let mirrored = &parts[3 - heavy];
-        assert!(parts.iter().all(|p| seconds(mirrored) <= seconds(p)), "{:?}", parts.iter().map(seconds).collect::<Vec<_>>());
-    }
-
     #[test]
     fn given_the_cli_e2e_units_and_their_weights_when_dealt_to_three_shards_then_every_unit_is_on_one_shard_and_the_busiest_is_within_the_bound_of_the_best_possible() {
         // Given the cli-e2e stage's committed weights and a plan of its crates
@@ -1681,33 +1483,6 @@ mod shard_tests {
         assert_eq!((none.default, assign(&keys, 2, &none)), (1, vec![0, 1, 0, 1, 0]));
     }
 
-    fn pipeline_flow_plan() -> Value {
-        let (flow, rest) = (json!({"kind": "flow", "crate": "pipeline"}), json!({"kind": "contract", "crate": "pipeline"}));
-        let group = |g: &str| json!({"kind": "contract", "crate": "pipeline", "group": g, "target": format!("cargo-contract-{g}")});
-        json!({"stages": {"flow-tests": [flow, rest, group("nx_cache"), group("nx_crates")], "typecheck-lint-unit-tests": [unit_test("pipeline"), json!({"kind": "clippy", "crate": "pipeline"})]}})
-    }
-
-    #[test]
-    fn given_a_crate_with_flow_groups_when_dealt_to_three_or_six_shards_then_the_rest_and_each_group_are_on_three_different_shards_and_its_unit_and_clippy_stay_together() {
-        // Given the plan of crate-pipeline's flow suite (the rest and its two groups) beside its unit and clippy tests, with the committed weights
-        let plan = pipeline_flow_plan();
-        for count in [3, 6] {
-            // When the flow stage is dealt to `count` shards
-            let units_on = |i: usize| -> Vec<String> { shard_in_plan("flow-tests", &plan, i, count).iter().map(unit_key).collect() };
-            let at = |key: &str| (1..=count).find(|i| units_on(*i).iter().any(|k| k == key)).unwrap_or_else(|| panic!("{key} is on no shard"));
-            // Then the three units are on three different shards, each once
-            let shards = [at("crate-pipeline"), at("crate-pipeline/nx_cache"), at("crate-pipeline/nx_crates")];
-            let distinct: std::collections::BTreeSet<usize> = shards.iter().copied().collect();
-            assert_eq!(distinct.len(), 3, "{count} shards: {shards:?}");
-            let all: usize = (1..=count).map(|i| shard_in_plan("flow-tests", &plan, i, count).len()).sum();
-            assert_eq!(all, 4);
-            // And the crate's unit and clippy tests share one shard
-            let kinds: Vec<usize> = (1..=count).filter(|i| !shard_in_plan("typecheck-lint-unit-tests", &plan, *i, count).is_empty()).collect();
-            assert_eq!(kinds.len(), 1, "{count} shards");
-            assert_eq!(shard_in_plan("typecheck-lint-unit-tests", &plan, kinds[0], count).len(), 2);
-        }
-    }
-
     #[test]
     fn given_the_flow_entries_of_a_grouped_crate_when_keyed_then_a_group_is_its_own_unit_and_the_rest_is_the_crate() {
         // Given the rest and a group of a crate, and a package's flow entry
@@ -1726,24 +1501,5 @@ mod shard_tests {
         // Then each has a listed weight and the crate key is the rest's
         assert!(w.cost("crate-pipeline/nx_cache") != w.default && w.cost("crate-pipeline/nx_crates") != w.default);
         assert!(w.cost("crate-pipeline") < w.cost("crate-pipeline/nx_cache"));
-    }
-
-    #[test]
-    fn given_a_plan_when_each_shard_takes_its_part_then_every_test_is_in_exactly_one_part_and_a_package_keeps_all_its_kinds_together() {
-        // Given tests of two packages (flow and lint of one) and a crate's two integration groups
-        let tests: Vec<Value> = vec![
-            json!({"kind": "flow", "package": "@a/x"}),
-            json!({"kind": "lint", "package": "@a/x"}),
-            json!({"kind": "flow", "package": "@a/y"}),
-            json!({"kind": "integration", "crate": "c", "group": "g1"}),
-            json!({"kind": "integration", "crate": "c", "group": "g2"}),
-        ];
-        // When three shards each take their part
-        let parts: Vec<Vec<Value>> = (1..=3).map(|i| shard_of("integration-tests", &tests, i, 3)).collect();
-        // Then the parts hold every test once, and the two kinds of @a/x are in one part
-        assert_eq!(parts.iter().map(Vec::len).sum::<usize>(), tests.len());
-        let x: Vec<usize> = parts.iter().enumerate().filter(|(_, p)| p.iter().any(|t| t["package"] == "@a/x")).map(|(i, _)| i).collect();
-        assert_eq!(x.len(), 1);
-        assert_eq!(parts[x[0]].iter().filter(|t| t["package"] == "@a/x").count(), 2);
     }
 }

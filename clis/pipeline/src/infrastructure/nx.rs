@@ -1,4 +1,4 @@
-//! The Nx task cache under `wf test run --stage` (owner, 18 Oct): each stage hands its tests to `nx run-many`, which replays
+//! The Nx task cache under `wf test run --lane`: each lane hands its tasks to `nx run-many`, which replays
 //! a task whose inputs hash the same as an earlier pass and runs the rest.
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};

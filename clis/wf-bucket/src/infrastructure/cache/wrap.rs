@@ -1,5 +1,5 @@
 //! `wf cache nx -- <command>` and `wf cache sccache -- <command>`: run a command with one cache layer served from the bucket, the way
-//! `wf test run --stage` runs Nx. The loopback server starts before the command and stops after it, its stats go to stderr, and the
+//! `wf test run --lane` runs Nx. The loopback server starts before the command and stops after it, its stats go to stderr, and the
 //! command's exit code is the verb's, so a measurement step can time a build through it (a workflow step).
 use super::{Layers, Scope, Shim};
 use std::process::{Command, Stdio};

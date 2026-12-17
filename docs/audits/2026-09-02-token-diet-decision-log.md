@@ -6100,3 +6100,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - One local full-plan sample took 4.71 s before and 5.95 s after. The local plan adds five deployed-service targets and keeps all 478 previous task entries identical. The hosted setup plan also kept all 478 tasks, and the generated workflow had zero drift.
 - Keep deployed verification behind the manual lane. The focused flow checks the expected service revision passed to Nx and early rejection in hosted CI. The push gate flows cover exclusion from the local gate. The top-level CLI routing flow now reads the pinned shard count from a current-format plan.
+
+### 2026-12-17 — #131 retire stage-based execution
+
+- One local invocation of the same empty pinned checks lane returned identical JSON before and after the change. The first invocation took 0.87 s before and 1.85 s after, including process startup. This sample sets no performance claim. The generated workflow is identical.
+- The runtime now requires exact pinned Nx tasks. Real Nx checks passed for warm replay and refusal of package `--fresh` (39.73 s), independent CLI e2e groups (61.71 s), and browser and Android fresh trailers (52.43 s). The 161 unit tests, main CLI flow and strict Clippy passed. The full Mac pipeline flows had 344 passes, one ignored, and two existing backend failures in Linux-only process detection.

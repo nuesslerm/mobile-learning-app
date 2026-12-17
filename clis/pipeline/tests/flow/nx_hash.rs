@@ -2,7 +2,7 @@
 //! reruns the dependant, and what a task reads outside its project moves its hash. Split from `nx_cache.rs` so the halves are
 //! units the shards deal out separately.
 use crate::nx_cache::{last_line, ran, set, write_script, Workspace};
-use crate::support::{node_path, repo_root, run_wf, RunOpts, RunResult};
+use crate::support::{lane_plan, lane_task, node_path, repo_root, run_wf, RunOpts, RunResult};
 use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Degraded, Generation, Key};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
@@ -233,22 +233,26 @@ impl Site {
         run_wf(args, &opts)
     }
 
-    /// `tests` of `stage` through `wf test run --stage`; what ran, from the log (a replay prints the same output, so the log
+    /// The pinned tasks of a lane; what ran, from the log (a replay prints the same output, so the log
     /// says what ran).
-    fn run_plan(&self, stage: &str, tests: Vec<Value>, env: &[(&str, String)]) -> (RunResult, BTreeSet<String>) {
+    fn run_plan(&self, lane: &str, plan: &Value, env: &[(&str, String)]) -> (RunResult, BTreeSet<String>) {
         let aside = self.ws.parent().unwrap();
-        let (log, plan, out) = (aside.join("ran.log"), aside.join("plan.json"), aside.join("out"));
-        std::fs::write(&plan, json!({ "stages": { stage: tests } }).to_string()).unwrap();
+        let (log, file, out) = (aside.join("ran.log"), aside.join("plan.json"), aside.join("out"));
+        std::fs::write(&file, plan.to_string()).unwrap();
         let _ = std::fs::remove_file(&log);
-        let r = self.wf(&["test", "run", "--stage", stage, "--plan", plan.to_str().unwrap(), "--sha", "seeded", "--out", out.to_str().unwrap()], env);
+        let r = self.wf(&["test", "run", "--lane", lane, "--plan", file.to_str().unwrap(), "--sha", "seeded", "--out", out.to_str().unwrap()], env);
         let ran = std::fs::read_to_string(&log).unwrap_or_default().lines().map(str::to_string).collect();
         (r, ran)
     }
 
     /// The typecheck, lint and unit tasks of the pure package.
     fn stage(&self, env: &[(&str, String)]) -> (RunResult, BTreeSet<String>) {
-        let tests: Vec<Value> = ["typecheck", "lint", "unit"].iter().map(|kind| json!({ "kind": kind, "package": "@fx/pure" })).collect();
-        self.run_plan("typecheck-lint-unit-tests", tests, env)
+        let plan = lane_plan("node-checks", &["on:node", "run:checks"], vec![
+            lane_task("typecheck", "@fx/pure:typecheck", "@fx/pure"),
+            lane_task("lint", "@fx/pure:lint", "@fx/pure"),
+            lane_task("unit", "@fx/pure:test:unit", "@fx/pure"),
+        ]);
+        self.run_plan("node-checks", &plan, env)
     }
 }
 
@@ -356,12 +360,13 @@ fn a_change_two_crates_down_reruns_the_dependant_and_leaves_an_unrelated_crate_r
         String::from_utf8_lossy(&git(&["rev-parse", "HEAD"]).stdout).trim().to_string()
     };
     let base = commit("Four crates");
-    let all: Vec<Value> = ["fx-a", "fx-b", "fx-c", "fx-d"].iter().map(|c| json!({ "kind": "flow", "crate": c })).collect();
+    let all = ["fx-a", "fx-b", "fx-c", "fx-d"].iter().map(|c| lane_task("flow", &format!("crate-{c}:cargo-flow"), &format!("crate-{c}"))).collect();
+    let pinned = lane_plan("rust-flow", &["on:rust", "run:flow"], all);
     let flows = |names: &[&str]| -> BTreeSet<String> { names.iter().map(|n| format!("cargo {n}")).collect() };
     // And every crate's flow test passed once, so a second run replays them all
-    let (r, did) = site.run_plan("flow-tests", all.clone(), &[]);
+    let (r, did) = site.run_plan("rust-flow", &pinned, &[]);
     assert_eq!((r.exit_code, did), (0, flows(&["fx-a", "fx-b", "fx-c", "fx-d"])), "{}\n{}", r.stdout, r.stderr);
-    assert_eq!(site.run_plan("flow-tests", all.clone(), &[]).1, ran(&[]));
+    assert_eq!(site.run_plan("rust-flow", &pinned, &[]).1, ran(&[]));
 
     // When a source file of C changes
     put_file(ws, "clis/fx-c/src/lib.rs", "pub fn one() -> u8 {\n    2\n}\n");
@@ -372,9 +377,9 @@ fn a_change_two_crates_down_reruns_the_dependant_and_leaves_an_unrelated_crate_r
     let planned: BTreeSet<String> = last_line(&r)["stages"]["flow-tests"].as_array().unwrap().iter().map(|t| format!("{} {}", t["crate"].as_str().unwrap(), t["why"][0].as_str().unwrap())).collect();
     assert_eq!(planned, set(&["fx-a depends on fx-b (cargo)", "fx-b depends on fx-c (cargo)", "fx-c changed"]));
     // And the stage reruns A, B and C through the Nx cache and replays D
-    let (r, did) = site.run_plan("flow-tests", all.clone(), &[]);
+    let (r, did) = site.run_plan("rust-flow", &pinned, &[]);
     assert_eq!((r.exit_code, did), (0, flows(&["fx-a", "fx-b", "fx-c"])), "{}\n{}", r.stdout, r.stderr);
-    assert_eq!(site.run_plan("flow-tests", all, &[]).1, ran(&[]));
+    assert_eq!(site.run_plan("rust-flow", &pinned, &[]).1, ran(&[]));
 }
 
 #[test]

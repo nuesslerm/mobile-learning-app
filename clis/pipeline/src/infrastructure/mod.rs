@@ -28,7 +28,6 @@ pub mod ci_preflight;
 pub mod ci_prune;
 pub mod ci_resources;
 pub mod ci_telemetry;
-pub mod ci_run_targets;
 pub mod ci_tests;
 pub mod ci_tidy;
 pub mod ci_timings;

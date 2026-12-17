@@ -2,8 +2,8 @@
 //! when none did. The workspace is a copy of this repository's files with its real `nx.json`, the plugins in `tooling/nx` and
 //! the real Nx; only the work is doubled: the `wf` an e2e target calls, the package scripts and `cargo test` write the task
 //! they ran to a log (a replay prints the same output, so the log, not the output, says what ran). Each case edits one file,
-//! runs the stage through `wf test run --stage`, compares what ran with what must, and puts the file back.
-use crate::support::{repo_root, run_wf, RunOpts, RunResult};
+//! runs the pinned lane through `wf test run --lane`, compares what ran with what must, and puts the file back.
+use crate::support::{lane_plan, lane_task, repo_root, run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -119,15 +119,16 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         run_wf(args, &opts)
     }
 
-    pub(crate) fn plan(&self, stage: &str, tests: Vec<Value>) -> PathBuf {
-        let file = self.aside.path().join(format!("{stage}.json"));
-        std::fs::write(&file, json!({ "stages": { stage: tests } }).to_string()).unwrap();
+    pub(crate) fn plan(&self, lane: &str, tags: &[&str], tests: Vec<Value>) -> PathBuf {
+        let file = self.aside.path().join(format!("{lane}.json"));
+        std::fs::write(&file, lane_plan(lane, tags, tests).to_string()).unwrap();
         file
     }
 
     pub(crate) fn e2e_plan(&self, platform: &str) -> PathBuf {
         let names: &[&str] = if platform == "browser" { &BROWSER } else { &ANDROID };
-        self.plan(&format!("{platform}-e2e-tests"), names.iter().map(|n| json!({ "kind": "e2e", "name": n })).collect())
+        let tests = names.iter().map(|name| json!({"kind": "e2e", "platform": platform, "name": name, "nxTask": format!("e2e-{name}:e2e-{platform}"), "unit": name})).collect();
+        self.plan(platform, &[&format!("on:{platform}")], tests)
     }
 
     /// The e2e tests the stage would run now (`--probe`: Nx's verdict, nothing runs), at the commit the stages ran at.
@@ -138,21 +139,21 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
     /// The same at `sha`: a native test is keyed by the commit whose update it loads, and a trailer is read from that commit.
     pub(crate) fn would_run_at(&self, platform: &str, sha: &str) -> BTreeSet<String> {
         let plan = self.e2e_plan(platform);
-        let r = self.wf(&["test", "run", "--stage", &format!("{platform}-e2e-tests"), "--plan", plan.to_str().unwrap(), "--sha", sha, "--probe"], &[]);
+        let r = self.wf(&["test", "run", "--lane", platform, "--plan", plan.to_str().unwrap(), "--sha", sha, "--probe"], &[]);
         assert_eq!(r.exit_code, 0, "probe {platform}: {}\n{}", r.stdout, r.stderr);
         let v: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap();
         v["ran"].as_array().unwrap().iter().map(|t| t.as_str().unwrap().to_string()).collect()
     }
 
-    /// Runs a stage for real (the work doubled) and returns what ran, from the log.
-    pub(crate) fn run_stage(&self, stage: &str, plan: &Path, env: &[(&str, &str)]) -> (RunResult, BTreeSet<String>) {
-        self.run_stage_at(stage, plan, "seeded", env)
+    /// Runs the pinned lane through Nx with doubled tasks and returns what ran.
+    pub(crate) fn run_lane(&self, lane: &str, plan: &Path, env: &[(&str, &str)]) -> (RunResult, BTreeSet<String>) {
+        self.run_lane_at(lane, plan, "seeded", env)
     }
 
-    pub(crate) fn run_stage_at(&self, stage: &str, plan: &Path, sha: &str, env: &[(&str, &str)]) -> (RunResult, BTreeSet<String>) {
+    pub(crate) fn run_lane_at(&self, lane: &str, plan: &Path, sha: &str, env: &[(&str, &str)]) -> (RunResult, BTreeSet<String>) {
         let _ = std::fs::remove_file(&self.log);
-        let out = self.aside.path().join(format!("out-{stage}"));
-        let r = self.wf(&["test", "run", "--stage", stage, "--plan", plan.to_str().unwrap(), "--sha", sha, "--out", out.to_str().unwrap()], env);
+        let out = self.aside.path().join(format!("out-{lane}"));
+        let r = self.wf(&["test", "run", "--lane", lane, "--plan", plan.to_str().unwrap(), "--sha", sha, "--out", out.to_str().unwrap()], env);
         let ran = std::fs::read_to_string(&self.log).unwrap_or_default().lines().map(str::to_string).collect();
         (r, ran)
     }
@@ -195,17 +196,18 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
 }
 
 pub(crate) fn package_plan(w: &Workspace) -> PathBuf {
-    let mut tests = Vec::new();
-    for kind in ["typecheck", "lint", "unit"] {
-        tests.extend(HARNESS.iter().map(|p| json!({ "kind": kind, "package": p })));
-    }
-    w.plan("typecheck-lint-unit-tests", tests)
+    w.plan("node-checks", &["on:node", "run:checks"], checks(&HARNESS))
+}
+
+fn checks(projects: &[&str]) -> Vec<Value> {
+    projects.iter().flat_map(|project| [("typecheck", "typecheck"), ("lint", "lint"), ("unit", "test:unit")]
+        .map(|(kind, target)| lane_task(kind, &format!("{project}:{target}"), project))).collect()
 }
 
 pub(crate) fn flow_plan(w: &Workspace) -> PathBuf {
-    let mut tests: Vec<Value> = SERVICES.iter().map(|p| json!({ "kind": "flow", "package": p })).collect();
-    tests.extend(CRATES.iter().map(|c| json!({ "kind": "flow", "crate": c })));
-    w.plan("flow-tests", tests)
+    let mut tests: Vec<Value> = SERVICES.iter().map(|p| lane_task("flow", &format!("{p}:test:flow"), p)).collect();
+    tests.extend(CRATES.iter().map(|c| lane_task("flow", &format!("crate-{c}:cargo-flow"), &format!("crate-{c}"))));
+    w.plan("flow", &["run:flow"], tests)
 }
 
 pub(crate) fn ran(lines: &[String]) -> BTreeSet<String> {
@@ -219,7 +221,7 @@ fn an_e2e_fresh_trailer_runs_the_stage_fresh() {
     w.commit("The copy");
     // And every focused test passed once on each harness, so nothing would run
     for platform in ["browser", "android"] {
-        let (r, _) = w.run_stage(&format!("{platform}-e2e-tests"), &w.e2e_plan(platform), &[]);
+        let (r, _) = w.run_lane(platform, &w.e2e_plan(platform), &[]);
         assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
     }
     assert_eq!((w.would_run("browser"), w.would_run("android")), (set(&[]), set(&[])));
@@ -233,7 +235,7 @@ fn an_e2e_fresh_trailer_runs_the_stage_fresh() {
     // Then the Android probe names every test, and the browser stage stays replayed: the trailer names one platform
     assert_eq!((w.would_run("browser"), w.would_run_at("android", &sha)), (set(&[]), set(&ANDROID)));
     // When the Android stage runs at that commit, Then every test ran though its inputs are unchanged, and the summary says why
-    let (r, did) = w.run_stage_at("android-e2e-tests", &w.e2e_plan("android"), &sha, &[]);
+    let (r, did) = w.run_lane_at("android", &w.e2e_plan("android"), &sha, &[]);
     assert_eq!((r.exit_code, did), (0, ANDROID.iter().map(|t| format!("e2e android {t}")).collect()), "{}", r.stdout);
     assert_eq!(last_line(&r)["fresh"], json!(true), "{}", r.stdout);
 
@@ -275,20 +277,18 @@ fn integration_scripts_are_planned_in_the_integration_stage_run_through_nx_and_r
             .collect();
         assert_eq!(integration, vec![("integration-tests".to_string(), json!({ "package": name, "script": "test:integration", "why": ["changed"] }))], "{plan}");
         // And the stage runs it
-        let planned = w.aside.path().join("planned.json");
-        let integration_only: Vec<&Value> = plan["stages"]["integration-tests"].as_array().unwrap().iter().filter(|t| t["kind"] == "integration").collect();
-        std::fs::write(&planned, json!({ "stages": { "integration-tests": integration_only } }).to_string()).unwrap();
-        let (r, did) = w.run_stage_at("integration-tests", &planned, &sha, &[]);
+        let planned = w.plan("integration", &["run:integration"], vec![lane_task("integration", &format!("{name}:test:integration"), &name)]);
+        let (r, did) = w.run_lane_at("integration", &planned, &sha, &[]);
         assert_eq!((r.exit_code, did), (0, only.clone()), "{}\n{}", r.stdout, r.stderr);
         assert_eq!(last_line(&r)["kinds"].as_array().unwrap().iter().map(|k| (k["kind"].clone(), k["target"].clone())).collect::<Vec<_>>(), vec![(json!("integration"), json!("test:integration"))], "{}", r.stdout);
 
         // When the stage runs again with nothing changed, Then Nx replays it: the log shows no second run
-        let (r, did) = w.run_stage_at("integration-tests", &planned, &sha, &[]);
+        let (r, did) = w.run_lane_at("integration", &planned, &sha, &[]);
         assert_eq!((r.exit_code, did), (0, ran(&[])), "{}\n{}", r.stdout, r.stderr);
         // When the crate its script names changes, Then it runs again: the plugin links every script's crates
-        w.with_edit("libraries/rca-core/src/file_store.rs", || assert_eq!(w.run_stage_at("integration-tests", &planned, &sha, &[]).1, only.clone()));
+        w.with_edit("libraries/rca-core/src/file_store.rs", || assert_eq!(w.run_lane_at("integration", &planned, &sha, &[]).1, only.clone()));
         // And once the crate is back, it is replayed again
-        assert_eq!(w.run_stage_at("integration-tests", &planned, &sha, &[]).1, ran(&[]));
+        assert_eq!(w.run_lane_at("integration", &planned, &sha, &[]).1, ran(&[]));
     });
 }
 
@@ -321,13 +321,12 @@ pub(crate) fn last_line(r: &RunResult) -> Value {
 #[test]
 fn a_change_to_only_a_service_s_container_files_or_docs_reruns_none_of_its_typecheck_lint_or_unit_tests() {
     let w = Workspace::copy();
-    let tasks = ["typecheck", "lint", "unit"];
-    let plan = w.plan("typecheck-lint-unit-tests", ["@app/remote-chat-agent", "@app/leetcode-backend"].iter().flat_map(|p| tasks.iter().map(move |k| json!({ "kind": k, "package": p }))).collect());
+    let plan = w.plan("node-checks", &["on:node", "run:checks"], checks(&["@app/remote-chat-agent", "@app/leetcode-backend"]));
     let all = |name: &str, scripts: &[&str]| -> BTreeSet<String> { scripts.iter().map(|s| format!("{name} {s}")).collect() };
     let agent = all("@app/remote-chat-agent", &["typecheck", "lint", "test:unit"]);
 
     // Given every task passed once
-    let (r, did) = w.run_stage("typecheck-lint-unit-tests", &plan, &[]);
+    let (r, did) = w.run_lane("node-checks", &plan, &[]);
     assert_eq!(r.exit_code, 0, "{}", r.stderr);
     assert_eq!(did, agent.union(&all("@app/leetcode-backend", &["typecheck", "lint", "test:unit"])).cloned().collect::<BTreeSet<_>>());
     // When only a Dockerfile, a compose file or a doc of the package changes, Then none of them runs again
@@ -340,9 +339,9 @@ fn a_change_to_only_a_service_s_container_files_or_docs_reruns_none_of_its_typec
         ("the backend's compose file", "backend/leetcode-backend/docker-compose.yml"),
     ];
     for (what, file) in replayed {
-        w.with_edit(file, || assert_eq!(w.run_stage("typecheck-lint-unit-tests", &plan, &[]).1, ran(&[]), "{what}: {file}"));
+        w.with_edit(file, || assert_eq!(w.run_lane("node-checks", &plan, &[]).1, ran(&[]), "{what}: {file}"));
     }
     // And when a source or a test of the package changes, Then its tasks run again
-    w.with_edit("backend/remote-chat-agent/tests/e2e/added.ts", || assert_eq!(w.run_stage("typecheck-lint-unit-tests", &plan, &[]).1, agent, "a TypeScript test"));
-    w.with_edit("backend/remote-chat-agent/core/src/lib.rs", || assert_eq!(w.run_stage("typecheck-lint-unit-tests", &plan, &[]).1, set(&["@app/remote-chat-agent typecheck", "@app/remote-chat-agent test:unit"]), "a source of a crate the package runs: its dependency, not the package's own file"));
+    w.with_edit("backend/remote-chat-agent/tests/e2e/added.ts", || assert_eq!(w.run_lane("node-checks", &plan, &[]).1, agent, "a TypeScript test"));
+    w.with_edit("backend/remote-chat-agent/core/src/lib.rs", || assert_eq!(w.run_lane("node-checks", &plan, &[]).1, set(&["@app/remote-chat-agent typecheck", "@app/remote-chat-agent test:unit"]), "a source of a crate the package runs: its dependency, not the package's own file"));
 }

@@ -1,7 +1,7 @@
 //! `wf check --staged` and `wf check --budget`: the pre-commit gate over what is staged, through Nx and the shared build cache, and the
 //! simplicity budget; and what a test stage and the CI steps do with the cache and the checkout. Repositories are real throwaway git;
 //! `pnpm`, `node` and `nx` are argv-recording stubs, the bucket is a local server.
-use crate::support::{node_path, repo_root, run_wf, MockReply, MockServer, RunOpts, RunResult};
+use crate::support::{lane_plan, lane_task, node_path, repo_root, run_wf, MockReply, MockServer, RunOpts, RunResult};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;
@@ -117,24 +117,17 @@ impl Workspace {
         run_wf(&full, &opts)
     }
 
-    /// `wf test run --stage typecheck-lint-unit-tests` over one package, with `extra` after the stage and `env` added.
-    fn stage(&self, extra: &[&str], env: &[(&str, &str)]) -> RunResult {
-        self.stage_over(&["@lib/a"], extra, env)
+    fn checks_lane(&self, extra: &[&str], env: &[(&str, &str)]) -> RunResult {
+        let plan = lane_plan("node-checks", &["on:node", "run:checks"], vec![lane_task("typecheck", "@lib/a:typecheck", "@lib/a")]);
+        self.run_lane("node-checks", &plan, extra, env)
     }
 
-    /// The same stage over a plan that typechecks each of `packages`.
-    fn stage_over(&self, packages: &[&str], extra: &[&str], env: &[(&str, &str)]) -> RunResult {
-        let tests: Vec<Value> = packages.iter().map(|p| json!({ "kind": "typecheck", "package": p })).collect();
-        self.stage_plan("typecheck-lint-unit-tests", tests, extra, env)
-    }
-
-    /// `wf test run --stage <stage>` over a plan holding `tests` for it.
-    fn stage_plan(&self, stage: &str, tests: Vec<Value>, extra: &[&str], env: &[(&str, &str)]) -> RunResult {
+    fn run_lane(&self, lane: &str, plan: &Value, extra: &[&str], env: &[(&str, &str)]) -> RunResult {
         let _ = std::fs::remove_file(self.stub.path().join("calls.log"));
         std::fs::write(self.stub.path().join("exits.json"), "[]").unwrap();
-        let plan = self.stub.path().join("plan.json");
-        std::fs::write(&plan, json!({ "stages": { stage: tests } }).to_string()).unwrap();
-        let mut full = vec!["test", "run", "--stage", stage, "--plan", plan.to_str().unwrap()];
+        let file = self.stub.path().join("plan.json");
+        std::fs::write(&file, plan.to_string()).unwrap();
+        let mut full = vec!["test", "run", "--lane", lane, "--plan", file.to_str().unwrap()];
         full.extend_from_slice(extra);
         let nx = self.stub.path().join("bin/nx").display().to_string();
         let stub = self.stub.path().display().to_string();
@@ -639,7 +632,7 @@ fn a_test_stage_starts_the_build_cache_shim_unless_a_link_is_missing_and_never_r
     let (bucket, links) = fake_bucket(&["h-typecheck"]);
     let ran = |extra: &[&str], env: &[(&str, &str)]| {
         bucket.clear();
-        let r = w.stage(extra, env);
+        let r = w.checks_lane(extra, env);
         assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
         r
     };
@@ -651,14 +644,14 @@ fn a_test_stage_starts_the_build_cache_shim_unless_a_link_is_missing_and_never_r
 
     // When it is asked to run fresh, Then it refuses before Nx runs: a package stage only ever runs through the cache
     bucket.clear();
-    let r = w.stage(&["--fresh"], &borrowed(&links));
+    let r = w.checks_lane(&["--fresh"], &borrowed(&links));
     assert_eq!((r.exit_code, w.nx_calls().len(), bucket.requests().len()), (2, 0, 0), "{}{}", r.stdout, r.stderr);
-    assert!(r.stdout.contains("--fresh reruns the tests of an e2e stage"), "{}", r.stdout);
+    assert!(r.stdout.contains("--fresh is only supported by device and browser tests"), "{}", r.stdout);
 
     // When a required write link is missing, Then no task runs and the stage fails
     let one: Vec<(&str, &str)> = borrowed(&links).into_iter().filter(|(k, _)| *k != "BUILD_CACHE_WRITE_PAR_URL").collect();
     bucket.clear();
-    let r = w.stage(&[], &one);
+    let r = w.checks_lane(&[], &one);
     assert_eq!((r.exit_code, w.nx_calls().len(), bucket.requests().len()), (1, 0, 0), "{}{}", r.stdout, r.stderr);
     assert!(r.stdout.contains("required blob cache"), "{}", r.stdout);
 }
@@ -672,7 +665,8 @@ fn a_fresh_e2e_stage_reruns_its_tests_through_the_cache_with_a_nonce_they_hash()
     git(w.repo.path(), &["update-ref", "refs/remotes/origin/dev", "HEAD"]);
     let (_bucket, links) = fake_bucket(&["h-e2e"]);
     let fresh = || {
-        w.stage_plan("browser-e2e-tests", vec![json!({ "kind": "e2e", "name": "t" })], &["--fresh"], &borrowed(&links));
+        let plan = lane_plan("browser", &["on:browser"], vec![json!({"kind": "e2e", "platform": "browser", "name": "t", "nxTask": "e2e-t:e2e-browser", "unit": "t"})]);
+        w.run_lane("browser", &plan, &["--fresh"], &borrowed(&links));
         w.nx_calls()
     };
 
@@ -697,7 +691,7 @@ fn a_test_stage_writes_to_the_build_cache_beside_ignored_files_and_reads_only_be
     let (bucket, links) = fake_bucket(&["h-typecheck"]);
     let ran = || {
         bucket.clear();
-        let r = w.stage(&[], &borrowed(&links));
+        let r = w.checks_lane(&[], &borrowed(&links));
         assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
         r
     };
@@ -1541,6 +1535,9 @@ fn a_shard_runs_its_share_of_the_packages_and_the_shards_together_run_each_packa
     // Given a plan that typechecks four packages
     let w = Workspace::new();
     let packages = ["@lib/b", "@app/svc", "@lib/a", "@cli/tool"];
+    let tasks = packages.into_iter().map(|p| lane_task("typecheck", &format!("{p}:typecheck"), p)).collect();
+    let mut plan = lane_plan("node-checks", &["on:node", "run:checks"], tasks);
+    plan["shards"]["node-checks"] = json!({"units": [["@app/svc", "@lib/a"], ["@cli/tool", "@lib/b"]], "oversized": [], "unmeasured": []});
     let projects = |w: &Workspace| -> Vec<String> {
         w.nx_calls().iter().filter_map(|c| {
             let args: Vec<&str> = c["args"].as_array()?.iter().filter_map(Value::as_str).collect();
@@ -1550,12 +1547,12 @@ fn a_shard_runs_its_share_of_the_packages_and_the_shards_together_run_each_packa
     };
 
     // When the first and the second of two shards run
-    let first = w.stage_over(&packages, &["--shard", "1/2"], &[]);
+    let first = w.run_lane("node-checks", &plan, &["--shard", "1/2"], &[]);
     let first_projects = projects(&w);
-    let second = w.stage_over(&packages, &["--shard", "2/2"], &[]);
+    let second = w.run_lane("node-checks", &plan, &["--shard", "2/2"], &[]);
     let second_projects = projects(&w);
 
-    // Then both pass, each package ran in exactly one of them, and the split is by sorted name, round-robin
+    // Then both pass and each package runs exactly where the pinned assignment placed it
     assert_eq!((first.exit_code, second.exit_code), (0, 0), "{}{}", first.stderr, second.stderr);
     let mut all: Vec<String> = first_projects.iter().chain(second_projects.iter()).cloned().collect();
     all.sort();
@@ -1567,7 +1564,7 @@ fn a_shard_runs_its_share_of_the_packages_and_the_shards_together_run_each_packa
     assert_eq!((sorted(first_projects), sorted(second_projects)), (vec!["@app/svc".to_string(), "@lib/a".to_string()], vec!["@cli/tool".to_string(), "@lib/b".to_string()]));
 
     // and a malformed shard is refused before anything runs
-    let bad = w.stage_over(&packages, &["--shard", "3/2"], &[]);
+    let bad = w.run_lane("node-checks", &plan, &["--shard", "3/2"], &[]);
     assert_eq!(bad.exit_code, 2, "{}", bad.stdout);
     assert!(w.nx_calls().is_empty());
 }
@@ -1590,7 +1587,7 @@ fn given_one_blob_provider_refuses_writes_when_another_retains_them_then_require
     }
     links.push(("WF_CACHE_WRITE_COPIES", "2".into()));
     // When the stage writes through required blob caching, including failover
-    let result = w.stage(&[], &borrowed(&links));
+    let result = w.checks_lane(&[], &borrowed(&links));
     // Then the retained task write makes the run succeed despite the other provider's failures
     assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     assert_eq!(bucket_requests(&bucket, "PUT"), 1);

@@ -104,7 +104,7 @@ function project(root: string, file: string, fields: Record<string, string>, nam
         ? [{ fileset: '{workspaceRoot}/e2e/warm-app.lua' }]
         : []),
       ...[...HARNESS.shared, ...(HARNESS[platform] ?? [])].map((glob) => ({ fileset: `{workspaceRoot}/${glob}` })),
-      // a fresh run (`wf test run --stage <platform>-e2e-tests --fresh`) sets a nonce here, so these tests miss while the cache stays on
+      // a fresh run (`wf test run --lane <lane> --fresh`) sets a nonce here, so these tests miss while the cache stays on
       { env: 'WF_E2E_FRESH' },
       // the feature code it drives and what that code imports: libraries, and npm packages at their locked (patched) version
       ...(platform === 'ios' || platform === 'android' ? [

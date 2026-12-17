@@ -32,8 +32,8 @@ Both are answered from the Postgres copy of the CI database (`wf ci db query "<s
 | `wf ci resources [--send]` | the sampler columns of `CI_JOB`, `CI_TASK` and `CI_STEP` | report job, after the `stats-*` and `ci-db-*` artifacts are downloaded and before `wf ci db merge` |
 | `wf ci timings [--send]` | `CI_JOB` (+ `QUEUED_S`, `RUNNER`), `CI_STEP`, `CI_RUN` | report job (already runs) |
 | `wf ci concurrency [--phase start\|end]` | `CI_CONCURRENCY` | any job; the first job and the report job of each workflow give a start and an end reading |
-| `wf test run --stage` (Nx ledger) | `CI_TASK` with `STARTED_MS`, `ENDED_MS`, `CPU_S` | each test job's own database |
-| `wf test run --stage` (Nx output) | `CI_TEST`, gauge `ci.test.duration_s` | each test job's own database |
+| `wf test run --lane` (Nx ledger) | `CI_TASK` with `STARTED_MS`, `ENDED_MS`, `CPU_S` | each test job's own database |
+| `wf test run --lane` (Nx output) | `CI_TEST`, gauge `ci.test.duration_s` | each test job's own database |
 
 Wiring is in the workflows, not in the verbs: the verbs take job names from the data (the artifact name, the Actions API job name), never from a list, so a renamed or merged job needs no code change. The rows go to a job-local database (`WF_CI_DB`, else `$RUNNER_TEMP/wf-ci-db/rows.sqlite`); the job's `hosted-stats upload` step ships it and the report job's `wf ci db merge` folds it into the sealed one.
 
@@ -51,7 +51,7 @@ All timestamps are epoch seconds unless the column says `_MS`. The keys make a r
 
 **The sampler columns of `CI_STEP`**, set on each step of a job that a sample covers (`RUN_ID, JOB, STEP_NO`): `STEP`, `DURATION_S`, `IDLE_S` (seconds of the step over which the CPU was under 25%), `SATURATED_S` (CPU over 90% or CPU pressure over 20), `IOWAIT_AVG` (the samples' I/O wait, weighted by the seconds each covers of the step). `JOB` is the name the step's own row has. A sample at `t` covers the `dt` seconds before it (`dt` the median gap), and its overlap with the step's interval is what counts, so a step shorter than 5 s gets a fraction of a sample. `wf ci resources` joins the steps `wf ci timings` kept in the job-local database (`CI_STEP`, so timings runs first in the report job) with the samples of the file `stats_key(job)` names (`core-tests (1/3)` is `core-tests-1`, `build (app)` is `build-app`, the arm `wf-build` is `clis-arm`). The samples were already timestamped and reach the report job as the `stats-<job>` artifact, so the sampler is unchanged. Gauge `ci.step.idle_s{job, step}` is sent for steps over 30 s.
 
-**`CI_TEST`**, one row per slow or failed test of a weighted stage (`RUN_ID, JOB, STAGE, UNIT, SUITE, TEST`): `MS, OUTCOME` (`ok` or `failed`), `BASIS`. `UNIT` is the same unit as in `CI_UNIT` (`crate-wf`, `crate-t3-serve/replay-...`), `SUITE` the libtest binary (`flow`, `lib`, `integration`) or the vitest file, `TEST` the libtest path or the vitest `suite > test`. Stable libtest prints no test time, so nothing runs twice and no flag changes (a changed command would move the task hash): `wf test run --stage` reads the Nx output it already forwards to stderr and stamps each result line as it arrives. `BASIS` says how far to trust `MS`:
+**`CI_TEST`**, one row per slow or failed test of a weighted stage (`RUN_ID, JOB, STAGE, UNIT, SUITE, TEST`): `MS, OUTCOME` (`ok` or `failed`), `BASIS`. `UNIT` is the same unit as in `CI_UNIT` (`crate-wf`, `crate-t3-serve/replay-...`), `SUITE` the libtest binary (`flow`, `lib`, `integration`) or the vitest file, `TEST` the libtest path or the vitest `suite > test`. Stable libtest prints no test time, so nothing runs twice and no flag changes (a changed command would move the task hash): `wf test run --lane` reads the Nx output it already forwards to stderr and stamps each result line as it arrives. `BASIS` says how far to trust `MS`:
 
 | `BASIS` | Meaning |
 |---|---|

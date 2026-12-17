@@ -15,7 +15,7 @@ Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layer
   metro     Metro's transform cache and tsc's      metro/     14 days   wf cache restore|save metro
             build info, one restore-latest object
 
-`wf test run --stage` and `wf check --staged` start a loopback shim that gives
+`wf test run --lane` and `wf check --staged` start a loopback shim that gives
 Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
 127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. It needs
 the stores below (the environment, then the vault); when they do not resolve, or

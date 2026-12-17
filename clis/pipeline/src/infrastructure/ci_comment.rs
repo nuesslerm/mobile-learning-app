@@ -1431,7 +1431,6 @@ pub fn run(args: &[String]) -> Option<i32> {
         "live" => return crate::infrastructure::ci_live::run(rest),
         "plan" => return crate::infrastructure::ci_plan::run(rest),
         "tidy" => return crate::infrastructure::ci_tidy::run(rest),
-        "run-targets" => return crate::infrastructure::ci_run_targets::run(rest),
         "timings" | "progress" | "failed" => return crate::infrastructure::ci_timings::run(verb, rest),
         "resources" => return crate::infrastructure::ci_resources::run(verb, rest),
         "concurrency" => return crate::infrastructure::ci_concurrency::run(verb, rest),

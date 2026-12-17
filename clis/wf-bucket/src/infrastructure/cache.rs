@@ -1,5 +1,5 @@
 //! `wf cache` and the loopback shim that gives Nx the shared build cache (plan `docs/plans/blob-cache/plan.md`). The shim runs where
-//! Nx runs: `wf test run --stage` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
+//! Nx runs: `wf test run --lane` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
 //! is done. Whether a run may write is `write_allowed`, the one decision for the sandbox, the pre-commit gate and CI.
 mod admin;
 mod azure;

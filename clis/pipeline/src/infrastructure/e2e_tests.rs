@@ -1,6 +1,6 @@
 //! The e2e tests (`e2e/*.lua`, each a scripted Lua test with a metadata header) and how a change picks them: `wf ci plan tests` lists
 //! them with every other test a push needs, marking the focused ones a change reaches (or all focused ones, or named focused ones), and
-//! `wf test run --stage` runs one stage of such a plan (`test_plan.rs`).
+//! `wf test run --lane` runs the exact tasks of a graph lane (`test_plan.rs`).
 use wf_kit::args::Parsed;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -316,23 +316,32 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
     0
 }
 
-/// `wf test run --stage <stage> [--plan <file>] [other run flags]`: the stage's tests from the plan CI wrote (or, without
+/// `wf test run --lane <lane> [--plan <file>]`: the lane's tasks from the plan CI wrote (or, without
 /// `--plan`, from a plan of this commit's change against HEAD~1).
-pub(crate) fn run_stage(args: &[String]) -> i32 {
+pub(crate) fn run_lane(args: &[String]) -> i32 {
     let split = args.iter().position(|a| a == "--").unwrap_or(args.len());
     let (args, forwarded) = args.split_at(split);
-    let mut stage = None;
+    let usage = |error: &str| {
+        println!("{}", json!({"ok": false, "error": error, "next": "wf test run --lane <lane> [--plan <file>]"}));
+        2
+    };
+    if args.iter().any(|arg| arg == "--stage") {
+        return usage("--stage was removed. Use the lane name from `wf ci plan tests --lanes`");
+    }
+    let mut lane = None;
     let mut plan_file = None;
     let mut rest = Vec::new();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--stage" => {
-                stage = args.get(i + 1).cloned();
-                i += 2;
-            }
-            "--plan" => {
-                plan_file = args.get(i + 1).cloned();
+            flag @ ("--lane" | "--plan") => {
+                let Some(value) = args.get(i + 1).filter(|value| !value.is_empty() && !value.starts_with("--")) else {
+                    return usage(&format!("{flag} requires a value"));
+                };
+                let destination = if flag == "--lane" { &mut lane } else { &mut plan_file };
+                if destination.replace(value.as_str()).is_some() {
+                    return usage(&format!("{flag} can only be supplied once"));
+                }
                 i += 2;
             }
             _ => {
@@ -341,9 +350,9 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
             }
         }
     }
-    let lane = rest.iter().position(|a| a == "--lane").and_then(|i| rest.get(i + 1)).cloned();
+    let Some(lane) = lane else { return usage("--lane requires a graph lane name") };
     rest.extend_from_slice(forwarded);
-    let mut plan: Value = match plan_file.as_deref() {
+    let mut plan: Value = match plan_file {
         Some(f) => match std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str(&t).ok()) {
             Some(v) => v,
             None => {
@@ -374,24 +383,17 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
             }
         }
     };
-    if let Some(lane) = lane.as_deref().filter(|_| stage.is_none()) {
-        if !plan["lanes"].is_object() {
-            if plan_file.is_some() {
-                println!("{}", json!({"error": "--lane needs a graph lane plan", "next": "wf ci plan tests --changed --base <ref> --lanes > plan.json"}));
-                return 2;
-            }
-            if let Err(why) = pin_graph_lanes(&mut plan) {
-                println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
-                return 1;
-            }
+    if plan_file.is_none() {
+        if let Err(why) = pin_graph_lanes(&mut plan) {
+            println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
+            return 1;
         }
-        return crate::infrastructure::test_plan::run_pinned_lane(lane, &plan, &rest);
     }
-    let Some(stage) = stage.filter(|s| crate::infrastructure::test_plan::STAGES.contains(&s.as_str())) else {
-        println!("{}", json!({ "error": "--lane wants a lane of the plan (rust-checks, node-flow, integration, browser ...); --stage one of its stages", "next": crate::infrastructure::test_plan::STAGES.join(" | ") }));
+    if !plan["lanes"].is_object() || !plan["tests"].is_array() || plan.get("stages").is_some() {
+        println!("{}", json!({"error": "--lane needs a graph lane plan", "next": "wf ci plan tests --changed --base <ref> --lanes > plan.json"}));
         return 2;
-    };
-    crate::infrastructure::test_plan::run_stage(&stage, &plan, &rest)
+    }
+    crate::infrastructure::test_plan::run_pinned_lane(lane, &plan, &rest)
 }
 
 #[cfg(test)]

@@ -24,13 +24,13 @@ pub(crate) fn rerun_cases(part: usize, parts: usize) {
     let flow = |services: &[&str], crates: &[&str]| -> BTreeSet<String> { pkg(services, &["test:flow"]).union(&cargo(crates)).cloned().collect() };
 
     // Given every task passed once
-    let (r, did) = w.run_stage("typecheck-lint-unit-tests", &packages, &[]);
+    let (r, did) = w.run_lane("node-checks", &packages, &[]);
     assert_eq!((r.exit_code, did), (0, pkg(&HARNESS, &["typecheck", "lint", "test:unit"])), "{}", r.stderr);
-    let (r, did) = w.run_stage("flow-tests", &flows, &[]);
+    let (r, did) = w.run_lane("flow", &flows, &[]);
     assert_eq!((r.exit_code, did), (0, flow(&SERVICES, &CRATES)), "{}", r.stderr);
     // Then nothing changed means nothing runs
-    assert_eq!(w.run_stage("typecheck-lint-unit-tests", &packages, &[]).1, ran(&[]));
-    assert_eq!(w.run_stage("flow-tests", &flows, &[]).1, ran(&[]));
+    assert_eq!(w.run_lane("node-checks", &packages, &[]).1, ran(&[]));
+    assert_eq!(w.run_lane("flow", &flows, &[]).1, ran(&[]));
 
     let typecheck_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
         ("a library everything depends on", "tooling/browser-harness/src/core/contracts.ts", pkg(&HARNESS, &["typecheck", "test:unit"]).union(&pkg(&["@tooling/browser-harness"], &["lint"])).cloned().collect()),
@@ -40,7 +40,7 @@ pub(crate) fn rerun_cases(part: usize, parts: usize) {
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     for (what, file, expected) in typecheck_cases.into_iter().filter(|_| part == 0) {
-        w.with_edit(file, || assert_eq!(w.run_stage("typecheck-lint-unit-tests", &packages, &[]).1, expected, "{what}: {file}"));
+        w.with_edit(file, || assert_eq!(w.run_lane("node-checks", &packages, &[]).1, expected, "{what}: {file}"));
     }
     let flow_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
         ("the crate every service takes from the registry: no service flow test reruns", "backend/service-kit/src/infrastructure/heartbeat.rs", flow(&[], &[])),
@@ -71,7 +71,7 @@ pub(crate) fn rerun_cases(part: usize, parts: usize) {
     let mut wrong = Vec::new();
     for (what, file, expected) in share(flow_cases, part, parts) {
         w.with_edit(file, || {
-            let got = w.run_stage("flow-tests", &flows, &[]).1;
+            let got = w.run_lane("flow", &flows, &[]).1;
             if got != expected {
                 wrong.push(format!("{what}: {file}\n  got      {got:?}\n  expected {expected:?}"));
             }
@@ -81,11 +81,11 @@ pub(crate) fn rerun_cases(part: usize, parts: usize) {
     // When only a comment of the CLIs' lockfile changes, Then no crate reruns: each hashes its own slice, none the whole file
     if part == 0 {
     let header = std::fs::read_to_string(w.path("clis/Cargo.lock")).unwrap().lines().next().unwrap().to_string();
-    w.with_replace("clis/Cargo.lock", &header, &format!("{header} (a comment)"), || assert_eq!(w.run_stage("flow-tests", &flows, &[]).1, flow(&[], &[]), "a comment in clis/Cargo.lock"));
+    w.with_replace("clis/Cargo.lock", &header, &format!("{header} (a comment)"), || assert_eq!(w.run_lane("flow", &flows, &[]).1, flow(&[], &[]), "a comment in clis/Cargo.lock"));
     }
     // And once each file is back, everything is replayed again
-    assert_eq!(w.run_stage("typecheck-lint-unit-tests", &packages, &[]).1, ran(&[]));
-    assert_eq!(w.run_stage("flow-tests", &flows, &[]).1, ran(&[]));
+    assert_eq!(w.run_lane("node-checks", &packages, &[]).1, ran(&[]));
+    assert_eq!(w.run_lane("flow", &flows, &[]).1, ran(&[]));
 }
 
 
@@ -96,7 +96,7 @@ pub(crate) fn e2e_cases(cases: Option<(usize, usize)>, tail: bool) {
     // Given every focused test passed once on each harness
     for platform in ["browser", "android"] {
         let plan = w.e2e_plan(platform);
-        let (r, did) = w.run_stage(&format!("{platform}-e2e-tests"), &plan, &[]);
+        let (r, did) = w.run_lane(platform, &plan, &[]);
         assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
         let all: &[&str] = if platform == "browser" { &BROWSER } else { &ANDROID };
         assert_eq!(did, all.iter().map(|t| format!("e2e {platform} {t}")).collect(), "the first run runs every test");
@@ -163,10 +163,10 @@ pub(crate) fn e2e_cases(cases: Option<(usize, usize)>, tail: bool) {
     // Given a test fails after its feature changed, When it is run again unchanged, Then it runs again: a failure is never replayed
     w.with_edit("frontend/mla-tamagui/features/tamil-writing/ui/TamilCourseScreen.tsx", || {
         let plan = w.e2e_plan("android");
-        let (r, did) = w.run_stage("android-e2e-tests", &plan, &[("FAIL_TEST", "tamil-native")]);
+        let (r, did) = w.run_lane("android", &plan, &[("FAIL_TEST", "tamil-native")]);
         assert_eq!((r.exit_code, did), (1, set(&["e2e android tamil-native"])), "{}", r.stdout);
         assert_eq!(w.would_run("android"), set(&["tamil-native"]), "the failure is not cached");
-        let (r, did) = w.run_stage("android-e2e-tests", &plan, &[]);
+        let (r, did) = w.run_lane("android", &plan, &[]);
         assert_eq!((r.exit_code, did), (0, set(&["e2e android tamil-native"])));
         let summary: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap();
         assert_eq!((summary["ran"].clone(), summary["cached"].as_array().unwrap().len()), (json!(["tamil-native"]), ANDROID.len() - 1), "the others are replayed with their earlier runs");
@@ -175,7 +175,7 @@ pub(crate) fn e2e_cases(cases: Option<(usize, usize)>, tail: bool) {
 
     // Given run flags (an --update-goldens run), Then every test runs, cache or not
     let plan = w.e2e_plan("browser");
-    let r = w.wf(&["test", "run", "--stage", "browser-e2e-tests", "--plan", plan.to_str().unwrap(), "--sha", "seeded", "--out", w.aside.path().join("flags").to_str().unwrap(), "--", "--update-goldens"], &[]);
+    let r = w.wf(&["test", "run", "--lane", "browser", "--plan", plan.to_str().unwrap(), "--sha", "seeded", "--out", w.aside.path().join("flags").to_str().unwrap(), "--", "--update-goldens"], &[]);
     let summary: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap();
     assert_eq!(summary["ran"].as_array().unwrap().len(), 4, "{}", r.stdout);
 }

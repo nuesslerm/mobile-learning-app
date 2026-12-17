@@ -209,13 +209,13 @@ fn given_no_readable_history_when_the_misses_are_explained_then_the_verb_says_so
 fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_record_the_lineage_and_whether_the_restore_held_their_hash() {
     // Given a workspace whose Nx stub runs app:typecheck under hash 42, and a restore that left that hash in the cache directory but not in Nx's table
     let w = crate::pipeline::Workspace::new("wf-flow-lineage-");
-    let (_plan, _) = w.plan("HEAD~1");
+    w.write_checks_plan();
     let (db, snapshot) = (w.path("rows.sqlite"), w.path("nx-cache.restore.json"));
     std::fs::write(&snapshot, json!({ "outcome": "ok", "matchedKey": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "entries": ["42", "7"], "dbHashes": ["7"], "dbRows": 1, "walBytes": 0, "dbNote": "", "bytes": 5 }).to_string()).unwrap();
 
     // When the stage runs in a CI job of a workflow, with the lineage the restore exported
     let r = w.wf(
-        &["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")],
+        &["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")],
         &[
             ("WF_CI_DB", db.clone()),
             ("GITHUB_RUN_ID", "777".to_string()),

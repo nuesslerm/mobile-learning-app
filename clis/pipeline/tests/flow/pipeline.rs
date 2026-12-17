@@ -1,8 +1,8 @@
-//! The CI plan as `wf ci plan tests` and `wf test run --stage` serve it: `plan` picks what a change reaches, `run --stage` runs a planned
-//! stage through Nx, and `drift --pins` checks the pinned tools. `pnpm`, `nx` and `gh` are stubs (what Nx itself runs and replays is
+//! `wf ci plan tests` picks what a change reaches and `wf test run --lane` executes the pinned tasks through Nx.
+//! `drift --pins` checks the pinned tools. `pnpm`, `nx` and `gh` are stubs (what Nx itself runs and replays is
 //! `nx_cache.rs`); the repository's own `e2e` scripts, workflows and `mise.toml` are read as they are.
 use crate::support::otlp::gauges;
-use crate::support::{create_stub, last_json, MockServer, RunResult, SlotSandbox};
+use crate::support::{create_stub, lane_plan, lane_task, last_json, MockServer, RunResult, SlotSandbox};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -124,6 +124,23 @@ impl Workspace {
         std::fs::write(self.path("plan.json"), v.to_string()).unwrap();
         (v, std::fs::read_to_string(out).unwrap_or_default())
     }
+
+    pub(crate) fn write_checks_plan(&self) {
+        let plan = lane_plan("node-checks", &["on:node", "run:checks"], vec![
+            lane_task("typecheck", "app:typecheck", "app"),
+            lane_task("typecheck", "lib:typecheck", "lib"),
+            lane_task("lint", "app:lint", "app"),
+            lane_task("unit", "lib:test:unit", "lib"),
+        ]);
+        self.write("checks.json", &plan.to_string());
+    }
+
+    fn write_android_plan(&self) {
+        let tests = ["shaky", "typing"].into_iter().map(|name| json!({"kind": "e2e", "platform": "android", "name": name, "nxTask": format!("e2e-{name}:e2e-android"), "unit": name})).collect();
+        let mut plan = lane_plan("android", &["on:android"], tests);
+        plan["lanes"]["integration"] = json!(["run:integration"]);
+        self.write("android.json", &plan.to_string());
+    }
 }
 
 fn entries<'a>(v: &'a Value, stage: &str) -> Vec<(&'a str, &'a str)> {
@@ -166,8 +183,14 @@ fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
     let (plan, _) = w.plan("HEAD~1");
     assert_eq!(feature_tasks(&plan), ["check:imports", "lint:ui", "test:unit:ui"]);
     assert!(!entries(&plan, "typecheck-lint-unit-tests").contains(&("lint", "app")));
-    let stage = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[]);
-    assert!(stage.stderr.contains("test:unit:ui"), "{}", stage.stderr);
+    let plan = lane_plan("node-checks", &["on:node", "run:checks"], vec![
+        lane_task("lint", "feature-tamil:check:imports", "feature-tamil"),
+        lane_task("lint", "feature-tamil:lint:ui", "feature-tamil"),
+        lane_task("unit", "feature-tamil:test:unit:ui", "feature-tamil"),
+    ]);
+    w.write("checks.json", &plan.to_string());
+    let checked = w.wf(&["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")], &[]);
+    assert_eq!(checked.exit_code, 0, "{}{}", checked.stdout, checked.stderr);
     let invocations = std::fs::read_to_string(w.s.bin_dir.join("nx.log")).unwrap();
     assert!(invocations.lines().any(|line| line.contains("-t test:unit:ui -p feature-tamil")), "{invocations}");
     assert!(!invocations.lines().any(|line| line.contains("-t test:unit -p feature-tamil")), "{invocations}");
@@ -291,32 +314,34 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
         assert!(gh.lines().any(|l| l == line), "{line} missing: {gh}");
     }
 
-    // When the typecheck, lint and unit stage runs from that plan, and lint fails
+    // When the pinned checks lane runs and lint fails
+    w.write_checks_plan();
     let ledger = w.path("ledger.jsonl");
     let source = MockServer::start(None);
-    let r = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[("WF_CI_METRICS_BASE", format!("http://127.0.0.1:{}", source.port)), ("WF_CI_LEDGER_FILE", ledger.clone()), ("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string()), ("GITHUB_JOB", "typecheck-lint-unit-tests".to_string())]);
+    let r = w.wf(&["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")], &[("WF_CI_METRICS_BASE", format!("http://127.0.0.1:{}", source.port)), ("WF_CI_LEDGER_FILE", ledger.clone()), ("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string()), ("GITHUB_JOB", "node-checks".to_string())]);
     // Then each kind went to Nx once over its packages, the kinds after the red one still ran, and the stage failed
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
     // and the log says which task Nx ran with which input hash, for the budget to judge
     assert!(r.stderr.contains("wf: nx ledger") && r.stderr.contains("app:typecheck") && r.stderr.contains("\"hash\":\"42\"") && r.stderr.contains("\"outcome\":\"ran\""), "{}", r.stderr);
     // and the stage's replay summary is one event and gauges: the tasks by outcome and the share a cache replayed (none here)
     let summary = r.stderr.lines().find(|l| l.contains("msg=\"nx.stage.summary\"")).unwrap_or_else(|| panic!("no summary event: {}", r.stderr));
-    assert!(summary.contains("stage=typecheck-lint-unit-tests") && summary.contains("ran=1") && summary.contains("replayed=0"), "{summary}");
+    assert!(summary.contains("lane=node-checks") && summary.contains("ran=1") && summary.contains("replayed=0"), "{summary}");
     let seen = gauges(&source.requests());
-    let value = |metric: &str, name: &str| seen.iter().find(|g| g.metric == metric && g.scope == "typecheck-lint-unit-tests" && g.name == name).map(|g| g.value);
+    let value = |metric: &str, name: &str| seen.iter().find(|g| g.metric == metric && g.scope == "node-checks" && g.name == name).map(|g| g.value);
     assert_eq!((value("ci.nx.tasks", "ran"), value("ci.nx.tasks", "hit"), value("ci.nx.replay_ratio", "all")), (Some(1.0), Some(0.0), Some(0.0)), "{seen:?}");
     // and the same rows went to the ledger from the job itself, whatever becomes of the job's log
     let kept = std::fs::read_to_string(&ledger).unwrap_or_default();
-    assert!(kept.contains("app:typecheck") && kept.contains("777") && kept.contains("typecheck-lint-unit-tests"), "{kept}");
-    assert_eq!(w.s.calls("nx"), ["graph --print", "run-many -t typecheck -p app,lib --parallel=4 --outputStyle=stream", "run-many -t lint -p app --parallel=4 --outputStyle=stream", "run-many -t test:unit -p lib --parallel=4 --outputStyle=stream"]);
+    assert!(kept.contains("app:typecheck") && kept.contains("777") && kept.contains("node-checks"), "{kept}");
+    assert_eq!(w.s.calls("nx"), ["graph --print", "run-many -t lint -p app --parallel=4 --outputStyle=stream", "run-many -t typecheck -p app,lib --parallel=4 --outputStyle=stream", "run-many -t test:unit -p lib --parallel=4 --outputStyle=stream"]);
     w.s.forget("nx");
     let verdicts: Vec<(String, String)> = last_json(&r)["kinds"].as_array().unwrap().iter().map(|k| (k["kind"].as_str().unwrap().to_string(), k["verdict"].as_str().unwrap().to_string())).collect();
-    assert_eq!(verdicts, [("typecheck", "pass"), ("lint", "fail"), ("unit", "pass")].map(|(a, b)| (a.to_string(), b.to_string())));
+    assert_eq!(verdicts, [("lint", "fail"), ("typecheck", "pass"), ("unit", "pass")].map(|(a, b)| (a.to_string(), b.to_string())));
 
-    // When the android e2e stage runs, and a stage the plan left empty
+    // When the Android lane runs, followed by a lane the plan left empty
+    w.write_android_plan();
     let out = w.path("out");
-    let android = w.wf(&["test", "run", "--stage", "android-e2e-tests", "--plan", &w.path("plan.json"), "--out", &out], &[]);
-    let empty = w.wf(&["test", "run", "--stage", "deployment-verification-tests", "--plan", &w.path("plan.json")], &[]);
+    let android = w.wf(&["test", "run", "--lane", "android", "--plan", &w.path("android.json"), "--out", &out], &[]);
+    let empty = w.wf(&["test", "run", "--lane", "integration", "--plan", &w.path("android.json")], &[]);
     // Then Nx was asked which android tests would run, ran them one at a time, and the stage merged their summaries (shaky
     // failed, so the stage did); the browser tests were not asked for, and the empty stage passes
     assert_eq!(android.exit_code, 1, "{}{}", android.stdout, android.stderr);
@@ -326,19 +351,18 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     assert_eq!((empty.exit_code, last_json(&empty)["kinds"].clone()), (0, json!([])), "{}{}", empty.stdout, empty.stderr);
     w.s.forget("nx");
     // When the stage is only probed (the job asks before it boots the device)
-    let probe = w.wf(&["test", "run", "--stage", "android-e2e-tests", "--plan", &w.path("plan.json"), "--probe"], &[]);
+    let probe = w.wf(&["test", "run", "--lane", "android", "--plan", &w.path("android.json"), "--probe"], &[]);
     // Then it says what would run and runs nothing
     assert_eq!((probe.exit_code, last_json(&probe)["ran"].clone()), (0, json!(["shaky", "typing"])), "{}", probe.stdout);
     assert_eq!(w.s.calls("nx").len(), 1);
     // When the workspace has no nx installed, Then a stage fails at once, naming the install that brings it
-    let none = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[("WF_NX_BIN", String::new())]);
+    let none = w.wf(&["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")], &[("WF_NX_BIN", String::new())]);
     assert_eq!((none.exit_code, last_json(&none)["next"].clone()), (1, json!("pnpm install --frozen-lockfile")), "{}", none.stdout);
 
-    // When a stage that does not exist is asked for
-    let unknown = w.wf(&["test", "run", "--stage", "verify-deploy"], &[]);
-    // Then it fails naming the stages it knows
+    // When a caller uses the retired stage flag, then it gets the replacement command
+    let unknown = w.wf(&["test", "run", "--stage", "flow-tests"], &[]);
     assert_eq!(unknown.exit_code, 2);
-    assert!(unknown.stdout.contains("flow-tests | typecheck-lint-unit-tests"), "{}", unknown.stdout);
+    assert_eq!(last_json(&unknown)["next"], "wf test run --lane <lane> [--plan <file>]");
 
     // When the service and a root file change in the next commit
     w.write("repo/backend/svc/main.ts", "x");
@@ -396,29 +420,40 @@ fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     let clippy: Vec<String> = v["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter().filter(|t| t["kind"] == "clippy").map(|t| t["command"].as_str().unwrap_or_default().to_string()).collect();
     assert_eq!(clippy, ["cli", "core", "docs"].map(|c| format!("cargo clippy --locked -p {c} --all-targets --manifest-path tools/Cargo.toml -- -D warnings")), "{v}");
     assert_eq!((units[0]["kind"].clone(), units[0]["crate"].clone(), units[0]["command"].clone()), (json!("unit"), json!("core"), json!("cargo test --locked -p core --lib --manifest-path tools/Cargo.toml")));
-    // When the flow stage runs from that plan
+    // When the pinned Rust flow lane runs
+    let flow = lane_plan("rust-flow", &["on:rust", "run:flow"], vec![
+        lane_task("flow", "crate-cli:cargo-flow", "crate-cli"),
+        lane_task("flow", "crate-core:cargo-flow", "crate-core"),
+    ]);
+    w.write("flow.json", &flow.to_string());
     w.s.forget("nx");
-    let r = w.wf(&["test", "run", "--stage", "flow-tests", "--plan", &w.path("plan.json")], &[]);
-    // Then the crates' flow tests went to Nx in the flow call, beside any package's, and the stage passes
+    let r = w.wf(&["test", "run", "--lane", "rust-flow", "--plan", &w.path("flow.json")], &[]);
+    // Then Nx runs both exact cargo targets and the lane passes
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    assert_eq!(w.s.calls("nx"), ["run-many -t test:flow,cargo-flow -p crate-cli,crate-core --parallel=4 --outputStyle=stream"]);
-    assert_eq!(last_json(&r)["kinds"], json!([{ "kind": "flow", "target": "test:flow,cargo-flow", "projects": ["crate-cli", "crate-core"], "verdict": "pass", "durationS": last_json(&r)["kinds"][0]["durationS"] }]));
+    assert_eq!(w.s.calls("nx"), ["run-many -t cargo-flow -p crate-cli,crate-core --parallel=4 --outputStyle=stream"]);
+    assert_eq!(last_json(&r)["kinds"], json!([{ "kind": "flow", "target": "cargo-flow", "projects": ["crate-cli", "crate-core"], "verdict": "pass", "durationS": last_json(&r)["kinds"][0]["durationS"] }]));
 
-    // When the unit stage runs from that plan
+    // When the Rust checks lane runs, then only the crate with unit tests gets cargo-unit
+    let checks = lane_plan("rust-checks", &["on:rust", "run:checks"], vec![
+        lane_task("unit", "crate-core:cargo-unit", "crate-core"),
+        lane_task("clippy", "crate-cli:cargo-clippy", "crate-cli"),
+        lane_task("clippy", "crate-core:cargo-clippy", "crate-core"),
+        lane_task("clippy", "crate-docs:cargo-clippy", "crate-docs"),
+    ]);
+    w.write("checks.json", &checks.to_string());
     w.s.forget("nx");
-    w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[]);
-    // Then the crate's unit tests went to Nx as cargo-unit, beside the packages' unit scripts
-    assert!(w.s.calls("nx").iter().any(|c| c.starts_with("run-many -t test:unit,cargo-unit -p crate-core")), "{:?}", w.s.calls("nx"));
+    w.wf(&["test", "run", "--lane", "rust-checks", "--plan", &w.path("checks.json")], &[]);
+    assert!(w.s.calls("nx").iter().any(|c| c.starts_with("run-many -t cargo-unit -p crate-core")), "{:?}", w.s.calls("nx"));
     // and the crates' clippy as cargo-clippy, in its own call
     assert!(w.s.calls("nx").iter().any(|c| c.starts_with("run-many -t cargo-clippy -p crate-cli,crate-core,crate-docs")), "{:?}", w.s.calls("nx"));
 
     // When it runs with the VM's two tasks at a time, and with a parallelism that is not a number
     w.s.forget("nx");
-    let two = w.wf(&["test", "run", "--stage", "flow-tests", "--plan", &w.path("plan.json"), "--parallel", "2"], &[]);
-    let bad = w.wf(&["test", "run", "--stage", "flow-tests", "--plan", &w.path("plan.json"), "--parallel", "many"], &[]);
+    let two = w.wf(&["test", "run", "--lane", "rust-flow", "--plan", &w.path("flow.json"), "--parallel", "2"], &[]);
+    let bad = w.wf(&["test", "run", "--lane", "rust-flow", "--plan", &w.path("flow.json"), "--parallel", "many"], &[]);
     // Then Nx gets two at a time, and the bad value is refused before Nx runs
     assert_eq!(two.exit_code, 0, "{}{}", two.stdout, two.stderr);
-    assert_eq!(w.s.calls("nx"), ["run-many -t test:flow,cargo-flow -p crate-cli,crate-core --parallel=2 --outputStyle=stream"]);
+    assert_eq!(w.s.calls("nx"), ["run-many -t cargo-flow -p crate-cli,crate-core --parallel=2 --outputStyle=stream"]);
     assert!(bad.exit_code == 2 && bad.stdout.contains("--parallel wants a positive number"), "{}", bad.stdout);
 }
 
@@ -711,13 +746,16 @@ fn a_crate_with_flow_groups_is_planned_the_rest_and_one_flow_entry_per_group_and
     let expected: Vec<(String, String, String)> = std::iter::once(rest).chain(groups.iter().map(|g| (g.clone(), format!("cargo-flow-{g}"), format!("cargo test --locked -p app --test flow --manifest-path tools/Cargo.toml {g}::")))).collect();
     assert_eq!(planned, expected, "{v}");
 
-    // When the flow stage runs from that plan
+    // When the pinned flow lane runs
+    let tests = [("cargo-flow", "crate-app"), ("cargo-flow-threads", "crate-app/threads"), ("cargo-flow-vcs", "crate-app/vcs")].into_iter()
+        .map(|(target, unit)| lane_task("flow", &format!("crate-app:{target}"), unit)).collect();
+    w.write("flow.json", &lane_plan("rust-flow", &["on:rust", "run:flow"], tests).to_string());
     w.s.forget("nx");
-    let r = w.wf(&["test", "run", "--stage", "flow-tests", "--plan", &w.path("plan.json")], &[]);
+    let r = w.wf(&["test", "run", "--lane", "rust-flow", "--plan", &w.path("flow.json")], &[]);
     // Then Nx runs the groups' targets for the crate, beside the whole-suite targets of any other
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let targets = groups.iter().map(|g| format!(",cargo-flow-{g}")).collect::<String>();
-    assert_eq!(w.s.calls("nx"), [format!("run-many -t test:flow,cargo-flow{targets} -p crate-app --parallel=4 --outputStyle=stream")]);
+    assert_eq!(w.s.calls("nx"), [format!("run-many -t cargo-flow{targets} -p crate-app --parallel=4 --outputStyle=stream")]);
 }
 
 #[test]
@@ -1007,16 +1045,23 @@ fn a_crate_with_integration_groups_is_planned_the_rest_and_a_group_entry_each_an
     ];
     assert_eq!(planned, expected.map(|(g, t, c)| (g.to_string(), t.to_string(), c)), "{v}");
 
-    // When the first and the second of two shards run the stage from that plan
+    // When the first and the second of two pinned integration shards run
+    let mut plan = lane_plan("integration", &["run:integration"], vec![
+        lane_task("integration", "crate-app:cargo-integration", "crate-app"),
+        lane_task("integration", "crate-app:cargo-integration-north", "crate-app/north"),
+        lane_task("integration", "crate-app:cargo-integration-south", "crate-app/south"),
+    ]);
+    plan["shards"]["integration"] = json!({"units": [["crate-app", "crate-app/south"], ["crate-app/north"]], "oversized": [], "unmeasured": []});
+    w.write("integration.json", &plan.to_string());
     let nx_of = |shard: &str| {
         w.s.forget("nx");
-        let r = w.wf(&["test", "run", "--stage", "integration-tests", "--plan", &w.path("plan.json"), "--shard", shard], &[]);
+        let r = w.wf(&["test", "run", "--lane", "integration", "--plan", &w.path("integration.json"), "--shard", shard], &[]);
         assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
         w.s.calls("nx")
     };
     let (first, second) = (nx_of("1/2"), nx_of("2/2"));
     // Then the suite and the south set run in the first, with the crate's whole-suite task, and the north set alone in the second, without it
-    assert_eq!(first, ["run-many -t test:integration,cargo-integration,cargo-integration-south -p crate-app --parallel=1 --outputStyle=stream"]);
+    assert_eq!(first, ["run-many -t cargo-integration,cargo-integration-south -p crate-app --parallel=1 --outputStyle=stream"]);
     assert_eq!(second, ["run-many -t cargo-integration-north -p crate-app --parallel=1 --outputStyle=stream"]);
 }
 
@@ -1047,7 +1092,7 @@ fn a_probe_says_why_each_test_it_would_run_misses_against_the_earlier_runs_of_th
     // Given the plan's android tests, a hasher stub that gives each its input digests, and a history directory that holds an earlier run of
     // `typing` with another env digest and none of `shaky`
     let w = Workspace::new("wf-flow-probe-why-");
-    w.plan("HEAD~1");
+    w.write_android_plan();
     let node = w.s.bin_dir.join("node-hasher");
     let inputs = |env: &str| json!({ "env:EXPO_PUBLIC_AGENT_BASE_URL": env, "e2e-typing:e2e/typing.lua": "1" });
     let table = json!({ "runtime": {}, "tasks": { "e2e-typing:e2e-android": { "hash": "H1", "inputs": inputs("2") }, "e2e-shaky:e2e-android": { "hash": "H2", "inputs": { "e2e-shaky:e2e/shaky.lua": "1" } } } });
@@ -1059,7 +1104,7 @@ fn a_probe_says_why_each_test_it_would_run_misses_against_the_earlier_runs_of_th
     std::fs::write(format!("{history}/nx-inputs/e2e-android.json"), earlier.to_string()).unwrap();
 
     // When the stage is probed
-    let probe = w.wf(&["test", "run", "--stage", "android-e2e-tests", "--plan", &w.path("plan.json"), "--probe"], &[("WF_NODE", node.display().to_string()), ("WF_NX_WHY_DIR", history.clone())]);
+    let probe = w.wf(&["test", "run", "--lane", "android", "--plan", &w.path("android.json"), "--probe"], &[("WF_NODE", node.display().to_string()), ("WF_NX_WHY_DIR", history.clone())]);
 
     // Then each test that would run says why: typing names the env var that changed, shaky was never stored, and nothing was written
     assert_eq!(probe.exit_code, 0, "{}{}", probe.stdout, probe.stderr);

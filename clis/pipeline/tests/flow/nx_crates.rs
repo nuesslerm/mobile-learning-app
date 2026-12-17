@@ -1,8 +1,8 @@
 //! What the cargo plugin keys each Rust task by (`tooling/nx/rust.ts`, plan rca-parity §3 "Fixes"), on a fixture under the real
-//! `nx.json`, `tooling/nx` and Nx, with `cargo` and the scripts doubled: each case plants one change and checks what `wf test run --stage` ran.
+//! `nx.json`, `tooling/nx` and Nx, with `cargo` and the scripts doubled: each case plants one change and checks what `wf test run --lane` ran.
 use crate::nx_cache::write_script;
 use crate::nx_hash::put_file;
-use crate::support::{node_path, repo_root, run_wf, RunOpts, RunResult};
+use crate::support::{lane_plan, lane_task, node_path, repo_root, run_wf, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -194,27 +194,32 @@ if [ "$sub" = test ] && [ -n "$WF_TEST_OUTPUT_DIR" ]; then mkdir -p "$WF_TEST_OU
         }
 
         let f = Fixture { _dir: dir, ws, aside, platform: Cell::new("linux-x64") };
-        let flow = |c: &str| json!({ "kind": "flow", "crate": c });
-        let chain = json!({ "kind": "integration", "crate": "chain" });
-        let set = |g: &str| json!({ "kind": "integration", "crate": "chain", "group": g, "target": format!("cargo-integration-{g}") });
-        let group = |g: &str| json!({ "kind": "flow", "crate": "tool", "group": g, "target": format!("cargo-flow-{g}") });
-        f.plan("flow-tests", json!([{ "kind": "flow", "package": "@fx/svc" }, flow("kit"), flow("chain"), flow("helper"), flow("tool"), group("alpha"), group("beta")]));
-        f.plan("integration-tests", json!([{ "kind": "integration", "package": "@fx/svc" }, chain, set("north"), set("south")]));
-        let units = ["kit", "svc-core"].map(|c| json!({ "kind": "unit", "crate": c }));
-        f.plan("typecheck-lint-unit-tests", Value::Array(units.into_iter().chain(CLIPPED.map(|c| json!({ "kind": "clippy", "crate": c }))).collect()));
+        let mut flows = vec![lane_task("flow", "@fx/svc:test:flow", "@fx/svc")];
+        flows.extend(["kit", "chain", "helper", "tool"].map(|c| lane_task("flow", &format!("crate-{c}:cargo-flow"), &format!("crate-{c}"))));
+        flows.extend(["alpha", "beta"].map(|g| lane_task("flow", &format!("crate-tool:cargo-flow-{g}"), &format!("crate-tool/{g}"))));
+        f.plan("flow", &["run:flow"], flows);
+        f.plan("integration", &["run:integration"], vec![
+            lane_task("integration", "@fx/svc:test:integration", "@fx/svc"),
+            lane_task("integration", "crate-chain:cargo-integration", "crate-chain"),
+            lane_task("integration", "crate-chain:cargo-integration-north", "crate-chain/north"),
+            lane_task("integration", "crate-chain:cargo-integration-south", "crate-chain/south"),
+        ]);
+        let units = ["kit", "svc-core"].map(|c| lane_task("unit", &format!("crate-{c}:cargo-unit"), &format!("crate-{c}")));
+        let clippy = CLIPPED.map(|c| lane_task("clippy", &format!("crate-{c}:cargo-clippy"), &format!("crate-{c}")));
+        f.plan("rust-checks", &["on:rust", "run:checks"], units.into_iter().chain(clippy).collect());
         f
     }
 
-    fn plan(&self, stage: &str, tests: Value) {
-        std::fs::write(self.aside.join(format!("{stage}.json")), json!({ "stages": { stage: tests } }).to_string()).unwrap();
+    fn plan(&self, lane: &str, tags: &[&str], tests: Vec<Value>) {
+        std::fs::write(self.aside.join(format!("{lane}.json")), lane_plan(lane, tags, tests).to_string()).unwrap();
     }
 
-    /// Runs a stage of the plan (the work doubled) and returns what ran, from the log.
-    fn stage(&self, stage: &str) -> (RunResult, Ran) {
+    /// Runs a pinned lane with doubled tasks and returns what ran.
+    fn run_lane(&self, lane: &str) -> (RunResult, Ran) {
         let log = self.aside.join("ran.log");
         let _ = std::fs::remove_file(&log);
         std::fs::create_dir_all(self.aside.join("home")).unwrap();
-        let plan = self.aside.join(format!("{stage}.json"));
+        let plan = self.aside.join(format!("{lane}.json"));
         let opts = RunOpts::default()
             .bin_dir(&self.aside.join("bin"))
             .cwd(&self.ws)
@@ -226,14 +231,14 @@ if [ "$sub" = test ] && [ -n "$WF_TEST_OUTPUT_DIR" ]; then mkdir -p "$WF_TEST_OU
             .env("FX_PLATFORM", self.platform.get())
             // the fixture shares the installed node_modules, so pnpm's check before `run` would reinstall it
             .env("pnpm_config_verify_deps_before_run", "false");
-        let r = run_wf(&["test", "run", "--stage", stage, "--plan", plan.to_str().unwrap()], &opts);
+        let r = run_wf(&["test", "run", "--lane", lane, "--plan", plan.to_str().unwrap()], &opts);
         let did = std::fs::read_to_string(&log).unwrap_or_default().lines().map(str::to_string).collect();
         (r, did)
     }
 
     /// What a stage runs; it must pass.
     fn runs(&self, stage: &str) -> Ran {
-        let (r, did) = self.stage(stage);
+        let (r, did) = self.run_lane(stage);
         assert_eq!(r.exit_code, 0, "{stage}: {}\n{}", r.stdout, r.stderr);
         did
     }
@@ -296,13 +301,13 @@ fn every_check() -> Ran {
 fn an_opted_in_package_s_crates_are_projects_and_its_suites_key_on_the_crates_and_files_they_build() {
     // Given a package that opts in to crate projects, and every task of the flow, integration and check stages passed once
     let f = Fixture::new();
-    f.seed("flow-tests", every_flow());
-    f.seed("integration-tests", every_integration());
-    f.seed("typecheck-lint-unit-tests", every_check());
+    f.seed("flow", every_flow());
+    f.seed("integration", every_integration());
+    f.seed("rust-checks", every_check());
 
     // When one file of the package changes, Then its flow suite runs exactly when the file is one the suite builds or reads
     f.check_cases(
-        "flow-tests",
+        "flow",
         vec![
             ("the service crate's source", "backend/svc/rs/src/main.rs", ran(&[SVC_FLOW])),
             ("a crate of the package the service builds", "backend/svc/core/src/lib.rs", ran(&[SVC_FLOW])),
@@ -316,7 +321,7 @@ fn an_opted_in_package_s_crates_are_projects_and_its_suites_key_on_the_crates_an
     );
     // And its integration suite runs for the crates it builds, not for the flow tests' fixtures
     f.check_cases(
-        "integration-tests",
+        "integration",
         vec![
             ("the service crate's source, which the chain's integration tests run too", "backend/svc/rs/src/main.rs", every_integration()),
             ("the service's integration test", "backend/svc/rs/tests/integration.rs", ran(&[SVC_INTEGRATION])),
@@ -326,7 +331,7 @@ fn an_opted_in_package_s_crates_are_projects_and_its_suites_key_on_the_crates_an
     );
     // And each crate of the package is a project with its own clippy and unit tasks, keyed by its sources and its dependencies'
     f.check_cases(
-        "typecheck-lint-unit-tests",
+        "rust-checks",
         vec![
             ("a crate the service builds", "backend/svc/core/src/lib.rs", checks(&["svc-core"], &["svc-core", "svc"])),
             ("the service's flow test (clippy lints every target)", "backend/svc/rs/tests/flow.rs", checks(&[], &["svc"])),
@@ -340,11 +345,11 @@ fn an_opted_in_package_s_crates_are_projects_and_its_suites_key_on_the_crates_an
 fn a_declared_glob_leaves_out_the_crates_nested_under_it() {
     // Given tool's flow tests read `clis/assets/**`, where the crate assets-gen sits, and run helper, in whose dir helper-plugin sits
     let f = Fixture::new();
-    f.seed("flow-tests", every_flow());
+    f.seed("flow", every_flow());
 
     // When a file under the declared dir or a nested crate changes, Then only a file the glob means reruns the groups
     f.check_cases(
-        "flow-tests",
+        "flow",
         vec![
             ("a data file the flow tests declare", "clis/assets/logo.txt", ran(&[TOOL_REST, ALPHA, BETA])),
             ("a crate nested in that dir, which tool does not build", "clis/assets/gen/src/lib.rs", ran(&[])),
@@ -352,19 +357,19 @@ fn a_declared_glob_leaves_out_the_crates_nested_under_it() {
         ],
     );
     // And the nested crate is a project of its own, checked on its own changes
-    f.seed("typecheck-lint-unit-tests", every_check());
-    f.check_cases("typecheck-lint-unit-tests", vec![("the nested crate", "clis/assets/gen/src/lib.rs", checks(&[], &["assets-gen"]))]);
+    f.seed("rust-checks", every_check());
+    f.check_cases("rust-checks", vec![("the nested crate", "clis/assets/gen/src/lib.rs", checks(&[], &["assets-gen"]))]);
 }
 
 #[test]
 fn a_flow_group_runs_again_only_for_its_module_the_shared_files_and_the_crates_it_builds() {
     // Given tool's flow tests are two groups (alpha names the crate tool-alpha, beta a fixture dir) sharing `tests/flow/support`
     let f = Fixture::new();
-    f.seed("flow-tests", every_flow());
+    f.seed("flow", every_flow());
 
     // When one file changes, Then exactly the groups that read it run, each filtered to its own module
     f.check_cases(
-        "flow-tests",
+        "flow",
         vec![
             ("one group's module", "clis/tool/tests/flow/alpha.rs", ran(&[ALPHA])),
             ("the other group's module", "clis/tool/tests/flow/beta.rs", ran(&[BETA])),
@@ -385,38 +390,38 @@ fn a_flow_group_runs_again_only_for_its_module_the_shared_files_and_the_crates_i
 fn a_rust_task_keys_on_the_lockfile_entries_its_crate_reaches_and_on_the_whole_file_when_it_cannot_read_it() {
     // Given every flow and check task passed once
     let f = Fixture::new();
-    f.seed("flow-tests", every_flow());
-    f.seed("typecheck-lint-unit-tests", every_check());
+    f.seed("flow", every_flow());
+    f.seed("rust-checks", every_check());
     let lockfile = |file: &str, from: &str, to: &str, stage: &str, expected: Ran| f.with_replace(file, from, to, || assert_eq!(f.runs(stage), expected, "{stage}: {file} {from} -> {to}"));
 
     // When a registry crate only tool-alpha uses moves, Then the tasks of tool-alpha and of tool, which builds it, run; kit's do not
-    lockfile("clis/Cargo.lock", "checksum = \"aaa\"", "checksum = \"aab\"", "flow-tests", ran(&[TOOL_REST, ALPHA, BETA]));
-    lockfile("clis/Cargo.lock", "checksum = \"aaa\"", "checksum = \"aab\"", "typecheck-lint-unit-tests", checks(&[], &["tool-alpha", "tool"]));
+    lockfile("clis/Cargo.lock", "checksum = \"aaa\"", "checksum = \"aab\"", "flow", ran(&[TOOL_REST, ALPHA, BETA]));
+    lockfile("clis/Cargo.lock", "checksum = \"aaa\"", "checksum = \"aab\"", "rust-checks", checks(&[], &["tool-alpha", "tool"]));
     // When kit's registry crate moves, Then kit's tasks run, and tool's, which builds kit
-    lockfile("clis/Cargo.lock", "checksum = \"bbb\"", "checksum = \"bbc\"", "flow-tests", ran(&[KIT_FLOW, TOOL_REST, ALPHA, BETA]));
-    lockfile("clis/Cargo.lock", "checksum = \"bbb\"", "checksum = \"bbc\"", "typecheck-lint-unit-tests", checks(&["kit"], &["kit", "tool"]));
+    lockfile("clis/Cargo.lock", "checksum = \"bbb\"", "checksum = \"bbc\"", "flow", ran(&[KIT_FLOW, TOOL_REST, ALPHA, BETA]));
+    lockfile("clis/Cargo.lock", "checksum = \"bbb\"", "checksum = \"bbc\"", "rust-checks", checks(&["kit"], &["kit", "tool"]));
     // When the lockfile no longer parses, Then every task of its workspace runs: a slice it cannot read is the whole file
-    lockfile("clis/Cargo.lock", "[[package]]", "[[package", "flow-tests", ran(&[KIT_FLOW, CHAIN_FLOW, TOOL_REST, ALPHA, BETA]));
-    lockfile("clis/Cargo.lock", "[[package]]", "[[package", "typecheck-lint-unit-tests", checks(&["kit"], &["kit", "assets-gen", "chain", "tool", "tool-alpha"]));
+    lockfile("clis/Cargo.lock", "[[package]]", "[[package", "flow", ran(&[KIT_FLOW, CHAIN_FLOW, TOOL_REST, ALPHA, BETA]));
+    lockfile("clis/Cargo.lock", "[[package]]", "[[package", "rust-checks", checks(&["kit"], &["kit", "assets-gen", "chain", "tool", "tool-alpha"]));
     // When only a comment of the lockfile changes, Then nothing runs
-    f.check_cases("flow-tests", vec![("a comment in the lockfile", "clis/Cargo.lock", ran(&[]))]);
+    f.check_cases("flow", vec![("a comment in the lockfile", "clis/Cargo.lock", ran(&[]))]);
     // When the service's registry crate moves, Then the package's flow suite and its crates' checks run
-    lockfile("backend/svc/Cargo.lock", "checksum = \"eee\"", "checksum = \"eef\"", "flow-tests", ran(&[SVC_FLOW]));
-    lockfile("backend/svc/Cargo.lock", "checksum = \"eee\"", "checksum = \"eef\"", "typecheck-lint-unit-tests", checks(&["svc-core"], &["svc-core", "svc"]));
+    lockfile("backend/svc/Cargo.lock", "checksum = \"eee\"", "checksum = \"eef\"", "flow", ran(&[SVC_FLOW]));
+    lockfile("backend/svc/Cargo.lock", "checksum = \"eee\"", "checksum = \"eef\"", "rust-checks", checks(&["svc-core"], &["svc-core", "svc"]));
 }
 
 #[test]
 fn a_flow_test_keys_on_the_crates_it_uses_and_a_misspelled_one_stops_the_graph() {
     // Given tool's flow groups and the service's flow and integration suites run the helper binary of another workspace
     let f = Fixture::new();
-    f.seed("flow-tests", every_flow());
-    f.seed("integration-tests", every_integration());
-    f.seed("typecheck-lint-unit-tests", every_check());
+    f.seed("flow", every_flow());
+    f.seed("integration", every_integration());
+    f.seed("rust-checks", every_check());
     let users = ran(&[HELPER_FLOW, TOOL_REST, ALPHA, BETA, SVC_FLOW]);
 
     // When a file helper builds from changes, Then every flow suite that uses it runs
     f.check_cases(
-        "flow-tests",
+        "flow",
         vec![
             ("the used crate's source", "libraries/helper/src/main.rs", users.clone()),
             ("the used crate's manifest", "libraries/helper/Cargo.toml", users.clone()),
@@ -426,17 +431,17 @@ fn a_flow_test_keys_on_the_crates_it_uses_and_a_misspelled_one_stops_the_graph()
         ],
     );
     let lockfile = |from: &str, to: &str, stage: &str, expected: Ran| f.with_replace("libraries/Cargo.lock", from, to, || assert_eq!(f.runs(stage), expected, "{stage}: {from} -> {to}"));
-    lockfile("checksum = \"ccc\"", "checksum = \"ccd\"", "flow-tests", users.clone());
-    lockfile("checksum = \"ddd\"", "checksum = \"dde\"", "flow-tests", ran(&[]));
+    lockfile("checksum = \"ccc\"", "checksum = \"ccd\"", "flow", users.clone());
+    lockfile("checksum = \"ddd\"", "checksum = \"dde\"", "flow", ran(&[]));
     // And the integration suites that run it too (the service's, and the chain's, which names it for itself), while the users' clippy and unit tasks do not: they build no helper
-    f.check_cases("integration-tests", vec![("the used crate's source", "libraries/helper/src/main.rs", every_integration())]);
-    f.check_cases("typecheck-lint-unit-tests", vec![("the used crate's source", "libraries/helper/src/main.rs", checks(&[], &["helper"]))]);
+    f.check_cases("integration", vec![("the used crate's source", "libraries/helper/src/main.rs", every_integration())]);
+    f.check_cases("rust-checks", vec![("the used crate's source", "libraries/helper/src/main.rs", checks(&[], &["helper"]))]);
 
     // When a crate's flow metadata names a crate no workspace has, Then the graph stops, naming the crate, the key and the name (Nx
     // runs the plugins in process for wf, so the plugin's own line is never lost with a worker)
     for (from, to, named) in [("uses = [\"helper\"]", "uses = [\"helpr\"]", "tool: [package.metadata.flow] uses names \"helpr\""), ("alpha = [\"tool-alpha\"]", "alpha = [\"tool-alfa\"]", "tool: [package.metadata.flow] groups.alpha names \"tool-alfa\"")] {
         f.with_replace("clis/tool/Cargo.toml", from, to, || {
-            let (r, did) = f.stage("flow-tests");
+            let (r, did) = f.run_lane("flow");
             assert_eq!((r.exit_code, did), (1, ran(&[])), "{}\n{}", r.stdout, r.stderr);
             assert!(r.stderr.contains(named), "{named} not in: {}", r.stderr);
         });
@@ -448,13 +453,13 @@ fn an_integration_chain_keys_on_the_binaries_it_runs_in_other_workspaces_and_the
     // Given a chain whose integration tests run the service of another workspace and the helper of a third, and name their rows in a table,
     // and every task passed once
     let f = Fixture::new();
-    f.seed("flow-tests", every_flow());
-    f.seed("integration-tests", every_integration());
-    f.seed("typecheck-lint-unit-tests", every_check());
+    f.seed("flow", every_flow());
+    f.seed("integration", every_integration());
+    f.seed("rust-checks", every_check());
 
     // When a file the chain runs or reads changes, Then its integration task runs, with the service's own when the file is the service's
     f.check_cases(
-        "integration-tests",
+        "integration",
         vec![
             ("the chain's source", "clis/chain/src/main.rs", chain_integration()),
             ("the chain's integration test", "clis/chain/tests/integration.rs", chain_integration()),
@@ -470,24 +475,24 @@ fn an_integration_chain_keys_on_the_binaries_it_runs_in_other_workspaces_and_the
         ],
     );
     // And a registry crate the service reaches moving in its workspace's lockfile reruns the chain too
-    f.with_replace("backend/svc/Cargo.lock", "checksum = \"eee\"", "checksum = \"eef\"", || assert_eq!(f.runs("integration-tests"), every_integration(), "the service's lockfile slice"));
-    assert_eq!(f.runs("integration-tests"), ran(&[]), "once the lockfile is back, everything replays");
+    f.with_replace("backend/svc/Cargo.lock", "checksum = \"eee\"", "checksum = \"eef\"", || assert_eq!(f.runs("integration"), every_integration(), "the service's lockfile slice"));
+    assert_eq!(f.runs("integration"), ran(&[]), "once the lockfile is back, everything replays");
     // And what the chain runs in the third workspace is an input of its task and of the service's alike: the helper's source, its workspace's
     // manifest, cargo config and the lockfile slice it reaches, but not a registry crate only the nested plugin reaches
     f.check_cases(
-        "integration-tests",
+        "integration",
         vec![
             ("the helper's source, in a third workspace", "libraries/helper/src/main.rs", every_integration()),
             ("that workspace's manifest", "libraries/Cargo.toml", every_integration()),
             ("that workspace's cargo config", "libraries/.cargo/config.toml", every_integration()),
         ],
     );
-    let third = |from: &str, to: &str, expected: Ran| f.with_replace("libraries/Cargo.lock", from, to, || assert_eq!(f.runs("integration-tests"), expected, "the third workspace's lockfile: {from}"));
+    let third = |from: &str, to: &str, expected: Ran| f.with_replace("libraries/Cargo.lock", from, to, || assert_eq!(f.runs("integration"), expected, "the third workspace's lockfile: {from}"));
     third("checksum = \"ccc\"", "checksum = \"ccd\"", every_integration());
     third("checksum = \"ddd\"", "checksum = \"dde\"", ran(&[]));
     // And the chain's flow tests read none of that: not the service, not the table
     f.check_cases(
-        "flow-tests",
+        "flow",
         vec![
             ("the service binary's source", "backend/svc/rs/src/main.rs", ran(&[SVC_FLOW])),
             ("the service workspace's manifest", "backend/svc/Cargo.toml", ran(&[SVC_FLOW])),
@@ -500,7 +505,7 @@ fn an_integration_chain_keys_on_the_binaries_it_runs_in_other_workspaces_and_the
 
     // When the chain's integration metadata names a crate no workspace has, Then the graph stops, naming the crate, the key and the name
     f.with_replace("clis/chain/Cargo.toml", "uses = [\"svc\", \"helper\"]", "uses = [\"svcs\", \"helper\"]", || {
-        let (r, did) = f.stage("integration-tests");
+        let (r, did) = f.run_lane("integration");
         assert_eq!((r.exit_code, did), (1, ran(&[])), "{}\n{}", r.stdout, r.stderr);
         assert!(r.stderr.contains("chain: [package.metadata.integration] uses names \"svcs\""), "{}", r.stderr);
     });
@@ -510,7 +515,7 @@ fn an_integration_chain_keys_on_the_binaries_it_runs_in_other_workspaces_and_the
 fn an_integration_task_replayed_from_the_cache_restores_the_trace_its_run_left() {
     // Given an integration chain that ran once and left the trace of its suites in the task's own folder
     let f = Fixture::new();
-    assert_eq!(f.runs("integration-tests"), every_integration(), "the first run runs every task");
+    assert_eq!(f.runs("integration"), every_integration(), "the first run runs every task");
     let records = f.ws.join(".agents/tmp/test-output");
     let traces = |dir: &std::path::Path| -> Vec<String> {
         let mut found: Vec<String> = ["chain/cargo-integration/chain-suite", "chain/cargo-integration-north/chain-suite", "chain/cargo-integration-south/chain-suite", "remote-chat-agent/test-integration/svc-suite"]
@@ -530,7 +535,7 @@ fn an_integration_task_replayed_from_the_cache_restores_the_trace_its_run_left()
 
     // When the workspace loses the records (a fresh runner) and the stage runs again, every task replaying from the cache
     std::fs::remove_dir_all(&records).unwrap();
-    assert_eq!(f.runs("integration-tests"), ran(&[]), "nothing changed, nothing runs");
+    assert_eq!(f.runs("integration"), ran(&[]), "nothing changed, nothing runs");
 
     // Then the cache hit restored the same traces, so the shard still has them to publish
     assert_eq!(traces(&records), written, "a replayed task restores its trace");
@@ -541,7 +546,7 @@ fn an_integration_task_replayed_from_the_cache_restores_the_trace_its_run_left()
 
     // And a changed task runs again and rewrites only its own folder
     f.with_edit("clis/chain/tests/sets/north/case.json", || {
-        assert_eq!(f.runs("integration-tests"), ran(&[CHAIN_NORTH]));
+        assert_eq!(f.runs("integration"), ran(&[CHAIN_NORTH]));
         assert_eq!(traces(&records), written);
     });
 }
@@ -554,14 +559,15 @@ fn tier_tasks(crates: &[&str]) -> Ran {
 }
 
 fn tier_plan(f: &Fixture) {
-    let flows = TIERED.map(|c| json!({ "kind": "flow", "crate": c }));
-    f.plan("flow-tests", Value::Array(flows.into_iter().collect()));
-    f.plan("typecheck-lint-unit-tests", Value::Array(TIERED.map(|c| json!({ "kind": "clippy", "crate": c })).into_iter().collect()));
+    let flows = TIERED.map(|c| lane_task("flow", &format!("crate-{c}:cargo-flow"), &format!("crate-{c}")));
+    f.plan("flow", &["run:flow"], flows.into_iter().collect());
+    let clippy = TIERED.map(|c| lane_task("clippy", &format!("crate-{c}:cargo-clippy"), &format!("crate-{c}")));
+    f.plan("rust-checks", &["on:rust", "run:checks"], clippy.into_iter().collect());
 }
 
 /// Both stages of the tier fixture on the platform the fixture is set to.
 fn tier_runs(f: &Fixture) -> Ran {
-    f.runs("flow-tests").into_iter().chain(f.runs("typecheck-lint-unit-tests")).collect()
+    f.runs("flow").into_iter().chain(f.runs("rust-checks")).collect()
 }
 
 #[test]

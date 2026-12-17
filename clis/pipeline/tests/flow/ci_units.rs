@@ -15,32 +15,32 @@ fn rows(db: &std::path::Path, sql: &str) -> Vec<Value> {
 fn a_stage_run_in_a_job_leaves_one_span_per_unit_the_merge_carries_into_the_sealed_database_and_a_gauge_per_slow_unit() {
     // Given a planned typecheck stage whose Nx run leaves one task of the unit `app` (2 s), a job-local database and a stand-in metrics source
     let w = Workspace::new("wf-flow-units-");
-    w.plan("HEAD~1");
+    w.write_checks_plan();
     let dir = tempfile::tempdir().unwrap();
     let (local, sealed) = (dir.path().join("rows.sqlite"), dir.path().join("ci.sealed"));
     let source = MockServer::start(None);
     // its own HOME: the flow binary's shared one holds the run.json other tests' stubs write, which a parallel stage would count again
     let home = dir.path().join("home").display().to_string();
     let env = |extra: &[(&'static str, String)]| {
-        let mut all = vec![("HOME", home.clone()), ("WF_CI_DB", local.display().to_string()), ("CI_DB_KEY", KEY.to_string()), ("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string()), ("GITHUB_JOB", "typecheck-lint-unit-tests".to_string()), ("WF_CI_METRICS_BASE", format!("http://127.0.0.1:{}", source.port))];
+        let mut all = vec![("HOME", home.clone()), ("WF_CI_DB", local.display().to_string()), ("CI_DB_KEY", KEY.to_string()), ("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string()), ("GITHUB_JOB", "node-checks".to_string()), ("WF_CI_METRICS_BASE", format!("http://127.0.0.1:{}", source.port))];
         all.extend(extra.iter().cloned());
         all
     };
 
     // When the stage runs
-    let r = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &env(&[]));
+    let r = w.wf(&["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")], &env(&[]));
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
 
     // Then the unit has one row: ran, its 2 s, its interval, and no unit is left running (`lib` was started and ran no task)
     let units = rows(&local, "SELECT STAGE, UNIT, OUTCOME, MS, STARTED_MS, ENDED_MS FROM CI_UNIT ORDER BY UNIT");
     assert_eq!(units.iter().filter(|u| u["outcome"] == "running").count(), 0, "{units:?}");
     let app = units.iter().find(|u| u["unit"] == "app").unwrap_or_else(|| panic!("no span for app: {units:?}"));
-    assert_eq!((app["stage"].clone(), app["outcome"].clone(), app["ms"].clone()), (json!("typecheck-lint-unit-tests"), json!("ran"), json!(2000)));
+    assert_eq!((app["stage"].clone(), app["outcome"].clone(), app["ms"].clone()), (json!("node-checks"), json!("ran"), json!(2000)));
     assert_eq!(app["ended_ms"].as_i64().unwrap() - app["started_ms"].as_i64().unwrap(), 2000);
 
     // And the source received the unit's seconds, and the same reading is a row of CI_METRIC
     let seen = gauges(&source.requests());
-    assert!(seen.iter().any(|g| g.metric == "ci.unit.duration_s" && g.scope == "typecheck-lint-unit-tests" && g.name == "app" && g.value == 2.0), "{seen:?}");
+    assert!(seen.iter().any(|g| g.metric == "ci.unit.duration_s" && g.scope == "node-checks" && g.name == "app" && g.value == 2.0), "{seen:?}");
     assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRIC WHERE METRIC = 'ci.unit.duration_s'")[0]["n"], json!(1));
 
     // And the report job's merge folds the rows into the sealed database, where a query reads them
@@ -54,10 +54,10 @@ fn a_stage_run_in_a_job_leaves_one_span_per_unit_the_merge_carries_into_the_seal
 fn a_stage_run_outside_a_job_with_a_database_writes_no_unit_rows_and_does_not_fail() {
     // Given the same planned stage and no local database (the kit sets WF_CI_DB=off)
     let w = Workspace::new("wf-flow-units-off-");
-    w.plan("HEAD~1");
+    w.write_checks_plan();
 
     // When the stage runs
-    let r = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string())]);
+    let r = w.wf(&["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")], &[("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string())]);
 
     // Then it fails only for the lint the stub fails, and says nothing about unit rows
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
@@ -70,9 +70,9 @@ fn a_retagged_task_records_its_timing_under_the_pinned_lane() {
     let w = Workspace::new("wf-flow-pinned-lane-units-");
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("rows.sqlite");
-    let plan = json!({"lanes": {"node-flow": ["on:node", "run:flow"]}, "stages": {"typecheck-lint-unit-tests": [
+    let plan = json!({"lanes": {"node-flow": ["on:node", "run:flow"]}, "tests": [
         {"kind": "typecheck", "lane": "node-flow", "nxTask": "app:typecheck", "unit": "app"}
-    ]}});
+    ]});
     std::fs::write(w.path("pinned.json"), plan.to_string()).unwrap();
     // When Nx runs that task in a job-local ledger
     let result = w.wf(&["test", "run", "--lane", "node-flow", "--plan", &w.path("pinned.json")], &[

@@ -30,27 +30,13 @@ Actions:
                          run a graph lane. Without --plan, plan HEAD~1..HEAD from the current Nx graph. Use a plan from
                          `wf ci plan tests --lanes` for local execution or a setup plan for an exact shard. --count reads
                          a pinned deal or sizes the local plan from pinned weights. --probe reports browser or device replays.
-  run --stage <stage> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
-                         run one stage of a plan (default: plan HEAD~1..HEAD) through the workspace's Nx cache: a task whose
-                         inputs hash the same as an earlier pass is replayed, the rest run. A package stage runs each kind's
-                         target over its packages (`nx run-many -t <script> -p a,b --parallel <n>`, default 4; the flow call also runs
-                         the crates' `cargo-flow`; the integration-tests stage runs test:integration and a crate's `cargo-integration`, the cli-e2e-tests stage the crates' `cargo-e2e` (a crate reached only through a dependency runs `cargo-e2e-smoke`: the same suite without its compare tests, or nothing when its suite is the live-model compare one, `tests/e2e/compare.rs`), one project at a time),
-                         every kind even after a red one, and prints {ok, stage, kinds:[{kind, target, projects, verdict,
-                         durationS}], expectedRevisions}; the deployment-verification-tests stage also hands its tests WF_EXPECTED_REVISIONS
-                         ({service: commit}) and lists them as expectedRevisions [{app, commit, why}]: the pushed commit, or the
-                         commit the service's running image was built from while the push left its package graph alone (the rule
-                         of `wf ci plan legs`), and the pushed one when the service cannot be asked. An e2e stage hands its
-                         focused tests to `nx run-many -t e2e-<platform>`: a test runs
-                         when its script, goldens, features (header `features:`, their libraries), the app shell,
-                         lockfile or patches changed (a service has its own deployment verification), and otherwise replays its last pass with that
-                         pass's runs; it prints a line per test {test, cached, ok, units, fromSha} and then {ok, stage, ran,
-                         cached, units, warms}. --probe only prints {ok, stage, ran, cached, why} (nothing runs; why holds, per missing test, the nearest earlier run and the inputs that differ, `expired` or `never-stored`: schema in `wf cache nx --help`), so the job boots
-                         the device only when a test runs; test flags after `--` always run the e2e stage's tests fresh, and so does
-                         --fresh: they hash a nonce (WF_E2E_FRESH), so they run while Nx and the shared cache stay on (a package
-                         stage refuses --fresh: it only runs what its inputs do not prove). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
-                         goes to one part; the parts are dealt out by sorted name, so the n machines of a stage agree and together run each once). Nx also reads and writes the shared build cache through a loopback shim
-                         this command starts (`wf cache --help`). No nx in the workspace is
-                         an error (pnpm install). Exit 0 only when everything passed
+                         Nx replays tasks with matching inputs and runs the rest. Package lanes group exact targets by project set,
+                         with --parallel defaulting to 4. Integration and CLI e2e tasks run one at a time. The lane attempts every
+                         batch and prints {ok, lane, kinds:[{kind, target, projects, verdict, durationS}], expectedRevisions}.
+                         The deployment-verification lane passes WF_EXPECTED_REVISIONS by service name and lists {app, commit, why}.
+                         Browser and device lanes print {ok, lane, ran, cached, units, warms}. --probe prints which tests would run
+                         and why. --fresh or test flags after -- give browser and device tests a nonce while keeping Nx and the shared
+                         build cache enabled. --shard <i>/<n> selects the i-th part of the pinned assignment and verifies its count.
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|ios|browser] [--sha S] [--out DIR] [--serial S] [--device iOS-UDID] [--case name] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run

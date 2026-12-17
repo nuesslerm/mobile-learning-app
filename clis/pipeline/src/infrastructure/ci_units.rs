@@ -13,6 +13,7 @@ pub(crate) struct RunScope<'a> {
 }
 
 impl<'a> RunScope<'a> {
+    #[cfg(test)]
     pub fn stage(stage: &'a str) -> Self {
         Self { label: stage, lane: None }
     }
