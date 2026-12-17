@@ -6,7 +6,7 @@ title: Build cache layers and backends
 
 ## Current generated CI (17 December 2026)
 
-`ci-compiled-graph.yml` selects the shared blob driver for Nx results and compiler entries. The active CI cache profile routes reads and writes to Cloudflare R2. The placement model uses the versioned price catalog and observed usage when a profile configures multiple providers. An explicitly required cache fails on unavailable startup or lost writes.
+`ci-compiled-graph.yml` selects the shared blob driver for Nx results and compiler entries. The active CI cache profile routes reads and writes to Cloudflare R2. Cache jobs sign in to Azure only when the enabled profile includes Azure. The dashboard authenticates separately for Azure billing. The placement model uses the versioned price catalog and observed usage when a profile configures multiple providers. An explicitly required cache fails on unavailable startup or lost writes.
 
 Setup downloads a checksum-pinned cache bootstrap and restores the six executables declared by the CLI dispatch table through Nx. On a miss, the affected executable builds through blob-backed sccache. Setup uploads the resulting `clis` artifact for downstream jobs. GitHub Actions caches the pnpm store and Cargo registry downloads under exact keys. The retired `wfbin` and compiler archives are outside the current workflow's restore path. Nx stores the declared Web, EAS and Vite outputs, and stages the two RCA executables as separate build artifacts.
 

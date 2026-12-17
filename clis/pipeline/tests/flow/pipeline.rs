@@ -1020,6 +1020,39 @@ fn a_pinned_lane_runs_only_its_exact_nx_tasks_even_when_its_name_is_new() {
 }
 
 #[test]
+fn cache_authentication_follows_the_enabled_store_profile() {
+    // Given the composite cache action and a vault double
+    let path = crate::support::repo_root().join(".github/actions/azure-nx-cache/action.yml");
+    let action = yaml_rust2::YamlLoader::load_from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let steps = action[0]["runs"]["steps"].as_vec().unwrap();
+    let decision = steps.iter().find(|step| step["id"].as_str() == Some("provider")).unwrap()["run"].as_str().unwrap();
+    let login = steps.iter().find(|step| step["id"].as_str() == Some("login")).unwrap();
+    assert!(login["if"].as_str().unwrap().contains("steps.provider.outputs.azure == 'true'"));
+    let temp = tempfile::tempdir().unwrap();
+    create_stub(&temp.path().join("bws"), "printf '%s' \"$VAULT_FIXTURE\"\n");
+    let output = temp.path().join("output");
+    let path = format!("{}:{}", temp.path().display(), std::env::var("PATH").unwrap());
+
+    // When the job resolves the profile, Then only an enabled Azure backend requires sign-in
+    let resolve = |driver: &str, profile: Value| {
+        std::fs::write(&output, "").unwrap();
+        let result = waits::output(std::process::Command::new("bash").args(["-eo", "pipefail", "-c", decision])
+            .env("PATH", &path).env("NX_DRIVER", driver).env("SCCACHE_DRIVER", "blob").env("GITHUB_OUTPUT", &output)
+            .env("VAULT_FIXTURE", profile.to_string()).env("BWS_CI_DEPLOY_ACCESS_TOKEN", "fixture-token")
+            .env_remove("BUILD_CACHE_READ_STORES"), std::time::Duration::from_secs(30)).unwrap();
+        assert!(result.stdout.is_empty(), "the action must keep profile values out of the log");
+        (result.status.success(), std::fs::read_to_string(&output).unwrap())
+    };
+    let profile = |value| json!([{"key": "BUILD_CACHE_READ_STORES", "value": value}]);
+    assert_eq!(resolve("blob", profile("s3://cache/r2, -azure://account/container")), (true, "azure=false\n".into()));
+    assert_eq!(resolve("blob", profile("s3://cache/r2, azure://account/container")), (true, "azure=true\n".into()));
+    assert_eq!(resolve("local", profile("azure://account/container")), (true, "azure=true\n".into()));
+    assert_eq!(resolve("azure", json!([])), (true, "azure=true\n".into()));
+    assert_eq!(resolve("blob", json!([])), (false, String::new()));
+    assert_eq!(resolve("blob", profile("-azure://account/container")), (false, String::new()));
+}
+
+#[test]
 fn deployment_verification_passes_expected_revisions_to_a_manual_lane_and_refuses_hosted_execution() {
     // Given a pinned deployment plan and a probe that records the revision it checks
     let w = Workspace::new("wf-deployment-lane-");
