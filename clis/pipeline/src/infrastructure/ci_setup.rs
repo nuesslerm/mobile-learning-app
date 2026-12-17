@@ -33,25 +33,34 @@ pub fn lane_projects(graph: &Value) -> BTreeMap<String, (Lane, BTreeSet<String>)
     out
 }
 
-pub fn matrix(count: usize) -> String {
+const MAX_MATRIX_JOBS: usize = 256;
+
+fn matrix(count: usize) -> String {
     json!({"include": (1..=count).map(|n| json!({"n": n, "of": count})).collect::<Vec<_>>()}).to_string()
 }
 
 /// The step outputs: `affected` (`all` or the project list), and per lane `<lane>` (does it have an affected project), and for a runtime lane its shard count and matrix. A lane with no affected
 /// project gets no shard whatever the plan holds; `counts` is the plan's shards per runtime lane.
-pub fn outputs(lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>, affected: Option<&BTreeSet<String>>, counts: &BTreeMap<String, usize>) -> Vec<(String, String)> {
+pub fn outputs(lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>, affected: Option<&BTreeSet<String>>, counts: &BTreeMap<String, usize>) -> Result<Vec<(String, String)>, String> {
     let mut out = vec![("affected".to_string(), affected.map_or("all".to_string(), |a| a.iter().cloned().collect::<Vec<_>>().join(",")))];
     for (name, (lane, projects)) in lanes {
         let hit = affected.is_none_or(|a| projects.iter().any(|p| a.contains(p)));
         out.push((name.clone(), hit.to_string()));
         if super::ci_nx_layout::runtime(lane) {
             let key = name.replace('-', "_");
-            let count = if hit { counts.get(name).copied().unwrap_or(0) } else { 0 };
+            let count = if hit {
+                *counts.get(name).ok_or_else(|| format!("lane {name} has no computed shard count"))?
+            } else {
+                0
+            };
+            if count > MAX_MATRIX_JOBS {
+                return Err(format!("lane {name} needs {count} jobs, above GitHub Actions' {MAX_MATRIX_JOBS}-job matrix limit"));
+            }
             out.push((format!("{key}_count"), count.to_string()));
             out.push((format!("{key}_matrix"), matrix(count)));
         }
     }
-    out
+    Ok(out)
 }
 
 fn fail(error: String) -> Option<i32> {
@@ -133,7 +142,10 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         }
     }
-    let out = outputs(&lanes, affected.as_ref(), &counts);
+    let out = match outputs(&lanes, affected.as_ref(), &counts) {
+        Ok(out) => out,
+        Err(e) => return fail(e),
+    };
     if let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") {
         let lines: String = counts.iter().map(|(l, c)| format!("{}\n", json!({"lane": l, "count": c}))).collect();
         let _ = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| std::io::Write::write_all(&mut f, format!("### Lane shards\n```json\n{lines}```\n").as_bytes()));
@@ -179,13 +191,29 @@ mod tests {
         // Given only the package affected, and a plan that wants 3 shards of node-checks and 2 of rust-flow
         let lanes = lane_projects(&graph());
         let counts = BTreeMap::from([("node-checks".to_string(), 3), ("rust-flow".to_string(), 2), ("browser".to_string(), 1)]);
-        let out = outputs(&lanes, Some(&BTreeSet::from(["pkg".to_string()])), &counts);
+        let out = outputs(&lanes, Some(&BTreeSet::from(["pkg".to_string()])), &counts).unwrap();
         // Then node-checks runs with three shards, rust-flow has none, and the matrix of an idle lane is empty
         assert_eq!((get(&out, "affected"), get(&out, "node-checks"), get(&out, "node_checks_count")), (Some("pkg"), Some("true"), Some("3")));
         assert_eq!((get(&out, "rust-flow"), get(&out, "rust_flow_count"), get(&out, "rust_flow_matrix")), (Some("false"), Some("0"), Some(r#"{"include":[]}"#)));
         assert_eq!(get(&out, "node_checks_matrix"), Some(r#"{"include":[{"n":1,"of":3},{"n":2,"of":3},{"n":3,"of":3}]}"#));
         // And the delegated macos lane reports affected only, with no shards
         assert_eq!((get(&out, "macos"), get(&out, "macos_count")), (Some("false"), None));
+    }
+
+    #[test]
+    fn given_a_lane_near_the_matrix_limit_when_outputs_are_made_then_only_supported_counts_are_emitted() {
+        // Given a runtime lane at the GitHub Actions matrix limit
+        let all_lanes = lane_projects(&graph());
+        let lanes = BTreeMap::from([("rust-flow".to_string(), all_lanes["rust-flow"].clone())]);
+        let counts = |count| BTreeMap::from([("rust-flow".to_string(), count)]);
+        // When the lane matrix is emitted
+        let out = outputs(&lanes, None, &counts(256)).unwrap();
+        let matrix: Value = serde_json::from_str(get(&out, "rust_flow_matrix").unwrap()).unwrap();
+        // Then all 256 shards are present and a larger matrix fails planning
+        assert_eq!(matrix["include"].as_array().unwrap().len(), 256);
+        assert_eq!(matrix["include"][255], json!({"n": 256, "of": 256}));
+        assert_eq!(outputs(&lanes, None, &counts(257)).unwrap_err(), "lane rust-flow needs 257 jobs, above GitHub Actions' 256-job matrix limit");
+        assert_eq!(outputs(&lanes, None, &BTreeMap::new()).unwrap_err(), "lane rust-flow has no computed shard count");
     }
 
     #[test]
@@ -197,7 +225,8 @@ mod tests {
         assert!(plans_all("good", "x [ci:all]", has) && plans_all("", "", has) && plans_all(ZERO_SHA, "", has) && plans_all("gone", "", has));
         assert!(!plans_all("good", "x", has));
         // And with no affected set every lane is a hit
-        let out = outputs(&lane_projects(&graph()), None, &BTreeMap::from([("rust-checks".to_string(), 4)]));
+        let counts = BTreeMap::from([("rust-checks".to_string(), 4), ("rust-flow".to_string(), 0), ("node-checks".to_string(), 0), ("browser".to_string(), 0)]);
+        let out = outputs(&lane_projects(&graph()), None, &counts).unwrap();
         assert_eq!((get(&out, "affected"), get(&out, "rust-checks"), get(&out, "rust_checks_count"), get(&out, "browser")), (Some("all"), Some("true"), Some("4"), Some("true")));
     }
 }

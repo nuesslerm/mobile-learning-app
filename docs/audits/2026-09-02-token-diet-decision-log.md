@@ -6031,3 +6031,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - The old Pages ledger carried 2,500 command records and 12 suggestions for the historical panels. Removing those values from the same compact snapshot reduces it from 2,356,661 to 1,703,846 bytes (27.7%). The empty suggestions array keeps older dashboard bundles compatible during publication.
 - A real seven-day Postgres dashboard export without the command table took 48.90 s (one sample). It retained 300 runs, 1,823 jobs, and 503 Nx task rows. Workflow lint and the export's schema check passed. The app's separate CI step report still reads command detail, so its import continues to include the command table.
 - The dashboard JavaScript entry chunk fell from 421,655 to 358,118 bytes (126,715 to 112,102 bytes gzip). Typecheck, lint, all 36 dashboard tests and the 8.67 s production build passed. The shared ECharts chunk is unchanged.
+
+### 2026-12-17 — #131 setup matrix validation
+
+- Setup now rejects an affected lane with a missing shard count or a matrix above [GitHub Actions' 256-job limit](https://docs.github.com/en/actions/reference/limits) before writing any workflow outputs. The fixtures cover the 256-row boundary, a 257-row rejection, missing counts and an empty unaffected lane.
+- The 92 pipeline CI unit tests passed in 0.14 s (8.65 s including the local build). This check adds one count comparison per runtime lane and keeps the existing output for valid matrices.
