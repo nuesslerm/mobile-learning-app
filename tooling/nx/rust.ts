@@ -346,6 +346,7 @@ const ciTags = (target: string): string[] | null => {
   if (target.startsWith('cargo-flow') || target.startsWith('cargo-contract')) return ['on:rust', 'run:flow'];
   if (target.startsWith('cargo-e2e')) return ['run:cli-e2e'];
   if (target.startsWith('cargo-integration') || target.startsWith('replay-')) return ['run:integration'];
+  if (target === 'cargo-verify-deployed') return ['run:deployment-verification'];
   return null;
 };
 // `build` is no lane: it is the `wf` build, keyed so its cache entry says when the binaries must be rebuilt

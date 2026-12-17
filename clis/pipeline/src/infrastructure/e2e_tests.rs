@@ -206,7 +206,7 @@ fn last_green(sha: &str) -> Option<String> {
 
 fn pin_graph_lanes(plan: &mut Value) -> Result<(), String> {
     let graph = super::verify::nx_project_graph(&repo())?;
-    super::ci_setup::pin_lanes(plan, graph, &super::ci_setup::lane_projects(graph))
+    super::ci_setup::pin_lanes(plan, graph, super::ci_setup::LanePlanScope::Local).map(|_| ())
 }
 
 /// `wf ci plan tests`: every stage's tests as JSON, or the e2e tests with the picked ones marked.

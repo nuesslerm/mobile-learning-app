@@ -1067,6 +1067,7 @@ fn pushed_stub(path: &Path, script: &str) {
         "integration": ["run:integration"],
         "browser": ["on:browser"],
         "cli-e2e": ["run:cli-e2e"],
+        "deployment-verification": ["run:deployment-verification"],
         "android": ["on:android"],
         "macos": ["on:macos"]
     }, "tests": []});

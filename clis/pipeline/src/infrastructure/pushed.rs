@@ -17,7 +17,7 @@ fn local_lanes(root: &Path, plan: &[u8]) -> Result<Vec<Lane>, String> {
     for (name, tags) in lanes {
         let lane = tags.as_array().and_then(|tags| Lane::from_tags(tags.iter().filter_map(serde_json::Value::as_str)))
             .filter(|lane| lane.name() == *name).ok_or_else(|| format!("pushed: invalid graph tags for lane {name}"))?;
-        if !lane.has("android") && !lane.has("macos") {
+        if !lane.manual_only() && !lane.has("android") && !lane.has("macos") {
             runnable.push(lane);
         }
     }

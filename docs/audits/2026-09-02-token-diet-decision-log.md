@@ -6095,3 +6095,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - `wf ci plan needs --lane` validates the lane tags and exact shard membership before producing tool decisions. A retagged integration lane still uses the browserless map. On the downloaded plan from run 50071949531, the integration decision took 0.08 seconds in one local sample and requested Rust, references and Chromium.
 - 164 Rust units, ten tool-selection flows, strict Clippy, actionlint and zero workflow drift passed. The flow covers differing tools across adjacent shards and refusal before writing outputs when the requested count disagrees with the plan.
+
+### 2026-12-17 — #131 plan deployment verification as a manual lane
+
+- One local full-plan sample took 4.71 s before and 5.95 s after. The local plan adds five deployed-service targets and keeps all 478 previous task entries identical. The hosted setup plan also kept all 478 tasks, and the generated workflow had zero drift.
+- Keep deployed verification behind the manual lane. The focused flow checks the expected service revision passed to Nx and early rejection in hosted CI. The push gate flows cover exclusion from the local gate. The top-level CLI routing flow now reads the pinned shard count from a current-format plan.

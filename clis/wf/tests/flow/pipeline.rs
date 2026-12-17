@@ -295,13 +295,18 @@ fn focused_e2e_tests_run_unit_by_unit_through_their_harness() {
 
 #[test]
 fn a_lane_without_a_stage_reaches_the_pipeline_instead_of_the_e2e_runner() {
-    // Given a plan with no tests and a workspace
+    // Given a pinned lane with no work
     let w = Workspace::new("wf-flow-lane-route-");
-    std::fs::write(w.path("plan.json"), r#"{"sha":"x","base":"y","stages":{},"tests":[]}"#).unwrap();
-    // When a lane is counted with `--lane` alone, as every CI lane job runs it
+    let plan = serde_json::json!({"lanes": {"rust-checks": ["on:rust", "run:checks"]}, "tests": [],
+        "shards": {"rust-checks": {"units": [], "oversized": [], "unmeasured": []}}});
+    w.write("plan.json", &plan.to_string());
+    // When the lane is counted through the main CLI
     let r = w.wf(&["test", "run", "--lane", "rust-checks", "--plan", &w.path("plan.json"), "--count"], &[]);
-    // Then the pipeline answers with the lane's count, not a silent exit 2
-    assert!(r.stdout.contains("\"lane\":\"rust-checks\"") && r.exit_code == 0, "{} {}", r.exit_code, r.stdout);
+    // Then the pipeline answers with the lane's pinned count
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    let summary = Workspace::summary(&r);
+    assert_eq!(summary["lane"], "rust-checks");
+    assert_eq!(summary["count"], 0);
 }
 
 #[test]

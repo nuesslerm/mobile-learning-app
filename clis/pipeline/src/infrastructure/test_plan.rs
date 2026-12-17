@@ -830,6 +830,9 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     let Some(definition) = super::ci_lanes::Lane::from_tags(tags.iter().filter_map(Value::as_str)).filter(|definition| definition.name() == lane) else {
         return fail("lane tags do not match the lane name in the pinned test plan");
     };
+    if definition.manual_only() && std::env::var("GITHUB_ACTIONS").is_ok_and(|value| value == "true") {
+        return fail("deployment verification requires a manual run outside hosted CI");
+    }
     let options = rest.split(|a| a == "--").next().unwrap_or_default();
     if options.iter().any(|a| a == "--count") {
         return print_lane_count(lane, definition.has("android"), plan, options);
@@ -1182,7 +1185,7 @@ fn shard_onto(tests: &[Value], index: usize, count: usize, weights: &Weights, ba
     tests.iter().filter(|t| keys.iter().position(|k| *k == unit_key(t)).is_some_and(|p| at[p] == index - 1)).cloned().collect()
 }
 
-/// The deployment verification stage tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the
+/// Deployment verification tells each test the commit its service should run (`WF_EXPECTED_REVISIONS`, by service name): the
 /// pushed `sha` unless the push left the service's graph alone, when it still runs the commit its image was built from.
 fn run_package_stage(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value], sha: &str, parallel: usize) -> Value {
     let stage = scope.label();
@@ -1192,10 +1195,10 @@ fn run_package_stage(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value
         Err(error) => return json!({ "ok": false, (key): stage, "error": error }),
     };
     let mut env: Vec<(&str, String)> = wf_bucket::cache::env_of(&shim);
-    let expected = if stage == "deployment-verification-tests" { {
+    let expected = if tests.iter().any(|test| test["kind"] == "deployment-verification") {
         let verified = verified_projects(tests);
         crate::infrastructure::legs::expected_revisions(&verified.iter().map(String::as_str).collect::<Vec<_>>(), sha, root)
-    } } else { Vec::new() };
+    } else { Vec::new() };
     if !expected.is_empty() {
         let by_app: Map<String, Value> = expected.iter().filter_map(|e| Some((e["app"].as_str()?.to_string(), e["commit"].clone()))).collect();
         env.push(("WF_EXPECTED_REVISIONS", Value::Object(by_app).to_string()));

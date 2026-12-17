@@ -36,6 +36,10 @@ impl Lane {
         self.values().any(|v| v == value)
     }
 
+    pub fn manual_only(&self) -> bool {
+        self.tags.contains("run:deployment-verification")
+    }
+
     /// The step template: the one tag value that is a key of `templates`. None or several is an error naming the lane.
     pub fn template<'a>(&self, templates: &'a Value) -> Result<&'a Value, String> {
         let named: Vec<&str> = self.values().filter(|v| templates.get(*v).is_some()).collect();

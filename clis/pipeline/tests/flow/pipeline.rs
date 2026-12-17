@@ -918,6 +918,33 @@ fn a_pinned_lane_runs_only_its_exact_nx_tasks_even_when_its_name_is_new() {
 }
 
 #[test]
+fn deployment_verification_passes_expected_revisions_to_a_manual_lane_and_refuses_hosted_execution() {
+    // Given a pinned deployment plan and an Nx stub that records the revisions
+    let w = Workspace::new("wf-deployment-lane-");
+    let sha = w.git(&["rev-parse", "HEAD"]);
+    let plan = json!({"sha": sha, "lanes": {"deployment-verification": ["run:deployment-verification"]}, "tests": [
+        {"kind": "deployment-verification", "lane": "deployment-verification", "nxTask": "crate-orca-serve:cargo-verify-deployed", "unit": "crate-orca-serve", "crate": "orca-serve"}
+    ]});
+    w.write("pinned.json", &plan.to_string());
+    w.s.stub("nx", "printf '%s\n' \"$WF_EXPECTED_REVISIONS\" >> \"$(dirname \"$0\")/nx.log\"");
+    // When the lane runs manually, then Nx and the summary receive the expected service revision
+    let path = w.path("pinned.json");
+    let args = ["test", "run", "--lane", "deployment-verification", "--plan", &path];
+    let result = w.wf(&args, &[("GITHUB_ACTIONS", "false".to_string())]);
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+    let summary = last_json(&result);
+    assert_eq!(summary["kinds"][0]["target"], "cargo-verify-deployed");
+    assert_eq!(summary["expectedRevisions"][0]["commit"], sha);
+    assert_eq!(w.s.calls("nx"), [json!({"orca-serve": sha}).to_string()]);
+    // When hosted CI requests the same lane, then Nx is untouched
+    w.s.forget("nx");
+    let hosted = w.wf(&args, &[("GITHUB_ACTIONS", "true".to_string())]);
+    assert_eq!(hosted.exit_code, 2);
+    assert!(hosted.stdout.contains("requires a manual run"), "{}", hosted.stdout);
+    assert!(w.s.calls("nx").is_empty());
+}
+
+#[test]
 fn a_change_to_a_cassette_or_the_candidates_own_files_plans_every_replay_and_a_full_plan_does_too() {
     // Given a commit that changes a cassette
     let w = replay_workspace("wf-replay-plan-cassette-");

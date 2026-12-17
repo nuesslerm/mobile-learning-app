@@ -244,6 +244,11 @@
         "^native"
       ]
     },
+    "test:verify:deployed": {
+      "metadata": {
+        "tags": ["run:deployment-verification"]
+      }
+    },
     "check:editor-bundle": {
       "cache": true,
       "metadata": {

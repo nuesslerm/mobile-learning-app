@@ -200,7 +200,7 @@ fn expected_commit(dir: &Path, app: &str, running: Option<String>, sha: &str) ->
     }
 }
 
-/// `{app, commit, why}` for each deploy leg among the packages: what `wf test run --stage deployment-verification-tests` hands the tests as
+/// `{app, commit, why}` for each deploy leg among the packages: what deployment verification hands the tests as
 /// `WF_EXPECTED_REVISIONS`, since a push that leaves a service's image inputs alone ships no leg and the service keeps the commit it was built from.
 pub(crate) fn expected_revisions(packages: &[&str], sha: &str, dir: &Path) -> Vec<Value> {
     let legs: Vec<&Leg> = packages.iter().filter_map(|p| DEPLOY_LEGS.iter().find(|l| l.package == *p)).collect();

@@ -12,20 +12,28 @@ const NX: &str = "node_modules/.bin/nx";
 const NX_DEADLINE: Duration = Duration::from_secs(600);
 const ZERO_SHA: &str = "0000000000000000000000000000000000000000";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LanePlanScope {
+    Hosted,
+    Local,
+}
+
+type LaneProjects = BTreeMap<String, (Lane, BTreeSet<String>)>;
+
 /// The push is planned as a whole when there is no base to diff against, the base is not in the clone, or the message says `[ci:all]`.
 pub fn plans_all(base: &str, message: &str, base_in_clone: impl Fn(&str) -> bool) -> bool {
     message.contains("[ci:all]") || base.is_empty() || base == ZERO_SHA || !base_in_clone(base)
 }
 
 /// The projects each lane runs tasks of: a project is in every lane some target of it is tagged with (its own `on:`/`run:` tags joined to the target's).
-pub fn lane_projects(graph: &Value) -> BTreeMap<String, (Lane, BTreeSet<String>)> {
-    let mut out: BTreeMap<String, (Lane, BTreeSet<String>)> = BTreeMap::new();
+fn lane_projects(graph: &Value, scope: LanePlanScope) -> LaneProjects {
+    let mut out = LaneProjects::new();
     let strings = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
     for (project, node) in graph["graph"]["nodes"].as_object().into_iter().flatten() {
         let own = strings(&node["data"]["tags"]);
         for target in node["data"]["targets"].as_object().into_iter().flatten().map(|(_, t)| t) {
             let tags = own.iter().cloned().chain(strings(&target["metadata"]["tags"])).collect::<Vec<_>>();
-            if let Some(lane) = Lane::from_tags(tags.iter().map(String::as_str)) {
+            if let Some(lane) = Lane::from_tags(tags.iter().map(String::as_str)).filter(|lane| scope == LanePlanScope::Local || !lane.manual_only()) {
                 out.entry(lane.name().clone()).or_insert_with(|| (lane, BTreeSet::new())).1.insert(project.clone());
             }
         }
@@ -35,7 +43,10 @@ pub fn lane_projects(graph: &Value) -> BTreeMap<String, (Lane, BTreeSet<String>)
 
 fn planned_task(test: &Value, roots: &BTreeMap<&str, &str>) -> Option<String> {
     if let Some(krate) = test["crate"].as_str() {
-        let target = test["target"].as_str().map(str::to_string).or_else(|| test["kind"].as_str().map(|kind| format!("cargo-{kind}")))?;
+        let target = test["target"].as_str().map(str::to_string).or_else(|| test["kind"].as_str().map(|kind| match kind {
+            "deployment-verification" => "cargo-verify-deployed".to_string(),
+            _ => format!("cargo-{kind}"),
+        }))?;
         return Some(format!("crate-{krate}:{target}"));
     }
     if let Some(platform) = test["platform"].as_str() {
@@ -45,15 +56,18 @@ fn planned_task(test: &Value, roots: &BTreeMap<&str, &str>) -> Option<String> {
     Some(format!("{project}:{}", test["script"].as_str()?))
 }
 
-pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, lanes: &BTreeMap<String, (Lane, BTreeSet<String>)>) -> Result<(), String> {
+pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, scope: LanePlanScope) -> Result<LaneProjects, String> {
     let nodes = graph["graph"]["nodes"].as_object().ok_or("the Nx graph has no projects")?;
     let roots = nodes.iter().filter_map(|(name, node)| Some((node["data"]["root"].as_str()?, name.as_str()))).collect();
     let stages = plan.as_object_mut().and_then(|plan| plan.remove("stages")).ok_or("the test plan has no test lists")?;
     let stages = stages.as_object().ok_or("the test plan's test lists must be an object")?;
     let mut tasks = BTreeMap::new();
-    for (stage, tests) in stages.iter().filter(|(stage, _)| *stage != "deployment-verification-tests") {
+    for (stage, tests) in stages {
         let tests = tests.as_array().ok_or_else(|| format!("{stage} is not a test list"))?;
         for test in tests {
+            if scope == LanePlanScope::Hosted && test["kind"] == "deployment-verification" {
+                continue;
+            }
             let id = planned_task(test, &roots).ok_or_else(|| format!("cannot identify the Nx task for {test}"))?;
             let (project, target) = id.split_once(':').expect("planned task has a project and target");
             let targets = nodes.get(project).and_then(|node| node["data"]["targets"].as_object()).ok_or_else(|| format!("planned test {id} is missing from the Nx graph"))?;
@@ -78,6 +92,9 @@ pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, lanes: &BTreeMap<String
     let mut tests = Vec::with_capacity(tasks.len());
     for (id, mut test) in tasks {
         let lane = assigned.get(&id).ok_or_else(|| format!("planned test {id} has no lane"))?;
+        if lane.manual_only() != (test["kind"] == "deployment-verification") {
+            return Err(format!("planned test {id} must use a manual lane exactly when it verifies a deployment"));
+        }
         let unit = super::ci_nx_layout::unit_of_task(lane, &id).ok_or_else(|| format!("planned test {id} has no shard unit"))?;
         test["nxTask"] = json!(id);
         test["lane"] = json!(lane.name());
@@ -85,8 +102,9 @@ pub(crate) fn pin_lanes(plan: &mut Value, graph: &Value, lanes: &BTreeMap<String
         tests.push(test);
     }
     plan["tests"] = json!(tests);
+    let lanes = lane_projects(graph, scope);
     plan["lanes"] = json!(lanes.iter().map(|(name, (lane, _))| (name, &lane.tags)).collect::<BTreeMap<_, _>>());
-    Ok(())
+    Ok(lanes)
 }
 
 const MAX_MATRIX_JOBS: usize = 256;
@@ -180,10 +198,10 @@ pub fn run(args: &[String]) -> Option<i32> {
         Ok(v) => v,
         Err(e) => return fail(format!("the test plan does not parse: {e}")),
     };
-    let lanes = lane_projects(&graph);
-    if let Err(e) = pin_lanes(&mut plan, &graph, &lanes) {
-        return fail(e);
-    }
+    let lanes = match pin_lanes(&mut plan, &graph, LanePlanScope::Hosted) {
+        Ok(lanes) => lanes,
+        Err(e) => return fail(e),
+    };
     let runtime = || lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane));
     let weights = match (p.val("pin-weights"), p.val("weights-from")) {
         (Some(_), Some(secret)) => super::shard_weights::measure_pg(secret).and_then(|measured| super::shard_weights::graph_weights(&measured.seconds, runtime().map(|(name, _)| name.as_str()))),
@@ -265,7 +283,7 @@ mod tests {
     fn given_a_graph_with_tagged_targets_when_the_lanes_are_read_then_each_lane_holds_the_projects_of_its_tagged_targets() {
         // Given a graph where one crate has checks and flow targets and an untagged target exists
         // When the lanes' projects are read
-        let lanes = lane_projects(&graph());
+        let lanes = lane_projects(&graph(), LanePlanScope::Hosted);
         // Then a project sits in every lane it has a target for, a project tag joins the target's, and untagged targets add nothing
         assert_eq!(lanes.keys().map(String::as_str).collect::<Vec<_>>(), ["browser", "macos", "node-checks", "rust-checks", "rust-flow"]);
         assert_eq!(lanes["rust-flow"].1, BTreeSet::from(["crate-a".to_string()]));
@@ -280,7 +298,7 @@ mod tests {
         let entry = json!({"kind": "flow", "crate": "a"});
         let mut plan = json!({"stages": {"flow-tests": [entry, entry]}});
         // When setup pins the plan and counts its shards
-        pin_lanes(&mut plan, &graph, &lane_projects(&graph)).unwrap();
+        pin_lanes(&mut plan, &graph, LanePlanScope::Hosted).unwrap();
         let checks = lane_entries(&plan, "rust-checks");
         let weights = Weights { units: BTreeMap::from([("crate-a".into(), 5)]), default: SHARD_TARGET_S };
         // Then the old lane is empty and the new lane owns one identified task and weighted unit
@@ -300,8 +318,34 @@ mod tests {
         graph["graph"]["nodes"]["crate-a"]["data"]["targets"]["cargo-flow"] = json!({});
         let mut plan = json!({"stages": {"flow-tests": [{"kind": "flow", "crate": "a"}]}});
         // When setup pins the plan, then it fails with the selected target id
-        let error = pin_lanes(&mut plan, &graph, &lane_projects(&graph)).unwrap_err();
+        let error = pin_lanes(&mut plan, &graph, LanePlanScope::Hosted).unwrap_err();
         assert!(error.contains("carry no `on:`/`run:` tag") && error.contains("crate-a:cargo-flow"), "{error}");
+    }
+
+    #[test]
+    fn given_deployment_targets_when_a_plan_is_pinned_then_only_the_local_plan_includes_them() {
+        // Given a package and a crate with verification targets
+        let mut graph = graph();
+        graph["graph"]["nodes"]["pkg"]["data"]["root"] = json!("frontend/pkg");
+        graph["graph"]["nodes"]["pkg"]["data"]["tags"] = json!([]);
+        for (project, target) in [("crate-a", "cargo-verify-deployed"), ("pkg", "test:verify:deployed")] {
+            graph["graph"]["nodes"][project]["data"]["targets"][target] = json!({"metadata": {"tags": ["run:deployment-verification"]}});
+        }
+        let mut local = json!({"stages": {"deployment-verification-tests": [
+            {"kind": "deployment-verification", "crate": "a"},
+            {"kind": "deployment-verification", "package": "pkg", "dir": "frontend/pkg", "script": "test:verify:deployed"}
+        ]}});
+        let mut hosted = local.clone();
+        // When each planner pins the graph, then only the local plan includes both exact tasks
+        pin_lanes(&mut hosted, &graph, LanePlanScope::Hosted).unwrap();
+        pin_lanes(&mut local, &graph, LanePlanScope::Local).unwrap();
+        assert!(hosted["lanes"].get("deployment-verification").is_none());
+        assert_eq!(hosted["tests"], json!([]));
+        assert_eq!(local["lanes"]["deployment-verification"], json!(["run:deployment-verification"]));
+        let tasks = super::super::test_plan::lane_entries(&local, "deployment-verification");
+        assert_eq!(tasks.iter().map(|test| test["nxTask"].as_str().unwrap()).collect::<Vec<_>>(), [
+            "crate-a:cargo-verify-deployed", "pkg:test:verify:deployed"
+        ]);
     }
 
     #[test]
@@ -315,7 +359,7 @@ mod tests {
         }
         let mut plan = json!({"stages": {"flow-tests": [{"kind": "flow", "package": "pkg", "dir": "frontend/pkg", "script": "test:flow"}]}});
         // When the CI plan is pinned, then each slice gets its own Nx task and weight key
-        pin_lanes(&mut plan, &graph, &lane_projects(&graph)).unwrap();
+        pin_lanes(&mut plan, &graph, LanePlanScope::Hosted).unwrap();
         let tasks = super::super::test_plan::lane_entries(&plan, "node-flow");
         assert_eq!(tasks.iter().map(|test| test["nxTask"].as_str().unwrap()).collect::<Vec<_>>(), ["pkg:test:flow:orca:1", "pkg:test:flow:orca:2"]);
         assert_eq!(tasks.iter().map(|test| test["unit"].as_str().unwrap()).collect::<Vec<_>>(), ["pkg/test:flow:orca:1", "pkg/test:flow:orca:2"]);
@@ -324,7 +368,7 @@ mod tests {
     #[test]
     fn given_an_affected_set_when_the_outputs_are_made_then_a_lane_runs_only_with_an_affected_project_and_a_lane_without_one_has_count_zero() {
         // Given only the package affected, and a plan that wants 3 shards of node-checks and 2 of rust-flow
-        let lanes = lane_projects(&graph());
+        let lanes = lane_projects(&graph(), LanePlanScope::Hosted);
         let counts = BTreeMap::from([("node-checks".to_string(), 3), ("rust-flow".to_string(), 2), ("browser".to_string(), 1)]);
         let out = outputs(&lanes, Some(&BTreeSet::from(["pkg".to_string()])), &counts).unwrap();
         // Then node-checks runs with three shards, rust-flow has none, and the matrix of an idle lane is empty
@@ -338,7 +382,7 @@ mod tests {
     #[test]
     fn given_a_lane_near_the_matrix_limit_when_outputs_are_made_then_only_supported_counts_are_emitted() {
         // Given a runtime lane at the GitHub Actions matrix limit
-        let all_lanes = lane_projects(&graph());
+        let all_lanes = lane_projects(&graph(), LanePlanScope::Hosted);
         let lanes = BTreeMap::from([("rust-flow".to_string(), all_lanes["rust-flow"].clone())]);
         let counts = |count| BTreeMap::from([("rust-flow".to_string(), count)]);
         // When the lane matrix is emitted
@@ -361,7 +405,7 @@ mod tests {
         assert!(!plans_all("good", "x", has));
         // And with no affected set every lane is a hit
         let counts = BTreeMap::from([("rust-checks".to_string(), 4), ("rust-flow".to_string(), 0), ("node-checks".to_string(), 0), ("browser".to_string(), 0)]);
-        let out = outputs(&lane_projects(&graph()), None, &counts).unwrap();
+        let out = outputs(&lane_projects(&graph(), LanePlanScope::Hosted), None, &counts).unwrap();
         assert_eq!((get(&out, "affected"), get(&out, "rust-checks"), get(&out, "rust_checks_count"), get(&out, "browser")), (Some("all"), Some("true"), Some("4"), Some("true")));
     }
 }

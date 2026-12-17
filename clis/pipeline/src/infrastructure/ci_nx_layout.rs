@@ -20,11 +20,11 @@ fn delegated(lane: &Lane) -> bool {
 }
 /// A lane whose shard count the `lanes` job decides at run time, from the plan of the push and the measured seconds of its units: one matrix job each.
 pub(crate) fn runtime(lane: &Lane) -> bool {
-    !delegated(lane)
+    !delegated(lane) && !lane.manual_only()
 }
 /// One emulator at a time (android) and no measured unit (macos): the lane is not sized by weights.
 fn weighted(lane: &Lane) -> bool {
-    !(lane.has("android") || delegated(lane))
+    runtime(lane) && !lane.has("android")
 }
 const SETUP_JOB: &str = "setup";
 const TEST_PLAN_ARTIFACT: &str = "test-plan";
@@ -258,10 +258,16 @@ fn layout(rest: &[String]) -> Option<i32> {
         Err(e) => return fail(e),
     };
     // scaffold tasks (`metadata.job`, such as the `wf` build the `setup` job does) carry no lane and are never packed
-    let tags = match read_tags(&ids) {
+    let mut tags = match read_tags(&ids) {
         Ok(t) => t,
         Err(e) => return fail(e),
     };
+    for (id, dependencies) in ids.iter().zip(&deps).filter(|(id, _)| !tags.get(*id).is_some_and(Lane::manual_only)) {
+        if let Some(dependency) = dependencies.iter().find(|dep| tags.get(*dep).is_some_and(Lane::manual_only)) {
+            return fail(format!("hosted task {id} depends on manual task {dependency}"));
+        }
+    }
+    tags.retain(|_, lane| !lane.manual_only());
     let keep: Vec<usize> = (0..ids.len()).filter(|i| tags.contains_key(&ids[*i])).collect();
     let ids: Vec<String> = keep.iter().map(|i| ids[*i].clone()).collect();
     let deps: Vec<Vec<String>> = keep.iter().map(|i| deps[*i].clone()).collect();
