@@ -26,8 +26,8 @@ runs:
     - uses: ./.github/actions/install-cache-bootstrap
       if: ${{ inputs.sccache-driver == 'blob' && (steps.bins.outputs.cache-hit != 'true' || inputs.pin-costs == 'true') }}
       with:
-        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-2782f293e/wf-cache-linux-x64.tar.gz
-        sha256: 13e5ffb243ce70389586ae70025b13312707ca06ef17720f664b9a223a6192b0
+        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-8ddef92c1/wf-cache-linux-x64.tar.gz
+        sha256: e7acced73e0501a2952592bf33326df405dd1627502b1951eaed1492d4360a3c
     - uses: ./.github/actions/sccache-cache
       if: ${{ steps.bins.outputs.cache-hit != 'true' }}
       env:

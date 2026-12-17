@@ -6009,3 +6009,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Hosted run 50040573934 rust-flow 20/28 failed before tests when the public release URL returned HTTP 403. The installer now tries the release API when the direct transport fails and checks the same upstream SHA-256 before extraction through either path. Both transfers are bounded.
 - Executed the actual action shell on arm64 with a simulated direct 403 and a live authenticated GitHub API read: sccache 0.10.0 installed in 1.88 s. A local fixture for the direct path installed in 0.40 s, and a bad checksum failed before the binary was installed. Shell and workflow lint passed. The Linux x64 archive was also downloaded and independently verified against its published checksum.
+
+### 2026-12-17 — #131 setup bootstrap with wide logs
+
+- Hosted run 50044405330 emitted the `cargo.build.timings` record for 167 crates. Its setup finished in 337 s with 375 compiler hits, 76 misses and no write errors. The earlier pinned bootstrap still produced the legacy compiler lines in this run.
+- Refreshed the pin from that setup job's verified `clis` artifact 17111211518 (SHA-256 `47768a6568ec2ef99c3806e63979c0397d37ffc9e3f7ef77908eaf6c9f7309b0`). The new static Linux x64 build includes wide cache records and native Backblaze usage collection. The published asset is 12,865,952 bytes. The exact bootstrap installation step downloaded, verified and extracted it in 1.13 s (one local sample), with byte identity to the hosted executable.
