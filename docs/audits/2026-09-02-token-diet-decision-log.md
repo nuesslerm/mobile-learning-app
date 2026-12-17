@@ -6208,3 +6208,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Vitest's shard sequencer established a baseline of 45 Tamagui app files and 86 related files per alternate skin. The generated plan preserved all 303 file and skin pairs exactly once through 65 module targets. One local Nx graph took 4.89 s. The pinned planner took 7.04 s and picked all 65 owners once. The agent gate's target lookup also found the app shell module and all nine of its owned files.
 - At parallelism two, local cold wall times were 58.22 s for Tamagui, 127.79 s for Orca, 143.26 s for React Native and 134.35 s for shadcn. The shadcn run exposed a live flow-report fetch in the dashboard render-budget test. With the gateway fixture installed and the loaded view used as the readiness point, that exact task passed 72 tests with its existing three skips in 20.1 s. The combined evidence covers 2,201 passes and 165 existing skips.
+
+### 2026-12-17 — #131 report rated Cloudflare R2 usage
+
+- One command sample went from 6.97 s for estimates and observations to 8.35 s with rated R2 billing and coverage fetched in parallel. The existing vault token returned USD 0.00 for the December 5 to January 5 cycle. Cloudflare rated 4.919 GB-month through December 17 and 37,836 Class A plus 550,367 Class B requests through December 16. The dashboard can show that total alongside the separate live-storage observation.
+- Six parsing fixtures passed, including incomplete billing coverage, mixed currencies and duplicate charge rows. The dashboard passed its typecheck and all 36 tests. Provider-side billing updates daily, so the rated result establishes the billing watermark for later admission work.

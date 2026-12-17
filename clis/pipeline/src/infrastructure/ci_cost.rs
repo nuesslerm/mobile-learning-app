@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 mod b2;
+mod r2_billing;
 
 const GB: f64 = 1e9;
 const CLOUDFLARE_ACCOUNT: &str = "93139439d2cb4fccc37162d404fd4160";
@@ -48,6 +49,8 @@ fn attach_rates(row: &mut Value, provider: &str) {
         let rates = match item["category"].as_str() {
             Some("storage") => vec![format!("{} {} / GB-month", prices.currency, price.storage_gb_month)],
             Some("requests") => vec![format!("{} {} / million Class A; {} / million Class B", prices.currency, price.class_a_per_million, price.class_b_per_million)],
+            Some("class-a") => vec![format!("{} {} / million Class A", prices.currency, price.class_a_per_million)],
+            Some("class-b") => vec![format!("{} {} / million Class B", prices.currency, price.class_b_per_million)],
             Some("egress") => vec![format!("{} {} / GB; account allowances apply", prices.currency, price.egress_gb)],
             _ => Vec::new(),
         };
@@ -105,12 +108,11 @@ fn graphql(token: &str, query: &str) -> Result<Value, String> {
     graphql_account(data)
 }
 
-fn r2(token: Option<String>, now: &str) -> Value {
-    let Some(token) = token else { return unavailable("r2", "Cloudflare account", "CLOUDFLARE_COST_READ_TOKEN does not resolve", now) };
+fn r2_usage(token: &str, now: &str) -> Value {
     let attempt = || -> Result<Value, String> {
         let from = month_start()?;
         let query = format!("{{viewer{{accounts(filter:{{accountTag:\"{CLOUDFLARE_ACCOUNT}\"}}){{storage:r2StorageAdaptiveGroups(limit:10000,filter:{{date_geq:\"{}\"}},orderBy:[datetime_DESC]){{dimensions{{datetime bucketName}} max{{payloadSize metadataSize}}}} ops:r2OperationsAdaptiveGroups(limit:100,filter:{{date_geq:\"{from}\"}}){{dimensions{{actionType}} sum{{requests}}}} bandwidth:r2BandwidthUsageAdaptiveGroups(limit:1,filter:{{date_geq:\"{from}\"}}){{sum{{bytesDownload}}}}}}}}}}", &now[..10]);
-        let account = graphql(&token, &query)?;
+        let account = graphql(token, &query)?;
         let storage = account["storage"].as_array().ok_or("Cloudflare omitted storage")?;
         if storage.is_empty() || storage.len() >= 10000 { return Err("Cloudflare storage samples absent or truncated".into()); }
         let mut buckets = std::collections::BTreeMap::new();
@@ -152,6 +154,19 @@ fn r2(token: Option<String>, now: &str) -> Value {
         Ok(row)
     };
     attempt().unwrap_or_else(|why| unavailable("r2", "Cloudflare account", &why, now))
+}
+
+fn r2(token: Option<String>, now: &str) -> Value {
+    let Some(token) = token else { return unavailable("r2", "Cloudflare account", "CLOUDFLARE_COST_READ_TOKEN does not resolve", now) };
+    std::thread::scope(|scope| {
+        let billing = scope.spawn(|| r2_billing::collect(&token));
+        let mut row = r2_usage(&token, now);
+        match billing.join().expect("R2 billing collector") {
+            Ok(bill) => r2_billing::record(&mut row, bill),
+            Err(error) => row["reason"] = json!(format!("Rated R2 usage unavailable: {error}. {}", row["reason"].as_str().unwrap_or_default())),
+        }
+        row
+    })
 }
 
 fn b2(credential: Option<String>, now: &str) -> Value {

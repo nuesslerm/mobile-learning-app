@@ -7,6 +7,7 @@ import { readJson, usePolling } from "./data";
 const costsUrl = new URL("costs.v1.json", document.baseURI).href;
 const LABELS: Record<string, string> = { azure: "Azure Blob", r2: "Cloudflare R2", b2: "Backblaze B2", supabase: "Supabase Postgres", neon: "Neon Postgres" };
 const SOURCES: Record<string, string> = { billed: "actual billed total", "usage-at-list-price": "usage estimate", estimate: "estimate" };
+const COMPONENTS: Record<string, string> = { "class-a": "Class A requests", "class-b": "Class B requests" };
 
 async function readCosts(signal: AbortSignal): Promise<CostSnapshot> {
   return parseCosts(await readJson(costsUrl, signal));
@@ -16,7 +17,7 @@ function Component({ item }: { item: CostComponent }) {
   const usage = item.usage;
   const measured = usage ? `${usage.unit.startsWith("bytes") ? bytesLabel(usage.value) : usage.value.toLocaleString()} ${usage.unit.startsWith("bytes") ? (usage.unit === "bytes-lower-bound" ? "minimum" : "measured") : usage.unit}` : null;
   return <li>
-    <strong>{item.category}: {item.amount === null ? "cost unavailable" : `${moneyLabel(item.amount, item.currency)} ${item.status}`}</strong>
+    <strong>{COMPONENTS[item.category] ?? item.category}: {item.amount === null ? "cost unavailable" : `${moneyLabel(item.amount, item.currency)} ${item.status}`}</strong>
     <small>{item.basis}{measured ? ` · ${measured}` : ""}</small>
     <small>{item.source}{usage?.observedAt ? ` · observed ${usage.observedAt}` : ""}</small>
     {item.rates.map((rate) => <small key={rate}>List rate: {rate}</small>)}
