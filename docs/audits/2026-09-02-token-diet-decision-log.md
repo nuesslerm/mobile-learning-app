@@ -6346,3 +6346,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - The previous hosted exact cache hit spent 38.3 s checking out and trimming the pinned reference repositories in the mixed integration shard. The trim removed the restored packs. Cold preparation now applies the configured sparse paths before checking out the exact commits. The cache key includes the sparse configuration and both Git links.
 - The controlled fixture showed that the old entry could not recreate a sparse tree with Git fetching disabled. The new entry recreated both trees offline. Removing a restored Git directory failed closed, and changing only the sparse configuration changed the key.
 - The exact production shell fetched and staged both repositories at their actual pinned commits in 36.586 s on the Mac. A clean checkout restored both working trees byte for byte in 5.946 s with no Git network packets. Actionlint, shell parsing and zero workflow drift passed. Hosted timings are pending.
+
+### 2026-12-18 — #131 name the shared cache setup by its purpose
+
+- The old Azure label still appeared on the R2-only [seven-artifact replay](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50181144805/job/154754070617). The job logged `AZURE_REQUIRED=false`, skipped Azure login and restored all seven outputs from R2.
+- The one-sample workflow comparison covered nine generated and two handwritten call sites. Normalizing the name and action path reproduced the previous YAML byte for byte. The action body and all inputs stayed identical. All 36 CI dashboard unit and contract tests passed.

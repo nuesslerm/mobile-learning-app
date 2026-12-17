@@ -14,7 +14,7 @@ fn the_e2e_workflow_requires_blob_cache_before_it_probes_for_cached_results() {
     let workflow = &docs[0];
     // When the cache configuration and replay probe steps are read
     let steps = workflow["jobs"]["e2e-tests"]["steps"].as_vec().unwrap();
-    let cache = steps.iter().position(|s| s["uses"].as_str() == Some("./.github/actions/azure-nx-cache")).unwrap();
+    let cache = steps.iter().position(|s| s["uses"].as_str() == Some("./.github/actions/configure-nx-cache")).unwrap();
     let probe = steps.iter().position(|s| s["name"].as_str() == Some("Which e2e tests")).unwrap();
     let step = &steps[cache];
     // Then the default shared cache is configured before the probe, with no conditional or permissive failure path

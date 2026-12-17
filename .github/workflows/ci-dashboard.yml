@@ -63,7 +63,8 @@ jobs:
         with:
           manager: pnpm
           mode: restore
-      - uses: ./.github/actions/azure-nx-cache
+      - name: Configure shared build cache
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}

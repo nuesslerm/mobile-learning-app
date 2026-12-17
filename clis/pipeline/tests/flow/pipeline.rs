@@ -1022,7 +1022,8 @@ fn a_pinned_lane_runs_only_its_exact_nx_tasks_even_when_its_name_is_new() {
 #[test]
 fn cache_authentication_follows_the_enabled_store_profile() {
     // Given the composite cache action and a vault double
-    let path = crate::support::repo_root().join(".github/actions/azure-nx-cache/action.yml");
+    let root = crate::support::repo_root();
+    let path = root.join(".github/actions/configure-nx-cache/action.yml");
     let action = yaml_rust2::YamlLoader::load_from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let steps = action[0]["runs"]["steps"].as_vec().unwrap();
     let decision = steps.iter().find(|step| step["id"].as_str() == Some("provider")).unwrap()["run"].as_str().unwrap();
@@ -1038,6 +1039,7 @@ fn cache_authentication_follows_the_enabled_store_profile() {
         std::fs::write(&output, "").unwrap();
         let result = waits::output(std::process::Command::new("bash").args(["-eo", "pipefail", "-c", decision])
             .env("PATH", &path).env("GITHUB_OUTPUT", &output)
+            .env("GITHUB_WORKSPACE", &root)
             .env("VAULT_FIXTURE", profile.to_string()).env("BWS_CI_DEPLOY_ACCESS_TOKEN", "fixture-token")
             .env_remove("BUILD_CACHE_READ_STORES"), std::time::Duration::from_secs(30)).unwrap();
         assert!(result.stdout.is_empty(), "the action must keep profile values out of the log");
@@ -1308,7 +1310,7 @@ fn given_hosted_test_workflows_when_cache_and_artifact_steps_are_read_then_only_
     for path in ["ci-compiled-graph.yml", "e2e-tests.yml"] {
         // When their cache steps are read, Then each configures the shared cache without restoring an Nx archive
         let workflow = read(&format!("workflows/{path}"));
-        assert!(workflow.contains("uses: ./.github/actions/azure-nx-cache"), "{path}");
+        assert!(workflow.contains("uses: ./.github/actions/configure-nx-cache"), "{path}");
         assert!(!workflow.contains("uses: ./.github/actions/nx-cache"), "{path}");
         assert!(!workflow.contains("path: .nx/cache"), "{path}");
     }

@@ -76,7 +76,8 @@ jobs:
         with:
           manager: cargo
           mode: restore
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -150,7 +151,8 @@ jobs:
           wf-source: artifact
           ts-client-id: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}"
           ts-secret: "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -220,7 +222,8 @@ jobs:
         with:
           job: web-export
           tailnet: "false"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -284,7 +287,8 @@ jobs:
           job: "cli-e2e-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -344,7 +348,8 @@ jobs:
           for tool in playwright rust references; do
           grep -Eq "^${tool}=(true|false)$" "$GITHUB_OUTPUT" || { echo "::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT"; exit 1; }
           done
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -380,7 +385,8 @@ jobs:
           job: "node-checks-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -421,7 +427,8 @@ jobs:
           job: "node-flow-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -462,7 +469,8 @@ jobs:
           job: "rust-checks-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"
@@ -504,7 +512,8 @@ jobs:
           job: "rust-flow-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: "Configure shared build cache"
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
         with:
           azure-enabled: "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}"

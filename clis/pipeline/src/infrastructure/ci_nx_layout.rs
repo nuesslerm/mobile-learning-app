@@ -430,7 +430,7 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"name": "pnpm install, beside runner preparation", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
         json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
         json!({"id": "cargo-packages", "uses": "./.github/actions/package-cache", "with": {"manager": "cargo", "mode": "restore"}}),
-        azure_nx_cache_step(),
+        configure_nx_cache_step(),
         json!({"name": "pnpm install, joined", "run": join}),
         json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "Enforce build cache policy", "run": "wf check --build-cache"}),
@@ -454,7 +454,7 @@ fn web_export_job(_template: &Value) -> Value {
     json!({"id": WEB_EXPORT, "name": "Expo deploy · web export", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
         {"uses": "./.github/actions/setup-job", "with": {"job": "web-export", "tailnet": "false"}},
-        azure_nx_cache_step(),
+        configure_nx_cache_step(),
         {"name": "The urls the backends will have", "run": "jq -n --arg bearer e2e-loopback-bearer '{backends: [{env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: \"http://127.0.0.1:8789\", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}}, {env: {EXPO_PUBLIC_AGENT_BASE_URL: \"http://127.0.0.1:8787\"}}]}' > \"$RUNNER_TEMP/backends.json\""},
         {"name": "Export the web app", "timeout-minutes": 15, "uses": "./.github/actions/web-export", "with": {"betterstack-token": "${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}", "betterstack-host": "${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}"}},
         {"name": "Upload the web export", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": WEB_EXPORT_ARTIFACT, "path": "frontend/mla-tamagui/dist", "retention-days": 2, "if-no-files-found": "error"}}
@@ -467,7 +467,7 @@ fn eas_android_job() -> Value {
     json!({"id": "eas-android", "name": "Expo deploy · EAS Update", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
         {"uses": "./.github/actions/setup-job", "with": {"job": "eas-android", "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
-        azure_nx_cache_step(),
+        configure_nx_cache_step(),
         {"id": "publish", "name": "Publish the EAS Update the Android e2e tests load", "env": {
             "WF_NATIVE_UPDATE_BRANCH": "e2e", "EXPO_PUBLIC_DEVICE_LAB": "1", "EXPO_PUBLIC_BUOY": "off", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL": "http://10.0.2.2:8789", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN": "e2e-loopback-bearer",
             "EXPO_PUBLIC_AGENT_BASE_URL": "http://10.0.2.2:8787", "EXPO_PUBLIC_VM_OPS_API_BASE_URL": "http://127.0.0.1:1",
@@ -504,8 +504,8 @@ const NEEDS_SCRIPT: &str = concat!(
 );
 
 /// The Nx cache driver config for wf, and the Azure sign-in it needs on a push to dev.
-fn azure_nx_cache_step() -> Value {
-    json!({"uses": "./.github/actions/azure-nx-cache", "timeout-minutes": 2, "with": {"azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}})
+fn configure_nx_cache_step() -> Value {
+    json!({"name": "Configure shared build cache", "uses": "./.github/actions/configure-nx-cache", "timeout-minutes": 2, "with": {"azure-enabled": "${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}", "identity": "${{ vars.AZURE_NX_CACHE_IDENTITY }}"}})
 }
 
 /// One matrix job for a runtime lane: a shard per entry the `lanes` job wrote, each dealing the shared plan by measured seconds.
@@ -565,7 +565,7 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
         steps.push(json!({"id": "needs", "name": "Which tools this shard needs", "env": {"LANE": class_name, "SHARD": (index + 1).to_string(), "COUNT": shards.to_string()}, "run": NEEDS_SCRIPT}));
         tools["playwright"] = json!("${{ steps.needs.outputs.playwright }}");
     }
-    steps.push(azure_nx_cache_step());
+    steps.push(configure_nx_cache_step());
     if tools.as_object().is_some_and(|t| !t.is_empty()) {
         steps.push(json!({"uses": "./.github/actions/install-test-deps", "with": tools}));
     }
@@ -664,7 +664,7 @@ mod tests {
         assert_eq!(steps[build]["with"]["prepare-artifact"], true);
         assert!(steps[plan]["run"].as_str().unwrap().contains("--pin-weights"));
         assert!(plan < at(&|s| s["with"]["name"] == "clis"));
-        assert!(at(&|s| s["uses"] == "./.github/actions/azure-nx-cache") < build);
+        assert!(at(&|s| s["uses"] == "./.github/actions/configure-nx-cache") < build);
         assert!(steps[install]["run"].as_str().unwrap().ends_with(") &"));
         let upload = steps.last().unwrap();
         assert_eq!(upload["uses"], "./.github/actions/hosted-stats");
@@ -720,7 +720,7 @@ mod tests {
         let tests = at(&|s| s["name"] == "integration");
         // Then runner setup installs the compiler wrapper and the shared configuration precedes the tests
         let setup = at(&|s| s["uses"] == "./.github/actions/setup-job");
-        let cache = at(&|s| s["uses"] == "./.github/actions/azure-nx-cache");
+        let cache = at(&|s| s["uses"] == "./.github/actions/configure-nx-cache");
         assert!(setup < cache && cache < tests);
         // And the shard's tools are read from the plan before they are installed, Chromium following the answer
         let needs = at(&|s| s["id"] == "needs");
@@ -736,7 +736,7 @@ mod tests {
             // When the generated job is built.
             let job = lane_matrix_job(name, &template_of(&tags));
             let steps = job["steps"].as_array().unwrap();
-            let config = steps.iter().find(|step| step["uses"] == "./.github/actions/azure-nx-cache").unwrap();
+            let config = steps.iter().find(|step| step["uses"] == "./.github/actions/configure-nx-cache").unwrap();
             // Then both layers use shared blobs and configuration failure cannot be ignored.
             assert!(config["with"].get("driver").is_none());
             assert!(config["with"].get("sccache-driver").is_none());
@@ -751,7 +751,7 @@ mod tests {
         let publish = steps.iter().find(|s| s["id"] == json!("publish")).unwrap();
         assert_eq!(publish["env"]["WF_NATIVE_UPDATE_BRANCH"], json!("e2e"));
         assert!(publish["run"].as_str().unwrap().contains("wf cache nx -- wf ship eas --platform android --branch e2e --pointer"));
-        assert!(steps.iter().any(|s| s["uses"] == "./.github/actions/azure-nx-cache"));
+        assert!(steps.iter().any(|s| s["uses"] == "./.github/actions/configure-nx-cache"));
         assert!(steps.iter().any(|s| s["with"]["name"] == json!("eas-pointer")));
     }
 

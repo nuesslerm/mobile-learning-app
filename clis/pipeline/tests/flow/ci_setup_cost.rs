@@ -70,7 +70,7 @@ fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_i
 #[test]
 fn given_a_hosted_job_when_cache_is_configured_then_both_layers_use_blobs() {
     // Given the composite action and a runner home
-    let source = read(".github/actions/azure-nx-cache/action.yml");
+    let source = read(".github/actions/configure-nx-cache/action.yml");
     let yaml = yaml_rust2::YamlLoader::load_from_str(&source).unwrap();
     let steps = yaml[0]["runs"]["steps"].as_vec().unwrap();
     let write = steps.iter().find(|step| step["name"].as_str() == Some("Write the cache driver config for wf")).unwrap()["run"].as_str().unwrap();

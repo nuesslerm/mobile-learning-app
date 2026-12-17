@@ -167,7 +167,8 @@ jobs:
       - name: Point the tests at the downloaded EAS pointers
         if: ${{ steps.eas_pointer.outcome == 'success' }}
         run: echo "WF_EAS_POINTER_DIR=$RUNNER_TEMP/eas-pointer" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/azure-nx-cache
+      - name: Configure shared build cache
+        uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 4
         with:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}

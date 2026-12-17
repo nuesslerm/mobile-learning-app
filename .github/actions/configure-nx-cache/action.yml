@@ -1,4 +1,4 @@
-name: Configure Nx cache
+name: Configure shared build cache
 description: Write the cache drivers for wf and sign in to Azure when the enabled cache profile uses it.
 inputs:
   azure-enabled:

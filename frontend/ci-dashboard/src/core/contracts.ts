@@ -399,7 +399,7 @@ export const WALL_PHASES: { id: WallPhaseId; label: string; color: string; hint:
   { id: "checkoutS", label: "Checkout", color: "#d2a8ff", hint: "actions/checkout (git fetch + ref checkout)" },
   { id: "setupJobS", label: "Setup Job", color: "#9575ff", hint: "setup-job / hosted-setup (Node, Bun, Rust, wf, pnpm)" },
   { id: "installDepsS", label: "Install Deps", color: "#78b7ff", hint: "install-test-deps (reference trees & Playwright)" },
-  { id: "cacheS", label: "Cache", color: "#5ce1e6", hint: "azure-nx-cache & sccache-cache restore/save" },
+  { id: "cacheS", label: "Cache", color: "#5ce1e6", hint: "Shared Nx and compiler cache setup" },
   { id: "buildTestsS", label: "Build & Tests", color: "#6ee7c0", hint: "Flow, typecheck, lint, unit, E2E & build targets" },
   { id: "otherShortS", label: "Other / <5s", color: "#8c96ab", hint: "Hosted stats, comments, post steps & unmeasured <5s gap" },
   { id: "queueHandoverS", label: "Queue & Handover", color: "#f3c878", hint: "Runner queue wait & gaps between sequential jobs" },
