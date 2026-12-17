@@ -131,8 +131,7 @@ pub fn seeding(stderr: &str) -> Result<(), String> {
     if let Some(line) = stderr.lines().find(|l| l.contains("build cache reads only for this run")) {
         return Err(line.trim().to_string());
     }
-    for line in stderr.lines().filter(|l| l.starts_with("wf: build cache {")) {
-        let stats: serde_json::Value = serde_json::from_str(&line["wf: build cache ".len()..]).unwrap_or_default();
+    for stats in stderr.lines().filter_map(wf_bucket::cache_runs::stats_from_line) {
         if let Some(why) = stats["degraded"].as_str() {
             return Err(format!("the cache went cold ({why})"));
         }
@@ -147,8 +146,7 @@ pub fn seeding(stderr: &str) -> Result<(), String> {
 /// stage's cache lines; `None` when the stage wrote nothing it could look up.
 pub fn seeded_counts(stderr: &str) -> Option<(u64, u64)> {
     let mut sum: Option<(u64, u64)> = None;
-    for line in stderr.lines().filter(|l| l.starts_with("wf: build cache {")) {
-        let stats: serde_json::Value = serde_json::from_str(&line["wf: build cache ".len()..]).unwrap_or_default();
+    for stats in stderr.lines().filter_map(wf_bucket::cache_runs::stats_from_line) {
         if let (Some(checked), Some(present)) = (stats["seeded"]["checked"].as_u64(), stats["seeded"]["present"].as_u64()) {
             let (p, c) = sum.unwrap_or((0, 0));
             sum = Some((p + present, c + checked));
@@ -181,7 +179,7 @@ fn run_stage(mut cmd: Command, to_dev: bool) -> (bool, Result<(), String>, Optio
     if let Some(err) = child.stderr.take() {
         for line in std::io::BufReader::new(err).lines().map_while(Result::ok) {
             eprintln!("{line}");
-            if to_dev && (line.starts_with("wf: build cache") || line.contains("reads only for this run")) {
+            if to_dev && (line.contains("reads only for this run") || wf_bucket::cache_runs::stats_from_line(&line).is_some()) {
                 seen.push_str(&line);
                 seen.push('\n');
             }

@@ -16,6 +16,7 @@ use blob_cache::domain::{self, Budget, Generation, Kind, Pins, Refusal, WriteFac
 use blob_cache::domain::Stats;
 use blob_cache::{placement, Cache, NxServer, Put, SccacheServer, Writes};
 use crate::infrastructure::ci_metrics::{self, Gauges};
+use serde_json::{json, Value};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -309,6 +310,23 @@ fn healthy(stats: &Stats) -> Result<(), String> {
     }
 }
 
+fn log_session(kind: &str, seconds: f64, store: Value, compiler: Option<CompilerCounts>, webdav: Value, result: &Result<(), String>) {
+    ci_metrics::wide_event(if result.is_ok() { "info" } else { "error" }, "cache.session.finished", json!({
+        "schemaVersion": 1,
+        "kind": kind,
+        "outcome": if result.is_ok() { "ok" } else { "error" },
+        "reason": result.as_ref().err(),
+        "durationMs": (seconds * 1000.0).round(),
+        "runId": std::env::var("GITHUB_RUN_ID").ok(),
+        "runAttempt": std::env::var("GITHUB_RUN_ATTEMPT").ok().and_then(|value| value.parse::<u32>().ok()),
+        "job": std::env::var("WF_CI_JOB_NAME").or_else(|_| std::env::var("GITHUB_JOB")).ok(),
+        "commit": std::env::var("GITHUB_SHA").ok(),
+        "store": store,
+        "compiler": compiler.map(|counts| json!({"hits": counts.hits, "misses": counts.misses, "writeErrors": counts.write_errors})),
+        "webdav": webdav,
+    }));
+}
+
 impl Shim {
     pub fn finish(mut self) -> Result<(), String> {
         self.drain()
@@ -323,11 +341,11 @@ impl Shim {
             cache.verify_written();
             let stats = cache.stats();
             let json = stats.to_json();
-            eprintln!("wf: build cache {json}");
             crate::infrastructure::cache_runs::record(&json);
-            if self.required_nx { result = healthy(&stats); }
+            let health = healthy(&stats);
+            log_session(if nx { "nx" } else { "shared" }, seconds, json, None, Value::Null, &health);
+            if self.required_nx { result = health; }
             if nx {
-                store_events("nx", &stats);
                 gauges.store("nx", &stats).set("ci.cache.step_seconds", "nx", "run", seconds);
             }
         }
@@ -338,17 +356,25 @@ impl Shim {
             compiles.server.stop();
             compiles.cache.verify_written();
             let stats = compiles.cache.stats();
-            eprintln!("wf: compile cache {}", serde_json::json!({ "gets": served.gets, "puts": served.puts, "failures": failures, "store": stats.to_json() }));
-            if let Err(why) = healthy(&stats) { result = Err(why); }
-            if failures > 0 { result = Err("required compiler cache refused a request".into()); }
-            store_events("sccache", &stats);
+            let mut health = healthy(&stats);
+            if failures > 0 { health = Err("required compiler cache refused a request".into()); }
             gauges.store("sccache", &stats).set("ci.cache.step_seconds", "sccache", "run", seconds);
-            match stopped {
-                Ok(counts) => for (outcome, n) in counts {
-                    if outcome == "write-error" && n > 0.0 { result = Err("required compiler cache lost writes".into()); }
-                    gauges.set("ci.cache.requests", "sccache-compiler", outcome, n);
-                },
-                Err(why) => result = Err(why),
+            let compiler = match stopped {
+                Ok(counts) => {
+                    if counts.write_errors > 0 { health = Err("required compiler cache lost writes".into()); }
+                    for (outcome, n) in [("hit", counts.hits), ("miss", counts.misses), ("write-error", counts.write_errors)] {
+                        gauges.set("ci.cache.requests", "sccache-compiler", outcome, n as f64);
+                    }
+                    Some(counts)
+                }
+                Err(why) => {
+                    health = Err(why);
+                    None
+                }
+            };
+            log_session("sccache", seconds, stats.to_json(), compiler, json!({"gets": served.gets, "puts": served.puts, "failures": failures}), &health);
+            if health.is_err() {
+                result = health;
             }
         }
         gauges.send();
@@ -407,24 +433,24 @@ fn start_sccache(compiles: &Compiles) -> Result<(), String> {
     Ok(())
 }
 
-/// Stops the sccache server of this run and prints its own hit and miss counts, the numbers a cold-versus-warm comparison needs.
-fn stop_sccache(compiles: &Compiles) -> Result<Vec<(&'static str, f64)>, String> {
+struct CompilerCounts {
+    hits: u64,
+    misses: u64,
+    write_errors: u64,
+}
+
+fn stop_sccache(compiles: &Compiles) -> Result<CompilerCounts, String> {
     let port = compiles.port.to_string();
     let stats = waits::output(Command::new("sccache").arg("--stop-server").env("SCCACHE_SERVER_PORT", &port).env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url()).stdin(Stdio::null()), std::time::Duration::from_secs(600));
-    let mut counts = Vec::new();
-    if let Ok(out) = stats {
-        if !out.status.success() { return Err("required compiler cache did not stop cleanly".into()); }
-        let text = String::from_utf8_lossy(&out.stdout);
-        let pick = |label: &str| text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split_whitespace().last()).and_then(|v| v.parse::<u64>().ok()).ok_or_else(|| format!("required compiler cache did not report {label}"));
-        let (hits, misses, errors) = (pick("Cache hits  ")?, pick("Cache misses  ")?, pick("Cache write errors")?);
-        eprintln!("wf: sccache {}", serde_json::json!({ "hits": hits.to_string(), "misses": misses.to_string(), "writeErrors": errors.to_string() }));
-        if hits + misses > 0 && errors == 0 && compiles.server.served().gets == 0 {
-            return Err("compiler requests bypassed the required shared cache".into());
-        }
-        counts = vec![("hit", hits as f64), ("miss", misses as f64), ("write-error", errors as f64)];
+    let out = stats.map_err(|_| "required compiler cache did not report final statistics")?;
+    if !out.status.success() { return Err("required compiler cache did not stop cleanly".into()); }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let pick = |label: &str| text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split_whitespace().last()).and_then(|v| v.parse::<u64>().ok()).ok_or_else(|| format!("required compiler cache did not report {label}"));
+    let (hits, misses, write_errors) = (pick("Cache hits  ")?, pick("Cache misses  ")?, pick("Cache write errors")?);
+    if (hits > 0 || misses > 0) && write_errors == 0 && compiles.server.served().gets == 0 {
+        return Err("compiler requests bypassed the required shared cache".into());
     }
-    if counts.is_empty() { return Err("required compiler cache did not report final statistics".into()); }
-    Ok(counts)
+    Ok(CompilerCounts { hits, misses, write_errors })
 }
 
 /// The env a run gives Nx: the shim's, or nothing.

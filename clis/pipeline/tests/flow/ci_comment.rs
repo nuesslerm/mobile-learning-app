@@ -948,6 +948,45 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     assert_eq!(out["stages"][0], json!({ "job": "flow-tests", "stage": "flow-tests", "replayed": 5, "tasks": 5 }));
 }
 
+#[test]
+fn given_legacy_and_wide_cache_sessions_when_reported_then_task_and_compiler_counters_are_counted_once() {
+    let github = Github::start();
+    let jobs = json!([job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
+    let nx = json!({
+        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"nx","outcome":"error",
+        "durationMs":100,"runId":"77","runAttempt":1,"job":"flow-tests","commit":SHA,
+        "store":{"hits":1,"misses":3,"puts":2,"quotaExceeded":1,"seeded":{"checked":2,"present":1}},
+        "compiler":null,"webdav":null
+    });
+    let sccache = json!({
+        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"sccache","outcome":"ok",
+        "durationMs":200,"runId":"77","runAttempt":1,"job":"flow-tests","commit":SHA,
+        "store":{"hits":99,"misses":1,"puts":3},
+        "compiler":{"hits":8,"misses":0,"writeErrors":0},"webdav":{"gets":8,"puts":3,"failures":0}
+    });
+    let log = format!(
+        r#"2026-10-23T10:00:08.0000000Z wf: build cache {{"hits":9,"misses":1,"puts":1}}
+2026-10-23T10:00:08.1000000Z ts=1792749608 level=info source=ci-cache msg="cache.run" kind=nx hits=9 misses=1 puts=1 degraded=no seeded_checked=1 seeded_present=1
+2026-10-23T10:00:08.2000000Z wf: sccache {{"hits":"1","misses":"1","writeErrors":"0"}}
+2026-10-23T10:00:08.3000000Z crate-pipeline: {nx}
+2026-10-23T10:00:08.4000000Z crate-pipeline: {sccache}
+"#
+    );
+    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &log);
+
+    let comment = github.comment_wf(&["--dry-run"]);
+    assert_eq!(comment.exit_code, 0, "{}{}", comment.stdout, comment.stderr);
+    let body = last_json(&comment);
+    assert!(body["body"].as_str().unwrap().contains("build cache 71% (10/14) · Nx tasks replayed - · sccache 90% (9/10)"), "{body}");
+    let health = health_wf(&github, "push");
+    let health_body = last_json(&health);
+    assert_eq!(health.exit_code, 1, "{}{}", health.stdout, health.stderr);
+    let findings = health_body["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{health_body}");
+    assert!(findings.iter().any(|f| f["kind"] == "rejected-write" && f["detail"].as_str().unwrap().contains("Object Storage is full")), "{health_body}");
+    assert!(findings.iter().any(|f| f["kind"] == "seeded-lost" && f["detail"].as_str().unwrap().contains("nx seeded 1 of 2")), "{health_body}");
+}
+
 fn typecheck_log(task: &str) -> String {
     format!("2026-10-23T10:00:08.0000000Z wf: nx ledger {{\"tasks\":[{{\"task\":\"{task}\",\"hash\":\"12495670247005852844\",\"outcome\":\"ran\",\"ms\":1260,\"passed\":true}}]}}
 2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=typecheck ran=1 replayed=0 replay_ratio=0.00

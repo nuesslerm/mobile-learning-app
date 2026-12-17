@@ -256,7 +256,11 @@ fn nx_runs_a_command_with_the_nx_server_in_its_environment_and_returns_its_exit_
     // Then the command saw a loopback server, its exit code is the verb's, and the run ends with the build cache line
     assert_eq!(r.exit_code, 7, "{r:?}");
     assert!(r.stdout.trim().starts_with("http://127.0.0.1:"), "{r:?}");
-    assert!(r.stderr.contains("wf: build cache {"), "{r:?}");
+    let rows: Vec<_> = r.stderr.lines().filter_map(wf_bucket::cache_runs::session_from_line).collect();
+    assert_eq!(rows.len(), 1, "{r:?}");
+    assert_eq!(rows[0]["kind"], "nx");
+    assert_eq!(rows[0]["outcome"], "ok");
+    assert!(rows[0]["store"]["requests"].is_u64(), "{r:?}");
     assert!(!format!("{}{}", r.stdout, r.stderr).contains(TOKEN), "no verb prints a link: {r:?}");
 }
 
@@ -282,8 +286,13 @@ esac"#,
     let seen: Vec<&str> = r.stdout.split_whitespace().collect();
     assert_eq!(&seen[..2], ["sccache", "0"], "{r:?}");
     assert!(seen[2].starts_with("http://127.0.0.1:"), "{r:?}");
-    assert!(r.stderr.contains("wf: sccache {\"hits\":\"3\",\"misses\":\"1\",\"writeErrors\":\"0\"}"), "{r:?}");
-    assert!(r.stderr.contains("wf: compile cache {"), "{r:?}");
+    let rows: Vec<_> = r.stderr.lines().filter_map(wf_bucket::cache_runs::session_from_line).collect();
+    let compiles: Vec<_> = rows.iter().filter(|row| row["kind"] == "sccache").collect();
+    assert_eq!(compiles.len(), 1, "{r:?}");
+    let summary = compiles[0];
+    assert_eq!(summary["compiler"], serde_json::json!({"hits":3,"misses":1,"writeErrors":0}));
+    assert_eq!(summary["webdav"]["gets"], 1);
+    assert!(summary["store"]["latencyMs"]["get"]["n"].is_u64(), "{r:?}");
 }
 
 #[test]

@@ -5992,3 +5992,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - Hosted dashboard had no Backblaze storage figure when the serial S3 listing exceeded its budget. The same bucket-scoped key completed a native v4 probe in 3.785 s including authorization: 24,884 live objects, 27,733,566,549 bytes, three pages. The collector now uses that API with a 20 s total deadline, a 64-page cap, scoped authorization, strict responses and explicit unavailability for incomplete results.
 - Three parser and pagination fixtures passed. The rebuilt `wf` collected all five provider rows in 21.49 s including launcher/build overhead (one sample). B2 reported 27,740,902,052 live bytes and a $0.193 monthly storage estimate. Billing coverage and unit prices stayed the same. Setup keeps using the previous release until a verified hosted CLI artifact supplies an updated bootstrap.
+
+### 2026-12-17 — #131 wide CI cache events
+
+- A loopback cold/warm compile ran in 2.681 s and 2.016 s respectively (one sample each). Each recorded one sccache session event with typed compiler, WebDAV and store measurements. The cold compile missed once, stored one object, and the fresh warm compile hit once. Seeding and local gauges remain distinct from console records.
+- The cache flow suite passed all 74 tests. Two unrelated Git fixtures initially failed because global signing could not run in their temporary repository. Their setup now isolates the temporary repository from global Git config and checks every command result. The real commit continues using the configured signing key.
+- Nine report parser units and the mixed-format report/health fixture passed. The fixture verifies exact task and compiler totals and retained-object failures across historical lines and new events. The Cargo timing wrapper passed shell lint and fixtures for successful and failed timing collection.

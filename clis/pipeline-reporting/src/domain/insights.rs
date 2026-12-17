@@ -64,7 +64,15 @@ fn sccache_snapshot(line: &str) -> Option<(u64, u64, u64)> {
     Some((count("cache_hits")?, count("cache_misses")?, stats["cache_write_errors"].as_u64().unwrap_or(0)))
 }
 
-pub fn facts(log: &str) -> LogFacts {
+fn accumulate_sccache(total: &mut Option<(u64, u64, u64)>, counters: &Value) {
+    let n = |key: &str| counters[key].as_u64().or_else(|| counters[key].as_str()?.parse().ok()).unwrap_or(0);
+    let sum = total.get_or_insert((0, 0, 0));
+    sum.0 += n("hits");
+    sum.1 += n("misses");
+    sum.2 += n("writeErrors");
+}
+
+pub fn facts(log: &str, cache_session: fn(&str) -> Option<Value>) -> LogFacts {
     static COLOUR: OnceLock<Regex> = OnceLock::new();
     static TASK: OnceLock<Regex> = OnceLock::new();
     static SUITE: OnceLock<Regex> = OnceLock::new();
@@ -132,10 +140,10 @@ pub fn facts(log: &str) -> LogFacts {
             }
         } else if let Some(json) = bare.strip_prefix("wf: sccache ") {
             if let Ok(v) = serde_json::from_str::<Value>(json) {
-                let n = |key: &str| v[key].as_str().and_then(|s| s.parse::<u64>().ok()).or_else(|| v[key].as_u64()).unwrap_or(0);
-                let sum = out.sccache.unwrap_or((0, 0, 0));
-                out.sccache = Some((sum.0 + n("hits"), sum.1 + n("misses"), sum.2 + n("writeErrors")));
+                accumulate_sccache(&mut out.sccache, &v);
             }
+        } else if let Some(v) = cache_session(bare).filter(|v| v["kind"] == "sccache" && v["compiler"].is_object()) {
+            accumulate_sccache(&mut out.sccache, &v["compiler"]);
         } else if let Some((_, result)) = bare.strip_prefix("- **pnpm** (").and_then(|line| line.split_once("): ")) {
             out.pnpm = match result.split_once(", restored ").map(|(result, _)| result) {
                 Some("hit") => Some(PnpmRestore::Exact),
@@ -398,7 +406,7 @@ mod tests {
 
     #[test]
     fn given_a_log_when_read_then_tests_suites_tasks_runs_phases_and_sccache_come_out_with_their_numbers() {
-        let f = facts(LOG);
+        let f = facts(LOG, |_| None);
         assert_eq!(f.tests.len(), 2);
         assert_eq!((f.tests[0].0.as_str(), f.tests[0].1.as_str(), f.tests[0].2), ("crate-a", "slow::one", 150.5));
         assert_eq!(f.suites, [("crate-a".to_string(), 152.5), ("crate-b".to_string(), 9.25)]);
@@ -411,7 +419,7 @@ mod tests {
     #[test]
     fn given_an_azure_sccache_snapshot_when_read_then_compile_counts_include_each_language_once() {
         let log = r#"2026-11-30T11:30:44.6579157Z {"stats":{"compile_requests":1700,"cache_hits":{"counts":{"Rust":1036,"C/C++":242,"Assembler":210},"adv_counts":{"rust":1036}},"cache_misses":{"counts":{"Rust":5}},"cache_write_errors":0},"cache_location":"Multi-level (2 levels)"}"#;
-        assert_eq!(facts(log).sccache, Some((1488, 5, 0)));
+        assert_eq!(facts(log, |_| None).sccache, Some((1488, 5, 0)));
     }
 
     fn job(name: &str, started: i64, ended: i64, queued: i64) -> JobTime {
@@ -422,7 +430,7 @@ mod tests {
     fn given_jobs_run_one_after_another_when_the_time_is_split_then_the_gaps_between_them_are_the_waiting() {
         let jobs = [job("a", 0, 100, 0), job("b", 160, 400, 60), job("c", 400, 450, 0)];
         assert_eq!(busy_and_idle(&jobs), Some((450, 390, 60)));
-        let text = where_time_went(&jobs, &[("b".to_string(), facts(LOG))], false);
+        let text = where_time_went(&jobs, &[("b".to_string(), facts(LOG, |_| None))], false);
         assert!(text.contains("7m 30s wall") && text.contains("1m 00s waiting between them"), "{text}");
         assert!(text.contains("**b** 4m 00s") && text.contains("Waited for the runner: **b** 1m 00s"), "{text}");
         assert!(text.contains("slow::one") && text.contains("crate-a:cargo-flow"), "{text}");
@@ -431,7 +439,7 @@ mod tests {
     #[test]
     fn given_cache_figures_when_laid_out_then_the_whole_run_and_each_job_show_their_hit_rates_and_the_slowest_tasks_that_ran() {
         let rows = [CacheFacts { name: "flow".into(), build: Some((9, 1, 1, 63.0)), nx: Some((1, 3)), sccache: Some((4, 6, 2)), layers: Some((3, 33)), ..CacheFacts::default() }];
-        let text = cache_section(&rows, &[("flow".to_string(), facts(LOG))]);
+        let text = cache_section(&rows, &[("flow".to_string(), facts(LOG, |_| None))]);
         assert!(text.contains("build cache 90% (9/10)") && text.contains("Nx tasks replayed 33% (1/3)") && text.contains("sccache 40% (4/10)"), "{text}");
         assert!(text.contains("2 write errors") && text.contains("`crate-a:cargo-flow (flow)` 152.0 s"), "{text}");
     }

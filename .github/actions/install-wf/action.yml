@@ -104,7 +104,13 @@ runs:
         fi
         # the crates this build compiled, one CI unit each, so the report breaks the step down (U5e); best effort
         page="$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html"
-        if [ -n "${started_ms:-}" ] && [ -f "$page" ]; then "$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms" || true; fi
+        if [ -n "${started_ms:-}" ] && [ -f "$page" ]; then
+          ("$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms" || true) |
+            jq -c --arg runId "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" '
+              . + {msg:"cargo.build.timings", source:"ci-build", schemaVersion:1, runId:$runId, commit:$commit,
+                   ts:(now * 1000 | floor), level:(if .ok then "info" else "error" end),
+                   outcome:(if .ok then "ok" else "error" end)}' >&2
+        fi
         echo "$dir" >> "$GITHUB_PATH"
         echo "wf $tree at $dir"
     - uses: ./.github/actions/sccache-cache

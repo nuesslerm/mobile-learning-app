@@ -555,11 +555,11 @@ fn bucket_requests(bucket: &Bucket, method: &str) -> usize {
     bucket.requests().iter().filter(|r| r.starts_with(&format!("{method} ")) && !r.contains("probe/")).count()
 }
 
-/// The one `wf: build cache {...}` line of a run, as JSON.
+/// The one shared task cache session of a run.
 fn cache_stats(stderr: &str) -> Value {
-    let lines: Vec<&str> = stderr.lines().filter_map(|l| l.strip_prefix("wf: build cache {")).collect();
+    let mut lines: Vec<Value> = stderr.lines().filter_map(wf_bucket::cache_runs::stats_from_line).collect();
     assert_eq!(lines.len(), 1, "one stats line expected: {stderr}");
-    serde_json::from_str(&format!("{{{}", lines[0])).unwrap()
+    lines.pop().unwrap()
 }
 
 #[test]

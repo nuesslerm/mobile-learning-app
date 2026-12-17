@@ -12,6 +12,8 @@ Setup downloads a checksum-pinned cache bootstrap, compiles the current commit's
 
 `wf ci cost` reports Postgres and blob observations separately from billed totals and estimates. Its separate placement snapshot reserves unknown free allowances; assumptions are not billing evidence. Setup collects one placement snapshot before compilation, then passes that unchanged snapshot beside the tools to every downstream job.
 
+Each cache layer writes one `cache.session.finished` JSON record to the CI log. It includes the run, job, outcome, duration, and store counters. For sccache, `compiler` counts compiler requests and `webdav` counts requests to the local cache server. Provider hit totals can include retention checks. The diagnostic readers also understand historical bootstrap logs. Cargo emits the CI timing summary as `cargo.build.timings`.
+
 | Prefix | Required retention | Verified policy |
 |---|---:|---|
 | `nx/` | 14 days | Azure and B2 |

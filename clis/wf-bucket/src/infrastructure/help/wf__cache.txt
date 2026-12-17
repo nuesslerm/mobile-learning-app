@@ -23,8 +23,8 @@ every entry is disabled, nothing starts and Nx uses its local
 cache alone. The same shim also serves Rust
 compiles when `sccache` is on PATH: it adds RUSTC_WRAPPER=sccache, CARGO_INCREMENTAL=0
 (sccache refuses incremental compiles), a WebDAV endpoint on the loopback and its
-own server port to the Nx child, and prints `wf: compile cache {...}` and
-`wf: sccache {hits, misses}` when it stops. A compile's key includes the target
+own server port to the Nx child. Its final `cache.session.finished` event carries
+compiler counts and WebDAV requests separately from backing store activity. A compile's key includes the target
 directory path, so keep CARGO_TARGET_DIR the same between runs. WF_BLOB_CACHE=off, or
 "enabled": false in clis/blob-cache/data/budget.json, turns the cache off.
 
@@ -76,7 +76,9 @@ and node and pnpm are the versions mise.toml pins. Otherwise one stderr line
 gives the reason (`dirty`, `not-on-dev`, `tools-unpinned`) and the run reads
 only. The caps are in clis/blob-cache/data/budget.json.
 
-Every run ends with one stderr line, `wf: build cache <json>`:
+Each cache layer ends with one `cache.session.finished` JSON record on stderr.
+The record contains run/job context and the session outcome and duration. Its
+`store` field contains:
   {"hits": n, "misses": n, "puts": n, "skipped": n, "quotaExceeded": n, "droppedPuts": n,
    "lastFailure": null | {"class": "unreachable" | "credential" | "rejected" | "quota-exceeded", "status": n | null},
    "requests": n, "bytes": n,
@@ -99,7 +101,7 @@ sent it.
 
 Each operation also leaves one structured event on stderr (logfmt, source `ci-cache`):
 `cache.restore` / `cache.save` (pnpm, metro, with `error_class` and `error_status` when
-the store failed), `cache.run` (one per shim layer, with seeded_checked and seeded_present: how many of its writes the store holds when asked again), `cache.write.refused` (warn: why the
+the store failed), `cache.write.refused` (warn: why the
 run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
 `gate.seeding`, `nx.stage.summary`, `drift.report`, and `cache.event` (`wf cache event`: every restore and

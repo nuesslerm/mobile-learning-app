@@ -6,6 +6,25 @@ use std::path::{Path, PathBuf};
 const WINDOW_MS: i64 = 15 * 60 * 1000;
 const KEEP: usize = 50;
 
+/// Reads a current cache event from a standalone, timestamped or Nx-prefixed log line.
+pub fn session_from_line(line: &str) -> Option<Value> {
+    if !line.contains("cache.session.finished") {
+        return None;
+    }
+    let start = line.find('{')?;
+    let event: Value = serde_json::from_str(&line[start..]).ok()?;
+    (event["msg"] == "cache.session.finished" && event["source"] == "ci-cache" && event["schemaVersion"] == 1).then_some(event)
+}
+
+/// Shared-cache stats from the current log or a historical bootstrap.
+pub fn stats_from_line(line: &str) -> Option<Value> {
+    if let Some((_, stats)) = line.split_once("wf: build cache ") {
+        return serde_json::from_str(stats).ok();
+    }
+    let mut event = session_from_line(line)?;
+    matches!(event["kind"].as_str(), Some("nx" | "shared")).then(|| event["store"].take()).filter(Value::is_object)
+}
+
 /// Beside the sealed secrets copy: `WF_CACHE_DIR`, else `$XDG_CACHE_HOME/wf`, else `~/.cache/wf`.
 fn file() -> Option<PathBuf> {
     let base = std::env::var_os("WF_CACHE_DIR")

@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 use std::time::Duration;
+use wf_bucket::cache_runs;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { flags: &["dry-run"], positional: Positional::None, ..Spec::NONE };
@@ -279,6 +280,7 @@ fn is_statistics(line: &str) -> bool {
     ]
     .iter()
     .any(|p| line.starts_with(p))
+        || cache_runs::session_from_line(line).is_some()
         || (line.starts_with('{') && (line.contains("\"failed_steps\"") || line.contains("\"live\":{\"ok\":")))
         || re(&STAGE_LINE, r"^wf: [\w-]+: [\w-]+ in ").is_match(line)
 }
@@ -481,9 +483,7 @@ struct Cache {
 
 fn cache_of(lines: &[String]) -> Option<Cache> {
     let mut sum: Option<Cache> = None;
-    for line in lines {
-        let Some((_, json)) = line.split_once("wf: build cache ") else { continue };
-        let Ok(v) = serde_json::from_str::<Value>(json) else { continue };
+    for v in lines.iter().filter_map(|line| cache_runs::stats_from_line(line)) {
         let c = sum.get_or_insert_with(Cache::default);
         let (n, l) = (|key: &str| v[key].as_u64().unwrap_or(0), &v["latencyMs"]);
         (c.hits, c.misses, c.puts, c.quota) = (c.hits + n("hits"), c.misses + n("misses"), c.puts + n("puts"), c.quota + n("quotaExceeded"));
@@ -961,7 +961,7 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     let (hits, misses) = shown.iter().filter_map(|(_, s)| s.cache).fold((0, 0), |(h, m), c| (h + c.hits, m + c.misses));
     let layers = shown.iter().filter_map(|(_, s)| s.layers).fold((0, 0), |(c, t), l| (c + l.0, t + l.1));
     let times: Vec<crate::ci_insights::JobTime> = shown.iter().map(|(j, _)| job_time(j)).collect();
-    let facts: Vec<(String, crate::ci_insights::LogFacts)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).filter_map(|(j, l)| Some((text(j, "name"), crate::ci_insights::facts(l.as_ref().ok()?)))).collect();
+    let facts: Vec<(String, crate::ci_insights::LogFacts)> = jobs.iter().zip(logs).filter(|(j, _)| !is_meta(j) && applies(j)).filter_map(|(j, l)| Some((text(j, "name"), crate::ci_insights::facts(l.as_ref().ok()?, cache_runs::session_from_line)))).collect();
     let mut glance = vec![format!("**✅ {passed} passed**")];
     glance.extend((failed > 0).then(|| format!("**❌ {failed} failed**")));
     glance.extend((replaced > 0).then(|| format!("**🚫 {replaced} replaced while pending by a newer run**")));

@@ -102,7 +102,9 @@ fn a_run_on_a_dirty_tree_says_loudly_which_paths_made_it_read_only() {
     assert!(line.contains("level=warn") && line.contains("reason=dirty") && line.contains("scratch.txt") && line.contains("changed=1"), "{line}");
 
     // And the shim's run is one event and its gauges: requests by result, and how long the shim ran
-    assert!(event(&r, "cache.run").is_some_and(|l| l.contains("kind=nx")), "{r:?}");
+    let events: Vec<_> = r.stderr.lines().filter_map(wf_bucket::cache_runs::session_from_line).collect();
+    assert_eq!(events.len(), 1, "{r:?}");
+    assert_eq!(events[0]["kind"], "nx");
     let seen = gauges(&source.requests());
     assert!(has(&seen, "ci.cache.requests", "nx", "hit").is_some() && has(&seen, "ci.cache.step_seconds", "nx", "run").is_some(), "{seen:?}");
 }
