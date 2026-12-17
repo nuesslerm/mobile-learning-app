@@ -1,5 +1,5 @@
 name: Configure Nx cache
-description: Write the cache drivers for wf and sign in to Azure when the Azure driver is active.
+description: Write the cache drivers for wf and sign in to Azure for the Azure driver or the shared blob provider pool.
 inputs:
   driver:
     required: true
@@ -20,14 +20,12 @@ runs:
   using: composite
   steps:
     - name: Install Azure CLI on macOS when absent
-      if: ${{ runner.os == 'macOS' && inputs.driver == 'azure' && inputs.azure-enabled == 'true' && inputs.account != '' && inputs.identity != '' }}
-      continue-on-error: true
+      if: ${{ runner.os == 'macOS' && (inputs.driver == 'azure' || inputs.driver == 'blob' || inputs.sccache-driver == 'blob') && inputs.azure-enabled == 'true' && inputs.account != '' && inputs.identity != '' }}
       shell: bash
       run: command -v az >/dev/null || brew install azure-cli
     - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
       id: login
-      if: ${{ inputs.driver == 'azure' && inputs.azure-enabled == 'true' && inputs.account != '' && inputs.identity != '' }}
-      continue-on-error: true
+      if: ${{ (inputs.driver == 'azure' || inputs.driver == 'blob' || inputs.sccache-driver == 'blob') && inputs.azure-enabled == 'true' && inputs.account != '' && inputs.identity != '' }}
       env:
         AZURE_CORE_OUTPUT: none
       with:
@@ -44,7 +42,8 @@ runs:
       run: |
         if [[ "$NX_DRIVER" == azure ]]; then
           if [[ "$AZURE_LOGIN" != success || ! "$STORAGE_ACCOUNT" =~ ^[a-z0-9]{3,24}$ ]]; then
-            NX_DRIVER=local
+            echo "::error::The required Azure cache login or account is unavailable"
+            exit 1
           fi
         fi
         dir="$HOME/.config/wf"

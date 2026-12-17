@@ -27,8 +27,11 @@ runs:
     - uses: ./.github/actions/mla-registry
     - name: This commit's wf
       uses: ./.github/actions/install-wf
+      env:
+        BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ inputs.bws-token }}
       with:
         sccache-driver: ${{ inputs.sccache-driver }}
+        pin-costs: ${{ inputs.pin-costs }}
     - name: The binaries as one artifact
       if: ${{ inputs.upload == 'true' }}
       shell: bash
@@ -48,7 +51,12 @@ runs:
       env:
         BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ inputs.bws-token }}
       run: |
-        wf ci cost > "$RUNNER_TEMP/clis-bin/cache-costs.v1.json"
+        if [ "${{ inputs.sccache-driver }}" = blob ]; then
+          test -s "${WF_CACHE_COST_SNAPSHOT:-}"
+          cp "$WF_CACHE_COST_SNAPSHOT" "$RUNNER_TEMP/clis-bin/cache-costs.v1.json"
+        else
+          wf ci cost > "$RUNNER_TEMP/clis-bin/cache-costs.v1.json"
+        fi
         jq -e '.placement | select(.providers | type == "array")' "$RUNNER_TEMP/clis-bin/cache-costs.v1.json" > "$RUNNER_TEMP/clis-bin/cache-usage.json"
         echo "WF_CACHE_USAGE=$RUNNER_TEMP/clis-bin/cache-usage.json" >> "$GITHUB_ENV"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

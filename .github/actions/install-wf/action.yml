@@ -6,6 +6,9 @@ inputs:
   sccache-driver:
     description: github-actions, disk or blob
     default: github-actions
+  pin-costs:
+    description: Collect provider usage before compiling, using the cache bootstrap
+    default: "false"
 runs:
   using: composite
   steps:
@@ -21,10 +24,19 @@ runs:
         path: ${{ runner.tool_cache }}/clis/${{ steps.tree.outputs.tree }}
         key: wfbin-${{ runner.arch }}-${{ steps.tree.outputs.tree }}-${{ steps.tree.outputs.pin }}
     - uses: ./.github/actions/install-cache-bootstrap
-      if: ${{ steps.bins.outputs.cache-hit != 'true' && inputs.sccache-driver == 'blob' }}
+      if: ${{ inputs.sccache-driver == 'blob' && (steps.bins.outputs.cache-hit != 'true' || inputs.pin-costs == 'true') }}
       with:
-        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-bbafc271d/wf-cache-linux-x64.tar.gz
-        sha256: dd933e46aa7739e794af657b6ef2b10c04edafbdbccdbb9d31818ce3943f8dec
+        url: https://github.com/nuesslerm/mobile-learning-app/releases/download/wf-cache-bootstrap-2782f293e/wf-cache-linux-x64.tar.gz
+        sha256: 13e5ffb243ce70389586ae70025b13312707ca06ef17720f664b9a223a6192b0
+    - name: Pin provider usage before compiling
+      if: ${{ inputs.sccache-driver == 'blob' && inputs.pin-costs == 'true' }}
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/cache-placement"
+        "$WF_CACHE_BOOTSTRAP" ci cost > "$RUNNER_TEMP/cache-placement/costs.v1.json"
+        jq -e '.placement | select(.providers | type == "array")' "$RUNNER_TEMP/cache-placement/costs.v1.json" > "$RUNNER_TEMP/cache-placement/usage.json"
+        echo "WF_CACHE_COST_SNAPSHOT=$RUNNER_TEMP/cache-placement/costs.v1.json" >> "$GITHUB_ENV"
+        echo "WF_CACHE_USAGE=$RUNNER_TEMP/cache-placement/usage.json" >> "$GITHUB_ENV"
     - uses: ./.github/actions/sccache-cache
       if: ${{ steps.bins.outputs.cache-hit != 'true' }}
       env:
