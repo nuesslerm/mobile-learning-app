@@ -6004,3 +6004,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 - The existing frontend I/O tracing rule found three direct dashboard fetch sites. They now pass through the traced JSON reader. Both dashboard entry points install a browser User Timing exporter that retains the latest 64 HTTP spans without a network sink.
 - The package lint uses the existing guard and builds its plugin first through a tagged, cached Nx dependency. The normal cache-enabled Nx lint completed two misses in 21.0 s. An isolated bare fetch failed with `mobile-learn/no-untraced-io`. Direct lint measured 0.78 s against 0.53 s before the guard (one sample each).
 - Typecheck, 36 unit/contract tests, production build and CI graph check passed. User Timing fixtures observe success, HTTP error and network failure with trace and span IDs, and verify bounded retention.
+
+### 2026-12-17 — #131 checksum-checked sccache downloads
+
+- Hosted run 50040573934 rust-flow 20/28 failed before tests when the public release URL returned HTTP 403. The installer now tries the release API when the direct transport fails and checks the same upstream SHA-256 before extraction through either path. Both transfers are bounded.
+- Executed the actual action shell on arm64 with a simulated direct 403 and a live authenticated GitHub API read: sccache 0.10.0 installed in 1.88 s. A local fixture for the direct path installed in 0.40 s, and a bad checksum failed before the binary was installed. Shell and workflow lint passed. The Linux x64 archive was also downloaded and independently verified against its published checksum.

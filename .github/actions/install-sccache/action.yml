@@ -4,6 +4,8 @@ runs:
   using: composite
   steps:
     - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
         command -v sccache >/dev/null && exit 0
         tag=$(grep -o 'sccache"\? *= *"v[0-9][0-9.]*' mise.toml | grep -o 'v[0-9][0-9.]*' | head -1)
@@ -17,7 +19,23 @@ runs:
         asset="sccache-$tag-$target"
         dir="$RUNNER_TEMP/sccache-bin"
         mkdir -p "$dir"
-        curl -fsSL "https://github.com/mozilla/sccache/releases/download/$tag/$asset.tar.gz" -o "$dir/$asset.tar.gz"
+        release="https://github.com/mozilla/sccache/releases/download/$tag"
+        if ! curl -fsSL --connect-timeout 10 --max-time 45 "$release/$asset.tar.gz" -o "$dir/$asset.tar.gz" ||
+           ! curl -fsSL --connect-timeout 10 --max-time 20 "$release/$asset.tar.gz.sha256" -o "$dir/$asset.tar.gz.sha256"; then
+          source libraries/waits/sh/wait.sh
+          waits_status "sccache $tag download via GitHub API" --within 60s -- gh release download "$tag" --repo mozilla/sccache --pattern "$asset.tar.gz" --pattern "$asset.tar.gz.sha256" --dir "$dir" --clobber
+        fi
+        expected=$(cat "$dir/$asset.tar.gz.sha256")
+        [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+        if command -v sha256sum >/dev/null; then
+          actual=$(sha256sum "$dir/$asset.tar.gz")
+        else
+          actual=$(shasum -a 256 "$dir/$asset.tar.gz")
+        fi
+        if [ "${actual%% *}" != "$expected" ]; then
+          echo "::error::sccache $tag archive did not match its release checksum"
+          exit 1
+        fi
         tar -xzf "$dir/$asset.tar.gz" -C "$dir"
         install -m 0755 "$dir/$asset/sccache" "$dir/sccache"
         "$dir/sccache" --version
