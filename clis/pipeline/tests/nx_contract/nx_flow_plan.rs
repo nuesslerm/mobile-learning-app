@@ -95,7 +95,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("clis/pipeline/src/infrastructure/legs.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
     assert_eq!(planned("clis/deploy/src/infrastructure/ship_eas.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/deploy/src/vm_ops.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
-    assert_eq!(planned("clis/wf-login/src/infrastructure/vnc/engine.rs"), with(dependants("wf-login", &["wf"]), &["wf-login changed"]));
+    assert_eq!(planned("clis/wf-login/src/infrastructure/vnc/engine.rs"), with(dependants("wf-login", &["wf"]), &["wf-login changed", "deploy a flow input changed: clis/wf-login/src/infrastructure/vnc/engine.rs"]));
     assert_eq!(planned("clis/rca/src/infrastructure/dispatch.rs"), with(dependants("rca", &["wf-bench", "wf"]), &["rca changed"]));
     assert_eq!(planned("clis/harness-core/src/infrastructure/device/lua.rs"), with(dependants("wf-harness", &["wf-bench"]), &["wf-harness depends on harness-core (cargo)", "harness-flow depends on harness-core (cargo)", "wf depends on harness-flow (cargo)", "pipeline depends on harness-core (cargo)", "deploy depends on pipeline (cargo)"]));
     assert_eq!(planned("clis/wf-bench/src/infrastructure/bench.rs"), with(dependants("wf-bench", &["wf"]), &["wf-bench changed"]));

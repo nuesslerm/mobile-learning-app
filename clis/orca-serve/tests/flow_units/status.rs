@@ -1,4 +1,6 @@
 use crate::support::*;
+use mimic_core::cassette::{Cassette, Dir};
+use mimic_core::json::sha256_label;
 use orca_core::AgentError;
 
 #[test]
@@ -15,10 +17,19 @@ fn given_a_probe_when_status_is_asked_then_only_the_runtime_id_comes_back_and_rc
 
 #[test]
 fn given_a_full_status_request_when_answered_then_it_carries_the_hosts_identity_the_pinned_protocol_and_the_paired_device() {
-    // Given a paired phone and the protocol constants of the pinned reference
+    // Given a paired phone and a status response recorded from the current Orca pin
     let h = harness();
     let mut phone = paired(&h);
-    let pin = std::fs::read_to_string(repo_root().join("references/orca/src/shared/protocol-version.ts"));
+    let root = repo_root();
+    let pin = std::fs::read(root.join("tooling/orca-conformance/orca-pin.json")).unwrap();
+    let recorded = root.join("clis/orca-serve/cassettes/orca-v1.4.259-recorded");
+    let header = std::fs::read_to_string(recorded.join("cassette.json")).unwrap();
+    let interactions = std::fs::read_to_string(recorded.join("interactions.jsonl")).unwrap();
+    let cassette = Cassette::parse(&header, &interactions).expect("the pinned Orca status recording");
+    let target = cassette.header.provenance.target.expect("the recording names a pinned reference");
+    assert_eq!(target.pin_hash.as_deref(), Some(sha256_label(&pin).as_str()), "re-record Orca after moving the reference pin");
+    let status = cassette.interactions.iter().find(|it| it.id == "orca-status.get").expect("recorded status.get");
+    let reply = status.steps.iter().find(|step| step.dir == Dir::S2c).expect("the recorded host response");
     // When it asks for the full status
     let result = phone.call("status.get", json!({}))["result"].clone();
     let platform = phone.call("host.platform", json!({}))["result"].clone();
@@ -30,10 +41,9 @@ fn given_a_full_status_request_when_answered_then_it_carries_the_hosts_identity_
     assert_eq!(result["hostPlatform"], platform["platform"]);
     assert_eq!(result["graphStatus"], "ready");
     assert!(result["capabilities"].is_array() && result.get("degradations").is_none(), "rca answers, so nothing is degraded: {result}");
-    if let Ok(source) = pin {
-        let constant = |name: &str| -> u64 { source.lines().find_map(|l| l.strip_prefix(&format!("export const {name} = "))).and_then(|v| v.trim().parse().ok()).unwrap_or_else(|| panic!("{name} is not in the pinned protocol-version.ts")) };
-        assert_eq!(result["protocolVersion"], constant("RUNTIME_PROTOCOL_VERSION"));
-        assert_eq!(result["minCompatibleMobileVersion"], constant("MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION"));
+    for field in ["protocolVersion", "minCompatibleMobileVersion"] {
+        let expected = reply.payload["result"][field].as_u64().unwrap_or_else(|| panic!("recorded status has no {field}"));
+        assert_eq!(result[field], expected);
     }
     assert_eq!(h.agent.calls(), vec!["repo.list", "service.status"], "full status checks browser availability and host health");
 }

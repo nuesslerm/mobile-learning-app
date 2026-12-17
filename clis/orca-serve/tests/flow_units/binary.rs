@@ -306,7 +306,10 @@ fn given_a_service_that_cannot_be_worked_with_when_serve_starts_then_it_exits_1_
     // Given a bearer rca does not know, serve refuses too and the refusal reached rca
     let (out, code) = output_json(orca_serve().args(["serve", "--port", "0", "--rca-url", &rca.url, "--state-dir"]).arg(dir.path()).env("ORCA_RCA_BEARER", "wrong"));
     assert_eq!((code, out["ok"].clone()), (1, json!(false)));
-    assert!(rca.bearers.lock().unwrap().iter().any(|b| b.as_deref() == Some("Bearer wrong")), "rca saw the wrong bearer");
+    assert!(out["error"].as_str().unwrap().contains("did not answer its agent API: UNAUTHORIZED"), "{out}");
+    let bearers = rca.bearers.lock().unwrap();
+    let refusals = bearers.iter().filter(|b| b.as_deref() == Some("Bearer wrong")).count();
+    assert_eq!(refusals, 1, "rca saw exactly one refused handshake: {bearers:?}");
 }
 
 #[test]

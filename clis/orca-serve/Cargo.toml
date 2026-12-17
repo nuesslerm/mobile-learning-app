@@ -15,10 +15,9 @@ name = "orca-serve"
 path = "src/bin/orca-serve.rs"
 test = false
 
-# The method-table test reads the reference scan's rows, the status test the pinned protocol constants and the agent API checks the recorded
-# `service.status` exchange: editing any reruns the flow task.
+# Flow tests read the method table, the pinned status exchanges and the recorded mobile bundle.
 [package.metadata.flow]
-inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "../../docs/plans/rca-parity/coverage/orca-decisions.json", "../../tooling/orca-conformance/orca-pin.json", "../../libraries/agent-api/agent-api-service/tests/fixtures/**", "map-mobile/fixtures/orca-mobile-bundle/**"]
+inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "../../docs/plans/rca-parity/coverage/orca-decisions.json", "../../tooling/orca-conformance/orca-pin.json", "../../libraries/agent-api/agent-api-service/tests/fixtures/**", "map-mobile/fixtures/orca-mobile-bundle/**", "cassettes/orca-v1.4.259-recorded/cassette.json", "cassettes/orca-v1.4.259-recorded/interactions.jsonl"]
 
 # The integration chain (tests/integration.rs) runs the built binaries orca-serve, rca-service and rca-exec against each other, with the scripted CLI
 # of exec-testkit (a registry version) hosted by the test binary: a change to either of the last two reruns it, and so does a change to the methods list it

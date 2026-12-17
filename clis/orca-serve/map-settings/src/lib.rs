@@ -19,7 +19,7 @@ pub const STATS_SUMMARY: &str = "stats.summary";
 pub const CLIENT_EVENTS_SUBSCRIBE: &str = "runtime.clientEvents.subscribe";
 pub const CLIENT_EVENTS_UNSUBSCRIBE: &str = "runtime.clientEvents.unsubscribe";
 
-/// The `RUNTIME_PROTOCOL_VERSION` and `MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION` of the pin: a flow test reads them back from the reference.
+/// The pinned runtime protocol range, verified against the recorded status response.
 pub const RUNTIME_PROTOCOL_VERSION: u64 = 3;
 pub const MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION: u64 = 2;
 
