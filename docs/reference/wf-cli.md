@@ -8428,7 +8428,8 @@ Options:
 
 ### `wf test`
 
-The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harness (`wf android test` / `wf browser test`). A runbook is something else: plain text an agent drives. There is no queue: CI's plan job (`wf ci plan`) writes the plan once and each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2e-tests, deployment-verification-tests, browser-e2e-tests, android-e2e-tests) runs its part with `wf test run --stage`.
+The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
+`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
 
 Usage: `wf test [options] <run|prepare|backends|publish|results|goldens|ios-visual> [args]`
 
@@ -8448,10 +8449,8 @@ wf test backends up
 ```text
 Usage: wf test [options] <run|prepare|backends|drift|publish|results|goldens|ios-visual> [args]
 
-The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harness (`wf android test` / `wf browser test`).
-A runbook is something else: plain text an agent drives. There is no queue: CI's plan job (`wf ci plan`) writes the plan once and
-each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2e-tests, deployment-verification-tests, browser-e2e-tests, android-e2e-tests) runs its part
-with `wf test run --stage`.
+The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
+`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
 
 Actions:
   prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
@@ -8468,6 +8467,10 @@ Actions:
                          capture the selected iOS simulator with idb and compare to docs/runbooks/goldens/ios/.
                          Requires the testID on screen. Ignores the status bar and any --ignore left,top,right,bottom
                          rectangles. Writes actual and, on a mismatch, expected and diff PNGs. Use --update-goldens to record an intentional baseline.
+  run --lane <lane> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
+                         run a graph lane. Without --plan, plan HEAD~1..HEAD from the current Nx graph. Use a plan from
+                         `wf ci plan tests --lanes` for local execution or a setup plan for an exact shard. --count reads
+                         a pinned deal or sizes the local plan from pinned weights. --probe reports browser or device replays.
   run --stage <stage> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
                          run one stage of a plan (default: plan HEAD~1..HEAD) through the workspace's Nx cache: a task whose
                          inputs hash the same as an earlier pass is replayed, the rest run. A package stage runs each kind's

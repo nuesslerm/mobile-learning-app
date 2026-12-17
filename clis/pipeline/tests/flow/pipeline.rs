@@ -853,6 +853,45 @@ fn a_sliced_replay_is_planned_as_the_numbered_nx_targets_and_units() {
 }
 
 #[test]
+fn a_local_lane_without_a_plan_uses_the_graph_tags_and_exact_nx_target() {
+    // Given a changed package graph whose app flow target has a new lane and project name
+    let w = Workspace::new("wf-local-lane-");
+    let mut nodes = json!({
+        "app-shell": {"data": {"root": "frontend/app", "tags": ["on:node"], "targets": {
+            "test:flow": {"metadata": {"tags": ["run:flow", "run:priority"]}},
+            "typecheck": {"metadata": {"tags": ["run:checks"]}},
+            "lint": {"metadata": {"tags": ["run:checks"]}}
+        }}},
+        "lib": {"data": {"root": "libraries/lib", "tags": ["on:node"], "targets": {
+            "typecheck": {"metadata": {"tags": ["run:checks"]}},
+            "test:unit": {"metadata": {"tags": ["run:checks"]}}
+        }}}
+    });
+    for (platform, names) in [("android", &["typing", "shaky"][..]), ("browser", &["broken", "slow", "svc"][..])] {
+        for name in names {
+            nodes[format!("e2e-{name}")] = json!({"data": {"root": name, "targets": {(format!("e2e-{platform}")): {"metadata": {"tags": [format!("on:{platform}")]}}}}});
+        }
+    }
+    w.write("graph.json", &json!({"graph": {"nodes": nodes, "dependencies": {}}}).to_string());
+
+    // When the lane runs without a saved plan
+    let result = w.wf(&["test", "run", "--lane", "node-flow-priority"], &[("WF_NX_GRAPH_FILE", w.path("graph.json"))]);
+
+    // Then only its exact retagged Nx task runs
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+    assert_eq!(last_json(&result)["lane"], "node-flow-priority");
+    let calls = std::fs::read_to_string(w.s.bin_dir.join("nx.log")).unwrap();
+    let targets: Vec<_> = calls.lines().filter_map(|line| line.split_once(" --parallel=").map(|(task, _)| task)).collect();
+    assert_eq!(targets, ["run-many -t test:flow -p app-shell"]);
+
+    w.write("stage-plan.json", &json!({"stages": {"flow-tests": [{"kind": "flow", "package": "app"}]}}).to_string());
+    let legacy = w.wf(&["test", "run", "--lane", "node-flow-priority", "--plan", &w.path("stage-plan.json")], &[]);
+    assert_eq!(legacy.exit_code, 2);
+    assert!(legacy.stdout.contains("--lane needs a graph lane plan"), "{}", legacy.stdout);
+    assert_eq!(std::fs::read_to_string(w.s.bin_dir.join("nx.log")).unwrap(), calls);
+}
+
+#[test]
 fn a_pinned_lane_runs_only_its_exact_nx_tasks_even_when_its_name_is_new() {
     // Given a pinned lane with different target sets per project and another lane's task in the same list
     let w = Workspace::new("wf-pinned-lane-");
@@ -1028,7 +1067,7 @@ fn integration_crates(v: &Value) -> Vec<(String, String)> {
 }
 
 #[test]
-fn a_chain_whose_traces_would_serve_pending_rows_is_planned_for_a_change_that_does_not_reach_it_and_is_never_proven_so_its_bundle_is_published_every_time() {
+fn a_chain_whose_traces_would_serve_pending_rows_is_planned_for_a_change_that_does_not_reach_it() {
     // Given a coverage table with two pending rows and a commit that changes only the unrelated crate
     let w = evidence_workspace("wf-evidence-plan-pending-", 2);
     w.write("repo/tools/other/src/main.rs", "fn main() {\n}\n");
@@ -1039,11 +1078,6 @@ fn a_chain_whose_traces_would_serve_pending_rows_is_planned_for_a_change_that_do
 
     // Then the chain's suite is planned once, for the rows, and nothing of the unrelated crate's is
     assert_eq!(integration_crates(&v), [("chain".to_string(), "2 pending row(s) of the demo coverage table wait for the trace bundle of this suite".to_string())], "{v}");
-    // And no shard holding it is skipped as proven, whatever the cache says
-    let r = w.wf(&["ci", "proven", "--stage", "integration-tests", "--count", "1", "--plan", &w.path("plan.json"), "--no-lookup"], &[]);
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    let proven = last_json(&r);
-    assert_eq!((proven["run"].clone(), proven["proven"].clone()), (json!([1]), json!([])), "{proven}");
 }
 
 #[test]

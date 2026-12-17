@@ -6085,3 +6085,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The owner dropped predicted-hit shards. The current workflow has no caller for `wf ci proven` or `wf ci plan shard-keys`. Their removal leaves the generated workflow equal to its previous output and keeps the reader and regression fixture for historical concurrency groups.
 - The current allocation now has explicit coverage for complete, disjoint units across several time targets. 165 pipeline units, 181 CI flows, strict Clippy, actionlint, the generated graph check and the dead-reference check passed. The CI flow run took 55.82 s, with one pre-existing ignored test.
+
+### 2026-12-17 — #131 plan graph lanes for direct local runs
+
+- `wf test run --lane` plans a local lane from the Nx graph when invoked without an artifact. An explicitly supplied stage-only plan now gets an actionable refusal. Count requests validate the pinned lane weights and return an error when the pin is missing. The direct no-work `node-flow` invocation took 3.80 s in one sample with no weights file present.
+- The flow fixture executes the exact target of a locally retagged project and verifies that the old artifact cannot trigger any Nx call. The coverage-evidence fixture checks that pending traces still select their integration task after the unused proof command was removed. 165 units, 31 planning flows, nine shard-weight flows and strict Clippy for `pipeline` and `wf` passed.

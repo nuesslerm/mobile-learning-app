@@ -204,6 +204,11 @@ fn last_green(sha: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+fn pin_graph_lanes(plan: &mut Value) -> Result<(), String> {
+    let graph = super::verify::nx_project_graph(&repo())?;
+    super::ci_setup::pin_lanes(plan, graph, &super::ci_setup::lane_projects(graph))
+}
+
 /// `wf ci plan tests`: every stage's tests as JSON, or the e2e tests with the picked ones marked.
 pub(crate) fn plan(p: &Parsed) -> i32 {
     let sha = p.val("sha").map(str::to_string).unwrap_or_else(head_sha);
@@ -271,9 +276,7 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
     }
     planned["tests"] = json!(rows);
     if p.flag("lanes") {
-        use super::{ci_setup, verify};
-        let result = verify::nx_project_graph(&repo()).and_then(|graph| ci_setup::pin_lanes(&mut planned, graph, &ci_setup::lane_projects(graph)));
-        if let Err(why) = result {
+        if let Err(why) = pin_graph_lanes(&mut planned) {
             println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
             return 1;
         }
@@ -316,6 +319,8 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
 /// `wf test run --stage <stage> [--plan <file>] [other run flags]`: the stage's tests from the plan CI wrote (or, without
 /// `--plan`, from a plan of this commit's change against HEAD~1).
 pub(crate) fn run_stage(args: &[String]) -> i32 {
+    let split = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    let (args, forwarded) = args.split_at(split);
     let mut stage = None;
     let mut plan_file = None;
     let mut rest = Vec::new();
@@ -337,18 +342,29 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
         }
     }
     let lane = rest.iter().position(|a| a == "--lane").and_then(|i| rest.get(i + 1)).cloned();
-    let plan: Value = match plan_file {
-        Some(f) => match std::fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+    rest.extend_from_slice(forwarded);
+    let mut plan: Value = match plan_file.as_deref() {
+        Some(f) => match std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str(&t).ok()) {
             Some(v) => v,
             None => {
-                println!("{}", json!({ "error": format!("cannot read the plan {f}"), "next": "wf ci plan tests --changed --base <ref> --json > plan.json" }));
+                println!("{}", json!({ "error": format!("cannot read the plan {f}"), "next": "wf ci plan tests --changed --base <ref> --lanes > plan.json" }));
                 return 1;
             }
         },
         None => {
             let sha = head_sha();
-            let files: Vec<String> = git(&["diff", "--name-only", "HEAD~1", &sha]).unwrap_or_default().lines().map(str::to_string).collect();
-            let packages = crate::infrastructure::verify::planned_packages(&repo()).unwrap_or_default();
+            let Some(changes) = git(&["diff", "--name-only", "--no-renames", "-z", "HEAD~1", &sha]) else {
+                println!("{}", json!({"error": "cannot plan: git diff HEAD~1 HEAD failed"}));
+                return 1;
+            };
+            let files = changes.split_terminator('\0').map(str::to_string).collect();
+            let packages = match super::verify::planned_packages(&repo()) {
+                Ok(packages) => packages,
+                Err(why) => {
+                    println!("{}", json!({"error": format!("cannot plan: {why}")}));
+                    return 1;
+                }
+            };
             match crate::infrastructure::test_plan::plan(&repo(), &sha, Some("HEAD~1"), &crate::infrastructure::test_plan::Scope::Changed(files), &e2e_tests(), &packages) {
                 Ok(v) => v,
                 Err(e) => {
@@ -358,12 +374,19 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
             }
         }
     };
-    if stage.is_none() && plan["lanes"].is_object() {
-        if let Some(lane) = lane.as_deref() {
-            return crate::infrastructure::test_plan::run_pinned_lane(lane, &plan, &rest);
+    if let Some(lane) = lane.as_deref().filter(|_| stage.is_none()) {
+        if !plan["lanes"].is_object() {
+            if plan_file.is_some() {
+                println!("{}", json!({"error": "--lane needs a graph lane plan", "next": "wf ci plan tests --changed --base <ref> --lanes > plan.json"}));
+                return 2;
+            }
+            if let Err(why) = pin_graph_lanes(&mut plan) {
+                println!("{}", json!({"error": format!("cannot plan lanes: {why}")}));
+                return 1;
+            }
         }
+        return crate::infrastructure::test_plan::run_pinned_lane(lane, &plan, &rest);
     }
-    let stage = stage.or_else(|| lane.as_deref().and_then(crate::infrastructure::test_plan::stage_of_lane).map(str::to_string));
     let Some(stage) = stage.filter(|s| crate::infrastructure::test_plan::STAGES.contains(&s.as_str())) else {
         println!("{}", json!({ "error": "--lane wants a lane of the plan (rust-checks, node-flow, integration, browser ...); --stage one of its stages", "next": crate::infrastructure::test_plan::STAGES.join(" | ") }));
         return 2;

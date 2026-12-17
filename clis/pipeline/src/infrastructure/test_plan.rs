@@ -762,7 +762,8 @@ pub(crate) fn stage_scope() -> wf_bucket::cache::Scope {
 pub fn run_stage(stage: &str, plan: &Value, rest: &[String]) -> i32 {
     let tests = plan["stages"][stage].as_array().cloned().unwrap_or_default();
     if rest.iter().any(|a| a == "--count") {
-        return print_lane_count(plan, rest);
+        println!("{}", json!({"ok": false, "error": "--count needs a graph lane plan", "next": "wf test run --lane <lane> --count"}));
+        return 2;
     }
     let root = tq::repo();
     let nx = match crate::infrastructure::nx::bin(&root) {
@@ -829,12 +830,13 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     let Some(definition) = super::ci_lanes::Lane::from_tags(tags.iter().filter_map(Value::as_str)).filter(|definition| definition.name() == lane) else {
         return fail("lane tags do not match the lane name in the pinned test plan");
     };
-    if rest.iter().any(|a| a == "--count") {
-        return print_lane_count(plan, rest);
+    let options = rest.split(|a| a == "--").next().unwrap_or_default();
+    if options.iter().any(|a| a == "--count") {
+        return print_lane_count(lane, definition.has("android"), plan, options);
     }
-    let tests = match rest.iter().position(|a| a == "--shard") {
+    let tests = match options.iter().position(|a| a == "--shard") {
         None => lane_entries(plan, lane),
-        Some(i) => match rest.get(i + 1).and_then(|v| parse_shard(v)) {
+        Some(i) => match options.get(i + 1).and_then(|v| parse_shard(v)) {
             Some((index, count)) => match shard_in_lane(lane, plan, index, count) {
                 Ok(tests) => tests,
                 Err(error) => return fail(&error),
@@ -843,7 +845,7 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
         },
     };
     if tests.is_empty() {
-        if rest.iter().any(|a| a == "--probe") {
+        if options.iter().any(|a| a == "--probe") {
             println!("{}", json!({"ok": true, "lane": lane, "ran": [], "cached": []}));
         } else {
             println!("{}", json!({"ok": true, "lane": lane, "kinds": []}));
@@ -864,10 +866,10 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
         let names = tests.iter().filter_map(|test| test["name"].as_str().map(str::to_string)).collect::<Vec<_>>();
         return run_e2e_stage(&nx, &root, scope, platform, &names, rest);
     }
-    if rest.iter().any(|a| a == "--fresh") {
+    if options.iter().any(|a| a == "--fresh") {
         return fail("--fresh is only supported by device and browser tests");
     }
-    let parallel = match parallelism(rest) {
+    let parallel = match parallelism(options) {
         Ok(n) => n,
         Err(error) => return fail(error),
     };
@@ -941,12 +943,8 @@ pub(crate) fn warn_lane(lane: &str, deal: &LaneDeal, single_device: bool) {
 }
 
 /// `wf test run --lane <lane> --count`: the shards the lane needs on this push, from the entries of the plan that carry its tags.
-fn print_lane_count(plan: &Value, rest: &[String]) -> i32 {
+fn print_lane_count(lane: &str, single_device: bool, plan: &Value, rest: &[String]) -> i32 {
     let value = |flag: &str| rest.iter().position(|a| a == flag).and_then(|i| rest.get(i + 1));
-    let Some(lane) = value("--lane") else {
-        println!("{}", json!({ "ok": false, "error": "--count wants --lane <lane>", "next": "--lane rust-flow --count" }));
-        return 2;
-    };
     let target = if rest.iter().any(|arg| arg == "--target-s") {
         let Some(target) = value("--target-s").and_then(|v| v.parse::<u64>().ok()).filter(|n| *n > 0) else {
             println!("{}", json!({"ok":false,"lane":lane,"error":"--target-s wants a positive number of seconds"}));
@@ -957,7 +955,6 @@ fn print_lane_count(plan: &Value, rest: &[String]) -> i32 {
         SHARD_TARGET_S
     };
     let strict = rest.iter().any(|a| a == "--strict");
-    let single_device = lane == "android" || plan["lanes"][lane].as_array().is_some_and(|tags| tags.iter().any(|tag| tag == "on:android"));
     let result = if plan["shards"].is_object() {
         read_lane_deal(lane, plan).and_then(|deal| {
             if target != SHARD_TARGET_S {
@@ -969,7 +966,8 @@ fn print_lane_count(plan: &Value, rest: &[String]) -> i32 {
             Ok(deal)
         })
     } else {
-        deal_lane(lane, &lane_entries(plan, lane), &Weights::of_lane(lane), target, strict, single_device)
+        read_pinned_weights().and_then(|snapshot| Weights::checked_lane(&snapshot, lane))
+            .and_then(|weights| deal_lane(lane, &lane_entries(plan, lane), &weights, target, strict, single_device))
     };
     match result {
         Ok(deal) => {
@@ -991,22 +989,13 @@ pub fn lane_of(stage: &str, test: &Value) -> Option<String> {
     (!toolchain || test["crate"].is_string() || test["package"].is_string()).then_some(lane.name())
 }
 
-/// The stage of the plan whose entries the lane holds: the one whose lanes include it.
-pub fn stage_of_lane(lane: &str) -> Option<&'static str> {
-    STAGES.into_iter().find(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s).iter().any(|l| l.name() == lane))
-}
-
-/// Every entry of the plan that is in `lane`, whichever stage groups it.
+/// Every exact task in the pinned lane, including the older grouped artifact format.
 pub fn lane_entries(plan: &Value, lane: &str) -> Vec<Value> {
-    if plan["lanes"].is_object() {
-        let mut seen = HashSet::new();
-        let legacy = plan["stages"].as_object();
-        let flat = plan["tests"].as_array().filter(|_| legacy.is_none());
-        return legacy.into_iter().flat_map(|stages| stages.values()).flat_map(|tests| tests.as_array().into_iter().flatten())
-            .chain(flat.into_iter().flatten()).filter(|test| test["lane"] == lane && test["nxTask"].as_str().is_some_and(|id| seen.insert(id))).cloned().collect();
-    }
-    let Some(stage) = stage_of_lane(lane) else { return Vec::new() };
-    lane_tests(stage, lane, plan["stages"][stage].as_array().map_or(&[][..], Vec::as_slice))
+    let mut seen = HashSet::new();
+    let legacy = plan["stages"].as_object();
+    let flat = plan["tests"].as_array().filter(|_| legacy.is_none());
+    legacy.into_iter().flat_map(|stages| stages.values()).flat_map(|tests| tests.as_array().into_iter().flatten())
+        .chain(flat.into_iter().flatten()).filter(|test| test["lane"] == lane && test["nxTask"].as_str().is_some_and(|id| seen.insert(id))).cloned().collect()
 }
 
 /// The entries of `stage` that belong to `lane`.
@@ -1382,11 +1371,14 @@ fn run_e2e_stage(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, na
 mod tests {
     #[test]
     fn given_oversized_and_unseen_units_when_dealt_then_each_is_isolated_and_strict_rejects_oversized_units() {
-        // Given a flow stage with one crate unit and one package unit, weighed by the fixture
-        let tests = vec![json!({"crate": "pipeline", "kind": "flow", "group": "nx_cache"}), json!({"crate": "deploy", "kind": "flow"})];
+        // Given a Rust flow lane with two measured crate units
+        let tests = [
+            json!({"lane": "rust-flow", "nxTask": "crate-pipeline:cargo-contract-nx_cache", "unit": "crate-pipeline/nx_cache"}),
+            json!({"lane": "rust-flow", "nxTask": "crate-deploy:cargo-flow", "unit": "crate-deploy"}),
+        ];
         let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
         // When counted against a 300 s target, then the oversized unit fills a shard alone and is reported
-        let plan = json!({"stages": {"flow-tests": tests}});
+        let plan = json!({"tests": tests});
         let rust = super::lane_entries(&plan, "rust-flow");
         let c = super::deal_lane("rust-flow", &rust, &weights, 300, false, false).unwrap();
         assert_eq!((c.units.len(), c.oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));

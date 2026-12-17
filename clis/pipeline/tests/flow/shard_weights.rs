@@ -230,13 +230,12 @@ fn a_lane_asked_for_its_count_sizes_its_shards_from_its_own_units_and_the_lane_a
     // Given a plan holding a crate's flow unit and a package's flow unit, and the committed lane weights
     let dir = tempfile::tempdir().unwrap();
     let plan = dir.path().join("plan.json");
-    let entry = |k: &str, v: &str, extra: Value| {
-        let mut e = json!({"kind": "flow", k: v});
-        e.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-        e
-    };
-    let tests = [entry("crate", "deploy", json!({})), entry("package", "mla-tamagui", json!({}))];
-    std::fs::write(&plan, json!({"sha": "a", "stages": {"flow-tests": tests}}).to_string()).unwrap();
+    let tests = [
+        json!({"kind": "flow", "lane": "rust-flow", "nxTask": "crate-deploy:cargo-flow", "unit": "crate-deploy"}),
+        json!({"kind": "flow", "lane": "node-flow", "nxTask": "mla-tamagui:test:flow", "unit": "mla-tamagui"}),
+    ];
+    let lanes = json!({"rust-flow": ["on:rust", "run:flow"], "node-flow": ["on:node", "run:flow"], "rust-checks": ["on:rust", "run:checks"]});
+    std::fs::write(&plan, json!({"sha": "a", "lanes": lanes, "tests": tests}).to_string()).unwrap();
 
     // When each lane is counted against a 150 s shard
     let count = |lane: &str| {
@@ -247,4 +246,9 @@ fn a_lane_asked_for_its_count_sizes_its_shards_from_its_own_units_and_the_lane_a
 
     // Then rust-flow holds crate-deploy alone (260 s, one shard sized to it), node-flow holds the package, and a lane with no entry needs none
     assert_eq!((rust["lane"].clone(), rust["count"].clone(), node["count"].clone(), none["count"].clone()), (json!("rust-flow"), json!(1), json!(1), json!(0)), "{rust}{node}{none}");
+
+    let missing_file = dir.path().join("missing-weights.json");
+    let r = run_wf(&["test", "run", "--lane", "rust-flow", "--count", "--plan", plan.to_str().unwrap()], &opts().env("WF_SHARD_WEIGHTS_FILE", missing_file.to_str().unwrap()));
+    assert_eq!(r.exit_code, 1);
+    assert!(last_json(&r)["error"].as_str().unwrap().contains("no pinned shard weights"));
 }
