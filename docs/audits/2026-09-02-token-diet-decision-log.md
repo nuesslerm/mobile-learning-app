@@ -6328,3 +6328,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The previous hosted planner contract took 316.12 s for its test body. All twenty fixture edits preserve the project topology. The fixture now captures one real Nx graph and passes it through the same pinned graph input that hosted setup uses.
 - A local sample per variant passed the same twenty mutable-source cases. The test body took 131.32 s before and 50.48 s after. Time inside the twenty planner invocations fell from 110.54 s to 24.31 s. Hosted wall time is pending.
+
+### 2026-12-18 — #131 keep dependency test inventories out of native build keys
+
+- On unchanged production source, adding inferred pipeline test targets previously changed the exact `wf` deploy key. Direct Cargo-closure filesets built from the Nx production input preserve all seven deploy keys across that edit. Nx's input inspector found identical file inventories for the seven deploy targets and two RCA native targets once the filesets excluded nested Nx projects.
+- In the controlled deploy snapshots, the baseline took 5.61 s, an edit to the nested device-frame TypeScript project took 5.70 s and preserved all seven keys, and an edit to its parent Rust source took 5.64 s and moved only `wf`. The real release-hash contract verified the same dependency boundary in 30.31 s.
+- Three real Nx graph contracts passed in 12.98 s. TypeScript, Oxlint and workflow drift checks passed. The hosted graph schedules 910 tasks. The file input change sets new native keys on the first run.

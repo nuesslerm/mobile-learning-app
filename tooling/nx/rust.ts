@@ -3,7 +3,10 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve } from 'node:path';
+import { expandNamedInput, extractPatternsFromFileSets } from 'nx/src/hasher/task-hasher';
+import { buildPackageJsonPatterns, buildPackageJsonWorkspacesMatcher } from 'nx/src/plugins/package-json/create-nodes';
 import type { CreateNodes, CreateNodesContext, CreateNodesResult, CreateNodesResultArray } from 'nx/src/project-graph/plugins';
+import { readJsonFile } from 'nx/src/utils/fileutils';
 import { parse } from 'smol-toml';
 
 type ProjectConfiguration = NonNullable<CreateNodesResult['projects']>[string];
@@ -441,7 +444,7 @@ const withCiTags = (targets: Record<string, RustTask | undefined>): Record<strin
 
 // Nx re-runs the plugin when a matched file changes. Package scripts declare crate dependencies and contract modules declare targets.
 export const createNodes: CreateNodes = [
-  '**/{Cargo.toml,package.json,wf/src/infrastructure/external-binaries.json,tests/deployed_verification.rs,tests/e2e.rs,tests/e2e_units/**/*,tests/e2e_support/**/*,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
+  '**/{Cargo.toml,package.json,project.json,pnpm-workspace.yaml,wf/src/infrastructure/external-binaries.json,tests/deployed_verification.rs,tests/e2e.rs,tests/e2e_units/**/*,tests/e2e_support/**/*,tests/flow.rs,tests/flow_units/**/*,tests/flow/support/**/*,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml,pipeline/data/package-types.json}',
   (files: readonly string[], _options: unknown, context: CreateNodesContext) => {
     const root = context.workspaceRoot;
     const workspaces = files.filter(
@@ -456,6 +459,18 @@ export const createNodes: CreateNodes = [
       workspaces.flatMap((m) => crates(root, m)).map((c) => [c.name, c])
     );
     const crateDirs = [...all.values()].map((c) => c.dir);
+    const workspacePackage = buildPackageJsonWorkspacesMatcher(buildPackageJsonPatterns(root, readJsonFile));
+    const nativeInputOwners = [...new Set([
+      ...crateDirs,
+      ...files
+        .filter((file) => !file.startsWith('references/'))
+        .filter((file) => file.endsWith('/project.json') || workspacePackage(file))
+        .map(dirname),
+    ])].sort();
+    const productionFiles = extractPatternsFromFileSets(expandNamedInput('rustProduction', context.nxJsonConfiguration.namedInputs ?? {}));
+    if (!productionFiles.length || productionFiles.some((file) => !file.replace(/^!/, '').startsWith('{projectRoot}/'))) {
+      throw new Error('rustProduction must name project-owned file sets');
+    }
     const optedIn = (pkg: string) => packageJson(root, pkg).nx?.cargoCrates === true;
     // the package whose files a crate is, when it sits in one that did not opt in
     const heldBy = (c: Crate) => {
@@ -508,9 +523,9 @@ export const createNodes: CreateNodes = [
     // Repository-relative globs as file sets. A crate nested under a declared glob is a project of its own and is left out; Nx applies
     // a task's `!` sets to all its file sets, so a crate whose own directory a set names stays in. A repo-wide pattern (`**/x`) names
     // files of every directory, the crates' among them, so it leaves none out.
-    const fileSets = (declared: string[], fixed: string[]): Input[] => {
+    const fileSets = (declared: string[], fixed: string[], owners = crateDirs): Input[] => {
       const bases = [...declared, ...fixed].filter((g) => !g.startsWith('!')).map(globBase);
-      const nested = crateDirs.filter(
+      const nested = owners.filter(
         (d) =>
           declared.some((g) => !g.startsWith('!') && globBase(g) !== '' && under(d, globBase(g))) &&
           !bases.some((b) => b === d || under(b, d))
@@ -783,7 +798,7 @@ export const createNodes: CreateNodes = [
             throw new Error(`${c.manifest}: wf links its separately deployed binaries: ${linked.map(({ name }) => name).join(', ')}`);
           }
         }
-        const projects = [...new Set(sources.slice(1).map(projectOf))];
+        const dependencySources = sources.slice(1).flatMap(({ dir }) => productionFiles.map((file) => file.replace('{projectRoot}', dir)));
         const inputs: Input[] = [
           'rustProduction',
           'platform',
@@ -792,7 +807,7 @@ export const createNodes: CreateNodes = [
           { externalDependencies: [] },
           ...['RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CC', 'CFLAGS'].map((env) => ({ env })),
           ...fileSets([], ['.cargo/config.toml', 'rust-toolchain.toml', ...sources.flatMap((crate) => workspaceFiles(crate.manifest))]),
-          { input: 'rustProduction', projects },
+          ...fileSets(dependencySources, [], nativeInputOwners),
           lockSlice(c.manifest, [c.name]),
         ];
         const artifact = (dir: string, binary: string, command: string[], extraInputs: Input[], job: string): RustTask => {

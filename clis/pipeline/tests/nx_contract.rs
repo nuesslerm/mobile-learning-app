@@ -53,6 +53,8 @@ mod crate_workspace_inputs;
 
 #[path = "nx_contract/testing/nx_hash.rs"]
 mod nx_hash;
+#[path = "nx_contract/testing/nx_native_build_inputs.rs"]
+mod nx_native_build_inputs;
 #[path = "nx_contract/testing/nx_flow_plan.rs"]
 mod nx_flow_plan;
 #[path = "nx_contract/testing/nx_flow_cache_inputs.rs"]
