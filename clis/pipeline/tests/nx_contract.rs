@@ -1,8 +1,4 @@
-//! The Nx cache's contract (owner, 18 Oct): a task runs again exactly when one of its inputs changed and is replayed exactly when none did,
-//! proved against the real Nx on a copy of this repository and on a fixture of cargo workspaces (`flow/nx_crates.rs`),
-//! and the build cache shim's own contract with Nx (`flow/cache_contract.rs`). It is its own test binary, the `cargo-contract` task of this crate, because it takes minutes (real Nx
-//! runs over a hundred projects, dozens of times): `wf ci plan tests` runs it when a file that can move the contract changed, and the
-//! pipeline's other flow tests (`flow.rs`) run on every change to the crate.
+//! The Nx cache contract against the real workspace and isolated Cargo fixtures.
 #[path = "flow/support/mod.rs"]
 mod support;
 
@@ -55,8 +51,16 @@ mod crate_workspace_inputs;
 
 #[path = "nx_contract/nx_hash.rs"]
 mod nx_hash;
-#[path = "nx_contract/nx_plan.rs"]
-mod nx_plan;
+#[path = "nx_contract/nx_flow_plan.rs"]
+mod nx_flow_plan;
+#[path = "nx_contract/nx_cli_e2e_groups.rs"]
+mod nx_cli_e2e_groups;
+#[path = "nx_contract/nx_chain_inputs.rs"]
+mod nx_chain_inputs;
+#[path = "nx_contract/nx_replay_inputs.rs"]
+mod nx_replay_inputs;
+#[path = "nx_contract/nx_node_checks_replay.rs"]
+mod nx_node_checks_replay;
 #[path = "nx_contract/nx_e2e_1.rs"]
 mod nx_e2e_1;
 #[path = "nx_contract/nx_e2e_2.rs"]
@@ -67,10 +71,14 @@ mod nx_e2e_3;
 mod nx_rerun;
 #[path = "nx_contract/nx_rerun_partition.rs"]
 mod nx_rerun_partition;
-#[path = "nx_contract/nx_rerun_1.rs"]
-mod nx_rerun_1;
-#[path = "nx_contract/nx_rerun_2.rs"]
-mod nx_rerun_2;
-#[path = "nx_contract/nx_rerun_3.rs"]
-mod nx_rerun_3;
+#[path = "nx_contract/nx_node_inputs.rs"]
+mod nx_node_inputs;
+#[path = "nx_contract/nx_flow_rerun_1.rs"]
+mod nx_flow_rerun_1;
+#[path = "nx_contract/nx_flow_rerun_2.rs"]
+mod nx_flow_rerun_2;
+#[path = "nx_contract/nx_flow_rerun_3.rs"]
+mod nx_flow_rerun_3;
+#[path = "nx_contract/nx_flow_rerun_4.rs"]
+mod nx_flow_rerun_4;
 

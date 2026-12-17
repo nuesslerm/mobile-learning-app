@@ -283,6 +283,10 @@ function contractModules(root: string, dir: string): string[] {
     return entry.name.slice(0, -3);
   }).sort();
   if (names.length === 0) throw new Error(`${suite}: expected at least one test module in tests/nx_contract`);
+  for (const name of names) {
+    const overlap = names.find((other) => other !== name && other.endsWith(name));
+    if (overlap) throw new Error(`${suite}: the Rust test filter ${name}:: also matches ${overlap}::`);
+  }
   const missing = new Set(names);
   const support: string[] = [];
   const declarations = /^#\[path\s*=\s*"((?:nx_contract|nx_contract_support|flow\/support)\/[a-z][a-z0-9_]*\.rs)"\]\s*mod\s+([a-z][a-z0-9_]*)\s*;/gm;

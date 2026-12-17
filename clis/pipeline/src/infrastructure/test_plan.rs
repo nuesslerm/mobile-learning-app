@@ -1358,7 +1358,7 @@ mod tests {
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/test_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract_support/nx_cache.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/nx_hash.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/nx_plan.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/nx_flow_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/Cargo.toml"]), "changed", dir), "a manifest moves what the suite builds");
         for other in ["clis/pipeline/src/infrastructure/legs.rs", "clis/pipeline/src/infrastructure/image_hash.rs", "clis/pipeline/src/brand_new_module.rs", "clis/pipeline/tests/flow/pipeline.rs"] {
             assert!(!contract_selected(&changed(&[other]), "changed", dir), "{other} does not touch Nx");

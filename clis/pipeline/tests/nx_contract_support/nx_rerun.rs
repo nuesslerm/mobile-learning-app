@@ -1,4 +1,4 @@
-use crate::nx_cache::{flow_plan, package_plan, ran, set, Workspace, ANDROID, BROWSER, CRATES, HARNESS, SERVICES};
+use crate::nx_cache::{flow_plan, ran, set, Workspace, ANDROID, BROWSER, CRATES, SERVICES};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -7,33 +7,20 @@ pub(crate) fn share<T>(items: Vec<T>, part: usize, parts: usize) -> Vec<T> {
     items.into_iter().skip(part).step_by(parts).collect()
 }
 
-/// One share of the cases (`nx_rerun_<n>`): the table of edits is cut round-robin so no one test runs the minutes the whole table takes. Share 0 also checks the typecheck cases and the lockfile comment.
-pub(crate) fn rerun_cases(part: usize, parts: usize) {
+pub(crate) const FLOW_SHARES: usize = 4;
+
+pub(crate) fn rerun_flow_cases(part: usize) {
     let w = Workspace::copy();
-    let (packages, flows) = (package_plan(&w), flow_plan(&w));
+    let flows = flow_plan(&w);
     let pkg = |names: &[&str], scripts: &[&str]| -> BTreeSet<String> { names.iter().flat_map(|n| scripts.iter().map(move |s| format!("{n} {s}"))).collect() };
     let cargo = |names: &[&str]| -> BTreeSet<String> { names.iter().map(|n| format!("cargo {n}")).collect() };
     let flow = |services: &[&str], crates: &[&str]| -> BTreeSet<String> { pkg(services, &["test:flow"]).union(&cargo(crates)).cloned().collect() };
 
-    // Given every task passed once
-    let (r, did) = w.run_lane("node-checks", &packages, &[]);
-    assert_eq!((r.exit_code, did), (0, pkg(&HARNESS, &["typecheck", "lint", "test:unit"])), "{}", r.stderr);
+    // Given all flow tasks passed, Then they replay without any edit
     let (r, did) = w.run_lane("flow", &flows, &[]);
     assert_eq!((r.exit_code, did), (0, flow(&SERVICES, &CRATES)), "{}", r.stderr);
-    // Then nothing changed means nothing runs
-    assert_eq!(w.run_lane("node-checks", &packages, &[]).1, ran(&[]));
     assert_eq!(w.run_lane("flow", &flows, &[]).1, ran(&[]));
 
-    let typecheck_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
-        ("a library everything depends on", "tooling/browser-harness/src/core/contracts.ts", pkg(&HARNESS, &["typecheck", "test:unit"]).union(&pkg(&["@tooling/browser-harness"], &["lint"])).cloned().collect()),
-        ("the browser shell frame UI, whose page the browser-harness tool builds from it", "clis/harness-browser/plugins/device-frame-ui/src/adapters/App.tsx", pkg(&["@tooling/device-frame-ui"], &["typecheck", "lint", "test:unit"]).union(&pkg(&["@tooling/browser-harness"], &["typecheck", "test:unit"])).cloned().collect()),
-        ("a library's own test", "tooling/browser-harness/src/core/added.test.ts", pkg(&["@tooling/browser-harness"], &["typecheck", "lint", "test:unit"])),
-        ("an unrelated library", "frontend/libraries/gesture-geometry/src/index.ts", ran(&[])),
-        ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
-    ];
-    for (what, file, expected) in typecheck_cases.into_iter().filter(|_| part == 0) {
-        w.with_edit(file, || assert_eq!(w.run_lane("node-checks", &packages, &[]).1, expected, "{what}: {file}"));
-    }
     let flow_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
         ("the crate every service takes from the registry: no service flow test reruns", "backend/service-kit/src/infrastructure/heartbeat.rs", flow(&[], &[])),
         ("a crate the CLIs build, and the agent service reaches through its own dependencies", "clis/http/src/lib.rs", flow(&["@app/remote-chat-agent"], &["cli-http", "agent-config-sync", "cdp", "harness-flow", "knowledge", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"])),
@@ -61,7 +48,7 @@ pub(crate) fn rerun_cases(part: usize, parts: usize) {
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
     let mut wrong = Vec::new();
-    for (what, file, expected) in share(flow_cases, part, parts) {
+    for (what, file, expected) in share(flow_cases, part, FLOW_SHARES) {
         w.with_edit(file, || {
             let got = w.run_lane("flow", &flows, &[]).1;
             if got != expected {
@@ -72,11 +59,10 @@ pub(crate) fn rerun_cases(part: usize, parts: usize) {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     // When only a comment of the CLIs' lockfile changes, Then no crate reruns: each hashes its own slice, none the whole file
     if part == 0 {
-    let header = std::fs::read_to_string(w.path("clis/Cargo.lock")).unwrap().lines().next().unwrap().to_string();
-    w.with_replace("clis/Cargo.lock", &header, &format!("{header} (a comment)"), || assert_eq!(w.run_lane("flow", &flows, &[]).1, flow(&[], &[]), "a comment in clis/Cargo.lock"));
+        let header = std::fs::read_to_string(w.path("clis/Cargo.lock")).unwrap().lines().next().unwrap().to_string();
+        w.with_replace("clis/Cargo.lock", &header, &format!("{header} (a comment)"), || assert_eq!(w.run_lane("flow", &flows, &[]).1, flow(&[], &[]), "a comment in clis/Cargo.lock"));
     }
     // And once each file is back, everything is replayed again
-    assert_eq!(w.run_lane("node-checks", &packages, &[]).1, ran(&[]));
     assert_eq!(w.run_lane("flow", &flows, &[]).1, ran(&[]));
 }
 
