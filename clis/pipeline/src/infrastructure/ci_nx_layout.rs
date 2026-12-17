@@ -578,6 +578,7 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     if let Some((_, save)) = sccache {
         steps.push(save);
     }
+    steps.push(json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": id}}));
     json!({"id": id, "name": format!("{class_name} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "when": GENERATED_WHEN, "steps": steps})
 }
 
@@ -681,6 +682,10 @@ mod tests {
         let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
         assert_eq!(runs, vec!["wf test run --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"]);
         assert!(spec["steps"].as_array().unwrap().iter().any(|s| s["with"]["name"] == "test-plan"));
+        let upload = spec["steps"].as_array().unwrap().last().unwrap();
+        assert_eq!(upload["uses"], "./.github/actions/hosted-stats");
+        assert_eq!(upload["if"], "!cancelled()");
+        assert_eq!(upload["with"], json!({"mode": "upload", "job": "rust-flow-${{ matrix.n }}"}));
     }
 
     #[test]

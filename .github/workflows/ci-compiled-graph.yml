@@ -308,6 +308,11 @@ jobs:
           stage: cli-e2e-tests
           shard: "${{ matrix.n }}"
         if: "${{ !cancelled() }}"
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: "cli-e2e-${{ matrix.n }}"
   integration:
     name: "${{ matrix.n && format('integration {0}/{1}', matrix.n, matrix.of) || 'integration' }}"
     needs:
@@ -375,6 +380,11 @@ jobs:
           stage: integration-tests
           shard: "${{ matrix.n }}"
         if: "${{ !cancelled() }}"
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: "integration-${{ matrix.n }}"
   node-checks:
     name: "${{ matrix.n && format('node-checks {0}/{1}', matrix.n, matrix.of) || 'node-checks' }}"
     needs:
@@ -413,6 +423,11 @@ jobs:
           path: "${{ runner.temp }}"
       - name: node-checks
         run: "wf test run --lane node-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: "node-checks-${{ matrix.n }}"
   node-flow:
     name: "${{ matrix.n && format('node-flow {0}/{1}', matrix.n, matrix.of) || 'node-flow' }}"
     needs:
@@ -451,6 +466,11 @@ jobs:
           path: "${{ runner.temp }}"
       - name: node-flow
         run: "wf test run --lane node-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: "node-flow-${{ matrix.n }}"
   rust-checks:
     name: "${{ matrix.n && format('rust-checks {0}/{1}', matrix.n, matrix.of) || 'rust-checks' }}"
     needs:
@@ -506,6 +526,11 @@ jobs:
           stage: flow-tests
           shard: "${{ matrix.n }}"
         if: "${{ !cancelled() }}"
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: "rust-checks-${{ matrix.n }}"
   rust-flow:
     name: "${{ matrix.n && format('rust-flow {0}/{1}', matrix.n, matrix.of) || 'rust-flow' }}"
     needs:
@@ -561,6 +586,11 @@ jobs:
           stage: flow-tests
           shard: "${{ matrix.n }}"
         if: "${{ !cancelled() }}"
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: "rust-flow-${{ matrix.n }}"
   ci-report:
     name: ci-report
     needs:
