@@ -853,6 +853,25 @@ fn a_sliced_replay_is_planned_as_the_numbered_nx_targets_and_units() {
 }
 
 #[test]
+fn a_pinned_lane_runs_only_its_exact_nx_tasks_even_when_its_name_is_new() {
+    // Given a pinned lane with different target sets per project and another lane's task in the same list
+    let w = Workspace::new("wf-pinned-lane-");
+    let plan = serde_json::json!({"lanes": {"rust-contract": ["on:rust", "run:contract"], "rust-flow": ["on:rust", "run:flow"]}, "stages": {"flow-tests": [
+        {"kind": "contract", "lane": "rust-contract", "nxTask": "crate-a:cargo-contract-alpha", "unit": "crate-a/alpha"},
+        {"kind": "contract", "lane": "rust-contract", "nxTask": "crate-b:cargo-contract-beta", "unit": "crate-b/beta"},
+        {"kind": "contract", "lane": "rust-flow", "nxTask": "crate-b:cargo-contract-alpha", "unit": "crate-b/alpha"}
+    ]}});
+    w.write("pinned.json", &plan.to_string());
+    // When the new lane executes through Nx
+    let result = w.wf(&["test", "run", "--lane", "rust-contract", "--plan", &w.path("pinned.json")], &[]);
+    // Then only its two exact project-target pairs are passed to Nx
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+    let invocations = std::fs::read_to_string(w.s.bin_dir.join("nx.log")).unwrap();
+    let tasks = invocations.lines().filter_map(|line| line.split_once(" --parallel=").map(|(task, _)| task)).collect::<Vec<_>>();
+    assert_eq!(tasks, ["run-many -t cargo-contract-alpha -p crate-a", "run-many -t cargo-contract-beta -p crate-b"]);
+}
+
+#[test]
 fn a_change_to_a_cassette_or_the_candidates_own_files_plans_every_replay_and_a_full_plan_does_too() {
     // Given a commit that changes a cassette
     let w = replay_workspace("wf-replay-plan-cassette-");
@@ -1083,6 +1102,7 @@ fn given_hosted_test_workflows_when_cache_and_artifact_steps_are_read_then_only_
         let platform = name.as_str().unwrap();
         callers.push(platform);
         assert_eq!(job["with"]["platform"].as_str(), Some(platform));
+        assert_eq!(job["with"]["lane"].as_str(), Some(platform));
         assert_eq!(job["permissions"]["actions"].as_str(), Some("read"));
         assert_eq!(job["permissions"]["contents"].as_str(), Some("read"));
         assert_eq!(job["permissions"]["id-token"].as_str(), Some("write"));
@@ -1107,6 +1127,13 @@ fn given_hosted_test_workflows_when_cache_and_artifact_steps_are_read_then_only_
     assert!(download["uses"].as_str().unwrap().starts_with("actions/download-artifact@"));
     assert!(download["with"]["run-id"].is_badvalue(), "the web export comes from this run");
     assert!(download["if"].as_str().unwrap().contains("inputs.platform == 'browser'"));
+    let steps = reusable[0]["jobs"]["e2e-tests"]["steps"].as_vec().unwrap();
+    let plan = steps.iter().find(|step| step["with"]["name"].as_str() == Some("test-plan")).unwrap();
+    assert!(plan["uses"].as_str().unwrap().starts_with("actions/download-artifact@"));
+    assert!(plan["with"]["run-id"].is_badvalue());
+    let select = steps.iter().find(|step| step["id"].as_str() == Some("pick")).unwrap()["run"].as_str().unwrap();
+    assert!(select.contains("--lane $LANE --plan $RUNNER_TEMP/plan.json --shard"));
+    assert!(select.contains(r#".sha == $sha and (.lanes | has($lane))"#));
     // And the pnpm store still has its own GitHub Actions restore and save
     let setup = read("actions/hosted-setup/action.yml");
     assert!(setup.contains("actions/cache/restore@") && setup.contains("actions/cache/save@"));

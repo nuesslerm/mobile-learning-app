@@ -183,7 +183,7 @@ fn lane_units() -> Result<BTreeMap<String, BTreeMap<String, f64>>, String> {
 }
 
 /// The unit a task of a lane is dealt as: a test for the e2e lanes, else what `wf ci plan tests` names it.
-fn unit_of_task(lane: &Lane, id: &str) -> Option<String> {
+pub(crate) fn unit_of_task(lane: &Lane, id: &str) -> Option<String> {
     let project = split(id).0;
     match lane.kind() {
         "e2e" => Some(project.strip_prefix("e2e-").unwrap_or(project).to_string()),
@@ -482,9 +482,8 @@ fn output_key(class_name: &str) -> String {
     class_name.replace('-', "_")
 }
 
-/// A template with `sized_tools` installs Chromium only when a unit its shard holds needs it (`wf ci plan needs --stage integration`).
-/// Reads the tools of the shard from the plan; a failed read, or one that prints no tool, installs every tool the lane would.
-const NEEDS_SCRIPT: &str = "ok=true\nwf ci plan needs --stage integration --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output || ok=false\nfor tool in playwright rust references; do grep -q \"^$tool=\" \"$GITHUB_OUTPUT\" 2>/dev/null || ok=false; done\nif [ \"$ok\" != true ]; then\n  echo \"::warning title=tools of this shard::wf ci plan needs failed or printed no tools; every tool is installed\"\n  for tool in playwright rust references; do echo \"$tool=true\" >> \"$GITHUB_OUTPUT\"; done\nfi\n";
+/// A template with `sized_tools` installs Chromium only when a unit its shard holds needs it.
+const NEEDS_SCRIPT: &str = "wf ci plan needs --lane \"$LANE\" --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output";
 
 /// The Nx cache driver config for wf, and the Azure sign-in it needs on a push to dev.
 fn azure_nx_cache_step() -> Value {
@@ -501,6 +500,7 @@ fn lane_matrix_job(class_name: &str, template: &Value) -> Value {
     spec["matrix_whole"] = json!(format!("${{{{ fromJSON(needs.{SETUP_JOB}.outputs.{key}_matrix) }}}}"));
     spec["when"] = json!(format!("({GENERATED_WHEN}) && needs.{SETUP_JOB}.outputs.{key}_count != '0'"));
     if spec["uses"].is_string() {
+        spec["with"]["lane"] = json!(class_name);
         spec["with"]["shard"] = json!("${{ matrix.n }}");
         spec["with"]["shards"] = json!("${{ matrix.of }}");
         return spec;
@@ -512,7 +512,7 @@ fn lane_matrix_job(class_name: &str, template: &Value) -> Value {
         } else if step["name"] == class_name {
             step["run"] = json!(format!("wf test run --lane {class_name} --plan \"$RUNNER_TEMP/plan.json\" --shard ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
         } else if step["id"] == "needs" {
-            step["env"] = json!({"SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"});
+            step["env"] = json!({"LANE": class_name, "SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"});
         } else if step["with"]["job"].is_string() {
             step["with"]["job"] = json!(format!("{class_name}-${{{{ matrix.n }}}}"));
         } else if step["with"]["shard"].is_string() {
@@ -544,7 +544,7 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     let sized = template["sized_tools"].as_bool().unwrap_or(false);
     if sized {
         steps.push(plan_step.clone());
-        steps.push(json!({"id": "needs", "name": "Which tools this shard needs", "env": {"SHARD": (index + 1).to_string(), "COUNT": shards.to_string()}, "run": NEEDS_SCRIPT}));
+        steps.push(json!({"id": "needs", "name": "Which tools this shard needs", "env": {"LANE": class_name, "SHARD": (index + 1).to_string(), "COUNT": shards.to_string()}, "run": NEEDS_SCRIPT}));
         tools["playwright"] = json!("${{ steps.needs.outputs.playwright }}");
     }
     if tools.as_object().is_some_and(|t| !t.is_empty()) {
@@ -691,7 +691,7 @@ mod tests {
         let needs = at(&|s| s["id"] == "needs");
         let deps = at(&|s| s["uses"] == "./.github/actions/install-test-deps");
         assert!(at(&|s| s["name"] == "The test plan") < needs && needs < deps);
-        assert_eq!((steps[needs]["env"].clone(), steps[deps]["with"]["playwright"].clone()), (json!({"SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"}), json!("${{ steps.needs.outputs.playwright }}")));
+        assert_eq!((steps[needs]["env"].clone(), steps[deps]["with"]["playwright"].clone()), (json!({"LANE": "integration", "SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"}), json!("${{ steps.needs.outputs.playwright }}")));
     }
 
     #[test]

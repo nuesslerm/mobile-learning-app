@@ -315,13 +315,7 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
             }
         }
     }
-    // a lane names its own stage; `--stage` stays for the stages with no lane (deployment verification) and the workflows not yet moved to `--lane`
     let lane = rest.iter().position(|a| a == "--lane").and_then(|i| rest.get(i + 1)).cloned();
-    let stage = stage.or_else(|| lane.as_deref().and_then(crate::infrastructure::test_plan::stage_of_lane).map(str::to_string));
-    let Some(stage) = stage.filter(|s| crate::infrastructure::test_plan::STAGES.contains(&s.as_str())) else {
-        println!("{}", json!({ "error": "--lane wants a lane of the plan (rust-checks, node-flow, integration, browser ...); --stage one of its stages", "next": crate::infrastructure::test_plan::STAGES.join(" | ") }));
-        return 2;
-    };
     let plan: Value = match plan_file {
         Some(f) => match std::fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str(&t).ok()) {
             Some(v) => v,
@@ -342,6 +336,16 @@ pub(crate) fn run_stage(args: &[String]) -> i32 {
                 }
             }
         }
+    };
+    if stage.is_none() && plan["lanes"].is_object() {
+        if let Some(lane) = lane.as_deref() {
+            return crate::infrastructure::test_plan::run_pinned_lane(lane, &plan, &rest);
+        }
+    }
+    let stage = stage.or_else(|| lane.as_deref().and_then(crate::infrastructure::test_plan::stage_of_lane).map(str::to_string));
+    let Some(stage) = stage.filter(|s| crate::infrastructure::test_plan::STAGES.contains(&s.as_str())) else {
+        println!("{}", json!({ "error": "--lane wants a lane of the plan (rust-checks, node-flow, integration, browser ...); --stage one of its stages", "next": crate::infrastructure::test_plan::STAGES.join(" | ") }));
+        return 2;
     };
     crate::infrastructure::test_plan::run_stage(&stage, &plan, &rest)
 }

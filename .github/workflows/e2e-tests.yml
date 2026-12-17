@@ -1,7 +1,7 @@
 name: e2e tests
 
-# One harness's focused e2e tests (`e2e/*.lua` with `focus: true` and that `platform:`): CI passes the plan its plan job
-# job wrote and this runs its `<platform>-e2e-tests` stage (`wf test run --stage`). Each unit runs through its harness
+# One harness's focused e2e tests (`e2e/*.lua` with `focus: true` and that `platform:`). Generated callers run their lane
+# of the plan setup uploaded (`wf test run --lane`). Each unit runs through its harness
 # (`wf browser test` / `wf android test`) under the test's timeout, and every run is published as a bundle. CI calls it
 # twice, browser then android, after the deploy. The browser tests run against a web export of this commit, built on the runner
 # with the backends baked in (`wf test prepare --web`) and served on loopback by the run. The android
@@ -47,10 +47,10 @@ on:
       flags:
         type: string
         required: false
-      # `wf ci plan tests --json` from the CI plan job: when given, this job runs its <platform>-e2e-tests stage
-      plan:
+      lane:
+        description: The lane to run from setup's test-plan artifact
         type: string
-        required: false
+        required: true
       # The same run's Android EAS job result determines which update the tests can load. Empty for a dispatch.
       update_branch:
         type: string
@@ -58,7 +58,7 @@ on:
       eas_update:
         type: string
         required: false
-      # this job's part of the platform's tests (`wf test run --shard <shard>/<shards>`, the tests dealt over the stage's weights), so a slow suite runs on several devices
+      # This job's part of the lane's weighted test plan
       shard:
         type: number
         default: 1
@@ -136,7 +136,7 @@ jobs:
       ALL: ${{ inputs.all }}
       TESTS: ${{ inputs.tests }}
       FLAGS: ${{ inputs.flags }}
-      PLAN: ${{ inputs.plan }}
+      LANE: ${{ inputs.lane }}
       WF_EAS_UPDATE_RESULT: ${{ inputs.eas_update }}
       WF_TEST_PUBLISH: '1'
       # the browser at twice a user's pace (wf browser test --help); Android stays at 1 until a published editor-typing run
@@ -183,19 +183,19 @@ jobs:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+      - name: Download the test plan of this run
+        if: inputs.lane != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}
       - name: Which e2e tests
         id: pick
         shell: bash
         run: |
-          # a caller without a plan (the generated workflow) still deals the tests over its shards: every shard computes the same plan, and the shard flag only applies on the plan path
-          if [ -z "$PLAN" ] && [ "${{ inputs.shards }}" != 1 ]; then
-            if [ -n "$TESTS" ]; then pick="$TESTS"; elif [ "$ALL" = "true" ]; then pick=--all; else pick="--changed --base ${BASE:-$SHA~1}"; fi
-            # shellcheck disable=SC2086
-            PLAN=$(wf ci plan tests $pick --sha "$SHA" --json)
-          fi
-          if [ -n "$PLAN" ]; then
-            printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
-            select="--stage $PLATFORM-e2e-tests --plan $RUNNER_TEMP/plan.json${{ inputs.shards > 1 && format(' --shard {0}/{1}', inputs.shard, inputs.shards) || '' }}"
+          if [ -n "$LANE" ]; then
+            jq -e --arg sha "$SHA" --arg lane "$LANE" '.sha == $sha and (.lanes | has($lane))' "$RUNNER_TEMP/plan.json" > /dev/null
+            select="--lane $LANE --plan $RUNNER_TEMP/plan.json --shard ${{ inputs.shard }}/${{ inputs.shards }}"
             # Nx replays every focused test whose feature code, test case and app shell are unchanged; the rest run
             # shellcheck disable=SC2086
             wf test run $select --probe | tee "$RUNNER_TEMP/probe.json"

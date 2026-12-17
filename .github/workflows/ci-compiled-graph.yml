@@ -175,6 +175,7 @@ jobs:
       shards: "${{ matrix.of }}"
       sha: "${{ github.sha }}"
       base: "${{ github.event.before }}"
+      lane: android
       eas_update: "${{ needs.eas-android.result }}"
       update_branch: e2e
     secrets:
@@ -241,6 +242,7 @@ jobs:
       shards: "${{ matrix.of }}"
       sha: "${{ github.sha }}"
       base: "${{ github.event.before }}"
+      lane: browser
       export_artifact: web-export-dist
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"
@@ -332,16 +334,10 @@ jobs:
       - id: needs
         name: "Which tools this shard needs"
         env:
+          LANE: integration
           SHARD: "${{ matrix.n }}"
           COUNT: "${{ matrix.of }}"
-        run: |
-          ok=true
-          wf ci plan needs --stage integration --shard "$SHARD" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output || ok=false
-          for tool in playwright rust references; do grep -q "^$tool=" "$GITHUB_OUTPUT" 2>/dev/null || ok=false; done
-          if [ "$ok" != true ]; then
-            echo "::warning title=tools of this shard::wf ci plan needs failed or printed no tools; every tool is installed"
-            for tool in playwright rust references; do echo "$tool=true" >> "$GITHUB_OUTPUT"; done
-          fi
+        run: "wf ci plan needs --lane \"$LANE\" --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output"
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
