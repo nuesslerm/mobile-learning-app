@@ -245,10 +245,60 @@ fn significant(line: &str) -> bool {
     !line.trim().is_empty() && !line.trim_start().starts_with('#')
 }
 
+struct WorkflowStep<'a> {
+    at: usize,
+    lines: &'a [&'a str],
+}
+
+impl WorkflowStep<'_> {
+    fn field(&self, key: &str) -> Option<(usize, &str)> {
+        let depth = indent(self.lines[0]) + 2;
+        self.lines.iter().enumerate().filter(|(index, line)| *index == 0 || indent(line) == depth).find_map(|(index, line)| {
+            let (field, value) = line.trim_start().trim_start_matches("- ").split_once(':')?;
+            (field == key).then(|| (index, value.trim()))
+        })
+    }
+
+    fn action(&self) -> &str {
+        self.field("uses").map(|(_, action)| action.split_ascii_whitespace().next().unwrap_or_default().trim_matches(['"', '\''])).unwrap_or_default()
+    }
+
+    fn required(&self) -> bool {
+        self.field("if").is_none() && self.field("continue-on-error").is_none_or(|(_, value)| value == "false")
+    }
+
+    fn compiles(&self, cargo: &Regex) -> bool {
+        if matches!(self.action(), "./.github/actions/build-wf" | "./.github/actions/install-wf") {
+            return true;
+        }
+        let Some((line, value)) = self.field("run") else { return false };
+        let depth = indent(self.lines[0]) + 2;
+        let builds = |line: &str| cargo.is_match(line) || line.contains("cargo-build-") || line.contains("wf test run --lane ")
+            || line.contains("wf test backends up ") && !line.split_whitespace().any(|arg| arg.trim_end_matches(['"', '\'']) == "--no-build");
+        builds(value) || self.lines[line + 1..].iter().take_while(|line| !significant(line) || indent(line) > depth)
+            .any(|line| significant(line) && builds(line))
+    }
+}
+
+fn workflow_steps<'a>(lines: &'a [&'a str]) -> Vec<WorkflowStep<'a>> {
+    let Some(header) = lines.iter().position(|line| line.trim() == "steps:") else { return Vec::new() };
+    let Some(first) = (header + 1..lines.len()).find(|&index| significant(lines[index])) else { return Vec::new() };
+    if !lines[first].trim_start().starts_with("- ") { return Vec::new() }
+    let depth = indent(lines[first]);
+    let end = (first + 1..lines.len()).find(|&index| {
+        let line = lines[index];
+        significant(line) && (indent(line) < depth || indent(line) == depth && !line.trim_start().starts_with("- "))
+    }).unwrap_or(lines.len());
+    let boundaries: Vec<usize> = (first..end).filter(|&index| indent(lines[index]) == depth && lines[index].trim_start().starts_with("- "))
+        .chain(std::iter::once(end)).collect();
+    boundaries.windows(2).map(|pair| WorkflowStep { at: pair[0], lines: &lines[pair[0]..pair[1]] }).collect()
+}
+
 /// Every job of a workflow that checks the repository out installs sccache: through setup-job, or the install-sccache action.
 fn workflow_jobs(path: &str, text: &str, out: &mut Vec<Hit>) {
     let lines: Vec<&str> = text.lines().collect();
     let Some(start) = lines.iter().position(|l| l.trim_end() == "jobs:") else { return };
+    let cargo = Regex::new(r"\bcargo\s+(?:\+\S+\s+)?(?:build|check|clippy|test|rustc|run|bench|doc|install)\b").expect("cargo build pattern");
     let mut i = start + 1;
     while i < lines.len() {
         let line = lines[i];
@@ -261,11 +311,21 @@ fn workflow_jobs(path: &str, text: &str, out: &mut Vec<Hit>) {
         }
         let name = line.trim().trim_end_matches(':').to_string();
         let end = (i + 1..lines.len()).find(|&j| significant(lines[j]) && indent(lines[j]) <= 2).unwrap_or(lines.len());
-        let block: Vec<&str> = lines[i + 1..end].iter().copied().filter(|l| significant(l)).collect();
-        let checkout = block.iter().any(|l| l.contains("actions/checkout@") && l.contains("uses:"));
-        let sccache = block.iter().any(|l| l.contains("./.github/actions/setup-job") || l.contains(INSTALL_SCCACHE));
-        if checkout && !sccache {
-            out.push(Hit { rule: "job-without-sccache", file: path.to_string(), line: i + 1, what: format!("job {name} checks the repository out but installs no sccache; use ./.github/actions/setup-job (it installs sccache) or add a step `uses: {INSTALL_SCCACHE}`") });
+        let steps = workflow_steps(&lines[i + 1..end]);
+        if let Some(checkout) = steps.iter().position(|step| step.action().starts_with("actions/checkout@")) {
+            let install = steps.iter().enumerate().skip(checkout + 1).find_map(|(index, step)| {
+                (matches!(step.action(), "./.github/actions/setup-job" | INSTALL_SCCACHE) && step.required()).then_some(index)
+            });
+            match install {
+                None => out.push(Hit { rule: "job-without-sccache", file: path.to_string(), line: i + 1,
+                    what: format!("job {name} needs a required sccache installation through setup-job or {INSTALL_SCCACHE}") }),
+                Some(at) => {
+                    if let Some(build) = steps[..at].iter().find(|step| step.compiles(&cargo)) {
+                        out.push(Hit { rule: "sccache-after-build", file: path.to_string(), line: i + build.at + 2,
+                            what: format!("job {name} builds before installing sccache; install the compiler wrapper before the build step") });
+                    }
+                }
+            }
         }
         i = end;
     }
@@ -276,19 +336,13 @@ fn setup_job(root: &Path, out: &mut Vec<Hit>) {
     let Ok(text) = std::fs::read_to_string(root.join(SETUP_JOB)) else { return };
     let lines: Vec<&str> = text.lines().collect();
     let mut hit = |line: usize, what: &str| out.push(Hit { rule: "setup-job-sccache", file: SETUP_JOB.to_string(), line, what: what.to_string() });
-    let Some(at) = lines.iter().position(|l| l.trim_start().trim_start_matches("- ").starts_with("uses:") && l.contains(INSTALL_SCCACHE)) else {
+    let steps = workflow_steps(&lines);
+    let Some(install) = steps.iter().find(|step| step.action() == INSTALL_SCCACHE) else {
         hit(1, &format!("does not install sccache; add a step `- uses: {INSTALL_SCCACHE}` with no `if:`, so every job's cargo finds the wrapper the root config names"));
         return;
     };
-    let item = (0..=at).rev().find(|&j| lines[j].trim_start().starts_with("- ")).unwrap_or(at);
-    let depth = indent(lines[item]);
-    let end = (item + 1..lines.len()).find(|&j| significant(lines[j]) && (indent(lines[j]) < depth || (indent(lines[j]) == depth && lines[j].trim_start().starts_with("- ")))).unwrap_or(lines.len());
-    let guarded = lines[item..end].iter().any(|l| {
-        let key = l.trim_start().trim_start_matches("- ");
-        key.starts_with("if:") || key.starts_with("continue-on-error:")
-    });
-    if guarded {
-        hit(item + 1, "installs sccache only under a condition; remove its `if:` and `continue-on-error:` so every job has it");
+    if !install.required() {
+        hit(install.at + 1, "installs sccache only under a condition; remove its `if:` and `continue-on-error:` so every job has it");
     }
 }
 
@@ -319,8 +373,22 @@ fn dockerfile(path: &str, text: &str, out: &mut Vec<Hit>) {
                 stage = words.iter().position(|w| w.eq_ignore_ascii_case("AS")).and_then(|k| words.get(k + 1)).map(|w| w.to_ascii_lowercase()).unwrap_or_default();
             }
             Some("ENV") if wrapper_env.is_match(&instruction) => wrapped = true,
-            Some("RUN") if !wrapped && cargo.is_match(&instruction) && !wrapper_env.is_match(&instruction) => {
-                out.push(Hit { rule: "docker-without-wrapper", file: path.to_string(), line: first + 1, what: format!("runs cargo without the sccache wrapper; {FIX_DOCKER}") });
+            Some("RUN") => {
+                let argv = instruction.find('[').and_then(|start| serde_json::from_str::<Vec<String>>(&instruction[start..]).ok());
+                let (build, removed) = match argv.as_deref().and_then(|args| args.split_first()) {
+                    Some((program, args)) => match name_of(program) {
+                        "cargo" => (true, false),
+                        "env" => (args.iter().any(|arg| name_of(arg) == "cargo"), args.windows(2).any(|pair| {
+                            matches!(pair[0].as_str(), "-u" | "--unset") && matches!(pair[1].as_str(), "RUSTC_WRAPPER" | "CARGO_BUILD_RUSTC_WRAPPER")
+                        }) || args.iter().any(|arg| matches!(arg.as_str(), "--unset=RUSTC_WRAPPER" | "--unset=CARGO_BUILD_RUSTC_WRAPPER"))),
+                        "sh" | "bash" | "zsh" => (args.iter().any(|arg| cargo.is_match(arg)), false),
+                        _ => (false, false),
+                    },
+                    None => (cargo.is_match(&instruction), false),
+                };
+                if build && (removed || !wrapped && !wrapper_env.is_match(&instruction)) {
+                    out.push(Hit { rule: "docker-without-wrapper", file: path.to_string(), line: first + 1, what: format!("runs cargo without the sccache wrapper; {FIX_DOCKER}") });
+                }
             }
             _ => {}
         }

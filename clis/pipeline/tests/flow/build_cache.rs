@@ -10,7 +10,7 @@ const SETUP_JOB: &str = ".github/actions/setup-job/action.yml";
 const ROOT_CONFIG: &str = "[registries.mla]\nindex = \"sparse+https://example.invalid/index/\"\n\n[build]\nrustc-wrapper = \"sccache\"\n";
 const SETUP: &str = "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/mla-registry\n    - uses: ./.github/actions/install-sccache\n    - uses: ./.github/actions/hosted-setup\n      if: ${{ inputs.wf-source != 'none' }}\n";
 const WORKFLOW: &str = "name: CI\non: push\njobs:\n  checks:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - uses: ./.github/actions/setup-job\n      - run: cargo test\n  gate:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo done\n";
-const DOCKERFILE: &str = "FROM rust:1-bookworm AS chef\nCOPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache\nRUN cargo-sccache --install\nENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0\nRUN cargo install cargo-chef\n\nFROM chef AS builder\nRUN cargo chef cook \\\n    --release\nRUN cargo build --release\n";
+const DOCKERFILE: &str = "FROM rust:1-bookworm AS chef\nCOPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache\nRUN cargo-sccache --install\nENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0\nRUN cargo install cargo-chef\n\nFROM chef AS builder\nRUN cargo chef cook \\\n    --release\nRUN [\"cargo\",\"build\",\"--release\"]\n";
 const TOOL: &str = "fn main() {\n    let _ = std::process::Command::new(\"cargo\").env(\"RUSTC_WRAPPER\", \"sccache\");\n}\n";
 
 fn put(root: &Path, rel: &str, content: &str) {
@@ -85,9 +85,15 @@ fn each_way_around_a_cache_is_one_finding_naming_its_rule_file_and_line() {
         ("scripts/ci.sh", "#!/bin/sh\nexport WF_BLOB_CACHE=off\n", "ci-cache-off", 2),
         ("clis/blob-cache/data/budget.json", "{\n  \"enabled\": false\n}\n", "ci-cache-off", 2),
         (".github/workflows/e2e.yml", "name: e2e\non: push\njobs:\n  e2e:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - run: cargo test\n", "job-without-sccache", 4),
+        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/setup-job\n        if: ${{ inputs.setup }}\n      - run: cargo test\n", "job-without-sccache", 2),
+        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/install-sccache\n        continue-on-error: true\n      - run: cargo test\n", "job-without-sccache", 2),
+        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - run: |\n          cargo +stable test\n      - uses: ./.github/actions/setup-job\n", "sccache-after-build", 5),
+        (".github/workflows/e2e.yml", "jobs:\n  e2e:\n    steps:\n      - uses: actions/checkout@abc\n      - uses: ./.github/actions/build-wf\n      - uses: ./.github/actions/setup-job\n", "sccache-after-build", 5),
         (SETUP_JOB, "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/mla-registry\n", "setup-job-sccache", 1),
         (SETUP_JOB, "name: Setup job\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/install-sccache\n      if: ${{ inputs.rust == 'true' }}\n", "setup-job-sccache", 5),
         ("svc/Dockerfile", "FROM rust:1-bookworm AS build\nWORKDIR /src\nRUN --mount=type=cache,target=/usr/local/cargo/registry \\\n    cargo build --release\n", "docker-without-wrapper", 3),
+        ("svc/Dockerfile", "FROM rust:1-bookworm\nRUN [\"cargo\",\"build\",\"--locked\"]\n", "docker-without-wrapper", 2),
+        ("svc/Dockerfile", "FROM rust:1-bookworm\nENV RUSTC_WRAPPER=sccache\nRUN [\"env\",\"-u\",\"RUSTC_WRAPPER\",\"cargo\",\"build\"]\n", "docker-without-wrapper", 3),
     ];
     for (file, content, rule, line) in cases {
         // Given a clean work tree with one way around a cache written into a file

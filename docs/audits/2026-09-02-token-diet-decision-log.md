@@ -6270,3 +6270,8 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The old workflow contained 12 calls to the archive action. In blob mode, the restore calls repeated the compiler wrapper check and the save calls performed no archive writes. Shared setup already installs sccache. The generated plan retains 893 hosted targets and their existing dependency edges after removing those calls.
 - One shared configuration writes the Nx and compiler blob drivers for setup, test shards and the dashboard. The build-cache check rejects workflow driver inputs and the retired compiler archive keys and paths. Sixteen planner and reporting units, fifteen flow tests, strict Clippy and workflow drift checks passed. The former cache advice now identifies dependency archives and blob transfer spans.
+
+### 2026-12-17 — #131 check compiler cache installation order and Docker exec forms
+
+- The previous build-cache check accepted a conditional installer, a compiler call before installation and an unwrapped Docker exec-form Cargo build. A single fixture pass took 0.234–0.336 s per case. The stronger check rejected each case with its exact rule and reported line in 0.265–0.338 s. It also checks ignored installer failures and a Docker exec form that unsets the wrapper.
+- All five cache policy flows passed in 12.18 s. The real scan covered 5,085 files with zero findings and zero baseline entries. Strict Clippy and actionlint passed.
