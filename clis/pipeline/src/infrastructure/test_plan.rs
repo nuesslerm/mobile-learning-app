@@ -182,7 +182,6 @@ struct Crate {
     e2e_groups: Vec<String>,
     /// `[package.metadata.flow] groups`: the flow modules that are an Nx task each (`cargo-flow-<group>`).
     flow_groups: Vec<String>,
-    contract_groups: Vec<String>,
     /// The repo-relative globs of the files the flow tests read beyond the crate: `inputs`, `shared` and the groups' file globs.
     flow_files: Vec<String>,
     /// The crates whose binaries the flow tests run: `uses` and the crates the groups name.
@@ -243,7 +242,6 @@ fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
             let metadata = |section: &str| m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get(section)).and_then(|e| e.get("groups")).cloned();
             let e2e_groups = metadata("e2e").as_ref().and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect();
             let flow_groups = metadata("flow").as_ref().and_then(toml::Value::as_table).into_iter().flat_map(|t| t.keys().cloned()).collect();
-            let contract_groups = metadata("contract").as_ref().and_then(toml::Value::as_table).into_iter().flat_map(|t| t.keys().cloned()).collect();
             let flow = m.get("package").and_then(|p| p.get("metadata")).and_then(|d| d.get("flow"));
             let list = |key: &str| -> Vec<String> { flow.and_then(|f| f.get(key)).and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect() };
             let grouped: Vec<String> = flow.and_then(|f| f.get("groups")).and_then(toml::Value::as_table).into_iter().flat_map(|t| t.values()).filter_map(toml::Value::as_array).flatten().filter_map(toml::Value::as_str).map(str::to_string).collect();
@@ -273,7 +271,7 @@ fn rust_crates(root: &Path) -> Result<Vec<Crate>, String> {
                     replay_features.push(ReplayFeature { name: Some(feature.clone()), rows: strings(spec.get("rows")), files, slices: slices(spec) });
                 }
             }
-            out.push(Crate { name: name.to_string(), dir: normalize(&dir).to_string_lossy().to_string(), manifest: manifest.to_string(), deps, e2e_groups, flow_groups, contract_groups, flow_files, flow_uses, integration_files, integration_uses, integration_evidence, integration_groups, replay_sets, replay_features });
+            out.push(Crate { name: name.to_string(), dir: normalize(&dir).to_string_lossy().to_string(), manifest: manifest.to_string(), deps, e2e_groups, flow_groups, flow_files, flow_uses, integration_files, integration_uses, integration_evidence, integration_groups, replay_sets, replay_features });
         }
     }
     Ok(out)
@@ -332,13 +330,10 @@ fn outside_the_contract(file: &str) -> bool {
     if file.contains("/src/") {
         return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "task_config.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
     }
-    if file.contains("/tests/flow/") {
-        return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "nx_hash.rs" | "nx_plan.rs" | "nx_e2e_1.rs" | "nx_e2e_2.rs" | "nx_e2e_3.rs" | "nx_rerun.rs" | "nx_rerun_1.rs" | "nx_rerun_2.rs" | "nx_rerun_3.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
-    }
-    false
+    file.contains("/tests/flow/") && !file.contains("/tests/flow/support/")
 }
 
-/// Whether the Nx cache's contract suite (`cargo-contract`) runs for a crate that has one: always when the plan is not a change, when the
+/// Whether the Nx cache's contract suite runs for a crate that has one: always when the plan is not a change, when the
 /// crate is reached through a dependency or through the Nx graph, and when one of its own changed files can move the contract.
 fn contract_selected(scope: &Scope, reason: &str, dir: &str) -> bool {
     match scope {
@@ -381,14 +376,20 @@ fn flow_entries(root: &Path, c: &Crate, reason: &str) -> Vec<Value> {
     std::iter::once(rest).chain(groups).collect()
 }
 
-/// A crate's contract entries: the suite, and for a crate with `[package.metadata.contract.groups]` the rest of it (every group's module skipped, the Nx task
-/// `cargo-contract`) and one entry per group, each the Nx task `cargo-contract-<group>`.
-fn contract_entries(c: &Crate, reason: &str) -> Vec<Value> {
-    let command = format!("cargo test --locked -p {} --test nx_contract --manifest-path {}", c.name, c.manifest);
-    let skips: String = if c.contract_groups.is_empty() { String::new() } else { format!(" --{}", c.contract_groups.iter().map(|g| format!(" --skip {g}::")).collect::<String>()) };
-    let rest = json!({ "kind": "contract", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command}{skips}"), "why": [reason] });
-    let groups = c.contract_groups.iter().map(|g| json!({ "kind": "contract", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("{command} {g}::"), "group": g, "target": format!("cargo-contract-{g}"), "why": [reason] }));
-    std::iter::once(rest).chain(groups).collect()
+fn contract_entries(root: &Path, c: &Crate, reason: &str) -> Result<Vec<Value>, String> {
+    let graph = super::verify::nx_project_graph(root)?;
+    let project = format!("crate-{}", c.name);
+    let targets = &graph["graph"]["nodes"][&project]["data"]["targets"];
+    let mut entries = Vec::new();
+    for (name, target) in targets.as_object().into_iter().flatten() {
+        let Some(group) = name.strip_prefix("cargo-contract-") else { continue };
+        let command = target["options"]["command"].as_str().ok_or_else(|| format!("the Nx target {project}:{name} has no command"))?;
+        entries.push(json!({ "kind": "contract", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": command, "group": group, "target": name, "why": [reason] }));
+    }
+    if entries.is_empty() {
+        return Err(format!("the Nx graph has no {project}:cargo-contract-* targets"));
+    }
+    Ok(entries)
 }
 
 /// The libtest module of a candidate's replay tests (`tests/integration/replay_features.rs`): one submodule per feature, each an Nx task of its own.
@@ -524,7 +525,7 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
         Scope::Changed(files) => crates.iter().filter(|c| files.iter().any(|f| f.starts_with(&format!("{}/", c.dir)))).map(|c| (c.name.clone(), "changed".to_string())).collect(),
         _ => crates.iter().map(|c| (c.name.clone(), "all".to_string())).collect(),
     };
-    // the pipeline crate's `nx_contract` tests hold the Nx cache's contract (tests/flow/nx_cache.rs): what decides a task's inputs reaches them
+        // The pipeline contract tests verify the inputs that shape the Nx graph.
     if let Scope::Changed(files) = scope {
         if crates.iter().any(|c| c.name == "pipeline") && !why.iter().any(|(n, _)| n == "pipeline") && files.iter().any(|f| shapes_the_nx_graph(f)) {
             why.push(("pipeline".to_string(), "the Nx graph or its inputs changed (the cache's contract suite)".to_string()));
@@ -597,7 +598,7 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
         out.push(json!({ "kind": "clippy", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo clippy --locked -p {} --all-targets --manifest-path {} -- -D warnings", c.name, c.manifest), "why": [reason.clone()] }));
         out.extend(flow_entries(root, c, &reason));
         if root.join(&c.dir).join("tests/nx_contract.rs").is_file() && contract_selected(scope, &reason, &c.dir) {
-            out.extend(contract_entries(c, &reason));
+            out.extend(contract_entries(root, c, &reason)?);
         }
         out.extend(integration_entry(root, c, &reason));
         out.extend(deployed_verification_entry(root, c, &reason));
@@ -1314,7 +1315,7 @@ mod tests {
     use serde_json::json;
 
     fn crate_at(dir: &str) -> Crate {
-        Crate { name: "svc".into(), dir: dir.into(), manifest: format!("{dir}/Cargo.toml"), deps: vec![], e2e_groups: vec![], flow_groups: vec![], contract_groups: vec![], flow_files: vec![], flow_uses: vec![], integration_files: vec![], integration_uses: vec![], integration_evidence: None, integration_groups: vec![], replay_sets: vec![], replay_features: vec![] }
+        Crate { name: "svc".into(), dir: dir.into(), manifest: format!("{dir}/Cargo.toml"), deps: vec![], e2e_groups: vec![], flow_groups: vec![], flow_files: vec![], flow_uses: vec![], integration_files: vec![], integration_uses: vec![], integration_evidence: None, integration_groups: vec![], replay_sets: vec![], replay_features: vec![] }
     }
 
     #[test]
@@ -1355,9 +1356,9 @@ mod tests {
         assert!(!contract_selected(&changed(&["clis/pipeline/src/infrastructure/ci_comment.rs", "clis/pipeline/src/infrastructure/help/wf__ci.txt", "clis/pipeline/tests/flow/ci_comment.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/ci_comment.rs", "clis/pipeline/src/infrastructure/nx.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/test_plan.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_cache.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_hash.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_plan.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract_support/nx_cache.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/nx_hash.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/tests/nx_contract/nx_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/Cargo.toml"]), "changed", dir), "a manifest moves what the suite builds");
         for other in ["clis/pipeline/src/infrastructure/legs.rs", "clis/pipeline/src/infrastructure/image_hash.rs", "clis/pipeline/src/brand_new_module.rs", "clis/pipeline/tests/flow/pipeline.rs"] {
             assert!(!contract_selected(&changed(&[other]), "changed", dir), "{other} does not touch Nx");

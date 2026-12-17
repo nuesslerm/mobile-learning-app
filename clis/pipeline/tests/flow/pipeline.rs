@@ -491,6 +491,20 @@ fn a_plan_without_a_readable_nx_graph_fails_and_says_so_instead_of_planning_on_t
 }
 
 #[test]
+fn a_partial_nx_graph_cannot_plan_ci_even_if_nx_exits_successfully() {
+    // Given Nx writes readable graph JSON and reports an error on stderr
+    let w = Workspace::new("wf-partial-nx-graph-");
+    w.s.stub("nx", "printf '{\"graph\":{\"nodes\":{},\"dependencies\":{}}}'; echo 'Showing partial graph.' >&2");
+
+    // When the CI plan reads the graph
+    let r = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);
+
+    // Then the planner fails and preserves the graph error
+    assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("Showing partial graph."), "{}{}", r.stdout, r.stderr);
+}
+
+#[test]
 fn the_repos_android_tests_run_against_the_update_and_the_browser_ones_against_the_export() {
     // Given the repository's own e2e tests
     let s = SlotSandbox::new("wf-flow-headers-");
@@ -794,25 +808,37 @@ fn a_change_to_one_flow_group_s_module_plans_the_rest_and_every_group_for_nx_to_
 }
 
 #[test]
-fn a_crate_with_contract_groups_is_planned_the_rest_of_its_contract_suite_and_one_entry_per_group_that_skip_and_filter_the_same_modules() {
-    // Given a cargo workspace whose crate splits its Nx contract binary into two groups, and a commit that changes the crate
+fn a_contract_suite_uses_the_targets_and_commands_from_the_nx_graph() {
+    // Given a crate with a contract suite and a commit that changes the crate
     let w = Workspace::new("wf-contract-plan-groups-");
     w.write("repo/tools/Cargo.toml", "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n");
-    w.write("repo/tools/app/Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.contract.groups]\nslow_a = [\"tests/flow/slow_a.rs\"]\nslow_b = [\"tests/flow/slow_b.rs\"]\n");
-    w.write("repo/tools/app/tests/nx_contract.rs", "mod slow_a;\nmod slow_b;\nmod other;\n");
+    w.write("repo/tools/app/Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+    w.write("repo/tools/app/tests/nx_contract.rs", "#[path = \"nx_contract/slow_a.rs\"]\nmod slow_a;\n#[path = \"nx_contract/slow_b.rs\"]\nmod slow_b;\n");
+    w.write("repo/tools/app/tests/nx_contract/slow_a.rs", "#[test]\nfn first() {}\n");
+    w.write("repo/tools/app/tests/nx_contract/slow_b.rs", "#[test]\nfn second() {}\n");
     w.write("repo/tools/app/src/main.rs", "fn main() {}\n");
     w.commit("a crate with a contract suite");
     w.write("repo/tools/app/src/main.rs", "fn main() { }\n");
     w.commit("change the crate");
 
-    // When the commit is planned
-    let (v, _) = w.plan("HEAD~1");
+    // When the graph has no contract target, Then planning fails with the missing target
+    let args = ["ci", "plan", "tests", "--changed", "--base", "HEAD~1", "--json"];
+    let missing = w.wf(&args, &[]);
+    assert_eq!(missing.exit_code, 1);
+    assert!(missing.stdout.contains("crate-app:cargo-contract"), "{}", missing.stdout);
 
-    // Then the contract tests are the rest (both modules skipped) and one entry per group filtered to its module, each group its own Nx target
-    let planned: Vec<(String, String, String)> = tasks_by_kind(&v, &["contract"]).map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
+    // When the graph names the suite's targets, Then planning uses their exact commands
     let base = "cargo test --locked -p app --test nx_contract --manifest-path tools/Cargo.toml";
+    w.write("graph.json", &json!({"graph": {"nodes": {"crate-app": {"data": {"root": "tools/app", "targets": {
+        "cargo-contract-slow_a": {"options": {"command": format!("{base} slow_a::")}},
+        "cargo-contract-slow_b": {"options": {"command": format!("{base} slow_b::")}},
+        "cargo-clippy": {"options": {"command": "cargo clippy"}},
+    }}}}, "dependencies": {}}}).to_string());
+    let r = w.wf(&args, &[("WF_NX_GRAPH_FILE", w.path("graph.json"))]);
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    let v: Value = serde_json::from_str(&r.stdout).unwrap();
+    let planned: Vec<(String, String, String)> = tasks_by_kind(&v, &["contract"]).map(|t| (t["group"].as_str().unwrap_or("-").to_string(), t["target"].as_str().unwrap_or("-").to_string(), t["command"].as_str().unwrap_or_default().to_string())).collect();
     let expected = vec![
-        ("-".to_string(), "-".to_string(), format!("{base} -- --skip slow_a:: --skip slow_b::")),
         ("slow_a".to_string(), "cargo-contract-slow_a".to_string(), format!("{base} slow_a::")),
         ("slow_b".to_string(), "cargo-contract-slow_b".to_string(), format!("{base} slow_b::")),
     ];

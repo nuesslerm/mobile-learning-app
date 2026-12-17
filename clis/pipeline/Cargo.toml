@@ -10,30 +10,6 @@ description = "The pipeline: which tests, deploy legs and gates a change needs (
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json", "../../nx.json", "../../.nxignore", "../../.gitignore", "../../tooling/nx/**/*", "../../e2e/*.lua", "../../**/package.json", "../../**/project.json", "../../**/Cargo.toml", "../../.github/**/*", "../../mise.toml"]
 
-# Each contract group is a measured shard unit. Its files are excluded from other groups, so shared fixtures stay out of these lists.
-[package.metadata.contract.groups]
-e2e_fresh = ["tests/nx_contract/e2e_fresh.rs"]
-integration_replay = ["tests/nx_contract/integration_replay.rs"]
-cli_e2e_selection = ["tests/nx_contract/cli_e2e_selection.rs"]
-service_check_replay = ["tests/nx_contract/service_check_replay.rs"]
-crate_chain_flow = ["tests/nx_contract/crate_chain_flow.rs"]
-crate_chain_inputs = ["tests/nx_contract/crate_chain_inputs.rs"]
-crate_discovery = ["tests/nx_contract/crate_discovery.rs"]
-crate_flow_groups = ["tests/nx_contract/crate_flow_groups.rs"]
-crate_flow_inputs = ["tests/nx_contract/crate_flow_inputs.rs"]
-crate_lock_inputs = ["tests/nx_contract/crate_lock_inputs.rs"]
-crate_platform_tiers = ["tests/nx_contract/crate_platform_tiers.rs"]
-crate_service_inputs = ["tests/nx_contract/crate_service_inputs.rs"]
-crate_workspace_inputs = ["tests/nx_contract/crate_workspace_inputs.rs"]
-nx_e2e_1 = ["tests/flow/nx_e2e_1.rs"]
-nx_e2e_2 = ["tests/flow/nx_e2e_2.rs"]
-nx_e2e_3 = ["tests/flow/nx_e2e_3.rs"]
-nx_hash = ["tests/flow/nx_hash.rs"]
-nx_plan = ["tests/flow/nx_plan.rs"]
-nx_rerun_1 = ["tests/flow/nx_rerun_1.rs"]
-nx_rerun_2 = ["tests/flow/nx_rerun_2.rs"]
-nx_rerun_3 = ["tests/flow/nx_rerun_3.rs"]
-
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
 doctest = false

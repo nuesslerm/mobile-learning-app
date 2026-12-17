@@ -386,14 +386,7 @@ pub(crate) fn nx_project_graph(root: &Path) -> Result<&'static Value, String> {
 fn read_nx_project_graph(root: &Path) -> Result<Value, String> {
     let printed = match std::env::var("WF_NX_GRAPH_FILE") {
         Ok(file) => std::fs::read(&file).map_err(|e| format!("cannot read WF_NX_GRAPH_FILE {file}: {e}"))?,
-        Err(_) => {
-            let nx = crate::infrastructure::nx::bin(root)?;
-            let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
-            if !out.status.success() {
-                return Err(format!("nx graph exited {}", out.status.code().unwrap_or(1)));
-            }
-            out.stdout
-        }
+        Err(_) => super::nx::project_graph_output(root)?.into_bytes(),
     };
     serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))
 }

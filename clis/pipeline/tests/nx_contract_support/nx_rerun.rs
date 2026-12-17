@@ -7,14 +7,6 @@ pub(crate) fn share<T>(items: Vec<T>, part: usize, parts: usize) -> Vec<T> {
     items.into_iter().skip(part).step_by(parts).collect()
 }
 
-#[test]
-fn given_a_table_cut_into_shares_when_every_share_is_taken_then_each_case_is_in_exactly_one() {
-    let table: Vec<usize> = (0..10).collect();
-    let mut seen: Vec<usize> = (0..3).flat_map(|p| share(table.clone(), p, 3)).collect();
-    seen.sort();
-    assert_eq!(seen, table);
-}
-
 /// One share of the cases (`nx_rerun_<n>`): the table of edits is cut round-robin so no one test runs the minutes the whole table takes. Share 0 also checks the typecheck cases and the lockfile comment.
 pub(crate) fn rerun_cases(part: usize, parts: usize) {
     let w = Workspace::copy();

@@ -50,26 +50,8 @@ fn split(id: &str) -> (&str, &str) {
 
 /// The lane of every task of the graph, read from the Nx project graph; a task without a lane tag is an error, there is no default placement.
 fn read_tags(ids: &[String]) -> Result<BTreeMap<String, Lane>, String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let file = dir.path().join("projects.json");
-    let mut child = std::process::Command::new("node_modules/.bin/nx")
-        .args(["graph", &format!("--file={}", file.display())])
-        .env("NX_DAEMON", "false")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|e| format!("could not start nx graph: {e}"))?;
-    match waits::wait_until("Nx writes the project graph", NX_GRAPH_DEADLINE, || child.try_wait().transpose()) {
-        Ok(Ok(status)) if status.success() => {}
-        Ok(result) => return Err(format!("nx graph failed: {result:?}")),
-        Err(error) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(error.to_string());
-        }
-    }
-    let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    super::ci_lanes::read(&doc, ids)
+    let graph = super::verify::nx_project_graph(&super::e2e_tests::repo())?;
+    super::ci_lanes::read(graph, ids)
 }
 
 /// The runner a class runs on: the simulator needs macOS, everything else Linux.

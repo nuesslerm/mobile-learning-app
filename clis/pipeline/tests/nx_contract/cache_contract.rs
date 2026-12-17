@@ -2,6 +2,8 @@
 //! the bucket holds what the task produced and a clean runner restores it. A target that only passes or fails (a verdict) lists none.
 use crate::support::repo_root;
 use serde_json::Value;
+use std::collections::BTreeSet;
+use std::process::Command;
 
 /// The cached targets whose run writes files a replay must put back.
 const FILE_WRITING: &[&str] = &["typecheck", "export:web", "export:eas"];
@@ -19,6 +21,32 @@ fn target_defaults() -> serde_json::Map<String, Value> {
 
 fn outputs_of(target: &Value) -> usize {
     target["outputs"].as_array().map_or(0, Vec::len)
+}
+
+#[test]
+fn every_contract_test_has_one_cached_nx_target() {
+    // Given the contract binary's test catalog and the real Nx graph
+    let catalog = Command::new(std::env::current_exe().unwrap()).arg("--list").output().unwrap();
+    assert!(catalog.status.success(), "{}", String::from_utf8_lossy(&catalog.stderr));
+    let root = repo_root();
+    let built = Command::new(root.join("node_modules/.bin/nx")).args(["graph", "--print"]).current_dir(root).env("NX_DAEMON", "false").output().unwrap();
+    assert!(built.status.success() && built.stderr.is_empty(), "{}", String::from_utf8_lossy(&built.stderr));
+    let graph: Value = serde_json::from_slice(&built.stdout).unwrap();
+    let targets = graph["graph"]["nodes"]["crate-pipeline"]["data"]["targets"].as_object().unwrap();
+
+    // When the catalog's module names are compared with the discovered tasks
+    let modules: BTreeSet<_> = std::str::from_utf8(&catalog.stdout).unwrap().lines().filter_map(|line| line.strip_suffix(": test")).map(|test| test.split_once("::").unwrap().0).collect();
+    let discovered: BTreeSet<_> = targets.keys().filter_map(|name| name.strip_prefix("cargo-contract-")).collect();
+
+    // Then each module runs through exactly one cached target with its own filter and shared support inputs
+    assert_eq!(discovered, modules);
+    assert!(!targets.contains_key("cargo-contract"));
+    for module in discovered {
+        let target = &targets[&format!("cargo-contract-{module}")];
+        assert_eq!(target["cache"], true, "{module}");
+        assert_eq!(target["options"]["command"].as_str().unwrap().split_whitespace().last(), Some(format!("{module}::").as_str()));
+        assert!(target["inputs"].as_array().unwrap().iter().any(|entry| entry["fileset"] == "{projectRoot}/tests/nx_contract_support/**/*"));
+    }
 }
 
 #[test]

@@ -1,5 +1,6 @@
 // The repo's cargo workspaces as Nx projects, each task keyed by exactly the crate sources it builds from. A crate inside a pnpm
 // package is that package's files unless it sets `"nx": {"cargoCrates": true}`; every other crate, and each workspace, is a project.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve } from 'node:path';
 import type { CreateNodes, CreateNodesContext, CreateNodesResult, CreateNodesResultArray } from 'nx/src/project-graph/plugins';
@@ -38,7 +39,6 @@ interface E2e {
 interface Metadata {
   flow?: { platform?: boolean; inputs?: string[]; uses?: string[]; shared?: string[]; groups?: Groups };
   integration?: { inputs?: string[]; uses?: string[]; sources?: string[]; groups?: IntegrationGroups; replay?: Replay };
-  contract?: { groups?: Groups };
   e2e?: E2e;
 }
 type Dependencies = Record<string, string | { workspace?: boolean; path?: string }>;
@@ -66,7 +66,6 @@ interface Crate {
   e2e: E2e | null;
   platform: boolean | null;
   flow: { inputs: string[]; uses: string[]; shared: string[]; groups: Groups };
-  contract: { groups: Groups };
   integration: { inputs: string[]; uses: string[]; sources: string[]; groups: IntegrationGroups };
   replay: { sets: string[]; features: Feature[] };
 }
@@ -117,7 +116,9 @@ function crates(root: string, manifest: string): Crate[] {
     ];
     const flow = pkg.metadata?.flow ?? {};
     const integration = pkg.metadata?.integration ?? {};
-    const contract = pkg.metadata?.contract ?? {};
+    if (pkg.metadata && 'contract' in pkg.metadata) {
+      throw new Error(`${join(dir, 'Cargo.toml')}: contract targets are discovered from tests/nx_contract, remove the contract metadata`);
+    }
     return {
       name: pkg.name,
       dir: relative(root, resolve(root, dir)),
@@ -133,8 +134,6 @@ function crates(root: string, manifest: string): Crate[] {
         shared: flow.shared ?? [],
         groups: flow.groups ?? {},
       },
-      // `[package.metadata.contract] groups` (`{<group> = [files from the crate dir]}`, a module of `tests/nx_contract.rs` each)
-      contract: { groups: contract.groups ?? {} },
       // what only the integration tests read: a chain that runs other crates' binaries and the files that name its rows
       integration: {
         inputs: integration.inputs ?? [],
@@ -272,6 +271,55 @@ const cpuDependent = (root: string, dir: string): boolean => {
 // Only the crate's own flag counts: a dependent of a platform crate keeps the default tier.
 const platformTier = (root: string, c: Crate) => c.platform ?? cpuDependent(root, c.dir);
 
+function contractModules(root: string, dir: string): string[] {
+  const modules = join(root, dir, 'tests/nx_contract');
+  const suite = join(dir, 'tests/nx_contract.rs');
+  if (!existsSync(join(root, suite)) && !existsSync(modules)) return [];
+  const source = readFileSync(join(root, suite), 'utf8');
+  const names = readdirSync(modules, { withFileTypes: true }).map((entry) => {
+    if (!entry.isFile() || !/^[a-z][a-z0-9_]*\.rs$/.test(entry.name)) {
+      throw new Error(`${dir}/tests/nx_contract/${entry.name}: expected a Rust contract module file`);
+    }
+    return entry.name.slice(0, -3);
+  }).sort();
+  if (names.length === 0) throw new Error(`${suite}: expected at least one test module in tests/nx_contract`);
+  const missing = new Set(names);
+  const support: string[] = [];
+  const declarations = /^#\[path\s*=\s*"((?:nx_contract|nx_contract_support|flow\/support)\/[a-z][a-z0-9_]*\.rs)"\]\s*mod\s+([a-z][a-z0-9_]*)\s*;/gm;
+  if (source.replace(declarations, '').replace(/^\s*\/\/[^\n]*/gm, '').trim()) {
+    throw new Error(`${suite}: expected only path declarations for contract and support modules`);
+  }
+  for (const [, file, name] of source.matchAll(declarations)) {
+    if (!file.startsWith('nx_contract/')) {
+      support.push(join(dir, 'tests', file));
+    } else if (file !== `nx_contract/${name}.rs` || !missing.delete(name)) {
+      throw new Error(`${suite}: mod ${name} must declare a matching contract module file exactly once`);
+    }
+  }
+  if (missing.size > 0) {
+    throw new Error(`${suite}: missing module declarations for ${[...missing].join(', ')}`);
+  }
+  const rule = 'clis/arch-rules/nx-contract-module-owns-only-its-tests.yml';
+  const check = (args: string[]) => {
+    const result = spawnSync(join(root, 'node_modules/.bin/ast-grep'), args, { cwd: root, encoding: 'utf8' });
+    if (result.status !== 0) {
+      throw new Error(`${suite}: contract cache ownership check failed\n${result.error ?? ''}${result.stdout}${result.stderr}`);
+    }
+    return result.stdout;
+  };
+  check(['scan', '--rule', rule, modules]);
+  const tests = JSON.parse(check(['run', '--lang', 'rust', '--pattern', '#[test]', '--json=compact', modules, ...support])) as { file: string }[];
+  const owning = new Set(names.map((name) => join(dir, 'tests/nx_contract', `${name}.rs`)));
+  const tested = new Set(tests.map(({ file }) => relative(root, resolve(root, file))));
+  for (const file of tested) {
+    if (!owning.has(file)) throw new Error(`${file}: move tests into an independently cached contract module`);
+  }
+  for (const file of owning) {
+    if (!tested.has(file)) throw new Error(`${file}: a contract module must contain a test`);
+  }
+  return names;
+}
+
 // Inline unit tests: a `#[cfg(test)]` module anywhere under the crate's src
 const hasUnitTests = (root: string, dir: string) => {
   const src = join(root, dir, 'src');
@@ -363,10 +411,9 @@ const withCiTags = (targets: Record<string, RustTask | undefined>): Record<strin
     ])
   );
 
-// package.json files are matched too, though only read: Nx re-runs a plugin when a file it matched changed, and a script's
-// `cargo -p <crate>` is a dependency
+// Nx re-runs the plugin when a matched file changes. Package scripts declare crate dependencies and contract modules declare targets.
 export const createNodes: CreateNodes = [
-  '**/{Cargo.toml,package.json}',
+  '**/{Cargo.toml,package.json,tests/nx_contract.rs,tests/nx_contract/**/*,tests/nx_contract_support/**/*,arch-rules/nx-contract-module-owns-only-its-tests.yml}',
   (files: readonly string[], _options: unknown, context: CreateNodesContext) => {
     const root = context.workspaceRoot;
     const workspaces = files.filter(
@@ -387,6 +434,14 @@ export const createNodes: CreateNodes = [
       const pkg = packageOf(root, c.dir);
       return pkg && !optedIn(pkg) ? pkg : null;
     };
+    const contractCrates = new Set(files.filter((file) => !file.startsWith('references/')).flatMap((file) => {
+      const owner = file.match(/^(.*?)\/?tests\/nx_contract(?:\.rs$|(?:_support)?\/)/);
+      return owner ? [owner[1]] : [];
+    }));
+    for (const dir of contractCrates) {
+      const crate = [...all.values()].find((c) => c.dir === dir);
+      if (!crate || heldBy(crate)) throw new Error(`${dir}/tests/nx_contract.rs: contract tests require a Rust project in the Nx graph`);
+    }
     const projectOf = (c: Crate): string => {
       const held = heldBy(c);
       return held ? packageJson(root, held).name : `crate-${c.name}`;
@@ -593,25 +648,24 @@ export const createNodes: CreateNodes = [
       if (verifyDeployed) verifyDeployed.cache = false;
       // the Nx cache's contract, proved against the real Nx on a copy of the repository: minutes of work, so a task of its own that
       // `wf ci plan tests` selects only when a file that can move the contract changed. What decides a task's inputs is an input of it.
-      // `[package.metadata.contract] groups` (`{<group> = [files]}`, a module of `tests/nx_contract.rs` each): `cargo-contract` is the rest of the suite, its
-      // command skips every group's module and its inputs leave out their files; a `cargo-contract-<group>` task leaves out the other groups' files.
-      const contractGroups = Object.keys(c.contract.groups);
+      // Private test modules in tests/nx_contract each own a target. Shared fixtures live outside that directory.
+      const contractGroups = contractModules(root, c.dir);
       const contractCommand = `cargo test --locked -p ${c.name} --test nx_contract --manifest-path ${c.manifest}`;
-      const withoutContractGroups = (except: string | null): Input[] =>
+      const withoutContractGroups = (except: string): Input[] =>
         contractGroups
           .filter((g) => g !== except)
-          .flatMap((g) => c.contract.groups[g].flatMap((f) => [{ fileset: `!{projectRoot}/${f}` }, { fileset: `!{workspaceRoot}/${own(f)}` }]));
+          .map((g) => `tests/nx_contract/${g}.rs`)
+          .flatMap((f) => [{ fileset: `!{projectRoot}/${f}` }, { fileset: `!{workspaceRoot}/${own(f)}` }]);
       // The same rule as `outside_the_contract` in `test_plan.rs`: only the modules that drive Nx or plan its tasks, the contract's own tests and their
       // support can move it. Every other module of the crate is not an input, so a change to one replays the suite from the cache (the weekly cold run is the backstop).
       const drivingModules = ['nx.rs', 'e2e_tests.rs', 'task_config.rs', 'test_plan.rs', 'verify.rs', 'lib.rs', 'main.rs'];
-      const drivingFlowTests = ['nx_cache.rs', 'nx_crates.rs', 'nx_hash.rs', 'nx_plan.rs', 'nx_e2e_1.rs', 'nx_e2e_2.rs', 'nx_e2e_3.rs', 'nx_rerun.rs', 'nx_rerun_1.rs', 'nx_rerun_2.rs', 'nx_rerun_3.rs', 'cache_contract.rs'];
       const contractDriving: Input[] = [
         { fileset: '{projectRoot}/Cargo.*' },
         ...drivingModules.map((m) => ({ fileset: `{projectRoot}/src/**/${m}` })),
         { fileset: '{projectRoot}/src/bin/**/*' },
         { fileset: '{projectRoot}/tests/*' },
         { fileset: '{projectRoot}/tests/nx_contract/**/*' },
-        ...drivingFlowTests.map((t) => ({ fileset: `{projectRoot}/tests/flow/${t}` })),
+        { fileset: '{projectRoot}/tests/nx_contract_support/**/*' },
         { fileset: '{projectRoot}/tests/flow/support/**/*' },
       ];
       const contractInputs: Input[] = [
@@ -623,17 +677,11 @@ export const createNodes: CreateNodes = [
         { fileset: '{workspaceRoot}/nx.json' },
         { fileset: '{workspaceRoot}/.nxignore' },
         { fileset: '{workspaceRoot}/tooling/nx/**/*' },
+        { fileset: '{workspaceRoot}/clis/arch-rules/nx-contract-module-owns-only-its-tests.yml' },
         { fileset: '{workspaceRoot}/**/project.json' },
         { fileset: '{workspaceRoot}/**/package.json' },
       ];
-      const contract = testTarget(
-        'nx_contract.rs',
-        [contractCommand, ...(contractGroups.length ? ['--', ...contractGroups.map((g) => `--skip ${g}::`)] : [])].join(' '),
-        [...contractInputs, ...withoutContractGroups(null)]
-      );
-      const contractTargets = contract
-        ? Object.fromEntries(contractGroups.map((g) => [`cargo-contract-${g}`, rustTask([...contractInputs, ...withoutContractGroups(g)], `${contractCommand} ${g}::`)]))
-        : {};
+      const contractTargets = Object.fromEntries(contractGroups.map((g) => [`cargo-contract-${g}`, rustTask([...contractInputs, ...withoutContractGroups(g)], `${contractCommand} ${g}::`)]));
       // A crate whose e2e suite is slow lists its groups in `[package.metadata.e2e]` (`groups`: a module of `tests/e2e.rs` each,
       // `shared`: files every group reads, `src`: the crate sources the suite exercises, `extra`: other repo files, all from the
       // crate dir): one `cargo-e2e-<group>` task each, keyed by those files alone, so a change reruns only the groups it can move.
@@ -741,7 +789,6 @@ export const createNodes: CreateNodes = [
         ...Object.fromEntries(Object.entries(integrationTargets).map(([k, t]) => [k, withRcaBins(t)])),
         ...(integration ? Object.fromEntries(Object.entries(replayTargets).map(([k, t]) => [k, withRcaBins(t)])) : {}),
         ...(verifyDeployed ? { 'cargo-verify-deployed': verifyDeployed } : {}),
-        ...(contract ? { 'cargo-contract': contract } : {}),
         ...contractTargets,
         ...(e2e && !groups.length ? { 'cargo-e2e': e2e } : {}),
         ...groupTargets,

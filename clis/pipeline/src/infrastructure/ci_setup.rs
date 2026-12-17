@@ -151,9 +151,9 @@ fn capture(cmd: &mut std::process::Command) -> Result<String, String> {
 pub fn run(args: &[String]) -> Option<i32> {
     let p = parse_spec(args, &SPEC)?;
     let (base, head, message) = (p.val("base").unwrap_or_default(), p.val("head").unwrap_or("HEAD"), p.val("message").unwrap_or_default());
-    let graph_text = match capture(std::process::Command::new(NX).args(["graph", "--print"]).env("NX_DAEMON", "false")) {
+    let graph_text = match super::nx::project_graph_output(&super::e2e_tests::repo()) {
         Ok(t) => t,
-        Err(e) => return fail(format!("nx graph --print: {e}")),
+        Err(e) => return fail(e),
     };
     let graph: Value = match serde_json::from_str(&graph_text) {
         Ok(g) => g,

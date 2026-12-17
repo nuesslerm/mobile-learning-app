@@ -6,9 +6,9 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "flow/cache_contract.rs"]
+#[path = "nx_contract/cache_contract.rs"]
 mod cache_contract;
-#[path = "flow/nx_cache.rs"]
+#[path = "nx_contract_support/nx_cache.rs"]
 mod nx_cache;
 
 #[path = "nx_contract/e2e_fresh.rs"]
@@ -23,7 +23,7 @@ mod cli_e2e_selection;
 #[path = "nx_contract/service_check_replay.rs"]
 mod service_check_replay;
 
-#[path = "flow/nx_crates.rs"]
+#[path = "nx_contract_support/nx_crates.rs"]
 mod nx_crates;
 
 #[path = "nx_contract/crate_chain_flow.rs"]
@@ -53,22 +53,24 @@ mod crate_service_inputs;
 #[path = "nx_contract/crate_workspace_inputs.rs"]
 mod crate_workspace_inputs;
 
-#[path = "flow/nx_hash.rs"]
+#[path = "nx_contract/nx_hash.rs"]
 mod nx_hash;
-#[path = "flow/nx_plan.rs"]
+#[path = "nx_contract/nx_plan.rs"]
 mod nx_plan;
-#[path = "flow/nx_e2e_1.rs"]
+#[path = "nx_contract/nx_e2e_1.rs"]
 mod nx_e2e_1;
-#[path = "flow/nx_e2e_2.rs"]
+#[path = "nx_contract/nx_e2e_2.rs"]
 mod nx_e2e_2;
-#[path = "flow/nx_e2e_3.rs"]
+#[path = "nx_contract/nx_e2e_3.rs"]
 mod nx_e2e_3;
-#[path = "flow/nx_rerun.rs"]
+#[path = "nx_contract_support/nx_rerun.rs"]
 mod nx_rerun;
-#[path = "flow/nx_rerun_1.rs"]
+#[path = "nx_contract/nx_rerun_partition.rs"]
+mod nx_rerun_partition;
+#[path = "nx_contract/nx_rerun_1.rs"]
 mod nx_rerun_1;
-#[path = "flow/nx_rerun_2.rs"]
+#[path = "nx_contract/nx_rerun_2.rs"]
 mod nx_rerun_2;
-#[path = "flow/nx_rerun_3.rs"]
+#[path = "nx_contract/nx_rerun_3.rs"]
 mod nx_rerun_3;
 

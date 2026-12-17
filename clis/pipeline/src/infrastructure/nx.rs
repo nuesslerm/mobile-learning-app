@@ -14,6 +14,18 @@ pub fn bin(root: &Path) -> Result<PathBuf, String> {
     if nx.is_file() { Ok(nx) } else { Err(format!("no nx at {}: the workspace is not installed", nx.display())) }
 }
 
+pub(crate) fn project_graph_output(root: &Path) -> Result<String, String> {
+    let mut command = Command::new(bin(root)?);
+    command.args(["graph", "--print"]).current_dir(root).env("NX_DAEMON", "false").stdin(Stdio::null());
+    let output = waits::output(&mut command, std::time::Duration::from_secs(600)).map_err(|why| why.to_string())?;
+    let diagnostics = String::from_utf8_lossy(&output.stderr);
+    // Nx writes a partial graph to stdout and can exit zero after a project graph error.
+    if !output.status.success() || !diagnostics.trim().is_empty() {
+        return Err(format!("nx graph --print: {}: {}", output.status, diagnostics.trim()));
+    }
+    String::from_utf8(output.stdout).map_err(|why| format!("nx graph printed invalid UTF-8: {why}"))
+}
+
 /// `env` is what the shim gives Nx (`cache::Shim::env`), empty for a run on the local cache alone.
 fn command(nx: &Path, root: &Path, target: &str, projects: &[String], parallel: usize, env: &[(&str, String)]) -> Command {
     let mut cmd = Command::new(nx);

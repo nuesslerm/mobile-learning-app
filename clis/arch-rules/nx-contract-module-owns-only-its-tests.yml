@@ -1,0 +1,18 @@
+id: nx-contract-module-owns-only-its-tests
+language: Rust
+severity: error
+message: Contract modules may contain private tests and helpers with no conditional or ignored tests.
+files:
+  - "**/tests/nx_contract/*.rs"
+rule:
+  any:
+    - kind: visibility_modifier
+    - kind: mod_item
+    - kind: macro_definition
+    - pattern: include!($FILE)
+    - pattern: include_bytes!($FILE)
+    - pattern: include_str!($FILE)
+    - pattern: '#[cfg($$$CONDITIONS)]'
+    - pattern: '#[cfg_attr($$$CONDITIONS)]'
+    - pattern: '#[ignore]'
+    - pattern: '#[ignore = $REASON]'
