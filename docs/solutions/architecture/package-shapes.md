@@ -15,7 +15,7 @@ related_components: [tooling]
 
 # Package shapes
 
-Every package opts in with `[package.metadata.arch] type = "..."` in `Cargo.toml` or an `arch` key in `package.json`. `wf check --layout` reads `clis/pipeline/data/package-types.json` and checks each package's placement and dependency edges against its type. A pass proves shape and edges only, not behaviour. The reasoning behind the types is in `hexagonal-architecture-by-package-type.md`.
+Every package opts in with `[package.metadata.arch] type = "..."` in `Cargo.toml` or an `arch` key in `package.json`. `wf check --layout` reads `clis/pipeline/data/package-types.json` and checks each package's placement and dependency edges against its type. A pass proves shape and edges only, not behaviour. The reasoning behind the types is in `hexagonal-architecture-by-package-type.md`; the layer names every type moves to (17 Dec 2026), their roles and the manifest changes that rename needs are in [`clean-architecture.md`](clean-architecture.md). The table shows the manifest as it is today.
 
 The table below is generated from the manifest: edit the manifest, then run `wf check --layout --write`. `wf check --layout` fails on drift, in lefthook (pre-commit) and in the Architecture workflow.
 

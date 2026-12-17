@@ -156,17 +156,21 @@ Without it the remote checkout is whatever the last sync left behind, so a runbo
 
 ## Ring
 
-One layer of a package's architecture, named by its distance from the pure core: domain, application, adapters, Composition Root. A package has only the rings it needs, and every dependency points inward. Shapes per package type: `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`.
+One layer of a package's architecture, named by its distance from the pure core: `domain`, `application` (with its driven ports in `application/ports/`), `api` (driving adapters) and `infrastructure` (driven adapters), `di` (the Composition Root), plus `testing`. These six folder names hold for every package type since the owner's decision of 17 Dec 2026; older folder names map to them through the migration map. A package has only the rings it needs, and every dependency points inward. Meanings, roles and target trees: `docs/solutions/architecture/clean-architecture.md`; what holds today: `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`.
+
+## Role
+
+The one stereotype a public type plays inside its Ring (value object, handler, controller, adapter, double, ...), each role allowed in exactly one Ring. A type that plays no role is a misplaced helper. The list, with the type of each role in Rust, TypeScript and Python: `docs/solutions/architecture/clean-architecture.md`.
 
 ## Port
 
-An interface that the inside of a package (its domain rules and use cases) declares for something it needs from the outside world, named for that need rather than for the technology behind it.
+An interface that the inside of a package (its domain rules and use cases) declares for something it needs from the outside world, named for that need rather than for the technology behind it. A driven port lives in `application/ports/`; the driving (primary) port is a use case's message and handler.
 
 By rule, the package that declares a port owns it and ships its test double, and tests replace the outside world only at a port; the open exception is leetcode, whose fakes still ship from `@lib/flow-test-harness`. This replaced the Feature Triad, where a feature shipped as contracts, implementation and mocks sibling packages and workspace membership chose which sibling was live.
 
 ## Adapter
 
-An implementation of a Port over real technology (a driven adapter: an HTTP client, a process runner, a file store), or an outside entry point that turns a call into a use-case call (a driving adapter: a router, a CLI handler, a screen).
+An implementation of a Port over real technology (a driven adapter, in `infrastructure/`: an HTTP client, a process runner, a file store), or an outside entry point that turns a call into a use-case call (a driving adapter, in `api/`: a router, a CLI verb, a screen).
 
 Adapters depend on the inside of the package, never the reverse.
 

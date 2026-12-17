@@ -14,6 +14,9 @@ Every feature sits in `frontend/mla-tamagui/features/<name>`, in one of two form
 
 Rings, the layer rules each form follows today, the target and the checks:
 `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`.
+The layer names every feature moves to (`domain/ application/ api/ infrastructure/ di/ testing/`, decided 17 Dec 2026)
+and where each kind of file goes: `docs/solutions/architecture/clean-architecture.md`; until a feature moves, it keeps
+the folders this file names.
 
 A package checks itself: its own tsconfig, lint and vitest run. Lint is oxlint over the one `frontend/.oxlintrc.json`,
 plus dependency-cruiser with a preset from `frontend/feature-kit/depcruise.presets.cjs` (`tsFeature`) against a `.dependency-cruiser-known-violations.json` baseline that only shrinks: each `@feature/*` package runs it in its own `lint`, the app's `lint` cruises the in-app features and the shell in place. Every feature mounts its container in a `routes/_layout.tsx` and reads its ports through `state/ports.tsx`. A feature's flow tests sit beside its code (`features/<name>/**/*.flow.test.tsx`); `vitest.feature.ts` and `vitest.setup.ts` live in `frontend/feature-kit` (an
