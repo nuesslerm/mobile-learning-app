@@ -18,6 +18,17 @@ use crate::infrastructure::ci_metrics::{self, Gauges};
 use serde_json::{json, Value};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
+
+/// The providers this process dropped for their hard stop, so the session record can say so.
+static STOPPED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn note_stopped(provider: &str) {
+    let mut stopped = STOPPED.lock().unwrap_or_else(|e| e.into_inner());
+    if !stopped.iter().any(|p| p == provider) {
+        stopped.push(provider.to_string());
+    }
+}
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -43,6 +54,7 @@ fn placed(mut stores: Stores) -> Stores {
             Some(costs) => {
                 for provider in placement::stopped(&costs) {
                     eprintln!("wf: the {provider} cache reached its hard stop this month; its traffic stops");
+                    note_stopped(&provider);
                     stores = stores.without_provider(&provider);
                 }
                 stores = stores.with_usage(&placement::used_from_costs(&costs));
@@ -52,6 +64,7 @@ fn placed(mut stores: Stores) -> Stores {
     }
     for provider in published_stops() {
         eprintln!("wf: the {provider} cache reached its hard stop this month; its traffic stops");
+        note_stopped(&provider);
         stores = stores.without_provider(&provider);
     }
     stores
@@ -333,6 +346,7 @@ fn log_session(kind: &str, seconds: f64, store: Value, compiler: Option<Compiler
         "job": std::env::var("WF_CI_JOB_NAME").or_else(|_| std::env::var("GITHUB_JOB")).ok(),
         "commit": std::env::var("GITHUB_SHA").ok(),
         "store": store,
+        "stoppedProviders": STOPPED.lock().unwrap_or_else(|e| e.into_inner()).clone(),
         "compiler": compiler.map(|counts| json!({"hits": counts.hits, "misses": counts.misses, "writeErrors": counts.write_errors})),
         "webdav": webdav,
     }));
