@@ -293,7 +293,7 @@ fn a_tools_step_whose_verb_exits_zero_without_printing_the_tools_fails() {
 fn a_tools_step_requires_a_successful_tool_decision_for_the_exact_lane() {
     // Given a wf that fails, and a wf that prints every key with playwright off
     let (status, failed, _) = tools_step("exit 2");
-    let answer = "test \"$5\" = integration-priority || exit 3; for t in playwright rust references; do echo \"$t=$([ $t = playwright ] && echo false || echo true)\" >> \"$GITHUB_OUTPUT\"; done";
+    let answer = "test \"$5\" = integration-priority || exit 3; for t in playwright opencode bun rust references; do echo \"$t=$([ $t = playwright ] && echo false || echo true)\" >> \"$GITHUB_OUTPUT\"; done";
     let (answered_status, answered, log) = tools_step(answer);
     // Then a failing command stops the step and a complete decision passes through unchanged
     assert_eq!((status, answered_status), (2, 0), "{log}");

@@ -708,7 +708,11 @@ mod tests {
         assert!(spec["when"].as_str().unwrap().ends_with("needs.setup.outputs.rust_flow_count != '0'"));
         // And each shard downloads the one plan and deals the lane's units by its matrix entry
         let runs: Vec<&str> = spec["steps"].as_array().unwrap().iter().filter_map(|s| s["run"].as_str()).collect();
-        assert_eq!(runs, vec!["wf test run --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"]);
+        assert_eq!(runs.last(), Some(&"wf test run --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"));
+        // and the tools it installs follow what the shard's units need
+        let tools = spec["steps"].as_array().unwrap().iter().find(|s| s["uses"] == "./.github/actions/install-test-deps").unwrap();
+        assert_eq!(tools["with"]["playwright"], "${{ steps.needs.outputs.playwright }}");
+        assert_eq!(tools["with"]["bun"], "${{ steps.needs.outputs.bun }}");
         assert!(spec["steps"].as_array().unwrap().iter().any(|s| s["with"]["name"] == "test-plan"));
         let upload = spec["steps"].as_array().unwrap().last().unwrap();
         assert_eq!(upload["uses"], "./.github/actions/hosted-stats");
