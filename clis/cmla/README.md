@@ -11,7 +11,7 @@ cp -R clis/cmla/dist/CMLA.app /Applications/CMLA.app
 open -a /Applications/CMLA.app
 ```
 
-`CMLA.app` is an `LSUIElement` app: it has no Dock icon or main window and runs only in the menu bar. Grant **Screen Recording** when prompted (menu: Grant Screen Recording…); optional **Accessibility** is needed only when **Include Frontmost App Text (AX)** is enabled.
+`CMLA.app` is an `LSUIElement` app: it has no Dock icon or main window and runs only in the menu bar. Closing its settings/recorder windows keeps the process running in the background; only **Quit CMLA** stops it. Grant **Screen Recording** when prompted (menu: Grant Screen Recording…); optional **Accessibility** is needed only when **Include Frontmost App Text (AX)** is enabled.
 
 ## Menu
 

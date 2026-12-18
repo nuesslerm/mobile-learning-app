@@ -110,10 +110,10 @@ final class ShortcutRecorderWindowController: NSWindowController, NSWindowDelega
     private func dismiss() {
         window?.orderOut(nil)
         close()
-        NSApp.setActivationPolicy(.accessory)
     }
 
     func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
         onClose()
     }
 }

@@ -108,10 +108,10 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
     private func dismiss() {
         window?.orderOut(nil)
         close()
-        NSApp.setActivationPolicy(.accessory)
     }
 
     func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
         onClose()
     }
 }
