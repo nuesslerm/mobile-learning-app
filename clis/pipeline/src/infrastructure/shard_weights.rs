@@ -16,16 +16,6 @@ pub(crate) fn weighted(stage: &str) -> bool {
     STAGES.contains(&stage)
 }
 
-/// The stage a job belongs to: `flow-tests (3/6)` is `flow-tests`; a `core-tests` job runs two stages, told apart by the task's target.
-fn stage_of(job: &str, task: &str) -> Option<&'static str> {
-    let base = job.split(" (").next().unwrap_or(job);
-    if base == "core-tests" {
-        let target = crate::infrastructure::nx_ledger::target_of(task);
-        return (target.starts_with("test:flow") || ["test:contract", "cargo-flow", "cargo-contract"].contains(&target)).then_some("flow-tests");
-    }
-    STAGES.into_iter().find(|s| *s == base)
-}
-
 /// Node flow projects whose tasks together exceed a shard, so each task deals as a unit of its own.
 const SPLIT_FLOW_PROJECTS: &[&str] = &["@app/remote-chat-agent"];
 
@@ -60,15 +50,12 @@ pub(crate) fn unit_of(label: &str, task: &str) -> Option<String> {
 }
 
 /// lane -> unit -> weight in seconds, from rows of `{RUN_ID, JOB, TASK, MS}` of tasks that ran.
-pub fn costs(rows: &[Value], graph: Option<&Value>) -> BTreeMap<String, BTreeMap<String, u64>> {
+pub fn costs(rows: &[Value], graph: &Value) -> BTreeMap<String, BTreeMap<String, u64>> {
     let mut sums: BTreeMap<(String, String), BTreeMap<String, u64>> = BTreeMap::new();
     let mut lanes: BTreeMap<&str, Option<Lane>> = BTreeMap::new();
     for row in rows {
-        let (Some(job), Some(task), Some(run), Some(ms)) = (row["JOB"].as_str(), row["TASK"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
-        let current = lanes.entry(task).or_insert_with(|| graph.and_then(|doc| ci_lanes::task_lane(doc, task)));
-        // only a read with no graph (a sealed file) names a lane by the old stage of its job; the setup's pin reads the current graph alone
-        let legacy = (graph.is_none() && current.is_none()).then(|| stage_of(job, task).and_then(|stage| ci_lanes::of_stage(stage, task.starts_with("crate-")))).flatten();
-        let Some(lane) = current.as_ref().or(legacy.as_ref()) else { continue };
+        let (Some(task), Some(run), Some(ms)) = (row["TASK"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
+        let Some(lane) = lanes.entry(task).or_insert_with(|| ci_lanes::task_lane(graph, task)).as_ref() else { continue };
         if !super::ci_nx_layout::runtime(lane) {
             continue;
         }
@@ -123,11 +110,11 @@ pub struct Measured {
 }
 
 /// The weights the CI database measures: per stage and unit, the median seconds over its runs (a unit's span, else its Nx tasks that ran), with the runs, unit rows and task rows read.
-pub fn measure(db: &std::path::Path) -> Result<Measured, String> {
+pub fn measure(db: &std::path::Path, graph: &Value) -> Result<Measured, String> {
     let ran_tasks = ci_db::tasks_in(db, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>())?;
     let units = ci_db::ran_unit_rows_at(db)?;
     let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, None)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
+    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, graph)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
 }
 
 /// `measure` over the Postgres copy of the CI database (`wf ci db pg-load` keeps it current), whose URI is the secret `secret`.
@@ -136,19 +123,7 @@ pub fn measure_pg(secret: &str, graph: &Value) -> Result<Measured, String> {
     let ran_tasks = rows(secret, "SELECT run_id AS \"RUN_ID\", job AS \"JOB\", task AS \"TASK\", ms AS \"MS\" FROM nx_tasks WHERE outcome = 'ran'")?;
     let units = rows(secret, "SELECT run_id AS \"RUN_ID\", stage AS \"STAGE\", unit AS \"UNIT\", ms AS \"MS\" FROM shard_units WHERE outcome = 'ran'")?;
     let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, Some(graph))), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
-}
-
-/// The weights a run deals from, measured from the CI database: per lane the median seconds of each unit over its runs, and the lane's median as the default for a unit not measured yet. A database
-/// A lane the plan's weighted stages can put units in that the database holds no measurement for is an error: there is nothing to deal by, and a guess would only hide that it lost its history.
-fn weights_of(measured: &BTreeMap<String, BTreeMap<String, u64>>) -> Result<Value, String> {
-    for lane in STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)) {
-        if measured.get(&lane.name()).is_none_or(BTreeMap::is_empty) {
-            return Err(format!("the CI database holds no measured unit of {}", lane.name()));
-        }
-    }
-    let lanes = measured.iter().filter(|(_, u)| !u.is_empty()).map(|(lane, units)| (lane.clone(), lane_weights(units))).collect::<Map<_, _>>();
-    Ok(json!({"schema": 2, "lanes": lanes}))
+    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, graph)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
 }
 
 fn lane_weights(units: &BTreeMap<String, u64>) -> Value {
@@ -158,6 +133,12 @@ fn lane_weights(units: &BTreeMap<String, u64>) -> Value {
     let mut ordered: Vec<_> = units.iter().collect();
     ordered.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
     json!({"default": default, "units": ordered.into_iter().map(|(key, value)| (key.clone(), json!(value))).collect::<Map<_, _>>()})
+}
+
+/// The weights file for the lanes the graph's hosted tasks name, from what the database measured.
+fn pinned(measured: &BTreeMap<String, BTreeMap<String, u64>>, graph: &Value) -> Result<Value, String> {
+    let lanes = super::ci_setup::lane_projects(graph, super::ci_setup::LanePlanScope::Hosted);
+    graph_weights(measured, lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane)).map(|(name, _)| name.as_str()))
 }
 
 pub(crate) fn graph_weights<'a>(measured: &BTreeMap<String, BTreeMap<String, u64>>, lanes: impl Iterator<Item = &'a str>) -> Result<Value, String> {
@@ -332,11 +313,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         return fail("--plan requires --report", flags_help());
     }
     if let (Some(path), Some(secret)) = (&pin, &from) {
-        let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| {
-            let measured = measure_pg(secret, graph)?;
-            let lanes = super::ci_setup::lane_projects(graph, super::ci_setup::LanePlanScope::Hosted);
-            graph_weights(&measured.seconds, lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane)).map(|(name, _)| name.as_str()))
-        });
+        let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| pinned(&measure_pg(secret, graph)?.seconds, graph));
         return pin_to(weights, path);
     }
     let work = match &history {
@@ -348,16 +325,21 @@ pub fn run(args: &[String]) -> Option<i32> {
         Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
     };
     if let Some(path) = pin {
-        return pin_to(measure(&work.path).and_then(|m| weights_of(&m.seconds)), &path);
+        let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| pinned(&measure(&work.path, graph)?.seconds, graph));
+        return pin_to(weights, &path);
     }
     if report_mode {
         return report_run(&work, run_id, plan.as_deref(), send);
     }
-    let Measured { seconds: measured, runs, unit_rows, task_rows } = match measure(&work.path) {
+    let graph = match super::verify::nx_project_graph(&super::e2e_tests::repo()) {
+        Ok(graph) => graph,
+        Err(e) => return fail(e, "run it inside the repository, where Nx reads the graph"),
+    };
+    let Measured { seconds: measured, runs, unit_rows, task_rows } = match measure(&work.path, graph) {
         Ok(m) => m,
         Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
     };
-    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": weights_of(&measured).ok().map(|w| w["lanes"].clone())}));
+    println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": pinned(&measured, graph).ok().map(|w| w["lanes"].clone())}));
     Some(0)
 }
 
@@ -464,14 +446,12 @@ mod tests {
         let unit_spans = [json!({"RUN_ID": "2", "STAGE": "browser", "UNIT": "reader", "MS": 52_000})];
 
         // When task durations fill in missing unit weights
-        let weights = preferring_units(costs_of_units(&unit_spans), costs(&rows, Some(&graph)));
+        let weights = preferring_units(costs_of_units(&unit_spans), costs(&rows, &graph));
 
-        // Then exact task tags recover the new group, span measurements win, and a task no longer in the graph counts for nothing in a graph read
+        // Then exact task tags recover the new group, span measurements win, and a task no longer in the graph counts for nothing
         assert_eq!(weights["rust-flow-priority"]["crate-tool/heavy"], 56);
         assert_eq!(weights["browser"]["reader"], 52);
         assert!(!weights.contains_key("rust-flow"));
-        // And a read with no graph (a sealed file) still names the old row's lane by its job's stage
-        assert_eq!(costs(&rows[3..], None)["rust-flow"], BTreeMap::from([("crate-old".to_string(), 25)]));
     }
 
     #[test]
@@ -493,23 +473,12 @@ mod tests {
     }
 
     #[test]
-    fn given_a_core_tests_job_when_a_package_flow_task_is_read_then_it_counts_for_flow_tests_whatever_the_colons_in_its_target() {
-        // Given the flow targets of a package (`test:flow`) and a crate (`cargo-flow`), and a unit target of a package
-        // When the stage of each task of a core-tests job is read
-        // Then both flow targets are flow-tests and the unit target is not
-        assert_eq!(stage_of("core-tests (2/3)", "mla-tamagui:test:flow"), Some("flow-tests"));
-        assert_eq!(stage_of("core-tests (2/3)", "@feature/coding-agent:test:flow"), Some("flow-tests"));
-        assert_eq!(stage_of("core-tests (2/3)", "crate-wf:cargo-flow"), Some("flow-tests"));
-        assert_eq!(stage_of("core-tests (2/3)", "@feature/coding-agent:test:unit"), None);
-    }
-
-    #[test]
     fn given_a_core_tests_job_when_costs_are_made_then_only_its_flow_tasks_count_for_flow_tests() {
         // Given a core-tests shard that ran a flow task and a typecheck task
         let rows = vec![row("1", "core-tests (1/3)", "crate-pipeline:cargo-flow", 40_000), row("1", "core-tests (1/3)", "crate-pipeline:typecheck", 90_000)];
         // When the costs are made
         let graph = tagged(&[("crate-pipeline", "cargo-flow", &["on:rust", "run:flow"]), ("crate-pipeline", "typecheck", &["on:rust", "run:checks"])]);
-        let costs = costs(&rows, Some(&graph));
+        let costs = costs(&rows, &graph);
         // Then the flow stage holds the flow task's seconds and nothing of the typecheck
         assert_eq!(costs["rust-flow"]["crate-pipeline"], 40);
     }
@@ -533,7 +502,7 @@ mod tests {
             ("crate-t3-serve", "replay-t3-core-core", &["run:integration"]),
             ("crate-t3-serve", "cargo-integration", &["run:integration"]),
         ]);
-        let c = costs(&rows, Some(&graph));
+        let c = costs(&rows, &graph);
 
         // Then the flow unit is the median run (200 s), the replay group is a unit of its own, the crate's other tasks add up, and a deploy task is no unit
         assert_eq!(c["rust-flow"]["crate-pipeline"], 200);
@@ -560,7 +529,7 @@ mod tests {
             ("crate-wf", "cargo-e2e-smoke", &["run:cli-e2e"]),
             ("crate-wf-harness", "cargo-e2e-record", &["run:cli-e2e"]),
         ]);
-        let c = costs(&rows, Some(&graph));
+        let c = costs(&rows, &graph);
         // Then typecheck sums the crate's tasks, cli-e2e sums its crate and names a group as a unit of its own
         assert_eq!(c["rust-checks"]["crate-wf"], 82);
         assert_eq!(c["cli-e2e"]["crate-wf"], 84);
@@ -568,18 +537,14 @@ mod tests {
     }
 
     #[test]
-    fn given_measured_units_when_the_weights_are_made_then_each_lane_defaults_to_its_median_and_a_lane_without_a_measurement_is_an_error() {
-        // Given every lane of the weighted stages measured with three units of 10, 20 and 300 s but one lane left out
-        let units = || BTreeMap::from([("a".to_string(), 10u64), ("b".to_string(), 20), ("c".to_string(), 300)]);
-        let mut measured: BTreeMap<String, BTreeMap<String, u64>> = STAGES.iter().flat_map(|s| crate::infrastructure::ci_lanes::lanes_of_stage(s)).map(|l| (l.name(), units())).collect();
-        measured.remove("android");
-        // When the weights are made
-        let missing = weights_of(&measured);
-        measured.insert("android".to_string(), units());
-        let complete = weights_of(&measured).unwrap();
-        // Then the missing lane is named in an error, and a complete set defaults each lane to the median 20 s with its units longest first
-        assert!(missing.unwrap_err().contains("android"));
-        assert_eq!(complete["lanes"]["browser"]["default"], 20);
-        assert_eq!(complete["lanes"]["browser"]["units"].as_object().unwrap().keys().next().unwrap(), "c");
+    fn given_measured_units_when_the_weights_are_made_then_each_graph_lane_defaults_to_its_median_and_a_lane_without_a_measurement_has_none() {
+        // Given three units of 10, 20 and 300 s measured for the browser lane only
+        let measured = BTreeMap::from([("browser".to_string(), BTreeMap::from([("a".to_string(), 10u64), ("b".to_string(), 20), ("c".to_string(), 300)]))]);
+        // When the weights are made for the graph's lanes browser and android
+        let weights = graph_weights(&measured, ["browser", "android"].into_iter()).unwrap();
+        // Then the browser lane defaults to the median 20 s with its units longest first, and the unmeasured lane holds no unit
+        assert_eq!(weights["lanes"]["browser"]["default"], 20);
+        assert_eq!(weights["lanes"]["browser"]["units"].as_object().unwrap().keys().next().unwrap(), "c");
+        assert!(weights["lanes"]["android"]["units"].as_object().unwrap().is_empty());
     }
 }

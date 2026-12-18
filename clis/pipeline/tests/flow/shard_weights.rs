@@ -23,27 +23,6 @@ fn sealed(dir: &std::path::Path, statements: &str) -> String {
     sealed
 }
 
-/// One measured unit for every stage a test does not look at, because a pin without a measurement for a stage is an error.
-fn others(except: &[&str]) -> String {
-    let both = ["flow-tests", "typecheck-lint-unit-tests"];
-    ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "browser-e2e-tests", "android-e2e-tests"]
-        .iter()
-        .flat_map(|s| {
-            let skipped = except.contains(s);
-            // a stage a test measures rust units of still needs its node lane measured
-            let mut rows = vec![unit("1", s, "filler", 10_000)];
-            if !skipped && both.contains(s) {
-                rows.push(unit("1", s, "crate-filler", 10_000));
-            }
-            if skipped && !both.contains(s) {
-                rows.clear();
-            }
-            rows
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 fn fixture() -> String {
     wf_testkit::repo_root().join("clis/pipeline/data/shard-weights.fixture.json").display().to_string()
 }
@@ -62,14 +41,12 @@ fn the_weights_file_is_regenerated_from_unit_spans_with_nx_tasks_for_units_that_
     let dir = tempfile::tempdir().unwrap();
     let seeded = dir.path().join("weights.json");
     let statements = [
-        unit("1", "flow-tests", "crate-a", 120_000),
-        unit("2", "flow-tests", "crate-a", 180_000),
-        unit("3", "flow-tests", "crate-a", 600_000),
-        task("1", "flow-tests (1/2)", "crate-a:cargo-flow", 9_000),
-        task("1", "flow-tests (2/2)", "crate-b:cargo-flow", 61_500),
-        task("1", "android-e2e-tests (1/2)", "e2e-voice-edit:e2e-android", 170_000),
-        task("1", "android-e2e-tests (2/2)", "e2e-local-run:e2e-android", 36_200),
-        others(&["flow-tests", "android-e2e-tests"]),
+        unit("1", "rust-flow", "crate-wf", 120_000),
+        unit("2", "rust-flow", "crate-wf", 180_000),
+        unit("3", "rust-flow", "crate-wf", 600_000),
+        task("1", "rust-flow 1/2", "crate-wf:cargo-flow", 9_000),
+        task("1", "rust-flow 2/2", "crate-rca:cargo-flow", 61_500),
+        task("1", "android 1/2", "e2e-console-sheet-android:e2e-android", 170_000),
     ]
     .join("\n");
     let sealed = sealed(dir.path(), &statements);
@@ -81,25 +58,25 @@ fn the_weights_file_is_regenerated_from_unit_spans_with_nx_tasks_for_units_that_
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&seeded).unwrap()).unwrap();
     let flow = &file["lanes"]["rust-flow"]["units"];
-    assert_eq!((flow["crate-a"].clone(), flow["crate-b"].clone(), flow["crate-old"].clone()), (json!(180), json!(62), json!(null)), "{file}");
-    assert_eq!((file["lanes"]["android"]["units"]["voice-edit"].clone(), file["lanes"]["android"]["units"]["local-run"].clone()), (json!(170), json!(37)), "{file}");
+    assert_eq!((flow["crate-wf"].clone(), flow["crate-rca"].clone(), flow["crate-old"].clone()), (json!(180), json!(62), json!(null)), "{file}");
+    assert_eq!(file["lanes"]["android"]["units"]["console-sheet-android"], json!(170), "{file}");
     let keys: Vec<&str> = flow.as_object().unwrap().keys().map(String::as_str).collect();
-    assert_eq!(&keys[..2], ["crate-a", "crate-b"], "longest first");
+    assert_eq!(&keys[..2], ["crate-wf", "crate-rca"], "longest first");
 }
 
 #[test]
-fn a_pin_of_a_database_that_holds_no_measurement_for_a_stage_fails_and_names_the_stage() {
-    // Given a sealed database that measured only the flow stage
+fn a_pin_of_a_database_that_holds_no_measurement_fails_and_writes_no_file() {
+    // Given a sealed database with a row that no lane of the graph owns
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("weights.json");
-    let sealed = sealed(dir.path(), &unit("1", "flow-tests", "crate-a", 120_000));
+    let sealed = sealed(dir.path(), &unit("1", "flow-tests", "crate-a", 0));
 
     // When the weights are pinned
     let r = run_wf(&["ci", "plan", "shard-weights", "--pin", &out.display().to_string(), "--db-file", &sealed], &opts());
 
-    // Then it fails naming a stage without a measurement, and writes no file to deal from
+    // Then it fails saying nothing was measured, and writes no file to deal from
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    assert!(r.stdout.contains("holds no measured unit of"), "{}", r.stdout);
+    assert!(r.stdout.contains("holds no measured shard weights"), "{}", r.stdout);
     assert!(!out.exists());
 }
 
@@ -108,7 +85,7 @@ fn a_database_that_has_no_unit_spans_yet_still_pins_from_nx_tasks() {
     // Given a sealed database with only Nx task rows
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("weights.json");
-    let sealed = sealed(dir.path(), &[task("1", "flow-tests (1/2)", "crate-b:cargo-flow", 61_500), others(&["flow-tests"])].join("\n"));
+    let sealed = sealed(dir.path(), &[task("1", "rust-flow 1/2", "crate-rca:cargo-flow", 61_500)].join("\n"));
 
     // When the weights are regenerated
     let r = run_wf(&["ci", "plan", "shard-weights", "--pin", &out.display().to_string(), "--db-file", &sealed], &opts());
@@ -116,7 +93,7 @@ fn a_database_that_has_no_unit_spans_yet_still_pins_from_nx_tasks() {
     // Then the unit is weighted from its task
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
-    assert_eq!(file["lanes"]["rust-flow"]["units"]["crate-b"], json!(62), "{file}");
+    assert_eq!(file["lanes"]["rust-flow"]["units"]["crate-rca"], json!(62), "{file}");
 }
 
 #[test]
@@ -124,7 +101,7 @@ fn a_flow_or_contract_group_s_nx_task_is_weighted_as_the_unit_crate_slash_group_
     // Given a sealed database whose Nx tasks ran a crate's rest of the flow suite and two of its groups
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("weights.json");
-    let statements = [task("1", "flow-tests (1/3)", "crate-big:cargo-flow", 37_000), task("1", "flow-tests (2/3)", "crate-big:cargo-contract-heavy", 185_000), task("1", "flow-tests (3/3)", "crate-big:cargo-flow-other", 176_000), others(&["flow-tests"])].join("\n");
+    let statements = [task("1", "rust-flow 1/3", "crate-pipeline:cargo-flow", 37_000), task("1", "rust-flow 2/3", "crate-pipeline:cargo-contract-cache_contract", 185_000), task("1", "rust-flow 3/3", "crate-pipeline:cargo-contract-nx_hash", 176_000)].join("\n");
     let sealed = sealed(dir.path(), &statements);
 
     // When the weights are regenerated
@@ -134,7 +111,7 @@ fn a_flow_or_contract_group_s_nx_task_is_weighted_as_the_unit_crate_slash_group_
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
     let flow = &file["lanes"]["rust-flow"]["units"];
-    assert_eq!((flow["crate-big"].clone(), flow["crate-big/heavy"].clone(), flow["crate-big/other"].clone()), (json!(37), json!(185), json!(176)), "{file}");
+    assert_eq!((flow["crate-pipeline"].clone(), flow["crate-pipeline/cache_contract"].clone(), flow["crate-pipeline/nx_hash"].clone()), (json!(37), json!(185), json!(176)), "{file}");
 }
 
 #[test]
