@@ -555,8 +555,8 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     for (k, v) in template["setup"].as_object().into_iter().flatten() {
         setup.insert(k.clone(), v.clone());
     }
-    // a shard runs the plan setup pinned (`scoped` swaps the re-plan for its download), so it needs no history: the full clone took 19-29 s of every job
-    let mut steps = vec![json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 1, "clean": false}}), json!({"uses": "./.github/actions/setup-job", "with": setup})];
+    // a shard needs the history (`mla-registry` reads `git log -- registry/`) but not the old file contents: a blobless clone is the same history without the download
+    let mut steps = vec![json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "filter": "blob:none", "clean": false}}), json!({"uses": "./.github/actions/setup-job", "with": setup})];
     let plan_step = json!({"name": "The test plan", "env": {"GH_TOKEN": "${{ github.token }}"}, "run": "wf ci plan tests --changed --base last-green --sha \"$GITHUB_SHA\" --json > \"$RUNNER_TEMP/plan.json\" || { cat \"$RUNNER_TEMP/plan.json\" >&2; exit 1; }"});
     let mut tools = template["tools"].clone();
     // a lane that sizes its browser from its shard reads the plan before the tools are installed
