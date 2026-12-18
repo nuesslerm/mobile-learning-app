@@ -113,6 +113,9 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     assert_eq!(planned("clis/pipeline/src/infrastructure/legs.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
     // When only a test file of a crate changes, Then no dependent crate is planned: tests are not compiled into dependents
     assert_eq!(planned("clis/pipeline/tests/nx_contract_support/nx_cache.rs"), set(&["pipeline changed"]));
+    // and no e2e runbook: a CLI's tests are not an input of the app they drive
+    let e2e_planned = plan_of("clis/pipeline/tests/nx_contract_support/nx_cache.rs")["tasks"].as_array().unwrap().iter().filter(|task| task["kind"] == "e2e" && task.get("crate").is_none()).count();
+    assert_eq!(e2e_planned, 0);
     assert_eq!(planned("clis/deploy/src/infrastructure/ship_eas.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/deploy/src/infrastructure/vm_logs.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/wf-login/src/infrastructure/vnc/engine.rs"), with(dependants("wf-login", &["wf"]), &["wf-login changed", "deploy a flow input changed: clis/wf-login/src/infrastructure/vnc/engine.rs"]));
