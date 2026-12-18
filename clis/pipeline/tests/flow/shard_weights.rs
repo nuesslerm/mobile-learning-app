@@ -8,7 +8,8 @@ const KEY: &str = "0707070707070707070707070707070707070707070707070707070707070
 
 fn opts() -> RunOpts {
     // GITHUB_RUN_ID is the run `--report` reports when no `--run` is given: on a hosted runner it names the run itself, which the sealed file does not hold
-    RunOpts::default().env("CI_DB_KEY", KEY).env("WF_CI_DB", "off").env("GITHUB_RUN_ID", "")
+    // a pin reads the Nx graph, which a cold shared runner takes well over the default 15 s to print
+    RunOpts::default().timeout(std::time::Duration::from_secs(180)).env("CI_DB_KEY", KEY).env("WF_CI_DB", "off").env("GITHUB_RUN_ID", "")
 }
 
 /// A job-local database with the rows a job leaves, merged into a sealed file the verbs read with `--db-file`.
