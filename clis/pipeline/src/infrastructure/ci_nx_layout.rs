@@ -498,7 +498,7 @@ fn output_key(class_name: &str) -> String {
 /// A template with `sized_tools` installs Chromium only when a unit its shard holds needs it.
 const NEEDS_SCRIPT: &str = concat!(
     "wf ci plan needs --lane \"$LANE\" --shard \"$SHARD\" --count \"$COUNT\" --plan \"$RUNNER_TEMP/plan.json\" --github-output\n",
-    "for tool in playwright rust references; do\n",
+    "for tool in playwright opencode bun rust references; do\n",
     "grep -Eq \"^${tool}=(true|false)$\" \"$GITHUB_OUTPUT\" || { echo \"::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT\"; exit 1; }\n",
     "done\n",
 );
@@ -564,7 +564,11 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
     if sized {
         steps.push(plan_step.clone());
         steps.push(json!({"id": "needs", "name": "Which tools this shard needs", "env": {"LANE": class_name, "SHARD": (index + 1).to_string(), "COUNT": shards.to_string()}, "run": NEEDS_SCRIPT}));
-        tools["playwright"] = json!("${{ steps.needs.outputs.playwright }}");
+        for tool in ["playwright", "opencode", "bun"] {
+            if tools.get(tool).is_some() {
+                tools[tool] = json!(format!("${{{{ steps.needs.outputs.{tool} }}}}"));
+            }
+        }
     }
     steps.push(configure_nx_cache_step());
     if tools.as_object().is_some_and(|t| !t.is_empty()) {

@@ -347,7 +347,7 @@ jobs:
           COUNT: "${{ matrix.of }}"
         run: |
           wf ci plan needs --lane "$LANE" --shard "$SHARD" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output
-          for tool in playwright rust references; do
+          for tool in playwright opencode bun rust references; do
           grep -Eq "^${tool}=(true|false)$" "$GITHUB_OUTPUT" || { echo "::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT"; exit 1; }
           done
       - name: "Configure shared build cache"
@@ -474,6 +474,22 @@ jobs:
           job: "rust-checks-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
+      - name: "The test plan"
+        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+        with:
+          name: test-plan
+          path: "${{ runner.temp }}"
+      - id: needs
+        name: "Which tools this shard needs"
+        env:
+          LANE: rust-checks
+          SHARD: "${{ matrix.n }}"
+          COUNT: "${{ matrix.of }}"
+        run: |
+          wf ci plan needs --lane "$LANE" --shard "$SHARD" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output
+          for tool in playwright opencode bun rust references; do
+          grep -Eq "^${tool}=(true|false)$" "$GITHUB_OUTPUT" || { echo "::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT"; exit 1; }
+          done
       - name: "Configure shared build cache"
         uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
@@ -483,14 +499,9 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - name: "The test plan"
-        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
-        with:
-          name: test-plan
-          path: "${{ runner.temp }}"
+          playwright: "${{ steps.needs.outputs.playwright }}"
+          opencode: "${{ steps.needs.outputs.opencode }}"
+          bun: "${{ steps.needs.outputs.bun }}"
       - name: rust-checks
         run: "wf test run --lane rust-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
@@ -518,6 +529,22 @@ jobs:
           job: "rust-flow-${{ matrix.n }}"
           wf-source: artifact
           tailnet: "false"
+      - name: "The test plan"
+        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+        with:
+          name: test-plan
+          path: "${{ runner.temp }}"
+      - id: needs
+        name: "Which tools this shard needs"
+        env:
+          LANE: rust-flow
+          SHARD: "${{ matrix.n }}"
+          COUNT: "${{ matrix.of }}"
+        run: |
+          wf ci plan needs --lane "$LANE" --shard "$SHARD" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output
+          for tool in playwright opencode bun rust references; do
+          grep -Eq "^${tool}=(true|false)$" "$GITHUB_OUTPUT" || { echo "::error title=tools of this shard::Missing tool decision for $tool in $LANE $SHARD/$COUNT"; exit 1; }
+          done
       - name: "Configure shared build cache"
         uses: ./.github/actions/configure-nx-cache
         timeout-minutes: 2
@@ -527,14 +554,9 @@ jobs:
       - uses: ./.github/actions/install-test-deps
         with:
           rust: "true"
-          playwright: "true"
-          opencode: "true"
-          bun: "true"
-      - name: "The test plan"
-        uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
-        with:
-          name: test-plan
-          path: "${{ runner.temp }}"
+          playwright: "${{ steps.needs.outputs.playwright }}"
+          opencode: "${{ steps.needs.outputs.opencode }}"
+          bun: "${{ steps.needs.outputs.bun }}"
       - name: rust-flow
         run: "wf test run --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats

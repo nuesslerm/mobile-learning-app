@@ -10,7 +10,8 @@
       "playwright": "true",
       "opencode": "true",
       "bun": "true"
-    }
+    },
+    "sized_tools": true
   },
   "node": {
     "runs_on": "ubuntu-24.04",
