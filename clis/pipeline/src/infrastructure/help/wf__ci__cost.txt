@@ -31,7 +31,8 @@ The exit code is 0 when a report is produced; usage errors return 2.
 
 --publish also writes which providers reached their hard stop (billed
 month-to-date spend at or over the cap in blob-cache's store-prices.json) to the
-ci/cache-budget.json file of the state ref, and adds {budget: {published,
-over}} to the line. A hosted run reads that file when it opens the build cache and
-drops those providers; a list older than three days, or an unreachable state ref,
+CACHE_BUDGET table of the shared CI database, and adds {budget: {published,
+over}} to the line. A hosted run reads that table when it opens the build cache; when a provider in
+its store list is over, the whole shared cache is off for the run (nothing moves to
+the other providers); a list older than three days, or an unreachable database,
 stops nothing. The CI Observatory workflow publishes it, because only it can read billing.

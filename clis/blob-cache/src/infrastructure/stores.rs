@@ -444,6 +444,11 @@ impl Stores {
         Stores::of(self.members.iter().filter(|m| m.provider != Some(provider)).map(Member::again).collect(), self.copies)
     }
 
+    /// The providers of the members that name one.
+    pub fn providers(&self) -> Vec<&str> {
+        self.members.iter().filter_map(|m| m.provider).collect()
+    }
+
     /// The same members and down state with counts of their own, so two caches over one list each report their own split.
     pub fn with_own_counts(&self) -> Stores {
         Stores { counts: fresh_counts(self.members.len()), ..self.clone() }

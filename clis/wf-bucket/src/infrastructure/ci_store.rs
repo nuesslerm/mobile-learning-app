@@ -8,8 +8,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The sealed database inside the state ref.
 pub const FILE: &str = "ci/ci-db.sealed";
-/// The providers whose cache traffic is stopped, written by the dashboard's cost check and read by every hosted job.
-pub const BUDGET: &str = "ci/cache-budget.json";
 /// Days of history the shared file keeps.
 pub const DAYS: i64 = 14;
 const STALE_S: u64 = 3 * 86_400;
@@ -140,32 +138,39 @@ pub fn rows_in(work: &Working, select: &str) -> Result<Vec<Value>, String> {
     conn.query(select)
 }
 
-/// The providers whose cache traffic is stopped: those the published check says are over, when it is at most three days old (a missing file or a stale one stops nothing).
+/// Where the dashboard's cost check keeps each provider's verdict, in the shared database.
+const BUDGET_TABLE: &str = "CACHE_BUDGET";
+
+/// The providers whose cache traffic is stopped: those the published check says are over, when it is at most three days old (no table, or a stale one, stops nothing).
 pub fn stopped_providers() -> Result<Vec<String>, String> {
-    let Some(text) = state::read(BUDGET)? else { return Ok(Vec::new()) };
-    let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{BUDGET} is not JSON: {e}"))?;
-    Ok(stopped_in(&doc, now_s()))
+    let work = pull()?;
+    if !exists(&work.connect()?, BUDGET_TABLE)? {
+        return Ok(Vec::new());
+    }
+    let rows = ci_db::query_file(&work.path, &format!("SELECT provider, over, observed_at_s FROM {BUDGET_TABLE}"))?;
+    Ok(stopped_in(&rows, now_s()))
 }
 
-fn stopped_in(doc: &Value, now: u64) -> Vec<String> {
-    let Some(providers) = doc["providers"].as_object() else { return Vec::new() };
-    providers.iter()
-        .filter(|(_, v)| v["over"] == true && v["observedAtS"].as_u64().is_some_and(|at| now.saturating_sub(at) < STALE_S))
-        .map(|(name, _)| name.clone())
+fn stopped_in(rows: &[Value], now: u64) -> Vec<String> {
+    rows.iter()
+        .filter(|r| r["over"].as_i64() == Some(1) && r["observed_at_s"].as_u64().is_some_and(|at| now.saturating_sub(at) < STALE_S))
+        .filter_map(|r| r["provider"].as_str().map(str::to_string))
         .collect()
 }
 
 /// Records each provider's verdict: `over` is whether its billed spend reached the hard stop at `observed_at`. A provider not named keeps its last verdict.
 pub fn publish_budget(observed_at: &str, verdicts: &[(String, bool)]) -> Result<(), String> {
-    let mut doc: Value = state::read(BUDGET)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| json!({}));
-    let providers = doc["providers"].take();
-    let mut providers = if providers.is_object() { providers } else { json!({}) };
+    let work = pull()?;
+    let conn = work.connect()?;
+    conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {BUDGET_TABLE} (provider TEXT PRIMARY KEY, over INTEGER NOT NULL, observed_at TEXT NOT NULL, observed_at_s INTEGER NOT NULL)"))?;
     for (name, over) in verdicts {
-        providers[name] = json!({ "over": over, "observedAt": observed_at, "observedAtS": now_s() });
+        conn.execute(
+            &format!("INSERT INTO {BUDGET_TABLE} (provider, over, observed_at, observed_at_s) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (provider) DO UPDATE SET over = excluded.over, observed_at = excluded.observed_at, observed_at_s = excluded.observed_at_s"),
+            &[json!(name), json!(i64::from(*over)), json!(observed_at), json!(now_s())],
+        )?;
     }
-    doc["providers"] = providers;
-    let body = serde_json::to_vec_pretty(&doc).map_err(|e| e.to_string())?;
-    state::write(&[(BUDGET, body.as_slice())], "ci: cache budget verdicts").map(|_| ())
+    drop(conn);
+    push(&work, "ci db: cache budget verdicts").map(|_| ())
 }
 
 #[cfg(test)]
@@ -216,12 +221,12 @@ mod tests {
 
     #[test]
     fn given_verdicts_when_read_back_then_only_fresh_over_providers_stop() {
-        let doc = json!({"providers": {
-            "azure": {"over": true, "observedAtS": 1_000_000},
-            "r2": {"over": false, "observedAtS": 1_000_000},
-            "b2": {"over": true, "observedAtS": 1_000_000 - 4 * 86_400},
-        }});
-        assert_eq!(stopped_in(&doc, 1_000_000 + 60), vec!["azure".to_string()]);
-        assert!(stopped_in(&json!({}), 5).is_empty());
+        let rows = vec![
+            json!({"provider": "azure", "over": 1, "observed_at_s": 1_000_000}),
+            json!({"provider": "r2", "over": 0, "observed_at_s": 1_000_000}),
+            json!({"provider": "b2", "over": 1, "observed_at_s": 1_000_000 - 4 * 86_400}),
+        ];
+        assert_eq!(stopped_in(&rows, 1_000_000 + 60), vec!["azure".to_string()]);
+        assert!(stopped_in(&[], 5).is_empty());
     }
 }

@@ -52,26 +52,32 @@ fn placed(mut stores: Stores) -> Stores {
         let costs = serde_json::from_str::<serde_json::Value>(&text).ok().or_else(|| text.lines().rev().find_map(|line| serde_json::from_str(line).ok()));
         match costs {
             Some(costs) => {
-                for provider in placement::stopped(&costs) {
-                    eprintln!("wf: the {provider} cache reached its hard stop this month; its traffic stops");
-                    note_stopped(&provider);
-                    stores = stores.without_provider(&provider);
-                }
+                stores = shut_down_when_stopped(stores, placement::stopped(&costs));
                 stores = stores.with_usage(&placement::used_from_costs(&costs));
             }
             None => eprintln!("wf: WF_CACHE_USAGE names no readable `wf ci cost` line; the stores are weighed by list price alone"),
         }
     }
-    for provider in published_stops() {
-        eprintln!("wf: the {provider} cache reached its hard stop this month; its traffic stops");
-        note_stopped(&provider);
-        stores = stores.without_provider(&provider);
+    shut_down_when_stopped(stores, published_stops())
+}
+
+/// A store in use that reached its hard stop shuts the whole shared cache down for the run: reads and writes never move to the other providers, so one key
+/// is never served from two places and a stop cannot push the load onto the next provider. A stop on a provider the run does not use changes nothing.
+fn shut_down_when_stopped(stores: Stores, over: Vec<String>) -> Stores {
+    let held = stores.providers();
+    let hit: Vec<&String> = over.iter().filter(|p| held.contains(&p.as_str())).collect();
+    if hit.is_empty() {
+        return stores;
     }
-    stores
+    for provider in hit {
+        eprintln!("wf: the {provider} cache reached its hard stop this month; the shared cache is off for this run");
+        note_stopped(provider);
+    }
+    stores.without("")
 }
 
 /// The providers the budget check published as over their hard stop. Only a hosted run reads them, once per job (a file in the runner's temp dir keeps the answer for half an hour);
-/// a state ref that does not answer, a missing table or a list older than three days stops nothing, and says so.
+/// the shared database not answering, a missing table or a list older than three days stops nothing, and says so.
 fn published_stops() -> Vec<String> {
     if std::env::var_os("GITHUB_ACTIONS").is_none() {
         return Vec::new();
@@ -505,5 +511,34 @@ pub fn run(args: &[String]) -> Option<i32> {
         "nx" => wrap::run("nx", rest, Layers { nx: true, sccache: false }),
         "sccache" => wrap::run("sccache", rest, Layers { nx: false, sccache: true }),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use super::*;
+
+    fn two_providers() -> Stores {
+        let list = "s3://a/p?endpoint=https://r2.example&credential=r2,s3://b/p?endpoint=https://b2.example&credential=b2";
+        let lookup = move |key: &str| match key {
+            "BUILD_CACHE_READ_STORES" => Some(list.to_string()),
+            "BLOB_S3_READ_CREDENTIAL_R2" | "BLOB_S3_READ_CREDENTIAL_B2" => Some("id:secret".to_string()),
+            _ => None,
+        };
+        stores::open(&BUILD_CACHE, false, &lookup, cli_http::Via::Direct).unwrap().unwrap()
+    }
+
+    #[test]
+    fn given_two_providers_when_one_is_over_its_cap_then_no_cache_traffic_is_left() {
+        // When the provider in use reached its hard stop
+        let after = shut_down_when_stopped(two_providers(), vec!["r2".into()]);
+        // Then neither store is used: nothing moves to the other provider
+        assert!(after.is_empty());
+    }
+
+    #[test]
+    fn given_a_stop_on_a_provider_that_is_not_in_the_list_when_applied_then_the_stores_stay() {
+        let after = shut_down_when_stopped(two_providers(), vec!["azure".into()]);
+        assert_eq!(after.len(), 2);
     }
 }
