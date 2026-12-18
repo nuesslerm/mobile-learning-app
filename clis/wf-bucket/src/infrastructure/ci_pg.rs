@@ -146,7 +146,7 @@ const LOAD_DEADLINE: Duration = Duration::from_secs(180);
 pub fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
     // a heavy read can hit the server's statement timeout while its other reads run: once more, then the failure stands
     match query_rows(secret, select) {
-        Err(e) if e.contains("statement timeout") => query_rows(secret, select),
+        Err(e) if e.contains("statement timeout") || is_dropped_connection(&e) => query_rows(secret, select),
         other => other,
     }
 }
@@ -169,6 +169,21 @@ fn query_rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
 /// Writes the newest `days` days, or only the rows of `runs` when given (what a merge added), to the Postgres of `secret`.
 pub fn load(work: &Working, secret: &str, days: i64, only: &[String], runs: &[String]) -> Result<Value, String> {
     let (sql, counts) = script(&work.path, days, only, runs)?;
+    // the script adds only rows not held, so a connection the server dropped (18 Dec: "SSL connection has been closed unexpectedly") is tried again
+    let policy = waits::Backoff { first: Duration::from_secs(2), longest: Duration::from_secs(6), attempts: 3 };
+    let sent = waits::retry("the Postgres accepts the CI rows", policy, || match send(secret, &sql) {
+        Err(e) if is_dropped_connection(&e) => Err(e),
+        other => Ok(other),
+    });
+    sent.map_err(|last| last.last)??;
+    Ok(serde_json::json!({ "ok": true, "target": secret, "days": days, "rows_sent": counts.iter().map(|(t, n)| (t.clone(), serde_json::json!(n))).collect::<serde_json::Map<_, _>>() }))
+}
+
+fn is_dropped_connection(error: &str) -> bool {
+    ["connection to server was lost", "SSL connection has been closed", "server closed the connection", "could not connect", "did not finish within"].iter().any(|m| error.contains(m))
+}
+
+fn send(secret: &str, sql: &str) -> Result<(), String> {
     let file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
     std::fs::write(file.path(), sql.as_bytes()).map_err(|e| e.to_string())?;
     let out = waits::output(
@@ -178,7 +193,7 @@ pub fn load(work: &Working, secret: &str, days: i64, only: &[String], runs: &[St
     if !out.status.success() {
         return Err(format!("psql failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
-    Ok(serde_json::json!({ "ok": true, "target": secret, "days": days, "rows_sent": counts.iter().map(|(t, n)| (t.clone(), serde_json::json!(n))).collect::<serde_json::Map<_, _>>() }))
+    Ok(())
 }
 
 /// The rows of the Postgres table `to` that fall in the newest `days` days, as the same `Recent` rule `load` cuts the SQLite by, written for the Postgres names.
