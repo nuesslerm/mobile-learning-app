@@ -270,3 +270,22 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.16; run 49349752990 (2026-12-14 17:36 UTC, 6 min 46 s) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): merge #132; `mise.toml` `ubi:` to `github:`; the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; overlapping push runs behind the `should-have-hit` findings; the library lag listed on 2026-12-14.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-16
+
+- No new verdict for the sixth night: the scheduled audit run 49657009759 (2026-12-15 21:54 UTC, 44 s) failed again with `no matching package named 'fuzzer-store' found`. The newest valid verdict is still run 48332713516 (2026-12-09 15:09 UTC, 110 hard), now 7 days old.
+- `origin/main` is 552 commits behind `origin/dev` (445 yesterday); PR #132 `dev → main` is still open (updated 2026-12-16 04:29 UTC). The cause and the fix are unchanged from 2026-12-13: merge #132.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.16; run 49655529558 (2026-12-15 21:47 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Fixes landed: none. Owner items unchanged (see 2026-12-15).
+
+## 2026-12-18 (two ticks delivered together: 2026-12-17 and 2026-12-18)
+
+- Registry break over: PR #132 `dev → main` merged on 2026-12-16 13:00 UTC, and the audit run 49809547833 (2026-12-16 13:37 UTC, 36 min) built and ran, the first valid verdict since 2026-12-09. The standing PR is now #135 (open, updated 2026-12-18 04:29 UTC); `origin/dev` is 695 commits ahead of `origin/main` again, so the same break returns when `dev` adds the next crate to the registry index. Owner item: merge #135 regularly (at least weekly, since schedules read `main`).
+- Verdict, run 49809547833 (2026-12-16, judged 50 runs): `ok: false`, 3092 findings, 2226 hard: 1394 `should-have-hit`, 827 `degraded` (sample message: "the build cache went cold (credential)"), 2 `seeded-lost`, 3 `group-overlap`, 1 `slower-same-work`, 865 `replayed-nothing`. By far the worst verdict on record (the window held a week of unjudged `dev` runs, so the counts are about 10 times a normal night). Largest waste: `crate-pipeline:cargo-contract-nx_cache` (685 s), `crate-t3-serve:replay-t3-core-core` (660 s), `...core_orchestration` (607 s). The 827 `degraded` findings share one cause worth reading first: the build cache went cold because of a credential (a cache credential missing or expired in some jobs), which would also explain the `should-have-hit` misses of the earlier weeks.
+- The audit run of 2026-12-17 08:39 UTC (50012261496) failed after 6 min with exit code 2 in the audit step; no artifact. Cause not read from the log (the log lines found were the cache restore settings only).
+- Fixes landed: none. Candidate first fix, for an owner or a session with the vault: find which job lost the cache credential and why (`degraded: the build cache went cold (credential)`).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged (the cap is the remaining blocker now that the registry resolves): t3 pinned 0.1.9, latest 0.1.16; run 50011098640 (2026-12-17 08:32 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- The staged entry of 2026-12-16 (below the previous one) was held back by the pre-commit budget gate (`arbitrary-waits` and `unbounded-calls` on `dev`); it lands with this one.
+- Owner items (still open): merge #135 regularly; the cache credential behind `degraded`; the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `mise.toml` `ubi:` to `github:`.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
