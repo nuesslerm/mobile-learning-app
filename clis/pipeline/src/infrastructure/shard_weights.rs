@@ -173,7 +173,7 @@ pub struct StageReport {
 
 /// The report as the table the run's comment and `--report` print.
 pub fn table(stages: &[StageReport]) -> String {
-    let mut out = format!("| Lane | Shard | Predicted work | Observed work | Off by |\n|---|---|---|---|---|\n");
+    let mut out = String::from("| Lane | Shard | Predicted work | Observed work | Off by |\n|---|---|---|---|---|\n");
     let seconds = |value: Option<u64>| value.map_or_else(|| "—".to_string(), |s| format!("{s} s"));
     for r in stages {
         for (i, (p, a)) in r.predicted_s.iter().zip(&r.actual_s).enumerate() {
