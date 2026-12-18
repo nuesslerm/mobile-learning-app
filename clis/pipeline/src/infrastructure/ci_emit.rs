@@ -145,7 +145,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value, test_plan: Option
         shard_env["WF_CI_TEST_PLAN"] = json!(plan_path);
         shard_env["WF_CI_PG_TABLES"] = json!("CI_UNIT");
     }
-    report_steps.push(json!({"name": "Shard report", "if": shard_when, "timeout-minutes": 3, "env": shard_env, "run": shard_command}));
+    report_steps.push(json!({"name": "Shard report", "if": shard_when, "continue-on-error": true, "timeout-minutes": 3, "env": shard_env, "run": shard_command}));
     // once at the end of the run: the jobs' CI database rows go into the Postgres copy, which also stores the shard weights the next run deals from
     out.insert(
         "ci-report".into(),
