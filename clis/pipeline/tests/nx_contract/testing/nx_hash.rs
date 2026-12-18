@@ -434,7 +434,7 @@ fn the_chromium_a_browser_test_hashes_on_follows_the_pinned_playwright_not_the_i
 fn a_task_reruns_when_a_file_its_test_reads_outside_the_project_changes_and_not_when_a_flow_run_leaves_goldens() {
     // Given the repository's real graph, and the hashes of the app's unit tests and export and the browser tests
     let w = Workspace::copy();
-    let (projects, targets) = ("mla-tamagui,e2e-tamil-writing", "test:unit,export:web,e2e-browser");
+    let (projects, targets) = ("mla-tamagui,e2e-app-routes", "test:unit,export:web,e2e-browser");
     let table = w.aside.path().join("hashes.json");
     let saved = w.wf(&["test", "drift", "--projects", projects, "--targets", targets, "--save", table.to_str().unwrap()], &[]);
     assert_eq!(saved.exit_code, 0, "{}{}", saved.stdout, saved.stderr);
