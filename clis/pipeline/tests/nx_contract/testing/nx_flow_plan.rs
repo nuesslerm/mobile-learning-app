@@ -111,6 +111,8 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     // When a file of the ci crate, the planner, the `wf vm` crate or the ask crate changes, Then its tests are planned, and wf's, which builds it
     assert_eq!(planned("clis/pipeline/src/infrastructure/ci_comment.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
     assert_eq!(planned("clis/pipeline/src/infrastructure/legs.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
+    // When only a test file of a crate changes, Then no dependent crate is planned: tests are not compiled into dependents
+    assert_eq!(planned("clis/pipeline/tests/nx_contract_support/nx_cache.rs"), set(&["pipeline changed"]));
     assert_eq!(planned("clis/deploy/src/infrastructure/ship_eas.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/deploy/src/infrastructure/vm_logs.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/wf-login/src/infrastructure/vnc/engine.rs"), with(dependants("wf-login", &["wf"]), &["wf-login changed", "deploy a flow input changed: clis/wf-login/src/infrastructure/vnc/engine.rs"]));

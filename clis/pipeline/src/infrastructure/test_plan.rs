@@ -352,6 +352,26 @@ fn contract_selected(scope: &Scope, reason: &str, dir: &str) -> bool {
     }
 }
 
+/// The contract modules a change is confined to: when every changed file of the crate that can move the contract is a private module of
+/// `tests/nx_contract/<layer>/<module>.rs`, only those modules' targets hash differently (the others exclude it); any other file moves all of them.
+fn contract_modules_only(scope: &Scope, reason: &str, dir: &str) -> Option<HashSet<String>> {
+    let Scope::Changed(files) = scope else { return None };
+    if reason != "changed" {
+        return None;
+    }
+    if files.iter().any(|f| !f.starts_with(&format!("{dir}/")) && shapes_the_nx_graph(f)) {
+        return None;
+    }
+    let prefix = format!("{dir}/tests/nx_contract/");
+    let mut modules = HashSet::new();
+    for file in files.iter().filter(|f| f.starts_with(&format!("{dir}/")) && !outside_the_contract(f)) {
+        let parts: Vec<&str> = file.strip_prefix(&prefix)?.split('/').collect();
+        let [_layer, name] = parts.as_slice() else { return None };
+        modules.insert(name.strip_suffix(".rs")?.to_string());
+    }
+    Some(modules)
+}
+
 /// Live model comparisons run for a full plan or a direct change to the crate.
 fn compare_selected(scope: &Scope, reason: &str, dir: &str) -> bool {
     match scope {
@@ -545,15 +565,26 @@ fn verified_projects(tests: &[Value]) -> Vec<String> {
     tests.iter().filter_map(|test| test["deploymentOwner"].as_str().map(str::to_string)).collect()
 }
 
-/// The names of every crate a change reaches, the crates inside a pnpm package too: those with a changed file, and those that depend on one.
+/// Whether a changed file of a crate can change what its dependents compile or run: its tests, docs and help texts cannot.
+fn moves_dependents(dir: &str, file: &str) -> bool {
+    file.strip_prefix(&format!("{dir}/")).is_some_and(|relative| !relative.starts_with("tests/") && !relative.ends_with(".md"))
+}
+
+/// The names of every crate a change reaches, the crates inside a pnpm package too: those with a changed file, and those that depend on one
+/// whose changed files are not only tests.
 fn reached_crates(every: &[Crate], scope: &Scope) -> HashSet<String> {
     let mut reached: HashSet<String> = match scope {
         Scope::Changed(files) => every.iter().filter(|c| files.iter().any(|f| f.starts_with(&format!("{}/", c.dir)))).map(|c| c.name.clone()).collect(),
         Scope::All => every.iter().map(|c| c.name.clone()).collect(),
         Scope::Named(_) => HashSet::new(),
     };
+    let mut carrying: HashSet<String> = match scope {
+        Scope::Changed(files) => every.iter().filter(|c| files.iter().any(|f| moves_dependents(&c.dir, f))).map(|c| c.name.clone()).collect(),
+        _ => reached.clone(),
+    };
     loop {
-        let grown: Vec<String> = every.iter().filter(|c| !reached.contains(&c.name) && c.deps.iter().any(|d| reached.contains(d))).map(|c| c.name.clone()).collect();
+        let grown: Vec<String> = every.iter().filter(|c| !reached.contains(&c.name) && c.deps.iter().any(|d| carrying.contains(d))).map(|c| c.name.clone()).collect();
+        carrying.extend(grown.iter().cloned());
         if grown.is_empty() {
             return reached;
         }
@@ -584,12 +615,22 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
             why.push(("pipeline".to_string(), "the Nx graph or its inputs changed (the cache's contract suite)".to_string()));
         }
     }
+    let mut carrying: HashSet<String> = match scope {
+        Scope::Changed(files) => crates.iter().filter(|c| files.iter().any(|f| moves_dependents(&c.dir, f))).map(|c| c.name.clone()).collect(),
+        _ => crates.iter().map(|c| c.name.clone()).collect(),
+    };
+    if let Scope::Changed(files) = scope {
+        if files.iter().any(|f| shapes_the_nx_graph(f)) {
+            carrying.extend(why.iter().map(|(n, _)| n.clone()));
+        }
+    }
     loop {
         let known: HashSet<String> = why.iter().map(|(n, _)| n.clone()).collect();
-        let grown: Vec<(String, String)> = crates.iter().filter(|c| !known.contains(&c.name)).filter_map(|c| c.deps.iter().find(|d| known.contains(*d)).map(|d| (c.name.clone(), format!("depends on {d} (cargo)")))).collect();
+        let grown: Vec<(String, String)> = crates.iter().filter(|c| !known.contains(&c.name)).filter_map(|c| c.deps.iter().find(|d| carrying.contains(*d)).map(|d| (c.name.clone(), format!("depends on {d} (cargo)")))).collect();
         if grown.is_empty() {
             break;
         }
+        carrying.extend(grown.iter().map(|(n, _)| n.clone()));
         why.extend(grown);
     }
     // what only a crate's flow tests read: a file of its flow metadata, or a crate whose binary they run
@@ -666,7 +707,11 @@ fn crate_tests(root: &Path, scope: &Scope, packages: &[Package], every: Vec<Crat
         out.push(json!({ "kind": "clippy", "crate": c.name, "dir": c.dir, "manifest": c.manifest, "command": format!("cargo clippy --locked -p {} --all-targets --manifest-path {} -- -D warnings", c.name, c.manifest), "why": [reason.clone()] }));
         out.extend(flow_entries(root, c, &reason)?);
         if root.join(&c.dir).join("tests/nx_contract.rs").is_file() && contract_selected(scope, &reason, &c.dir) {
-            out.extend(module_entries(root, c, &reason, "contract")?);
+            let mut modules = module_entries(root, c, &reason, "contract")?;
+            if let Some(only) = contract_modules_only(scope, &reason, &c.dir) {
+                modules.retain(|m| m["group"].as_str().is_some_and(|g| only.contains(g)));
+            }
+            out.extend(modules);
         }
         out.extend(integration_entry(root, c, &reason));
         out.extend(e2e_entries(root, c, &reason, compare_selected(scope, &reason, &c.dir))?);
