@@ -212,10 +212,14 @@ fn postgres(provider: &str, uri: Option<String>, now: &str) -> Value {
 
 /// `wf ci cost`: prints `{ok, schemaVersion, generatedAt, providers: [...]}`. Exit 0 whatever a provider said.
 pub fn run_verb(args: &[String]) -> Option<i32> {
-    if !args.is_empty() {
-        wf_kit::wf_err!("wf ci cost takes no arguments");
-        return Some(2);
-    }
+    let publish = match args {
+        [] => None,
+        [flag, secret] if flag == "--publish" => Some(secret.as_str()),
+        _ => {
+            wf_kit::wf_err!("wf ci cost takes no arguments, or --publish <SECRET>");
+            return Some(2);
+        }
+    };
     let now = match run("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"]) { Ok(now) => now, Err(why) => { wf_kit::wf_err!("wf ci cost: {why}"); return Some(1); } };
     let vault = secrets::load_values(&["CLOUDFLARE_COST_READ_TOKEN", "BLOB_S3_READ_CREDENTIAL_B2", "SUPABASE_DB_URL", "NEON_DATABASE_URL"]);
     let value = |key| vault.get(key).cloned().flatten();
@@ -234,6 +238,17 @@ pub fn run_verb(args: &[String]) -> Option<i32> {
     }).collect();
     let mut snapshot = json!({"ok": true, "schemaVersion": 1, "generatedAt": now, "providers": providers});
     snapshot["placement"] = blob_cache::placement::placement_snapshot(&snapshot);
+    if let Some(secret) = publish {
+        let over = blob_cache::placement::over_budget(&snapshot);
+        // only a provider whose billing was read gets a verdict: an unreadable one keeps the last published row (and goes stale after three days)
+        let verdicts: Vec<(String, bool)> = snapshot["providers"].as_array().into_iter().flatten()
+            .filter(|p| p["source"] == "billed" && p["spend"].is_number())
+            .filter_map(|p| p["provider"].as_str()).map(|p| (p.to_string(), over.iter().any(|o| o == p))).collect();
+        match wf_bucket::ci_pg::publish_budget(secret, &now, &verdicts) {
+            Ok(()) => snapshot["budget"] = json!({"published": secret, "over": over}),
+            Err(why) => snapshot["budget"] = json!({"published": null, "error": why}),
+        }
+    }
     println!("{snapshot}");
     Some(0)
 }

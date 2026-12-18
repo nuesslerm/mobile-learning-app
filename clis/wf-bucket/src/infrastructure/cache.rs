@@ -50,7 +50,34 @@ fn placed(mut stores: Stores) -> Stores {
             None => eprintln!("wf: WF_CACHE_USAGE names no readable `wf ci cost` line; the stores are weighed by list price alone"),
         }
     }
+    for provider in published_stops() {
+        eprintln!("wf: the {provider} cache reached its hard stop this month; its traffic stops");
+        stores = stores.without_provider(&provider);
+    }
     stores
+}
+
+/// The providers the budget check published as over their hard stop. Only a hosted run reads them, once per job (a file in the runner's temp dir keeps the answer for half an hour);
+/// a Postgres that does not answer, a missing table or a list older than three days stops nothing, and says so.
+fn published_stops() -> Vec<String> {
+    if std::env::var_os("GITHUB_ACTIONS").is_none() {
+        return Vec::new();
+    }
+    let kept = std::env::var_os("RUNNER_TEMP").map(|dir| Path::new(&dir).join("cache-budget.json"));
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    if let Some(saved) = kept.as_ref().and_then(|file| std::fs::read_to_string(file).ok()).and_then(|text| serde_json::from_str::<Value>(&text).ok()) {
+        if saved["at"].as_u64().is_some_and(|at| now.saturating_sub(at) < 1800) {
+            return saved["over"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_string)).collect();
+        }
+    }
+    let over = crate::infrastructure::ci_pg::stopped_providers("NEON_DATABASE_URL").unwrap_or_else(|why| {
+        eprintln!("wf: the published cache budget is unreadable ({}); no provider is stopped", why.lines().next().unwrap_or_default());
+        Vec::new()
+    });
+    if let Some(file) = kept {
+        let _ = std::fs::write(file, json!({"at": now, "over": over}).to_string());
+    }
+    over
 }
 
 /// What counts as a change when the guard asks whether the tree is clean.

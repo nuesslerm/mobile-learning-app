@@ -179,6 +179,36 @@ pub fn load(work: &Working, secret: &str, days: i64, only: &[String], runs: &[St
     Ok(serde_json::json!({ "ok": true, "target": secret, "days": days, "rows_sent": counts.iter().map(|(t, n)| (t.clone(), serde_json::json!(n))).collect::<serde_json::Map<_, _>>() }))
 }
 
+/// Runs `sql` on the Postgres of `secret`, trying again when the server drops the connection.
+pub fn exec(secret: &str, sql: &str) -> Result<(), String> {
+    let policy = waits::Backoff { first: Duration::from_secs(2), longest: Duration::from_secs(6), attempts: 3 };
+    waits::retry("the Postgres accepts the statement", policy, || match send(secret, sql) {
+        Err(e) if is_dropped_connection(&e) => Err(e),
+        other => Ok(other),
+    }).map_err(|last| last.last)?
+}
+
+/// The providers whose cache traffic is stopped: the rows of `cache_budget` that say so and are at most three days old (a missing table, or a stale list, stops nothing).
+pub fn stopped_providers(secret: &str) -> Result<Vec<String>, String> {
+    let rows = rows(secret, "SELECT provider FROM cache_budget WHERE over AND observed_at::timestamptz > now() - interval '3 days'")?;
+    Ok(rows.iter().filter_map(|r| r["provider"].as_str().map(str::to_string)).collect())
+}
+
+/// The statement that replaces `cache_budget` with one row per provider: `over` is whether its billed spend reached the hard stop at `observed_at`.
+fn budget_sql(observed_at: &str, verdicts: &[(String, bool)]) -> String {
+    let values: Vec<String> = verdicts.iter().map(|(p, over)| format!("({}, {over}, {})", literal(&Value::String(p.clone())), literal(&Value::String(observed_at.to_string())))).collect();
+    let mut sql = String::from("BEGIN;\nCREATE TABLE IF NOT EXISTS cache_budget (provider text PRIMARY KEY, over boolean NOT NULL, observed_at text NOT NULL);\n");
+    if !values.is_empty() {
+        sql.push_str(&format!("INSERT INTO cache_budget (provider, over, observed_at) VALUES {} ON CONFLICT (provider) DO UPDATE SET over = EXCLUDED.over, observed_at = EXCLUDED.observed_at;\n", values.join(", ")));
+    }
+    sql.push_str("COMMIT;\n");
+    sql
+}
+
+pub fn publish_budget(secret: &str, observed_at: &str, verdicts: &[(String, bool)]) -> Result<(), String> {
+    exec(secret, &budget_sql(observed_at, verdicts))
+}
+
 fn is_dropped_connection(error: &str) -> bool {
     ["connection to server was lost", "SSL connection has been closed", "server closed the connection", "could not connect", "did not finish within"].iter().any(|m| error.contains(m))
 }
@@ -259,6 +289,17 @@ pub fn pull_scoped(secret: &str, days: i64, wanted: &[&str], run: Option<&str>) 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_verdicts_when_the_budget_is_published_then_each_provider_is_one_upserted_row() {
+        // Given Azure over its hard stop and R2 under it
+        let sql = super::budget_sql("2026-12-18T10:00:00Z", &[("azure".into(), true), ("r2".into(), false)]);
+
+        // Then one transaction creates the table and upserts a row per provider, quoting the time
+        assert!(sql.starts_with("BEGIN;") && sql.trim_end().ends_with("COMMIT;"), "{sql}");
+        assert!(sql.contains("('azure', true, '2026-12-18T10:00:00Z'), ('r2', false, '2026-12-18T10:00:00Z')"), "{sql}");
+        assert!(sql.contains("ON CONFLICT (provider) DO UPDATE"), "{sql}");
+    }
+
     use super::*;
 
     #[test]

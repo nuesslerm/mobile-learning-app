@@ -1,4 +1,4 @@
-Usage: wf ci cost
+Usage: wf ci cost [--publish <SECRET>]
 
 Postgres and blob billing/usage evidence as one costs.v1.json line:
 {ok, schemaVersion: 1, generatedAt, providers, placement}.
@@ -31,3 +31,10 @@ Pin .placement as WF_CACHE_USAGE for the same provider weights in every job.
 
 Partial or unavailable providers report their reasons without failing collection.
 The exit code is 0 when a report is produced; usage errors return 2.
+
+--publish <SECRET> also writes which providers reached their hard stop (billed
+month-to-date spend at or over the cap in blob-cache's store-prices.json) to the
+cache_budget table of the Postgres named by SECRET, and adds {budget: {published,
+over}} to the line. A hosted run reads that table when it opens the build cache and
+drops those providers; a list older than three days, or an unreachable Postgres,
+stops nothing. The CI Observatory workflow publishes it, because only it can read billing.

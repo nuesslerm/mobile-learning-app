@@ -135,7 +135,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: |
-          wf ci cost > "$RUNNER_TEMP/costs.v1.json"
+          wf ci cost --publish NEON_DATABASE_URL > "$RUNNER_TEMP/costs.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
           cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
       - name: Include the DFS crawl dashboard
