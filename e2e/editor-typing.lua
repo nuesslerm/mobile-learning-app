@@ -4,6 +4,7 @@ against: browser=export
 timeout: 180
 units: problem=valid-palindrome part=1; problem=valid-palindrome part=2; problem=valid-palindrome part=3; problem=two-sum part=1; problem=two-sum part=2
 focus: true
+deal: units
 features: leetcode
 ---]]
 -- device-lab editor typing: two solutions typed into the CodeMirror editor key by key, soft keyboard up, rail above it.
