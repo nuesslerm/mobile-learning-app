@@ -93,7 +93,7 @@ No shard can skip the pnpm install. Planned with `wf ci plan tests --all`, every
 | Layer | Path | Key | Restore keys | Saved when |
 |---|---|---|---|---|
 | sccache | `~/.cache/sccache` (`SCCACHE_DIR`; `RUSTC_WRAPPER=sccache`, `CARGO_INCREMENTAL=0`) | `sccache-<stage>[-s<shard>]-<os>-<arch>-<period>-<hash of every Cargo.lock>` (no shard part for `wf-build`) | `sccache-<stage>[-s<shard>]-<os>-<arch>-` | `wf-build` and every shard of `flow-tests`, `integration-tests`, `cli-e2e-tests` and the browser and Android e2e jobs, each its own key; exact key missed, new compiles, under 1.5 GB |
-| references | `.git/modules/references` (the git objects of the two shallow reference clones; 489 MB, the bench measured 58 s to clone them) | `refs-<hash of the two pinned gitlink commits>` | none | any job that reads `references/` (`flow-tests`, `integration-tests`) after a miss; exact key only |
+| references | `.git/modules/references` (the git objects of the two shallow parity reference clones, orca and t3code; the local-only `references/cua` reference tree is not fetched by CI; 489 MB, the bench measured 58 s to clone them) | `refs-<hash of the two pinned gitlink commits>` | none | any job that reads `references/` (`flow-tests`, `integration-tests`) after a miss; exact key only |
 | pnpm | `pnpm store path` | `pnpm-<os>-<arch>-<hash of pnpm-lock.yaml>` | none | setup, exact key missed |
 
 
