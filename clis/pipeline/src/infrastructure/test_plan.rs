@@ -737,15 +737,19 @@ fn e2e_reasons(t: &E2eTest, scope: &Scope) -> Option<Vec<String>> {
             }
             why.push("named".into());
         }
-        Scope::Changed(paths) if matches!(t.name.as_str(), "tamil-native" | "leetcode-native" | "rca-native") => {
+        Scope::Changed(paths) => {
             let feature = match t.name.as_str() {
-                "tamil-native" => "tamil-writing",
-                "rca-native" => "coding-agent",
-                _ => "leetcode",
+                "tamil-native" => Some("tamil-writing"),
+                "rca-native" => Some("coding-agent"),
+                "leetcode-native" => Some("leetcode"),
+                _ => None,
             };
             let touched = paths.iter().any(|p| {
+                if p.ends_with(".md") || (p.starts_with("clis/") && p.contains("/tests/")) {
+                    return false;
+                }
                 if let Some(relative) = p.strip_prefix("frontend/mla-tamagui/features/") {
-                    return relative.split('/').next() == Some(feature);
+                    return feature.is_none_or(|f| relative.split('/').next() == Some(f));
                 }
                 p == &format!("e2e/{}.lua", t.name) || p.starts_with("frontend/mla-tamagui/") || p.starts_with("frontend/libraries/") || p.starts_with("libraries/")
                     || p.starts_with("clis/harness-") || p.starts_with("clis/wf-harness/") || p.starts_with("clis/pipeline/")
@@ -754,7 +758,6 @@ fn e2e_reasons(t: &E2eTest, scope: &Scope) -> Option<Vec<String>> {
             });
             if !touched { return None; }
         }
-        Scope::Changed(_) => {}
     }
     Some(why)
 }
@@ -1296,6 +1299,27 @@ fn run_e2e_lane(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, nam
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn given_a_browser_runbook_when_only_tests_or_docs_change_then_it_is_not_planned_and_an_app_change_plans_it() {
+        // Given a focused browser runbook
+        let test = crate::infrastructure::e2e_tests::E2eTest { name: "tamil-writing".into(), script: Some("e2e/tamil-writing.lua".into()), platform: "browser".into(), against: "export".into(), timeout_s: None, units: vec![], focus: true, deal_units: false, ..Default::default() };
+        let changed = |files: &[&str]| super::e2e_reasons(&test, &super::Scope::Changed(files.iter().map(|f| f.to_string()).collect()));
+        // When only a CLI's tests or a doc change, Then it is left out
+        assert!(changed(&["clis/pipeline/tests/nx_contract_support/nx_cache.rs", "docs/plans/x.md"]).is_none());
+        // When the app, its runbook or the planner's source changes, Then it is planned
+        assert!(changed(&["frontend/mla-tamagui/features/tamil-writing/src/ui/a.tsx"]).is_some());
+        assert!(changed(&["e2e/tamil-writing.lua"]).is_some());
+        assert!(changed(&["clis/pipeline/src/infrastructure/legs.rs"]).is_some());
+    }
+
+    #[test]
+    fn given_a_crate_when_a_test_or_doc_changes_then_dependents_are_not_moved_and_a_source_change_moves_them() {
+        assert!(!super::moves_dependents("clis/pipeline", "clis/pipeline/tests/flow/a.rs"));
+        assert!(!super::moves_dependents("clis/pipeline", "clis/pipeline/README.md"));
+        assert!(super::moves_dependents("clis/pipeline", "clis/pipeline/src/lib.rs"));
+        assert!(super::moves_dependents("clis/pipeline", "clis/pipeline/Cargo.toml"));
+    }
+
     #[test]
     fn given_oversized_and_unseen_units_when_dealt_then_each_is_isolated_and_strict_rejects_oversized_units() {
         // Given a Rust flow lane with two measured crate units
