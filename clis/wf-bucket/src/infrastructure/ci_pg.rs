@@ -2,8 +2,8 @@
 //! `wf ci db pg-load --to <SECRET> [--days N]`: copy the table schemas and the newest days of rows of the CI database into a Postgres (Neon, Supabase)
 //! under readable table names. The connection URI is the secret `<SECRET>` (the environment first, else the vault). Re-running adds only rows not held.
 use serde_json::Value;
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Command;
+use std::time::Duration;
 use super::ci_db::{self, Working};
 
 /// (SQLite table, Postgres table, which rows are "recent"). `Runs` are the tables keyed by a run of the last days; the others carry their own time.
@@ -137,6 +137,11 @@ pub fn uri(secret: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+/// What a hung connection may cost a job: psql waits forever on a stalled server unless it is bounded (a `ci-report` step hung 6 minutes on 18 Dec).
+const CONNECT_S: &str = "15";
+const READ_DEADLINE: Duration = Duration::from_secs(90);
+const LOAD_DEADLINE: Duration = Duration::from_secs(180);
+
 /// The rows one SELECT returns from the Postgres whose URI is the secret `secret`, as JSON objects (alias a column in double quotes to keep its case).
 pub fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
     // a heavy read can hit the server's statement timeout while its other reads run: once more, then the failure stands
@@ -148,10 +153,10 @@ pub fn rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
 
 fn query_rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
     let wrapped = format!("SELECT COALESCE(json_agg(t), '[]'::json) FROM ({select}) t");
-    let out = Command::new("psql")
-        .args(["--no-psqlrc", "--quiet", "-At", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-c", &wrapped])
-        .output()
-        .map_err(|e| format!("psql did not start: {e}; install the postgres client"))?;
+    let out = waits::output(
+        Command::new("psql").args(["--no-psqlrc", "--quiet", "-At", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-c", &wrapped]).env("PGCONNECT_TIMEOUT", CONNECT_S),
+        READ_DEADLINE,
+    ).map_err(|e| format!("psql did not answer within {}s: {e}", READ_DEADLINE.as_secs()))?;
     if !out.status.success() {
         return Err(format!("psql failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
@@ -164,15 +169,12 @@ fn query_rows(secret: &str, select: &str) -> Result<Vec<Value>, String> {
 /// Writes the newest `days` days, or only the rows of `runs` when given (what a merge added), to the Postgres of `secret`.
 pub fn load(work: &Working, secret: &str, days: i64, only: &[String], runs: &[String]) -> Result<Value, String> {
     let (sql, counts) = script(&work.path, days, only, runs)?;
-    let mut psql = Command::new("psql")
-        .args(["--no-psqlrc", "--quiet", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-f", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("psql did not start: {e}; install the postgres client"))?;
-    psql.stdin.take().ok_or("psql has no stdin")?.write_all(sql.as_bytes()).map_err(|e| e.to_string())?;
-    let out = psql.wait_with_output().map_err(|e| e.to_string())?;
+    let file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
+    std::fs::write(file.path(), sql.as_bytes()).map_err(|e| e.to_string())?;
+    let out = waits::output(
+        Command::new("psql").args(["--no-psqlrc", "--quiet", "-v", "ON_ERROR_STOP=1", &uri(secret)?, "-f"]).arg(file.path()).env("PGCONNECT_TIMEOUT", CONNECT_S),
+        LOAD_DEADLINE,
+    ).map_err(|e| format!("psql did not finish within {}s: {e}", LOAD_DEADLINE.as_secs()))?;
     if !out.status.success() {
         return Err(format!("psql failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
