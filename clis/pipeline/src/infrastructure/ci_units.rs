@@ -9,21 +9,22 @@ use wf_bucket::ci_metrics::Gauges;
 #[derive(Clone, Copy)]
 pub(crate) struct RunScope<'a> {
     label: &'a str,
-    pub lane: Option<&'a super::ci_lanes::Lane>,
+    pub lane: &'a super::ci_lanes::Lane,
 }
 
 impl<'a> RunScope<'a> {
     #[cfg(test)]
-    pub fn stage(stage: &'a str) -> Self {
-        Self { label: stage, lane: None }
+    pub fn named(name: &str, tags: &[&str]) -> RunScope<'static> {
+        let lane: &'static super::ci_lanes::Lane = Box::leak(Box::new(super::ci_lanes::Lane::from_tags(tags.iter().copied()).expect("tags name a lane")));
+        RunScope { label: Box::leak(name.to_string().into_boxed_str()), lane }
     }
 
     pub fn lane(name: &'a str, definition: &'a super::ci_lanes::Lane) -> Self {
-        Self { label: name, lane: Some(definition) }
+        Self { label: name, lane: definition }
     }
 
     pub fn label_key(self) -> &'static str {
-        if self.lane.is_some() { "lane" } else { "stage" }
+        "lane"
     }
 
     pub fn label(self) -> &'a str {
@@ -31,11 +32,11 @@ impl<'a> RunScope<'a> {
     }
 
     pub fn weighted(self) -> bool {
-        self.lane.map_or_else(|| super::shard_weights::weighted(self.label), super::ci_nx_layout::runtime)
+        super::ci_nx_layout::runtime(self.lane)
     }
 
     pub fn unit_of(self, task: &str) -> Option<String> {
-        super::shard_weights::unit_of(self.lane.map_or(self.label, super::ci_lanes::Lane::kind), task)
+        super::shard_weights::unit_of(self.lane.kind(), task)
     }
 }
 

@@ -154,8 +154,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
     }
     t.steps = crate::infrastructure::ci_resources::step_resources(&steps, &samples);
     t.step_rows = steps;
-    let names: Vec<String> = jobs.iter().map(|j| text(j, "name")).collect();
-    t.shards = crate::infrastructure::shard_weights::report(&spans, &crate::infrastructure::shard_weights::shard_counts(names.iter().map(String::as_str)));
+    t.shards = std::env::var("WF_CI_TEST_PLAN").ok().filter(|path| !path.is_empty()).and_then(|path| crate::infrastructure::shard_weights::report_from_plan(&path, &env.run, &spans).ok()).unwrap_or_default();
     let end = finished.then(|| crate::infrastructure::ci_concurrency::read(env).ok()).flatten().map(|runs| crate::infrastructure::ci_concurrency::count(&runs));
     let end = end.and_then(|c| c.get(crate::infrastructure::ci_concurrency::TOTAL).copied());
     t.concurrency = match (start, end) {
@@ -234,7 +233,7 @@ pub(crate) fn section(t: &Telemetry, failed: &[String]) -> Parts {
         parts.details.push_str(&format!("\n<details><summary>In-runner parallelism (Nx tasks at once per job, cores used)</summary>\n\n| Job | Tasks at once | Stages in parallel | Cores used |\n|---|---|---|---|\n{rows}\n</details>\n"));
     }
     if !t.shards.is_empty() {
-        parts.details.push_str(&format!("\n<details><summary>Shard split: predicted vs actual seconds per shard</summary>\n\n{}\n</details>\n", crate::infrastructure::shard_weights::table(&t.shards, false)));
+        parts.details.push_str(&format!("\n<details><summary>Shard split: predicted vs actual seconds per shard</summary>\n\n{}\n</details>\n", crate::infrastructure::shard_weights::table(&t.shards)));
     }
     parts
 }

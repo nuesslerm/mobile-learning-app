@@ -56,34 +56,9 @@ impl Lane {
     }
 }
 
-/// Maps a historical CI record to its current lane tags, using the toolchain for labels shared by Rust and Node.
-pub fn of_stage(stage: &str, rust: bool) -> Option<Lane> {
-    let toolchain = if rust { "on:rust" } else { "on:node" };
-    let tags: &[&str] = match stage {
-        "typecheck-lint-unit-tests" => &[toolchain, "run:checks"],
-        "flow-tests" => &[toolchain, "run:flow"],
-        "integration-tests" => &["run:integration"],
-        "cli-e2e-tests" => &["run:cli-e2e"],
-        "browser-e2e-tests" => &["on:browser"],
-        "android-e2e-tests" => &["on:android"],
-        "ios-e2e-tests" => &["on:macos"],
-        _ => return None,
-    };
-    Lane::from_tags(tags.iter().copied())
-}
-
-/// Every lane a stage's entries can land in: both toolchains for a stage that holds both.
-pub fn lanes_of_stage(stage: &str) -> Vec<Lane> {
-    [true, false].into_iter().filter_map(|rust| of_stage(stage, rust)).collect::<BTreeSet<_>>().into_iter().collect()
-}
-
-/// The lane a row of the CI database counts for: its label is a stage (rows measured before lanes) or already a lane name.
-pub fn of_label(label: &str, unit: &str) -> Option<String> {
-    match of_stage(label, unit.starts_with("crate-")) {
-        Some(lane) => Some(lane.name()),
-        None if label.ends_with("-tests") || label == "macos" => None,
-        None => Some(label.to_string()),
-    }
+/// A row's label is a lane name; one from before lanes (`flow-tests`, `macos`) names none.
+pub fn lane_label(label: &str) -> Option<String> {
+    (!label.ends_with("-tests") && label != "macos").then(|| label.to_string())
 }
 
 fn strings(v: &Value) -> impl Iterator<Item = &str> {
@@ -192,16 +167,14 @@ mod tests {
     }
 
     #[test]
-    fn given_a_stage_and_a_unit_when_its_lane_is_derived_then_the_toolchain_follows_the_unit_and_a_lane_name_passes_through() {
-        // Given units of the flow stage and rows labelled by stage or by lane
-        // When labelled lanes are derived
-        // Then a crate unit is rust, a package unit node, a lone-kind stage ignores the toolchain, and a lane label is kept
-        assert_eq!(of_label("flow-tests", "crate-wf").as_deref(), Some("rust-flow"));
-        assert_eq!(of_label("flow-tests", "@app/x").as_deref(), Some("node-flow"));
-        assert_eq!(of_label("integration-tests", "crate-wf/replay").as_deref(), Some("integration"));
-        assert_eq!(of_label("node-checks", "@app/x").as_deref(), Some("node-checks"));
-        assert_eq!(of_label("deployment-verification-tests", "x"), None);
-        assert_eq!(lanes_of_stage("typecheck-lint-unit-tests").iter().map(Lane::name).collect::<Vec<_>>(), ["node-checks", "rust-checks"]);
+    fn given_a_row_label_when_its_lane_is_read_then_a_lane_name_passes_and_a_label_from_before_lanes_names_none() {
+        // Given rows labelled by lane and by the stages of before lanes
+        // When the lane of each label is read
+        // Then a lane name is kept and a stage label (`flow-tests`) or `macos` names none
+        assert_eq!(lane_label("rust-flow").as_deref(), Some("rust-flow"));
+        assert_eq!(lane_label("node-checks").as_deref(), Some("node-checks"));
+        assert_eq!(lane_label("flow-tests"), None);
+        assert_eq!(lane_label("macos"), None);
     }
 
     #[test]

@@ -589,7 +589,7 @@ mod tests {
     #[test]
     fn given_an_nx_header_when_a_test_follows_then_the_row_names_that_task_and_the_serial_targets_are_exact() {
         let seen = feed(&[(0, "> nx run crate-x:cargo-integration"), (0, "crate-x: running 1 test"), (3000, "crate-x: test t ... ok")]);
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("integration-tests"), "cargo-integration", &seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("integration", &["run:integration"]), "cargo-integration", &seen, &[], &[]);
         assert_eq!((rows[0].unit.as_str(), rows[0].basis.as_str(), rows[0].ms), ("crate-x", "serial", 3000));
     }
 
@@ -602,7 +602,7 @@ mod tests {
     #[test]
     fn given_fast_passing_tests_when_rows_are_made_then_only_slow_and_failed_ones_are_kept() {
         let s = |test: &str, ms, passed| Seen { project: "p".into(), task: String::new(), suite: "flow".into(), test: test.into(), ms, passed, reported: false, failure: None };
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &[s("quick", 10, true), s("slow", 400, true), s("bad", 5, false)], &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("rust-flow", &["on:rust", "run:flow"]), "cargo-flow", &[s("quick", 10, true), s("slow", 400, true), s("bad", 5, false)], &[], &[]);
         assert_eq!(rows.iter().map(|r| r.test.as_str()).collect::<Vec<_>>(), ["slow", "bad"]);
     }
 
@@ -615,7 +615,7 @@ mod tests {
     #[test]
     fn given_a_run_with_no_prefix_when_one_task_header_was_seen_then_its_lines_belong_to_that_task() {
         let seen = feed(&[(0, "> nx run app:cargo-integration  [local cache]"), (0, "running 1 test"), (3000, "test t ... ok")]);
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("integration-tests"), "cargo-integration", &seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("integration", &["run:integration"]), "cargo-integration", &seen, &[], &[]);
         assert_eq!((seen[0].project.as_str(), seen[0].task.as_str(), rows[0].unit.as_str(), rows[0].basis.as_str()), ("app", "app:cargo-integration", "app", "serial"));
     }
 
@@ -635,14 +635,14 @@ mod tests {
     #[test]
     fn given_a_task_nx_replayed_when_rows_are_made_then_its_old_output_is_not_a_row() {
         let seen = feed(&[(0, "> nx run app:test"), (0, "app:  ✓ src/b.test.ts (4 tests) 845ms")]);
-        assert!(rows("1", crate::infrastructure::ci_units::RunScope::stage("typecheck-lint-unit-tests"), "test", &seen, &["app:test"], &[]).is_empty());
-        assert_eq!(rows("1", crate::infrastructure::ci_units::RunScope::stage("typecheck-lint-unit-tests"), "test", &seen, &[], &[]).len(), 1);
+        assert!(rows("1", crate::infrastructure::ci_units::RunScope::named("rust-checks", &["on:rust", "run:checks"]), "test", &seen, &["app:test"], &[]).is_empty());
+        assert_eq!(rows("1", crate::infrastructure::ci_units::RunScope::named("rust-checks", &["on:rust", "run:checks"]), "test", &seen, &[], &[]).len(), 1);
     }
 
     #[test]
     fn given_the_same_vitest_title_twice_when_rows_are_made_then_the_longer_one_is_kept() {
         let seen = feed(&[(0, "app:  ✓ a.test.ts > same 300ms"), (0, "app:  ✓ a.test.ts > same 900ms"), (0, "app:  ✓ a.test.ts > same 400ms")]);
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "test", &seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("rust-flow", &["on:rust", "run:flow"]), "test", &seen, &[], &[]);
         assert_eq!(rows.iter().map(|r| r.ms).collect::<Vec<_>>(), [900]);
     }
 
@@ -650,7 +650,7 @@ mod tests {
     fn given_a_failed_row_of_an_earlier_call_when_the_retry_passes_fast_then_it_is_recorded_as_flaky_not_ok() {
         let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... ok")]);
         let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &seen, &[], &failed);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("rust-flow", &["on:rust", "run:flow"]), "cargo-flow", &seen, &[], &failed);
         assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), [FLAKY]);
     }
 
@@ -658,7 +658,7 @@ mod tests {
     fn given_a_failed_row_of_an_earlier_call_when_the_retry_fails_again_then_it_stays_failed_not_flaky() {
         let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... FAILED")]);
         let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &seen, &[], &failed);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("rust-flow", &["on:rust", "run:flow"]), "cargo-flow", &seen, &[], &failed);
         assert_eq!(rows.iter().map(|r| r.outcome.as_str()).collect::<Vec<_>>(), ["failed"]);
     }
 
@@ -666,7 +666,7 @@ mod tests {
     fn given_a_retry_that_passes_after_a_failure_when_the_row_is_made_then_it_says_to_root_cause_it() {
         let seen = feed(&[(0, "p:   Running tests/flow.rs (x/flow-1)"), (50, "p: test a ... ok")]);
         let failed = [("p".to_string(), "flow".to_string(), "a".to_string())];
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &seen, &[], &failed);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("rust-flow", &["on:rust", "run:flow"]), "cargo-flow", &seen, &[], &failed);
         assert_eq!(rows[0].failure.as_deref(), Some(FLAKY_NOTE));
     }
 
@@ -703,7 +703,7 @@ mod tests {
             "p: test result: FAILED. 3 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.50s",
         ]);
 
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "cargo-flow", &c.seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("rust-flow", &["on:rust", "run:flow"]), "cargo-flow", &c.seen, &[], &[]);
 
         assert_eq!(rows[0].failure.as_deref(), Some("assertion `left == right` failed\nleft: 1\nright: 2"));
         assert_eq!(rows[0].location.as_deref(), Some("clis/p/tests/flow.rs:42"));
@@ -727,7 +727,7 @@ mod tests {
             "app:    Duration  1m 20s (transform 2s)",
         ]);
 
-        let rows = rows("1", crate::infrastructure::ci_units::RunScope::stage("flow-tests"), "test:flow", &c.seen, &[], &[]);
+        let rows = rows("1", crate::infrastructure::ci_units::RunScope::named("rust-flow", &["on:rust", "run:flow"]), "test:flow", &c.seen, &[], &[]);
 
         assert_eq!((rows[0].suite.as_str(), rows[0].test.as_str()), ("CI home", "given a run, then a chip"));
         assert_eq!(rows[0].failure.as_deref(), Some("AssertionError: expected '1 failed' to be '2 failed'\nExpected: \"2 failed\""));
@@ -741,7 +741,7 @@ mod tests {
     fn given_counts_of_a_replayed_task_and_of_one_that_ran_when_totals_are_made_then_only_the_one_that_ran_counts() {
         let c = captured(&["> nx run a:test", "a:       Tests  5 passed (5)", "> nx run b:test", "b:       Tests  7 passed (7)"]);
 
-        let totals = totals("1", crate::infrastructure::ci_units::RunScope::stage("typecheck-lint-unit-tests"), "test", &c.totals, &["a:test"]);
+        let totals = totals("1", crate::infrastructure::ci_units::RunScope::named("rust-checks", &["on:rust", "run:checks"]), "test", &c.totals, &["a:test"]);
 
         assert_eq!(totals.iter().map(|t| (t.unit.as_str(), t.passed)).collect::<Vec<_>>(), [("b", 7)]);
     }

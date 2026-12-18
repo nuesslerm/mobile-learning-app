@@ -130,9 +130,7 @@ fn report(scope: super::ci_units::RunScope<'_>, target: &str, tasks: &[TaskRun],
     };
     let ratio = if stage_ran + stage_hit == 0 { 1.0 } else { stage_hit as f64 / (stage_ran + stage_hit) as f64 };
     let mut fields = vec![(scope.label_key(), stage.to_string()), ("target", target.to_string()), ("ran", ran.to_string()), ("replayed", hit.to_string()), ("replay_ratio", format!("{ratio:.2}"))];
-    if let Some(lane) = scope.lane {
-        fields.push(("seed_expected", (!lane.has("android") && !lane.has("macos")).to_string()));
-    }
+    fields.push(("seed_expected", (!scope.lane.has("android") && !scope.lane.has("macos")).to_string()));
     event("info", "nx.stage.summary", &fields);
     let mut gauges = Gauges::new();
     gauges.set("ci.nx.tasks", stage, "ran", stage_ran as f64).set("ci.nx.tasks", stage, "hit", stage_hit as f64).set("ci.nx.replay_ratio", stage, ALL, ratio);

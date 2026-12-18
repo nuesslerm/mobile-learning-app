@@ -1053,6 +1053,7 @@ pub(crate) fn read_pinned_weights() -> Result<Value, String> {
     }
 }
 
+#[cfg(test)]
 fn pinned_weights() -> Value {
     read_pinned_weights().unwrap_or_else(|e| panic!("{e}"))
 }
@@ -1070,12 +1071,14 @@ impl Weights {
         Ok(Weights { units, default })
     }
 
-    /// The weights of every lane of a stage together (units of different lanes never share a key); the default is the largest of theirs.
-    pub fn of_stage(stage: &str) -> Weights {
-        let lanes: Vec<String> = crate::infrastructure::ci_lanes::lanes_of_stage(stage).into_iter().map(|l| l.name()).collect();
+    /// The weights of several lanes together (units of different lanes never share a key); the default is the largest of theirs.
+    #[cfg(test)]
+    pub fn of_lanes(lanes: &[&str]) -> Weights {
+        let lanes: Vec<String> = lanes.iter().map(|l| l.to_string()).collect();
         Weights::in_file(&pinned_weights(), &lanes)
     }
 
+    #[cfg(test)]
     fn in_file(all: &Value, lanes: &[String]) -> Weights {
         let mut units = std::collections::BTreeMap::new();
         let mut default = 0;
@@ -1264,9 +1267,7 @@ fn run_e2e_lane(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, nam
     // each test's own run is this wf; WF_E2E_BIN already set (a test's double) is kept
     let me = std::env::var("WF_E2E_BIN").ok().or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string())).unwrap_or_default();
     let mut env = vec![("WF_E2E_BIN", me), ("WF_E2E_SHA", sha.clone()), ("WF_E2E_OUT", out.display().to_string()), ("WF_E2E_STATE", out.join("warm.json").display().to_string()), ("WF_E2E_FLAGS", flags.join(" "))];
-    if scope.lane.is_some() {
-        env.push(("WF_CI_LANE", stage.to_string()));
-    }
+    env.push(("WF_CI_LANE", stage.to_string()));
     if fresh {
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
         env.push(("WF_E2E_FRESH", format!("{nonce}-{}", std::process::id())));
@@ -1375,7 +1376,7 @@ mod tests {
     fn dealt(stage: &str, names: &[&str]) -> (Vec<String>, Vec<String>) {
         use super::{shard_names, Weights};
         let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-        let weights = Weights::of_stage(stage);
+        let weights = Weights::of_lanes(&[stage]);
         let sorted = |mut v: Vec<String>| {
             v.sort();
             v
@@ -1389,7 +1390,7 @@ mod tests {
         let names = ["voice-edit", "editor-typing", "stubbed-run-local", "tamil-writing", "local-run", "review-sheet-keyboard", "pyodide-spike"];
 
         // When they are dealt over the stage's weights
-        let (one, two) = dealt("android-e2e-tests", &names);
+        let (one, two) = dealt("android", &names);
 
         // Then the longest test and the light ones are on shard 1 (221 s) and the next two on shard 2 (217 s): tamil-writing runs first, beside editor-typing, because after
         // the light tests (stubbed-run-local, local-run) on one phone its first request to the stub never arrived and it failed on every hosted run of the 21 Nov re-deal
@@ -1403,7 +1404,7 @@ mod tests {
         let names = ["voice-edit", "editor-typing", "tamil-writing", "app-routes", "pyodide-spike", "local-run", "review-sheet-keyboard"];
 
         // When they are dealt over the stage's weights
-        let (one, two) = dealt("browser-e2e-tests", &names);
+        let (one, two) = dealt("browser", &names);
 
         // Then each test is on one shard and voice-edit and editor-typing are on different shards
         let mut all: Vec<String> = one.iter().chain(&two).cloned().collect();
@@ -1533,7 +1534,7 @@ mod shard_tests {
     #[test]
     fn given_the_cli_e2e_units_and_their_weights_when_dealt_to_three_shards_then_every_unit_is_on_one_shard_and_the_busiest_is_within_the_bound_of_the_best_possible() {
         // Given the cli-e2e stage's committed weights and a plan of its crates
-        let w = Weights::of_stage("cli-e2e-tests");
+        let w = Weights::of_lanes(&["cli-e2e"]);
         let keys: Vec<String> = w.units.keys().cloned().collect();
         assert!(keys.len() >= 3, "the cli-e2e stage has measured units");
         // When they are dealt to three shards
@@ -1549,7 +1550,7 @@ mod shard_tests {
     #[test]
     fn given_the_integration_units_and_their_weights_when_dealt_to_six_shards_then_the_busiest_shard_costs_far_less_than_the_name_order_deal_and_the_split_is_the_same_every_time() {
         // Given the integration stage's units and the committed weights
-        let (keys, weights) = (keys(), Weights::of_stage("integration-tests"));
+        let (keys, weights) = (keys(), Weights::of_lanes(&["integration"]));
         // When they are dealt longest first, and in the order of their names as the old deal did, to six shards
         let weighted = assign(&keys, 6, &weights);
         let by_name: Vec<usize> = (0..keys.len()).map(|i| i % 6).collect();
@@ -1574,7 +1575,7 @@ mod shard_tests {
         // Then the dear one is alone on a shard with the units after it that fit, and the rest follow in name order onto the lighter shard
         assert_eq!(at, [1, 0, 1, 1, 0], "{at:?}");
         // And a stage with no entry has a default of 1, so every unit costs the same and the deal is the name order
-        let none = Weights::of_stage("no-such-stage");
+        let none = Weights::of_lanes(&["no-such-lane"]);
         assert_eq!((none.default, assign(&keys, 2, &none)), (1, vec![0, 1, 0, 1, 0]));
     }
 
@@ -1591,7 +1592,7 @@ mod shard_tests {
     #[test]
     fn given_weights_with_group_keys_for_a_flow_stage_when_read_then_the_group_cost_is_its_own_not_the_default() {
         // Given the committed flow weights
-        let w = Weights::of_stage("flow-tests");
+        let w = Weights::of_lanes(&["rust-flow", "node-flow"]);
         // When the group keys of crate-pipeline are costed
         // Then each has a listed weight and the crate key is the rest's
         assert!(w.cost("crate-pipeline/nx_cache") != w.default && w.cost("crate-pipeline/nx_crates") != w.default);

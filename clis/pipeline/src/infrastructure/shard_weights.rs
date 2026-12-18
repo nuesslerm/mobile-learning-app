@@ -8,13 +8,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use wf_bucket::ci_db::{self, UnitSpan, Working};
 
-const STAGES: [&str; 6] = ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "browser-e2e-tests", "android-e2e-tests"];
 const FLOOR_S: u64 = 5;
-
-/// A stage whose units the shards deal out by weight.
-pub(crate) fn weighted(stage: &str) -> bool {
-    STAGES.contains(&stage)
-}
 
 /// Node flow projects whose tasks together exceed a shard, so each task deals as a unit of its own.
 const SPLIT_FLOW_PROJECTS: &[&str] = &["@app/remote-chat-agent"];
@@ -77,7 +71,7 @@ pub fn costs_of_units(rows: &[Value]) -> BTreeMap<String, BTreeMap<String, u64>>
     let mut sums: BTreeMap<(String, String), BTreeMap<String, u64>> = BTreeMap::new();
     for row in rows {
         let (Some(label), Some(unit), Some(run), Some(ms)) = (row["STAGE"].as_str(), row["UNIT"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
-        let Some(lane) = crate::infrastructure::ci_lanes::of_label(label, unit) else { continue };
+        let Some(lane) = ci_lanes::lane_label(label) else { continue };
         if ms > 0 && lane != "macos" {
             *sums.entry((lane, unit.to_string())).or_default().entry(run.to_string()).or_default() += ms;
         }
@@ -177,47 +171,9 @@ pub struct StageReport {
     pub actual_s: Vec<Option<u64>>,
 }
 
-/// The split of a run set against what it measured. A span does not record its shard, so both columns are for the re-dealt shards, not a measured per-shard time; only the per-unit error is measured. The deal is the one the plan makes (`assign_onto`, longest first, the typecheck deal starting from the flow
-/// load of the machine it mirrors), recomputed over the units the run's spans name, and `counts` is how many shards each stage had.
-pub fn report(spans: &[UnitSpan], counts: &BTreeMap<String, usize>) -> Vec<StageReport> {
-    use crate::infrastructure::test_plan::{assign_onto, Weights};
-    let mut by_stage: BTreeMap<&str, BTreeMap<&str, u64>> = BTreeMap::new();
-    for u in spans.iter().filter(|u| weighted(&u.stage)) {
-        *by_stage.entry(u.stage.as_str()).or_default().entry(u.unit.as_str()).or_default() += u.ms.unwrap_or(0).max(0) as u64;
-    }
-    let deal = |stage: &str, base: &[u64]| -> Option<(Vec<String>, Vec<usize>, Weights)> {
-        let keys: Vec<String> = by_stage.get(stage)?.keys().map(|k| k.to_string()).collect();
-        let weights = Weights::of_stage(stage);
-        let count = counts.get(stage).copied().unwrap_or(1).max(1);
-        let at = assign_onto(&keys, count, &weights, base);
-        Some((keys, at, weights))
-    };
-    let flow_load = |count: usize| -> Vec<u64> {
-        let mut load = vec![0u64; count];
-        if let Some((keys, at, w)) = deal("flow-tests", &[]) {
-            keys.iter().zip(at).for_each(|(k, s)| load[s.min(count - 1)] += w.cost(k));
-        }
-        load
-    };
-    let mut out = Vec::new();
-    for stage in STAGES {
-        let count = counts.get(stage).copied().unwrap_or(1).max(1);
-        let base: Vec<u64> = if stage == "typecheck-lint-unit-tests" { let f = flow_load(count); (0..count).map(|s| f[count - 1 - s]).collect() } else { Vec::new() };
-        let Some((keys, at, weights)) = deal(stage, &base) else { continue };
-        let (mut predicted, mut actual) = (vec![0u64; count], vec![0u64; count]);
-        for (key, shard) in keys.iter().zip(at) {
-            predicted[shard] += weights.cost(key);
-            actual[shard] += by_stage[stage][key.as_str()].div_ceil(1000);
-        }
-        out.push(StageReport { stage: stage.to_string(), predicted_s: predicted.into_iter().map(Some).collect(), actual_s: actual.into_iter().map(Some).collect() });
-    }
-    out
-}
-
 /// The report as the table the run's comment and `--report` print.
-pub fn table(stages: &[StageReport], pinned: bool) -> String {
-    let columns = if pinned { "Lane | Shard" } else { "Stage | Shard (re-dealt)" };
-    let mut out = format!("| {columns} | Predicted work | Observed work | Off by |\n|---|---|---|---|---|\n");
+pub fn table(stages: &[StageReport]) -> String {
+    let mut out = format!("| Lane | Shard | Predicted work | Observed work | Off by |\n|---|---|---|---|---|\n");
     let seconds = |value: Option<u64>| value.map_or_else(|| "—".to_string(), |s| format!("{s} s"));
     for r in stages {
         for (i, (p, a)) in r.predicted_s.iter().zip(&r.actual_s).enumerate() {
@@ -232,7 +188,7 @@ fn pinned_report(plan: &Value, weights: &Value, spans: &[UnitSpan]) -> Result<Ve
     let lanes = plan["shards"].as_object().ok_or("the test plan has no pinned shards")?;
     let mut actual_ms = BTreeMap::<String, BTreeMap<&str, u64>>::new();
     for span in spans.iter().filter(|u| matches!(u.outcome.as_str(), "ran" | "hit")) {
-        let label = if lanes.contains_key(&span.stage) { Some(span.stage.clone()) } else { super::ci_lanes::of_label(&span.stage, &span.unit) };
+        let label = ci_lanes::lane_label(&span.stage);
         if let (Some(lane), Some(ms)) = (label, span.ms.and_then(|ms| u64::try_from(ms).ok())) {
             *actual_ms.entry(lane).or_default().entry(&span.unit).or_default() += ms;
         }
@@ -258,7 +214,7 @@ fn pinned_report(plan: &Value, weights: &Value, spans: &[UnitSpan]) -> Result<Ve
     Ok(reports)
 }
 
-fn report_from_plan(path: &str, run: &str, spans: &[UnitSpan]) -> Result<Vec<StageReport>, String> {
+pub(crate) fn report_from_plan(path: &str, run: &str, spans: &[UnitSpan]) -> Result<Vec<StageReport>, String> {
     let text = std::fs::read_to_string(path).map_err(|why| format!("{path}: {why}"))?;
     let plan: Value = serde_json::from_str(&text).map_err(|why| format!("{path}: {why}"))?;
     if plan["run"].as_str().is_some_and(|planned| planned != run) {
@@ -270,24 +226,8 @@ fn report_from_plan(path: &str, run: &str, spans: &[UnitSpan]) -> Result<Vec<Sta
     pinned_report(&plan, &super::test_plan::read_pinned_weights()?, spans)
 }
 
-/// How many shards each stage had, from the run's job names (`flow-tests (3/6)` is six shards of `flow-tests`; a `core-tests (1/3)` machine runs a flow and a
-/// typecheck shard, so it counts for both).
-pub fn shard_counts<'a>(jobs: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, usize> {
-    let mut counts = BTreeMap::new();
-    for name in jobs {
-        let (stage, shard) = (crate::infrastructure::ci_timings::stage_name(name), crate::infrastructure::ci_timings::shard_of(name));
-        let Some(total) = shard.split('/').nth(1).and_then(|t| t.parse::<usize>().ok()) else { continue };
-        let stages: Vec<&str> = if stage == "core-tests" { vec!["flow-tests", "typecheck-lint-unit-tests"] } else { vec![stage.as_str()] };
-        for s in stages {
-            let slot = counts.entry(s.to_string()).or_insert(0);
-            *slot = (*slot).max(total);
-        }
-    }
-    counts
-}
-
 fn flags_help() -> &'static str {
-    "wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--plan <path>] [--send]] [--db-file <path>]"
+    "wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report --plan <path> [--run <id>] [--send]] [--db-file <path>]"
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
@@ -312,6 +252,9 @@ pub fn run(args: &[String]) -> Option<i32> {
     if plan.is_some() && (!report_mode || pin.is_some()) {
         return fail("--plan requires --report", flags_help());
     }
+    if report_mode && plan.is_none() {
+        return fail("--report requires --plan, the setup plan that pinned the shards", flags_help());
+    }
     if let (Some(path), Some(secret)) = (&pin, &from) {
         let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| pinned(&measure_pg(secret, graph)?.seconds, graph));
         return pin_to(weights, path);
@@ -328,8 +271,8 @@ pub fn run(args: &[String]) -> Option<i32> {
         let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| pinned(&measure(&work.path, graph)?.seconds, graph));
         return pin_to(weights, &path);
     }
-    if report_mode {
-        return report_run(&work, run_id, plan.as_deref(), send);
+    if let (true, Some(plan)) = (report_mode, plan.as_deref()) {
+        return report_run(&work, run_id, plan, send);
     }
     let graph = match super::verify::nx_project_graph(&super::e2e_tests::repo()) {
         Ok(graph) => graph,
@@ -343,7 +286,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     Some(0)
 }
 
-fn report_run(work: &Working, run_id: Option<String>, plan: Option<&str>, send: bool) -> Option<i32> {
+fn report_run(work: &Working, run_id: Option<String>, plan: &str, send: bool) -> Option<i32> {
     let run = match run_id.or_else(|| std::env::var("GITHUB_RUN_ID").ok().filter(|v| !v.is_empty())) {
         Some(r) => r,
         None => match ci_db::latest_unit_run_at(&work.path) {
@@ -353,19 +296,12 @@ fn report_run(work: &Working, run_id: Option<String>, plan: Option<&str>, send: 
         },
     };
     let spans = match ci_db::units_of(&work.path, Some(&run)) {
-        Ok(s) if plan.is_some() || !s.is_empty() => s,
-        Ok(_) => return fail(format!("CI_UNIT holds no rows of run {run}"), "pass --run <id> of a run the report job has merged"),
+        Ok(s) => s,
         Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL)"),
     };
-    let (stages, source) = if let Some(path) = plan {
-        match report_from_plan(path, &run, &spans) {
-            Ok(stages) => (stages, "pinned setup plan"),
-            Err(error) => return fail(error, "use the test-plan and clis artifacts from the same run"),
-        }
-    } else {
-        let names = ci_db::job_names_at(&work.path, &run).unwrap_or_default();
-        let counts = shard_counts(names.iter().map(String::as_str));
-        (report(&spans, &counts), if counts.is_empty() { "fallback: CI_JOB holds no sharded job of this run, one shard per stage assumed" } else { "CI_JOB" })
+    let stages = match report_from_plan(plan, &run, &spans) {
+        Ok(stages) => stages,
+        Err(error) => return fail(error, "use the test-plan and clis artifacts from the same run"),
     };
     if send {
         let mut gauges = wf_bucket::ci_metrics::Gauges::new();
@@ -382,9 +318,8 @@ fn report_run(work: &Working, run_id: Option<String>, plan: Option<&str>, send: 
         }
         gauges.send();
     }
-    let (groups, label) = if plan.is_some() { ("lanes", "lane") } else { ("stages", "stage") };
-    let rows: Vec<Value> = stages.iter().map(|r| json!({(label): r.stage, "shards": r.predicted_s.len(), "predicted_s": r.predicted_s, "actual_s": r.actual_s})).collect();
-    println!("{}", json!({"ok": true, "run": run, (groups): rows, "shard_counts": source, "table": table(&stages, plan.is_some())}));
+    let rows: Vec<Value> = stages.iter().map(|r| json!({"lane": r.stage, "shards": r.predicted_s.len(), "predicted_s": r.predicted_s, "actual_s": r.actual_s})).collect();
+    println!("{}", json!({"ok": true, "run": run, "lanes": rows, "table": table(&stages)}));
     Some(0)
 }
 

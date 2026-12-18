@@ -3,10 +3,7 @@
 use crate::infrastructure::test_plan::SHARD_TARGET_S;
 use serde_json::{json, Map, Value};
 
-/// A label is a lane name; a label from before lanes (`flow-tests`, `macos`) names none (only a read with no graph maps those, `ci_lanes::of_label`).
-fn of_label(label: &str, _unit: &str) -> Option<String> {
-    (!(label.ends_with("-tests") || label == "macos")).then(|| label.to_string())
-}
+use crate::infrastructure::ci_lanes::lane_label;
 use std::collections::BTreeMap;
 
 pub const SCHEMA: &str = "ci-lanes/1";
@@ -36,11 +33,11 @@ fn lane_of_job(job: &str) -> Option<(String, i64)> {
     let job = job.split_once(" / ").map_or(job, |(caller, _)| caller);
     let tail = |s: &str| s.split_once('/').and_then(|(n, of)| Some((n.trim().parse::<i64>().ok()?, of.trim().parse::<i64>().ok()?)));
     if let Some((head, inner)) = job.strip_suffix(')').and_then(|j| j.rsplit_once(" (")) {
-        return tail(inner).and_then(|(_, of)| of_label(head, "").map(|lane| (lane, of)));
+        return tail(inner).and_then(|(_, of)| lane_label(head).map(|lane| (lane, of)));
     }
     if let Some((head, last)) = job.rsplit_once(' ') {
         if let Some((_, of)) = tail(last) {
-            return of_label(head, "").map(|lane| (lane, of));
+            return lane_label(head).map(|lane| (lane, of));
         }
     }
     None
@@ -112,13 +109,13 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
     let mut unit_runs: BTreeMap<String, BTreeMap<String, Vec<(i64, f64)>>> = BTreeMap::new();
     for row in &units {
         let unit = text(row, "unit");
-        let Some(lane) = of_label(text(row, "stage"), unit) else { continue };
+        let Some(lane) = lane_label(text(row, "stage")) else { continue };
         let run: i64 = text(row, "run_id").parse().unwrap_or(0);
         unit_runs.entry(lane).or_default().entry(unit.to_string()).or_default().push((run, int(row, "ms") as f64 / 1000.0));
     }
-    let unit_run_of = |lane: &str| units.iter().filter(|r| of_label(text(r, "stage"), text(r, "unit")).as_deref() == Some(lane)).map(|r| text(r, "run_id").to_string()).max_by_key(|r| r.parse::<i64>().unwrap_or(0));
+    let unit_run_of = |lane: &str| units.iter().filter(|r| lane_label(text(r, "stage")).as_deref() == Some(lane)).map(|r| text(r, "run_id").to_string()).max_by_key(|r| r.parse::<i64>().unwrap_or(0));
 
-    let lane_of_label = |row: &Value| of_label(text(row, "stage"), "").filter(|_| !text(row, "stage").is_empty()).or_else(|| lane_of_job(text(row, "job")).map(|(l, _)| l));
+    let lane_of_label = |row: &Value| lane_label(text(row, "stage")).filter(|_| !text(row, "stage").is_empty()).or_else(|| lane_of_job(text(row, "job")).map(|(l, _)| l));
     let mut lanes: Vec<Value> = Vec::new();
     let names: std::collections::BTreeSet<&String> = shards.keys().chain(unit_runs.keys()).collect();
     for lane in names {

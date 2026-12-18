@@ -128,37 +128,6 @@ fn the_committed_weights_split_the_pipeline_crate_s_flow_suite_into_two_groups_a
 }
 
 #[test]
-fn a_report_sets_each_shards_predicted_seconds_from_the_committed_weights_against_the_seconds_its_units_took() {
-    // Given a run of two flow shards whose two units took 20 s more and 30 s less than the committed weights say
-    let committed: Value = serde_json::from_str(&std::fs::read_to_string(wf_testkit::repo_root().join("clis/pipeline/data/shard-weights.fixture.json")).unwrap()).unwrap();
-    let weight = |u: &str| committed["lanes"]["rust-flow"]["units"][u].as_i64().unwrap();
-    let (heavy, light) = ("crate-deploy", "crate-orca-serve");
-    assert!(weight(heavy) > weight(light), "the test names the heavier unit first");
-    let dir = tempfile::tempdir().unwrap();
-    let statements = [
-        unit("9", "flow-tests", heavy, (weight(heavy) + 20) * 1000),
-        unit("9", "flow-tests", light, (weight(light) - 30) * 1000),
-        "INSERT INTO CI_JOB (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED) VALUES ('9','a',1,'flow-tests','flow-tests (1/2)',1,0), ('9','a',1,'flow-tests','flow-tests (2/2)',1,0);".to_string(),
-    ]
-    .join("\n");
-    let sealed = sealed(dir.path(), &statements);
-
-    // When the split of that run is reported
-    let r = run_wf(&["ci", "plan", "shard-weights", "--report", "--run", "9", "--db-file", &sealed], &opts().env("WF_SHARD_WEIGHTS_FILE", &fixture()));
-
-    // Then the heavy unit is alone on shard 1 and the light one on shard 2, each with its predicted and its actual seconds, and the table says how far off each was
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    let out = last_json(&r);
-    assert_eq!(out["stages"], json!([{"stage": "flow-tests", "shards": 2, "predicted_s": [weight(heavy), weight(light)], "actual_s": [weight(heavy) + 20, weight(light) - 30]}]), "{out}");
-    let table = out["table"].as_str().unwrap();
-    assert!(table.contains("| flow-tests | 1/2 |") && table.contains("+20 s") && table.contains("-30 s"), "{table}");
-
-    // And the newest run is the default
-    let newest = run_wf(&["ci", "plan", "shard-weights", "--report", "--db-file", &sealed], &opts().env("WF_SHARD_WEIGHTS_FILE", &fixture()));
-    assert_eq!(last_json(&newest)["run"], json!("9"));
-}
-
-#[test]
 fn a_pinned_report_keeps_the_shard_order_and_shows_unmeasured_work() {
     // Given a pinned lane with replayed, fresh and missing observations, and a skipped lane
     let dir = tempfile::tempdir().unwrap();
@@ -169,7 +138,7 @@ fn a_pinned_report_keeps_the_shard_order_and_shows_unmeasured_work() {
         "browser": {"scheduled": false, "units": [["unused"]]}
     }}).to_string()).unwrap();
     std::fs::write(&weights, json!({"schema": 2, "lanes": {"node-flow": {"default": 20, "units": {"quick": 9, "missing": 30, "heavy": 100}}}}).to_string()).unwrap();
-    let statements = [unit("9", "node-flow", "quick", 9_000), unit("9", "flow-tests", "heavy", 0).replace("'ran'", "'hit'"), unit("9", "node-flow", "new", 3_500)];
+    let statements = [unit("9", "node-flow", "quick", 9_000), unit("9", "node-flow", "heavy", 0).replace("'ran'", "'hit'"), unit("9", "node-flow", "new", 3_500)];
     let db = sealed(dir.path(), &statements.join("\n"));
 
     // When the report reads the setup plan and its weights
@@ -179,7 +148,6 @@ fn a_pinned_report_keeps_the_shard_order_and_shows_unmeasured_work() {
     assert_eq!(report.exit_code, 0, "{}{}", report.stdout, report.stderr);
     let out = last_json(&report);
     assert_eq!(out["lanes"], json!([{"lane": "node-flow", "shards": 3, "predicted_s": [39, 100, null], "actual_s": [null, 0, 4]}]));
-    assert_eq!(out["shard_counts"], "pinned setup plan");
     assert!(out["table"].as_str().unwrap().contains("| node-flow | 3/3 | — | 4 s | — |"));
 
     let mismatch = run_wf(&["ci", "plan", "shard-weights", "--report", "--run", "8", "--plan", plan.to_str().unwrap(), "--db-file", &db], &opts().env("GITHUB_SHA", "a").env("WF_SHARD_WEIGHTS_FILE", weights.to_str().unwrap()));
@@ -188,18 +156,18 @@ fn a_pinned_report_keeps_the_shard_order_and_shows_unmeasured_work() {
 }
 
 #[test]
-fn a_report_of_a_run_the_database_does_not_hold_says_what_to_do_and_exits_1() {
-    // Given a sealed database with no unit spans
+fn a_report_without_the_setup_plan_refuses_and_says_what_to_pass() {
+    // Given a sealed database
     let dir = tempfile::tempdir().unwrap();
-    let sealed = sealed(dir.path(), &task("1", "flow-tests (1/2)", "crate-b:cargo-flow", 1_000));
+    let sealed = sealed(dir.path(), &task("1", "rust-flow 1/2", "crate-wf:cargo-flow", 1_000));
 
-    // When a report is asked for
+    // When a report is asked for without the plan that pinned the shards
     let r = run_wf(&["ci", "plan", "shard-weights", "--report", "--run", "5", "--db-file", &sealed], &opts());
 
     // Then it refuses with a next step
     let out = last_json(&r);
     assert_eq!((r.exit_code, out["ok"].clone()), (1, json!(false)), "{}", r.stdout);
-    assert!(out["error"].as_str().unwrap().contains("no rows of run 5") && out["next"].is_string(), "{out}");
+    assert!(out["error"].as_str().unwrap().contains("--report requires --plan") && out["next"].is_string(), "{out}");
 }
 
 #[test]
