@@ -375,7 +375,7 @@ fn ci_plans_tasks_a_change_reaches_and_runs_pinned_lanes() {
 
     // When the service and a root file change in the next commit
     w.write("repo/backend/svc/main.ts", "x");
-    w.write("repo/README.md", "docs");
+    w.write("repo/tsconfig.base.json", "{}");
     w.commit("three");
     w.write("deploy-graph.json", &json!({"graph": {"nodes": {"svc": {"data": {"root": "backend/svc", "targets": {
         "cargo-build-deployment-probe-service": {"metadata": {"deploymentProbe": {"crate": "service", "dir": "backend/svc/service", "owner": "svc"}}}

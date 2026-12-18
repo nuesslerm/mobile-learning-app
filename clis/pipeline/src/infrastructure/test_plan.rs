@@ -23,6 +23,11 @@ const SCRIPTS: [(&str, &str); 9] = [
     ("e2e-smoke", "test:cli-e2e-smoke"),
 ];
 
+/// A path no test can be moved by: docs, markdown, agent configuration and the tests of a crate.
+pub(crate) fn inert_path(p: &str) -> bool {
+    p.ends_with(".md") || p.starts_with("docs/") || p.starts_with(".agents/") || p.starts_with(".claude/") || (p.starts_with("clis/") && p.contains("/tests/"))
+}
+
 /// The workspace root is a package too: in scope when a file outside every package changed, for its typecheck only (its
 /// lint leaves the packages to their own lint, and it has no unit script).
 pub(crate) const ROOT: &str = "expo-hello-world-app-2-workspace";
@@ -118,7 +123,7 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
     let dirs: Vec<&str> = packages.iter().map(|p| p.dir.as_str()).collect();
     let root_touched = match scope {
         Scope::All => true,
-        Scope::Changed(files) => files.iter().any(|f| crate::infrastructure::verify::owning_dir(f, &dirs).is_empty()),
+        Scope::Changed(files) => files.iter().filter(|f| !inert_path(f)).any(|f| crate::infrastructure::verify::owning_dir(f, &dirs).is_empty()),
         Scope::Named(_) => false,
     };
     if root_touched {
@@ -744,8 +749,7 @@ fn e2e_reasons(t: &E2eTest, scope: &Scope) -> Option<Vec<String>> {
                 "leetcode-native" => Some("leetcode"),
                 _ => None,
             };
-            let inert = |p: &str| p.ends_with(".md") || p.starts_with("docs/") || p.starts_with(".agents/") || p.starts_with(".claude/") || (p.starts_with("clis/") && p.contains("/tests/"));
-            let touched = paths.iter().filter(|p| !inert(p)).any(|p| {
+            let touched = paths.iter().filter(|p| !inert_path(p)).any(|p| {
                 let Some(feature) = feature else { return true };
                 if let Some(relative) = p.strip_prefix("frontend/mla-tamagui/features/") {
                     return relative.split('/').next() == Some(feature);
@@ -1597,5 +1601,14 @@ mod shard_tests {
         // Then each has a listed weight and the crate key is the rest's
         assert!(w.cost("crate-pipeline/nx_cache") != w.default && w.cost("crate-pipeline/nx_crates") != w.default);
         assert!(w.cost("crate-pipeline") < w.cost("crate-pipeline/nx_cache"));
+    }
+
+    #[test]
+    fn given_paths_when_inert_then_docs_markdown_agent_config_and_crate_tests_move_no_test() {
+        // Given a docs page, a markdown file, agent config and a crate's test file, and a source file
+        // When each is asked whether it is inert
+        // Then only the first four are, so a change of them alone leaves the workspace root out of scope
+        assert!(["docs/solutions/ci/x.md", "README.md", ".agents/config/a.json", ".claude/rules/r.md", "clis/pipeline/tests/flow/a.rs"].iter().all(|p| super::inert_path(p)));
+        assert!(!super::inert_path("clis/pipeline/src/lib.rs") && !super::inert_path("package.json"));
     }
 }
