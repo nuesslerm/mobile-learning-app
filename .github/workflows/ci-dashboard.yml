@@ -27,7 +27,7 @@ jobs:
       VITE_CI_DASHBOARD_ENTRA_TENANT_ID: ${{ vars.CI_DASHBOARD_ENTRA_TENANT_ID }}
       WF_USAGE: 'off'
       # every number the Observatory shows is read from the Postgres copy of the CI database (Supabase; the vault holds the URI), one week of rows
-      WF_CI_PG_SOURCE: SUPABASE_DB_URL
+      WF_CI_PG_SOURCE: NEON_DATABASE_URL
       WF_CI_PG_DAYS: '7'
       WF_CI_PG_TABLES: CI_RUN,CI_JOB,CI_STEP,CI_COMMAND,CI_UNIT,CI_TASK,CI_TEST,CI_TEST_STEP,CI_TEST_TOTAL,CI_CACHE_EVENT,CI_METRIC,PERF_RUN,PERF_FRAMES,PERF_PROFILE,PERF_REGRESSION,PERF_RESOURCES,PERF_SPAN
     steps:
