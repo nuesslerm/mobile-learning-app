@@ -67,7 +67,11 @@ fn azure(now: &str) -> Value {
         let account = format!("/subscriptions/{sub}/resourceGroups/{AZURE_GROUP}/providers/Microsoft.Storage/storageAccounts/{AZURE_ACCOUNT}");
         let url = format!("https://management.azure.com/subscriptions/{sub}/providers/Microsoft.CostManagement/query?api-version=2023-11-01");
         let body = json!({"type":"ActualCost", "timeframe":"MonthToDate", "dataset":{"granularity":"None", "aggregation":{"cost":{"name":"Cost","function":"Sum"}}, "filter":{"dimensions":{"name":"ResourceId","operator":"In","values":[account]}}}});
-        let billed = run("az", &["rest", "--method", "post", "--url", &url, "--body", &body.to_string(), "-o", "json"])
+        let policy = waits::Backoff { first: Duration::from_secs(20), longest: Duration::from_secs(60), attempts: 4 };
+        let billed = waits::retry("the Azure cost query", policy, || {
+                let result = run("az", &["rest", "--method", "post", "--url", &url, "--body", &body.to_string(), "-o", "json"]);
+                match result { Err(why) if !why.contains("HTTP 429") => Ok(Err(why)), other => other.map(Ok) }
+            }).map_err(|spent| spent.last).and_then(|settled| settled)
             .and_then(|text| serde_json::from_str::<Value>(&text).map_err(|e| e.to_string())).and_then(|data| azure_total(&data));
         let resource = format!("{account}/blobServices/default");
         let metric = |name: &str, aggregation: &str| -> Result<(f64, String), String> {
