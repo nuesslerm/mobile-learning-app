@@ -33,8 +33,7 @@ const SPLIT_FLOW_PROJECTS: &[&str] = &["@app/remote-chat-agent"];
 /// a flow or e2e group `crate-<crate>/<group>`, everything else of a project is the project.
 pub(crate) fn unit_of(label: &str, task: &str) -> Option<String> {
     let (project, target) = task.split_once(':')?;
-    let legacy_lane = crate::infrastructure::ci_lanes::of_stage(label, project.starts_with("crate-"));
-    let kind = legacy_lane.as_ref().map_or(label, crate::infrastructure::ci_lanes::Lane::kind);
+    let kind = label;
     if kind == "integration" && project.starts_with("crate-") && target.starts_with("replay-") {
         return Some(format!("{project}/{target}"));
     }
@@ -67,9 +66,8 @@ pub fn costs(rows: &[Value], graph: Option<&Value>) -> BTreeMap<String, BTreeMap
     for row in rows {
         let (Some(job), Some(task), Some(run), Some(ms)) = (row["JOB"].as_str(), row["TASK"].as_str(), row["RUN_ID"].as_str(), row["MS"].as_u64()) else { continue };
         let current = lanes.entry(task).or_insert_with(|| graph.and_then(|doc| ci_lanes::task_lane(doc, task)));
-        let legacy = current.is_none().then(|| {
-            stage_of(job, task).and_then(|stage| ci_lanes::of_stage(stage, task.starts_with("crate-")))
-        }).flatten();
+        // only a read with no graph (a sealed file) names a lane by the old stage of its job; the setup's pin reads the current graph alone
+        let legacy = (graph.is_none() && current.is_none()).then(|| stage_of(job, task).and_then(|stage| ci_lanes::of_stage(stage, task.starts_with("crate-")))).flatten();
         let Some(lane) = current.as_ref().or(legacy.as_ref()) else { continue };
         if !super::ci_nx_layout::runtime(lane) {
             continue;
@@ -436,6 +434,16 @@ mod tests {
         json!({"RUN_ID": run, "JOB": job, "TASK": task, "MS": ms})
     }
 
+    /// A graph whose tasks carry the given tags: `(project, target, tags)`.
+    fn tagged(tasks: &[(&str, &str, &[&str])]) -> Value {
+        let mut nodes = serde_json::Map::new();
+        for (project, target, tags) in tasks {
+            let node = nodes.entry(project.to_string()).or_insert_with(|| json!({"data": {"targets": {}}}));
+            node["data"]["targets"][*target] = json!({"metadata": {"tags": tags}});
+        }
+        json!({"graph": {"nodes": nodes}})
+    }
+
     #[test]
     fn given_current_and_historical_nx_rows_when_units_are_unmeasured_then_exact_tags_recover_the_current_lanes() {
         // Given a retagged Rust group, a reusable browser job, and an old crate removed from the current graph
@@ -458,10 +466,12 @@ mod tests {
         // When task durations fill in missing unit weights
         let weights = preferring_units(costs_of_units(&unit_spans), costs(&rows, Some(&graph)));
 
-        // Then exact task tags recover the new group, span measurements win, and the old row still reads
+        // Then exact task tags recover the new group, span measurements win, and a task no longer in the graph counts for nothing in a graph read
         assert_eq!(weights["rust-flow-priority"]["crate-tool/heavy"], 56);
         assert_eq!(weights["browser"]["reader"], 52);
-        assert_eq!(weights["rust-flow"], BTreeMap::from([("crate-old".to_string(), 25)]));
+        assert!(!weights.contains_key("rust-flow"));
+        // And a read with no graph (a sealed file) still names the old row's lane by its job's stage
+        assert_eq!(costs(&rows[3..], None)["rust-flow"], BTreeMap::from([("crate-old".to_string(), 25)]));
     }
 
     #[test]
@@ -479,7 +489,7 @@ mod tests {
     fn given_an_integration_group_task_when_unit_of_is_read_then_the_group_is_a_unit_of_its_crate() {
         assert_eq!(unit_of("integration", "crate-t3-serve:cargo-integration-native_reconnect").as_deref(), Some("crate-t3-serve/native_reconnect"));
         assert_eq!(unit_of("integration", "crate-t3-serve:cargo-integration").as_deref(), Some("crate-t3-serve"));
-        assert_eq!(unit_of("integration-tests", "crate-t3-serve:replay-t3-core-core_http:2").as_deref(), Some("crate-t3-serve/replay-t3-core-core_http:2"));
+        assert_eq!(unit_of("integration", "crate-t3-serve:replay-t3-core-core_http:2").as_deref(), Some("crate-t3-serve/replay-t3-core-core_http:2"));
     }
 
     #[test]
@@ -498,7 +508,8 @@ mod tests {
         // Given a core-tests shard that ran a flow task and a typecheck task
         let rows = vec![row("1", "core-tests (1/3)", "crate-pipeline:cargo-flow", 40_000), row("1", "core-tests (1/3)", "crate-pipeline:typecheck", 90_000)];
         // When the costs are made
-        let costs = costs(&rows, None);
+        let graph = tagged(&[("crate-pipeline", "cargo-flow", &["on:rust", "run:flow"]), ("crate-pipeline", "typecheck", &["on:rust", "run:checks"])]);
+        let costs = costs(&rows, Some(&graph));
         // Then the flow stage holds the flow task's seconds and nothing of the typecheck
         assert_eq!(costs["rust-flow"]["crate-pipeline"], 40);
     }
@@ -517,7 +528,12 @@ mod tests {
         ];
 
         // When the costs are made
-        let c = costs(&rows, None);
+        let graph = tagged(&[
+            ("crate-pipeline", "cargo-flow", &["on:rust", "run:flow"]),
+            ("crate-t3-serve", "replay-t3-core-core", &["run:integration"]),
+            ("crate-t3-serve", "cargo-integration", &["run:integration"]),
+        ]);
+        let c = costs(&rows, Some(&graph));
 
         // Then the flow unit is the median run (200 s), the replay group is a unit of its own, the crate's other tasks add up, and a deploy task is no unit
         assert_eq!(c["rust-flow"]["crate-pipeline"], 200);
@@ -537,7 +553,14 @@ mod tests {
             row("1", "cli-e2e-tests", "crate-wf-harness:cargo-e2e-record", 20_000),
         ];
         // When the costs are made
-        let c = costs(&rows, None);
+        let graph = tagged(&[
+            ("crate-wf", "cargo-unit", &["on:rust", "run:checks"]),
+            ("crate-wf", "cargo-clippy", &["on:rust", "run:checks"]),
+            ("crate-wf", "cargo-e2e", &["run:cli-e2e"]),
+            ("crate-wf", "cargo-e2e-smoke", &["run:cli-e2e"]),
+            ("crate-wf-harness", "cargo-e2e-record", &["run:cli-e2e"]),
+        ]);
+        let c = costs(&rows, Some(&graph));
         // Then typecheck sums the crate's tasks, cli-e2e sums its crate and names a group as a unit of its own
         assert_eq!(c["rust-checks"]["crate-wf"], 82);
         assert_eq!(c["cli-e2e"]["crate-wf"], 84);
