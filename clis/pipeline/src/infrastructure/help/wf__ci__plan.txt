@@ -13,10 +13,10 @@ its jobs read to $GITHUB_OUTPUT.
                          pin weights for the current Nx graph lanes from the Postgres database named by <SECRET>.
                          Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
   shard-weights --pin <path> [--db-file <path>]
-                         pin weights from SQLite history, with support for historical job labels.
-  shard-weights --report [--run <id>] [--plan <path>] [--send] [--db-file <path>]
+                         pin weights from SQLite history for the current Nx graph lanes; a row labelled by a stage from before lanes names no lane.
+  shard-weights --report --plan <path> [--run <id>] [--send] [--db-file <path>]
                          compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
-                         observations are null. Reports without a plan reconstruct historical stages. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
+                         observations are null. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
   needs --lane <lane> --shard <i> --count <n> --plan <file> [--github-output]
                          the tool decisions for one pinned lane shard, including Chromium for integration tasks that need it.
                          --github-output appends the same boolean keys to GITHUB_OUTPUT.
