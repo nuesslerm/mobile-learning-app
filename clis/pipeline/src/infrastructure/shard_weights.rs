@@ -26,6 +26,9 @@ fn stage_of(job: &str, task: &str) -> Option<&'static str> {
     STAGES.into_iter().find(|s| *s == base)
 }
 
+/// Node flow projects whose tasks together exceed a shard, so each task deals as a unit of its own.
+const SPLIT_FLOW_PROJECTS: &[&str] = &["@app/remote-chat-agent"];
+
 /// The unit a task counts for, as `wf ci plan tests` names them, by the kind of its lane (`flow`, `integration`, `cli-e2e`, `e2e`, `checks`): a crate's replay group is `crate-<crate>/<group task>`,
 /// a flow or e2e group `crate-<crate>/<group>`, everything else of a project is the project.
 pub(crate) fn unit_of(label: &str, task: &str) -> Option<String> {
@@ -44,7 +47,7 @@ pub(crate) fn unit_of(label: &str, task: &str) -> Option<String> {
     if kind == "flow" && project.starts_with("crate-") && target.starts_with("cargo-contract-") {
         return Some(format!("{project}/{}", &target["cargo-contract-".len()..]));
     }
-    if kind == "flow" && target.starts_with("test:flow:") {
+    if kind == "flow" && (target.starts_with("test:flow:") || SPLIT_FLOW_PROJECTS.contains(&project)) {
         return Some(format!("{project}/{target}"));
     }
     if kind == "cli-e2e" && project.starts_with("crate-") && target.starts_with("cargo-e2e-") && target != "cargo-e2e-smoke" {
@@ -468,6 +471,8 @@ mod tests {
         assert_eq!(unit_of("flow", "feature-profile:test:flow:ui").as_deref(), Some("feature-profile/test:flow:ui"));
         assert_eq!(unit_of("flow", "mla-tamagui:test:flow:orca").as_deref(), Some("mla-tamagui/test:flow:orca"));
         assert_eq!(unit_of("flow", "mla-tamagui:test:flow").as_deref(), Some("mla-tamagui"));
+        assert_eq!(unit_of("flow", "@app/remote-chat-agent:test:flow").as_deref(), Some("@app/remote-chat-agent/test:flow"));
+        assert_eq!(unit_of("flow", "@app/remote-chat-agent:test:unit").as_deref(), Some("@app/remote-chat-agent/test:unit"));
     }
 
     #[test]

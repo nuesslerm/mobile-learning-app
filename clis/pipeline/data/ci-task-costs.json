@@ -2260,7 +2260,8 @@
     "node-flow": {
       "@app/leetcode-auth-cookie-capture": 35.0,
       "@app/leetcode-backend": 71.0,
-      "@app/remote-chat-agent": 215.0,
+      "@app/remote-chat-agent/test:flow": 122.0,
+      "@app/remote-chat-agent/test:unit": 93.0,
       "@backend/reporting-service": 52.0,
       "@feature/coding-agent": 107.0,
       "@lib/service-kit": 23.0,
