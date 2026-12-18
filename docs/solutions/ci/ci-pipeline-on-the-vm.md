@@ -21,6 +21,8 @@ On 16 Dec 2026 the owner removed every other workflow: no scheduled, manual or s
 
 - `setup` plans the run (`wf ci plan setup`): which lanes have work and how many shards each needs.
 - The lane jobs run the tests: `rust-checks`, `rust-flow`, `node-checks`, `node-flow`, `integration`, `cli-e2e`, `browser`, `android`, `web-export`, and `eas-android` (the EAS Update the Android tests load). A lane is a distinct set of Nx tags; its shard count comes from the weights in `ci-task-costs.json`.
+- What a push plans follows what it touches. A change to a crate's tests or docs reaches no dependent crate; a change confined to one private contract module runs that module's task; an e2e runbook is planned only for files that can move an app, harness or planner (docs, `.md`, agent config and CLI tests are inert). Measured 18 Dec: a planner-source push launched 64 jobs, a `wf-bucket` change 45, one contract-module edit 14.
+- Shard jobs clone the full history without file contents (`filter: blob:none`; `mla-registry` reads `git log -- registry/`, so a shallow clone fails), and install Playwright, opencode and bun only when `data/test-needs.json` says their units need them.
 - `ci-report` writes the run's telemetry and the pull request comment; `ci-gate` is the one job that is red when a lane is.
 - Every test replays through the Nx cache (`wf cache --help`); a task whose inputs hash like an earlier pass replays it.
 
