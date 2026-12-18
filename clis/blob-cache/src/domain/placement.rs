@@ -18,6 +18,8 @@ pub struct Prices {
     pub currency: String,
     pub workload: Workload,
     pub placement: Policy,
+    /// Billed month-to-date spend per currency at which a provider's cache traffic stops (USD 3, Azure's EUR equivalent).
+    pub hard_stop: BTreeMap<String, f64>,
     pub providers: BTreeMap<String, Price>,
 }
 
@@ -87,6 +89,9 @@ impl Prices {
         }
         if !(prices.placement.free_tier_floor > 0.0 && prices.placement.free_tier_floor <= 1.0) {
             return Err("placement.freeTierFloor is above 0 and at most 1".into());
+        }
+        if prices.hard_stop.is_empty() || prices.hard_stop.values().any(|cap| !(cap.is_finite() && *cap > 0.0)) {
+            return Err("hardStop names a cap above 0 for each currency".into());
         }
         if prices.providers.is_empty() {
             return Err("the table has no provider".into());
@@ -173,6 +178,23 @@ fn usage_row<'a>(costs: &'a Value, provider: &str) -> &'a Value {
     row.get("placementUsage").filter(|usage| usage.is_object()).unwrap_or(row)
 }
 
+/// The providers whose billed month-to-date spend in `wf ci cost` has reached its hard stop: their cache traffic stops. Unbilled or unknown spend never trips it.
+pub fn over_budget(costs: &Value) -> Vec<String> {
+    let caps = &Prices::committed().hard_stop;
+    costs["providers"].as_array().into_iter().flatten().filter_map(|row| {
+        let (spend, currency) = (row["spend"].as_f64()?, row["currency"].as_str()?);
+        (row["source"] == "billed" && caps.get(currency).is_some_and(|cap| spend >= *cap)).then(|| row["provider"].as_str().map(str::to_string)).flatten()
+    }).collect()
+}
+
+/// The providers stopped in a placement snapshot (or in a full costs line, which is read for its billed spend).
+pub fn stopped(costs: &Value) -> Vec<String> {
+    match costs["overBudget"].as_array() {
+        Some(list) => list.iter().filter_map(|p| p.as_str().map(str::to_string)).collect(),
+        None => over_budget(costs),
+    }
+}
+
 pub fn used_from_costs(costs: &Value) -> BTreeMap<String, Used> {
     let prices = Prices::committed();
     prices.providers.keys().map(|provider| (provider.clone(), prices.conservative_usage(provider, usage_row(costs, provider)))).collect()
@@ -184,7 +206,7 @@ pub fn placement_snapshot(costs: &Value) -> Value {
         let assumed: Vec<&str> = ["storedBytes", "classA", "classB", "egressBytes"].into_iter().filter(|key| !row[key].as_f64().is_some_and(|value| value.is_finite() && value >= 0.0)).collect();
         serde_json::json!({"provider":provider,"ok":true,"storedBytes":used.stored_gb * GB,"classA":used.class_a,"classB":used.class_b,"egressBytes":used.egress_gb * GB,"assumedFields":assumed})
     }).collect();
-    serde_json::json!({"schemaVersion":1,"kind":"placement-assumptions","generatedAt":costs["generatedAt"],"basis":"Observed usage where available; unmeasured free allowances are treated as consumed. These are placement assumptions, not billing observations.","providers":providers})
+    serde_json::json!({"schemaVersion":1,"kind":"placement-assumptions","generatedAt":costs["generatedAt"],"basis":"Observed usage where available; unmeasured free allowances are treated as consumed. These are placement assumptions, not billing observations.","overBudget":over_budget(costs),"providers":providers})
 }
 
 /// The stores in the order `key` uses them. Each scores `weight / -ln(u)`, `u` uniform in (0, 1) from SHA-256 of the store's name and
@@ -336,6 +358,24 @@ mod tests {
         // Then R2, inside its free tier and with free egress, carries most keys; B2 pays egress past 3x and Azure pays everything else
         assert!(w[0] / total > 0.8, "{w:?}");
         assert!(w[0] > w[1] && w[1] > w[2] && w[2] > 0.0, "{w:?}");
+    }
+
+    #[test]
+    fn given_billed_spend_when_over_its_cap_then_only_that_provider_is_over_budget() {
+        // Given Azure billed past EUR 2.60, R2 billed under USD 3, B2 estimated high and Neon with no amount
+        let costs = serde_json::json!({"providers": [
+            {"provider": "azure", "source": "billed", "currency": "EUR", "spend": 12.0},
+            {"provider": "r2", "source": "billed", "currency": "USD", "spend": 2.99},
+            {"provider": "b2", "source": "estimate", "currency": "USD", "spend": 50.0},
+            {"provider": "neon", "source": "estimate", "currency": "USD", "spend": null}
+        ]});
+
+        // When the budget is read
+        let over = over_budget(&costs);
+
+        // Then only the billed provider at or over its cap stops, and the placement snapshot every job reads carries it
+        assert_eq!(over, vec!["azure".to_string()]);
+        assert_eq!(stopped(&placement_snapshot(&costs)), over);
     }
 
     #[test]

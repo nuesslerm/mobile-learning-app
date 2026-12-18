@@ -24,7 +24,7 @@ use std::time::Instant;
 /// The build cache's stores from the environment, then the vault: `Ok(None)` is no store declared, a run with no shared cache.
 pub fn open_stores(write: bool) -> Result<Option<Stores>, ConfigError> {
     let values = secrets::load_values(&stores::keys(&BUILD_CACHE, write));
-    Ok(stores::open(&BUILD_CACHE, write, &|key| values.get(key).cloned().flatten(), cli_http::Via::Environment)?.map(placed))
+    Ok(stores::open(&BUILD_CACHE, write, &|key| values.get(key).cloned().flatten(), cli_http::Via::Environment)?.map(placed).filter(|stores| !stores.is_empty()))
 }
 
 /// `WF_CACHE_WRITE_COPIES` sets how many stores a write lands on; `WF_CACHE_USAGE`, a file holding a `wf ci cost` line, weighs the stores
@@ -40,7 +40,13 @@ fn placed(mut stores: Stores) -> Stores {
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         let costs = serde_json::from_str::<serde_json::Value>(&text).ok().or_else(|| text.lines().rev().find_map(|line| serde_json::from_str(line).ok()));
         match costs {
-            Some(costs) => stores = stores.with_usage(&placement::used_from_costs(&costs)),
+            Some(costs) => {
+                for provider in placement::stopped(&costs) {
+                    eprintln!("wf: the {provider} cache reached its hard stop this month; its traffic stops");
+                    stores = stores.without_provider(&provider);
+                }
+                stores = stores.with_usage(&placement::used_from_costs(&costs));
+            }
             None => eprintln!("wf: WF_CACHE_USAGE names no readable `wf ci cost` line; the stores are weighed by list price alone"),
         }
     }

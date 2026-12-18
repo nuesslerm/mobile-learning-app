@@ -439,6 +439,11 @@ impl Stores {
         Stores { copies: copies.max(1), ..self.clone() }
     }
 
+    /// The same stores minus those of `provider` (its hard stop was reached).
+    pub fn without_provider(&self, provider: &str) -> Stores {
+        Stores::of(self.members.iter().filter(|m| m.provider != Some(provider)).map(Member::again).collect(), self.copies)
+    }
+
     /// The same members and down state with counts of their own, so two caches over one list each report their own split.
     pub fn with_own_counts(&self) -> Stores {
         Stores { counts: fresh_counts(self.members.len()), ..self.clone() }
