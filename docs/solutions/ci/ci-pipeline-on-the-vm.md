@@ -25,6 +25,8 @@ On 16 Dec 2026 the owner removed every other workflow: no scheduled, manual or s
 - Shard jobs clone the full history without file contents (`filter: blob:none`; `mla-registry` reads `git log -- registry/`, so a shallow clone fails), and install Playwright, opencode and bun only when `data/test-needs.json` says their units need them.
 - `ci-report` writes the run's telemetry and the pull request comment; `ci-gate` is the one job that is red when a lane is.
 - Every test replays through the Nx cache (`wf cache --help`); a task whose inputs hash like an earlier pass replays it.
+- A lane is the only classification of work: shard weights, the shard report (`wf ci plan shard-weights --report --plan`), run scopes and the observatory all name it, and a CI row labelled by a stage from before lanes (`flow-tests`) names none. A job is one lane shard; lanes that share a toolchain stay separate jobs so each keeps its own time limit and weights.
+- The CI database is read from Neon (`NEON_DATABASE_URL`) and mirrored to Supabase. The dashboard workflow publishes each billed cache provider's month-to-date verdict to the `cache_budget` table (`wf ci cost --publish`); every job reads it once, drops a provider that reached its cap (`caps` in `clis/blob-cache/data/store-prices.json`) and names it in `stoppedProviders` of its `cache.session.finished` record. An unreadable or stale (over 3 days) table stops nothing.
 
 ## What no longer runs in CI
 
