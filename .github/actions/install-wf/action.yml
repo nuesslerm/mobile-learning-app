@@ -49,7 +49,8 @@ runs:
           fi
           export WF_CACHE_COST_SNAPSHOT="$placement/costs.v1.json"
           export WF_CACHE_USAGE="$placement/usage.json"
-          jq -e '.placement | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
+          # the bootstrap wf predates the hard stop: a provider whose billed month-to-date spend reached its committed cap is listed here
+          jq -e --slurpfile prices clis/blob-cache/data/store-prices.json '.placement + {overBudget: [.providers[] | select(.source == "billed" and (.spend | type) == "number" and .spend >= ($prices[0].hardStop[.currency] // 1e18)) | .provider]} | select(.providers | type == "array")' "$WF_CACHE_COST_SNAPSHOT" > "$WF_CACHE_USAGE"
           printf 'WF_CACHE_COST_SNAPSHOT=%s\nWF_CACHE_USAGE=%s\n' "$WF_CACHE_COST_SNAPSHOT" "$WF_CACHE_USAGE" >> "$GITHUB_ENV"
         fi
         export WF_CLI_DEPLOY_TARGET="$target" "CC_${target//-/_}=musl-gcc"
