@@ -177,7 +177,8 @@ const REPORT_SCRIPT: &str = r#"names=(); pids=()
 start() { local name=$1; shift; "$@" >"$RUNNER_TEMP/report-$name.log" 2>&1 & names+=("$name"); pids+=($!); }
 finish() {
   for i in "${!pids[@]}"; do
-    wait "${pids[$i]}" || { echo "::error::${names[$i]} failed"; failed=1; }
+    # a reporting store that is down (Supabase stalled on 18 Dec) is a warning, not a red run: the tests' verdict is the gate's
+    wait "${pids[$i]}" || { if [ "$1" = soft ]; then echo "::warning title=${names[$i]} failed::the CI database was not updated"; else echo "::error::${names[$i]} failed"; failed=1; fi; }
     echo "::group::${names[$i]}"; cat "$RUNNER_TEMP/report-${names[$i]}.log"; echo "::endgroup::"
   done
   names=(); pids=()
@@ -194,7 +195,7 @@ mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name row
 [ "${#files[@]}" -gt 0 ] || [ "$E2E_SKIPPED" = true ] || { echo "no job kept CI database rows"; exit 1; }
 if [ "${#files[@]}" -gt 0 ]; then
   start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 WF_CI_PG_TABLES=CI_RUN,CI_JOB,CI_TASK,CI_CACHE_EVENT wf ci db merge "${files[@]}"
-  finish
+  finish soft
 fi
 exit $failed
 "#;
