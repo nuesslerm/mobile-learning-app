@@ -102,7 +102,7 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
           BASE: "${{ github.event.before }}"
           MSG: "${{ github.event.head_commit.message }}"
-        run: "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from SUPABASE_DB_URL --github-output"
+        run: "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from NEON_DATABASE_URL --github-output"
       - uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
         with:
           name: clis
@@ -635,7 +635,7 @@ jobs:
           # only the e2e lanes keep rows, so a run that skipped them has nothing else to merge
           [ "${#files[@]}" -gt 0 ] || [ "$E2E_SKIPPED" = true ] || { echo "no job kept CI database rows"; exit 1; }
           if [ "${#files[@]}" -gt 0 ]; then
-            start database env WF_CI_PG_SOURCE=SUPABASE_DB_URL WF_CI_PG_MIRRORS=NEON_DATABASE_URL WF_CI_PG_DAYS=14 WF_CI_PG_TABLES=CI_RUN,CI_JOB,CI_TASK,CI_CACHE_EVENT wf ci db merge "${files[@]}"
+            start database env WF_CI_PG_SOURCE=NEON_DATABASE_URL WF_CI_PG_MIRRORS=SUPABASE_DB_URL WF_CI_PG_DAYS=14 WF_CI_PG_TABLES=CI_RUN,CI_JOB,CI_TASK,CI_CACHE_EVENT wf ci db merge "${files[@]}"
             finish soft
           fi
           exit $failed
@@ -651,7 +651,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_RUN_ID: "${{ github.run_id }}"
-          WF_CI_PG_SOURCE: SUPABASE_DB_URL
+          WF_CI_PG_SOURCE: NEON_DATABASE_URL
           WF_CI_PG_DAYS: "14"
           WF_CI_PG_TABLES: CI_UNIT
           WF_CI_PG_RUN: "${{ github.run_id }}"

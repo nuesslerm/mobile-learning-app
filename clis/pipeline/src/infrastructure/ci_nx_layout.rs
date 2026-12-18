@@ -170,7 +170,7 @@ pub(crate) fn unit_of_task(lane: &Lane, id: &str) -> Option<String> {
 /// The measured seconds of every unit of every lane, from the Postgres copy of the CI database (the weights a run deals by).
 fn measure_lane_units() -> Result<BTreeMap<String, BTreeMap<String, f64>>, String> {
     let graph = super::verify::nx_project_graph(&super::e2e_tests::repo())?;
-    let measured = super::shard_weights::measure_pg("SUPABASE_DB_URL", graph)?;
+    let measured = super::shard_weights::measure_pg("NEON_DATABASE_URL", graph)?;
     Ok(measured.seconds.into_iter().map(|(lane, units)| (lane, units.into_iter().map(|(u, s)| (u, s as f64)).collect())).collect())
 }
 
@@ -435,7 +435,7 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"name": "This commit's wf", "uses": "./.github/actions/build-wf", "with": {"prepare-artifact": true, "pin-costs": true, "bws-token": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}}),
         json!({"name": "Enforce build cache policy", "run": "wf check --build-cache"}),
         json!({"id": "plan", "name": "The affected lanes, the test plan and the shards per lane", "env": {"GH_TOKEN": "${{ github.token }}", "BASE": "${{ github.event.before }}", "MSG": "${{ github.event.head_commit.message }}"},
-            "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from SUPABASE_DB_URL --github-output"}),
+            "run": "wf ci plan setup --base \"$BASE\" --head \"$GITHUB_SHA\" --message \"$MSG\" --graph-file \"$RUNNER_TEMP/nx-graph.json\" --plan-file \"$RUNNER_TEMP/plan.json\" --pin-weights \"$RUNNER_TEMP/clis-bin/shard-weights.json\" --weights-from NEON_DATABASE_URL --github-output"}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "clis", "path": "${{ runner.temp }}/clis-bin", "retention-days": 1, "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": NX_GRAPH_ARTIFACT, "path": "${{ runner.temp }}/nx-graph.json", "if-no-files-found": "error"}}),
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),

@@ -201,7 +201,7 @@ fn fail(error: impl Into<String>, next: &str) -> i32 {
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
-    let (mut out, mut from) = (None, "SUPABASE_DB_URL".to_string());
+    let (mut out, mut from) = (None, "NEON_DATABASE_URL".to_string());
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {

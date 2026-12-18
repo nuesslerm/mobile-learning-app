@@ -145,9 +145,9 @@ fn read_only_build_cache(why: &str) -> Check {
 }
 
 fn ledger() -> Check {
-    match wf_bucket::ci_pg::rows("SUPABASE_DB_URL", "SELECT COUNT(*) AS n FROM (SELECT 1 FROM jobs LIMIT 1) j") {
+    match wf_bucket::ci_pg::rows("NEON_DATABASE_URL", "SELECT COUNT(*) AS n FROM (SELECT 1 FROM jobs LIMIT 1) j") {
         Ok(_) => pass("ledger", "the Postgres copy answers and its tables exist"),
-        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the Postgres copy (`SUPABASE_DB_URL`) is not reachable: budget checks of tasks are skipped meanwhile")),
+        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the Postgres copy (`NEON_DATABASE_URL`) is not reachable: budget checks of tasks are skipped meanwhile")),
     }
 }
 
