@@ -280,7 +280,7 @@ jobs:
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           clean: false
       - uses: ./.github/actions/setup-job
         with:
@@ -323,7 +323,7 @@ jobs:
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           clean: false
       - uses: ./.github/actions/setup-job
         with:
@@ -378,7 +378,7 @@ jobs:
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           clean: false
       - uses: ./.github/actions/setup-job
         with:
@@ -420,7 +420,7 @@ jobs:
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           clean: false
       - uses: ./.github/actions/setup-job
         with:
@@ -462,7 +462,7 @@ jobs:
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           clean: false
       - uses: ./.github/actions/setup-job
         with:
@@ -505,7 +505,7 @@ jobs:
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           clean: false
       - uses: ./.github/actions/setup-job
         with:
