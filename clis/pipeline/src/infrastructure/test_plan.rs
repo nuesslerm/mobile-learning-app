@@ -744,12 +744,11 @@ fn e2e_reasons(t: &E2eTest, scope: &Scope) -> Option<Vec<String>> {
                 "leetcode-native" => Some("leetcode"),
                 _ => None,
             };
-            let touched = paths.iter().any(|p| {
-                if p.ends_with(".md") || (p.starts_with("clis/") && p.contains("/tests/")) {
-                    return false;
-                }
+            let inert = |p: &str| p.ends_with(".md") || p.starts_with("docs/") || p.starts_with(".agents/") || p.starts_with(".claude/") || (p.starts_with("clis/") && p.contains("/tests/"));
+            let touched = paths.iter().filter(|p| !inert(p)).any(|p| {
+                let Some(feature) = feature else { return true };
                 if let Some(relative) = p.strip_prefix("frontend/mla-tamagui/features/") {
-                    return feature.is_none_or(|f| relative.split('/').next() == Some(f));
+                    return relative.split('/').next() == Some(feature);
                 }
                 p == &format!("e2e/{}.lua", t.name) || p.starts_with("frontend/mla-tamagui/") || p.starts_with("frontend/libraries/") || p.starts_with("libraries/")
                     || p.starts_with("clis/harness-") || p.starts_with("clis/wf-harness/") || p.starts_with("clis/pipeline/")
@@ -1300,9 +1299,9 @@ fn run_e2e_lane(nx: &Path, root: &Path, scope: RunScope<'_>, platform: &str, nam
 #[cfg(test)]
 mod tests {
     #[test]
-    fn given_a_browser_runbook_when_only_tests_or_docs_change_then_it_is_not_planned_and_an_app_change_plans_it() {
+    fn given_a_browser_runbook_when_only_tests_or_docs_change_then_it_is_not_planned_and_a_source_change_plans_it() {
         // Given a focused browser runbook
-        let test = crate::infrastructure::e2e_tests::E2eTest { name: "tamil-writing".into(), script: Some("e2e/tamil-writing.lua".into()), platform: "browser".into(), against: "export".into(), timeout_s: None, units: vec![], focus: true, deal_units: false, ..Default::default() };
+        let test = crate::infrastructure::e2e_tests::E2eTest { name: "tamil-writing".into(), script: Some("e2e/tamil-writing.lua".into()), platform: "browser".into(), against: "export".into(), timeout_s: None, units: vec![], focus: true, deal_units: false };
         let changed = |files: &[&str]| super::e2e_reasons(&test, &super::Scope::Changed(files.iter().map(|f| f.to_string()).collect()));
         // When only a CLI's tests or a doc change, Then it is left out
         assert!(changed(&["clis/pipeline/tests/nx_contract_support/nx_cache.rs", "docs/plans/x.md"]).is_none());
@@ -1310,6 +1309,7 @@ mod tests {
         assert!(changed(&["frontend/mla-tamagui/features/tamil-writing/src/ui/a.tsx"]).is_some());
         assert!(changed(&["e2e/tamil-writing.lua"]).is_some());
         assert!(changed(&["clis/pipeline/src/infrastructure/legs.rs"]).is_some());
+        assert!(changed(&["backend/svc/main.ts", "README.md"]).is_some());
     }
 
     #[test]
