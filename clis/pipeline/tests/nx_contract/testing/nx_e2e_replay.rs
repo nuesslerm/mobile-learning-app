@@ -1,4 +1,4 @@
-use crate::nx_cache::{set, ANDROID};
+use crate::nx_cache::{set, ANDROID, BROWSER};
 use crate::nx_rerun::warm_e2e_harnesses;
 use serde_json::{json, Value};
 
@@ -33,5 +33,5 @@ fn given_cached_e2e_results_when_inputs_or_run_flags_change_then_the_correct_tes
     let plan = w.e2e_plan("browser");
     let r = w.wf(&["test", "run", "--lane", "browser", "--plan", plan.to_str().unwrap(), "--sha", "seeded", "--out", w.aside.path().join("flags").to_str().unwrap(), "--", "--update-goldens"], &[]);
     let summary: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap();
-    assert_eq!(summary["ran"].as_array().unwrap().len(), 4, "{}", r.stdout);
+    assert_eq!(summary["ran"].as_array().unwrap().len(), BROWSER.iter().map(|name| w.dealt_tests(name).len()).sum::<usize>(), "{}", r.stdout);
 }

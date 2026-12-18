@@ -13,6 +13,18 @@ const NODE_CHECKS: [(&str, &str); 3] = [("typecheck", "typecheck"), ("lint", "li
 pub(crate) const SERVICES: [&str; 4] = ["@app/leetcode-auth-cookie-capture", "@app/leetcode-backend", "@app/remote-chat-agent", "@backend/reporting-service"];
 pub(crate) const CRATES: [&str; 17] = ["agent-config-sync", "cdp", "cli-http", "harness-flow", "knowledge", "rca-core", "rca-ladder", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"];
 
+/// A dealt unit (`editor-typing--part-1`) counts as its runbook (`editor-typing`): the contract names runbooks, not their shards.
+fn logical_name(test: &str) -> &str {
+    test.split_once("--").map_or(test, |(runbook, _)| runbook)
+}
+
+fn logical_test(line: &str) -> String {
+    match line.strip_prefix("e2e ").and_then(|rest| rest.rsplit_once(' ')) {
+        Some((head, test)) => format!("e2e {head} {}", logical_name(test)),
+        None => line.to_string(),
+    }
+}
+
 pub(crate) struct Workspace {
     pub(crate) dir: tempfile::TempDir,
     /// The doubles, plans, logs and run dirs: outside the workspace, so they are no project's files.
@@ -135,7 +147,7 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
 
     fn ran_tasks(&self) -> BTreeSet<String> {
         match std::fs::read_to_string(&self.log) {
-            Ok(log) => log.lines().map(str::to_string).collect(),
+            Ok(log) => log.lines().map(logical_test).collect(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeSet::new(),
             Err(error) => panic!("{}: {error}", self.log.display()),
         }
@@ -147,9 +159,20 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         file
     }
 
+    /// The tests a runbook is dealt as: itself, or one per `units:` entry when its header says `deal: units` (named as `tooling/nx/lua.ts` names them).
+    pub(crate) fn dealt_tests(&self, name: &str) -> Vec<String> {
+        let header = std::fs::read_to_string(self.path(&format!("e2e/{name}.lua"))).unwrap_or_default();
+        let field = |key: &str| header.lines().take_while(|line| !line.starts_with("---]]")).find_map(|line| line.strip_prefix(&format!("{key}:"))).map(|v| v.trim().to_string());
+        let units: Vec<String> = field("units").unwrap_or_default().split(';').map(str::trim).filter(|u| !u.is_empty()).map(str::to_string).collect();
+        if field("deal").as_deref() != Some("units") || units.len() < 2 {
+            return vec![name.to_string()];
+        }
+        units.iter().map(|unit| format!("{name}--{}", unit.split_whitespace().map(|pair| pair.replace(['=', '/', ' '], "-")).collect::<Vec<_>>().join("-"))).collect()
+    }
+
     pub(crate) fn e2e_plan(&self, platform: &str) -> PathBuf {
         let names: &[&str] = if platform == "browser" { &BROWSER } else { &ANDROID };
-        let tests = names.iter().map(|name| json!({"kind": "e2e", "platform": platform, "name": name, "nxTask": format!("e2e-{name}:e2e-{platform}"), "unit": name})).collect();
+        let tests = names.iter().flat_map(|name| self.dealt_tests(name)).map(|name| json!({"kind": "e2e", "platform": platform, "name": name, "nxTask": format!("e2e-{name}:e2e-{platform}"), "unit": name})).collect();
         self.plan(platform, &[&format!("on:{platform}")], tests)
     }
 
@@ -164,7 +187,7 @@ echo "{\"ok\":true,\"sha\":\"seeded\",\"units\":[{\"test\":\"$test\",\"verdict\"
         let r = self.wf(&["test", "run", "--lane", platform, "--plan", plan.to_str().unwrap(), "--sha", sha, "--probe"], &[]);
         assert_eq!(r.exit_code, 0, "probe {platform}: {}\n{}", r.stdout, r.stderr);
         let v: Value = serde_json::from_str(r.stdout.trim().lines().last().unwrap()).unwrap();
-        v["ran"].as_array().unwrap().iter().map(|t| t.as_str().unwrap().to_string()).collect()
+        v["ran"].as_array().unwrap().iter().map(|t| logical_name(t.as_str().unwrap()).to_string()).collect()
     }
 
     /// Runs the pinned lane through Nx with doubled tasks and returns what ran.
