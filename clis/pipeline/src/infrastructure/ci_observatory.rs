@@ -217,7 +217,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     };
     let snapshot = match snapshot(&reader, now) {
         Ok(s) => s,
-        Err(e) => return Some(fail(e, "check the secret (`wf secret get SUPABASE_DB_URL`), psql and that `wf ci db merge` has loaded a run")),
+        Err(e) => return Some(fail(e, "check the secret (`wf secret get NEON_DATABASE_URL`), psql and that `wf ci db merge` has loaded a run")),
     };
     match out {
         None => println!("{snapshot}"),

@@ -3,7 +3,7 @@ Usage: wf ci db <merge|record|query|pg-load|dashboard|report|record-react|sugges
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is the
 Postgres database (Supabase, mirrored to Neon; the URI is the secret named by WF_CI_PG_SOURCE,
-default SUPABASE_DB_URL); every verb but `record` reads the newest WF_CI_PG_DAYS days (default 14)
+default NEON_DATABASE_URL); every verb but `record` reads the newest WF_CI_PG_DAYS days (default 14)
 of the tables named by WF_CI_PG_TABLES (SQLite names, default all) into a private SQLite working copy.
 
   merge <rows.sqlite>...   fold the jobs' local databases into the working copy

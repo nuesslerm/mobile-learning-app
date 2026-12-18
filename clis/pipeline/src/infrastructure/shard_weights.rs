@@ -345,7 +345,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     };
     let work = match work {
         Ok(w) => w,
-        Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
+        Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
     };
     if let Some(path) = pin {
         return pin_to(measure(&work.path).and_then(|m| weights_of(&m.seconds)), &path);
@@ -355,7 +355,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     let Measured { seconds: measured, runs, unit_rows, task_rows } = match measure(&work.path) {
         Ok(m) => m,
-        Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
+        Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
     };
     println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": weights_of(&measured).ok().map(|w| w["lanes"].clone())}));
     Some(0)
@@ -367,13 +367,13 @@ fn report_run(work: &Working, run_id: Option<String>, plan: Option<&str>, send: 
         None => match ci_db::latest_unit_run_at(&work.path) {
             Ok(Some(id)) => id,
             Ok(None) => return fail("CI_UNIT holds no run yet", "run the shard stages in CI first, then `wf ci db merge`"),
-            Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL)"),
+            Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL)"),
         },
     };
     let spans = match ci_db::units_of(&work.path, Some(&run)) {
         Ok(s) if plan.is_some() || !s.is_empty() => s,
         Ok(_) => return fail(format!("CI_UNIT holds no rows of run {run}"), "pass --run <id> of a run the report job has merged"),
-        Err(e) => return fail(e, "check the Postgres secret (SUPABASE_DB_URL)"),
+        Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL)"),
     };
     let (stages, source) = if let Some(path) = plan {
         match report_from_plan(path, &run, &spans) {

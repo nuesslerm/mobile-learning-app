@@ -1,7 +1,7 @@
 Usage: wf ci observatory [--out <file>] [--from <SECRET>]
 
 The snapshot the CI Observatory shows per lane, read from the Postgres copy of
-the CI database (secret SUPABASE_DB_URL, or --from <SECRET>; read only, one
+the CI database (secret NEON_DATABASE_URL, or --from <SECRET>; read only, one
 narrow SELECT per table over the newest 12 runs of the last 14 days). One JSON
 document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
   lanes[]  lane (named from its Nx tags), run (the newest run that ran it),

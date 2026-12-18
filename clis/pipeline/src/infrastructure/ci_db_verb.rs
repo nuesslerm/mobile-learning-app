@@ -56,9 +56,9 @@ fn merge_message(merged: usize, runs: &[String], before: &std::collections::BTre
     message
 }
 
-/// The Postgres copies a run writes to: the one it reads (`WF_CI_PG_SOURCE`, default `SUPABASE_DB_URL`) and the mirrors (`WF_CI_PG_MIRRORS`, comma separated).
+/// The Postgres copies a run writes to: the one it reads (`WF_CI_PG_SOURCE`, default `NEON_DATABASE_URL`) and the mirrors (`WF_CI_PG_MIRRORS`, comma separated).
 fn postgres_targets() -> Vec<String> {
-    let source = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "SUPABASE_DB_URL".into());
+    let source = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "NEON_DATABASE_URL".into());
     let mirrors = std::env::var("WF_CI_PG_MIRRORS").unwrap_or_default();
     std::iter::once(source).chain(mirrors.split(',').filter(|m| !m.is_empty()).map(str::to_string)).collect()
 }
@@ -337,7 +337,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                     println!("{out}");
                     0
                 }
-                Err(e) => fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
+                Err(e) => fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
             }
         }
         "record" => {
@@ -362,7 +362,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                     println!("{snapshot}");
                     0
                 }
-                Err(e) => fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
+                Err(e) => fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
             }
         }
         "report" => {
@@ -395,7 +395,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                     println!("{}", if out.is_some() { json!({ "ok": true, "out": out, "runs": document["runs"].as_array().map_or(0, Vec::len), "tests": tests, "uncovered": uncovered, "newUncovered": new, "staleBaseline": stale }) } else { document });
                     0
                 }
-                Err(e) => fail(e, "check the Postgres secret (SUPABASE_DB_URL) and psql"),
+                Err(e) => fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
             }
         }
         "record-react" if rest.len() == 1 => {

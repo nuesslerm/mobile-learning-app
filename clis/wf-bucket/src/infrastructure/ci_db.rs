@@ -973,16 +973,16 @@ pub struct Working {
 }
 
 impl Working {
-    /// The newest `WF_CI_PG_DAYS` days (default 14) of the Postgres copy named by `WF_CI_PG_SOURCE` (default `SUPABASE_DB_URL`).
+    /// The newest `WF_CI_PG_DAYS` days (default 14) of the Postgres copy named by `WF_CI_PG_SOURCE` (default `NEON_DATABASE_URL`).
     pub fn fetch() -> Result<Working, String> {
-        let secret = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "SUPABASE_DB_URL".into());
+        let secret = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "NEON_DATABASE_URL".into());
         let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
         super::ci_pg::pull(&secret, days)
     }
 
     /// A reader's tables over the whole history window, independent of ambient table or single-run filters.
     pub fn fetch_tables(tables: &[&str]) -> Result<Working, String> {
-        let secret = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "SUPABASE_DB_URL".into());
+        let secret = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "NEON_DATABASE_URL".into());
         let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
         super::ci_pg::pull_scoped(&secret, days, tables, None)
     }
