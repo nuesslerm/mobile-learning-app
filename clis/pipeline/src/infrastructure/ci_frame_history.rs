@@ -58,7 +58,7 @@ fn render(rows: &[Value], run: &str, job_url: &str) -> String {
     out
 }
 
-/// The trend rows of the databases a comment can see: the Postgres ledger and this job's own file, which is not merged into it yet.
+/// The trend rows of the databases a comment can see: the shared ledger and this job's own file, which is not merged into it yet.
 fn trend_rows(history: Option<&History>, ledgers: Option<&Path>) -> Result<Vec<Value>, String> {
     let history_path = history.map(|history| history.path().to_path_buf());
     let job_path = ledgers.map(|dir| dir.join("ci-db-android-performance/rows.sqlite"));

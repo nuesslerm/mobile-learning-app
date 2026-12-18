@@ -1,5 +1,5 @@
 //! The telemetry lines of the CI comment: the run's parallelism, the queue waits, what each runner did, where the fixed cost went and what the repository's
-//! runner pool looked like. The comment is built before `wf ci db merge` (the Postgres copy does not hold this run yet), so everything is recomputed here
+//! runner pool looked like. The comment is built before `wf ci db merge` (the shared CI database does not hold this run yet), so everything is recomputed here
 //! from the same raw inputs the `wf ci timings|resources|concurrency` verbs read: the jobs, the sampler's `stats-<job>.jsonl` files and the job databases.
 use crate::infrastructure::ci_comment::{cell, json_of, send, text, var, Env};
 use crate::ci_insights::span;

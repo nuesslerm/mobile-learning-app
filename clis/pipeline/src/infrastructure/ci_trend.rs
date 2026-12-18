@@ -1,4 +1,4 @@
-//! The "Trend" section of the CI comment: the last successful runs of each hosted workflow from the Postgres copy of the CI database, this run against their median,
+//! The "Trend" section of the CI comment: the last successful runs of each hosted workflow from the shared CI database, this run against their median,
 //! and the job and step that made this run long. The section is left out whenever the database cannot be read.
 use crate::infrastructure::ci_comment::{cell, multi_line_chart, slowest_of, span_secs, text, var};
 use crate::ci_insights::span;
@@ -28,14 +28,14 @@ pub(crate) struct Past {
     queue: f64,
 }
 
-/// The Postgres copy of the CI database, read once for a comment: the successful runs before this one, newest first, and queries for what the other blocks need of them.
+/// The shared CI database, read once for a comment: the successful runs before this one, newest first, and queries for what the other blocks need of them.
 pub(crate) struct History {
     work: Working,
     pub past: Vec<Past>,
 }
 
 impl History {
-    /// `WF_CI_DB_FILE` names a SQLite file to read instead of the Postgres copy (tests, offline replay).
+    /// `WF_CI_DB_FILE` names a SQLite file to read instead of the shared CI database (tests, offline replay).
     pub(crate) fn open(run: &str) -> Result<History, String> {
         let work = match var("WF_CI_DB_FILE") {
             Some(path) => Working::open_file(&path)?,

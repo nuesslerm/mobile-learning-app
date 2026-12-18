@@ -145,9 +145,10 @@ fn read_only_build_cache(why: &str) -> Check {
 }
 
 fn ledger() -> Check {
-    match wf_bucket::ci_pg::rows("NEON_DATABASE_URL", "SELECT COUNT(*) AS n FROM (SELECT 1 FROM jobs LIMIT 1) j") {
-        Ok(_) => pass("ledger", "the Postgres copy answers and its tables exist"),
-        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the Postgres copy (`NEON_DATABASE_URL`) is not reachable: budget checks of tasks are skipped meanwhile")),
+    match wf_bucket::state::read_bytes(wf_bucket::ci_store::FILE) {
+        Ok(Some(sealed)) => pass("ledger", format!("the shared CI database answers ({} MB sealed)", sealed.len() >> 20)),
+        Ok(None) => warn(fail("ledger", "the state ref holds no CI database yet", "the first `ci-report` run writes it: budget checks of tasks are skipped meanwhile")),
+        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the state ref (`refs/wf/state`) is not reachable: budget checks of tasks are skipped meanwhile")),
     }
 }
 

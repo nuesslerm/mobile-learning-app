@@ -1,4 +1,4 @@
-//! Job costs for `wf ci graph --simulate`, read from the Postgres copy of the CI database and normalised for the cache.
+//! Job costs for `wf ci graph --simulate`, read from the shared CI database and normalised for the cache.
 
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,7 +8,7 @@ const RECENT_RUNS: usize = 40;
 const JOBS: &str = "SELECT j.run_id, COALESCE(j.workflow, r.workflow) AS workflow, j.job, j.secs, j.ts FROM CI_JOB j LEFT JOIN CI_RUN r ON r.run_id = j.run_id WHERE (j.conclusion = 'success' OR j.conclusion IS NULL) AND j.secs > 0 AND COALESCE(j.workflow, r.workflow) IS NOT NULL";
 const TASKS: &str = "SELECT run_id, gh_job, MAX(outcome = 'ran') AS ran FROM CI_TASK WHERE gh_job IS NOT NULL GROUP BY run_id, gh_job";
 
-/// The cost table of the newest green runs of each workflow, read from the Postgres copy.
+/// The cost table of the newest green runs of each workflow, read from the shared CI database.
 pub(crate) fn from_db() -> Result<Value, String> {
     Ok(table(&super::ci_db_verb::rows(JOBS)?, &super::ci_db_verb::rows(TASKS)?))
 }

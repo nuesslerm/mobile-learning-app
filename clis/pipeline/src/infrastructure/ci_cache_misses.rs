@@ -1,5 +1,5 @@
 //! `wf ci cache-misses` and the "Cache problems" block of the CI comment: every Nx task of the run that ran instead of replaying gets one reason
-//! (`wf_bucket::miss_reason`), decided in the report job from the CI database (this run's job files merged over the Postgres history) and the job logs. The block
+//! (`wf_bucket::miss_reason`), decided in the report job from the CI database (this run's job files merged over the shared history) and the job logs. The block
 //! lists each cache restore or save that failed, then the reasons with the seconds they cost; the cache section shows, per stage over the last runs,
 //! how often a hash that had already been executed replayed (the figure that must be near 100). `wf ci db merge` stores the reasons in `CI_TASK.miss_reason`.
 use crate::infrastructure::ci_cache_health::{fields, get};
@@ -70,14 +70,14 @@ pub(crate) fn problems_in_events(events: &[CacheEvent]) -> Vec<Problem> {
         .collect()
 }
 
-/// The CI database as a comment or the report job reads it: the Postgres history with this run's job files merged over it, in a private working copy.
+/// The CI database as a comment or the report job reads it: the shared history with this run's job files merged over it, in a private working copy.
 pub(crate) struct Analysis {
     work: Working,
     pub run: String,
 }
 
 impl Analysis {
-    /// `WF_CI_DB_FILE` names a SQLite file to read instead of the Postgres copy (tests, offline replay).
+    /// `WF_CI_DB_FILE` names a SQLite file to read instead of the shared CI database (tests, offline replay).
     pub(crate) fn open(run: &str, files: &[PathBuf]) -> Result<Analysis, String> {
         let work = match var("WF_CI_DB_FILE") {
             Some(path) => Working::open_file(&path)?,

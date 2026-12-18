@@ -212,7 +212,7 @@ pub(crate) fn overhead_share<'a>(steps: impl Iterator<Item = (&'a str, f64)>) ->
     (all > 0.0).then(|| overhead * 100.0 / all)
 }
 
-/// The overhead share of each of the runs, from their `CI_STEP` rows in the Postgres copy.
+/// The overhead share of each of the runs, from their `CI_STEP` rows in the shared CI database.
 fn past_overheads(history: &History, runs: &[&str]) -> Vec<f64> {
     if runs.is_empty() {
         return Vec::new();
@@ -224,7 +224,7 @@ fn past_overheads(history: &History, runs: &[&str]) -> Vec<f64> {
 /// A job's history run with fewer tasks than this says nothing about how much of it a cache can replay.
 const MIN_CEILING_TASKS: i64 = 3;
 
-/// The median replay share each job reached in those runs, from the Nx ledgers in the Postgres copy; a run with few tasks is left out, so one lucky or
+/// The median replay share each job reached in those runs, from the Nx ledgers in the shared CI database; a run with few tasks is left out, so one lucky or
 /// docs-only run does not set the bar.
 fn replay_ceilings(history: &History, runs: &[&str]) -> Vec<(String, f64)> {
     if runs.is_empty() {

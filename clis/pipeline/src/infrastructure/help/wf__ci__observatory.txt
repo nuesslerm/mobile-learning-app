@@ -1,7 +1,7 @@
-Usage: wf ci observatory [--out <file>] [--from <SECRET>]
+Usage: wf ci observatory [--out <file>] [--from <state|file>]
 
-The snapshot the CI Observatory shows per lane, read from the Postgres copy of
-the CI database (secret NEON_DATABASE_URL, or --from <SECRET>; read only, one
+The snapshot the CI Observatory shows per lane, read from the shared CI database
+(`state`, the state ref, or --from <file>; read only, one
 narrow SELECT per table over the newest 12 runs of the last 14 days). One JSON
 document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
   lanes[]  lane (named from its Nx tags), run (the newest run that ran it),
@@ -13,4 +13,4 @@ document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
            the unit's last real run) and unitsRun
   cache    the newest run's sccache restore hit rate and Nx replay rate
   window   runs read, newestRun, newestAt
-Fails with ok false when the Postgres copy holds no job in the last 14 days.
+Fails with ok false when the shared CI database holds no job in the last 14 days.

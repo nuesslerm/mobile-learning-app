@@ -1,5 +1,5 @@
 //! The "Last run" halves of the CI comment: the sections that show a run (the idle time, what to do, the runners, the caches, the slowest steps) are also built for the
-//! previous finished run of the same workflow, from that run's rows in the Postgres copy of the CI database. The builders are the ones the current run uses; only their input differs:
+//! previous finished run of the same workflow, from that run's rows in the shared CI database. The builders are the ones the current run uses; only their input differs:
 //! rows read by run id instead of the live jobs, the sampler's files and the logs.
 use crate::infrastructure::ci_comment::{cell, text};
 use crate::ci_insights::{CacheFacts, JobTime};

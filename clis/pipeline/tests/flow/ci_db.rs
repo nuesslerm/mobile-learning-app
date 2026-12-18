@@ -1,5 +1,5 @@
 //! `wf ci db` through the built binary: two jobs' local databases are merged into one file, a row both hold is kept once, and the queries
-//! read what was merged. No Postgres is touched (`--db-file`).
+//! read what was merged. The shared file on the state ref is read and written through a bare repository standing in for GitHub.
 use crate::support::{last_json, run_wf, RunOpts};
 use serde_json::json;
 
@@ -41,4 +41,41 @@ fn given_no_local_database_when_a_row_is_recorded_then_nothing_is_written_and_th
     let r = run_wf(&["ci", "db", "record", "TEST_RESULTS", r#"{"suite":"flow"}"#], &RunOpts::default());
     // Then nothing was kept and the command did not fail
     assert_eq!((r.exit_code, last_json(&r)["recorded"].clone()), (0, json!(false)), "{}{}", r.stdout, r.stderr);
+}
+
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let out = std::process::Command::new("git").args(args).current_dir(dir).output().expect("git runs");
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+fn job(root: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let dir = root.join(name);
+    std::fs::create_dir(&dir).unwrap();
+    git(&dir, &["init", "--quiet"]);
+    git(&dir, &["remote", "add", "origin", root.join("origin.git").to_str().unwrap()]);
+    dir
+}
+
+#[test]
+fn given_two_runs_when_each_merges_into_the_shared_database_then_the_next_reader_sees_both() {
+    // Given a bare repository standing in for GitHub and three clones, as three runners
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--bare", "--quiet", "origin.git"]);
+    let (first, second, reader) = (job(root.path(), "first"), job(root.path(), "second"), job(root.path(), "reader"));
+    let slow = std::time::Duration::from_secs(120);
+    let record = |dir: &std::path::Path, name: &str| {
+        let db = dir.join("rows.sqlite");
+        let r = run_wf(&["ci", "db", "record", "TEST_RESULTS", &format!(r#"{{"suite":"{name}","ok":true}}"#)], &opts(&db).cwd(dir));
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        db
+    };
+    // When each run merges its rows without --db-file
+    for (dir, name) in [(&first, "alpha"), (&second, "beta")] {
+        let db = record(dir, name);
+        let merged = run_wf(&["ci", "db", "merge", &db.display().to_string()], &opts(&db).cwd(dir).timeout(slow));
+        assert_eq!((merged.exit_code, last_json(&merged)["merged"].clone()), (0, json!(1)), "{}{}", merged.stdout, merged.stderr);
+    }
+    // Then a fresh clone reads both runs' rows from the state ref, and the file there is sealed
+    let q = run_wf(&["ci", "db", "query", "SELECT COUNT(*) AS n FROM TEST_RESULTS"], &RunOpts::default().env("CI_DB_KEY", KEY).cwd(&reader).timeout(slow));
+    assert_eq!(last_json(&q)["rows"], json!([{"n": 2}]), "{}{}", q.stdout, q.stderr);
 }

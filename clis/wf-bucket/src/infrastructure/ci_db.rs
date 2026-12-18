@@ -1,6 +1,6 @@
 //! The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs, usage of the commands, health reports, the ledger of tasks and jobs),
 //! kept as one SQLite file. A hosted job writes its rows to a plain local file (`local_path`); the report job merges the jobs' files into a
-//! working copy and sends the new rows to the Postgres copy (`ci_pg`), which is the shared database.
+//! working copy and sends the new rows to the shared CI database (`ci_pg`), which is the shared database.
 pub use super::raw_db::Connection;
 use super::ledger_store;
 use ci_store::application::ports::CiReport;
@@ -520,7 +520,7 @@ pub struct UnitSpan {
     pub outcome: String,
 }
 
-/// Writes unit spans to the `CI_UNIT` table of the job's local database (never pushed: the report job's merge sends it to Postgres). A span ends the
+/// Writes unit spans to the `CI_UNIT` table of the job's local database (never pushed: the report job's merge sends it to the shared database). A span ends the
 /// `running` row of its unit and adds to an ended one; the `running` rows of the stages the spans name that nothing replaced are dropped, since the call that ends a stage's run is the one that
 /// wrote them. `false`, and nothing written, without a local database.
 pub fn record_units_local(spans: &[UnitSpan]) -> Result<bool, String> {
@@ -608,7 +608,7 @@ pub fn clear_running_units(run: &str, job: &str, stage: &str) -> Result<(), Stri
     ledger_store::with_store(&path, async |store| store.clear_running_units(run, job, stage).await)
 }
 
-/// Every unit row of the database at `path` (a job's local file or a working copy of the Postgres one), for the run `run` when given.
+/// Every unit row of the database at `path` (a job's local file or a working copy of the shared one), for the run `run` when given.
 pub fn units_of(path: &Path, run: Option<&str>) -> Result<Vec<UnitSpan>, String> {
     ledger_store::with_store(path, async |store| store.units(run).await).map(|rows| rows.into_iter().map(Into::into).collect())
 }
@@ -966,28 +966,24 @@ pub(crate) fn decode_key(text: &str) -> Result<[u8; 32], String> {
     bytes.try_into().map_err(|_| format!("{KEY} is not 32 bytes"))
 }
 
-/// A working copy of the CI database in a private temporary directory: filled from the Postgres copy (`fetch`), or empty (`detached`).
+/// A working copy of the CI database in a private temporary directory: filled from the shared file (`fetch`), or empty (`detached`).
 pub struct Working {
     _dir: tempfile::TempDir,
     pub path: PathBuf,
 }
 
 impl Working {
-    /// The newest `WF_CI_PG_DAYS` days (default 14) of the Postgres copy named by `WF_CI_PG_SOURCE` (default `NEON_DATABASE_URL`).
+    /// The shared CI database: the sealed file on the state ref, in a private working copy (empty before the first run has written it).
     pub fn fetch() -> Result<Working, String> {
-        let secret = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "NEON_DATABASE_URL".into());
-        let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
-        super::ci_pg::pull(&secret, days)
+        super::ci_store::pull()
     }
 
-    /// A reader's tables over the whole history window, independent of ambient table or single-run filters.
-    pub fn fetch_tables(tables: &[&str]) -> Result<Working, String> {
-        let secret = std::env::var("WF_CI_PG_SOURCE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "NEON_DATABASE_URL".into());
-        let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
-        super::ci_pg::pull_scoped(&secret, days, tables, None)
+    /// `fetch` for a reader that needs only some tables; the file is one download whatever the tables, so it is the whole file.
+    pub fn fetch_tables(_tables: &[&str]) -> Result<Working, String> {
+        super::ci_store::pull()
     }
 
-    /// An empty working copy: what a reader fills from the Postgres copy, and what a test fills itself.
+    /// An empty working copy: what a test fills itself, and what a test fills itself.
     pub fn detached() -> Result<Working, String> {
         let dir = tempfile::Builder::new().prefix("wf-ci-db-").tempdir().map_err(|e| e.to_string())?;
         let path = dir.path().join("ci.sqlite");

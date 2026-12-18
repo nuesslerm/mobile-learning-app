@@ -28,7 +28,7 @@ Commands:
   graph [options] [workflow...]
                        The job graph of workflow files, reusable workflows
                        expanded and stage-gated jobs dropped.
-  cost                 Postgres and blob billing, usage and explicit estimates,
+  cost                 Blob billing, usage and explicit estimates,
                        with a separate conservative cache-placement snapshot.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
@@ -43,10 +43,10 @@ Commands:
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
   observatory [options]
-                       The per-lane snapshot of the CI Observatory, read from
-                       Postgres.
+                       The per-lane snapshot of the CI Observatory, read from the shared
+                       CI database.
   db <merge|record|query>
-                       The CI database; its shared copy is Postgres.
+                       The CI database; its shared copy is a sealed SQLite file on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
                        with the cause from each failed job's log.
   help [command]       display help for command

@@ -71,7 +71,7 @@ fn placed(mut stores: Stores) -> Stores {
 }
 
 /// The providers the budget check published as over their hard stop. Only a hosted run reads them, once per job (a file in the runner's temp dir keeps the answer for half an hour);
-/// a Postgres that does not answer, a missing table or a list older than three days stops nothing, and says so.
+/// a state ref that does not answer, a missing table or a list older than three days stops nothing, and says so.
 fn published_stops() -> Vec<String> {
     if std::env::var_os("GITHUB_ACTIONS").is_none() {
         return Vec::new();
@@ -83,7 +83,7 @@ fn published_stops() -> Vec<String> {
             return saved["over"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_string)).collect();
         }
     }
-    let over = crate::infrastructure::ci_pg::stopped_providers("NEON_DATABASE_URL").unwrap_or_else(|why| {
+    let over = crate::infrastructure::ci_store::stopped_providers().unwrap_or_else(|why| {
         eprintln!("wf: the published cache budget is unreadable ({}); no provider is stopped", why.lines().next().unwrap_or_default());
         Vec::new()
     });

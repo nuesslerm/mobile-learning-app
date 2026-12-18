@@ -9,8 +9,8 @@ its jobs read to $GITHUB_OUTPUT.
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
   shard-weights [--db-file <path>]
                          inspect the unit durations measured in the CI history.
-  shard-weights --pin <path> --from <SECRET>
-                         pin weights for the current Nx graph lanes from the Postgres database named by <SECRET>.
+  shard-weights --pin <path> --from <state|file>
+                         pin weights for the current Nx graph lanes from the shared CI database (`state`, the state ref) or the SQLite file named.
                          Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
   shard-weights --pin <path> [--db-file <path>]
                          pin weights from SQLite history for the current Nx graph lanes; a row labelled by a stage from before lanes names no lane.

@@ -14,7 +14,7 @@ Setup downloads a checksum-pinned cache bootstrap. Nx restores `wf` and one exec
 
 The manual deployment-verification lane restores or prepares a probe executable for each crate with `tests/deployed_verification.rs`. `wf` runs the executable against the live service on every invocation, using the expected revision for the service that owns the crate. Only the executable is an Nx cache entry.
 
-`wf ci cost` reports Postgres and blob observations separately from billed totals and estimates. Its separate placement snapshot reserves unknown free allowances; assumptions are not billing evidence. Setup collects one placement snapshot before compilation, then passes that unchanged snapshot beside the tools to every downstream job.
+`wf ci cost` reports blob observations separately from billed totals and estimates. Its separate placement snapshot reserves unknown free allowances; assumptions are not billing evidence. Setup collects one placement snapshot before compilation, then passes that unchanged snapshot beside the tools to every downstream job.
 
 The R2 cost panel uses Cloudflare's rated billing-cycle usage for the total, storage, and Class A and B requests. Each rated meter carries its own coverage timestamp. Current bucket-size observations and measured transfer lower bounds still come from GraphQL. [Cloudflare Billable Usage V1](https://developers.cloudflare.com/api/billing/usage/methods/get-v1/)
 

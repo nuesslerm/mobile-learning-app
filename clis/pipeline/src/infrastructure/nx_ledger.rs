@@ -208,7 +208,7 @@ fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
     let restored = wf_bucket::nx_store::restored();
     let (stage_key, restored_key) = (var(wf_bucket::nx_store::STAGE_ENV), var(wf_bucket::nx_store::KEY_ENV));
     let (workflow, gh_job, attempt) = (var("GITHUB_WORKFLOW"), var("GITHUB_JOB"), var("GITHUB_RUN_ATTEMPT"));
-    // A CI job writes to its own local database and the report job merges it and sends it to Postgres: a job holds no database credential.
+    // A CI job writes to its own local database and the report job merges it and sends it to the shared database: a job holds no database credential.
     let local: Vec<wf_bucket::ci_db::LedgerTask> = rows
         .iter()
         .zip(tasks)

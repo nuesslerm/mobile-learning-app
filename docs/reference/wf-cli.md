@@ -1344,7 +1344,7 @@ wf cache event nx restore --outcome error --key "$KEY" --reason "actions/cache/r
 Usage: wf cache event [options] <layer> <phase>
 
 Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENT in
-the job's database (the report job merges it and sends it to Postgres), a `cache.event`
+the job's database (the report job merges it into the shared database), a `cache.event`
 line on stderr, the gauges ci.cache.events{layer,phase-outcome} and, for a problem,
 ci.cache.problems{layer,reason}. The cache actions call it right after
 actions/cache, whose step is continue-on-error so that a failed restore never fails
@@ -1921,7 +1921,7 @@ Commands:
   graph [options] [workflow...]
                        The job graph of workflow files, reusable workflows
                        expanded and stage-gated jobs dropped.
-  cost                 Postgres and blob billing, usage and explicit estimates,
+  cost                 Blob billing, usage and explicit estimates,
                        with a separate conservative cache-placement snapshot.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
@@ -1936,10 +1936,10 @@ Commands:
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
   observatory [options]
-                       The per-lane snapshot of the CI Observatory, read from
-                       Postgres.
+                       The per-lane snapshot of the CI Observatory, read from the shared
+                       CI database.
   db <merge|record|query>
-                       The CI database; its shared copy is Postgres.
+                       The CI database; its shared copy is a sealed SQLite file on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
                        with the cause from each failed job's log.
   help [command]       display help for command
@@ -1976,14 +1976,14 @@ its jobs read to $GITHUB_OUTPUT.
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
   shard-weights [--db-file <path>]
                          inspect the unit durations measured in the CI history.
-  shard-weights --pin <path> --from <SECRET>
-                         pin weights for the current Nx graph lanes from the Postgres database named by <SECRET>.
+  shard-weights --pin <path> --from <state|file>
+                         pin weights for the current Nx graph lanes from the shared CI database (`state`, the state ref) or the SQLite file named.
                          Unit spans take precedence. Exact Nx tasks supply missing weights using their current lane tags.
   shard-weights --pin <path> [--db-file <path>]
-                         pin weights from SQLite history, with support for historical job labels.
-  shard-weights --report [--run <id>] [--plan <path>] [--send] [--db-file <path>]
+                         pin weights from SQLite history for the current Nx graph lanes; a row labelled by a stage from before lanes names no lane.
+  shard-weights --report --plan <path> [--run <id>] [--send] [--db-file <path>]
                          compare observed work with the same run's pinned weights and exact lane shards from the setup plan. Missing predictions and
-                         observations are null. Reports without a plan reconstruct historical stages. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
+                         observations are null. --send emits ci.shard.predicted_s and ci.shard.actual_s gauges.
   needs --lane <lane> --shard <i> --count <n> --plan <file> [--github-output]
                          the tool decisions for one pinned lane shard, including Chromium for integration tasks that need it.
                          --github-output appends the same boolean keys to GITHUB_OUTPUT.
@@ -1994,7 +1994,7 @@ its jobs read to $GITHUB_OUTPUT.
                          The tests catalog lists runbooks with a selected flag. --platform android|browser limits the selection
                          in that catalog. --lanes prints {sha, base, lanes, tests} with exact Nx task IDs, lanes and shard
                          units for `wf test run --lane`. --github-output appends plan=<json> to GITHUB_OUTPUT.
-  legs [--force] [--also <a,b>] [--since <sha>] [--github-output]
+  legs [--force] [--also <a,b>] [--since <sha>] [--image-map <file>] [--github-output]
                          print which services a push must deploy, each with why, and
                          whether it publishes an EAS Update: {"legs":[{"app","why":[...]}],
                          "easUpdate":{"publish","why":[...]}}. A service is planned when the hash of its
@@ -2007,15 +2007,17 @@ its jobs read to $GITHUB_OUTPUT.
                          seen, publish it with --force (--force: all legs and the update; --also <a,b>: those services too, changed or not;
                          --since <sha>: compare with that commit instead of what
                          the pointer names, asking the state ref nothing, so no tailnet name is checked either; --github-output:
-                         append legs= and eas_update= to $GITHUB_OUTPUT)
-  tags [--sha <commit>] [--services <a,b>] [--fresh] [--github-output]
+                         append legs= and eas_update= to $GITHUB_OUTPUT).
+                         --image-map accepts a complete JSON map of image names to deploy configs
+                         ({"app":"<app>"}) or false. Forced legs still respect this map.
+  tags [--sha <commit>] [--services <a,b>] [--github-output]
                          the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
                          limits the test jobs, [services:changed] (default) plans what the push changed,
                          [services:all] every test and service, [services:a,b] also the tests and legs of those
-                         names (--services adds names), [cache:no] or --fresh runs everything without the caches.
-                         Prints {ci, run: {flow, unit, service, browser, android}, services, force_tests,
-                         force_ship, fresh, warnings}; --github-output appends run_<job>=, force_tests=,
-                         force_ship= and fresh=
+                         names (--services adds names). No tag turns a cache off: a [cache:] tag is ignored
+                         with a warning. Prints {ci, run: {flow, unit, service, browser, android}, services,
+                         force_tests, force_ship, warnings}; --github-output appends run_<job>=, force_tests=
+                         and force_ship=
   mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans
@@ -2507,7 +2509,7 @@ drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff`
 
 `--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
 optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
-(default 20), longest remaining chain first, with the job costs read from the Postgres copy of the CI database (or --costs):
+(default 20), longest remaining chain first, with the job costs read from the shared CI database (or --costs):
 expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
 runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
 costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
@@ -2568,7 +2570,7 @@ Options:
 
 ### `wf ci cost`
 
-Postgres and blob billing, measured usage and explicit estimates, with a separate conservative cache-placement snapshot.
+Blob billing, measured usage and explicit estimates, with a separate conservative cache-placement snapshot.
 
 Usage: `wf ci cost`
 
@@ -2581,9 +2583,9 @@ wf ci cost
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci cost
+Usage: wf ci cost [--publish <SECRET>]
 
-Postgres and blob billing/usage evidence as one costs.v1.json line:
+Blob billing/usage evidence as one costs.v1.json line:
 {ok, schemaVersion: 1, generatedAt, providers, placement}.
 
 Each provider has scope, period, currency, collected timestamp and components
@@ -2602,10 +2604,7 @@ monthly run rates are not added to month-to-date costs or actual billed totals.
   b2        Live objects in the cache bucket, from BLOB_S3_READ_CREDENTIAL_B2.
             Snapshot excludes versions/multipart uploads and shared allowances.
             Account egress needs access to Backblaze usage reports.
-  supabase  Current database bytes from SUPABASE_DB_URL.
-  neon      Current database bytes from NEON_DATABASE_URL.
-            Database credentials do not expose compute/egress billing.
-            Interactive Supabase/Neon management credentials are not used in CI.
+            Interactive management credentials are not used in CI.
 
 The placement object is a separate, legacy-compatible cache-usage snapshot.
 It preserves observed usage and treats unmeasured free allowances as consumed;
@@ -2614,13 +2613,20 @@ Pin .placement as WF_CACHE_USAGE for the same provider weights in every job.
 
 Partial or unavailable providers report their reasons without failing collection.
 The exit code is 0 when a report is produced; usage errors return 2.
+
+--publish also writes which providers reached their hard stop (billed
+month-to-date spend at or over the cap in blob-cache's store-prices.json) to the
+ci/cache-budget.json file of the state ref, and adds {budget: {published,
+over}} to the line. A hosted run reads that file when it opens the build cache and
+drops those providers; a list older than three days, or an unreachable state ref,
+stops nothing. The CI Observatory workflow publishes it, because only it can read billing.
 ```
 
 </details>
 
 ### `wf ci observatory`
 
-The per-lane snapshot of the CI Observatory, read from the Postgres copy of the CI database.
+The per-lane snapshot of the CI Observatory, read from the shared CI database.
 
 Usage: `wf ci observatory [--out <file>] [--from <SECRET>]`
 
@@ -2633,10 +2639,10 @@ wf ci observatory --out frontend/ci-dashboard/dist/ci-lanes.v1.json
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci observatory [--out <file>] [--from <SECRET>]
+Usage: wf ci observatory [--out <file>] [--from <state|file>]
 
-The snapshot the CI Observatory shows per lane, read from the Postgres copy of
-the CI database (secret SUPABASE_DB_URL, or --from <SECRET>; read only, one
+The snapshot the CI Observatory shows per lane, read from the shared CI database
+(`state`, the state ref, or --from <file>; read only, one
 narrow SELECT per table over the newest 12 runs of the last 14 days). One JSON
 document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
   lanes[]  lane (named from its Nx tags), run (the newest run that ran it),
@@ -2648,7 +2654,7 @@ document, schema ci-lanes/1, written to --out (replaced atomically) or printed:
            the unit's last real run) and unitsRun
   cache    the newest run's sccache restore hit rate and Nx replay rate
   window   runs read, newestRun, newestAt
-Fails with ok false when the Postgres copy holds no job in the last 14 days.
+Fails with ok false when the shared CI database holds no job in the last 14 days.
 ```
 
 </details>
@@ -2730,7 +2736,7 @@ Usage: wf ci cache-misses [options]
 Give every Nx task of this CI run that ran instead of replaying one reason, and
 say how often a hash that had already been executed replayed. Run it in the
 report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
-the Postgres copy of the CI database (WF_CI_DB_FILE names a SQLite file instead), merges this run's job
+the shared CI database (WF_CI_DB_FILE names a SQLite file instead), merges this run's job
 files over it in a private copy, and decides each reason from what the jobs
 recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
 and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and
@@ -2820,7 +2826,7 @@ Example:
 
 ### `wf ci db`
 
-The CI database (its shared copy is Postgres): what CI used to send to HEALTH_RPT through ORDS.
+The CI database (its shared copy is a sealed SQLite file on the state ref): what CI used to send to HEALTH_RPT through ORDS.
 
 Usage: `wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--db-file <path>] ...`
 
@@ -2834,18 +2840,17 @@ wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|pg-load|dashboard|report|record-react|suggest> [--db-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
-usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is the
-Postgres database (Supabase, mirrored to Neon; the URI is the secret named by WF_CI_PG_SOURCE,
-default SUPABASE_DB_URL); every verb but `record` reads the newest WF_CI_PG_DAYS days (default 14)
-of the tables named by WF_CI_PG_TABLES (SQLite names, default all) into a private SQLite working copy.
+usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
+file sealed with CI_DB_KEY on the state ref (refs/wf/state, ci/ci-db.sealed): every verb but `record`
+works on a private copy of it, and only `merge` (the report job) puts it back, with rows older than 14
+days dropped.
 
   merge <rows.sqlite>...   fold the jobs' local databases into the working copy
-                           and send the new rows of the merged runs (and
-                           GITHUB_RUN_ID) to Postgres and its WF_CI_PG_MIRRORS
-                           (the report job); a row already held is kept once;
+                           and put the file back on the state ref (the report
+                           job); a row already held is kept once;
                            each task that ran in the merged runs is given its
                            reason (CI_TASK.miss_reason, MISS_DETAIL)
   record <table> <json>    add one JSON row to this job's local database
@@ -2854,10 +2859,6 @@ of the tables named by WF_CI_PG_TABLES (SQLite names, default all) into a privat
                            HEALTH_REPORTS
   query <sql>              run one statement on the working copy and print its
                            rows as JSON
-  pg-load --to <SECRET> [--days N] [--tables a,b]
-                           copy the table schemas and the newest N days (default 1) of rows into
-                           the Postgres whose URI is the secret <SECRET> (NEON_DATABASE_URL,
-                           SUPABASE_DB_URL), under readable table names (only the named tables with --tables); rows held are kept once
   dashboard                emit the curated versioned dashboard snapshot
   report [--out <file>] [--baseline <file>]
                            emit the report document the app dashboards read (the newest 70 runs with their
@@ -2888,7 +2889,7 @@ weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|f
 the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
 
 Options:
-  --db-file <path>     use a plain SQLite file instead of Postgres (tests)
+  --db-file <path>     use a plain SQLite file instead of the shared one (tests)
 
 Output: one JSON object; `ok` false with `error` and `next` on a failure.
 ```
@@ -2930,12 +2931,24 @@ tests, test suites and Nx tasks, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
 hit rate, Nx replays, docker layers cached, EAS export, upload and served
 seconds, the slowest step); a Cache section (build cache, Nx replays,
-sccache and docker layers per job and for the run, and the tasks that ran for lack
+sccache, pnpm store restores and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
 steps per job, slowest tests, test suites, Nx runs (critical path, recoverable
 time), deploy phases, the cache hits, misses, puts and latencies per job and the
 flow tests' crates (replayed or ran).
+
+For a hosted workflow a Trend section follows the job chart: this run's wall, critical path and queue against the median of the last 20 successful runs of the
+same workflow in the shared CI database (WF_CI_DB_FILE names a SQLite file instead), the longest job of the critical path with its slowest step,
+and line charts of the wall time of those runs. It is left out when the database cannot be read.
+
+When the sampler's files cover the run's steps, "Where the idle time is" follows: the five steps with the most idle seconds (CPU under 25% of the samples over the
+step) with their job, idle time, share of the run's idle and a category from a fixed list of step names (setup, install, cache, test wait, e2e boot, teardown, other),
+and the overhead share (setup, install, runner start and stop, teardown over all step seconds) against the median of the same workflow's last 20 successful runs. "What
+to do" then has one line for each signal that is amber or red, from one fixed table (clis/pipeline/src/infrastructure/ci_actions.rs): wall time against that median (10% / 25%
+slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's Nx replay
+against the median of those runs (10 / 30 points under), I/O wait average (10% / 20%) and sustained pressure (share of a job's seconds in 30 s stretches over 20% memory or I/O pressure, 2% / 10%); each line names the lever. A green signal has no
+line. The blocks and lines that need the database or the step data are left out when it cannot be read or has none, and nothing else changes.
 
 The report goes in the job summary ($GITHUB_STEP_SUMMARY) and as THE CI comment
 of the pull request of the branch: the only one, last on the page, which is this

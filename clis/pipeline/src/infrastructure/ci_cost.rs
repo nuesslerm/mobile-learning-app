@@ -36,7 +36,7 @@ fn month_start() -> Result<String, String> {
 }
 
 fn unavailable(provider: &str, scope: &str, reason: &str, now: &str) -> Value {
-    let categories = if matches!(provider, "supabase" | "neon") { ["compute", "storage", "egress"] } else { ["storage", "requests", "egress"] };
+    let categories = ["storage", "requests", "egress"];
     let mut row = report(provider, scope, &format!("{}-01T00:00:00Z", &now[..7]), now, categories.iter().map(|category| component(category, "unavailable", reason)).collect());
     row["reason"] = json!(reason);
     row
@@ -194,46 +194,24 @@ fn b2_report(total: Result<u64, String>, now: &str) -> Value {
     row
 }
 
-fn postgres(provider: &str, uri: Option<String>, now: &str) -> Value {
-    let reason = if provider == "supabase" { "Database credential cannot read compute/egress billing; Supabase management PAT is intentionally excluded from CI" } else { "Database credential cannot read compute/egress billing; no CI Neon management credential (Free plans also exclude consumption API)" };
-    let mut row = unavailable(provider, "CI database only", reason, now);
-    let Some(uri) = uri else { row["reason"] = json!("Database credential does not resolve"); return row };
-    let output = waits::output(Command::new("psql").args(["--no-psqlrc", "-qAt", "-v", "ON_ERROR_STOP=1", "--dbname", &uri, "-c", "BEGIN READ ONLY", "-c", "SET LOCAL statement_timeout='8s'", "-c", "SELECT pg_database_size(current_database())", "-c", "COMMIT"])
-        .env("PGCONNECT_TIMEOUT", "8").env_remove("PGOPTIONS").stdin(Stdio::null()), Duration::from_secs(12));
-    match output {
-        Ok(out) if out.status.success() => match String::from_utf8_lossy(&out.stdout).trim().parse::<u64>() {
-            Ok(bytes) => {
-                row["ok"] = json!(true); row["storedBytes"] = json!(bytes);
-                row["components"][1] = measured(component("storage", "Postgres pg_database_size(current_database())", "Current database bytes only; not provisioned disk, backups, history storage, or a monthly bill"), bytes as f64, "bytes", now);
-                row["components"][1]["basis"] = json!("snapshot");
-            }
-            Err(_) => row["reason"] = json!("Postgres returned no valid database size"),
-        },
-        _ => row["reason"] = json!("Postgres size query unavailable (connection, permission, or 12-second deadline)"),
-    }
-    row
-}
-
 /// `wf ci cost`: prints `{ok, schemaVersion, generatedAt, providers: [...]}`. Exit 0 whatever a provider said.
 pub fn run_verb(args: &[String]) -> Option<i32> {
     let publish = match args {
-        [] => None,
-        [flag, secret] if flag == "--publish" => Some(secret.as_str()),
+        [] => false,
+        [flag] if flag == "--publish" => true,
         _ => {
-            wf_kit::wf_err!("wf ci cost takes no arguments, or --publish <SECRET>");
+            wf_kit::wf_err!("wf ci cost takes no arguments, or --publish");
             return Some(2);
         }
     };
     let now = match run("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"]) { Ok(now) => now, Err(why) => { wf_kit::wf_err!("wf ci cost: {why}"); return Some(1); } };
-    let vault = secrets::load_values(&["CLOUDFLARE_COST_READ_TOKEN", "BLOB_S3_READ_CREDENTIAL_B2", "SUPABASE_DB_URL", "NEON_DATABASE_URL"]);
+    let vault = secrets::load_values(&["CLOUDFLARE_COST_READ_TOKEN", "BLOB_S3_READ_CREDENTIAL_B2"]);
     let value = |key| vault.get(key).cloned().flatten();
     let providers = std::thread::scope(|scope| {
         let azure = scope.spawn(|| azure(&now));
         let r2 = scope.spawn(|| r2(value("CLOUDFLARE_COST_READ_TOKEN"), &now));
         let b2 = scope.spawn(|| b2(value("BLOB_S3_READ_CREDENTIAL_B2"), &now));
-        let supabase = scope.spawn(|| postgres("supabase", value("SUPABASE_DB_URL"), &now));
-        let neon = scope.spawn(|| postgres("neon", value("NEON_DATABASE_URL"), &now));
-        [azure, r2, b2, supabase, neon].into_iter().map(|job| job.join().expect("cost collector thread")).collect::<Vec<_>>()
+        [azure, r2, b2].into_iter().map(|job| job.join().expect("cost collector thread")).collect::<Vec<_>>()
     });
     let providers: Vec<Value> = providers.into_iter().map(|mut row| {
         let provider = row["provider"].as_str().unwrap_or_default().to_string();
@@ -242,14 +220,14 @@ pub fn run_verb(args: &[String]) -> Option<i32> {
     }).collect();
     let mut snapshot = json!({"ok": true, "schemaVersion": 1, "generatedAt": now, "providers": providers});
     snapshot["placement"] = blob_cache::placement::placement_snapshot(&snapshot);
-    if let Some(secret) = publish {
+    if publish {
         let over = blob_cache::placement::over_budget(&snapshot);
         // only a provider whose billing was read gets a verdict: an unreadable one keeps the last published row (and goes stale after three days)
         let verdicts: Vec<(String, bool)> = snapshot["providers"].as_array().into_iter().flatten()
             .filter(|p| p["source"] == "billed" && p["spend"].is_number())
             .filter_map(|p| p["provider"].as_str()).map(|p| (p.to_string(), over.iter().any(|o| o == p))).collect();
-        match wf_bucket::ci_pg::publish_budget(secret, &now, &verdicts) {
-            Ok(()) => snapshot["budget"] = json!({"published": secret, "over": over}),
+        match wf_bucket::ci_store::publish_budget(&now, &verdicts) {
+            Ok(()) => snapshot["budget"] = json!({"published": wf_bucket::state::REF, "over": over}),
             Err(why) => snapshot["budget"] = json!({"published": null, "error": why}),
         }
     }

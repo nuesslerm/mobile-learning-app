@@ -219,12 +219,11 @@ fn seal(args: &[String]) -> Option<i32> {
 }
 
 fn share_history(path: &std::path::Path) -> Result<usize, String> {
-    use wf_bucket::{ci_db, ci_pg, frame_history};
-    let work = ci_db::Working::detached()?;
+    use wf_bucket::{ci_store, frame_history};
+    let work = ci_store::pull()?;
     let shared = frame_history::copy(&work.path, path, true)?;
     if shared > 0 {
-        let perf: Vec<String> = ["perf_runs", "perf_frames", "perf_profiles", "perf_regressions", "perf_resources", "perf_spans"].map(String::from).to_vec();
-        ci_pg::load(&work, "SUPABASE_DB_URL", 36_500, &perf, &[])?;
+        ci_store::push(&work, "ci db: shared frame history")?;
     }
     Ok(shared)
 }

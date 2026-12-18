@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       actions: read
-      contents: read
+      contents: write
       pages: write
       id-token: write
     environment:
@@ -26,10 +26,6 @@ jobs:
       VITE_CI_DASHBOARD_ENTRA_CLIENT_ID: ${{ vars.CI_DASHBOARD_ENTRA_CLIENT_ID }}
       VITE_CI_DASHBOARD_ENTRA_TENANT_ID: ${{ vars.CI_DASHBOARD_ENTRA_TENANT_ID }}
       WF_USAGE: 'off'
-      # every number the Observatory shows is read from the Postgres copy of the CI database (Supabase; the vault holds the URI), one week of rows
-      WF_CI_PG_SOURCE: NEON_DATABASE_URL
-      WF_CI_PG_DAYS: '7'
-      WF_CI_PG_TABLES: CI_RUN,CI_JOB,CI_STEP,CI_COMMAND,CI_UNIT,CI_TASK,CI_TEST,CI_TEST_STEP,CI_TEST_TOTAL,CI_CACHE_EVENT,CI_METRIC,PERF_RUN,PERF_FRAMES,PERF_PROFILE,PERF_REGRESSION,PERF_RESOURCES,PERF_SPAN
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -94,7 +90,7 @@ jobs:
           jq -e '.ok and .schema == "ci-lanes/1" and (.lanes | length > 0)' frontend/ci-dashboard/dist/ci-lanes.v1.json
       - name: Export the latest ledger
         run: |
-          WF_CI_PG_TABLES="${WF_CI_PG_TABLES/CI_COMMAND,/}" wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json" || { cat "$RUNNER_TEMP/metrics.v1.json"; exit 1; }
+          wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json" || { cat "$RUNNER_TEMP/metrics.v1.json"; exit 1; }
           jq -e '.ok and .schemaVersion == 1 and (has("commands") | not) and .suggestions == []' "$RUNNER_TEMP/metrics.v1.json"
           cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
       - name: Export the perf report
@@ -135,7 +131,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: |
-          wf ci cost --publish NEON_DATABASE_URL > "$RUNNER_TEMP/costs.v1.json"
+          wf ci cost --publish > "$RUNNER_TEMP/costs.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
           cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
       - name: Include the DFS crawl dashboard

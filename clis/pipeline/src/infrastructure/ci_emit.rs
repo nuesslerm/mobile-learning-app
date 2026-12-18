@@ -140,13 +140,12 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value, test_plan: Option
     } else {
         ("!cancelled() && needs.browser.result != 'skipped'", "wf ci plan shard-weights --report --send --run \"$GITHUB_RUN_ID\"")
     };
-    let mut shard_env = json!({"GITHUB_RUN_ID": "${{ github.run_id }}", "WF_CI_PG_SOURCE": "NEON_DATABASE_URL", "WF_CI_PG_DAYS": "14", "WF_CI_PG_TABLES": "CI_UNIT,CI_JOB", "WF_CI_PG_RUN": "${{ github.run_id }}"});
+    let mut shard_env = json!({"GITHUB_RUN_ID": "${{ github.run_id }}"});
     if test_plan.is_some() {
         shard_env["WF_CI_TEST_PLAN"] = json!(plan_path);
-        shard_env["WF_CI_PG_TABLES"] = json!("CI_UNIT");
     }
     report_steps.push(json!({"name": "Shard report", "if": shard_when, "continue-on-error": true, "timeout-minutes": 3, "env": shard_env, "run": shard_command}));
-    // once at the end of the run: the jobs' CI database rows go into the Postgres copy, which also stores the shard weights the next run deals from
+    // once at the end of the run: the jobs' CI database rows go into the sealed file on the state ref, which also stores the shard weights the next run deals from
     out.insert(
         "ci-report".into(),
         json!({
@@ -177,7 +176,7 @@ const REPORT_SCRIPT: &str = r#"names=(); pids=()
 start() { local name=$1; shift; "$@" >"$RUNNER_TEMP/report-$name.log" 2>&1 & names+=("$name"); pids+=($!); }
 finish() {
   for i in "${!pids[@]}"; do
-    # a reporting store that is down (Supabase stalled on 18 Dec) is a warning, not a red run: the tests' verdict is the gate's
+    # a reporting store that is down is a warning, not a red run: the tests' verdict is the gate's
     wait "${pids[$i]}" || { if [ "$1" = soft ]; then echo "::warning title=${names[$i]} failed::the CI database was not updated"; else echo "::error::${names[$i]} failed"; failed=1; fi; }
     echo "::group::${names[$i]}"; cat "$RUNNER_TEMP/report-${names[$i]}.log"; echo "::endgroup::"
   done
@@ -194,7 +193,7 @@ mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name row
 # only the e2e lanes keep rows, so a run that skipped them has nothing else to merge
 [ "${#files[@]}" -gt 0 ] || [ "$E2E_SKIPPED" = true ] || { echo "no job kept CI database rows"; exit 1; }
 if [ "${#files[@]}" -gt 0 ]; then
-  start database env WF_CI_PG_SOURCE=NEON_DATABASE_URL WF_CI_PG_MIRRORS=SUPABASE_DB_URL WF_CI_PG_DAYS=14 WF_CI_PG_TABLES=CI_RUN,CI_JOB,CI_TASK,CI_CACHE_EVENT wf ci db merge "${files[@]}"
+  start database wf ci db merge "${files[@]}"
   finish soft
 fi
 exit $failed

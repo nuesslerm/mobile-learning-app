@@ -16,7 +16,7 @@ drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff`
 
 `--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
 optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
-(default 20), longest remaining chain first, with the job costs read from the Postgres copy of the CI database (or --costs):
+(default 20), longest remaining chain first, with the job costs read from the shared CI database (or --costs):
 expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
 runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
 costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does

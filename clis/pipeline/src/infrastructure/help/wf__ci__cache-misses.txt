@@ -3,7 +3,7 @@ Usage: wf ci cache-misses [options]
 Give every Nx task of this CI run that ran instead of replaying one reason, and
 say how often a hash that had already been executed replayed. Run it in the
 report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
-the Postgres copy of the CI database (WF_CI_DB_FILE names a SQLite file instead), merges this run's job
+the shared CI database (WF_CI_DB_FILE names a SQLite file instead), merges this run's job
 files over it in a private copy, and decides each reason from what the jobs
 recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
 and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and

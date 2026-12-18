@@ -187,7 +187,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     };
     let runtime = || lanes.iter().filter(|(_, (lane, _))| super::ci_nx_layout::runtime(lane));
     let weights = match (p.val("pin-weights"), p.val("weights-from")) {
-        (Some(_), Some(secret)) => super::shard_weights::measure_pg(secret, &graph).and_then(|measured| super::shard_weights::graph_weights(&measured.seconds, runtime().map(|(name, _)| name.as_str()))),
+        (Some(_), Some(secret)) => super::shard_weights::measure_from(secret, &graph).and_then(|measured| super::shard_weights::graph_weights(&measured.seconds, runtime().map(|(name, _)| name.as_str()))),
         (None, None) => super::test_plan::read_pinned_weights(),
         _ => return fail("--pin-weights and --weights-from must be passed together".into()),
     };

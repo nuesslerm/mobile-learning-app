@@ -22,7 +22,7 @@ Hosted runners are 4 vCPU / 16 GB and the account runs at most 20 jobs at once, 
 - **In-runner parallelism**: is `wf test run ... --parallel 2` right for 4 cores and 16 GB? Too low leaves the machine idle, too high thrashes it (CPU pressure, swap, memory peak).
 - **Cross-runner parallelism**: every extra job pays a fixed cost (checkout, toolchain, cache restore; measured: report 52 s, preflight 58 s, plan 104 s, wf-build 131 s) and takes one of the 20 slots; fewer, fuller jobs leave headroom for other runs, more, smaller jobs shorten the run until the cap makes them queue.
 
-Both are answered from the Postgres copy of the CI database (`wf ci db query "<sql>"`, on a SQLite working copy of its newest days) and from Better Stack gauges. Nothing here is a gate; every verb is best effort.
+Both are answered from the shared CI database (`wf ci db query "<sql>"`, on a private copy of its sealed file) and from Better Stack gauges. Nothing here is a gate; every verb is best effort.
 
 ## What is measured, and by whom
 
@@ -96,7 +96,7 @@ Each of the six hosted workflows keeps one comment on the pull request (`CI (<la
 | Where the idle time is: the five steps with most idle seconds, their share and category; the overhead share against the median | this run's steps and the samples, recomputed as `CI_STEP` is; the median from `CI_STEP` of the last 20 successful runs |
 | What to do: one line per amber or red signal | `clis/pipeline/src/infrastructure/ci_actions.rs` (`RULES`) |
 
-**Trend** (`clis/pipeline/src/infrastructure/ci_trend.rs`) is the one section that does read the Postgres copy, and the history it reads does not hold this run (the merge comes after the comment). For a hosted run (`CI_RUN.WORKFLOW` contains `+`) it shows:
+**Trend** (`clis/pipeline/src/infrastructure/ci_trend.rs`) is the one section that does read the shared CI database, and the history it reads does not hold this run (the merge comes after the comment). For a hosted run (`CI_RUN.WORKFLOW` contains `+`) it shows:
 
 | Part | Source |
 |---|---|

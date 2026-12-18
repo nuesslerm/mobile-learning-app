@@ -1,5 +1,5 @@
-//! `wf ci observatory [--out <file>] [--from <SECRET>]`: the one JSON snapshot the CI Observatory shows per lane, read from the Postgres copy of the CI
-//! database (`wf_bucket::ci_pg`) and never written to it. One narrow SELECT per table over the newest runs (the server cuts a statement at 2 minutes).
+//! `wf ci observatory [--out <file>] [--from <state|file>]`: the one JSON snapshot the CI Observatory shows per lane, read from the shared CI database of the CI
+//! database (`wf_bucket::ci_store`) and never written to it. One narrow SELECT per table over the newest runs.
 use crate::infrastructure::test_plan::SHARD_TARGET_S;
 use serde_json::{json, Map, Value};
 
@@ -80,7 +80,7 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
         .iter()
         .map(|r| (text(r, "run_id").to_string(), int(r, "ts")))
         .collect();
-    let Some((newest, newest_at)) = runs.first().cloned() else { return Err("the Postgres copy holds no job in the last 14 days".into()) };
+    let Some((newest, newest_at)) = runs.first().cloned() else { return Err("the shared CI database holds no job in the last 14 days".into()) };
     let run_ids: Vec<String> = runs.iter().map(|(id, _)| id.clone()).collect();
     let jobs = read(&format!("SELECT run_id, job, secs FROM jobs WHERE run_id IN ({}) AND conclusion IS DISTINCT FROM 'skipped'", quoted(&run_ids)))?;
 
@@ -179,7 +179,7 @@ pub fn snapshot(read: Reader, generated_at: i64) -> Result<Value, String> {
         "ok": true,
         "schema": SCHEMA,
         "generatedAt": generated_at,
-        "source": "postgres",
+        "source": "state-ref",
         "targetS": TARGET_S,
         "unitLimitS": SHARD_TARGET_S,
         "window": { "runs": runs.len(), "newestRun": newest, "newestAt": newest_at },
@@ -198,23 +198,27 @@ fn fail(error: impl Into<String>, next: &str) -> i32 {
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
-    let (mut out, mut from) = (None, "NEON_DATABASE_URL".to_string());
+    let (mut out, mut from) = (None, "state".to_string());
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--out" => out = it.next().cloned(),
             "--from" => from = it.next().cloned().unwrap_or(from),
-            other => return Some(fail(format!("unknown argument {other}"), "wf ci observatory [--out <file>] [--from <SECRET>]")),
+            other => return Some(fail(format!("unknown argument {other}"), "wf ci observatory [--out <file>] [--from <state|file>]")),
         }
     }
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let work = match if from == "state" { wf_bucket::ci_db::Working::fetch() } else { wf_bucket::ci_db::Working::open_file(&from) } {
+        Ok(work) => work,
+        Err(e) => return Some(fail(e, "check CI_DB_KEY and that this checkout can fetch refs/wf/state")),
+    };
     let reader = |select: &str| {
         debug_assert!(select.trim_start().starts_with("SELECT"), "the observatory only reads");
-        wf_bucket::ci_pg::rows(&from, select)
+        wf_bucket::ci_store::rows_in(&work, select)
     };
     let snapshot = match snapshot(&reader, now) {
         Ok(s) => s,
-        Err(e) => return Some(fail(e, "check the secret (`wf secret get NEON_DATABASE_URL`), psql and that `wf ci db merge` has loaded a run")),
+        Err(e) => return Some(fail(e, "check that `wf ci db merge` has stored a run")),
     };
     match out {
         None => println!("{snapshot}"),
@@ -237,7 +241,7 @@ pub fn run(args: &[String]) -> Option<i32> {
 mod tests {
     use super::*;
 
-    /// A Postgres-shaped fake: each table answers the rows of a recent push (three rust-flow shards, one slow, and a browser shard of the older name).
+    /// A fake database: each table answers the rows of a recent push (three rust-flow shards, one slow, and a browser shard of the older name).
     fn postgres(select: &str) -> Result<Vec<Value>, String> {
         let has = |t: &str| select.contains(t);
         let table = if has("FROM shard_units") { "units" } else if has("FROM steps") { "steps" } else if has("FROM cache_events") { "events" } else if has("FROM nx_tasks") { "tasks" } else if has("MAX(ts) AS ts") { "runs" } else { "jobs" };
@@ -273,13 +277,13 @@ mod tests {
                 json!({"run_id": "100", "stage": "rust-flow", "unit": "crate-b", "ms": 60000}),
                 json!({"run_id": "200", "stage": "rust-flow", "unit": "crate-c", "ms": 10000}),
             ],
-            _ => return Err(format!("the fake Postgres has no answer for {select}")),
+            _ => return Err(format!("the fake has no answer for {select}")),
         })
     }
 
     #[test]
     fn given_the_rows_of_two_runs_when_the_snapshot_is_made_then_each_lane_reads_its_newest_run() {
-        // Given a Postgres copy whose newest run ran rust-flow and whose older run ran browser, and the older run's rust-flow shard
+        // Given a database whose newest run ran rust-flow and whose older run ran browser, and the older run's rust-flow shard
         // When the snapshot is made
         let snap = snapshot(&postgres, 5).unwrap();
         // Then rust-flow comes from the newest run (three shards, the slowest 410 s against the 300 s target) and browser from the older one

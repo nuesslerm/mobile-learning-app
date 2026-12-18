@@ -42,7 +42,7 @@ How it reads. A replaced job records a start at the moment of its replacement, s
 
 ## Checking the queue after some days of use
 
-The Postgres copy of the CI database answers these, with `wf ci db query` (`CI_JOB` holds every finished job of a run, cancelled-while-pending ones included; `CI_TASK` every task; `CI_METRIC` the same gauge readings Better Stack receives):
+The shared CI database answers these, with `wf ci db query` (`CI_JOB` holds every finished job of a run, cancelled-while-pending ones included; `CI_TASK` every task; `CI_METRIC` the same gauge readings Better Stack receives):
 
 ```sql
 -- work done twice: the same task and input hash that ran in more than one run (should trend to zero)

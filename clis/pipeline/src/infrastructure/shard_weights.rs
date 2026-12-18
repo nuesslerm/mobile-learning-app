@@ -1,4 +1,4 @@
-//! `wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report [--run <id>] [--plan <path>] [--send]] [--db-file <path>]`: `--pin` writes the weights the database measures beside the run's `wf` binary so every shard of the run deals from one snapshot; the cost of each flow, typecheck, integration, cli-e2e,
+//! `wf ci plan shard-weights [--pin <path> [--from <state|file>]] [--report [--run <id>] [--plan <path>] [--send]] [--db-file <path>]`: `--pin` writes the weights the database measures beside the run's `wf` binary so every shard of the run deals from one snapshot; the cost of each flow, typecheck, integration, cli-e2e,
 //! browser and Android unit as the CI database measured it, in the format of `data/shard-weights.json`, so the shard split follows what the stages took and not a
 //! guess. The measure is the shard runner's own span of the unit (`CI_UNIT`); a unit it has none for falls back to its Nx tasks (`CI_TASK`: the milliseconds of
 //! every task that ran). A unit's cost in one run is that sum; its weight is the median over the runs, in seconds. `--report` sets the split of one run against
@@ -111,13 +111,10 @@ pub fn measure(db: &std::path::Path, graph: &Value) -> Result<Measured, String> 
     Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, graph)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
 }
 
-/// `measure` over the Postgres copy of the CI database (`wf ci db pg-load` keeps it current), whose URI is the secret `secret`.
-pub fn measure_pg(secret: &str, graph: &Value) -> Result<Measured, String> {
-    use wf_bucket::ci_pg::rows;
-    let ran_tasks = rows(secret, "SELECT run_id AS \"RUN_ID\", job AS \"JOB\", task AS \"TASK\", ms AS \"MS\" FROM nx_tasks WHERE outcome = 'ran'")?;
-    let units = rows(secret, "SELECT run_id AS \"RUN_ID\", stage AS \"STAGE\", unit AS \"UNIT\", ms AS \"MS\" FROM shard_units WHERE outcome = 'ran'")?;
-    let runs = ran_tasks.iter().chain(&units).filter_map(|r| r["RUN_ID"].as_str()).collect::<std::collections::BTreeSet<_>>().len();
-    Ok(Measured { seconds: preferring_units(costs_of_units(&units), costs(&ran_tasks, graph)), runs, unit_rows: units.len(), task_rows: ran_tasks.len() })
+/// `measure` over a source: `state` is the shared database on the state ref, anything else a SQLite file.
+pub fn measure_from(source: &str, graph: &Value) -> Result<Measured, String> {
+    let work = if source == "state" { Working::fetch()? } else { Working::open_file(source)? };
+    measure(&work.path, graph)
 }
 
 fn lane_weights(units: &BTreeMap<String, u64>) -> Value {
@@ -148,7 +145,7 @@ pub(crate) fn graph_weights<'a>(measured: &BTreeMap<String, BTreeMap<String, u64
 fn pin_to(weights: Result<Value, String>, path: &str) -> Option<i32> {
     let weights = match weights {
         Ok(w) => w,
-        Err(e) => return fail(e, "the CI database needs the measured runs `wf ci db merge` and `wf ci db pg-load` keep"),
+        Err(e) => return fail(e, "the CI database needs the measured runs `wf ci db merge` keeps"),
     };
     match std::fs::write(path, format!("{}\n", serde_json::to_string_pretty(&weights).unwrap_or_default())) {
         Ok(()) => {
@@ -227,7 +224,7 @@ pub(crate) fn report_from_plan(path: &str, run: &str, spans: &[UnitSpan]) -> Res
 }
 
 fn flags_help() -> &'static str {
-    "wf ci plan shard-weights [--pin <path> [--from <SECRET>]] [--report --plan <path> [--run <id>] [--send]] [--db-file <path>]"
+    "wf ci plan shard-weights [--pin <path> [--from <state|file>]] [--report --plan <path> [--run <id>] [--send]] [--db-file <path>]"
 }
 
 pub fn run(args: &[String]) -> Option<i32> {
@@ -256,7 +253,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         return fail("--report requires --plan, the setup plan that pinned the shards", flags_help());
     }
     if let (Some(path), Some(secret)) = (&pin, &from) {
-        let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| pinned(&measure_pg(secret, graph)?.seconds, graph));
+        let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| pinned(&measure_from(secret, graph)?.seconds, graph));
         return pin_to(weights, path);
     }
     let work = match &history {
@@ -265,7 +262,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     };
     let work = match work {
         Ok(w) => w,
-        Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
+        Err(e) => return fail(e, "check CI_DB_KEY and that this checkout can fetch refs/wf/state"),
     };
     if let Some(path) = pin {
         let weights = super::verify::nx_project_graph(&super::e2e_tests::repo()).and_then(|graph| pinned(&measure(&work.path, graph)?.seconds, graph));
@@ -280,7 +277,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     };
     let Measured { seconds: measured, runs, unit_rows, task_rows } = match measure(&work.path, graph) {
         Ok(m) => m,
-        Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL) and psql"),
+        Err(e) => return fail(e, "check CI_DB_KEY and that this checkout can fetch refs/wf/state"),
     };
     println!("{}", json!({"ok": true, "runs": runs, "units": measured.values().map(BTreeMap::len).sum::<usize>(), "measuredBy": {"ci_units": unit_rows, "nx_tasks": task_rows}, "weights": pinned(&measured, graph).ok().map(|w| w["lanes"].clone())}));
     Some(0)
@@ -292,12 +289,12 @@ fn report_run(work: &Working, run_id: Option<String>, plan: &str, send: bool) ->
         None => match ci_db::latest_unit_run_at(&work.path) {
             Ok(Some(id)) => id,
             Ok(None) => return fail("CI_UNIT holds no run yet", "run the shard stages in CI first, then `wf ci db merge`"),
-            Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL)"),
+            Err(e) => return fail(e, "check CI_DB_KEY and that this checkout can fetch refs/wf/state"),
         },
     };
     let spans = match ci_db::units_of(&work.path, Some(&run)) {
         Ok(s) => s,
-        Err(e) => return fail(e, "check the Postgres secret (NEON_DATABASE_URL)"),
+        Err(e) => return fail(e, "check CI_DB_KEY and that this checkout can fetch refs/wf/state"),
     };
     let stages = match report_from_plan(plan, &run, &spans) {
         Ok(stages) => stages,
