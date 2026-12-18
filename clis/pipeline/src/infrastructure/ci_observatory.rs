@@ -1,8 +1,12 @@
 //! `wf ci observatory [--out <file>] [--from <SECRET>]`: the one JSON snapshot the CI Observatory shows per lane, read from the Postgres copy of the CI
 //! database (`wf_bucket::ci_pg`) and never written to it. One narrow SELECT per table over the newest runs (the server cuts a statement at 2 minutes).
-use crate::infrastructure::ci_lanes::{of_label, of_stage};
 use crate::infrastructure::test_plan::SHARD_TARGET_S;
 use serde_json::{json, Map, Value};
+
+/// A label is a lane name; a label from before lanes (`flow-tests`, `macos`) names none (only a read with no graph maps those, `ci_lanes::of_label`).
+fn of_label(label: &str, _unit: &str) -> Option<String> {
+    (!(label.ends_with("-tests") || label == "macos")).then(|| label.to_string())
+}
 use std::collections::BTreeMap;
 
 pub const SCHEMA: &str = "ci-lanes/1";
@@ -27,7 +31,7 @@ fn quoted(runs: &[String]) -> String {
     runs.iter().map(|r| format!("'{}'", r.replace('\'', "''"))).collect::<Vec<_>>().join(", ")
 }
 
-/// The lane a job belongs to and its shard count: `rust-flow 3/5` and the older `browser-e2e-tests (1/8)` are shards, a job named like a stage is a lane of one.
+/// The lane a job belongs to and its shard count: `rust-flow 3/5` or `rust-flow (3/5)` is a shard of a lane; a job with no shard suffix is no lane.
 fn lane_of_job(job: &str) -> Option<(String, i64)> {
     let job = job.split_once(" / ").map_or(job, |(caller, _)| caller);
     let tail = |s: &str| s.split_once('/').and_then(|(n, of)| Some((n.trim().parse::<i64>().ok()?, of.trim().parse::<i64>().ok()?)));
@@ -39,7 +43,7 @@ fn lane_of_job(job: &str) -> Option<(String, i64)> {
             return of_label(head, "").map(|lane| (lane, of));
         }
     }
-    of_stage(job, false).map(|lane| (lane.name(), 1))
+    None
 }
 
 fn lane_budget(lane: &str) -> (i64, i64) {
@@ -249,8 +253,8 @@ mod tests {
                 json!({"run_id": "200", "job": "ci-gate", "secs": 4}),
                 json!({"run_id": "200", "job": "android 1/1 / android-e2e-tests", "secs": 590}),
                 json!({"run_id": "200", "job": "integration 1/1", "secs": 601}),
-                json!({"run_id": "100", "job": "browser-e2e-tests (1/2)", "secs": 120}),
-                json!({"run_id": "100", "job": "browser-e2e-tests (2/2)", "secs": 100}),
+                json!({"run_id": "100", "job": "browser 1/2", "secs": 120}),
+                json!({"run_id": "100", "job": "browser 2/2", "secs": 100}),
                 json!({"run_id": "100", "job": "rust-flow 1/3", "secs": 999}),
             ],
             "steps" => vec![
@@ -339,8 +343,8 @@ mod tests {
     #[test]
     fn given_job_names_when_their_lane_is_read_then_shards_and_single_jobs_map_and_others_do_not() {
         assert_eq!(lane_of_job("node-flow 2/4"), Some(("node-flow".into(), 4)));
-        assert_eq!(lane_of_job("browser-e2e-tests (3/8)"), Some(("browser".into(), 8)));
-        assert_eq!(lane_of_job("android-e2e-tests"), Some(("android".into(), 1)));
+        assert_eq!(lane_of_job("browser 3/8"), Some(("browser".into(), 8)));
+        assert_eq!(lane_of_job("android-e2e-tests"), None);
         assert_eq!(lane_of_job("ci-gate"), None);
     }
 }
