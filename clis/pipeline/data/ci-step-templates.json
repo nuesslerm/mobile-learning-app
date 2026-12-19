@@ -11,7 +11,7 @@
       "opencode": "true",
       "bun": "true"
     },
-    "sccache": "flow-tests"
+    "sized_tools": true
   },
   "node": {
     "runs_on": "ubuntu-24.04",
@@ -21,6 +21,7 @@
     },
     "tools": {
       "playwright": "true",
+      "rust": "true",
       "references": "true"
     }
   },
@@ -53,10 +54,8 @@
       "playwright": "true",
       "ffmpeg": "true",
       "opencode": "true",
-      "rust": "true",
-      "browser-harness": "true"
-    },
-    "sccache": "cli-e2e-tests"
+      "rust": "true"
+    }
   },
   "integration": {
     "runs_on": "ubuntu-24.04",
@@ -71,6 +70,6 @@
       "playwright": "true",
       "references": "true"
     },
-    "sccache": "integration-tests"
+    "sized_tools": true
   }
 }

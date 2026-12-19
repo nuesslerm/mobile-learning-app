@@ -52,7 +52,8 @@ export default function ContentLayout() {
 
 function ContentStack() {
   return (
-    <Stack>
+    // Every screen here is a drawer destination reached by replace; the drawer closing is the transition, a stack slide on top doubles it.
+    <Stack screenOptions={{ animation: 'none' }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="showcase" options={{ headerShown: false, title: 'Design system' }} />
       <Stack.Screen name="coding-agent" options={{ headerShown: false }} />

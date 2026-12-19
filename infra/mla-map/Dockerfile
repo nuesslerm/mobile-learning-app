@@ -11,7 +11,10 @@ RUN apk add --no-cache ca-certificates
 FROM docker.io/library/rust:1-bookworm AS chef
 COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache
 RUN cargo-sccache --install
+# Every cargo of the image compiles through sccache into the cache mount (the repo-root .cargo/config.toml copied below names it too).
+ENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/sccache SCCACHE_CACHE_SIZE=2G
 RUN --mount=type=cache,id=cargo-registry-mla-map,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
     cargo install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.

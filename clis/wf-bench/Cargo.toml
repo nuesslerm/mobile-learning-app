@@ -10,6 +10,9 @@ description = "`wf bench`: the cold start and footprint of a CLI binary (`cli`),
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json", "../app-bench/*/*.json", "../../docs/benchmarks/**"]
 
+[package.metadata.e2e]
+prerequisites = ["@tooling/browser-harness:build"]
+
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
 test = false

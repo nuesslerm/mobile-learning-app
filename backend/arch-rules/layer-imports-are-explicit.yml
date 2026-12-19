@@ -130,6 +130,7 @@ files:
   - "**/libraries/agent-api/exec-pty/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-testkit/src/testing/**/*.rs"
   - "**/libraries/logging/rust/src/infrastructure/**/*.rs"
+  - "**/libraries/model-call/rust/src/infrastructure/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/domain/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/testing/**/*.rs"
   - "**/libraries/rca-core/src/domain/**/*.rs"

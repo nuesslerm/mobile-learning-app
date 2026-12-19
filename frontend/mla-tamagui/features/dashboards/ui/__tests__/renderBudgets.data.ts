@@ -7,7 +7,7 @@ export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'index': { path: '/dashboards', maxCommits: 4 },
   'ci': { path: '/dashboards/ci', maxCommits: 6, ready: 'CiRunHistory' },
   'perf': { path: '/dashboards/perf', maxCommits: 6, ready: 'PerfJourneys' },
-  'flows': { path: '/dashboards/flows', maxCommits: 6 },
+  'flows': { path: '/dashboards/flows', maxCommits: 6, ready: 'Flows-Library' },
   'infra': { path: '/dashboards/infra', maxCommits: 4 },
   'ci/run/[id]': { path: '/dashboards/ci/run/48382571873', maxCommits: 6, ready: 'CiRunSummary' },
   'tests': { path: '/dashboards/tests', maxCommits: 6, ready: 'TestsTab-Content' },

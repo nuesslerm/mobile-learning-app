@@ -1,26 +1,25 @@
 //! The kit against the processes it is made of: the scripted CLI started as `claude`, `codex` and `opencode` (a real process that prints, logs,
 //! calls a tool over HTTP, exits or hangs), the temporary repository (real git), and the recordings with the index that vouches for them.
-exec_testkit::fake_entry!();
 
-#[path = "flow/app_server.rs"]
+#[path = "flow_units/testing/app_server.rs"]
 mod app_server;
-#[path = "flow/claude_live.rs"]
+#[path = "flow_units/testing/claude_live.rs"]
 mod claude_live;
-#[path = "flow/cli.rs"]
+#[path = "flow_units/testing/cli.rs"]
 mod cli;
-#[path = "flow/devserver.rs"]
+#[path = "flow_units/testing/devserver.rs"]
 mod devserver;
-#[path = "flow/hosted.rs"]
+#[path = "flow_units/testing/hosted.rs"]
 mod hosted;
-#[path = "flow/model.rs"]
+#[path = "flow_units/testing/model.rs"]
 mod model;
-#[path = "flow/opencode_live.rs"]
+#[path = "flow_units/testing/opencode_live.rs"]
 mod opencode_live;
-#[path = "flow/recordings.rs"]
+#[path = "flow_units/testing/recordings.rs"]
 mod recordings;
-#[path = "flow/repo.rs"]
+#[path = "flow_units/testing/repo.rs"]
 mod repo;
-#[path = "flow/tap.rs"]
+#[path = "flow_units/testing/tap.rs"]
 mod tap;
-#[path = "flow/trace.rs"]
+#[path = "flow_units/testing/trace.rs"]
 mod trace;

@@ -30,6 +30,8 @@ impl AzureStore {
                 let token = String::from_utf8_lossy(&out.stdout).trim().to_string();
                 if out.status.success() && !token.is_empty() {
                     Ok(HttpStore::azure_blob(&self.base, token, self.write))
+                } else if String::from_utf8_lossy(&out.stderr).contains("AADSTS700024") {
+                    Err("Azure CLI OIDC assertion is outside its validity window (AADSTS700024)".into())
                 } else {
                     Err("az could not obtain a Storage access token".to_string())
                 }

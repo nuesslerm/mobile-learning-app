@@ -1,0 +1,49 @@
+{
+  "currency": "USD",
+  "workload": {
+    "why": "What one GB of cache entries costs a month on a store: the entries are rewritten as their 7 to 14 day lifetimes run out (class A), and every CI job that hits one downloads it (class B and egress). Rates per GB stored per month, at an average entry of about 1 MB.",
+    "writesPerGbMonth": 4000,
+    "readsPerGbMonth": 10000,
+    "egressGbPerGbMonth": 10
+  },
+  "placement": {
+    "writeCopies": 1,
+    "freeTierFloor": 0.1
+  },
+  "hardStop": { "USD": 3.0, "EUR": 2.6 },
+  "providers": {
+    "r2": {
+      "label": "Cloudflare R2 Standard",
+      "storageGbMonth": 0.015,
+      "classAPerMillion": 4.5,
+      "classBPerMillion": 0.36,
+      "egressGb": 0,
+      "free": { "storageGb": 10, "classA": 1000000, "classB": 10000000, "egressGb": 0, "egressPerStoredGb": 0 },
+      "source": "https://developers.cloudflare.com/r2/pricing/",
+      "checked": "2026-12-17",
+      "note": "$0.015/GB-month applies to existing subscriptions through 2027-03-14; $0.0185 thereafter (and for new subscriptions from 2027-01-01). Egress is free."
+    },
+    "b2": {
+      "label": "Backblaze B2 (eu-central-003)",
+      "storageGbMonth": 0.00695,
+      "classAPerMillion": 0,
+      "classBPerMillion": 0,
+      "egressGb": 0.01,
+      "free": { "storageGb": 10, "classA": 0, "classB": 0, "egressGb": 0, "egressPerStoredGb": 3 },
+      "source": "https://www.backblaze.com/cloud-storage/pricing https://www.backblaze.com/cloud-storage/transaction-pricing",
+      "checked": "2026-12-17",
+      "note": "$6.95/TB-month; class A, B and C calls are free; egress up to 3x the average stored bytes is free, then $0.01/GB."
+    },
+    "azure": {
+      "label": "Azure Blob hot LRS (germanywestcentral)",
+      "storageGbMonth": 0.0196,
+      "classAPerMillion": 5.4,
+      "classBPerMillion": 0.43,
+      "egressGb": 0.087,
+      "free": { "storageGb": 0, "classA": 0, "classB": 0, "egressGb": 100, "egressPerStoredGb": 0 },
+      "source": "https://prices.azure.com/api/retail/prices?$filter=serviceName eq 'Storage' and armRegionName eq 'germanywestcentral' and skuName eq 'Hot LRS' https://azure.microsoft.com/en-us/pricing/details/bandwidth/",
+      "checked": "2026-12-17",
+      "note": "Write operations $0.054 per 10k, read operations $0.0043 per 10k, storage $0.0196/GB-month for the first 50 TB; internet egress over the Microsoft network is free for the first 100 GB a month, then $0.087/GB. No free storage or operations."
+    }
+  }
+}

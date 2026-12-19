@@ -21,7 +21,7 @@ time), deploy phases, the cache hits, misses, puts and latencies per job and the
 flow tests' crates (replayed or ran).
 
 For a hosted workflow a Trend section follows the job chart: this run's wall, critical path and queue against the median of the last 20 successful runs of the
-same workflow in the sealed CI database (CI_DB_KEY; WF_CI_SEALED_FILE names a sealed file instead), the longest job of the critical path with its slowest step,
+same workflow in the shared CI database (WF_CI_DB_FILE names a SQLite file instead), the longest job of the critical path with its slowest step,
 and line charts of the wall time of those runs. It is left out when the database cannot be read.
 
 When the sampler's files cover the run's steps, "Where the idle time is" follows: the five steps with the most idle seconds (CPU under 25% of the samples over the

@@ -58,8 +58,8 @@ pub async fn logged_request(url: &str) -> Value {
     found.unwrap_or_else(|missed| panic!("no http.request line in trace {trace} from {url} reached BetterStack within {}s ({missed})", WAIT.as_secs()))
 }
 
-/// The commit `service` should run, from `WF_EXPECTED_REVISIONS` (a JSON object by service name, which `wf test run --stage
-/// deployment-verification-tests` sets): the pushed one, or the one its image was built from while a push left its graph alone.
+/// The commit `service` should run, from `WF_EXPECTED_REVISIONS` (a JSON object by service name, which `wf test run --lane
+/// deployment-verification` sets): the pushed one, or the one its image was built from while a push left its graph alone.
 fn expected_in(revisions: &str, service: &str) -> Option<String> {
     let revisions: Value = serde_json::from_str(revisions).unwrap_or_else(|e| panic!("WF_EXPECTED_REVISIONS is not a JSON object ({e}): {revisions}"));
     revisions[service].as_str().filter(|s| !s.is_empty()).map(str::to_string)

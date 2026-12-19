@@ -4,9 +4,9 @@
   "generated": [
     { "file": ".ls-lint.yml", "region": "ls-lint" },
     { "file": "docs/solutions/architecture/package-shapes.md", "region": "shape-table" },
-    { "file": "frontend/mla-tamagui/features/feature-map.cjs", "region": "feature-map", "scope": "frontend/mla-tamagui/features" },
-    { "file": "frontend/feature-kit/depcruise.presets.cjs", "region": "rings" },
-    { "file": "frontend/feature-kit/depcruise.presets.cjs", "region": "ring-content" },
+    { "file": "frontend/mla-tamagui/features/feature-map.cts", "region": "feature-map", "scope": "frontend/mla-tamagui/features" },
+    { "file": "frontend/feature-kit/depcruise.presets.cts", "region": "rings" },
+    { "file": "frontend/feature-kit/depcruise.presets.cts", "region": "ring-content" },
     { "file": "backend/arch-rules/domain-uses-no-io-crate.yml", "region": "ast-grep-files", "rings": ["domain"], "ringFiles": true },
     { "file": "backend/arch-rules/domain-uses-no-io-crate.yml", "region": "ast-grep-forbid", "ring": "domain" },
     { "file": "backend/arch-rules/application-uses-no-io-crate.yml", "region": "ast-grep-files", "rings": ["application"] },
@@ -145,6 +145,11 @@
         "routes": ["di", "ui"],
         "testing": ["domain", "data", "state", "ui", "di", "routes"]
       },
+      "unitOnlyRings": ["domain", "data", "state"],
+      "ringTrigger": {
+        "unit": { "domain": ["domain"], "data": ["data", "domain"], "state": ["state", "domain"], "ui": ["ui", "state", "domain"], "di": ["di", "data", "state", "domain"], "routes": ["routes", "ui", "di"] },
+        "flow": { "ui": ["ui"], "di": ["di"], "routes": ["routes", "ui", "di"] }
+      },
       "ringTests": { "domain": "unit", "state": "unit", "data": "contract", "ui": "flow", "di": "flow" },
       "requiredFiles": ["index.ts|index.tsx"],
       "requiredAnyOf": [["domain", "data", "state", "ui", "di", "routes"]],
@@ -181,6 +186,74 @@
       "allowedRoot": ["index.ts", "index.tsx", "index.mjs", "index.d.mts"],
       "mayDependOn": ["ts-lib"],
       "mayDevDependOn": ["config"]
+    },
+    "ts-design-system": {
+      "ecosystem": "ts",
+      "edgeAs": "ts-lib",
+      "pure": false,
+      "ringRoots": [
+        "src"
+      ],
+      "rings": {
+        "ports": [],
+        "core": [
+          "ports"
+        ],
+        "adapters": [
+          "core",
+          "ports"
+        ],
+        "atoms": [
+          "core",
+          "ports"
+        ],
+        "molecules": [
+          "atoms",
+          "core",
+          "ports"
+        ],
+        "organisms": [
+          "molecules",
+          "atoms",
+          "core",
+          "ports"
+        ],
+        "testing": [
+          "core",
+          "ports",
+          "adapters",
+          "atoms",
+          "molecules",
+          "organisms"
+        ]
+      },
+      "ringTests": {
+        "core": "unit",
+        "adapters": "contract",
+        "atoms": "flow",
+        "molecules": "flow",
+        "organisms": "flow"
+      },
+      "requiredFiles": [
+        "index.ts|index.tsx"
+      ],
+      "requiredAnyOf": [
+        [
+          "atoms",
+          "molecules",
+          "organisms"
+        ]
+      ],
+      "allowedRoot": [
+        "index.ts",
+        "index.tsx"
+      ],
+      "mayDependOn": [
+        "ts-lib"
+      ],
+      "mayDevDependOn": [
+        "config"
+      ]
     },
     "db-ts": {
       "ecosystem": "ts",
@@ -225,6 +298,9 @@
       "rings": {
         "app": ["lib"],
         "lib": []
+      },
+      "ringTrigger": {
+        "flow": { "app": ["app", "lib"], "lib": ["app", "lib"], "testing": ["app", "lib"] }
       },
       "requiredFiles": [],
       "requiredAnyOf": [["app", "lib"]],

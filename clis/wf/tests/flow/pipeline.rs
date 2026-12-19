@@ -14,7 +14,7 @@ struct Workspace {
 }
 
 /// `pnpm ls -r` lists the workspace under the cwd; `list --depth -1` names the packages `$STUB_AFFECTED` holds (what pnpm says a
-/// change reaches; none by default), or prints `$STUB_LIST_FAIL_OUT` and exits 1 when STUB_LIST_FAIL is set; any other call is logged, `run lint` fails, and `run export:web` writes a
+/// change reaches; none by default), or prints `$STUB_LIST_FAIL_OUT` and exits 1 when STUB_LIST_FAIL is set; any other call is logged, `run lint` fails, and `run mla-tamagui:export:web` writes a
 /// small export (a dynamic route and its nested page, a dynamic route with a page of its own for one id, the SPA fallback, a script, the flags it got) into the app's dist, or
 /// fails when STUB_EXPORT_FAIL is set.
 const PNPM: &str = r#"if [ "$1" = ls ]; then
@@ -24,7 +24,7 @@ fi
 echo "$*" >> "$(dirname "$0")/pnpm.log"
 case "$*" in *"list --depth -1"*) [ -n "$STUB_LIST_FAIL" ] && { printf '%s' "$STUB_LIST_FAIL_OUT"; exit 1; }; printf '%s' "${STUB_AFFECTED:-[]}"; exit 0;; esac
 case "$*" in *"run lint"*) exit 1;; esac
-case "$*" in *"run export:web"*)
+case "$*" in *"run mla-tamagui:export:web"*)
   [ -n "$STUB_EXPORT_FAIL" ] && exit 1
   d=frontend/mla-tamagui/dist; rm -rf "$d"; mkdir -p "$d/leetcode/[id]" "$d/tamil" "$d/_expo/static/js/web"
   echo INDEX > "$d/index.html"; echo SPA > "$d/404.html"; echo LEETCODE > "$d/leetcode/[id].html"; echo DESCRIPTION > "$d/leetcode/[id]/description.html"
@@ -94,7 +94,7 @@ impl Workspace {
         w.write("repo/package.json", r#"{"name":"ws","scripts":{"typecheck":"tsc"}}"#);
         w.write("repo/libraries/lib/package.json", r#"{"name":"lib","scripts":{"typecheck":"tsc","test:unit":"vitest"}}"#);
         w.write("repo/frontend/app/package.json", r#"{"name":"app","dependencies":{"lib":"workspace:*"},"scripts":{"test:flow":"vitest","typecheck":"tsc","lint":"eslint"}}"#);
-        w.write("repo/backend/svc/package.json", r#"{"name":"svc","scripts":{"test:unit":"vitest","test:verify:deployed":"vitest"}}"#);
+        w.write("repo/backend/svc/package.json", r#"{"name":"svc","scripts":{"test:unit":"vitest"}}"#);
         for (name, header) in [
             ("typing", "platform: android\nagainst: update\npackages: frontend/app\ntimeout: 60\nunits: problem=two-sum; problem=valid-palindrome\nfocus: true\n"),
             ("svc", "platform: browser\nagainst: export\npackages: backend/svc\nfocus: true\n"),
@@ -294,6 +294,22 @@ fn focused_e2e_tests_run_unit_by_unit_through_their_harness() {
 }
 
 #[test]
+fn a_lane_without_a_stage_reaches_the_pipeline_instead_of_the_e2e_runner() {
+    // Given a pinned lane with no work
+    let w = Workspace::new("wf-flow-lane-route-");
+    let plan = serde_json::json!({"lanes": {"rust-checks": ["on:rust", "run:checks"]}, "tests": [],
+        "shards": {"rust-checks": {"units": [], "oversized": [], "unmeasured": []}}});
+    w.write("plan.json", &plan.to_string());
+    // When the lane is counted through the main CLI
+    let r = w.wf(&["test", "run", "--lane", "rust-checks", "--plan", &w.path("plan.json"), "--count"], &[]);
+    // Then the pipeline answers with the lane's pinned count
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    let summary = Workspace::summary(&r);
+    assert_eq!(summary["lane"], "rust-checks");
+    assert_eq!(summary["count"], 0);
+}
+
+#[test]
 fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_current() {
     // Given a workspace whose browser tests run against an export, a harness that opens the base it is given, and the update this
     // push published for its Android test
@@ -310,7 +326,7 @@ fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_curren
         w.wf(&full, &env)
     };
     let unit = |r: &RunResult, test: &str| Workspace::summary(r)["units"].as_array().unwrap().iter().find(|u| u["test"] == test).cloned().unwrap_or_else(|| panic!("{}{}", r.stdout, r.stderr));
-    let pnpm_exports = || std::fs::read_to_string(w.s.bin_dir.join("pnpm.log")).unwrap_or_default().lines().filter(|l| l.contains("run export:web")).count();
+    let pnpm_exports = || std::fs::read_to_string(w.s.bin_dir.join("pnpm.log")).unwrap_or_default().lines().filter(|l| l.contains("run mla-tamagui:export:web")).count();
 
     // When a browser unit runs before any export was built
     let missing = run(&["svc", "--out", &out]);
@@ -457,7 +473,7 @@ fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_curren
     let failed = w.wf(&["test", "prepare", "--web", "--force"], &[("STUB_EXPORT_FAIL", "1".into())]);
     // Then the failure names the build and the command to run by hand, and the old export no longer passes for current
     let f = last_json(&failed);
-    assert_eq!((failed.exit_code, f["ok"].clone(), f["next"].as_str()), (1, json!(false), Some("pnpm --filter mla-tamagui run export:web")), "{}", failed.stdout);
+    assert_eq!((failed.exit_code, f["ok"].clone(), f["next"].as_str()), (1, json!(false), Some("pnpm exec nx run mla-tamagui:export:web")), "{}", failed.stdout);
     assert!(f["error"].as_str().unwrap().contains("export:web failed"), "{f}");
     assert!(!w.root.join("repo/frontend/mla-tamagui/dist/wf-export.json").exists(), "a failed build left the old stamp");
     let orphan = unit(&run(&["svc", "--out", &out]), "svc");

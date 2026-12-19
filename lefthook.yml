@@ -29,7 +29,15 @@ pre-commit:
     - name: launcher
       # Built once before the parallel jobs run it: cargo re-links `debug/wf-lazy` on every `cargo run`, even a fresh one, so jobs that each ran it
       # raced, and one started a binary that was missing or being replaced (ENOENT, or a process stalled before `main`).
-      run: cargo build -q --locked --manifest-path clis/Cargo.toml -p wf-lazy
+      run: |-
+        target="${CARGO_TARGET_DIR:-clis/target}"
+        bootstrap="$target/.wf-cache-bootstrap"
+        set -- cargo build -q --locked --manifest-path clis/Cargo.toml --target-dir "$target" -p wf-lazy
+        if [ -e "$bootstrap" ]; then
+          "$bootstrap" cache sccache -- "$@"
+        else
+          "$@"
+        fi
     # A checkout without a finished install (a fresh worktree) is installed here, once: left alone, every parallel job that runs pnpm installs it by itself
     # (pnpm 11 installs before `pnpm run`; the service-architecture job alone took 138 s that way).
     - name: install
@@ -57,12 +65,14 @@ pre-commit:
           # Registry drift and a scope on every key (the secrets flow tests `secrets::registry_scope_...`), plus guard coverage and no vault key in .env.defaults (the secrets flow test `secrets::the_value_revealing_subcommands_...`); each half runs only when its own files are staged. Through the lazy launcher, never the `wf` on PATH (a release build nothing rebuilds).
           glob: '{clis/secrets/src/data/registry.json,libraries/hook-runtime/src/deny.json,libraries/hook-runtime/src/guards/block-secret-exposure.mjs,**/.env.defaults,.env.defaults}'
           run: >-
+            target="${CARGO_TARGET_DIR:-clis/target}" &&
+            launcher="$(cd "$target/debug" && pwd)/wf-lazy" &&
             staged="$(printf '%s\n' {staged_files})" &&
             { ! printf '%s\n' "$staged" | grep -qx 'clis/secrets/src/data/registry.json' ||
-              { ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy secret doctor --backend bitwarden --if-available &&
-                WF_BIN="$PWD/${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::registry_scope; }; } &&
+              { "$launcher" secret doctor --backend bitwarden --if-available &&
+                WF_BIN="$launcher" "$launcher" cache sccache -- cargo test --locked --manifest-path clis/Cargo.toml -p secrets --test flow secrets::registry_scope; }; } &&
             { ! printf '%s\n' "$staged" | grep -qxE 'libraries/hook-runtime/src/deny\.json|libraries/hook-runtime/src/guards/block-secret-exposure\.mjs|(.*/)?\.env\.defaults' ||
-              WF_BIN="$PWD/${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy" cargo test --manifest-path clis/Cargo.toml -p secrets --test flow secrets::the_value_revealing; }
+              WF_BIN="$launcher" "$launcher" cache sccache -- cargo test --locked --manifest-path clis/Cargo.toml -p secrets --test flow secrets::the_value_revealing; }
 
         - name: service-architecture
           # Folder layout (ls-lint) and the direction of imports between the layers (ast-grep) of the Rust services, and the purity of the wire-contract
@@ -72,8 +82,9 @@ pre-commit:
 
         - name: layout
           # Every package declares a package type, sits and depends the way the type says (`wf check --layout`); a finding not in the shrink-only
-          # clis/pipeline/data/layout-known.json fails, and so does a known entry that no longer occurs.
-          glob: '{**/Cargo.toml,**/package.json,**/project.json,clis/pipeline/data/*.json,.ls-lint.yml,**/src/*,docs/solutions/architecture/package-shapes.md,backend/arch-rules/*.yml,clis/arch-rules/*.yml,frontend/feature-kit/*.cjs,frontend/mla-tamagui/features/*.cjs}'
+          # clis/pipeline/data/layout-known.json fails, and so does a known entry that no longer occurs. A staged flow test is a layout input too:
+          # one in an inner ring (domain, data, state) is a finding.
+          glob: '{**/Cargo.toml,**/package.json,**/project.json,clis/pipeline/data/*.json,.ls-lint.yml,**/src/*,docs/solutions/architecture/package-shapes.md,backend/arch-rules/*.yml,clis/arch-rules/*.yml,frontend/feature-kit/*.cjs,frontend/mla-tamagui/features/*.cjs,frontend/mla-tamagui/features/**/*.flow.test.*}'
           run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --layout --strict
 
         - name: library-versions
@@ -105,11 +116,12 @@ post-land:
 
     - name: rust-clis
       glob: '{clis/**/*.rs,clis/**/Cargo.toml,clis/Cargo.lock}'
-      # Every Rust CLI in the clis/ workspace: each crate's own tests, then every flow suite again against the installed full `wf`
-      # (the parity oracle: a crate's thin binary must serve its commands the way the real router does).
+      # Each crate's own tests, then flow parity with the full router built in this checkout.
       run: >-
-        cargo test --manifest-path clis/Cargo.toml --workspace &&
-        WF_BIN="$(command -v wf)" cargo test --manifest-path clis/Cargo.toml --workspace --test flow
+        bin="$(cd "${CARGO_TARGET_DIR:-clis/target}/debug" && pwd)" &&
+        launcher="$bin/wf-lazy" &&
+        "$launcher" cache sccache -- cargo test --locked --manifest-path clis/Cargo.toml --workspace &&
+        WF_BIN="$bin/wf" "$launcher" cache sccache -- cargo test --locked --manifest-path clis/Cargo.toml --workspace --test flow
 
     - name: actionlint
       glob: '.github/workflows/*.{yml,yaml}'

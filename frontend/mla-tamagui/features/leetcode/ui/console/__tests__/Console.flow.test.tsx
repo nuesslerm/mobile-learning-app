@@ -170,9 +170,9 @@ describe('the Testcase tab', () => {
   });
 
   it('given two custom cases, when the footer Reset is tapped, then only the bundled chips remain and Case 1 is selected', async () => {
-    await openEditor();
-    await tap('ConsoleBarOpen');
-    // this wait has timed out under the Orca skin without a cause found: what is on screen then goes into the failure
+    const session = await openEditor();
+    await setKeyboard(true);
+    await session.tap('ConsoleBarOpen');
     await waitFor(() => expect(screen.queryByTestId('ConsoleSheet'), onScreenWithoutTheSheet()).not.toBeNull());
     const bundled = chipCount();
     await tap('ConsoleChipAdd');

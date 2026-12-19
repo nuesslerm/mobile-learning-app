@@ -1,0 +1,74 @@
+name: Package download cache
+description: Restore or seed the pnpm or Cargo package store in GitHub Actions cache.
+inputs:
+  manager:
+    description: pnpm or cargo
+    required: true
+  mode:
+    description: restore or save
+    required: true
+outputs:
+  hit:
+    description: Whether the exact key was restored
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: store
+      shell: bash
+      env:
+        MANAGER: ${{ inputs.manager }}
+        MODE: ${{ inputs.mode }}
+        PNPM_LOCK: ${{ hashFiles('pnpm-lock.yaml') }}
+      run: |
+        case "$MODE" in restore|save) ;; *) exit 2 ;; esac
+        case "$MANAGER" in
+          pnpm)
+            test -n "$PNPM_LOCK"
+            store=$(pnpm store path)
+            test -n "$store"
+            echo "key=pnpm-$RUNNER_OS-$RUNNER_ARCH-$PNPM_LOCK"
+            echo "paths=$store"
+            ;;
+          cargo)
+            test -n "$MLA_REGISTRY_REVISION"
+            manifests=$(git ls-files --stage -- Cargo.lock '*/Cargo.lock' .cargo/config.toml '*/.cargo/config.toml' rust-toolchain.toml)
+            test -n "$manifests"
+            key=$(printf '%s\n' "$manifests" | git hash-object --stdin)
+            cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+            echo "key=cargo-packages-v1-$key-$MLA_REGISTRY_REVISION"
+            echo "paths<<PATHS"
+            echo "$cargo_home/registry/index"
+            echo "$cargo_home/registry/cache"
+            echo "PATHS"
+            ;;
+          *) exit 2 ;;
+        esac >> "$GITHUB_OUTPUT"
+    - id: restore
+      if: ${{ inputs.mode == 'restore' }}
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ steps.store.outputs.key }}
+        path: ${{ steps.store.outputs.paths }}
+    - uses: ./.github/actions/cache-summary
+      if: ${{ always() && inputs.mode == 'restore' && steps.store.outcome == 'success' }}
+      with:
+        layer: ${{ inputs.manager }}
+        outcome: ${{ steps.restore.outcome }}
+        hit: ${{ steps.restore.outputs.cache-hit }}
+        key: ${{ steps.store.outputs.key }}
+        paths: ${{ steps.store.outputs.paths }}
+    - name: Fetch the locked Cargo packages
+      if: ${{ inputs.mode == 'save' && inputs.manager == 'cargo' }}
+      shell: bash
+      run: |
+        rustup toolchain install --profile minimal
+        git ls-files -z -- Cargo.lock '*/Cargo.lock' |
+          while IFS= read -r -d '' lock; do
+            cargo fetch --locked --manifest-path "${lock%Cargo.lock}Cargo.toml"
+          done
+    - if: ${{ inputs.mode == 'save' }}
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ steps.store.outputs.key }}
+        path: ${{ steps.store.outputs.paths }}

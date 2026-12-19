@@ -63,7 +63,7 @@ runs:
       id: refs-key
       if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
       shell: bash
-      run: echo "key=refs-$(git ls-tree HEAD references/orca references/t3code | sha1sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      run: echo "key=refs-sparse-$(git ls-tree HEAD .gitmodules references/orca references/t3code | sha1sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
     - name: Restore the reference trees' git objects
       id: refs-cache
       if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
@@ -84,28 +84,49 @@ runs:
     - name: Reference trees
       if: ${{ inputs.references == 'true' }}
       shell: bash
+      env:
+        REFERENCE_CACHE_HIT: ${{ steps.refs-cache.outputs.cache-hit }}
       run: |
-        # an automatic gc rewrites a pack while the cache save archives it (the bench save failed on that)
+        references=(references/orca references/t3code)
         git config --global gc.auto 0
         git config --global maintenance.auto false
-        git submodule update --init --recommend-shallow --depth 1 --filter=blob:none references/orca references/t3code
-        pnpm run submodule:trim
+        if [[ "$REFERENCE_CACHE_HIT" == true ]]; then
+          GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git submodule update --init --no-fetch -- "${references[@]}"
+          exit 0
+        fi
+        git submodule init -- "${references[@]}"
+        for reference in "${references[@]}"; do
+          store=$(git rev-parse --path-format=absolute --git-path "modules/$reference")
+          url=$(git config --get "submodule.$reference.url")
+          pin=$(git rev-parse --verify "HEAD:$reference")
+          sparse=$(git config -f .gitmodules --get "submodule.$reference.sparse")
+          read -r -a paths <<< "$sparse"
+          mkdir -p "$(dirname "$store")"
+          git init --quiet --separate-git-dir "$store" "$reference"
+          git -C "$reference" config remote.origin.url "$url"
+          git -C "$reference" config remote.origin.promisor true
+          git -C "$reference" config remote.origin.partialclonefilter blob:none
+          git -C "$reference" sparse-checkout set --cone -- "${paths[@]}"
+          git -C "$reference" fetch --no-tags --depth 1 --filter=blob:none origin "$pin"
+          git -C "$reference" checkout --quiet --detach "$pin"
+        done
     - name: Save the reference trees' git objects
       if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') && steps.refs-cache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .git/modules/references
         key: ${{ steps.refs-key.outputs.key }}
-    # The Chromium build and the system packages' .deb files, cached by the Playwright version and the runner image (playwright-cache), so a run installs
-    # them from disk and the apt mirror's stalls stop being a cost; a miss takes the mirror path of the script and saves what it fetched.
     - uses: ./.github/actions/playwright-cache
+      id: playwright-cache
       if: ${{ inputs.playwright == 'true' }}
       with:
         mode: restore
     - name: Chromium for Playwright
       if: ${{ inputs.playwright == 'true' }}
       shell: bash
-      run: bash .github/actions/playwright-cache/install.sh
+      env:
+        PLAYWRIGHT_INSTALL_MODE: ${{ steps.playwright-cache.outputs.install-mode }}
+      run: bash .github/actions/playwright-cache/install.sh "$PLAYWRIGHT_INSTALL_MODE"
     - uses: ./.github/actions/playwright-cache
       if: ${{ inputs.playwright == 'true' && success() }}
       with:
@@ -113,7 +134,7 @@ runs:
     - name: Device-frame page
       if: ${{ inputs.browser-harness == 'true' }}
       shell: bash
-      run: pnpm --filter @tooling/browser-harness run build
+      run: wf cache nx -- pnpm exec nx run @tooling/browser-harness:build
     # The pinned static build (see install-ffmpeg); apt stays the fallback when it is unavailable.
     - uses: ./.github/actions/install-ffmpeg
       if: ${{ inputs.ffmpeg == 'true' }}
@@ -160,7 +181,8 @@ runs:
         # shellcheck disable=SC2012
         ls "$HOME/.rustup/toolchains/"*"/bin" | tr '\n' ' '; echo; cargo --version
         echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-    # the build-cache shim serves compiles from the bucket through its own WebDAV endpoint, so sccache needs no key here; a failed download leaves compiles uncached
-    - uses: ./.github/actions/install-sccache
+    - uses: ./.github/actions/package-cache
       if: ${{ inputs.rust == 'true' }}
-      continue-on-error: true
+      with:
+        manager: cargo
+        mode: restore

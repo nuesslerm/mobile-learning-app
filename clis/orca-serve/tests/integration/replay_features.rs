@@ -56,6 +56,39 @@ fn features() -> Vec<(String, Vec<String>)> {
     out
 }
 
+/// `REPLAY_SHARD=<i>/<n>` (1-based): the slice of a crate's rows this run replays, so one long crate is `n` Nx tasks `replay-<crate>:<i>`; unset runs every row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shard {
+    index: usize,
+    count: usize,
+}
+
+impl Shard {
+    fn parse(spec: &str) -> Option<Shard> {
+        let (i, n) = spec.split_once('/')?;
+        let (index, count): (usize, usize) = (i.parse().ok()?, n.parse().ok()?);
+        (count > 0 && (1..=count).contains(&index)).then_some(Shard { index, count })
+    }
+
+    fn from_env() -> Option<Shard> {
+        let spec = std::env::var("REPLAY_SHARD").ok().filter(|s| !s.is_empty())?;
+        Some(Shard::parse(&spec).unwrap_or_else(|| panic!("REPLAY_SHARD={spec:?} is not <i>/<n> with 1 <= i <= n")))
+    }
+
+    fn keeps(shard: Option<Shard>, position: usize) -> bool {
+        shard.is_none_or(|s| position % s.count == s.index - 1)
+    }
+
+    /// The state-changing cases share one host in cassette order and cannot be cut: they go whole to the last slice.
+    fn keeps_whole(shard: Option<Shard>) -> bool {
+        shard.is_none_or(|s| s.index == s.count)
+    }
+
+    fn suffix(shard: Option<Shard>) -> String {
+        shard.map_or(String::new(), |s| format!("-{}of{}", s.index, s.count))
+    }
+}
+
 fn claims(rows: &[String], row: &str) -> bool {
     rows.iter().any(|p| row.starts_with(p.as_str()))
 }
@@ -68,13 +101,31 @@ fn interactions(set: &Path) -> Vec<serde_json::Value> {
     std::fs::read_to_string(set.join("interactions.jsonl")).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
+/// A slice's share of a set's compared interactions, in cassette order: its round-robin share of the stateless ones, and the crawl's state-changing group whole on the last slice.
+fn slice_of(interactions: &[serde_json::Value], crawl: bool, shard: Option<Shard>) -> Vec<serde_json::Value> {
+    let writes = |i: &serde_json::Value| crawl && has(i, "state:write");
+    let mut position = 0;
+    interactions
+        .iter()
+        .filter(|i| {
+            if writes(i) {
+                return Shard::keeps_whole(shard);
+            }
+            position += 1;
+            Shard::keeps(shard, position - 1)
+        })
+        .cloned()
+        .collect()
+}
+
 fn replay(id: &str) {
     let started = std::time::Instant::now();
     let rows = features().into_iter().find(|(name, _)| name == id).unwrap_or_else(|| panic!("no crate declares replay rows as {id}")).1;
     let base = candidate_dir().join("cassettes");
     let scratch_dir = scratch("recorded");
     let out_root = out_dir(&scratch_dir);
-    let out = out_root.join(id);
+    let shard = Shard::from_env();
+    let out = out_root.join(format!("{id}{}", Shard::suffix(shard)));
     let (mut table, mut failures) = (Vec::new(), Vec::new());
     let mut trace_tests: Vec<serde_json::Value> = Vec::new();
     let mut compared_total = 0;
@@ -89,6 +140,10 @@ fn replay(id: &str) {
             continue;
         }
         compared_total += interactions.len();
+        let interactions = slice_of(&interactions, name == CRAWL, shard);
+        if interactions.is_empty() {
+            continue;
+        }
         let ids = |keep: &dyn Fn(&serde_json::Value) -> bool| interactions.iter().filter(|i| keep(i)).map(|i| i["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
         // the crawl's reads share one host and its state-changing cases another, in cassette order, as the VM recording shared one server
         let groups = if name == CRAWL { vec![ids(&|i| !has(i, "state:write")), ids(&|i| has(i, "state:write"))] } else { vec![ids(&|_| true)] };
@@ -181,4 +236,32 @@ fn every_row_of_every_replayed_set_is_claimed_by_a_crate() {
         }
     }
     assert!(unclaimed.is_empty(), "rows no crate's [package.metadata.integration.replay] rows claims: {unclaimed:?}");
+}
+
+#[test]
+fn the_slices_of_a_crate_replay_every_interaction_exactly_once() {
+    // Given each crate's compared interactions of each set, When they are cut into 1 to 5 slices, Then each interaction is replayed by exactly one slice
+    for (id, rows) in features() {
+        for name in sets() {
+            let all: Vec<serde_json::Value> = interactions(&candidate_dir().join("cassettes").join(&name)).into_iter().filter(|i| !has(i, "nondeterministic") && claims(&rows, i["row"].as_str().unwrap_or_default())).collect();
+            let ids = |v: Vec<serde_json::Value>| {
+                let mut ids: Vec<String> = v.iter().map(|i| i["id"].as_str().unwrap().to_string()).collect();
+                ids.sort();
+                ids
+            };
+            let whole = ids(slice_of(&all, name == CRAWL, None));
+            assert_eq!(whole.len(), all.len(), "{id} {name}: the unsliced run holds every interaction");
+            for count in 1..=5 {
+                let sliced: Vec<serde_json::Value> = (1..=count).flat_map(|index| slice_of(&all, name == CRAWL, Some(Shard { index, count }))).collect();
+                assert_eq!(ids(sliced), whole, "{id} {name}: {count} slices");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_shard_spec_is_one_based_and_within_its_count() {
+    // Given spec strings, Then only <i>/<n> with 1 <= i <= n is a slice
+    assert_eq!(Shard::parse("2/3"), Some(Shard { index: 2, count: 3 }));
+    assert_eq!([Shard::parse("0/3"), Shard::parse("4/3"), Shard::parse("1/0"), Shard::parse("x")], [None; 4]);
 }

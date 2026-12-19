@@ -1,9 +1,8 @@
 Usage: wf test [options] <run|prepare|backends|drift|publish|results|goldens|ios-visual|prepare-ios> [args]
 
-The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harness (`wf android test` / `wf browser test`).
-A runbook is something else: plain text an agent drives. There is no queue: CI's plan job (`wf ci plan`) writes the plan once and
-each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2e-tests, deployment-verification-tests, browser-e2e-tests, android-e2e-tests) runs its part
-with `wf test run --stage`.
+The e2e tests are scripted Lua tests in e2e/<name>.lua. CI setup pins the Nx tasks and their lane assignments.
+`wf test run --lane <lane>` runs the exact tasks in the lane, whose name comes from its Nx tags.
+`wf test run --lane deployment-verification` prepares cached probe executables and checks deployed services and their expected revisions on a manual run.
 
 Actions:
   prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
@@ -27,27 +26,17 @@ Actions:
                          for 95% exact agreement. --capture <png> replaces --device and --expect for a recorded frame.
   run --performance [--db <file>] [--profile <name>] [--send] [--merge <file> | --catalog | --report <html> | --prune [--keep-days <n>] [--keep-runs <n>] | --serve [--host <addr>] [--port <n>] | --check-screens]
                          Measure Orca and T3 integration workloads, or import CI history.
-  run --stage <stage> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
-                         run one stage of a plan (default: plan HEAD~1..HEAD) through the workspace's Nx cache: a task whose
-                         inputs hash the same as an earlier pass is replayed, the rest run. A package stage runs each kind's
-                         target over its packages (`nx run-many -t <script> -p a,b --parallel <n>`, default 4; the flow call also runs
-                         the crates' `cargo-flow`; the integration-tests stage runs test:integration and a crate's `cargo-integration`, the cli-e2e-tests stage the crates' `cargo-e2e` (a crate reached only through a dependency runs `cargo-e2e-smoke`: the same suite without its compare tests, or nothing when its suite is the live-model compare one, `tests/e2e/compare.rs`), one project at a time),
-                         every kind even after a red one, and prints {ok, stage, kinds:[{kind, target, projects, verdict,
-                         durationS}], expectedRevisions}; the deployment-verification-tests stage also hands its tests WF_EXPECTED_REVISIONS
-                         ({service: commit}) and lists them as expectedRevisions [{app, commit, why}]: the pushed commit, or the
-                         commit the service's running image was built from while the push left its package graph alone (the rule
-                         of `wf ci plan legs`), and the pushed one when the service cannot be asked. An e2e stage hands its
-                         focused tests to `nx run-many -t e2e-<platform>`: a test runs
-                         when its script, goldens, features (header `features:`, their libraries), the app shell,
-                         lockfile or patches changed (a service has its own deployment verification), and otherwise replays its last pass with that
-                         pass's runs; it prints a line per test {test, cached, ok, units, fromSha} and then {ok, stage, ran,
-                         cached, units, warms}. --probe only prints {ok, stage, ran, cached, why} (nothing runs; why holds, per missing test, the nearest earlier run and the inputs that differ, `expired` or `never-stored`: schema in `wf cache nx --help`), so the job boots
-                         the device only when a test runs; test flags after `--` always run fresh, and so does --fresh (every
-                         task of the stage again whatever Nx cached: the nightly CI audit's second pass, .github/workflows/
-                         ci-audit.yml). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
-                         goes to one part; the parts are dealt out by sorted name, so the n machines of a stage agree and together run each once). Nx also reads and writes the shared build cache through a loopback shim
-                         this command starts (`wf cache --help`); --fresh never starts it. No nx in the workspace is
-                         an error (pnpm install). Exit 0 only when everything passed
+  run --lane <lane> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
+                         run a graph lane. Without --plan, plan HEAD~1..HEAD from the current Nx graph. Use a plan from
+                         `wf ci plan tests --lanes` for local execution or a setup plan for an exact shard. --count reads
+                         a pinned deal or sizes the local plan from pinned weights. --probe reports browser or device replays.
+                         Nx replays tasks with matching inputs and runs the rest. Package lanes group exact targets by project set,
+                         with --parallel defaulting to 4. Integration and CLI e2e tasks run one at a time. The lane attempts every
+                         batch and prints {ok, lane, kinds:[{kind, target, projects, verdict, durationS}], expectedRevisions}.
+                         Nx restores or prepares the deployment probe executables. The lane runs them against the live service on every invocation and passes WF_EXPECTED_REVISIONS by service name.
+                         Browser and device lanes print {ok, lane, ran, cached, units, warms}. --probe prints which tests would run
+                         and why. --fresh or test flags after -- give browser and device tests a nonce while keeping Nx and the shared
+                         build cache enabled. --shard <i>/<n> selects the i-th part of the pinned assignment and verifies its count.
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|ios|browser] [--sha S] [--out DIR] [--serial S] [--device iOS-UDID] [--case name] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
@@ -74,8 +63,8 @@ Actions:
                          WF_TEST_PUBLISH=1 publishes each run as a bundle. Prints one line per run and then the summary;
                          exit 0 only when every run passed.
   prepare --web [--force]
-                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm --filter
-                         mla-tamagui run export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
+                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm exec nx run
+                         mla-tamagui:export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
                          resolve to original lines) and the EXPO_PUBLIC_* values of the environment baked in (CI sets the backend hosts and
                          token), stamped with a hash of the app inputs it was built from: the app, its libraries and
                          every workspace package the lockfile links it to, tests and docs aside (wf-export.json). An export in place with
@@ -119,7 +108,7 @@ Actions:
                          its own cargo tasks on the platform alone, a dependent never inherits it. --pins checks node,
                          pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
                          .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
-                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; the weekly audit runs it
+                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; a CI step can run it
   publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
                          CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir

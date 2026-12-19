@@ -13,6 +13,8 @@ applies_when:
 tags: [ci, queueing, proven-work, head-only, cache, runners]
 ---
 
+> Historical design. The compiled workflow uses Nx task replay and setup-pinned lane assignments. The owner dropped predicted-hit shards in [issue #131](https://github.com/nuesslerm/mobile-learning-app/issues/131).
+
 ## Decisions
 
 Written before the code (issue #83, Q4 (4)); the verbs and the workflow edits follow it.
@@ -46,7 +48,7 @@ Each job restores each layer once.
 
 ## Proof
 
-`clis/pipeline/tests/flow/ci_proven.rs` (the verb against a fake Actions cache API), `ci_setup_cost.rs` and `pipeline.rs` (the workflow's structure), `ci_plan.rs` (the union of shards equals the plan's unit list). Hosted proof, over several pushes in a row: `CI_RUN` runner seconds per push before and after, and the `proven` list of `wf ci proven` in the plan job's log.
+The original flow tests covered a fake Actions cache API, the workflow structure and the complete set of sharded units. Hosted proof compared `CI_RUN` runner seconds per push and the `proven` list from the plan job logs.
 
 ## What only a hosted run proves
 

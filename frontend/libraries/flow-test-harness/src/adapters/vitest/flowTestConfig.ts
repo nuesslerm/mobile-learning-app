@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { defineConfig, mergeConfig, type UserConfig } from 'vitest/config';
+import { configDefaults, defineConfig, mergeConfig, type UserConfig } from 'vitest/config';
 
 import { FlowReporter } from './flowReporter';
 
@@ -239,8 +239,9 @@ export async function flowTestConfig(
     },
   } as NonNullable<UserConfig['plugins']>[number]);
 
-  const reportDir =
-    options.report?.dir ?? path.join(options.packageDir, '.flow-report');
+  const { NX_TASK_TARGET_PROJECT: project, NX_TASK_TARGET_TARGET: target, FLOW_SKIN: skin } = process.env;
+  const task = project && target ? [project, target, ...(skin ? [skin] : [])].map(encodeURIComponent) : [];
+  const reportDir = options.report?.dir ?? process.env.WF_TEST_OUTPUT_DIR ?? path.join(options.packageDir, '.flow-report', ...task);
   const debugOut =
     process.env.FLOW_DEBUG_OUT ?? path.join(reportDir, 'debug.jsonl');
   const reporter = new FlowReporter({
@@ -312,7 +313,9 @@ export async function flowTestConfig(
   // mergeConfig's overloads are keyed on the record types it is given; passing
   // defineConfig's return union collapses the second parameter to `never`, so
   // both sides are narrowed to UserConfig for the merge.
-  return options.overrides
+  const config = options.overrides
     ? (mergeConfig(base as UserConfig, options.overrides) as UserConfig)
     : (base as UserConfig);
+  const owned = process.env.WF_FLOW_TEST_PATHS;
+  return owned ? { ...config, test: { ...config.test, include: JSON.parse(owned) as string[], exclude: configDefaults.exclude } } : config;
 }

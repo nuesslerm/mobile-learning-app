@@ -3136,6 +3136,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tiny_http",
+ "waits 0.3.1",
 ]
 
 [[package]]
@@ -5320,7 +5321,6 @@ dependencies = [
  "deploy",
  "fuzzer-store",
  "harness-flow",
- "knowledge",
  "perf-stream",
  "pipeline",
  "rca",

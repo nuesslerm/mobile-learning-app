@@ -1,8 +1,7 @@
 //! `wf cache` and the loopback shim that gives Nx the shared build cache (plan `docs/plans/blob-cache/plan.md`). The shim runs where
-//! Nx runs: `wf test run --stage` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
+//! Nx runs: `wf test run --lane` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
 //! is done. Whether a run may write is `write_allowed`, the one decision for the sandbox, the pre-commit gate and CI.
 mod admin;
-mod azure;
 mod drivers;
 mod metro;
 mod pnpm;
@@ -14,17 +13,90 @@ use blob_cache::stores::{self, ConfigError, BUILD_CACHE};
 use blob_cache::Stores;
 use blob_cache::domain::{self, Budget, Generation, Kind, Pins, Refusal, WriteFacts};
 use blob_cache::domain::Stats;
-use blob_cache::{Cache, NxServer, SccacheServer, Writes};
+use blob_cache::{placement, Cache, NxServer, Put, SccacheServer, Writes};
 use crate::infrastructure::ci_metrics::{self, Gauges};
+use serde_json::{json, Value};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
+
+/// The providers this process dropped for their hard stop, so the session record can say so.
+static STOPPED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn note_stopped(provider: &str) {
+    let mut stopped = STOPPED.lock().unwrap_or_else(|e| e.into_inner());
+    if !stopped.iter().any(|p| p == provider) {
+        stopped.push(provider.to_string());
+    }
+}
 use std::sync::Arc;
 use std::time::Instant;
 
 /// The build cache's stores from the environment, then the vault: `Ok(None)` is no store declared, a run with no shared cache.
 pub fn open_stores(write: bool) -> Result<Option<Stores>, ConfigError> {
     let values = secrets::load_values(&stores::keys(&BUILD_CACHE, write));
-    stores::open(&BUILD_CACHE, write, &|key| values.get(key).cloned().flatten(), cli_http::Via::Environment)
+    Ok(stores::open(&BUILD_CACHE, write, &|key| values.get(key).cloned().flatten(), cli_http::Via::Environment)?.map(placed).filter(|stores| !stores.is_empty()))
+}
+
+/// `WF_CACHE_WRITE_COPIES` sets how many stores a write lands on; `WF_CACHE_USAGE`, a file holding a `wf ci cost` line, weighs the stores
+/// with each provider's use this month. Every job of a run must see the same values (or none), or their orders differ and reads cost more.
+fn placed(mut stores: Stores) -> Stores {
+    if let Ok(text) = std::env::var("WF_CACHE_WRITE_COPIES") {
+        match text.trim().parse::<usize>() {
+            Ok(copies) if copies > 0 => stores = stores.with_copies(copies),
+            _ => eprintln!("wf: WF_CACHE_WRITE_COPIES is not a whole number above 0; the committed writeCopies applies"),
+        }
+    }
+    if let Some(path) = std::env::var_os("WF_CACHE_USAGE").filter(|p| !p.is_empty()) {
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let costs = serde_json::from_str::<serde_json::Value>(&text).ok().or_else(|| text.lines().rev().find_map(|line| serde_json::from_str(line).ok()));
+        match costs {
+            Some(costs) => {
+                stores = shut_down_when_stopped(stores, placement::stopped(&costs));
+                stores = stores.with_usage(&placement::used_from_costs(&costs));
+            }
+            None => eprintln!("wf: WF_CACHE_USAGE names no readable `wf ci cost` line; the stores are weighed by list price alone"),
+        }
+    }
+    shut_down_when_stopped(stores, published_stops())
+}
+
+/// A store in use that reached its hard stop shuts the whole shared cache down for the run: reads and writes never move to the other providers, so one key
+/// is never served from two places and a stop cannot push the load onto the next provider. A stop on a provider the run does not use changes nothing.
+fn shut_down_when_stopped(stores: Stores, over: Vec<String>) -> Stores {
+    let held = stores.providers();
+    let hit: Vec<&String> = over.iter().filter(|p| held.contains(&p.as_str())).collect();
+    if hit.is_empty() {
+        return stores;
+    }
+    for provider in hit {
+        eprintln!("wf: the {provider} cache reached its hard stop this month; the shared cache is off for this run");
+        note_stopped(provider);
+    }
+    stores.without("")
+}
+
+/// The providers the budget check published as over their hard stop. Only a hosted run reads them, once per job (a file in the runner's temp dir keeps the answer for half an hour);
+/// the shared database not answering, a missing table or a list older than three days stops nothing, and says so.
+fn published_stops() -> Vec<String> {
+    if std::env::var_os("GITHUB_ACTIONS").is_none() {
+        return Vec::new();
+    }
+    let kept = std::env::var_os("RUNNER_TEMP").map(|dir| Path::new(&dir).join("cache-budget.json"));
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    if let Some(saved) = kept.as_ref().and_then(|file| std::fs::read_to_string(file).ok()).and_then(|text| serde_json::from_str::<Value>(&text).ok()) {
+        if saved["at"].as_u64().is_some_and(|at| now.saturating_sub(at) < 1800) {
+            return saved["over"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_string)).collect();
+        }
+    }
+    let over = crate::infrastructure::ci_store::stopped_providers().unwrap_or_else(|why| {
+        eprintln!("wf: the published cache budget is unreadable ({}); no provider is stopped", why.lines().next().unwrap_or_default());
+        Vec::new()
+    });
+    if let Some(file) = kept {
+        let _ = std::fs::write(file, json!({"at": now, "over": over}).to_string());
+    }
+    over
 }
 
 /// What counts as a change when the guard asks whether the tree is clean.
@@ -131,6 +203,7 @@ pub struct Shim {
     compiles: Option<Compiles>,
     disk_compiles: bool,
     started: Instant,
+    required_nx: bool,
 }
 
 /// Which layers a shim serves.
@@ -178,56 +251,33 @@ pub(crate) fn disabled<T>(why: &str) -> Option<T> {
 
 impl Shim {
     /// Starts the configured Nx and sccache drivers for this run.
-    pub fn start(root: &Path, scope: Scope) -> Option<Shim> {
+    pub fn start(root: &Path, scope: Scope) -> Result<Option<Shim>, String> {
         Shim::start_with(root, scope, Layers { nx: true, sccache: true })
     }
 
     /// `start` for the layers a caller names: `wf cache nx -- <cmd>` serves Nx only, `wf cache sccache -- <cmd>` compiles only.
-    pub fn start_with(root: &Path, scope: Scope, layers: Layers) -> Option<Shim> {
-        let drivers::Drivers { nx, sccache } = match drivers::Drivers::load() {
-            Ok(drivers) => drivers,
-            Err(why) => return disabled(&why),
-        };
+    pub fn start_with(root: &Path, scope: Scope, layers: Layers) -> Result<Option<Shim>, String> {
+        let drivers::Drivers { nx, sccache } = drivers::Drivers::load()?;
         let budget = Budget::committed();
-        let disk_compiles = layers.sccache && sccache == drivers::Sccache::Disk
-            && std::env::var_os("RUSTC_WRAPPER").is_none() && sccache_on_path();
+        let disk_compiles = layers.sccache && sccache == drivers::Sccache::Disk && std::env::var_os("RUSTC_WRAPPER").is_none();
         let blob_nx = layers.nx && matches!(nx, drivers::Nx::Blob);
         let blob_compiles = layers.sccache && sccache == drivers::Sccache::Blob;
-        let mut shim = Shim { server: None, cache: None, compiles: None, disk_compiles, started: Instant::now() };
+        let mut shim = Shim { server: None, cache: None, compiles: None, disk_compiles, started: Instant::now(), required_nx: blob_nx };
         if blob_nx || blob_compiles {
-            if let Some((stores, writes)) = blob_store(root, scope, budget) {
-                let cache = Arc::new(Cache::open(stores.clone(), budget.clone(), writes.clone()));
-                if blob_compiles {
-                    shim.compiles = compiles(stores, budget, &writes, cache.generation());
-                }
-                if blob_nx {
-                    shim.serve_nx(cache.clone());
-                }
-                shim.cache = Some(cache);
+            let (stores, writes) = blob_store(root, scope, budget)?;
+            let cache = Arc::new(Cache::open(stores.with_own_counts(), budget.clone(), writes.clone()));
+            healthy(&cache.stats())?;
+            let health = Cache::with_generation(stores.with_own_counts(), budget.clone(), writes.clone(), cache.generation());
+            probe(&health, &writes)?;
+            if blob_compiles {
+                shim.compiles = Some(compiles(stores.with_own_counts(), budget, &writes, cache.generation())?);
             }
-        }
-        if let (true, drivers::Nx::Azure { account, hosted }) = (layers.nx && budget.enabled, nx) {
-            match azure::open(root, scope, &account, hosted) {
-                Ok((stores, writes)) => {
-                    // The Azure namespace has no mutable generation pointer.
-                    let cache = Arc::new(Cache::with_generation(stores, budget.clone(), writes, Generation::default()));
-                    shim.serve_nx(cache.clone());
-                    shim.cache = Some(cache);
-                }
-                Err(why) => {
-                    eprintln!("wf: Azure Nx cache unavailable, {why}; using the local Nx cache");
-                    ci_metrics::event("warn", "cache.shim.disabled", &[("reason", why.to_string())]);
-                }
+            if blob_nx {
+                shim.server = Some(NxServer::start(cache.clone()).map_err(|error| format!("required Nx cache did not start: {error}"))?);
             }
+            shim.cache = Some(cache);
         }
-        (shim.server.is_some() || shim.compiles.is_some() || shim.disk_compiles).then_some(shim)
-    }
-
-    fn serve_nx(&mut self, cache: Arc<Cache<Stores>>) {
-        match NxServer::start(cache) {
-            Ok(server) => self.server = Some(server),
-            Err(error) => eprintln!("wf: build cache not started, {error}"),
-        }
+        Ok((shim.server.is_some() || shim.compiles.is_some() || shim.disk_compiles).then_some(shim))
     }
 
     /// What the Nx child needs: the server, its token, and the loopback kept out of the proxy the sandbox sets; and, where sccache runs,
@@ -250,99 +300,189 @@ impl Shim {
     }
 }
 
-fn blob_store(root: &Path, scope: Scope, budget: &Budget) -> Option<(Stores, Writes)> {
+fn blob_store(root: &Path, scope: Scope, budget: &Budget) -> Result<(Stores, Writes), String> {
     if let Some(why) = switched_off(budget) {
-        return disabled(why);
+        return Err(format!("required blob cache is disabled: {why}"));
     }
     let mut writes = writes_for(root, scope, "shim");
     if let (Writes::Allowed, Some(why)) = (&writes, secrets::write_urls_refused()) {
         writes = Writes::ReadOnly(why);
     }
     match open_stores(matches!(writes, Writes::Allowed)) {
-        Ok(Some(stores)) => Some((stores, writes)),
-        Ok(None) => disabled("no store declared"),
-        Err(ConfigError::Missing(_)) => disabled("no link"),
-        Err(error) => disabled(&format!("the store config is invalid: {error}")),
+        Ok(Some(stores)) => Ok((stores, writes)),
+        Ok(None) => Err("required blob cache has no store declared".into()),
+        Err(error) => Err(format!("required blob cache configuration failed: {error}")),
+    }
+}
+
+fn probe(cache: &Cache<Stores>, writes: &Writes) -> Result<(), String> {
+    let name = format!("required-{}-{}", std::process::id(), wf_kit::time::now_ms());
+    let key = cache.key(Kind::Probe, &name).map_err(|_| "required cache probe key was refused")?;
+    if matches!(writes, Writes::Allowed) {
+        if !matches!(cache.put(&key, name.as_bytes(), false), Put::Stored | Put::Exists) {
+            return Err("required cache could not write its probe".into());
+        }
+        if cache.fetch(&key).ok().flatten().as_deref() != Some(name.as_bytes()) {
+            return Err("required cache could not read back its probe".into());
+        }
+    } else {
+        cache.fetch(&key).map_err(|why| format!("required cache read probe failed: {}", why.as_str()))?;
+    }
+    healthy(&cache.stats())
+}
+
+fn healthy(stats: &Stats) -> Result<(), String> {
+    if stats.last_failure.is_some() || stats.degraded.is_some() || stats.dropped_puts > 0
+        || stats.seeded.as_ref().is_some_and(|seeded| seeded.present != seeded.checked) {
+        Err("required cache failed a store operation or lost a write; see cache statistics".into())
+    } else {
+        Ok(())
+    }
+}
+
+fn log_session(kind: &str, seconds: f64, store: Value, compiler: Option<CompilerCounts>, webdav: Value, result: &Result<(), String>) {
+    ci_metrics::wide_event(if result.is_ok() { "info" } else { "error" }, "cache.session.finished", json!({
+        "schemaVersion": 1,
+        "kind": kind,
+        "outcome": if result.is_ok() { "ok" } else { "error" },
+        "reason": result.as_ref().err(),
+        "durationMs": (seconds * 1000.0).round(),
+        "runId": std::env::var("GITHUB_RUN_ID").ok(),
+        "runAttempt": std::env::var("GITHUB_RUN_ATTEMPT").ok().and_then(|value| value.parse::<u32>().ok()),
+        "job": std::env::var("WF_CI_JOB_NAME").or_else(|_| std::env::var("GITHUB_JOB")).ok(),
+        "commit": std::env::var("GITHUB_SHA").ok(),
+        "store": store,
+        "stoppedProviders": STOPPED.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+        "compiler": compiler.map(|counts| json!({"hits": counts.hits, "misses": counts.misses, "writeErrors": counts.write_errors})),
+        "webdav": webdav,
+    }));
+}
+
+impl Shim {
+    pub fn finish(mut self) -> Result<(), String> {
+        self.drain()
+    }
+
+    fn drain(&mut self) -> Result<(), String> {
+        let nx = self.server.take().map(NxServer::stop).is_some();
+        let seconds = self.started.elapsed().as_secs_f64();
+        let mut gauges = Gauges::new();
+        let mut result = Ok(());
+        if let Some(cache) = self.cache.take() {
+            cache.verify_written();
+            let stats = cache.stats();
+            let json = stats.to_json();
+            crate::infrastructure::cache_runs::record(&json);
+            let health = healthy(&stats);
+            log_session(if nx { "nx" } else { "shared" }, seconds, json, None, Value::Null, &health);
+            if self.required_nx { result = health; }
+            if nx {
+                gauges.store("nx", &stats).set("ci.cache.step_seconds", "nx", "run", seconds);
+            }
+        }
+        if let Some(compiles) = self.compiles.take() {
+            let stopped = stop_sccache(&compiles);
+            let served = compiles.server.served();
+            let failures = compiles.server.failures();
+            compiles.server.stop();
+            compiles.cache.verify_written();
+            let stats = compiles.cache.stats();
+            let mut health = healthy(&stats);
+            if failures > 0 { health = Err("required compiler cache refused a request".into()); }
+            gauges.store("sccache", &stats).set("ci.cache.step_seconds", "sccache", "run", seconds);
+            let compiler = match stopped {
+                Ok(counts) => {
+                    if counts.write_errors > 0 { health = Err("required compiler cache lost writes".into()); }
+                    for (outcome, n) in [("hit", counts.hits), ("miss", counts.misses), ("write-error", counts.write_errors)] {
+                        gauges.set("ci.cache.requests", "sccache-compiler", outcome, n as f64);
+                    }
+                    Some(counts)
+                }
+                Err(why) => {
+                    health = Err(why);
+                    None
+                }
+            };
+            log_session("sccache", seconds, stats.to_json(), compiler, json!({"gets": served.gets, "puts": served.puts, "failures": failures}), &health);
+            if health.is_err() {
+                result = health;
+            }
+        }
+        gauges.send();
+        result
     }
 }
 
 impl Drop for Shim {
     fn drop(&mut self) {
-        let nx = self.server.take().map(NxServer::stop).is_some();
-        let seconds = self.started.elapsed().as_secs_f64();
-        let mut gauges = Gauges::new();
-        if let Some(cache) = &self.cache {
-            cache.verify_written();
-            let stats = cache.stats();
-            let json = stats.to_json();
-            eprintln!("wf: build cache {json}");
-            crate::infrastructure::cache_runs::record(&json);
-            if nx {
-                store_events("nx", &stats);
-                gauges.store("nx", &stats).set("ci.cache.step_seconds", "nx", "run", seconds);
-            }
+        if self.server.is_some() || self.cache.is_some() || self.compiles.is_some() {
+            if let Err(why) = self.drain() { wf_kit::wf_err!("wf: {why}"); }
         }
-        if let Some(compiles) = self.compiles.take() {
-            let counts = stop_sccache(&compiles);
-            let served = compiles.server.served();
-            compiles.cache.verify_written();
-            let stats = compiles.cache.stats();
-            eprintln!("wf: compile cache {}", serde_json::json!({ "gets": served.gets, "puts": served.puts, "store": stats.to_json() }));
-            compiles.server.stop();
-            store_events("sccache", &stats);
-            gauges.store("sccache", &stats).set("ci.cache.step_seconds", "sccache", "run", seconds);
-            for (result, n) in counts {
-                gauges.set("ci.cache.requests", "sccache-compiler", result, n);
-            }
-        }
-        gauges.send();
     }
 }
 
-/// The sccache layer, when `sccache` is installed and a port is free; otherwise compiles stay uncached and one line says why.
-fn compiles(stores: Stores, budget: &Budget, writes: &Writes, generation: Generation) -> Option<Compiles> {
+pub fn finish(shim: Option<Shim>, child_code: i32) -> i32 {
+    if let Some(shim) = shim {
+        if let Err(why) = shim.finish() {
+            wf_kit::wf_err!("wf: {why}");
+            return if child_code == 0 { 1 } else { child_code };
+        }
+    }
+    child_code
+}
+
+/// Starts the required compiler cache before any child can compile.
+fn compiles(stores: Stores, budget: &Budget, writes: &Writes, generation: Generation) -> Result<Compiles, String> {
     if !sccache_on_path() {
-        eprintln!("wf: compile cache not used, sccache is not on PATH");
-        return None;
+        return Err("required compiler cache needs sccache on PATH".into());
     }
     let cache = Arc::new(Cache::with_generation(stores, budget.for_kind_run(Kind::Sccache), writes.clone(), generation));
-    let server = SccacheServer::start(cache.clone()).ok()?;
-    let compiles = Compiles { server, cache, port: free_port()? };
-    start_sccache(&compiles);
-    Some(compiles)
+    let server = SccacheServer::start(cache.clone()).map_err(|error| format!("required compiler cache listener failed: {error}"))?;
+    let compiles = Compiles { server, cache, port: free_port().ok_or("required compiler cache has no available port")? };
+    if let Err(why) = start_sccache(&compiles) {
+        let _ = stop_sccache(&compiles);
+        return Err(why);
+    }
+    Ok(compiles)
 }
 
 /// Starts the sccache server before any compile does. Left to the first `sccache rustc` it is started by whichever of a dozen
 /// parallel crates asks first, and the others give up after five seconds of refused connections when the VM is busy (12 flow
 /// tasks failed at once on 30 Oct); started here, with the same settings, every compile finds it running.
-fn start_sccache(compiles: &Compiles) {
+fn start_sccache(compiles: &Compiles) -> Result<(), String> {
     let started = waits::status(Command::new("sccache")
         .arg("--start-server")
         .env("SCCACHE_SERVER_PORT", compiles.port.to_string())
+        .env("SCCACHE_IDLE_TIMEOUT", "0")
         .env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url())
         .env("SCCACHE_WEBDAV_TOKEN", compiles.server.token())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null()), std::time::Duration::from_secs(1800));
     if !started.is_ok_and(|status| status.success()) {
-        eprintln!("wf: the compile cache server did not start; the first compile will try to");
+        return Err("required compiler cache server did not start".into());
     }
+    Ok(())
 }
 
-/// Stops the sccache server of this run and prints its own hit and miss counts, the numbers a cold-versus-warm comparison needs.
-fn stop_sccache(compiles: &Compiles) -> Vec<(&'static str, f64)> {
+struct CompilerCounts {
+    hits: u64,
+    misses: u64,
+    write_errors: u64,
+}
+
+fn stop_sccache(compiles: &Compiles) -> Result<CompilerCounts, String> {
     let port = compiles.port.to_string();
-    let stats = waits::output(Command::new("sccache").arg("--show-stats").env("SCCACHE_SERVER_PORT", &port).env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url()).stdin(Stdio::null()), std::time::Duration::from_secs(600));
-    let mut counts = Vec::new();
-    if let Ok(out) = stats {
-        let text = String::from_utf8_lossy(&out.stdout);
-        let pick = |label: &str| text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split_whitespace().last()).unwrap_or("0").to_string();
-        let (hits, misses, errors) = (pick("Cache hits  "), pick("Cache misses  "), pick("Cache write errors"));
-        eprintln!("wf: sccache {}", serde_json::json!({ "hits": hits, "misses": misses, "writeErrors": errors }));
-        counts = vec![("hit", hits.parse().unwrap_or(0.0)), ("miss", misses.parse().unwrap_or(0.0)), ("write-error", errors.parse().unwrap_or(0.0))];
+    let stats = waits::output(Command::new("sccache").arg("--stop-server").env("SCCACHE_SERVER_PORT", &port).env("SCCACHE_WEBDAV_ENDPOINT", compiles.server.url()).stdin(Stdio::null()), std::time::Duration::from_secs(600));
+    let out = stats.map_err(|_| "required compiler cache did not report final statistics")?;
+    if !out.status.success() { return Err("required compiler cache did not stop cleanly".into()); }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let pick = |label: &str| text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split_whitespace().last()).and_then(|v| v.parse::<u64>().ok()).ok_or_else(|| format!("required compiler cache did not report {label}"));
+    let (hits, misses, write_errors) = (pick("Cache hits  ")?, pick("Cache misses  ")?, pick("Cache write errors")?);
+    if (hits > 0 || misses > 0) && write_errors == 0 && compiles.server.served().gets == 0 {
+        return Err("compiler requests bypassed the required shared cache".into());
     }
-    let _ = waits::status(Command::new("sccache").arg("--stop-server").env("SCCACHE_SERVER_PORT", &port).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()), std::time::Duration::from_secs(1800));
-    counts
+    Ok(CompilerCounts { hits, misses, write_errors })
 }
 
 /// The env a run gives Nx: the shim's, or nothing.
@@ -371,5 +511,34 @@ pub fn run(args: &[String]) -> Option<i32> {
         "nx" => wrap::run("nx", rest, Layers { nx: true, sccache: false }),
         "sccache" => wrap::run("sccache", rest, Layers { nx: false, sccache: true }),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use super::*;
+
+    fn two_providers() -> Stores {
+        let list = "s3://a/p?endpoint=https://r2.example&credential=r2,s3://b/p?endpoint=https://b2.example&credential=b2";
+        let lookup = move |key: &str| match key {
+            "BUILD_CACHE_READ_STORES" => Some(list.to_string()),
+            "BLOB_S3_READ_CREDENTIAL_R2" | "BLOB_S3_READ_CREDENTIAL_B2" => Some("id:secret".to_string()),
+            _ => None,
+        };
+        stores::open(&BUILD_CACHE, false, &lookup, cli_http::Via::Direct).unwrap().unwrap()
+    }
+
+    #[test]
+    fn given_two_providers_when_one_is_over_its_cap_then_no_cache_traffic_is_left() {
+        // When the provider in use reached its hard stop
+        let after = shut_down_when_stopped(two_providers(), vec!["r2".into()]);
+        // Then neither store is used: nothing moves to the other provider
+        assert!(after.is_empty());
+    }
+
+    #[test]
+    fn given_a_stop_on_a_provider_that_is_not_in_the_list_when_applied_then_the_stores_stay() {
+        let after = shut_down_when_stopped(two_providers(), vec!["azure".into()]);
+        assert_eq!(after.len(), 2);
     }
 }

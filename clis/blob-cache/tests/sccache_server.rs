@@ -103,8 +103,44 @@ fn a_request_without_the_token_is_refused_and_an_entry_over_its_cap_is_dropped()
     let wrong = call(&server, "PUT", &path, Some("nope"), b"abc");
     let big = call(&server, "PUT", &path, Some(server.token()), b"12345");
 
-    // Then the first two are 401, the third is acknowledged but the store never holds it
-    assert_eq!((none.0, wrong.0, big.0), (401, 401, 201));
+    // Then the first two are 401, the third is refused and the store never holds it
+    assert_eq!((none.0, wrong.0, big.0), (401, 401, 413));
     assert!(store.get(&Key::new(Kind::Sccache, Generation(0), HASH).unwrap()).unwrap().is_none());
     assert_eq!(server.served().puts, 0);
+}
+
+#[test]
+fn given_a_broken_store_when_reading_and_writing_then_errors_are_not_misses_or_successes() {
+    // Given a store whose credentials are rejected
+    struct Refused;
+    impl BlobStore for Refused {
+        fn get(&self, _: &Key) -> Result<Option<Vec<u8>>, blob_cache::ports::StoreError> {
+            Err(blob_cache::ports::StoreError::Credential("fixture".into()))
+        }
+        fn put(&self, _: &Key, _: &[u8], _: bool) -> Result<blob_cache::ports::PutOutcome, blob_cache::ports::StoreError> {
+            Err(blob_cache::ports::StoreError::Credential("fixture".into()))
+        }
+        fn exists(&self, _: &Key) -> Result<bool, blob_cache::ports::StoreError> { Ok(false) }
+    }
+    let cache = Arc::new(Cache::with_generation(Refused, budget(1 << 20), Writes::Allowed, Generation(0)));
+    let server = SccacheServer::start(cache).unwrap();
+    // When a compiler reads and writes its object
+    let read = call(&server, "GET", &format!("/{HASH}"), Some(server.token()), b"");
+    let write = call(&server, "PUT", &format!("/{HASH}"), Some(server.token()), b"object");
+    // Then both fail explicitly, and completion can refuse to declare the cache healthy
+    assert_eq!((read.0, write.0, server.failures()), (503, 503, 2));
+}
+
+#[test]
+fn given_read_only_policy_when_writing_then_the_store_is_unchanged_without_failure() {
+    // Given a cache permitted to read only
+    let dir = scratch("read-only");
+    let store = Arc::new(DirStore::new(dir.join("store")));
+    let cache = Arc::new(Cache::with_generation(store.clone(), budget(1 << 20), Writes::ReadOnly("PR".into()), Generation(0)));
+    let server = SccacheServer::start(cache).unwrap();
+    // When sccache attempts a write after a miss
+    let write = call(&server, "PUT", &format!("/{HASH}"), Some(server.token()), b"object");
+    // Then policy allows the build without storing untrusted output or declaring a backend failure
+    assert_eq!((write.0, server.failures()), (201, 0));
+    assert!(store.get(&Key::new(Kind::Sccache, Generation(0), HASH).unwrap()).unwrap().is_none());
 }

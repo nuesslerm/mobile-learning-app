@@ -1,6 +1,6 @@
 name: Setup job
 description: >-
-  What a job of pipeline.yml needs before its own steps on a GitHub-hosted runner: the tailnet, toolchains and the wf artifact (the hosted-setup
+  What a job of ci-compiled-graph.yml needs before its own steps on a GitHub-hosted runner: the tailnet, toolchains and the wf artifact (the hosted-setup
   action), or for a job that builds wf itself (`wf-source: none`) only the tailnet and the vault client. The caller has checked the repository out.
 inputs:
   wf-source:
@@ -18,12 +18,6 @@ inputs:
   install:
     description: Run pnpm install
     default: "true"
-  pnpm-cache-driver:
-    description: github-actions archives the pnpm store, disk keeps it on the runner
-    default: github-actions
-  save-pnpm:
-    description: Save the pnpm store to the GitHub Actions cache after the install when the exact key missed
-    default: "false"
   tailnet:
     description: Join the tailnet (false for a job whose tests reach nothing deployed)
     default: "true"
@@ -50,6 +44,10 @@ runs:
         echo "BWS_SERVER_URL=https://vault.bitwarden.eu" >> "$GITHUB_ENV"
 
     - uses: ./.github/actions/mla-registry
+    # the repo-root .cargo/config.toml names sccache as rustc-wrapper, so every job's cargo needs it, whichever lane
+    - uses: ./.github/actions/install-sccache
+    - uses: ./.github/actions/install-actionlint
+      if: ${{ inputs.wf-source != 'none' }}
 
     - uses: ./.github/actions/hosted-dns
       if: ${{ runner.os == 'Linux' }}
@@ -66,8 +64,6 @@ runs:
         ts-client-id: ${{ inputs.ts-client-id }}
         ts-secret: ${{ inputs.ts-secret }}
         install: ${{ inputs.install }}
-        pnpm-cache-driver: ${{ inputs.pnpm-cache-driver }}
-        save-pnpm: ${{ inputs.save-pnpm }}
         clis-artifact: ${{ inputs.artifact }}
         clis-run-id: ${{ inputs.clis-run-id }}
         keep-android: ${{ inputs.keep-android }}

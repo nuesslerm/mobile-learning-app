@@ -158,7 +158,7 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &library_versions {
         wf_kit::wf_err!("wf: library version rule broken ({found})");
     }
-    let db_drift = crate::db_drift::check(root, false, false).findings;
+    let db_drift = crate::db_drift::check(root, false, None).findings;
     for found in &db_drift {
         wf_kit::wf_err!("wf: database package drift ({found})");
     }
@@ -177,6 +177,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     let hook_launcher = crate::hook_launcher::check(root).findings;
     for found in &hook_launcher {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
+    }
+    let build_cache = crate::build_cache::check(root).findings;
+    for found in &build_cache {
+        wf_kit::wf_err!("wf: build cache rule broken ({found})");
     }
     let cargo_inputs = crate::cargo_inputs::check(root).findings;
     for found in &cargo_inputs {
@@ -229,6 +233,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
         // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
         Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
+        // No Rust compile or Nx task runs without its cache: the root cargo config names sccache and nothing turns a cache off (`build_cache`).
+        Budget { name: "build-cache-violations", value: build_cache.len(), limit: 0, gated: true },
         // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
@@ -362,18 +368,7 @@ pub(crate) fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
 
 /// `WF_NX_GRAPH_FILE` names a file holding `nx graph --print` made elsewhere (the CI plan job has the workspace installed, the job that sizes the lanes does not); without it Nx prints the graph.
 fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let printed = match std::env::var("WF_NX_GRAPH_FILE") {
-        Ok(file) => std::fs::read(&file).map_err(|e| format!("cannot read WF_NX_GRAPH_FILE {file}: {e}"))?,
-        Err(_) => {
-            let nx = crate::infrastructure::nx::bin(root)?;
-            let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
-            if !out.status.success() {
-                return Err(format!("nx graph exited {}", out.status.code().unwrap_or(1)));
-            }
-            out.stdout
-        }
-    };
-    let graph: Value = serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))?;
+    let graph = nx_project_graph(root)?;
     let roots: std::collections::HashMap<&str, &str> = graph["graph"]["nodes"].as_object().into_iter().flatten().filter_map(|(n, v)| Some((n.as_str(), v["data"]["root"].as_str()?))).collect();
     Ok(graph["graph"]["dependencies"]
         .as_object()
@@ -381,6 +376,19 @@ fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
         .flatten()
         .flat_map(|(from, deps)| deps.as_array().into_iter().flatten().filter_map(|d| Some((roots.get(from.as_str())?.to_string(), roots.get(d["target"].as_str()?)?.to_string()))).collect::<Vec<_>>())
         .collect())
+}
+
+pub(crate) fn nx_project_graph(root: &Path) -> Result<&'static Value, String> {
+    static GRAPH: std::sync::OnceLock<Result<Value, String>> = std::sync::OnceLock::new();
+    GRAPH.get_or_init(|| read_nx_project_graph(root)).as_ref().map_err(Clone::clone)
+}
+
+fn read_nx_project_graph(root: &Path) -> Result<Value, String> {
+    let printed = match std::env::var("WF_NX_GRAPH_FILE") {
+        Ok(file) => std::fs::read(&file).map_err(|e| format!("cannot read WF_NX_GRAPH_FILE {file}: {e}"))?,
+        Err(_) => super::nx::project_graph_output(root)?.into_bytes(),
+    };
+    serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))
 }
 
 /// Adds the edges between two workspace packages that the manifests do not state: a package whose dependency is imported, not declared, is affected with it.
@@ -520,7 +528,7 @@ fn nx_gate(root: &Path, code_files: &[String], other_checks: bool) -> Result<Opt
         return Ok(None);
     }
     let nx = crate::infrastructure::nx::bin(root)?;
-    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) }))
+    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged)? }))
 }
 
 fn staged_names(root: &Path) -> Result<Vec<String>, String> {
@@ -674,7 +682,7 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
 
 /// A staged `.rs` file in a crate's `domain/` or `application/` ring runs that crate's unit tests for the touched rings only
 /// (`cargo test --lib -- domain:: application::`): the outer rings are tested at push and in CI, as the doc's table says.
-fn rust_ring_gate(root: &Path, files: &[String]) -> i32 {
+fn rust_ring_gate(root: &Path, files: &[String], gate: Option<&NxGate>) -> i32 {
     let mut crates: std::collections::BTreeMap<String, std::collections::BTreeSet<&str>> = std::collections::BTreeMap::new();
     for file in files {
         let Some((dir, rest)) = file.split_once("/src/") else { continue };
@@ -683,20 +691,39 @@ fn rust_ring_gate(root: &Path, files: &[String]) -> i32 {
             crates.entry(dir.to_string()).or_default().insert(ring);
         }
     }
-    for (dir, rings) in crates {
-        let filters: Vec<String> = rings.iter().map(|ring| format!("{ring}::")).collect();
-        println!("verify: cargo test --lib {dir} {}", filters.join(" "));
-        let status = Command::new("cargo").args(["test", "--quiet", "--manifest-path"]).arg(root.join(&dir).join("Cargo.toml")).args(["--lib", "--"]).args(&filters).current_dir(root).status();
-        match status {
-            Ok(status) if status.success() => {}
-            Ok(status) => return status.code().unwrap_or(1),
+    if crates.is_empty() {
+        return 0;
+    }
+    let shim = if gate.is_some() {
+        None
+    } else {
+        match wf_bucket::cache::Shim::start_with(root, wf_bucket::cache::Scope::Staged, wf_bucket::cache::Layers { nx: false, sccache: true }) {
+            Ok(shim) => shim,
             Err(error) => {
-                wf_kit::wf_err!("wf: cargo test {dir}: {error}");
+                wf_kit::wf_err!("wf: {error}");
                 return 1;
             }
         }
+    };
+    let env = gate.map_or_else(|| wf_bucket::cache::env_of(&shim), NxGate::env);
+    let mut code = 0;
+    for (dir, rings) in crates {
+        let filters: Vec<String> = rings.iter().map(|ring| format!("{ring}::")).collect();
+        println!("verify: cargo test --lib {dir} {}", filters.join(" "));
+        let status = Command::new("cargo").args(["test", "--quiet", "--manifest-path"]).arg(root.join(&dir).join("Cargo.toml"))
+            .args(["--lib", "--"]).args(&filters).current_dir(root).envs(env.iter().map(|(key, value)| (*key, value))).status();
+        code = match status {
+            Ok(status) => status.code().unwrap_or(1),
+            Err(error) => {
+                wf_kit::wf_err!("wf: cargo test {dir}: {error}");
+                1
+            }
+        };
+        if code != 0 {
+            break;
+        }
     }
-    0
+    wf_bucket::cache::finish(shim, code)
 }
 
 fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
@@ -770,9 +797,9 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     if fixtures != 0 {
         return Some(fixtures);
     }
-    let rust = rust_ring_gate(&root, &files);
+    let rust = rust_ring_gate(&root, &files, gate.as_ref());
     if rust != 0 {
-        return Some(rust);
+        return Some(wf_bucket::cache::finish(gate.and_then(|g| g.shim), rust));
     }
     if let Some(g) = &gate {
         let bundle_code = run_project_checks(g, &root, &checks, &["check:bundle"]);
@@ -788,7 +815,7 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
         }
         _ => 0,
     };
-    Some(if lint_code != 0 { lint_code } else { tested })
+    Some(wf_bucket::cache::finish(gate.and_then(|g| g.shim), if lint_code != 0 { lint_code } else { tested }))
 }
 
 /* ---------- the apps a path reaches ---------- */
@@ -824,7 +851,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "ci-graph", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "ci-graph", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -902,13 +929,37 @@ pub fn budget(args: &[String]) -> Option<i32> {
         }
         return Some(i32::from(!report.findings.is_empty()));
     }
+    if p.flag("build-cache") {
+        if p.flag("write-known") {
+            crate::build_cache::write_known(&root);
+        }
+        let report = crate::build_cache::check(&root);
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: build cache rule broken ({found})");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
     if p.flag("db-drift") {
-        let report = crate::db_drift::check(&root, p.flag("write"), p.flag("bindings"));
+        let bindings = p.flag("bindings");
+        let shim = if bindings {
+            match wf_bucket::cache::Shim::start_with(&root, wf_bucket::cache::Scope::Tree, wf_bucket::cache::Layers { nx: false, sccache: true }) {
+                Ok(shim) => shim,
+                Err(error) => {
+                    wf_kit::wf_err!("wf: {error}");
+                    return Some(1);
+                }
+            }
+        } else {
+            None
+        };
+        let env = wf_bucket::cache::env_of(&shim);
+        let report = crate::db_drift::check(&root, p.flag("write"), bindings.then_some(env.as_slice()));
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: database package drift ({found})");
         }
-        return Some(i32::from(!report.findings.is_empty()));
+        return Some(wf_bucket::cache::finish(shim, i32::from(!report.findings.is_empty())));
     }
     if p.flag("library-versions") {
         if p.flag("write-known") {

@@ -10,7 +10,12 @@ RUN apk add --no-cache ca-certificates
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max`
 # exports and a recreated VM imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
+COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache
+RUN cargo-sccache --install
+# Every cargo of the image compiles through sccache into the cache mount (the repo-root .cargo/config.toml copied below names it too).
+ENV RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 SCCACHE_DIR=/var/cache/sccache SCCACHE_CACHE_SIZE=2G
 RUN --mount=type=cache,id=cargo-registry-reporting-service,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
     cargo install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.
@@ -32,10 +37,12 @@ WORKDIR /src/backend/reporting-service
 COPY --from=planner /recipe.json /recipe.json
 # No --locked: the recipe's lockfile is this service's own; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-reporting-service,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
     cargo chef cook --recipe-path /recipe.json --profile deploy -p reporting-service-rs
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-reporting-service,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
     find /src/backend -not -path '/src/backend/reporting-service/target*' -name '*.rs' -exec touch {} + \
     && cargo build --profile deploy --locked -p reporting-service-rs \
     && cp target/deploy/reporting-service-rs /reporting-service-rs

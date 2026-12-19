@@ -29,6 +29,12 @@ A store write that a mounted screen subscribes to is an update outside act. Rese
 - Every flow test of an editor route awaits `session.editor()` before it acts or ends: the frame's ready, hydration and the keyboard target's updates land during the test, and a test that ends first fails on 'update to X not wrapped in act'.
 - React Native Web maps `accessibilityRole` adjustable to role slider and `aria-valuetext` through, and drops `accessibilityActions` and `onAccessibilityAction`: a flow test or a browser e2e can read the role, name and value of an accessible node but cannot fire an accessibility action. Wire an action through a pure name-to-behaviour table (unit-tested, e.g. `domain/editor/cursorActions`) and prove the actions only with TalkBack and VoiceOver on a phone.
 
+## Rust CLI E2E modules
+
+Put each suite's cases in `tests/e2e_units/<layer>/<module>.rs` and declare the modules in `tests/e2e.rs`. Shared helpers live in `tests/e2e_support/` or `tests/flow/support/`. Nx discovers one cached target per module. When a change reaches a suite through a dependency, the planner selects the same module targets and leaves out live model comparison owners named `compare` or `compare_*`.
+
+Declare fixtures read outside the crate and prerequisite Nx targets in `[package.metadata.e2e]`. The cache hashes the prerequisite outputs that the tests consume.
+
 ## No flaky tests (owner rule, 21 Nov 2026)
 
 A test that fails and then passes with no change to the code is a bug, in the test or in the product, and it is fixed at its cause the first time it is seen. It is never rerun past, never marked "known", never given a retry or a longer sleep, and a red run caused by one is not a reason to push on. The usual causes and their fixes:

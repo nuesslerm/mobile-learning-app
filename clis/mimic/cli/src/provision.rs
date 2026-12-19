@@ -113,7 +113,7 @@ pub const DEFAULT_TIMEOUT_MINUTES: u64 = 30;
 const MAX_TIMEOUT_MINUTES: u64 = 180;
 const PLACEHOLDERS: [&str; 4] = ["repo", "work", "source", "set"];
 /// A key naming one of these holds a credential: a `mimic.toml` is committed, so it never carries one.
-/// The toolchains a runner can set up from a version: the record-references workflow has one setup step for each, keyed by the matrix entry of the same name.
+/// The toolchains a runner can set up from a version: a capture job has one setup step for each, keyed by the matrix entry of the same name.
 pub const TOOLCHAINS: [&str; 4] = ["node", "python", "go", "rust"];
 /// A variable that changes how the next program is found, loaded or networked: a set's env never carries one, so it cannot redirect what runs
 /// with it (the steps, the record, and everything the job starts).

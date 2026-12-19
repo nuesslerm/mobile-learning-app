@@ -1,4 +1,3 @@
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Link } from 'expo-router';
 import { type ComponentProps, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -37,18 +36,7 @@ export function renderShowcaseExternalLink(href: string, label: string): ReactNo
   );
 }
 
-export function wrapShowcasePickerGlass(button: ReactNode): ReactNode {
-  const glass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
-  if (!glass) return button;
-  return (
-    <GlassView style={styles.picker} glassEffectStyle="regular" isInteractive>
-      {button}
-    </GlassView>
-  );
-}
-
 const styles = StyleSheet.create({
-  picker: { borderRadius: 26 },
   link: { color: '#379AFF', fontSize: 15, lineHeight: 19 },
   symbol: { alignItems: 'center', justifyContent: 'center' },
   shieldFace: { position: 'absolute', top: 6, alignItems: 'center', gap: 2 },

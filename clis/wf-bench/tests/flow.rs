@@ -3,7 +3,7 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "lab/mod.rs"]
+#[path = "flow/support/lab.rs"]
 mod lab;
 
 #[path = "flow/bench.rs"]

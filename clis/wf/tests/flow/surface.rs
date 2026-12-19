@@ -275,7 +275,6 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
         (vec!["perf", "frames", "--help"], "Usage: wf perf frames"),
         (vec!["perf", "renders", "--help"], "Usage: wf perf renders"),
         (vec!["agent-config", "sync", "--help"], "Usage: wf agent-config sync"),
-        (vec!["knowledge", "rank", "--help"], "Usage: wf knowledge rank"),
         (vec!["rca", "ladder", "clear-cooldown", "--help"], "Usage: wf rca ladder clear-cooldown"),
     ] {
         let r = run_wf(&args, &RunOpts::default());
@@ -294,11 +293,11 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert!(missing.is_empty(), "commands without a section in docs/reference/wf-cli.md (regenerate it): {missing:?}");
 }
 
-/// The binaries CI installs beside `wf` (`bins=` in the install-wf action), `wf` itself left out.
+/// The external binaries that the Nx deployment targets install beside `wf`.
 fn installed_beside_wf() -> Vec<String> {
-    let action = std::fs::read_to_string(repo_root().join(".github/actions/install-wf/action.yml")).expect("the install-wf action");
-    let bins = Regex::new(r#"\bbins="([^"]+)""#).unwrap().captures(&action).expect("bins=\"...\" in the install-wf action")[1].to_string();
-    bins.split_whitespace().filter(|b| *b != "wf").map(str::to_string).collect()
+    let bins: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(include_str!("../../src/infrastructure/external-binaries.json")).expect("wf external binaries");
+    bins.into_values().collect()
 }
 
 /// `dir/<name>`, standing in for a separate binary: one JSON line with its name, where it was put, its pid and its argv; exit 7.

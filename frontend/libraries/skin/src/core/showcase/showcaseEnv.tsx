@@ -24,11 +24,11 @@ export function ShowcaseCompare({ preview, testID }: { itemId?: string; preview:
   const { skinLabel } = useShowcaseEnv();
 
   return (
-    <skin.Stack gap="md" testID={testID}>
+    <skin.Stack gap="md" grow testID={testID}>
       <skin.Text variant="muted" testID={`${testID}-SkinLabel`}>
         {skinLabel}
       </skin.Text>
-      <skin.Stack gap="sm" testID={`${testID}-Skin`}>
+      <skin.Stack gap="sm" grow testID={`${testID}-Skin`}>
         {preview}
       </skin.Stack>
     </skin.Stack>

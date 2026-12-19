@@ -1,11 +1,10 @@
 //! The loopback server `sccache` talks to. sccache's WebDAV backend uses one endpoint for reads and writes, but the bucket hands out
 //! a read link and a write link that each do one thing; this answers sccache's `GET`, `PUT`, `PROPFIND` and `MKCOL` from a `Cache`
-//! over any `BlobStore` (kind `sccache`, one object per compile, named by its hash). Only success statuses and 404 are sent for a
-//! cache that fails: sccache then compiles as it would with no cache, and a failed write is lost, never red.
+//! over any `BlobStore` (kind `sccache`, one object per compile, named by its hash). Backend failures are distinct from misses.
 use crate::domain::Kind;
 use crate::infrastructure::nx_server::{read_body, Served};
 use crate::domain::ports::BlobStore;
-use crate::Cache;
+use crate::{Cache, Put, Skip};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -21,6 +20,7 @@ const CHECK: &str = ".sccache_check";
 struct Counters {
     gets: AtomicU64,
     puts: AtomicU64,
+    failures: AtomicU64,
 }
 
 struct Shared<S> {
@@ -67,6 +67,10 @@ impl SccacheServer {
 
     pub fn served(&self) -> Served {
         Served { gets: self.counters.gets.load(Ordering::SeqCst), puts: self.counters.puts.load(Ordering::SeqCst) }
+    }
+
+    pub fn failures(&self) -> u64 {
+        self.counters.failures.load(Ordering::SeqCst)
     }
 
     pub fn stop(mut self) {
@@ -124,21 +128,36 @@ fn answer<S: BlobStore>(shared: &Shared<S>, mut request: Request) {
     let _ = match (method, name) {
         (Method::Get, Some(name)) if name != CHECK => {
             shared.counters.gets.fetch_add(1, Ordering::SeqCst);
-            let body = shared.cache.key(Kind::Sccache, &name).ok().and_then(|key| shared.cache.get(&key));
+            let body = shared.cache.key(Kind::Sccache, &name).map_err(|_| Skip::Rejected).and_then(|key| shared.cache.fetch(&key));
             match body {
-                Some(body) => request.respond(Response::from_data(body).with_header(Header::from_bytes("Content-Type", "application/octet-stream").expect("a static header"))),
-                None => request.respond(Response::empty(404)),
+                Ok(Some(body)) => request.respond(Response::from_data(body).with_header(Header::from_bytes("Content-Type", "application/octet-stream").expect("a static header"))),
+                Ok(None) => request.respond(Response::empty(404)),
+                Err(_) => {
+                    shared.counters.failures.fetch_add(1, Ordering::SeqCst);
+                    request.respond(Response::empty(503))
+                }
             }
         }
         (Method::Put, Some(name)) => {
             let cap = shared.cache.max_entry_bytes(Kind::Sccache);
             let body = read_body(&mut request, cap);
-            if let (Some(body), true, Ok(key)) = (body, name != CHECK, shared.cache.key(Kind::Sccache, &name)) {
+            let status = if name == CHECK {
+                201
+            } else if let (Some(body), Ok(key)) = (body, shared.cache.key(Kind::Sccache, &name)) {
                 shared.counters.puts.fetch_add(1, Ordering::SeqCst);
-                // sccache writes only after its read missed, so the write needs no existence check of its own
-                let _ = shared.cache.put(&key, &body, false);
+                match shared.cache.put(&key, &body, false) {
+                    Put::Stored | Put::Exists => 201,
+                    Put::Skipped(Skip::ReadOnly) => 201,
+                    Put::Skipped(Skip::TooLarge) => 413,
+                    Put::Skipped(_) => 503,
+                }
+            } else {
+                413
+            };
+            if status >= 400 {
+                shared.counters.failures.fetch_add(1, Ordering::SeqCst);
             }
-            request.respond(Response::empty(201))
+            request.respond(Response::empty(status))
         }
         (method, _) if method.as_str() == "PROPFIND" => {
             let _ = read_body(&mut request, 1 << 20);

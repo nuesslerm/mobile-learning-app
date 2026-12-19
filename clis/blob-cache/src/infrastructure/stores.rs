@@ -1,15 +1,19 @@
 //! Which blob stores a role uses, chosen in config. A value names one store by URL scheme (`par+https://`, `dav+https://`,
-//! `s3://`, `file://`); a comma list names several, and every one is a real member: reads try them in order and return the
-//! first hit, writes go to all of them. A store that fails is passed over (and left out after five failures in a row); the error names the store only when none answers.
-//! A store written with a leading `-` is disabled, which is the same as not declared. Credentials never go in a URL: an S3 pair
-//! and a bearer token come as separate values. Pure parsing here, the adapters are built from `adapters`.
+//! `s3://`, `azure://`, `file://`); a comma list names several, and each entry's place is set by `domain::placement`: every key has
+//! its own order of the stores, weighted by what a GB costs on each (`data/store-prices.json`), a write goes to the first
+//! `writeCopies` stores of that order and a read asks them in that order. A key with no kind (the generation pointer) is written to
+//! every store. A store that fails is passed over and the key's next store takes the write (and it is left out after five failures in
+//! a row); the error names the store only when none answers. A store written with a leading `-` is disabled, which is the same as not
+//! declared. Credentials never go in a URL: an S3 pair and a bearer token come as separate values.
 use crate::infrastructure::{Auth, AzureStore, DirStore, HttpStore, S3Location, Side};
-use crate::domain::Key;
+use crate::domain::placement::{self, Prices, Used};
+use crate::domain::{Budget, Key, StoreSplit};
 use crate::domain::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::Via;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 pub const S3_READ_CREDENTIAL: &str = "BLOB_S3_READ_CREDENTIAL";
@@ -121,6 +125,36 @@ impl Spec {
             Spec::S3 { bucket, endpoint, .. } => format!("s3://{bucket}@{}", authority(endpoint)),
             Spec::Azure { account, container, .. } => format!("azure://{account}/{container}"),
             Spec::File(dir) => format!("file://{}", dir.display()),
+        }
+    }
+
+    /// The price row of the store's provider: the S3 key pair it is signed with, else its host; an Azure account is Azure.
+    fn provider(&self) -> Option<&'static str> {
+        match self {
+            Spec::S3 { credential: Some(chosen), .. } => S3_PROVIDERS.into_iter().find(|p| *p == chosen.as_str()),
+            Spec::S3 { endpoint, .. } => {
+                let host = authority(endpoint);
+                if host.ends_with(".r2.cloudflarestorage.com") {
+                    Some("r2")
+                } else if host.ends_with(".backblazeb2.com") {
+                    Some("b2")
+                } else {
+                    None
+                }
+            }
+            Spec::Azure { .. } => Some("azure"),
+            _ => None,
+        }
+    }
+
+    /// The short name the run's stats give the store: provider and bucket, never an endpoint, path or query.
+    fn name(&self) -> String {
+        match self {
+            Spec::Par(url) => format!("par:{}", authority(url)),
+            Spec::Dav(url) => format!("dav:{}", authority(url)),
+            Spec::S3 { bucket, .. } => format!("{}:{bucket}", self.provider().unwrap_or("s3")),
+            Spec::Azure { account, container, .. } => format!("azure:{account}/{container}"),
+            Spec::File(dir) => format!("file:{}", dir.display()),
         }
     }
 }
@@ -310,14 +344,22 @@ fn s3_pair(lookup: &dyn Fn(&str) -> Option<String>, plane: Plane, provider: Opti
 const DOWN_AFTER: u32 = 5;
 
 struct Member {
+    /// Where the store is; also its name in the placement hash, so it must not change between machines or runs.
     label: String,
+    name: String,
+    provider: Option<&'static str>,
+    weight: f64,
     store: Arc<dyn BlobStore>,
     failures: AtomicU32,
 }
 
 impl Member {
     fn new(label: String, store: Arc<dyn BlobStore>) -> Member {
-        Member { label, store, failures: AtomicU32::new(0) }
+        Member { name: label.clone(), label, provider: None, weight: 1.0, store, failures: AtomicU32::new(0) }
+    }
+
+    fn again(&self) -> Member {
+        Member { label: self.label.clone(), name: self.name.clone(), provider: self.provider, weight: self.weight, store: self.store.clone(), failures: AtomicU32::new(0) }
     }
 
     fn is_down(&self) -> bool {
@@ -346,10 +388,33 @@ fn scrub(error: &StoreError) -> &'static str {
     }
 }
 
-/// The stores of one role and plane pair, used as one `BlobStore`.
+/// What one member answered, for the run's split.
+#[derive(Default)]
+struct Counts {
+    calls: AtomicU64,
+    hits: AtomicU64,
+    puts: AtomicU64,
+    failures: AtomicU64,
+    bytes_read: AtomicU64,
+    bytes_written: AtomicU64,
+}
+
+impl Counts {
+    fn add(counter: &AtomicU64, n: u64) {
+        counter.fetch_add(n, Ordering::Relaxed);
+    }
+}
+
+fn fresh_counts(n: usize) -> Arc<Vec<Counts>> {
+    Arc::new((0..n).map(|_| Counts::default()).collect())
+}
+
+/// The stores of one role and plane pair, used as one `BlobStore`. A clone shares the members, their down state and the counts.
 #[derive(Clone)]
 pub struct Stores {
     members: Arc<Vec<Member>>,
+    counts: Arc<Vec<Counts>>,
+    copies: usize,
 }
 
 impl fmt::Debug for Stores {
@@ -359,10 +424,54 @@ impl fmt::Debug for Stores {
 }
 
 impl Stores {
+    fn of(members: Vec<Member>, copies: usize) -> Stores {
+        Stores { counts: fresh_counts(members.len()), members: Arc::new(members), copies: copies.max(1) }
+    }
+
     /// The same stores minus those whose label starts with `prefix`: a check that cannot reach one kind (Azure without an `az` sign-in) leaves it out.
+    /// The others keep their weights, so every key they came first for still comes to them.
     pub fn without(&self, prefix: &str) -> Stores {
-        let kept = self.members.iter().filter(|m| !m.label.starts_with(prefix)).map(|m| Member::new(m.label.clone(), m.store.clone())).collect();
-        Stores { members: Arc::new(kept) }
+        Stores::of(self.members.iter().filter(|m| !m.label.starts_with(prefix)).map(Member::again).collect(), self.copies)
+    }
+
+    /// The same stores, writing each entry to `copies` of them (at least one).
+    pub fn with_copies(&self, copies: usize) -> Stores {
+        Stores { copies: copies.max(1), ..self.clone() }
+    }
+
+    /// The same stores minus those of `provider` (its hard stop was reached).
+    pub fn without_provider(&self, provider: &str) -> Stores {
+        Stores::of(self.members.iter().filter(|m| m.provider != Some(provider)).map(Member::again).collect(), self.copies)
+    }
+
+    /// The providers of the members that name one.
+    pub fn providers(&self) -> Vec<&str> {
+        self.members.iter().filter_map(|m| m.provider).collect()
+    }
+
+    /// The same members and down state with counts of their own, so two caches over one list each report their own split.
+    pub fn with_own_counts(&self) -> Stores {
+        Stores { counts: fresh_counts(self.members.len()), ..self.clone() }
+    }
+
+    /// The stores weighed again with each provider's use this month (`placement::used_from_costs`): a spent free tier costs weight.
+    pub fn with_usage(&self, used: &BTreeMap<String, Used>) -> Stores {
+        let stores: Vec<(Option<&str>, Used)> = self.members.iter().map(|m| (m.provider, m.provider.map(|p| used.get(p).copied().unwrap_or_else(|| Prices::committed().conservative_usage(p, &serde_json::Value::Null))).unwrap_or_default())).collect();
+        let weights = Prices::committed().weights(&stores, load_gb());
+        let members = self.members.iter().zip(weights).map(|(m, weight)| Member { weight, ..m.again() }).collect();
+        Stores::of(members, self.copies)
+    }
+
+    /// Each store's name and the share of keys it comes first for.
+    pub fn shares(&self) -> Vec<(String, f64)> {
+        let total: f64 = self.members.iter().map(|m| m.weight).sum();
+        self.members.iter().map(|m| (m.name.clone(), if total > 0.0 { m.weight / total } else { 0.0 })).collect()
+    }
+
+    /// The members in the order `key` uses them.
+    fn order(&self, key: &Key) -> Vec<usize> {
+        let named: Vec<(&str, f64)> = self.members.iter().map(|m| (m.label.as_str(), m.weight)).collect();
+        placement::order(key.as_str(), &named)
     }
 
     /// Where each store is, as an error would say it.
@@ -385,7 +494,7 @@ impl Stores {
 
     /// A single store as a one-member set, for a caller or a test that already holds one.
     pub fn single(label: &str, store: impl BlobStore + 'static) -> Stores {
-        Stores { members: Arc::new(vec![Member::new(label.to_string(), Arc::new(store))]) }
+        Stores::of(vec![Member::new(label.to_string(), Arc::new(store))], 1)
     }
 
     fn named(label: &str, error: StoreError) -> StoreError {
@@ -416,15 +525,28 @@ pub fn open(role: &Role, write: bool, lookup: &dyn Fn(&str) -> Option<String>, v
             return Err(ConfigError::Invalid(format!("the {} read list has {} entries and its write list {}, or they enable different stores: they must line up entry for entry", role.name, reads.len(), writes.len())));
         }
     }
-    let mut members = Vec::new();
+    let mut members: Vec<Member> = Vec::new();
     for (i, read) in reads.iter().enumerate().filter(|(_, r)| r.enabled) {
         let write = writes.as_ref().map(|w| &w[i].spec);
         if let Some(write) = write.filter(|w| w.scheme() != read.spec.scheme()) {
             return Err(ConfigError::Invalid(format!("store {}: read is {} but write is {}", i + 1, read.spec.scheme(), write.scheme())));
         }
-        members.push(Member::new(read.spec.label(), Arc::from(build(i, &read.spec, write, lookup, via.clone())?)));
+        let mut name = read.spec.name();
+        if members.iter().any(|m| m.name == name) {
+            name = format!("{name}#{}", i + 1);
+        }
+        let member = Member::new(read.spec.label(), Arc::from(build(i, &read.spec, write, lookup, via.clone())?));
+        members.push(Member { name, provider: read.spec.provider(), ..member });
     }
-    Ok((!members.is_empty()).then(|| Stores { members: Arc::new(members) }))
+    if members.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(Stores::of(members, Prices::committed().write_copies()).with_usage(&BTreeMap::new())))
+}
+
+/// The cache's expected size, the load the weights are worked out for: what the budget lets it store.
+fn load_gb() -> f64 {
+    Budget::committed().stored_bytes as f64 / 1e9
 }
 
 fn build(i: usize, read: &Spec, write: Option<&Spec>, lookup: &dyn Fn(&str) -> Option<String>, via: Via) -> Result<Box<dyn BlobStore>, ConfigError> {
@@ -468,46 +590,78 @@ fn build(i: usize, read: &Spec, write: Option<&Spec>, lookup: &dyn Fn(&str) -> O
 
 impl BlobStore for Stores {
     fn get(&self, key: &Key) -> Result<Option<Vec<u8>>, StoreError> {
-        self.first_hit(|store| store.get(key), Option::is_some)
+        self.first_hit(key, |store| store.get(key), |found| found.as_ref().map(|body| body.len() as u64))
     }
 
     fn exists(&self, key: &Key) -> Result<bool, StoreError> {
-        self.first_hit(|store| store.exists(key), |found| *found)
+        self.first_hit(key, |store| store.exists(key), |found| found.then_some(0))
     }
 
     fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError> {
-        self.write_all(|store| store.put(key, body, if_absent))
+        self.write(key, body.len() as u64, |store| store.put(key, body, if_absent))
     }
 
     fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        self.first_hit(|store| store.get_file(key, dest), |found| *found)
+        self.first_hit(key, |store| store.get_file(key, dest), |found| found.then(|| std::fs::metadata(dest).map_or(0, |m| m.len())))
     }
 
     fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        self.write_all(|store| store.put_file(key, source, if_absent))
+        let bytes = std::fs::metadata(source).map_or(0, |m| m.len());
+        self.write(key, bytes, |store| store.put_file(key, source, if_absent))
     }
 
+    /// What a write of one entry may cost: the dearest `copies` stores, as any of them can be the key's first.
     fn requests_per_put(&self, if_absent: bool) -> u64 {
-        self.members.iter().map(|m| m.store.requests_per_put(if_absent)).sum()
+        let mut each: Vec<u64> = self.members.iter().map(|m| m.store.requests_per_put(if_absent)).collect();
+        each.sort_unstable_by(|a, b| b.cmp(a));
+        each.into_iter().take(self.copies).sum()
+    }
+
+    fn split(&self) -> Vec<StoreSplit> {
+        if self.members.len() < 2 {
+            return Vec::new();
+        }
+        let read = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
+        self.shares()
+            .into_iter()
+            .zip(self.counts.iter())
+            .map(|((name, share), c)| StoreSplit {
+                name,
+                share_ppm: (share * 1e6).round() as u64,
+                calls: read(&c.calls),
+                hits: read(&c.hits),
+                puts: read(&c.puts),
+                failures: read(&c.failures),
+                bytes_read: read(&c.bytes_read),
+                bytes_written: read(&c.bytes_written),
+            })
+            .collect()
     }
 }
 
 impl Stores {
-    /// Asks the stores in order and returns the first hit. A store that fails is passed over, so a capped or revoked one never hides the others; the
-    /// failure is the answer only when no store answered at all, which is also how a list of one behaves.
-    fn first_hit<T: Default>(&self, mut ask: impl FnMut(&dyn BlobStore) -> Result<T, StoreError>, hit: impl Fn(&T) -> bool) -> Result<T, StoreError> {
+    /// Asks the stores in the key's order and returns the first hit; `hit` gives the bytes a hit brought. A store that fails is passed over, so a
+    /// capped or revoked one never hides the others; the failure is the answer only when no store answered at all, which is also how a list of one behaves.
+    fn first_hit<T: Default>(&self, key: &Key, mut ask: impl FnMut(&dyn BlobStore) -> Result<T, StoreError>, hit: impl Fn(&T) -> Option<u64>) -> Result<T, StoreError> {
         let (mut answered, mut first): (bool, Option<StoreError>) = (false, None);
-        for member in self.members.iter().filter(|m| !m.is_down()) {
+        for i in self.order(key) {
+            let (member, counts) = (&self.members[i], &self.counts[i]);
+            if member.is_down() {
+                continue;
+            }
+            Counts::add(&counts.calls, 1);
             match ask(member.store.as_ref()) {
-                Ok(value) if hit(&value) => {
+                Ok(value) => {
                     member.worked();
-                    return Ok(value);
-                }
-                Ok(_) => {
-                    member.worked();
+                    if let Some(bytes) = hit(&value) {
+                        Counts::add(&counts.hits, 1);
+                        Counts::add(&counts.bytes_read, bytes);
+                        return Ok(value);
+                    }
                     answered = true;
                 }
                 Err(error) => {
+                    Counts::add(&counts.failures, 1);
                     first.get_or_insert(member.failed(error));
                 }
             }
@@ -519,29 +673,42 @@ impl Stores {
         }
     }
 
-    /// Writes to every store that is up, so one that is down does not stop the others from being filled. The write counts when any store took it; it
-    /// fails, with the first error, only when none did.
-    fn write_all(&self, mut write: impl FnMut(&dyn BlobStore) -> Result<PutOutcome, StoreError>) -> Result<PutOutcome, StoreError> {
-        let (mut outcome, mut any_ok): (Option<PutOutcome>, bool) = (None, false);
-        let mut first: Option<StoreError> = None;
-        for member in self.members.iter().filter(|m| !m.is_down()) {
-            match write(member.store.as_ref()) {
+    /// Writes to the first `copies` stores of the key's order that take it (every store for a key with no kind); a store that is down or fails
+    /// hands the write to the key's next store. The write counts when any store took it; it fails, with the first error, only when none did.
+    fn write(&self, key: &Key, bytes: u64, mut send: impl FnMut(&dyn BlobStore) -> Result<PutOutcome, StoreError>) -> Result<PutOutcome, StoreError> {
+        let wanted = if key.kind().is_some() { self.copies } else { self.members.len() };
+        let (mut outcome, mut took, mut first): (Option<PutOutcome>, usize, Option<StoreError>) = (None, 0, None);
+        for i in self.order(key) {
+            if took == wanted {
+                break;
+            }
+            let (member, counts) = (&self.members[i], &self.counts[i]);
+            if member.is_down() {
+                continue;
+            }
+            Counts::add(&counts.calls, 1);
+            match send(member.store.as_ref()) {
                 Ok(result) => {
                     member.worked();
-                    any_ok = true;
+                    took += 1;
+                    if result == PutOutcome::Stored {
+                        Counts::add(&counts.puts, 1);
+                        Counts::add(&counts.bytes_written, bytes);
+                    }
                     if result == PutOutcome::Stored || outcome.is_none() {
                         outcome = Some(result);
                     }
                 }
                 Err(error) => {
+                    Counts::add(&counts.failures, 1);
                     first.get_or_insert(member.failed(error));
                 }
             }
         }
-        match (any_ok, first) {
-            (true, _) => Ok(outcome.unwrap_or(PutOutcome::Exists)),
-            (false, Some(error)) => Err(error),
-            (false, None) => Err(StoreError::Unreachable("every store of the list is unavailable".into())),
+        match (outcome, first) {
+            (Some(outcome), _) => Ok(outcome),
+            (None, Some(error)) => Err(error),
+            (None, None) => Err(StoreError::Unreachable("every store of the list is unavailable".into())),
         }
     }
 }
@@ -648,13 +815,75 @@ mod tests {
         }
     }
 
+    impl Memory {
+        fn holds(&self, key: &Key) -> bool {
+            self.0.lock().unwrap().contains_key(&format!("{key:?}"))
+        }
+    }
+
+    /// A list whose order is fixed by the weights: a store weighted 0 comes after every store weighted above 0, for every key.
+    fn listed(members: Vec<(&str, Arc<dyn BlobStore>, f64)>) -> Stores {
+        Stores::of(members.into_iter().map(|(label, store, weight)| Member { weight, ..Member::new(label.into(), store) }).collect(), 1)
+    }
+
+    fn probe(name: &str) -> Key {
+        Key::new(crate::domain::Kind::Probe, crate::domain::Generation::default(), name).unwrap()
+    }
+
     fn two(broken: &Arc<Broken>) -> (Stores, Key) {
-        let members = vec![
-            Member::new("broken".into(), broken.clone()),
-            Member::new("memory".into(), Arc::new(Memory(Default::default()))),
-        ];
-        let key = Key::new(crate::domain::Kind::Probe, crate::domain::Generation::default(), "k").unwrap();
-        (Stores { members: Arc::new(members) }, key)
+        (listed(vec![("broken", broken.clone(), 1.0), ("memory", Arc::new(Memory(Default::default())), 0.0)]), probe("k"))
+    }
+
+    #[test]
+    fn given_the_keys_first_store_failing_when_an_entry_is_written_then_the_keys_next_store_takes_it_and_serves_it() {
+        // Given a list whose first store, for every key, refuses every call
+        let (broken, memory) = (Arc::new(Broken(Default::default())), Arc::new(Memory(Default::default())));
+        let stores = listed(vec![("broken", broken.clone(), 1.0), ("memory", memory.clone(), 0.0)]);
+
+        // When an entry is written and read
+        let (put, read) = (stores.put(&probe("k"), b"v", true), stores.get(&probe("k")));
+
+        // Then the write landed on the next store of the key's order, and the read came from there
+        assert_eq!((put, read), (Ok(PutOutcome::Stored), Ok(Some(b"v".to_vec()))));
+        assert!(memory.holds(&probe("k")));
+        assert_eq!(stores.split().iter().map(|s| (s.name.as_str(), s.puts, s.failures)).collect::<Vec<_>>(), [("broken", 0, 2), ("memory", 1, 0)]);
+    }
+
+    #[test]
+    fn given_two_working_stores_when_entries_are_written_then_each_lands_on_one_store_and_the_generation_pointer_on_both() {
+        // Given two stores of equal weight
+        let (a, b) = (Arc::new(Memory(Default::default())), Arc::new(Memory(Default::default())));
+        let stores = listed(vec![("a", a.clone(), 1.0), ("b", b.clone(), 1.0)]);
+
+        // When 200 entries and the generation pointer are written
+        for i in 0..200 {
+            stores.put(&probe(&format!("e{i}")), b"v", false).unwrap();
+        }
+        stores.put(&Key::generation_pointer(), b"1", false).unwrap();
+
+        // Then every entry is in exactly one store, both stores carry some, and the pointer is in each
+        let in_a = (0..200).filter(|i| a.holds(&probe(&format!("e{i}")))).count();
+        assert!((0..200).all(|i| a.holds(&probe(&format!("e{i}"))) != b.holds(&probe(&format!("e{i}")))));
+        assert!((60..140).contains(&in_a), "{in_a} of 200 in a");
+        assert!(a.holds(&Key::generation_pointer()) && b.holds(&Key::generation_pointer()));
+
+        // And with two copies an entry is in both
+        stores.with_copies(2).put(&probe("twice"), b"v", false).unwrap();
+        assert!(a.holds(&probe("twice")) && b.holds(&probe("twice")));
+    }
+
+    #[test]
+    fn given_one_list_used_by_two_caches_when_each_has_its_own_counts_then_each_split_shows_only_its_own_calls() {
+        let stores = listed(vec![("a", Arc::new(Memory(Default::default())), 1.0), ("b", Arc::new(Memory(Default::default())), 1.0)]);
+        let (mine, theirs) = (stores.with_own_counts(), stores.with_own_counts());
+
+        mine.put(&probe("k"), b"12345", false).unwrap();
+        let _ = mine.get(&probe("k"));
+
+        let calls = |s: &Stores| s.split().iter().map(|row| row.calls).sum::<u64>();
+        assert_eq!((calls(&mine), calls(&theirs)), (2, 0));
+        assert_eq!(mine.split().iter().map(|row| (row.bytes_written, row.bytes_read)).fold((0, 0), |t, r| (t.0 + r.0, t.1 + r.1)), (5, 5));
+        assert_eq!(mine.split().iter().map(|row| row.share_ppm).sum::<u64>(), 1_000_000);
     }
 
     #[test]
@@ -673,8 +902,8 @@ mod tests {
     #[test]
     fn given_every_store_failing_when_read_or_written_then_the_first_error_names_a_store() {
         let (a, b) = (Arc::new(Broken(Default::default())), Arc::new(Broken(Default::default())));
-        let stores = Stores { members: Arc::new(vec![Member::new("a".into(), a), Member::new("b".into(), b)]) };
-        let key = Key::new(crate::domain::Kind::Probe, crate::domain::Generation::default(), "k").unwrap();
+        let stores = listed(vec![("a", a, 1.0), ("b", b, 0.0)]);
+        let key = probe("k");
 
         let (read, put) = (stores.get(&key), stores.put(&key, b"v", false));
 

@@ -3,7 +3,6 @@
 
 use super::{respond, Call};
 use crate::api::auth::{admin_authorised, unauthorized};
-use crate::infrastructure::ambient::random_hex;
 use axum::response::Response;
 use remote_chat_agent_core::domain::ids::iso_from_ms;
 use serde_json::json;
@@ -13,7 +12,7 @@ pub async fn invites(Call { app, req, .. }: Call) -> Response {
     if !admin_authorised(&app, &req) {
         return unauthorized();
     }
-    let code = random_hex(6);
+    let code = app.orch.engine.ids().hex(6);
     let expires = app.invites.issue(code.clone(), app.opencode.now_ms());
     tracing::info!(event = "pair.invited");
     respond(201, &json!({ "code": code, "expiresAt": iso_from_ms(expires) }))

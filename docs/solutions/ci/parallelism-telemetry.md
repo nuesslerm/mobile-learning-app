@@ -13,6 +13,8 @@ applies_when:
 tags: [ci, telemetry, parallelism, runners, ci-database, betterstack]
 ---
 
+> Historical: this page describes the reusable `pipeline.yml` pipeline and its callers, removed on 16 Dec 2026. The only CI workflow now is `ci-compiled-graph.yml` (`ci-pipeline-on-the-vm.md`).
+
 ## The two questions
 
 Hosted runners are 4 vCPU / 16 GB and the account runs at most 20 jobs at once, across every caller workflow (`ci-hosted-backend-core.yml`, `-mobile-core`, `-cli-core`, `-cli-build`, `-backend-build`, `-mobile-build`; all call `pipeline.yml`). Two things decide how fast a push is green and what it costs:
@@ -20,7 +22,7 @@ Hosted runners are 4 vCPU / 16 GB and the account runs at most 20 jobs at once, 
 - **In-runner parallelism**: is `wf test run ... --parallel 2` right for 4 cores and 16 GB? Too low leaves the machine idle, too high thrashes it (CPU pressure, swap, memory peak).
 - **Cross-runner parallelism**: every extra job pays a fixed cost (checkout, toolchain, cache restore; measured: report 52 s, preflight 58 s, plan 104 s, wf-build 131 s) and takes one of the 20 slots; fewer, fuller jobs leave headroom for other runs, more, smaller jobs shorten the run until the cap makes them queue.
 
-Both are answered from the sealed CI database (`wf ci db query "<sql>"`, SQLite) and from Better Stack gauges. Nothing here is a gate; every verb is best effort.
+Both are answered from the shared CI database (`wf ci db query "<sql>"`, on a private copy of its sealed file) and from Better Stack gauges. Nothing here is a gate; every verb is best effort.
 
 ## What is measured, and by whom
 
@@ -30,10 +32,17 @@ Both are answered from the sealed CI database (`wf ci db query "<sql>"`, SQLite)
 | `wf ci resources [--send]` | the sampler columns of `CI_JOB`, `CI_TASK` and `CI_STEP` | report job, after the `stats-*` and `ci-db-*` artifacts are downloaded and before `wf ci db merge` |
 | `wf ci timings [--send]` | `CI_JOB` (+ `QUEUED_S`, `RUNNER`), `CI_STEP`, `CI_RUN` | report job (already runs) |
 | `wf ci concurrency [--phase start\|end]` | `CI_CONCURRENCY` | any job; the first job and the report job of each workflow give a start and an end reading |
-| `wf test run --stage` (Nx ledger) | `CI_TASK` with `STARTED_MS`, `ENDED_MS`, `CPU_S` | each test job's own database |
-| `wf test run --stage` (Nx output) | `CI_TEST`, gauge `ci.test.duration_s` | each test job's own database |
+| `wf test run --lane` (Nx ledger) | `CI_TASK` with `STARTED_MS`, `ENDED_MS`, `CPU_S` | each test job's own database |
+| `wf test run --lane` (Nx output) | `CI_TEST`, gauge `ci.test.duration_s` | each test job's own database |
 
 Wiring is in the workflows, not in the verbs: the verbs take job names from the data (the artifact name, the Actions API job name), never from a list, so a renamed or merged job needs no code change. The rows go to a job-local database (`WF_CI_DB`, else `$RUNNER_TEMP/wf-ci-db/rows.sqlite`); the job's `hosted-stats upload` step ships it and the report job's `wf ci db merge` folds it into the sealed one.
+
+### Lifecycle of a metric
+
+1. **In a job:** each job writes its rows to its own SQLite file (`rows.sqlite`) and uploads it as the artifact `ci-db-<job>`.
+2. **End of the run:** the report job downloads the `stats-*` and `ci-db-*` artifacts, runs `wf ci resources` and `wf ci timings`, then `wf ci db merge`. That verb pulls `ci/ci-db.sealed` from `refs/wf/state`, merges the job files, prunes to 14 days, reseals with `CI_DB_KEY` and pushes one commit (up to 5 retries). `ci-report` is the only writer of run data; a run that dies before it records nothing.
+3. **Second writer:** the dashboard workflow's `wf ci cost --publish` writes the `CACHE_BUDGET` verdicts. It reads and writes the same file as `ci-report` without a lock, so an overlap can lose one write; accepted, and the next run repairs it.
+4. **Readers:** the plan job (`--weights-from state`), the PR comment, the dashboard and the observatory read the file.
 
 ### The sampler (5 s, backward compatible)
 
@@ -49,7 +58,7 @@ All timestamps are epoch seconds unless the column says `_MS`. The keys make a r
 
 **The sampler columns of `CI_STEP`**, set on each step of a job that a sample covers (`RUN_ID, JOB, STEP_NO`): `STEP`, `DURATION_S`, `IDLE_S` (seconds of the step over which the CPU was under 25%), `SATURATED_S` (CPU over 90% or CPU pressure over 20), `IOWAIT_AVG` (the samples' I/O wait, weighted by the seconds each covers of the step). `JOB` is the name the step's own row has. A sample at `t` covers the `dt` seconds before it (`dt` the median gap), and its overlap with the step's interval is what counts, so a step shorter than 5 s gets a fraction of a sample. `wf ci resources` joins the steps `wf ci timings` kept in the job-local database (`CI_STEP`, so timings runs first in the report job) with the samples of the file `stats_key(job)` names (`core-tests (1/3)` is `core-tests-1`, `build (app)` is `build-app`, the arm `wf-build` is `clis-arm`). The samples were already timestamped and reach the report job as the `stats-<job>` artifact, so the sampler is unchanged. Gauge `ci.step.idle_s{job, step}` is sent for steps over 30 s.
 
-**`CI_TEST`**, one row per slow or failed test of a weighted stage (`RUN_ID, JOB, STAGE, UNIT, SUITE, TEST`): `MS, OUTCOME` (`ok` or `failed`), `BASIS`. `UNIT` is the same unit as in `CI_UNIT` (`crate-wf`, `crate-t3-serve/replay-...`), `SUITE` the libtest binary (`flow`, `lib`, `integration`) or the vitest file, `TEST` the libtest path or the vitest `suite > test`. Stable libtest prints no test time, so nothing runs twice and no flag changes (a changed command would move the task hash): `wf test run --stage` reads the Nx output it already forwards to stderr and stamps each result line as it arrives. `BASIS` says how far to trust `MS`:
+**`CI_TEST`**, one row per slow or failed test of a weighted stage (`RUN_ID, JOB, STAGE, UNIT, SUITE, TEST`): `MS, OUTCOME` (`ok` or `failed`), `BASIS`. `UNIT` is the same unit as in `CI_UNIT` (`crate-wf`, `crate-t3-serve/replay-...`), `SUITE` the libtest binary (`flow`, `lib`, `integration`) or the vitest file, `TEST` the libtest path or the vitest `suite > test`. Stable libtest prints no test time, so nothing runs twice and no flag changes (a changed command would move the task hash): `wf test run --lane` reads the Nx output it already forwards to stderr and stamps each result line as it arrives. `BASIS` says how far to trust `MS`:
 
 | `BASIS` | Meaning |
 |---|---|
@@ -94,7 +103,7 @@ Each of the six hosted workflows keeps one comment on the pull request (`CI (<la
 | Where the idle time is: the five steps with most idle seconds, their share and category; the overhead share against the median | this run's steps and the samples, recomputed as `CI_STEP` is; the median from `CI_STEP` of the last 20 successful runs |
 | What to do: one line per amber or red signal | `clis/pipeline/src/infrastructure/ci_actions.rs` (`RULES`) |
 
-**Trend** (`clis/pipeline/src/infrastructure/ci_trend.rs`) is the one section that does read the sealed database, and the history it reads does not hold this run (the merge comes after the comment). For a hosted run (`CI_RUN.WORKFLOW` contains `+`) it shows:
+**Trend** (`clis/pipeline/src/infrastructure/ci_trend.rs`) is the one section that does read the shared CI database, and the history it reads does not hold this run (the merge comes after the comment). For a hosted run (`CI_RUN.WORKFLOW` contains `+`) it shows:
 
 | Part | Source |
 |---|---|
@@ -102,7 +111,7 @@ Each of the six hosted workflows keeps one comment on the pull request (`CI (<la
 | `Longest:` the job of this run's critical path that ran longest, and its longest step (setup and post steps left out) | the run's jobs and their steps |
 | One mermaid `xychart-beta` line chart of this run's workflow only, minutes, the last 20 successful runs oldest first (at least 3 runs, else no chart): the total wall time first, then one line per job for the 8 longest jobs by their median, each line its own colour (`plotColorPalette` in an `init` directive that sets no theme, so GitHub's light and dark themes both apply). Mermaid draws no legend, so a line under the chart maps each emoji colour square to its series and median. Every job instance is its own line, a matrix shard named with its shard (`core-tests (3/6)`); the 8 longest instances by their median get a line. Mermaid has no hole to leave in a line (`categories.map` over the data, no null; checked in the 11.4 source), so no instance is ever plotted as 0. The chart covers a window: the instances to draw are the 8 longest (by median) of those with a time in each of the newest 3 runs, and the window is the longest stretch of the newest runs, at least 3, in which all of them have a time. After a shard count change (`core-tests (i/3)` to `core-tests (i/6)`) the new shards are lines over the runs since the change, the total wall time is cut to the same window, and the line under the chart says `The chart covers the last N of M runs` whenever N is under M. An instance with no time in even the newest 3 runs (an old shard name, a skipped job) gets no line: the note under the chart names it. The report and budget jobs have no line either | `CI_RUN` for the total, `CI_JOB` (`JOB`, `SECS`) of the same runs for the jobs |
 
-A successful run is one with no job whose `CONCLUSION` is `failure`, `cancelled` or null (skipped is fine), the same rule as the `wf ci db query` analyses. The tables keep no branch: only the pipeline of `dev` merges rows, so the history is dev's. The database is opened as `wf ci db query` opens it (`CI_DB_KEY`, from the environment or the vault, then the sealed file on `refs/wf/state`; `WF_CI_SEALED_FILE` names a sealed file instead, for tests and offline replay). When it cannot be read or holds no history for the run's workflow, or the workflow is not a hosted one, the section is left out of every render and nothing else in the comment changes. A run that is still going has the section from its first render: the history chart and the median are known, this run's critical path and queue cells say `pending (median ...)`, its wall says `... so far`, and `Longest:` says it waits for the run to finish; the finished run fills the cells in place. The workflow is read from the run (`GET /actions/runs/<id>`, once per update) rather than from the profile, which only exists once the run is over. The chart and table together are about 3 KB, far under the 60,000 character cap.
+A successful run is one with no job whose `CONCLUSION` is `failure`, `cancelled` or null (skipped is fine), the same rule as the `wf ci db query` analyses. The tables keep no branch: only the pipeline of `dev` merges rows, so the history is dev's. The database is opened as `wf ci db query` opens it (`SUPABASE_DB_URL`, from the environment or the vault; `WF_CI_DB_FILE` names a SQLite file instead, for tests and offline replay). When it cannot be read or holds no history for the run's workflow, or the workflow is not a hosted one, the section is left out of every render and nothing else in the comment changes. A run that is still going has the section from its first render: the history chart and the median are known, this run's critical path and queue cells say `pending (median ...)`, its wall says `... so far`, and `Longest:` says it waits for the run to finish; the finished run fills the cells in place. The workflow is read from the run (`GET /actions/runs/<id>`, once per update) rather than from the profile, which only exists once the run is over. The chart and table together are about 3 KB, far under the 60,000 character cap.
 
 Only jobs that ran, run or wait for a runner are rows; the jobs of the shared `pipeline.yml` that the caller's `stages`/`area` left out are one count under the table. The e2e units are one collapsed block with the pass and fail counts in its summary (open only when a unit failed, failing rows first). Cache health is one row per kind with the job count; `WF_CI_PUSH_GATE=off` (set for the whole pipeline) means a hosted push seeds nothing, so no `replayed-nothing` problem is raised. Stale comments of older heads and of retired labels are removed by `wf ci prune` (run after every live write); see `docs/reference/wf-cli.md`.
 

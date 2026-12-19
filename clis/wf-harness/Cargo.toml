@@ -10,6 +10,10 @@ description = "The device test harness: `wf android`, `wf browser` and the Lua s
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json", "../../e2e/warm-app.lua", "../../e2e/stop-probe.lua"]
 
+[package.metadata.e2e]
+inputs = ["tests/flow/fixtures/trace/tamil-guide.lua"]
+prerequisites = ["@tooling/browser-harness:build"]
+
 # The tests are a flow binary (tests/flow.rs, every dependency doubled) and an e2e binary (tests/e2e.rs, a real Chromium) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
 doctest = false

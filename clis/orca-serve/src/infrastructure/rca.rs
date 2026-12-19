@@ -1,6 +1,6 @@
 //! `AgentApi` over rca's agent API (`GET /agent/v1/socket`, a device bearer), through `agent-api-client`. Each call opens a socket of its own; a
 //! followed stream keeps one for as long as it lives.
-use agent_api_client::{Client, Config, Error, Subscribe};
+use agent_api_client::{code, Client, Config, Error, Subscribe};
 use agent_api_proto::{GroupName, Method, PROTOCOL};
 use agent_api_service::{StatusResult, STATUS};
 use orca_core::{AgentApi, AgentError, EventStream, ServiceStatus, StreamEvent};
@@ -38,6 +38,20 @@ fn failed(e: Error) -> AgentError {
     }
 }
 
+enum StatusFailure {
+    Request(Error),
+    Decode(serde_json::Error),
+}
+
+impl StatusFailure {
+    fn into_agent_error(self) -> AgentError {
+        match self {
+            Self::Request(error) => failed(error),
+            Self::Decode(error) => AgentError::Failed(format!("service.status is unreadable: {error}")),
+        }
+    }
+}
+
 /// A stream on the one socket of its client, which reopens it and resumes after the last seq seen when it drops.
 struct Followed {
     client: Client,
@@ -54,23 +68,45 @@ impl RcaAgent {
         Self { authority: url.trim_start_matches("ws://").trim_start_matches("http://").trim_end_matches('/').to_string(), bearer: bearer.to_string() }
     }
 
-    fn open(&self) -> Result<Client, AgentError> {
-        Client::connect(Config::new(format!("ws://{}", self.authority), self.bearer.clone())).map_err(failed)
+    fn open_client(&self) -> Result<Client, Error> {
+        Client::connect(Config::new(format!("ws://{}", self.authority), self.bearer.clone()))
     }
 
-    /// Retries only an rca that does not answer (a tailnet node that is still joining resolves no names yet); a protocol or group mismatch is final.
+    fn open(&self) -> Result<Client, AgentError> {
+        self.open_client().map_err(failed)
+    }
+
+    fn read_status(&self) -> Result<ServiceStatus, StatusFailure> {
+        let result = self.open_client()
+            .and_then(|mut client| client.call(STATUS, json!({})))
+            .map_err(StatusFailure::Request)?;
+        let s: StatusResult = serde_json::from_value(result).map_err(StatusFailure::Decode)?;
+        Ok(ServiceStatus { protocol: s.protocol, version: s.version, commit: s.commit, groups: s.groups })
+    }
+
+    fn startup_error(&self, error: StatusFailure) -> String {
+        format!("rca at {} did not answer its agent API: {}", self.authority, error.into_agent_error())
+    }
+
+    /// Retries while rca cannot answer during tailnet startup. Bearer denial, protocol incompatibility and missing groups are final.
     pub fn check_waiting(&self, attempts: u32, pause: std::time::Duration) -> Result<(), String> {
         let policy = waits::Backoff { first: pause, longest: pause, attempts };
-        let checked = waits::retry("the rca answers its agent API", policy, || match self.check() {
-            Err(e) if e.contains("did not answer its agent API") => Err(e),
-            other => Ok(other),
+        let checked = waits::retry("the rca answers its agent API", policy, || match self.read_status() {
+            Ok(status) => Ok(Self::check_status(status)),
+            Err(error) if matches!(&error, StatusFailure::Request(cause) if cause.code == code::UNAUTHORIZED) => {
+                Ok(Err(self.startup_error(error)))
+            }
+            Err(error) => Err(self.startup_error(error)),
         });
         checked.unwrap_or_else(|spent| Err(spent.last))
     }
 
     /// Refuses at startup a service that speaks another protocol or lacks a group this server needs, instead of failing on the first request.
     pub fn check(&self) -> Result<(), String> {
-        let status = self.status().map_err(|e| format!("rca at {} did not answer its agent API: {e}", self.authority))?;
+        Self::check_status(self.read_status().map_err(|error| self.startup_error(error))?)
+    }
+
+    fn check_status(status: ServiceStatus) -> Result<(), String> {
         if status.protocol != PROTOCOL {
             return Err(format!("rca speaks agent API protocol {}, this orca-serve speaks {PROTOCOL}: update one of them", status.protocol));
         }
@@ -85,9 +121,7 @@ impl RcaAgent {
 
 impl AgentApi for RcaAgent {
     fn status(&self) -> Result<ServiceStatus, AgentError> {
-        let result = self.open()?.call(STATUS, json!({})).map_err(failed)?;
-        let s: StatusResult = serde_json::from_value(result).map_err(|e| AgentError::Failed(format!("service.status is unreadable: {e}")))?;
-        Ok(ServiceStatus { protocol: s.protocol, version: s.version, commit: s.commit, groups: s.groups })
+        self.read_status().map_err(StatusFailure::into_agent_error)
     }
 
     fn state_get(&self, scope: &str, key: &str) -> Result<Option<Value>, AgentError> {

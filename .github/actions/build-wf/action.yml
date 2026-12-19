@@ -1,22 +1,12 @@
 name: Build wf
 description: >-
-  Builds this commit's wf and the binaries it runs beside it (install-wf, without publishing). With `upload: true` they go to the
-  artifact `name` for the other jobs of the run.
+  Builds this commit's wf and stages the CLI bundle for setup to complete and publish.
 inputs:
-  name:
-    description: The artifact's name (clis for x64, clis-arm for arm64)
-    default: clis
-  upload:
-    description: Hand the binaries to the other jobs as an artifact
+  prepare-artifact:
+    description: Stage the CLI bundle under runner.temp/clis-bin
     default: "false"
-  compile-cache:
-    description: Set up sccache when the wf binaries need to be built
-    default: "false"
-  sccache-driver:
-    description: github-actions, disk, blob, or off
-    default: github-actions
-  pin-weights:
-    description: Pin the shard weights of the CI database beside wf in the artifact, so every shard of the run deals from one snapshot (needs bws-token)
+  pin-costs:
+    description: Collect one provider-usage snapshot for all jobs of this run
     default: "false"
   bws-token:
     description: The vault token that reads the CI database key
@@ -27,25 +17,25 @@ runs:
     - uses: ./.github/actions/mla-registry
     - name: This commit's wf
       uses: ./.github/actions/install-wf
+      env:
+        BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ inputs.bws-token }}
       with:
-        compile-cache: ${{ inputs.compile-cache }}
-        sccache-driver: ${{ inputs.sccache-driver }}
-    - name: The binaries as one artifact
-      if: ${{ inputs.upload == 'true' }}
+        pin-costs: ${{ inputs.pin-costs }}
+    - name: Stage the CLI bundle
+      if: ${{ inputs.prepare-artifact == 'true' }}
       shell: bash
       run: |
         mkdir -p "$RUNNER_TEMP/clis-bin"
         cp "$(dirname "$(command -v wf)")"/* "$RUNNER_TEMP/clis-bin/"
         ls -l "$RUNNER_TEMP/clis-bin"
-    - name: The shard weights, pinned beside wf
-      if: ${{ inputs.upload == 'true' && inputs.pin-weights == 'true' }}
+    - name: Provider usage, pinned beside wf
+      if: ${{ inputs.prepare-artifact == 'true' && inputs.pin-costs == 'true' }}
       shell: bash
       env:
         BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ inputs.bws-token }}
-      run: wf ci plan shard-weights --pin "$RUNNER_TEMP/clis-bin/shard-weights.json" --from SUPABASE_DB_URL
-    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-      if: ${{ inputs.upload == 'true' }}
-      with:
-        name: ${{ inputs.name }}
-        path: ${{ runner.temp }}/clis-bin
-        retention-days: 1
+      run: |
+        test -s "${WF_CACHE_COST_SNAPSHOT:-}"
+        test -s "${WF_CACHE_USAGE:-}"
+        cp "$WF_CACHE_COST_SNAPSHOT" "$RUNNER_TEMP/clis-bin/cache-costs.v1.json"
+        cp "$WF_CACHE_USAGE" "$RUNNER_TEMP/clis-bin/cache-usage.json"
+        echo "WF_CACHE_USAGE=$RUNNER_TEMP/clis-bin/cache-usage.json" >> "$GITHUB_ENV"

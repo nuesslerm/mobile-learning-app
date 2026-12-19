@@ -1,4 +1,4 @@
-//! The pipeline: which tests, deploy legs and gates a change needs (`wf ci plan tests` and `wf test run --stage` through the Nx cache,
+//! The pipeline: which tests, deploy legs and gates a change needs (`wf ci plan tests` and `wf test run --lane` through the Nx cache,
 //! `wf test drift`, `wf check --staged` and `--budget`, the legs `wf ci plan legs` plans, the pnpm workspace graph tier 3 plans by),
 //! and what a run leaves for people to read (`wf ci comment` on the pushed commit, the run bundles `wf test publish` uploads with the
 //! metrics row it posts, which `wf test results` reads back).
@@ -15,6 +15,7 @@ pub use pipeline_architecture::workspace_deps;
 pub use pipeline_architecture::cargo_inputs;
 pub use pipeline_architecture::core_purity;
 pub use pipeline_architecture::hook_launcher;
+pub use pipeline_architecture::build_cache;
 pub use pipeline_architecture::{unbounded, waits};
 pub use pipeline_architecture::layout;
 pub use pipeline_architecture::db_drift;
@@ -35,14 +36,15 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("check", check), ("ci",
 /// What `wf test publish` takes.
 const PUBLISH: Spec = Spec { values: &["ran-on", "out"], flags: &["no-record"], positional: Positional::Any, ..Spec::NONE };
 
-/// `wf test run --stage`, `wf test drift` and `wf test publish <dir>`: the words after `test`, for the router of `wf`
+/// `wf test run --lane`, `wf test drift` and `wf test publish <dir>`: the words after `test`, for the router of `wf`
 /// and the thin binary.
 pub fn run_test(rest: &[String]) -> Option<i32> {
     match rest.first().map(String::as_str)? {
         "publish" => publish_verb(rest),
         "drift" => nx_drift::run(&rest[1..]),
+        "prepare-deployment-probe" => infrastructure::deployment_probe::prepare(&rest[1..]),
         "backends" => Some(e2e_backends::run(&rest[1..])),
-        "run" if rest.iter().any(|a| a == "--stage") => Some(e2e_tests::run_stage(&rest[1..])),
+        "run" if rest.iter().take_while(|a| a.as_str() != "--").any(|a| a == "--stage" || a == "--lane") => Some(e2e_tests::run_lane(&rest[1..])),
         _ => None,
     }
 }
@@ -70,7 +72,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pushed::run(rest)
     } else if modes.flag("staged") {
         verify::staged(rest, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("build-cache") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(rest)
     } else {
         None

@@ -1,5 +1,5 @@
 //! The telemetry lines of the CI comment: the run's parallelism, the queue waits, what each runner did, where the fixed cost went and what the repository's
-//! runner pool looked like. The comment is built before `wf ci db merge` (the sealed database does not hold this run yet), so everything is recomputed here
+//! runner pool looked like. The comment is built before `wf ci db merge` (the shared CI database does not hold this run yet), so everything is recomputed here
 //! from the same raw inputs the `wf ci timings|resources|concurrency` verbs read: the jobs, the sampler's `stats-<job>.jsonl` files and the job databases.
 use crate::infrastructure::ci_comment::{cell, json_of, send, text, var, Env};
 use crate::ci_insights::span;
@@ -154,8 +154,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
     }
     t.steps = crate::infrastructure::ci_resources::step_resources(&steps, &samples);
     t.step_rows = steps;
-    let names: Vec<String> = jobs.iter().map(|j| text(j, "name")).collect();
-    t.shards = crate::infrastructure::shard_weights::report(&spans, &crate::infrastructure::shard_weights::shard_counts(names.iter().map(String::as_str)));
+    t.shards = std::env::var("WF_CI_TEST_PLAN").ok().filter(|path| !path.is_empty()).and_then(|path| crate::infrastructure::shard_weights::report_from_plan(&path, &env.run, &spans).ok()).unwrap_or_default();
     let end = finished.then(|| crate::infrastructure::ci_concurrency::read(env).ok()).flatten().map(|runs| crate::infrastructure::ci_concurrency::count(&runs));
     let end = end.and_then(|c| c.get(crate::infrastructure::ci_concurrency::TOTAL).copied());
     t.concurrency = match (start, end) {

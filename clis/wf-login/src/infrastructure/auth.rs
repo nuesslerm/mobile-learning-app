@@ -122,7 +122,7 @@ pub(crate) fn is_authenticated(d: &Descriptor, user: Option<&str>) -> bool {
 /// `Err` is an unknown tool, already reported.
 fn find_tool(id: &str) -> Result<Descriptor, i32> {
     builtin(id).ok_or_else(|| {
-        eprint!("Unknown tool: {id}\nKnown tools: {}\n", TOOLS.join(", "));
+        eprint!("Unknown tool: {id}\nKnown tools: {}, {}\n", TOOLS.join(", "), super::local::TOOLS.join(", "));
         1
     })
 }
@@ -419,6 +419,9 @@ pub fn run(args: &[String]) -> Option<i32> {
                     None => println!("{t}: {mode}"),
                 }
             }
+            for tool in super::local::TOOLS {
+                println!("{tool}: local");
+            }
             Some(0)
         }
         "capture" => {
@@ -435,6 +438,9 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         "listener" => crate::infrastructure::vnc::run_listener(rest),
         "login" => {
+            if let Some((tool, flags)) = rest.split_first().filter(|(tool, _)| super::local::TOOLS.contains(&tool.as_str())) {
+                return super::local::run(tool, flags);
+            }
             let p = parse(rest, &["code"], &["copy", "clear", "vnc"]).filter(|p| p.positional.len() == 1)?;
             let tool = match find_tool(&p.positional[0]) {
                 Ok(t) => t,

@@ -53,6 +53,7 @@ files:
   - "**/leetcode-backend/service/src/infrastructure/**/*.rs"
   - "**/libraries/agent-api/agent-api-client/src/infrastructure/**/*.rs"
   - "**/libraries/logging/rust/src/infrastructure/**/*.rs"
+  - "**/libraries/model-call/rust/src/infrastructure/**/*.rs"
   - "**/libraries/waits/rust/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/host/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/opencode/src/infrastructure/**/*.rs"

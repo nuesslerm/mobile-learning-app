@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const WORDS: &str = "tags | tests | shard-keys | needs | shard-weights | legs | mimic";
-const TAGS: Spec = Spec { values: &["sha", "services"], flags: &["fresh", "github-output"], positional: Positional::None, ..Spec::NONE };
+const WORDS: &str = "tags | tests | setup | needs | shard-weights | legs | mimic";
+const TAGS: Spec = Spec { values: &["sha", "services"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 const LEGS: Spec = Spec { values: &["since", "also", "image-map"], flags: &["force", "github-output"], positional: Positional::None, ..Spec::NONE };
 const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 
@@ -40,40 +40,17 @@ pub fn run(rest: &[String]) -> Option<i32> {
     match word.as_str() {
         "tags" => tags(args),
         "tests" => {
-            let spec = Spec { values: &["sha", "base", "platform", "force", "area"], flags: &["json", "changed", "all", "github-output"], positional: Positional::Any, ..Spec::NONE };
+            let spec = Spec { values: &["sha", "base", "platform", "force", "area"], flags: &["json", "changed", "all", "lanes", "github-output"], positional: Positional::Any, ..Spec::NONE };
             let words: Vec<String> = std::iter::once("plan".to_string()).chain(args.iter().cloned()).collect();
             Some(crate::infrastructure::e2e_tests::plan(&parse_spec(&words, &spec)?))
         }
-        "shard-keys" => shard_keys(args),
+        "setup" => crate::infrastructure::ci_setup::run(args),
         "needs" => crate::infrastructure::ci_needs::run(args),
         "shard-weights" => crate::infrastructure::shard_weights::run(args),
         "legs" => legs(args),
         "mimic" => mimic(args),
         other => refused(&format!("wf ci plan {other}: no such plan"), &format!("wf ci plan <{WORDS}> (wf ci plan --help)")),
     }
-}
-
-/// `wf ci plan shard-keys --stage <stage> --count <n> --plan <file>`: one key per shard, a JSON array, from the crates each shard runs. A workflow
-/// makes it the concurrency group, so a later commit's shard of the same crates queues behind the earlier one (a newer pending job replaces an older pending one).
-fn shard_keys(args: &[String]) -> Option<i32> {
-    let spec = Spec { values: &["stage", "count", "plan", "repo"], flags: &["units"], positional: Positional::None, ..Spec::NONE };
-    let p = parse_spec(args, &spec)?;
-    let (Some(stage), Some(plan_path)) = (p.val("stage"), p.val("plan")) else { return refused("shard-keys wants --stage and --plan", "wf ci plan shard-keys --stage integration-tests --count 4 --plan plan.json") };
-    let count = p.val("count").and_then(|c| c.parse::<usize>().ok()).filter(|c| *c >= 1).unwrap_or(1);
-    let plan: Value = match std::fs::read_to_string(plan_path).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
-        Ok(plan) => plan,
-        Err(e) => return refused(&format!("cannot read the plan {plan_path}: {e}"), "wf ci plan tests --json > plan.json"),
-    };
-    let repo = p.val("repo").map(PathBuf::from).unwrap_or_else(wf_kit::root::repo_root);
-    let sha = plan["sha"].as_str().filter(|s| !s.is_empty()).unwrap_or("HEAD").to_string();
-    if p.flag("units") {
-        let units: Vec<Vec<String>> = (1..=count).map(|i| crate::infrastructure::test_plan::shard_unit_keys_in_plan(stage, &plan, i, count)).collect();
-        println!("{}", json!(units));
-        return Some(0);
-    }
-    let keys: Vec<String> = (1..=count).map(|i| crate::infrastructure::test_plan::shard_key_in_plan(stage, &plan, i, count, &repo, &sha)).collect();
-    println!("{}", json!(keys));
-    Some(0)
 }
 
 /// The last `[<name>:...]` of the message, its words split on commas and spaces.
@@ -92,7 +69,8 @@ fn commit_message(sha: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// `[ci:a,b]` limits the test jobs; `[services:all|changed|a,b]` and `--services` pick the tests and legs forced on; `[cache:no]` and `--fresh` drop the caches.
+/// `[ci:a,b]` limits the test jobs; `[services:all|changed|a,b]` and `--services` pick the tests and legs forced on. No tag turns a cache off:
+/// a `[cache:]` tag is ignored with a warning.
 fn tags(args: &[String]) -> Option<i32> {
     let p = parse_spec(args, &TAGS)?;
     let sha = p.val("sha").unwrap_or("HEAD");
@@ -125,14 +103,15 @@ fn tags(args: &[String]) -> Option<i32> {
         let ship = format!("--also {t}");
         (t, ship)
     };
-    let fresh = p.flag("fresh") || matches!(tag(&message, "cache").join(" ").as_str(), "no" | "false" | "off");
+    if !tag(&message, "cache").is_empty() {
+        warnings.push("[cache:] is ignored: every run reads and writes the caches".to_string());
+    }
     for w in &warnings {
         eprintln!("::warning::{w}");
     }
     let mut pairs: Vec<(String, String)> = run.iter().map(|(j, r)| (format!("run_{j}"), r.to_string())).collect();
     pairs.push(("force_tests".into(), force_tests.clone()));
     pairs.push(("force_ship".into(), force_ship.clone()));
-    pairs.push(("fresh".into(), fresh.to_string()));
     if p.flag("github-output") {
         if let Err(e) = github_output(&pairs) {
             return refused(&e, "run it in a workflow step, where GITHUB_OUTPUT is set");
@@ -142,7 +121,7 @@ fn tags(args: &[String]) -> Option<i32> {
         &json!({
             "schema": "ci-plan/1", "ok": true, "plan": "tags", "sha": sha,
             "ci": ci, "run": run.iter().map(|(j, r)| (j.to_string(), json!(r))).collect::<serde_json::Map<_, _>>(),
-            "services": if names.is_empty() { vec!["changed".to_string()] } else { names }, "force_tests": force_tests, "force_ship": force_ship, "fresh": fresh,
+            "services": if names.is_empty() { vec!["changed".to_string()] } else { names }, "force_tests": force_tests, "force_ship": force_ship,
             "warnings": warnings, "next": "wf ci plan tests --changed --base last-green --github-output",
         }),
         0,

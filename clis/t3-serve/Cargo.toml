@@ -34,6 +34,10 @@ uses = ["rca-service", "rca-exec", "wf-mimic", "mimic-core"]
 sources = ["src/**", "tests/integration.rs", "tests/integration/**", "tests/flow/support/**"]
 inputs = ["cassettes/**", "../../tooling/t3-conformance/t3-pin.json", "../../docs/plans/rca-parity/coverage/t3-methods.json", "../../docs/plans/orca-mobile-interface/reference/t3/native-open-chat/**"]
 
+# one test that runs `wf-mimic proxy check` twice against a disposable stack (176 s on a runner): a unit of its own, so the rest of the suite (about 35 s) is not held behind it
+[package.metadata.integration.groups]
+native_reconnect = { filter = "native_reconnect::", files = ["tests/integration/native_reconnect.rs"] }
+
 [features]
 testing = ["t3-core/testing"]
 

@@ -145,9 +145,10 @@ fn read_only_build_cache(why: &str) -> Check {
 }
 
 fn ledger() -> Check {
-    match crate::infrastructure::ci_ledger::open().and_then(|l| l.ensure()) {
-        Ok(()) => pass("ledger", "the database answers and its tables exist"),
-        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the sealed ledger key (`CI_DB_KEY`) is missing or the state ref cannot be read: budget checks of tasks are skipped meanwhile")),
+    match wf_bucket::state::read_bytes(wf_bucket::ci_store::FILE) {
+        Ok(Some(sealed)) => pass("ledger", format!("the shared CI database answers ({} MB sealed)", sealed.len() >> 20)),
+        Ok(None) => warn(fail("ledger", "the state ref holds no CI database yet", "the first `ci-report` run writes it: budget checks of tasks are skipped meanwhile")),
+        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the state ref (`refs/wf/state`) is not reachable: budget checks of tasks are skipped meanwhile")),
     }
 }
 

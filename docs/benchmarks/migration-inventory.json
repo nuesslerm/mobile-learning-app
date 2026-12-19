@@ -1810,11 +1810,6 @@
     "sourceBlob": "f3b488630486fac7ce4ccfba1f7bb42ff08c9655"
   },
   {
-    "source": "docs/solutions/ci/hosted-minutes.md",
-    "report": "solutions-ci-hosted-minutes",
-    "sourceBlob": "be442311fb36f0f76a64f1de613e9d8e521d56f7"
-  },
-  {
     "source": "docs/solutions/ci/parallelism-telemetry.md",
     "report": "solutions-ci-parallelism-telemetry",
     "sourceBlob": "194eb203d2728633891f85f05f970ac62d722743"

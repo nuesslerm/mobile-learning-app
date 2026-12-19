@@ -1,0 +1,29 @@
+id: nx-contract-module-owns-only-its-tests
+valid:
+  - |
+    use crate::support::fixture;
+    #[test]
+    fn a_private_contract() { fixture(); }
+invalid:
+  - "pub(crate) fn shared_helper() {}"
+  - "mod another_module;"
+  - 'include!("../other.rs");'
+  - 'fn text() -> &''static str { include_str!("../input.txt") }'
+  - 'fn bytes() -> &''static [u8] { include_bytes!("../input.bin") }'
+  - "macro_rules! helper { () => {} }"
+  - |
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn conditional() {}
+  - |
+    #[cfg_attr(target_os = "linux", ignore)]
+    #[test]
+    fn conditional() {}
+  - |
+    #[ignore]
+    #[test]
+    fn skipped() {}
+  - |
+    #[ignore = "temporarily"]
+    #[test]
+    fn skipped() {}

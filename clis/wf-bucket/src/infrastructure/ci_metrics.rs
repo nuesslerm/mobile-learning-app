@@ -28,6 +28,33 @@ pub fn event(level: &str, name: &str, fields: &[(&str, String)]) {
     logfmt::mcp(level, SOURCE, name, fields);
 }
 
+#[track_caller]
+pub(crate) fn wide_event(level: &'static str, name: &'static str, fields: serde_json::Value) {
+    let redactor = telemetry::redact::Redactor::from_env(Vec::new());
+    let record = telemetry::oneshot::Record::new(level, name).attr("source", SOURCE);
+    let line = record.line(&redactor);
+    let mut event = serde_json::from_str::<serde_json::Value>(&line).expect("Record::line emits JSON");
+    for (key, value) in fields.as_object().into_iter().flatten() {
+        event[key] = redact_field(&redactor, key, value);
+    }
+    eprintln!("{event}");
+}
+
+fn redact_field(redactor: &telemetry::redact::Redactor, key: &str, value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    if telemetry::redact::key_is_sensitive(key) {
+        return telemetry::redact::REDACTED.into();
+    }
+    match value {
+        Value::Object(values) => Value::Object(values.iter().map(|(key, value)| {
+            (redactor.scrub(key).into_owned(), redact_field(redactor, key, value))
+        }).collect()),
+        Value::Array(values) => Value::Array(values.iter().map(|value| redact_field(redactor, "", value)).collect()),
+        Value::String(value) => redactor.scrub(value).into_owned().into(),
+        value => value.clone(),
+    }
+}
+
 /// The gauges of one step, sent together as one batch; a name the catalogue does not hold is refused and counted.
 #[derive(Default)]
 pub struct Gauges {
@@ -78,11 +105,20 @@ impl Gauges {
         self
     }
 
-    /// `ci.cache.requests{kind,result}` for what one run did against the store, and `ci.cache.degraded{kind,reason}` when it went cold.
+    /// `ci.cache.requests{kind,result}` for what one run did against the store, `ci.cache.degraded{kind,reason}` when it went cold, and
+    /// for a list of stores `ci.cache.store_requests{store,kind-result}` and `ci.cache.store_bytes{store,kind-direction}` per store.
     pub fn store(&mut self, kind: &str, stats: &Stats) -> &mut Gauges {
         let counts = [("hit", stats.hits), ("miss", stats.misses), ("put", stats.puts), ("skipped", stats.skipped), ("dropped-put", stats.dropped_puts), ("quota-exceeded", stats.quota_exceeded)];
         for (result, n) in counts {
             self.set("ci.cache.requests", kind, result, n as f64);
+        }
+        for split in &stats.stores {
+            for (result, n) in [("call", split.calls), ("hit", split.hits), ("put", split.puts), ("failure", split.failures)] {
+                self.set("ci.cache.store_requests", &split.name, &format!("{kind}-{result}"), n as f64);
+            }
+            for (direction, n) in [("read", split.bytes_read), ("written", split.bytes_written)] {
+                self.set("ci.cache.store_bytes", &split.name, &format!("{kind}-{direction}"), n as f64);
+            }
         }
         if let Some(seeded) = stats.seeded {
             self.set("ci.cache.seeded", kind, "checked", seeded.checked as f64);
@@ -207,4 +243,19 @@ fn send_log(level: &'static str, name: &str, fields: &[(String, String)]) -> Res
     };
     let record = fields.iter().fold(telemetry::oneshot::Record::new(level, name), |r, (k, v)| r.attr(k.clone(), v.clone()));
     telemetry::oneshot::send(&destination, &telemetry::Source::new(SERVICE, ""), std::slice::from_ref(&record))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_nested_wide_fields_when_logged_then_sensitive_values_are_scrubbed_and_numbers_stay_numeric() {
+        let redactor = telemetry::redact::Redactor::from_values(["fixture-value-456".to_owned()]);
+        let payload = json!({"stores":[{"name":"r2","hits":61,"accessToken":"hidden","detail":"fixture-value-456 refused"}]});
+        assert_eq!(redact_field(&redactor, "store", &payload), json!({
+            "stores":[{"name":"r2","hits":61,"accessToken":"[REDACTED]","detail":"[REDACTED] refused"}]
+        }));
+    }
 }

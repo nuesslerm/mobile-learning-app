@@ -1,9 +1,6 @@
 //! The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs, usage of the commands, health reports, the ledger of tasks and jobs),
-//! kept as one SQLite file. A hosted job writes its rows to a plain local file (`local_path`); the report job merges the jobs' files into
-//! the shared database, which lives sealed (XChaCha20-Poly1305 under `CI_DB_KEY`) on the state ref at `STATE_PATH`. Rows are never
-//! secret, but the file is sealed so the state ref carries nothing readable without the key.
-use chacha20poly1305::aead::{Aead, KeyInit};
-use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+//! kept as one SQLite file. A hosted job writes its rows to a plain local file (`local_path`); the report job merges the jobs' files into a
+//! working copy and sends the new rows to the shared CI database (`ci_pg`), which is the shared database.
 pub use super::raw_db::Connection;
 use super::ledger_store;
 use ci_store::application::ports::CiReport;
@@ -15,14 +12,9 @@ use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiMissReason, CiTas
 pub use ci_store::domain::records::{CiTestStep, CiTestTotal};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-pub const STATE_PATH: &str = "ci/ci.sqlite.sealed";
 pub const KEY: &str = "CI_DB_KEY";
-const MAGIC: &[u8] = b"WFCIDB1\n";
-/// The same sealing over the database compressed first. Plain, the file passed the 100 MB GitHub takes for one file, and every push of it was refused.
-const MAGIC_COMPRESSED: &[u8] = b"WFCIDB2\n";
 /// The tables a JSON row goes to; the ledger's own tables (`CI_JOB`, `CI_TASK`) are typed and made by `ensure_ledger`.
 pub const ROW_TABLES: [&str; 3] = ["TEST_RESULTS", "WF_USAGE", "HEALTH_REPORTS"];
 
@@ -182,7 +174,7 @@ pub fn record_tasks_at(path: &Path, tasks: &[LedgerTask]) -> Result<(), String> 
     ledger_store::with_store(path, async |store| store.write(&report).await)
 }
 
-/// Writes tasks to the job's local database, which the report job merges into the sealed one with the other rows. Nothing is written, and `false` comes back, when this is
+/// Writes tasks to the job's local database, which the report job merges with the other rows. Nothing is written, and `false` comes back, when this is
 /// not a CI job with a local database.
 pub fn record_tasks_local(tasks: &[LedgerTask]) -> Result<bool, String> {
     let Some(path) = local_path() else { return Ok(false) };
@@ -528,7 +520,7 @@ pub struct UnitSpan {
     pub outcome: String,
 }
 
-/// Writes unit spans to the `CI_UNIT` table of the job's local database (never pushed: the report job's merge folds it into the sealed one). A span ends the
+/// Writes unit spans to the `CI_UNIT` table of the job's local database (never pushed: the report job's merge sends it to the shared database). A span ends the
 /// `running` row of its unit and adds to an ended one; the `running` rows of the stages the spans name that nothing replaced are dropped, since the call that ends a stage's run is the one that
 /// wrote them. `false`, and nothing written, without a local database.
 pub fn record_units_local(spans: &[UnitSpan]) -> Result<bool, String> {
@@ -616,7 +608,7 @@ pub fn clear_running_units(run: &str, job: &str, stage: &str) -> Result<(), Stri
     ledger_store::with_store(&path, async |store| store.clear_running_units(run, job, stage).await)
 }
 
-/// Every unit row of the database at `path` (a job's local file or an unsealed copy of the shared one), for the run `run` when given.
+/// Every unit row of the database at `path` (a job's local file or a working copy of the shared one), for the run `run` when given.
 pub fn units_of(path: &Path, run: Option<&str>) -> Result<Vec<UnitSpan>, String> {
     ledger_store::with_store(path, async |store| store.units(run).await).map(|rows| rows.into_iter().map(Into::into).collect())
 }
@@ -934,7 +926,7 @@ pub fn record_concurrency_local(rows: &[ConcurrencyRow]) -> Result<bool, String>
 /// Copies every table of `from` into `into`, skipping rows `into` already holds (by primary key). A table `into` lacks is made with
 /// `from`'s definition.
 pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
-    // a sealed database made before a column existed gets it now, or the rows that carry it would lose it in the copy below
+    // a database made before a column existed gets it now, or the rows that carry it would lose it in the copy below
     ensure_ledger(into)?;
     into.execute("ATTACH DATABASE ?1 AS other", &[Value::from(from.to_string_lossy().into_owned())])?;
     let result = (|| {
@@ -962,28 +954,6 @@ pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
     result
 }
 
-/// Runs whose rows stay in the sealed database; GitHub refuses a file over 100 MB on the state ref.
-pub const KEEP_RUNS: usize = 500;
-
-const RUN_TABLES: [&str; 7] = ["CI_STEP", "CI_COMMAND", "CI_UNIT", "CI_TEST", "CI_CACHE_EVENT", "CI_METRIC", "CI_RUN"];
-
-/// Drops the rows of every run but the newest `keep` (by run id) and compacts the file; returns the runs dropped.
-pub fn prune(db: &Connection, keep: usize) -> Result<usize, String> {
-    let kept = "SELECT run_id FROM CI_RUN ORDER BY CAST(run_id AS INTEGER) DESC LIMIT ?1";
-    let total = db.scalar("SELECT COUNT(*) FROM CI_RUN", &[])?.as_u64().unwrap_or(0) as usize;
-    if total <= keep {
-        return Ok(0);
-    }
-    for table in RUN_TABLES {
-        let has = db.scalar("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", &[Value::from(table)])?;
-        if has == serde_json::json!(1) {
-            db.execute(&format!("DELETE FROM {table} WHERE run_id NOT IN ({kept})"), &[Value::from(keep as i64)])?;
-        }
-    }
-    db.execute_batch("VACUUM")?;
-    Ok(total - keep)
-}
-
 /// The key `CI_DB_KEY` holds: 32 bytes as 64 hex characters, from the environment or the vault.
 pub fn key() -> Result<[u8; 32], String> {
     let values = secrets::load_values(&[KEY]);
@@ -996,89 +966,45 @@ pub(crate) fn decode_key(text: &str) -> Result<[u8; 32], String> {
     bytes.try_into().map_err(|_| format!("{KEY} is not 32 bytes"))
 }
 
-pub fn seal(key: &[u8; 32], plain: &[u8]) -> Result<Vec<u8>, String> {
-    let mut packer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-    packer.write_all(plain).map_err(|e| e.to_string())?;
-    let packed = packer.finish().map_err(|e| e.to_string())?;
-    let mut nonce = [0u8; 24];
-    getrandom::fill(&mut nonce).map_err(|e| e.to_string())?;
-    let cipher = XChaCha20Poly1305::new(key.into());
-    let sealed = cipher.encrypt(XNonce::from_slice(&nonce), packed.as_slice()).map_err(|_| "ci database: sealing failed".to_string())?;
-    Ok([MAGIC_COMPRESSED, &nonce, &sealed].concat())
-}
-
-/// Opens a sealed database of either format: the one sealed plain is still on the state ref until the next merge writes it again.
-pub fn unseal(key: &[u8; 32], bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let (body, compressed) = match bytes.strip_prefix(MAGIC_COMPRESSED) {
-        Some(body) => (body, true),
-        None => (bytes.strip_prefix(MAGIC).ok_or("ci database: not a sealed database")?, false),
-    };
-    if body.len() < 24 {
-        return Err("ci database: the sealed file is cut short".into());
-    }
-    let (nonce, sealed) = body.split_at(24);
-    let opened = XChaCha20Poly1305::new(key.into()).decrypt(XNonce::from_slice(nonce), sealed).map_err(|_| format!("ci database: it does not open with {KEY} (another key, or changed)"))?;
-    if !compressed {
-        return Ok(opened);
-    }
-    let mut plain = Vec::new();
-    flate2::read::ZlibDecoder::new(opened.as_slice()).read_to_end(&mut plain).map_err(|e| format!("ci database: the sealed file does not unpack ({e})"))?;
-    Ok(plain)
-}
-
-/// A working copy of the shared database: unsealed into a private temporary directory (empty when the state ref has none yet).
+/// A working copy of the CI database in a private temporary directory: filled from the shared file (`fetch`), or empty (`detached`).
 pub struct Working {
     _dir: tempfile::TempDir,
     pub path: PathBuf,
-    key: [u8; 32],
-    original_blob: Option<Option<String>>,
 }
 
 impl Working {
+    /// The shared CI database: the sealed file on the state ref, in a private working copy (empty before the first run has written it).
     pub fn fetch() -> Result<Working, String> {
-        use super::state;
-        if let Ok(secret) = std::env::var("WF_CI_PG_SOURCE") {
-            let days = std::env::var("WF_CI_PG_DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(14);
-            return super::ci_pg::pull(&secret, days);
-        }
-        let key = key()?;
-        let bytes = state::read_bytes(STATE_PATH)?;
-        let original_blob = bytes.as_deref().map(state::blob_id).transpose()?;
-        let mut work = Working::from_sealed(key, bytes)?;
-        work.original_blob = Some(original_blob);
+        super::ci_store::pull()
+    }
+
+    /// `fetch` for a reader that needs only some tables; the file is one download whatever the tables, so it is the whole file.
+    pub fn fetch_tables(_tables: &[&str]) -> Result<Working, String> {
+        super::ci_store::pull()
+    }
+
+    /// An empty working copy: what a test fills itself, and what a test fills itself.
+    pub fn detached() -> Result<Working, String> {
+        let dir = tempfile::Builder::new().prefix("wf-ci-db-").tempdir().map_err(|e| e.to_string())?;
+        let path = dir.path().join("ci.sqlite");
+        open_at(&path)?;
+        Ok(Working { _dir: dir, path })
+    }
+
+    /// A working copy that starts as the SQLite file at `path` (a job's local database, or a dump to read).
+    pub fn from_file(path: &Path) -> Result<Working, String> {
+        let work = Working::detached()?;
+        std::fs::copy(path, &work.path).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(work)
     }
 
-    /// An empty working copy that belongs to no state ref: what a reader fills from the Postgres copy.
-    pub fn detached() -> Result<Working, String> {
-        Working::from_sealed([0; 32], None)
-    }
-
-    pub fn from_sealed(key: [u8; 32], sealed: Option<Vec<u8>>) -> Result<Working, String> {
-        let dir = tempfile::Builder::new().prefix("wf-ci-db-").tempdir().map_err(|e| e.to_string())?;
-        let path = dir.path().join("ci.sqlite");
-        if let Some(bytes) = sealed {
-            std::fs::write(&path, unseal(&key, &bytes)?).map_err(|e| e.to_string())?;
-        }
-        Ok(Working { _dir: dir, path, key, original_blob: None })
+    /// The SQLite file at `path` when it exists, else an empty copy: what `--db-file` and `WF_CI_DB_FILE` name.
+    pub fn open_file(path: &str) -> Result<Working, String> {
+        if Path::new(path).is_file() { Working::from_file(Path::new(path)) } else { Working::detached() }
     }
 
     pub fn connect(&self) -> Result<Connection, String> {
         open_at(&self.path)
-    }
-
-    /// The working copy, compacted and sealed, as the bytes the state ref keeps.
-    pub fn sealed(&self) -> Result<Vec<u8>, String> {
-        self.connect()?.execute_batch("VACUUM")?;
-        seal(&self.key, &std::fs::read(&self.path).map_err(|e| e.to_string())?)
-    }
-
-    pub fn publish(&self, message: &str) -> Result<String, String> {
-        let bytes = self.sealed()?;
-        match &self.original_blob {
-            Some(original) => super::state::replace_blob(STATE_PATH, &bytes, original.as_deref(), message),
-            None => super::state::write(&[(STATE_PATH, &bytes)], message),
-        }
     }
 }
 
@@ -1101,61 +1027,20 @@ mod tests {
     static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
-    fn given_a_database_of_many_like_rows_when_sealed_then_it_is_a_fraction_of_its_size_and_opens_to_the_same_bytes() {
-        // Given a database as a merge leaves it: megabytes of rows that repeat each other
-        let key = [7u8; 32];
-        let plain: Vec<u8> = (0..40_000).flat_map(|i| format!("crate-pipeline cargo-flow passed {} \n", i % 50).into_bytes()).collect();
-        // When it is sealed
-        let sealed = seal(&key, &plain).unwrap();
-        // Then the file the state ref keeps is far smaller, and opens to what went in
-        assert!(sealed.len() * 5 < plain.len(), "{} of {}", sealed.len(), plain.len());
-        assert_eq!(unseal(&key, &sealed).unwrap(), plain);
-    }
-
-    #[test]
-    fn given_a_database_sealed_before_compression_when_opened_then_its_bytes_are_read_as_they_were() {
-        // Given the file as the state ref holds it today: sealed plain under the first format
-        let key = [7u8; 32];
-        let nonce = [3u8; 24];
-        let body = XChaCha20Poly1305::new((&key).into()).encrypt(XNonce::from_slice(&nonce), b"SQLite format 3".as_slice()).unwrap();
-        let old = [MAGIC, &nonce, &body].concat();
-        // When it is opened, Then the bytes are the database's
-        assert_eq!(unseal(&key, &old).unwrap(), b"SQLite format 3");
-    }
-
-    #[test]
-    fn given_more_runs_than_the_cap_when_pruned_then_only_the_newest_runs_keep_their_rows() {
-        // Given three runs, each with a run row and a step row (ids compare as numbers: 9 is older than 10)
+    fn given_a_stored_table_with_upper_case_columns_when_a_job_database_with_lower_case_ones_is_merged_then_its_rows_are_kept() {
+        // Given the stored database made its CI_CONCURRENCY with RUN_ID and the job database made it with run_id
         let dir = tempfile::tempdir().unwrap();
-        let conn = Connection::open(&dir.path().join("rows.sqlite")).unwrap();
-        conn.execute_batch("CREATE TABLE CI_RUN (run_id TEXT); CREATE TABLE CI_STEP (run_id TEXT);").unwrap();
-        for run in ["9", "10", "11"] {
-            conn.execute("INSERT INTO CI_RUN VALUES (?1)", &[json!(run)]).unwrap();
-            conn.execute("INSERT INTO CI_STEP VALUES (?1)", &[json!(run)]).unwrap();
-        }
-        // When the database is pruned to two runs
-        let dropped = prune(&conn, 2).unwrap();
-        // Then run 9 is gone from both tables and 10 and 11 stay
-        assert_eq!(dropped, 1);
-        assert_eq!(conn.scalar("SELECT group_concat(run_id) FROM (SELECT run_id FROM CI_STEP ORDER BY CAST(run_id AS INTEGER))", &[]).unwrap(), json!("10,11"));
-        assert_eq!(conn.scalar("SELECT COUNT(*) FROM CI_RUN", &[]).unwrap(), json!(2));
-    }
-
-    #[test]
-    fn given_a_sealed_table_with_upper_case_columns_when_a_job_database_with_lower_case_ones_is_merged_then_its_rows_are_kept() {
-        // Given the sealed database made its CI_CONCURRENCY with RUN_ID and the job database made it with run_id
-        let dir = tempfile::tempdir().unwrap();
-        let sealed = Connection::open(&dir.path().join("sealed.sqlite")).unwrap();
-        sealed.execute_batch("CREATE TABLE CI_CONCURRENCY (RUN_ID TEXT, BUSY INTEGER);").unwrap();
+        let stored = Connection::open(&dir.path().join("stored.sqlite")).unwrap();
+        stored.execute_batch("CREATE TABLE CI_CONCURRENCY (RUN_ID TEXT, BUSY INTEGER);").unwrap();
         let job = dir.path().join("rows.sqlite");
         let theirs = Connection::open(&job).unwrap();
         theirs.execute_batch("CREATE TABLE CI_CONCURRENCY (run_id TEXT, busy INTEGER); INSERT INTO CI_CONCURRENCY VALUES ('7', 3);").unwrap();
         drop(theirs);
         // When the job database is merged
-        let merged = merge(&sealed, &job).unwrap();
-        // Then its row is in the sealed table instead of the merge failing on an empty column list
+        let merged = merge(&stored, &job).unwrap();
+        // Then its row is in the stored table instead of the merge failing on an empty column list
         assert_eq!(merged, 1);
-        assert_eq!(sealed.scalar("SELECT BUSY FROM CI_CONCURRENCY WHERE RUN_ID = '7'", &[]).unwrap(), json!(3));
+        assert_eq!(stored.scalar("SELECT BUSY FROM CI_CONCURRENCY WHERE RUN_ID = '7'", &[]).unwrap(), json!(3));
     }
 
     fn task(hash: &str) -> LedgerTask {
@@ -1180,9 +1065,9 @@ mod tests {
     }
 
     #[test]
-    fn given_test_results_of_two_job_databases_when_merged_then_the_sealed_one_holds_each_row_once_with_its_columns_and_extra() {
+    fn given_test_results_of_two_job_databases_when_merged_then_the_stored_one_holds_each_row_once_with_its_columns_and_extra() {
         let dir = tempfile::tempdir().unwrap();
-        let (a, b, sealed) = (dir.path().join("a.sqlite"), dir.path().join("b.sqlite"), dir.path().join("sealed.sqlite"));
+        let (a, b, stored) = (dir.path().join("a.sqlite"), dir.path().join("b.sqlite"), dir.path().join("stored.sqlite"));
         let same: Map<String, Value> = serde_json::from_str(r#"{"run_id":"r1","verdict":"fail","duration_s":1.5,"custom":"x"}"#).unwrap();
         let other: Map<String, Value> = serde_json::from_str(r#"{"run_id":"r2","verdict":"pass"}"#).unwrap();
         insert_at(&a, "TEST_RESULTS", &same).unwrap();
@@ -1190,7 +1075,7 @@ mod tests {
         insert_at(&b, "TEST_RESULTS", &other).unwrap();
         insert_at(&b, "HEALTH_REPORTS", &other).unwrap();
 
-        let into = open_at(&sealed).unwrap();
+        let into = open_at(&stored).unwrap();
         merge(&into, &a).unwrap();
         merge(&into, &b).unwrap();
 
@@ -1234,17 +1119,17 @@ mod tests {
     }
 
     #[test]
-    fn given_a_sealed_database_with_a_job_when_a_job_database_is_merged_then_its_jobs_come_with_their_columns_and_the_stored_one_stays() {
+    fn given_a_stored_database_with_a_job_when_a_job_database_is_merged_then_its_jobs_come_with_their_columns_and_the_stored_one_stays() {
         let _env = ENV.lock().unwrap_or_else(|p| p.into_inner());
         let dir = tempfile::tempdir().unwrap();
-        let (sealed, local) = (dir.path().join("sealed.sqlite"), dir.path().join("job.sqlite"));
-        std::env::set_var("WF_CI_DB", &sealed);
+        let (stored, local) = (dir.path().join("stored.sqlite"), dir.path().join("job.sqlite"));
+        std::env::set_var("WF_CI_DB", &stored);
         record_jobs_local(&[job("1", "j", 5)]).unwrap();
         std::env::set_var("WF_CI_DB", &local);
         record_jobs_local(&[JobRow { conclusion: Some("failure".into()), started: Some(9), group_key: Some("g".into()), step: Some("Flow tests".into()), excerpt: Some("boom".into()), ..job("2", "j", 7) }]).unwrap();
         std::env::remove_var("WF_CI_DB");
 
-        let into = open_at(&sealed).unwrap();
+        let into = open_at(&stored).unwrap();
         merge(&into, &local).unwrap();
 
         let row = into.query("SELECT COUNT(*) AS n, MAX(CONCLUSION) AS conclusion, MAX(EXCERPT) AS excerpt FROM CI_JOB").unwrap();
@@ -1269,7 +1154,7 @@ mod tests {
     fn given_a_job_that_measured_its_runner_when_the_rows_are_recorded_and_merged_then_each_telemetry_table_holds_them_once() {
         let _env = ENV.lock().unwrap_or_else(|p| p.into_inner());
         let dir = tempfile::tempdir().unwrap();
-        let (db, sealed) = (dir.path().join("rows.sqlite"), dir.path().join("sealed.sqlite"));
+        let (db, stored) = (dir.path().join("rows.sqlite"), dir.path().join("stored.sqlite"));
         std::env::set_var("WF_CI_DB", &db);
         let job = JobResources { run: "9".into(), job: "core-tests".into(), workflow: "CI core".into(), runner: "GitHub Actions 7".into(), cores: 4, samples: 12, cpu_p95: 97.0, saturated_s: 35.0, ..Default::default() };
         let task = TaskResources { run: "9".into(), job: "core-tests".into(), task: "app:test".into(), hash: "h".into(), started: 100, ended: 130, seconds: 30.0, cpu_s: 60.0, cores_used: 2.0, concurrent: 2, cpu_avg: Some(55.0), mem_peak_mb: None };
@@ -1293,7 +1178,7 @@ mod tests {
         assert_eq!(steps_local("9").unwrap().iter().map(|s| (s.job.as_str(), s.step_no, s.duration_s)).collect::<Vec<_>>(), [("core-tests", 3, Some(4))]);
 
         std::env::remove_var("WF_CI_DB");
-        let into = open_at(&sealed).unwrap();
+        let into = open_at(&stored).unwrap();
         merge(&into, &db).unwrap();
         let count = |t: &str| into.scalar(&format!("SELECT COUNT(*) FROM {t}"), &[]).unwrap().as_i64().unwrap();
         let job_row = into.query("SELECT CPU_P95, SATURATED_S, RUNNER FROM CI_JOB").unwrap();
@@ -1307,7 +1192,7 @@ mod tests {
     }
 
     #[test]
-    fn given_a_sealed_database_with_a_job_and_a_task_when_a_job_database_is_merged_then_jobs_and_tasks_gain_their_columns() {
+    fn given_a_stored_database_with_a_job_and_a_task_when_a_job_database_is_merged_then_jobs_and_tasks_gain_their_columns() {
         let _env = ENV.lock().unwrap_or_else(|p| p.into_inner());
         let dir = tempfile::tempdir().unwrap();
         let (old, local) = (dir.path().join("old.sqlite"), dir.path().join("job.sqlite"));
@@ -1333,7 +1218,7 @@ mod tests {
     fn given_command_rows_when_recorded_and_merged_then_categories_and_subcategories_survive() {
         let _env = ENV.lock().unwrap_or_else(|p| p.into_inner());
         let dir = tempfile::tempdir().unwrap();
-        let (db, sealed) = (dir.path().join("rows.sqlite"), dir.path().join("sealed.sqlite"));
+        let (db, stored) = (dir.path().join("rows.sqlite"), dir.path().join("stored.sqlite"));
         std::env::set_var("WF_CI_DB", &db);
         let cmd = CommandRow {
             run: "12".into(),
@@ -1353,7 +1238,7 @@ mod tests {
         assert_eq!(record_commands_local(&[cmd]), Ok(true));
         std::env::remove_var("WF_CI_DB");
 
-        let into = open_at(&sealed).unwrap();
+        let into = open_at(&stored).unwrap();
         merge(&into, &db).unwrap();
         let row = into.query("SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMAND WHERE RUN_ID = '12'").unwrap();
         assert_eq!(row, [json!({"command": "rustup toolchain install", "category": "setup", "subcategory": "toolchain-rust", "duration_ms": 8500})]);

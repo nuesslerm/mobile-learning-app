@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useSkin } from '../../SkinContext';
-import { ShowcaseCompare } from '../showcaseEnv';
+import { useShowcaseEnv } from '../showcaseEnv';
 
 type Example = {
   id: 'Default' | 'Compact' | 'NoBackdrop' | 'Scroll' | 'Form';
@@ -134,32 +134,26 @@ function SkinSheetExample({ example, close }: { example: Example; close: () => v
 
 export function SheetExamples() {
   const skin = useSkin();
+  const { skinLabel } = useShowcaseEnv();
   const [open, setOpen] = useState<Example | null>(null);
 
   return (
-    <ShowcaseCompare
-      itemId="sheet"
-      testID="ShowcaseSheet"
-      preview={
-        <>
-          {EXAMPLES.map((example) => (
-            <skin.Button
-              key={example.id}
-              emphasis="outline"
-              label={example.label}
-              testID={`ShowcaseSheetOpen${example.id}`}
-              onPress={() => setOpen(example)}
-            />
-          ))}
-          {open ? (
-            <SkinSheetExample
-              key={open.id}
-              example={open}
-              close={() => setOpen(null)}
-            />
-          ) : null}
-        </>
-      }
-    />
+    <skin.Stack gap="md" padding="lg" grow testID="ShowcaseSheet">
+      <skin.Text variant="muted" testID="ShowcaseSheet-SkinLabel">
+        {skinLabel}
+      </skin.Text>
+      <skin.Stack gap="sm" testID="ShowcaseSheet-Skin">
+        {EXAMPLES.map((example) => (
+          <skin.Button
+            key={example.id}
+            emphasis="outline"
+            label={example.label}
+            testID={`ShowcaseSheetOpen${example.id}`}
+            onPress={() => setOpen(example)}
+          />
+        ))}
+      </skin.Stack>
+      {open ? <SkinSheetExample key={open.id} example={open} close={() => setOpen(null)} /> : null}
+    </skin.Stack>
   );
 }

@@ -133,15 +133,18 @@ async fn given_a_cli_that_leaves_a_process_flooding_its_output_when_it_runs_then
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
 }
 
-/// Processes whose `codex` is the script `body` (run as the CLI's app-server), found on a path of its own.
+/// Processes whose `codex` is a committed stub that runs the script `body` beside it (a freshly written executable can fail to start with ETXTBSY while another test forks).
 fn codex_with(body: &str, dir: &Path) -> Processes {
-    use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    let path = bin.join("codex");
-    std::fs::write(&path, format!("#!/bin/sh\n[ \"$1\" = app-server ] || exit 2\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink(fixture("codex-from-body"), bin.join("codex")).unwrap();
+    let script = dir.join("codex-body.sh");
+    std::fs::write(&script, body).unwrap();
     Processes::with_inherited("/unused", vec![("PATH".to_string(), format!("{}:/usr/bin:/bin", bin.display()))])
+}
+
+fn fixture(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
 
 async fn next_line(lines: &mut std::pin::Pin<Box<dyn tokio_stream::Stream<Item = String> + Send>>) -> String {
@@ -201,12 +204,10 @@ async fn given_a_driver_with_no_server_mode_or_a_missing_cli_when_a_server_is_op
 #[tokio::test]
 async fn given_claude_code_when_a_process_is_opened_with_the_flags_of_a_conversation_then_its_own_stream_json_arguments_come_first_and_the_flags_after() {
     // Given processes whose claude prints the arguments it was started with
-    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let bin = dir.path().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::write(bin.join("claude"), "#!/bin/sh\nprintf '%s\\n' \"$*\"\n").unwrap();
-    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink(fixture("claude-echo-args"), bin.join("claude")).unwrap();
     let processes = Processes::with_inherited("/unused", vec![("PATH".to_string(), format!("{}:/usr/bin:/bin", bin.display()))]);
     // When a process is opened with a conversation and a mode
     let mut link = processes.open(Driver::ClaudeAgent, dir.path(), &["--resume".into(), "c-1".into(), "--permission-mode".into(), "plan".into()]).await.expect("the process starts");

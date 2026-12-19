@@ -16,6 +16,12 @@
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "toolchain"
+    ],
+    "outerRings": [
+      "production",
+      "!{projectRoot}/src/domain/**/*",
+      "!{projectRoot}/src/data/**/*",
+      "!{projectRoot}/src/state/**/*"
     ]
   },
   "targets": {
@@ -30,6 +36,11 @@
       "options": {
         "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/ui",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:ui"
+        ]
       }
     },
     "test:unit:ui": {
@@ -37,12 +48,19 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/src/ui/**/*",
+        "{projectRoot}/src/state/**/*",
+        "{projectRoot}/src/domain/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
         "command": "vitest run --passWithNoTests src/ui/",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:ui"
+        ]
       }
     },
     "lint:domain": {
@@ -56,6 +74,11 @@
       "options": {
         "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/domain",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:domain"
+        ]
       }
     },
     "test:unit:domain": {
@@ -69,6 +92,11 @@
       "options": {
         "command": "vitest run --passWithNoTests src/domain/",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:domain"
+        ]
       }
     },
     "lint:data": {
@@ -82,6 +110,11 @@
       "options": {
         "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/data",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:data"
+        ]
       }
     },
     "test:unit:data": {
@@ -89,12 +122,19 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/src/data/**/*",
+        "{projectRoot}/src/testing/**/*",
+        "{projectRoot}/src/domain/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
         "command": "vitest run --passWithNoTests src/data/",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:data"
+        ]
       }
     },
     "lint:state": {
@@ -108,6 +148,11 @@
       "options": {
         "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/state",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:state"
+        ]
       }
     },
     "test:unit:state": {
@@ -115,12 +160,18 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/src/state/**/*",
+        "{projectRoot}/src/domain/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
         "command": "vitest run --passWithNoTests src/state/",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:state"
+        ]
       }
     },
     "lint:di": {
@@ -134,6 +185,11 @@
       "options": {
         "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/di",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:di"
+        ]
       }
     },
     "lint:routes": {
@@ -147,6 +203,11 @@
       "options": {
         "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/routes",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:routes"
+        ]
       }
     },
     "lint:testing": {
@@ -160,6 +221,11 @@
       "options": {
         "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/testing",
         "cwd": "frontend/mla-tamagui/features/coding-agent"
+      },
+      "metadata": {
+        "tags": [
+          "ring:testing"
+        ]
       }
     }
   }

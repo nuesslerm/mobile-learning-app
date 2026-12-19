@@ -1,0 +1,13 @@
+/// <reference types="vite/client" />
+import { createFlowApp } from '@lib/flow-test-harness';
+import type { ComponentType } from 'react';
+
+import { SkinHarness } from './SkinHarness';
+
+export const app = createFlowApp({
+  routes: import.meta.glob<{ default: ComponentType }>('../routes/**/*.tsx'),
+  routesRoot: '../routes/',
+  basePath: '/coding-agent',
+  includeRootLayout: true,
+  wrapper: SkinHarness,
+});

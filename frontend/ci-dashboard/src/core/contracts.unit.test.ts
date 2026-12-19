@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildPhaseDrilldown, buildRunStageDetails, buildWallExplorer, buildWallTimeBreakdown, bytesLabel, groupJobHealth,
-  humanizeFailure, journeyLabel, parseJobName, parseSnapshot, ratioPct, resolveCommandRecords, screenOf, seconds,
-  summarizeSetupByStage,
+  buildRunStageDetails, buildWallTimeBreakdown, bytesLabel, humanizeFailure, journeyLabel,
+  parseJobName, parseSnapshot, ratioPct, screenOf, seconds,
 } from "./contracts";
 
 describe("dashboard metrics", () => {
@@ -25,7 +24,7 @@ describe("dashboard metrics", () => {
     expect(journeyLabel("leetcode-editor")).toBe("Leetcode Editor");
   });
 
-  it("Given multi-job ledger telemetry, when grouped by job, then each job keeps its own shards, slow steps, cache hits, and failures", () => {
+  it("Given job names with optional workflow and shard information, when parsed, then each part is identified", () => {
     expect(parseJobName("mobile_core / core-tests (6/6)")).toEqual({
       workflowPrefix: "mobile_core",
       job: "core-tests",
@@ -36,96 +35,6 @@ describe("dashboard metrics", () => {
       job: "react-performance (tamagui)",
       shard: null,
     });
-
-    const grouped = groupJobHealth({
-      runs: [
-        { runId: "500", workflow: "cli-core", recordedAt: "2026-12-04T00:00:00Z", wallSeconds: 180, runnerSeconds: 400, queueSeconds: 10, peakJobs: 6, cacheHits: 4, cacheAttempts: 5 },
-      ],
-      jobs: [
-        {
-          runId: "500",
-          job: "core-tests (1/6)",
-          conclusion: "success",
-          secs: 90,
-          queuedS: 2,
-          failedStep: null,
-          excerpt: null,
-          cpuAvg: 55,
-          cpuMax: 80,
-          memPeakMb: 1900,
-          memTotalMb: 16000,
-          idleS: 10,
-          saturatedS: 5,
-          cacheHits: 2,
-          cacheAttempts: 2,
-          nxHits: 3,
-          nxTotal: 3,
-          slowestStep: "Flow, typecheck, lint and unit tests",
-          slowestStepS: 12,
-        },
-        {
-          runId: "500",
-          job: "core-tests (6/6)",
-          conclusion: "failure",
-          secs: 180,
-          queuedS: 3,
-          failedStep: "Flow, typecheck, lint and unit tests",
-          excerpt: "crate-pipeline panicked",
-          cpuAvg: 75,
-          cpuMax: 99,
-          memPeakMb: 2800,
-          memTotalMb: 16000,
-          idleS: 5,
-          saturatedS: 25,
-          cacheHits: 1,
-          cacheAttempts: 2,
-          nxHits: 1,
-          nxTotal: 2,
-          slowestStep: "Flow, typecheck, lint and unit tests",
-          slowestStepS: 77,
-        },
-        {
-          runId: "500",
-          job: "wf-build",
-          conclusion: "success",
-          secs: 88,
-          queuedS: 3,
-          failedStep: null,
-          excerpt: null,
-          cpuAvg: 40,
-          cpuMax: 60,
-          memPeakMb: 1200,
-          memTotalMb: 16000,
-          idleS: 15,
-          saturatedS: 0,
-          cacheHits: 1,
-          cacheAttempts: 1,
-          nxHits: 0,
-          nxTotal: 0,
-          slowestStep: "Run ./.github/actions/setup-job",
-          slowestStepS: 57,
-        },
-      ],
-      slowSteps: [
-        { runId: "500", job: "core-tests (6/6)", step: "Flow, typecheck, lint and unit tests", durationS: 77, conclusion: "failure" },
-        { runId: "500", job: "wf-build", step: "Run ./.github/actions/setup-job", durationS: 57, conclusion: "success" },
-      ],
-      nxMisses: [
-        { runId: "500", job: "core-tests (6/6)", reason: "never-stored", count: 1 },
-      ],
-    });
-
-    expect(grouped.map((g) => g.job)).toEqual(["core-tests", "wf-build"]);
-    const core = grouped[0];
-    expect(core.runsCount).toBe(2);
-    expect(core.passed).toBe(1);
-    expect(core.failed).toBe(1);
-    expect(core.nxHits).toBe(4);
-    expect(core.nxTotal).toBe(5);
-    expect(core.nxMisses).toEqual([{ reason: "never-stored", count: 1 }]);
-    expect(core.failures.map((f) => f.shard)).toEqual(["6/6"]);
-    expect(core.slowSteps.map((s) => s.step)).toEqual(["Flow, typecheck, lint and unit tests"]);
-    expect(grouped[1].slowSteps.map((s) => s.step)).toEqual(["Run ./.github/actions/setup-job"]);
   });
 
   it("Given a run with critical-path jobs and steps, when wall breakdown is built, then all parts sum to exact wall time", () => {
@@ -175,13 +84,6 @@ describe("dashboard metrics", () => {
     expect(breakdown!.buildTestsS).toBe(16);
     expect(breakdown!.queueHandoverS).toBe(9);
 
-    const stages = summarizeSetupByStage([breakdown!]);
-    expect(stages.map((s) => s.stage)).toEqual(["core-tests", "wf-build", "plan"]);
-    expect(stages[0].avgCheckoutS).toBe(16);
-    expect(stages[0].avgSetupJobS).toBe(67);
-    expect(stages[0].avgInstallDepsS).toBe(101);
-    expect(stages[0].avgCacheS).toBe(18);
-
     const run = {
       runId: "500",
       workflow: "cli-core",
@@ -209,11 +111,6 @@ describe("dashboard metrics", () => {
       { runId: "500", job: "core-tests (5/6)", parentStep: "Run ./.github/actions/setup-job", name: "Restore the pnpm store", durationS: 24 },
       { runId: "500", job: "core-tests (5/6)", parentStep: "Run ./.github/actions/setup-job", name: "pnpm install", durationS: 12.4 },
     ];
-
-    const phaseDrill = buildPhaseDrilldown({ phase: "setupJobS", breakdowns: [breakdown!], runs: [run], jobs, slowSteps, subSteps });
-    expect(phaseDrill.totalS).toBe(148);
-    expect(phaseDrill.byStep[0].step).toBe("Run ./.github/actions/setup-job");
-    expect(phaseDrill.byStep[0].subSteps.map((s) => s.name)).toEqual(["Restore the pnpm store", "pnpm install"]);
 
     const stageDetails = buildRunStageDetails({ run, jobs, slowSteps, subSteps });
     expect(stageDetails.find((s) => s.stage === "core-tests")?.steps[0].subSteps.length).toBe(2);
@@ -245,35 +142,5 @@ describe("dashboard metrics", () => {
     expect(rustFail.headline).toContain("253 passed; 1 failed");
     expect(rustFail.rerun).toBe("-p wf-mimic --test flow");
     expect(rustFail.details).toContain("Failed Nx task: crate-wf-mimic:cargo-flow (64.9s)");
-  });
-
-  it("Given categorized SQLite commands, when drilling from category to subcategory to command, then bars reflect each level", () => {
-    const commands = resolveCommandRecords({
-      runIds: new Set(["900"]),
-      snapshot: {
-        ok: true,
-        schemaVersion: 1,
-        runs: [],
-        frames: [],
-        react: [],
-        suggestions: [],
-        commands: [
-          { runId: "900", job: "core-tests (1/6)", stepNo: 3, seq: 1, parentStep: "setup-job", command: "rustup toolchain install", category: "setup", subcategory: "toolchain-rust", source: "gh-log-group", durationMs: 9000, outcome: "success" },
-          { runId: "900", job: "core-tests (1/6)", stepNo: 3, seq: 2, parentStep: "setup-job", command: "tailscale/github-action", category: "setup", subcategory: "tailnet", source: "gh-log-group", durationMs: 4000, outcome: "success" },
-          { runId: "900", job: "core-tests (1/6)", stepNo: 1, seq: 0, parentStep: "checkout", command: "Fetching the repository", category: "checkout", subcategory: "git-fetch", source: "gh-log-group", durationMs: 7000, outcome: "success" },
-        ],
-      },
-    });
-    expect(commands).toHaveLength(3);
-
-    const catLevel = buildWallExplorer({ level: { kind: "category", category: "setup" }, commands, breakdowns: [] });
-    expect(catLevel.groups.map((g) => g.key)).toEqual(["toolchain-rust", "tailnet"]);
-
-    const subLevel = buildWallExplorer({ level: { kind: "subcategory", category: "setup", subcategory: "toolchain-rust" }, commands, breakdowns: [] });
-    expect(subLevel.groups.map((g) => g.key)).toEqual(["rustup toolchain install"]);
-
-    const cmdLevel = buildWallExplorer({ level: { kind: "command", category: "setup", subcategory: "toolchain-rust", command: "rustup toolchain install" }, commands, breakdowns: [] });
-    expect(cmdLevel.rows).toHaveLength(1);
-    expect(cmdLevel.rows[0].runId).toBe("900");
   });
 });

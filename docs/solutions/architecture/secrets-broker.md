@@ -30,10 +30,9 @@ Initial catalogue (each row maps to the inventory):
 | --- | --- | --- |
 | `verify-secrets <app>` | per key: present and usable | `wf secret verify` in the ship preflight |
 | `deploy <app> --ref <sha>` | the deploy result | request signing for `vm-ops-api` in `wf ship` |
-| `build-env <app>` | the allowlisted public keys (see below) | `wf secret get` of `EXPO_PUBLIC_*` in `pipeline.yml`, `e2e-tests.yml` |
+| `build-env <app>` | the allowlisted public keys (see below) | `wf secret get` of `EXPO_PUBLIC_*` in `e2e-tests.yml` |
 | `eas-publish` | the update link | EAS token on the runner |
 | `rotate-ts-key`, `check-ts-key-expiry` | result only | the two `tailscale-*` workflows and their BWS tokens |
-| `tailscale-acl apply` | result only | `tailscale-acl.yml` |
 | `gem-sync` | result only | `gcloud` credentials file written on the runner |
 
 New operations are added to the catalogue in code and to the policy file together; an operation absent from either is denied.

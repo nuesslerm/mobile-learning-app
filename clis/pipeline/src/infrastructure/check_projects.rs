@@ -10,6 +10,7 @@ pub(crate) struct CheckProject {
     pub dir: String,
     targets: BTreeMap<String, Vec<String>>,
     own_scopes: BTreeMap<String, Vec<String>>,
+    flow_files: BTreeMap<String, Vec<String>>,
     shared_inputs: Option<Vec<String>>,
     deps: Vec<String>,
 }
@@ -43,8 +44,17 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<CheckProject>, String> {
         }
         let name = manifest["name"].as_str().ok_or_else(|| format!("{file}: no Nx project name"))?;
         let strings = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
-        let targets = manifest["targets"].as_object().into_iter().flatten()
+        let mut targets: BTreeMap<_, _> = manifest["targets"].as_object().into_iter().flatten()
             .map(|(target, config)| (target.clone(), strings(&config["inputs"]))).collect();
+        let mut flow_files = BTreeMap::new();
+        if manifest["arch"]["type"] == "ts-feature" && dir.starts_with("frontend/mla-tamagui/features/") {
+            let graph = super::verify::nx_project_graph(root)?;
+            let inferred = graph["graph"]["nodes"][name]["data"]["targets"].as_object().into_iter().flatten();
+            for (target, config) in inferred.filter(|(_, config)| config["metadata"]["flowFiles"].is_array()) {
+                targets.insert(target.clone(), strings(&config["inputs"]));
+                flow_files.insert(target.clone(), strings(&config["metadata"]["flowFiles"]));
+            }
+        }
         let own_scopes = manifest["targets"].as_object().into_iter().flatten()
             .filter_map(|(target, config)| Some((target.clone(), command_scopes(config)?))).collect();
         let layer_checks = &manifest["metadata"]["layerChecks"];
@@ -53,7 +63,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<CheckProject>, String> {
         });
         let deps = manifest["implicitDependencies"].as_array().into_iter().flatten().filter_map(Value::as_str)
             .filter(|name| !name.starts_with('!')).map(str::to_string).collect();
-        projects.push(CheckProject { name: name.to_string(), dir: dir.to_string(), targets, own_scopes, shared_inputs, deps });
+        projects.push(CheckProject { name: name.to_string(), dir: dir.to_string(), targets, own_scopes, flow_files, shared_inputs, deps });
     }
     projects.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(projects)
@@ -167,6 +177,12 @@ pub(crate) fn select<'a>(files: Option<&[String]>, packages: &[Package], project
                     }
                     "test:unit"
                 }
+                other if other.starts_with("test:flow:") => {
+                    if scoped && !changed.iter().any(|file| project.flow_files.get(target).is_some_and(|owned| owned.contains(file)) || matches_inputs(inputs, &project.dir, file)) {
+                        continue;
+                    }
+                    "test:flow"
+                }
                 other => other,
             };
             tasks.push(CheckTask { project, script, target });
@@ -180,7 +196,25 @@ mod nx_edge_tests {
     use super::*;
 
     fn project(name: &str, dir: &str) -> CheckProject {
-        CheckProject { name: name.into(), dir: dir.into(), targets: BTreeMap::new(), own_scopes: BTreeMap::new(), shared_inputs: None, deps: Vec::new() }
+        CheckProject { name: name.into(), dir: dir.into(), targets: BTreeMap::new(), own_scopes: BTreeMap::new(), flow_files: BTreeMap::new(), shared_inputs: None, deps: Vec::new() }
+    }
+
+    #[test]
+    fn changing_a_flow_test_selects_its_exact_module() {
+        // Given a feature whose two flow tasks share production inputs and own different tests.
+        let mut feature = project("feature-demo", "features/demo");
+        feature.shared_inputs = Some(Vec::new());
+        feature.targets.insert("lint:ui".into(), vec!["{projectRoot}/ui/**/*".into()]);
+        let changed = "features/demo/ui/editor/editor.flow.test.tsx";
+        for (target, path) in [("test:flow:ui:editor", changed), ("test:flow:ui:console", "features/demo/ui/console/console.flow.test.tsx")] {
+            feature.targets.insert(target.into(), vec!["{projectRoot}/ui/**/*".into(), "!{projectRoot}/**/*.flow.test.tsx".into()]);
+            feature.flow_files.insert(target.into(), vec![path.into()]);
+        }
+
+        // When the editor test changes, Then only its owner enters the flow lane.
+        let projects = [feature];
+        let tasks = select(Some(&[changed.into()]), &[], &projects);
+        assert_eq!(tasks.iter().filter(|task| task.script == "test:flow").map(|task| task.target).collect::<Vec<_>>(), ["test:flow:ui:editor"]);
     }
 
     #[test]

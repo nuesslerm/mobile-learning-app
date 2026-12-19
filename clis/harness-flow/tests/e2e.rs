@@ -3,5 +3,5 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "e2e/goldens.rs"]
+#[path = "e2e_units/testing/goldens.rs"]
 mod goldens;

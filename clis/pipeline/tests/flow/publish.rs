@@ -153,7 +153,7 @@ fn a_run_is_published_as_a_local_bundle_and_a_metrics_row() {
 
 #[test]
 fn a_bundle_carries_what_the_build_cache_did_since_the_last_publish_and_only_once() {
-    // Given a run dir, and the stats of two shim runs that just stopped beside one an hour old, as `wf test run --stage` leaves them
+    // Given a run dir, and the stats of two shim runs that just stopped beside one an hour old, as `wf test run --lane` leaves them
     let s = SlotSandbox::new("wf-flow-publish-cache-");
     let dir = s.repo.join("runs/t-1");
     s.file("runs/t-1/report.json", run_report(&dir).to_string());

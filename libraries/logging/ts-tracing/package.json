@@ -19,7 +19,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint -c ../../../frontend/.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known",
+    "lint": "oxlint -c ../../../frontend/.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cts --ignore-known",
     "test": "vitest run",
     "test:unit": "vitest run"
   },

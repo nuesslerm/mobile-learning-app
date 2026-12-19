@@ -158,8 +158,12 @@ carries is inferred:
 - **One line per request**: `service_kit::trace::log_request`, layered inside
   the trace layer, writes `http.request` (method, path, status, latencyMs) in the
   request's span, so every line carries its caller's trace id.
-- **Proof at the sink**: each service's `rs/tests/deployed_verification.rs` (its
-  `test:verify:deployed`, run by CI's deployment-verification stage after the deploy) requests
+- **CI summaries** use one wide JSON event on stderr per operation. Include the
+  run and job, duration, outcome and the fields needed to compare or diagnose it.
+  Keep command results on stdout. For example, `cache.session.finished` has
+  separate structured fields for compiler, WebDAV and store activity.
+- **Proof at the sink**: each service's `tests/deployed_verification.rs`, run
+  by `wf test run --lane deployment-verification` after deployment, requests
   the deployed service in a fresh trace and polls the backend logs table until
   that request's `http.request` line arrives, carrying the inferred attributes
   above (`service_kit::e2e`).

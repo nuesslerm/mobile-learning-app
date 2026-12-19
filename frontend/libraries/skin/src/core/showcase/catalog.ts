@@ -14,6 +14,8 @@ export type ShowcaseItemMeta = {
   id: string;
   group: ShowcaseGroupId;
   title: string;
+  /** `screen`: the example is a whole screen, shown at a phone's height in a frame inside the list instead of squeezed to its content. */
+  frame?: 'screen';
 };
 
 export type ShowcaseItem = ShowcaseItemMeta & {

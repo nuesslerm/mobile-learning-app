@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@lib/flow-test-harness';
 import { describe, expect, it, vi } from 'vitest';
-import { app } from '../../__tests__/flowApp';
+import { app } from '../../testing/flowApp';
 import { pageContext } from '../../state/pageContextStore';
 import { createSettingsPortDoubles } from '../../testing/settingsPorts';
 import { createWorkspaceTabsApi } from '../../data/t3/workspaceTabs';

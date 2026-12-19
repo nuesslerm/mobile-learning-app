@@ -10,7 +10,6 @@
     "build": "cargo build --release --locked -p leetcode-auth-cookie-capture-rs --manifest-path Cargo.toml",
     "test:flow": "cargo test --locked -p leetcode-auth-cookie-capture-rs --test flow --manifest-path Cargo.toml",
     "test:integration": "cargo test --locked -p leetcode-auth-cookie-capture-rs --test integration --manifest-path Cargo.toml",
-    "test:verify:deployed": "cargo test --locked -p leetcode-auth-cookie-capture-rs --test deployed_verification --manifest-path Cargo.toml -- --ignored",
     "docker:up": "docker compose -f docker-compose.capture.yml up",
     "docker:down": "docker compose -f docker-compose.capture.yml down"
   },

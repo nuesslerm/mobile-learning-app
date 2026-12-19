@@ -76,6 +76,7 @@ export type { GallerySection } from './core/gallery';
 export type { ShowcaseGroupId, ShowcaseItem } from './core/showcase/catalog';
 export { SHOWCASE_GROUPS } from './core/showcase/catalog';
 export { SHOWCASE_ITEMS } from './core/showcase/items';
+export { ScreenFrame } from './core/showcase/ScreenFrame';
 export { ShowcaseSheetBody, ShowcaseSheetRows } from './core/showcase/items/sheets';
 export type { SkinShowcaseProps } from './core/showcase/SkinShowcase';
 export { SkinShowcase } from './core/showcase/SkinShowcase';

@@ -173,7 +173,6 @@
   "rca-test-work/opencode-orca/test_server.py",
   "rca-test-work/opencode-t3/server.py",
   "rca-test-work/opencode-t3/test_server.py",
-  "tooling/acp-probe/acp_probe.py",
   "tooling/real-backends/aggregate.py",
   "tooling/real-backends/run_leg.py",
   "tooling/real-backends/test_aggregate.py",

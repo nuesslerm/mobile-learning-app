@@ -19,6 +19,14 @@
     ]
   },
   "targets": {
+    "build": {
+      "metadata": {
+        "tags": ["on:node", "run:checks"]
+      },
+      "cache": true,
+      "inputs": ["default"],
+      "outputs": ["{projectRoot}/dist"]
+    },
     "lint:core": {
       "executor": "nx:run-commands",
       "cache": true,

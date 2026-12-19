@@ -14,6 +14,9 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
+#[path = "deployed_verification/http.rs"]
+mod http;
+
 fn base() -> String {
     std::env::var("REMOTE_CHAT_AGENT_BASE_URL").unwrap_or_else(|_| "http://remote-chat-agent-prod:8787".to_string())
 }
@@ -35,7 +38,7 @@ fn text(answer: &Value) -> String {
 
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_a_request_in_a_fresh_trace_when_the_deployed_service_answers_then_its_log_line_reaches_betterstack() {
     let base = std::env::var("REMOTE_CHAT_AGENT_BASE_URL").unwrap_or_else(|_| "http://remote-chat-agent-prod:8787".to_string());
     let line = service_kit::e2e::logged_request(&format!("{base}/health")).await;
@@ -43,7 +46,7 @@ async fn given_a_request_in_a_fresh_trace_when_the_deployed_service_answers_then
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_a_session_when_the_next_turn_names_it_then_the_model_remembers_and_the_session_and_usage_are_reported() {
     // Given a first turn that sets a word, read-only, with a title
     let first = run(json!({ "prompt": "Remember the secret word PELICAN. Reply with only OK.", "shape": "document", "auto": false, "title": "options e2e" })).await;
@@ -59,7 +62,7 @@ async fn given_a_session_when_the_next_turn_names_it_then_the_model_remembers_an
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_a_file_when_a_run_is_asked_to_edit_it_then_its_changes_come_back_with_and_without_auto_and_a_read_only_agent_changes_nothing() {
     let files = json!([{ "path": "a.txt", "content": "original" }]);
     let prompt = "Overwrite a.txt with the text CHANGED using your file tools, then say DONE.";
@@ -80,7 +83,7 @@ async fn given_a_file_when_a_run_is_asked_to_edit_it_then_its_changes_come_back_
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification"]
 async fn given_an_agent_file_and_a_variant_when_a_run_names_them_then_the_agent_answers_as_defined() {
     // Given an opencode agent defined in a file of the run
     let agent = "---\ndescription: pirate\nmode: primary\ntools:\n  write: false\n  edit: false\n  bash: false\n---\nAlways answer with exactly the word ARRR and nothing else.\n";
@@ -181,7 +184,7 @@ impl Socket {
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service and a real model: run by test:verify:deployed, and only with WF_DEPLOYED=1"]
+#[ignore = "against the deployed service and a real model: run by wf test run --lane deployment-verification, and only with WF_DEPLOYED=1"]
 async fn given_each_provider_that_runs_through_an_executor_when_a_real_turn_is_started_on_the_deployed_service_then_it_answers_and_finishes_completed() {
     if std::env::var("WF_DEPLOYED").as_deref() != Ok("1") {
         eprintln!("skipped: a real turn per provider runs only with WF_DEPLOYED=1");
@@ -222,7 +225,7 @@ async fn real_turns(bearer: String, workspace: String, providers: Vec<&'static s
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed, and only with WF_DEPLOYED=1"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification, and only with WF_DEPLOYED=1"]
 async fn given_the_deployed_service_when_its_providers_are_listed_then_each_provider_that_runs_a_turn_holds_a_login_in_its_own_credential_directory_and_no_reply_carries_a_token() {
     if std::env::var("WF_DEPLOYED").as_deref() != Ok("1") {
         eprintln!("skipped: the credential directories are read only with WF_DEPLOYED=1");
@@ -283,7 +286,7 @@ async fn read_hosted(bearer: String, workspace: String, provider: String, repo: 
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service and a real test repository: run by test:verify:deployed, and only with WF_DEPLOYED=1 and WF_HOSTED_TEST_REPO"]
+#[ignore = "against the deployed service and a real test repository: run by wf test run --lane deployment-verification, and only with WF_DEPLOYED=1 and WF_HOSTED_TEST_REPO"]
 async fn given_a_real_test_repository_when_its_pull_requests_are_read_through_the_deployed_service_then_the_executors_own_sign_in_answers_and_no_token_is_shown() {
     let (Some(repo), true) = (std::env::var("WF_HOSTED_TEST_REPO").ok().filter(|r| !r.is_empty()), std::env::var("WF_DEPLOYED").as_deref() == Ok("1")) else {
         eprintln!("skipped: WF_DEPLOYED=1 and WF_HOSTED_TEST_REPO are not both set");
@@ -303,7 +306,7 @@ async fn given_a_real_test_repository_when_its_pull_requests_are_read_through_th
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed, and only with WF_DEPLOYED=1"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification, and only with WF_DEPLOYED=1"]
 async fn given_the_deployed_service_when_a_webhook_gets_a_wrong_token_and_the_schedules_are_listed_then_it_is_401_the_groups_are_served_and_no_reply_carries_a_token() {
     if std::env::var("WF_DEPLOYED").as_deref() != Ok("1") {
         eprintln!("skipped: the schedules are read only with WF_DEPLOYED=1");
@@ -341,7 +344,7 @@ async fn given_the_deployed_service_when_a_webhook_gets_a_wrong_token_and_the_sc
 }
 
 #[tokio::test]
-#[ignore = "against the deployed service: run by test:verify:deployed, and only with WF_DEPLOYED=1"]
+#[ignore = "against the deployed service: run by wf test run --lane deployment-verification, and only with WF_DEPLOYED=1"]
 async fn given_the_deployed_service_when_an_attachment_is_kept_read_and_deleted_then_the_bytes_round_trip_and_nothing_is_left_behind() {
     if std::env::var("WF_DEPLOYED").as_deref() != Ok("1") {
         eprintln!("skipped: the attachments are written only with WF_DEPLOYED=1");
@@ -426,7 +429,7 @@ fn ws_message(thread: &str, text: &str, cwd: &str, bootstrap: bool) -> Value {
 /// Prints one JSON line `{"idle_events", "turns_settled", "subscribers_after"}`; `subscribers_after` is null because the opencode event
 /// subscribers are not visible from outside the container (read `ingestion.started`/`ingestion.ended` in BetterStack for the thread id printed beside it).
 #[tokio::test]
-#[ignore = "against the deployed service and a real model: run by test:verify:deployed, and only with WF_DEPLOYED=1"]
+#[ignore = "against the deployed service and a real model: run by wf test run --lane deployment-verification, and only with WF_DEPLOYED=1"]
 async fn given_two_turns_started_back_to_back_on_one_thread_when_the_session_goes_quiet_then_both_turns_settled_and_the_idle_events_are_counted() {
     if std::env::var("WF_DEPLOYED").as_deref() != Ok("1") {
         eprintln!("skipped: the idle probe runs a real model and only with WF_DEPLOYED=1");
