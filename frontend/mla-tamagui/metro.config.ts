@@ -59,6 +59,8 @@ config.resolver.blockList = [
   new RegExp(`^${ownDir}android${sep}.*`),
   new RegExp(`${sep}node_modules${sep}(@[^${sep}]+${sep})?[^${sep}]+${sep}(ios|android)${sep}.*`),
   /\/\.git\/.*/,
+  // Cargo builds and agent runs rewrite these thousands of times; Metro watching them lost track of source edits.
+  new RegExp(`^${escapeForRegExp(path.resolve(__dirname, '..', '..') + path.sep)}(dbs${sep}target|\\.agents${sep}tmp|\\.context)${sep}.*`),
 ];
 config.maxWorkers = process.env.METRO_MAX_WORKERS
   ? Number(process.env.METRO_MAX_WORKERS)

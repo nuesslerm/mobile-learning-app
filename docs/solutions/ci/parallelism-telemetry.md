@@ -37,6 +37,13 @@ Both are answered from the shared CI database (`wf ci db query "<sql>"`, on a pr
 
 Wiring is in the workflows, not in the verbs: the verbs take job names from the data (the artifact name, the Actions API job name), never from a list, so a renamed or merged job needs no code change. The rows go to a job-local database (`WF_CI_DB`, else `$RUNNER_TEMP/wf-ci-db/rows.sqlite`); the job's `hosted-stats upload` step ships it and the report job's `wf ci db merge` folds it into the sealed one.
 
+### Lifecycle of a metric
+
+1. **In a job:** each job writes its rows to its own SQLite file (`rows.sqlite`) and uploads it as the artifact `ci-db-<job>`.
+2. **End of the run:** the report job downloads the `stats-*` and `ci-db-*` artifacts, runs `wf ci resources` and `wf ci timings`, then `wf ci db merge`. That verb pulls `ci/ci-db.sealed` from `refs/wf/state`, merges the job files, prunes to 14 days, reseals with `CI_DB_KEY` and pushes one commit (up to 5 retries). `ci-report` is the only writer of run data; a run that dies before it records nothing.
+3. **Second writer:** the dashboard workflow's `wf ci cost --publish` writes the `CACHE_BUDGET` verdicts. It reads and writes the same file as `ci-report` without a lock, so an overlap can lose one write; accepted, and the next run repairs it.
+4. **Readers:** the plan job (`--weights-from state`), the PR comment, the dashboard and the observatory read the file.
+
 ### The sampler (5 s, backward compatible)
 
 Each JSONL line keeps the old keys (`t, cpu, memUsedMb, memTotalMb, load1`; `wf ci comment` still reads only those) and adds `iowaitPct`, `swapUsedMb`, `procsRunning`, `readBytes` / `writeBytes` (block I/O since the last sample, from `/proc/vmstat`), and `psiCpu`, `psiMem`, `psiIo` (kernel pressure `avg10` of `/proc/pressure/*`, `null` when the kernel has none). The first sample alone carries `cores` and `runner` (`RUNNER_NAME`, the join key to `CI_JOB.RUNNER`).

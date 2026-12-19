@@ -7,6 +7,7 @@ import {
   SkinProvider,
   SkinShowcase,
   SkinThemeBoundary,
+  useSkinSelection,
   type SkinId,
 } from '@lib/skin';
 import { skinName as activeBuildSkin } from '@lib/skin/ui';
@@ -18,7 +19,6 @@ import { useDrawerOpener } from '../skin/useLeadingControl';
 import {
   renderShowcaseApprovalSymbol,
   renderShowcaseExternalLink,
-  wrapShowcasePickerGlass,
 } from './showcaseNative';
 
 import { LAB_SKINS } from '../skin/labSkins';
@@ -26,7 +26,7 @@ import { LAB_SKINS } from '../skin/labSkins';
 const MULTI_SKIN_LAB =
   (typeof __DEV__ !== 'undefined' && __DEV__) || process.env.EXPO_PUBLIC_DEVICE_LAB === '1';
 
-function ShowcaseSkin({ name, children }: { name: SkinId; children: ReactNode }) {
+export function ShowcaseSkin({ name, children }: { name: SkinId; children: ReactNode }) {
   const lab = MULTI_SKIN_LAB && LAB_SKINS ? LAB_SKINS[name] : null;
   if (!lab) return children;
   return (
@@ -51,29 +51,29 @@ export function ShowcaseRouteScreen() {
     buildSkin,
   });
 
-  const initialSkin: SkinId = ALL_SKINS.find((id) => id === params.skin && availableSkins.includes(id)) ?? activeBuildSkin;
+  const appSkin = useSkinSelection();
+  const initialSkin: SkinId = ALL_SKINS.find((id) => id === params.skin && availableSkins.includes(id)) ?? (availableSkins.includes(appSkin) ? appSkin : activeBuildSkin);
   const [previewSkin, setPreviewSkin] = useState<SkinId>(initialSkin);
-
-  const initialItemId = SHOWCASE_ITEMS.find((item) => item.id === params.item)?.id ?? SHOWCASE_ITEMS[0].id;
-  const [selection, setSelection] = useState({ initialItemId, selectedId: initialItemId });
-  if (selection.initialItemId !== initialItemId) {
-    setSelection({ initialItemId, selectedId: initialItemId });
+  const [seenAppSkin, setSeenAppSkin] = useState(appSkin);
+  if (seenAppSkin !== appSkin) {
+    setSeenAppSkin(appSkin);
+    if (availableSkins.includes(appSkin)) setPreviewSkin(appSkin);
   }
 
+  const initialItemId = SHOWCASE_ITEMS.find((item) => item.id === params.item)?.id ?? SHOWCASE_ITEMS[0].id;
+
   return (
-    <ShowcaseSkin name={previewSkin}>
       <SkinShowcase
-        selectedId={selection.selectedId}
-        onSelect={(id) => setSelection({ initialItemId, selectedId: id })}
+        key={initialItemId}
+        initialItemId={initialItemId}
         skinName={previewSkin}
+        SkinWrap={ShowcaseSkin}
         availableSkins={availableSkins}
         onSelectSkin={setPreviewSkin}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onOpenDrawer={openMenu}
         renderApprovalSymbol={renderShowcaseApprovalSymbol}
         renderExternalLink={renderShowcaseExternalLink}
-        wrapPickerButton={wrapShowcasePickerGlass}
       />
-    </ShowcaseSkin>
   );
 }

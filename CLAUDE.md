@@ -8,7 +8,7 @@ This file holds only the always-on rules, each in a few lines with a pointer: th
 
 ## Links
 
-Every URL or deep link shared with the user is a markdown link with a short label, never bare. The phone link is an EAS Update (the `### EAS Update` link of the CI run summary, or what `wf ship eas --latest` / `--initial-route <route>` prints), never a live Metro. The `exp://` rule and the details: `docs/solutions/workflow/phone-and-deep-links.md`.
+Every URL or deep link shared with the user is a markdown link with a short label, never bare. The phone link is an EAS Update (the `### EAS Update` link of the CI run summary, or what `wf ship eas --latest` / `--initial-route <route>` prints), never a live Metro, except on a local Mac simulator, where `wf buoy start` plus `wf ios open-link exp://localhost:8081` gives Fast Refresh. The `exp://` rule and the details: `docs/solutions/workflow/phone-and-deep-links.md`.
 
 ## Delegate mechanical work to cheap models
 

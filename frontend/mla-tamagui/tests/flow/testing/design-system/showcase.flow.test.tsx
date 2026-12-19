@@ -4,7 +4,7 @@ import {
   createFlowApp,
   screen,
   userEvent,
-  waitFor, flowSkin } from '@lib/flow-test-harness';
+  waitFor, within, flowSkin } from '@lib/flow-test-harness';
 import { DESIGN_LABELS, resetSkinSelection } from '@lib/skin';
 import { preloadMascotRenderer } from '@lib/skin/mascot';
 import { useKeyboardStore } from '@lib/tamagui-design-system';
@@ -17,11 +17,6 @@ const app = createFlowApp({
   includeRootLayout: true,
 });
 
-const pick = async (id: string) => {
-  await userEvent.click(await screen.findByTestId('ShowcaseItemButton'));
-  await userEvent.click(await screen.findByTestId(`ShowcaseItem-${id}`));
-};
-
 describe(`Design system showcase (${flowSkin})`, () => {
   // The mascot renderer loads on its own clock; load it up front so a test waits for drawing, not for a module.
   beforeAll(() => preloadMascotRenderer());
@@ -32,7 +27,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
   it('given the showcase route, when it renders, then the first item shows the active skin only', async () => {
     await app.render('/showcase');
 
-    expect((await screen.findByTestId('ShowcaseItemTitle')).textContent).toBe('Text');
+    expect((await screen.findByTestId('ShowcaseItemTitle-text')).textContent).toBe('Text');
     expect(screen.getByTestId('ShowcaseText-SkinLabel').textContent).toBe(
       DESIGN_LABELS[flowSkin]
     );
@@ -51,30 +46,16 @@ describe(`Design system showcase (${flowSkin})`, () => {
     });
   });
 
-  it('given the showcase, when the item button is tapped, then a bottom sheet lists every item under its item type', async () => {
+  it('given the showcase, when it renders, then a chip jumps to each group, a scrubber runs the edge and only the first items are mounted', async () => {
     await app.render('/showcase');
-    expect(screen.getByRole('button', { name: 'Browse components' })).toBeTruthy();
-    await userEvent.click(await screen.findByTestId('ShowcaseItemButton'));
 
-    await screen.findByTestId('ShowcaseItemSheetHeader');
-    expect(screen.getByRole('heading', { name: 'Choose a component' })).toBeTruthy();
-    for (const group of ['basics', 'inputs', 'surfaces', 'overlays', 'navigation', 'coding-agent']) {
-      expect(screen.getByTestId(`ShowcaseItemGroup-${group}`)).toBeTruthy();
+    for (const group of ['basics', 'inputs', 'surfaces', 'overlays', 'navigation', 'charts', 'coding-agent', 'mascots']) {
+      expect(await screen.findByTestId(`ShowcaseGroupChip-${group}`)).toBeTruthy();
     }
-    expect(screen.getByTestId('ShowcaseItem-button')).toBeTruthy();
-    expect(screen.getByTestId('ShowcaseItem-sheet')).toBeTruthy();
-    expect(screen.getByTestId('ShowcaseItem-diff-view')).toBeTruthy();
-  });
-
-  it('given the open picker, when Button is chosen, then the sheet closes and the Button item shows the DS buttons', async () => {
-    await app.render('/showcase');
-    await pick('button');
-
-    await waitFor(() => {
-      expect(screen.getByTestId('ShowcaseItemTitle').textContent).toBe('Button');
-    });
+    expect(screen.getByTestId('ShowcaseGroup-basics')).toBeTruthy();
     expect(screen.getByTestId('ButtonDefault')).toBeTruthy();
-    expect(screen.queryByTestId('ShowcaseItemSheetHeader')).toBeNull();
+    expect(screen.getByTestId('ShowcaseScrubber')).toBeTruthy();
+    expect(screen.queryByTestId('ShowcaseItem-diff-view')).toBeNull();
   });
 
   it('given a link with an item id, when the route renders, then that item is shown', async () => {
@@ -91,14 +72,15 @@ describe(`Design system showcase (${flowSkin})`, () => {
       // The strip holds its place until the renderer module loads, so wait for the drawing, not the placeholder.
       await waitFor(() => expect(strip.querySelectorAll('[data-skia="Group"] > [data-skia="Group"]').length).toBeGreaterThan(0));
     }
-    expect(screen.getByText('Sprout')).toBeTruthy();
+    expect(within(screen.getByTestId('ShowcaseItem-mascots')).getByText('Sprout')).toBeTruthy();
   });
 
   it('given a link to one mascot, when the route renders, then its ten poses are labelled in each of the two sets', async () => {
     await app.render('/showcase', { search: { item: 'mascot-bolt' } });
 
+    const item = within(await screen.findByTestId('ShowcaseItem-mascot-bolt'));
     for (const label of ['Docked', 'Waving', 'Dangling', 'Needs you', 'Working', 'Idle', 'Celebrating', 'Thinking', 'Sleepy', 'Oops']) {
-      expect(await screen.findAllByText(label)).toHaveLength(2);
+      expect(await item.findAllByText(label)).toHaveLength(2);
     }
   });
 
@@ -110,7 +92,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
         expect(await screen.findByTestId(`ShowcaseMascot-bolt-${look}-${first}`)).toBeTruthy();
       }
     }
-    expect(screen.getByText('Rendered')).toBeTruthy();
+    expect(within(screen.getByTestId('ShowcaseItem-mascot-bolt')).getByText('Rendered')).toBeTruthy();
   });
 
   it('given the navigation drawer example, when the drawer is opened and dismissed, then the example stays selected', async () => {
@@ -121,13 +103,12 @@ describe(`Design system showcase (${flowSkin})`, () => {
 
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Close drawer' })).toBeNull();
-      expect(screen.getByTestId('ShowcaseItemTitle').textContent).toBe('Navigation drawer');
+      expect(screen.getByTestId('ShowcaseItemTitle-drawer').textContent).toBe('Navigation drawer');
     });
   });
 
   it('given the bottom sheet item, when the compact example is opened, then its sheet shows with a labelled handle', async () => {
-    await app.render('/showcase');
-    await pick('sheet');
+    await app.render('/showcase', { search: { item: 'sheet' } });
     await userEvent.click(await screen.findByTestId('ShowcaseSheetOpenCompact'));
 
     expect(await screen.findByTestId('ShowcaseSheetCompactHeader')).toBeTruthy();
@@ -181,8 +162,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
   });
 
   it.runIf(flowSkin === 'tamagui')('given the bottom sheet item, when the scrolling example is opened, then its rows render in the sheet', async () => {
-    await app.render('/showcase');
-    await pick('sheet');
+    await app.render('/showcase', { search: { item: 'sheet' } });
     await userEvent.click(await screen.findByTestId('ShowcaseSheetOpenScroll'));
 
     expect(await screen.findByTestId('ShowcaseSheetScrollRow-Row 1')).toBeTruthy();
@@ -193,8 +173,7 @@ describe(`Design system showcase (${flowSkin})`, () => {
   });
 
   it('given the alert dialog item, when Open AlertDialog is tapped, then the dialog shows', async () => {
-    await app.render('/showcase');
-    await pick('alert-dialog');
+    await app.render('/showcase', { search: { item: 'alert-dialog' } });
     await userEvent.click(await screen.findByTestId('ShowcaseDestructive'));
 
     await waitFor(() => {
