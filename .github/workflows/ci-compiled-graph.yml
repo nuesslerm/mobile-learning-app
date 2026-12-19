@@ -307,6 +307,8 @@ jobs:
           path: "${{ runner.temp }}"
       - name: cli-e2e
         run: "wf test run --lane cli-e2e --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+        env:
+          WF_CI_JOB_NAME: "cli-e2e ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -363,6 +365,8 @@ jobs:
           references: "true"
       - name: integration
         run: "wf test run --lane integration --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+        env:
+          WF_CI_JOB_NAME: "integration ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -406,6 +410,8 @@ jobs:
           path: "${{ runner.temp }}"
       - name: node-checks
         run: "wf test run --lane node-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+        env:
+          WF_CI_JOB_NAME: "node-checks ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -449,6 +455,8 @@ jobs:
           path: "${{ runner.temp }}"
       - name: node-flow
         run: "wf test run --lane node-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+        env:
+          WF_CI_JOB_NAME: "node-flow ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -504,6 +512,8 @@ jobs:
           bun: "${{ steps.needs.outputs.bun }}"
       - name: rust-checks
         run: "wf test run --lane rust-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+        env:
+          WF_CI_JOB_NAME: "rust-checks ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -559,6 +569,8 @@ jobs:
           bun: "${{ steps.needs.outputs.bun }}"
       - name: rust-flow
         run: "wf test run --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
+        env:
+          WF_CI_JOB_NAME: "rust-flow ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:

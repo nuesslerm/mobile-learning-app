@@ -529,6 +529,8 @@ fn lane_matrix_job(class_name: &str, template: &Value) -> Value {
             step = json!({"name": "The test plan", "uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}"}});
         } else if step["name"] == class_name {
             step["run"] = json!(format!("wf test run --lane {class_name} --plan \"$RUNNER_TEMP/plan.json\" --shard ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
+            // the job's display name, so CI_UNIT and CI_TEST rows name their shard instead of the lane
+            step["env"]["WF_CI_JOB_NAME"] = json!(format!("{class_name} ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
         } else if step["id"] == "needs" {
             step["env"] = json!({"LANE": class_name, "SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"});
         } else if step["with"]["job"].is_string() {
@@ -736,6 +738,8 @@ mod tests {
         let deps = at(&|s| s["uses"] == "./.github/actions/install-test-deps");
         assert!(at(&|s| s["name"] == "The test plan") < needs && needs < deps);
         assert_eq!((steps[needs]["env"].clone(), steps[deps]["with"]["playwright"].clone()), (json!({"LANE": "integration", "SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"}), json!("${{ steps.needs.outputs.playwright }}")));
+        // And the test step names its rows after the shard's job, as the job's display name reads
+        assert_eq!(steps[tests]["env"]["WF_CI_JOB_NAME"], json!("integration ${{ matrix.n }}/${{ matrix.of }}"));
     }
 
     #[test]

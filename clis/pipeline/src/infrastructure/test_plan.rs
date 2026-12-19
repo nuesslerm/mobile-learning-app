@@ -899,12 +899,19 @@ pub fn run_pinned_lane(lane: &str, plan: &Value, rest: &[String]) -> i32 {
     i32::from(summary["ok"] != true)
 }
 
-/// The seconds of work one shard of a lane is sized for.
+/// The wall seconds one shard of a lane is sized for.
 pub const SHARD_TARGET_S: u64 = 150;
 
-/// What a lane needs on this push: its live units' measured seconds over the target, rounded up, so the shards finish together, the units longer than the target, and the units with no measured
-/// weight yet. A new unit can only be measured by running, so each unmeasured unit is sized as one full shard of its own and listed for a warning. With `strict` a unit over the target fails;
-/// until the oversized units are split it is only reported and sets the shard size.
+/// Serial unit seconds a 4-vCPU shard finishes per wall second under `--parallel 4`: a task keeps about two cores busy (CI sampler, Dec 2026).
+const IN_SHARD_SPEEDUP: u64 = 2;
+
+/// The kinds a shard runs one task at a time.
+fn serial_kind(kind: &str) -> bool {
+    matches!(kind, "integration" | "e2e" | "e2e-smoke")
+}
+
+/// A lane's shards: its units' seconds over the target times the in-shard speed-up, rounded up. Each shard pays its own setup, so an
+/// unmeasured unit is priced at the lane default and an oversized one is only reported, never given a machine to itself.
 #[derive(Debug)]
 pub(crate) struct LaneDeal {
     pub units: Vec<Vec<String>>,
@@ -917,49 +924,46 @@ pub(crate) fn deal_lane(lane: &str, tests: &[Value], weights: &Weights, target_s
         return Err("the shard target must be positive".into());
     }
     let keys: std::collections::BTreeSet<String> = tests.iter().map(unit_key).collect();
-    let (mut measured, mut isolated, mut oversized, mut unmeasured) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut dealt, mut oversized, mut unmeasured) = (Vec::new(), Vec::new(), Vec::new());
     let mut work_s = 0u128;
     for key in keys {
-        let Some(cost) = weights.units.get(&key).copied() else {
-            unmeasured.push(key.clone());
-            isolated.push(vec![key]);
-            continue;
+        let cost = match weights.units.get(&key).copied() {
+            Some(0) => return Err(format!("{key} of {lane} has a zero weight")),
+            Some(cost) => cost,
+            None => {
+                unmeasured.push(key.clone());
+                weights.default
+            }
         };
-        if cost == 0 {
-            return Err(format!("{key} of {lane} has a zero weight"));
-        }
         if cost > target_s {
             if strict {
                 return Err(format!("{key} of {lane} takes {cost} s, over the {target_s} s a shard is sized for: split the unit"));
             }
             oversized.push(format!("{key} ({cost} s)"));
-            isolated.push(vec![key]);
-        } else {
-            work_s += u128::from(cost);
-            measured.push(key);
         }
+        work_s += u128::from(cost);
+        dealt.push(key);
     }
-    let units = if single_device && !(measured.is_empty() && isolated.is_empty()) {
-        vec![measured.into_iter().chain(isolated.into_iter().flatten()).collect()]
-    } else {
-        let mut shards = vec![Vec::new(); work_s.div_ceil(u128::from(target_s)) as usize];
-        let at = assign(&measured, shards.len(), weights);
-        for (key, shard) in measured.into_iter().zip(at) {
-            shards[shard].push(key);
-        }
-        shards.extend(isolated);
-        shards
-    };
-    Ok(LaneDeal { units, oversized, unmeasured })
+    if single_device {
+        return Ok(LaneDeal { units: if dealt.is_empty() { Vec::new() } else { vec![dealt] }, oversized, unmeasured });
+    }
+    let speedup = if tests.iter().any(|t| t["kind"].as_str().is_some_and(serial_kind)) { 1 } else { IN_SHARD_SPEEDUP };
+    let count = (work_s.div_ceil(u128::from(target_s * speedup)) as usize).min(dealt.len());
+    let at = assign(&dealt, count, weights);
+    let mut shards = vec![Vec::new(); count];
+    for (key, shard) in dealt.into_iter().zip(at) {
+        shards[shard].push(key);
+    }
+    Ok(LaneDeal { units: shards, oversized, unmeasured })
 }
 
 pub(crate) fn warn_lane(lane: &str, deal: &LaneDeal, single_device: bool) {
     for key in &deal.unmeasured {
-        let placement = if single_device { "it runs on the single device shard" } else { "it gets a shard of its own" };
+        let placement = if single_device { "it runs on the single device shard" } else { "it is priced at the lane's default weight" };
         eprintln!("::warning title=unmeasured unit::{key} of {lane} has no measured weight yet: {placement}");
     }
     for key in &deal.oversized {
-        eprintln!("::warning title=oversized unit::{key} of {lane} exceeds the shard work target");
+        eprintln!("::warning title=oversized unit::{key} of {lane} exceeds the shard work target: split it");
     }
 }
 
@@ -1183,7 +1187,7 @@ fn run_package_lane(nx: &Path, root: &Path, scope: RunScope<'_>, tests: &[Value]
         kinds.push(json!({ "kind": kind, "target": target, "projects": projects, "verdict": if ok { "pass" } else { "fail" }, "durationS": (started.elapsed().as_secs_f64() * 10.0).round() / 10.0 }));
     };
     for ((kind, projects), targets) in exact_batches(tests) {
-        let concurrency = if matches!(kind, "integration" | "e2e" | "e2e-smoke") { 1 } else { parallel };
+        let concurrency = if serial_kind(kind) { 1 } else { parallel };
         let stage = if kind == "deployment-verification" { "deployment-probe-build" } else { kind };
         run(stage, &targets.join(","), projects.into_iter().map(str::to_string).collect(), concurrency);
     }
@@ -1326,40 +1330,51 @@ mod tests {
     }
 
     #[test]
-    fn given_oversized_and_unseen_units_when_dealt_then_each_is_isolated_and_strict_rejects_oversized_units() {
-        // Given a Rust flow lane with two measured crate units
+    fn given_an_oversized_unit_when_dealt_then_it_is_reported_without_a_shard_of_its_own_and_strict_rejects_it() {
+        // Given a Rust flow lane with one unit over the target and one under it
         let tests = [
-            json!({"lane": "rust-flow", "nxTask": "crate-pipeline:cargo-contract-nx_cache", "unit": "crate-pipeline/nx_cache"}),
-            json!({"lane": "rust-flow", "nxTask": "crate-deploy:cargo-flow", "unit": "crate-deploy"}),
+            json!({"lane": "rust-flow", "kind": "contract", "nxTask": "crate-pipeline:cargo-contract-nx_cache", "unit": "crate-pipeline/nx_cache"}),
+            json!({"lane": "rust-flow", "kind": "flow", "nxTask": "crate-deploy:cargo-flow", "unit": "crate-deploy"}),
         ];
         let weights = super::Weights { units: [("crate-pipeline/nx_cache".to_string(), 492), ("crate-deploy".to_string(), 260)].into(), default: 1 };
-        // When counted against a 300 s target, then the oversized unit fills a shard alone and is reported
         let plan = json!({"tests": tests});
         let rust = super::lane_entries(&plan, "rust-flow");
+        // When dealt against a 300 s target, then 752 s of parallel work fills ceil(752 / 600) = 2 shards and the big unit is reported
         let c = super::deal_lane("rust-flow", &rust, &weights, 300, false, false).unwrap();
-        assert_eq!((c.units.len(), c.oversized), (2, vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
+        assert_eq!((json!(c.units), c.oversized), (json!([["crate-pipeline/nx_cache"], ["crate-deploy"]]), vec!["crate-pipeline/nx_cache (492 s)".to_string()]));
         // Then strict mode fails on it, and a lane with no live unit needs no shard
         assert!(super::deal_lane("rust-flow", &rust, &weights, 300, true, false).unwrap_err().contains("split the unit"));
         assert!(super::deal_lane("node-flow", &super::lane_entries(&plan, "node-flow"), &weights, 300, true, false).unwrap().units.is_empty());
-        // And big units never share a shard: one of 457 s and three of 250 s take four, not the three the biggest unit's size would give
+        // And four big units take ceil(1207 / 300) = 5 machines' worth of work but never more shards than units
         let four: Vec<_> = ["a", "b", "c", "d"].iter().map(|c| json!({"crate": c, "kind": "flow"})).collect();
         let big = super::Weights { units: [("crate-a".to_string(), 457), ("crate-b".to_string(), 250), ("crate-c".to_string(), 250), ("crate-d".to_string(), 250)].into(), default: 1 };
         assert_eq!(super::deal_lane("rust-flow", &four, &big, 150, false, false).unwrap().units.len(), 4);
-        // And a unit without a measured weight gets a shard of its own and is listed
-        let none = super::Weights { units: Default::default(), default: 1 };
-        let c = super::deal_lane("rust-flow", &rust, &none, 300, false, false).unwrap();
-        assert_eq!((c.units.len(), c.unmeasured.len()), (2, 2));
     }
 
     #[test]
-    fn given_measured_and_unseen_units_when_dealt_then_the_measured_work_is_rounded_up_and_the_new_unit_runs_alone() {
-        let tests: Vec<_> = ["a", "b", "c", "new"].into_iter().map(|unit| json!({"unit": unit})).collect();
-        let weights = super::Weights { units: ["a", "b", "c"].into_iter().map(|key| (key.to_string(), 80)).collect(), default: 1 };
-        let deal = super::deal_lane("integration", &tests, &weights, 150, false, false).unwrap();
-        assert_eq!(json!(deal.units), json!([["a", "c"], ["b"], ["new"]]));
-        assert_eq!(deal.unmeasured, ["new"]);
-        // The emulator constraint stays even if the Android lane name changes.
-        let device = super::deal_lane("android-priority", &tests, &weights, 150, false, true).unwrap();
+    fn given_many_unmeasured_units_when_dealt_then_they_are_priced_at_the_default_and_share_a_few_shards() {
+        // Given 41 node flow units with no measured weight and a lane default of 17 s (run 50437412443 gave each its own shard)
+        let tests: Vec<_> = (0..41).map(|i| json!({"unit": format!("app/test:flow:{i:02}"), "kind": "flow"})).collect();
+        let weights = super::Weights { units: Default::default(), default: 17 };
+        // When dealt against the 150 s target
+        let deal = super::deal_lane("node-flow", &tests, &weights, super::SHARD_TARGET_S, false, false).unwrap();
+        // Then 697 s of parallel work fills ceil(697 / 300) = 3 shards and every unit is listed as unmeasured
+        assert_eq!((deal.units.len(), deal.unmeasured.len()), (3, 41));
+        assert_eq!(deal.units.iter().map(Vec::len).sum::<usize>(), 41);
+    }
+
+    #[test]
+    fn given_serial_and_parallel_kinds_when_dealt_then_only_the_parallel_lane_packs_two_targets_of_work_per_shard() {
+        // Given three measured units of 80 s and one new unit priced at the 80 s default
+        let of = |kind: &str| -> Vec<serde_json::Value> { ["a", "b", "c", "new"].into_iter().map(|unit| json!({"unit": unit, "kind": kind})).collect() };
+        let weights = super::Weights { units: ["a", "b", "c"].into_iter().map(|key| (key.to_string(), 80)).collect(), default: 80 };
+        // When an integration lane (one task at a time) is dealt, then 320 s takes ceil(320 / 150) = 3 shards
+        let serial = super::deal_lane("integration", &of("integration"), &weights, 150, false, false).unwrap();
+        assert_eq!((json!(serial.units), serial.unmeasured), (json!([["a", "new"], ["b"], ["c"]]), vec!["new".to_string()]));
+        // When a flow lane (four at a time) is dealt, then it takes ceil(320 / 300) = 2
+        assert_eq!(json!(super::deal_lane("rust-flow", &of("flow"), &weights, 150, false, false).unwrap().units), json!([["a", "c"], ["b", "new"]]));
+        // And the emulator constraint keeps every unit on one device shard
+        let device = super::deal_lane("android-priority", &of("e2e"), &weights, 150, false, true).unwrap();
         assert_eq!(json!(device.units), json!([["a", "b", "c", "new"]]));
     }
 
