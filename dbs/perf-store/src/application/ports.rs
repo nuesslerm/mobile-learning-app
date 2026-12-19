@@ -65,6 +65,8 @@ pub trait PerfWriter: Send + Sync {
     /// Stores the report; a report for the same run id replaces the earlier one.
     async fn write(&self, report: &PerfReport) -> Result<(), StoreError>;
     async fn write_regressions(&self, regressions: &[Regression]) -> Result<(), StoreError>;
+    /// Drops every run recorded before `cutoff_s` (epoch seconds) with its frames, profile, resources, spans and regressions.
+    async fn prune_before(&self, cutoff_s: i64) -> Result<(), StoreError>;
 }
 
 #[async_trait::async_trait]

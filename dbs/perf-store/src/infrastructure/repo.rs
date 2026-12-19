@@ -57,6 +57,20 @@ impl SqlitePerfStore {
 
 #[async_trait::async_trait]
 impl PerfWriter for SqlitePerfStore {
+    async fn prune_before(&self, cutoff_s: i64) -> Result<(), StoreError> {
+        let old: Vec<String> = perf_run::Entity::find().select_only().column(perf_run::Column::Id).filter(perf_run::Column::RecordedAt.lt(cutoff_s)).into_tuple().all(&self.db).await.map_err(backend)?;
+        let tx = self.db.begin().await.map_err(backend)?;
+        for ids in old.chunks(500) {
+            perf_frames::Entity::delete_many().filter(perf_frames::Column::PerfRunId.is_in(ids.to_vec())).exec(&tx).await.map_err(backend)?;
+            perf_profile::Entity::delete_many().filter(perf_profile::Column::PerfRunId.is_in(ids.to_vec())).exec(&tx).await.map_err(backend)?;
+            perf_regression::Entity::delete_many().filter(perf_regression::Column::PerfRunId.is_in(ids.to_vec())).exec(&tx).await.map_err(backend)?;
+            perf_resources::Entity::delete_many().filter(perf_resources::Column::PerfRunId.is_in(ids.to_vec())).exec(&tx).await.map_err(backend)?;
+            perf_span::Entity::delete_many().filter(perf_span::Column::PerfRunId.is_in(ids.to_vec())).exec(&tx).await.map_err(backend)?;
+            perf_run::Entity::delete_many().filter(perf_run::Column::Id.is_in(ids.to_vec())).exec(&tx).await.map_err(backend)?;
+        }
+        tx.commit().await.map_err(backend)
+    }
+
     async fn write(&self, report: &PerfReport) -> Result<(), StoreError> {
         let id = report.run.id.clone();
         let tx = self.db.begin().await.map_err(backend)?;
@@ -259,6 +273,19 @@ mod tests {
             resources: None,
             spans: vec![],
         }
+    }
+
+    #[tokio::test]
+    async fn given_runs_on_both_sides_of_a_cutoff_when_pruned_then_only_the_newer_run_and_its_frames_stay() {
+        let store = SqlitePerfStore::connect("sqlite::memory:").await.unwrap();
+        store.write(&report("old", 100, 10.0)).await.unwrap();
+        store.write(&report("new", 300, 10.0)).await.unwrap();
+
+        store.prune_before(200).await.unwrap();
+
+        assert!(store.report("old").await.unwrap().is_none());
+        assert!(store.report("new").await.unwrap().unwrap().frames.is_some());
+        assert_eq!(perf_frames::Entity::find().all(&store.db).await.unwrap().len(), 1);
     }
 
     #[tokio::test]
