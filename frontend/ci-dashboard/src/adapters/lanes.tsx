@@ -26,7 +26,7 @@ function Row({ lane }: { lane: Lane }) {
   );
 }
 
-/** Per lane, the numbers of the newest run that ran it, from the `ci-lanes.v1.json` the build writes from Postgres (`wf ci observatory`). */
+/** Per lane, the numbers of the newest run that ran it, from the `ci-lanes.v1.json` the build writes from the shared CI database (`wf ci observatory`). */
 export function LanesPanel() {
   const read = useCallback(readLanes, []);
   const { value, unavailable } = usePolling(read, 600_000);

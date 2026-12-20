@@ -239,7 +239,7 @@ mod tests {
             tasks: vec![CiTask {
                 area: String::new(),
                 run_id: r(), task: "lint".into(), hash: "h".into(), sha: "abc".into(), ts: 100, job: "build".into(), outcome: "hit".into(), ms: 5, passed: 1, started_ms: Some(1), ended_ms: Some(6), cpu_s: Some(0.1), workflow: some_str("ci"), gh_job: some_str("b"),
-                cache_stage: some_str("lint"), attempt: some_str("1"), restored_key: None, dir_has_hash: Some(1), db_has_hash: Some(1), miss_reason: None, miss_detail: None, cores_used: Some(1.0), concurrent: Some(2), cpu_avg: Some(0.4), mem_peak_mb: Some(50.0),
+                cache_stage: some_str("lint"), attempt: some_str("1"), restored_key: None, dir_has_hash: Some(1), db_has_hash: Some(1), miss_reason: None, miss_detail: None, cores_used: Some(1.0), concurrent: Some(2), cpu_avg: Some(0.4), mem_peak_mb: Some(50.0), shard: some_str("build 1/2"),
             }],
             cache_events: vec![CiCacheEvent { run_id: r(), ts: 100, attempt: some_str("1"), workflow: some_str("ci"), job: "build".into(), stage: "lint".into(), shard: "0".into(), layer: "nx".into(), phase: "restore".into(), key_requested: some_str("k"), key_matched: some_str("k"), match_kind: "exact".into(), size_bytes: Some(10), duration_ms: Some(3), outcome: "hit".into(), reason: None, entries: Some(2), db_rows: Some(4), wal_bytes: Some(0) }],
             units: vec![CiUnit { run_id: r(), job: "build".into(), stage: "unit".into(), unit: "app".into(), started_ms: 1, ended_ms: Some(5), ms: Some(4), outcome: "passed".into() }],

@@ -1,10 +1,11 @@
+use sea_orm::sea_query::{Expr, ExprTrait};
 use sea_orm::ActiveValue::Set;
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, TransactionTrait};
 
-use super::entities::{cache_budget, ci_cache_event, ci_command, ci_concurrency, ci_job, ci_metric, ci_run, ci_step, ci_task, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
+use super::entities::{cache_budget, ci_cache_event, ci_command, ci_concurrency, ci_job, ci_metric, ci_run, ci_sample, ci_step, ci_task, ci_test, ci_test_step, ci_test_total, ci_unit, health_report, test_result, wf_usage};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_budget::{CacheBudget, Retention};
+use crate::application::ports_budget::{CacheBudget, Retention, SAMPLE_RUNS};
 use crate::domain::budget::CacheVerdict;
 
 fn backend(e: DbErr) -> StoreError {
@@ -62,7 +63,17 @@ impl Retention for SqliteCiStore {
         keep.extend(ci_task::Entity::find().select_only().column(ci_task::Column::RunId).distinct().filter(ci_task::Column::Ts.gte(cutoff * 1000)).into_tuple::<String>().all(&tx).await.map_err(backend)?);
         keep.sort();
         keep.dedup();
-        keep_runs!(&tx, keep, ci_run, ci_job, ci_step, ci_task, ci_unit, ci_test, ci_test_step, ci_test_total, ci_cache_event, ci_concurrency);
+        keep_runs!(&tx, keep, ci_run, ci_job, ci_step, ci_task, ci_unit, ci_test, ci_test_step, ci_test_total, ci_cache_event, ci_concurrency, ci_sample);
+        let job_runs = ci_job::Entity::find().select_only().column(ci_job::Column::RunId).into_query();
+        let newest_runs = ci_job::Entity::find()
+            .select_only()
+            .column(ci_job::Column::RunId)
+            .group_by(ci_job::Column::RunId)
+            .order_by_desc(Expr::col(ci_job::Column::Ts).max())
+            .order_by_desc(ci_job::Column::RunId)
+            .limit(SAMPLE_RUNS)
+            .into_query();
+        ci_sample::Entity::delete_many().filter(ci_sample::Column::RunId.in_subquery(job_runs)).filter(ci_sample::Column::RunId.not_in_subquery(newest_runs)).exec(&tx).await.map_err(backend)?;
         let cutoff_ms = cutoff * 1000;
         ci_metric::Entity::delete_many().filter(ci_metric::Column::Ts.lt(cutoff_ms)).exec(&tx).await.map_err(backend)?;
         test_result::Entity::delete_many().filter(test_result::Column::Ts.lt(cutoff_ms)).exec(&tx).await.map_err(backend)?;
@@ -102,5 +113,30 @@ mod tests {
         runs.extend(ci_task::Entity::find().all(&store.db).await.unwrap().into_iter().map(|t| t.run_id));
         runs.sort();
         assert_eq!(runs, ["new", "seeded"]);
+    }
+
+    #[tokio::test]
+    async fn given_more_sampled_runs_than_the_cap_when_pruned_then_only_the_newest_runs_by_job_and_a_run_of_tasks_alone_keep_their_samples() {
+        use crate::application::ports_samples::SamplesWriter;
+        use crate::domain::records::CiSample;
+        let store = store().await;
+        let (now, runs) = (1_800_000_000_i64, SAMPLE_RUNS as i64 + 2);
+        let name = |i: i64| format!("r{i:03}");
+        let job = |run: String, ts: i64| ci_job::ActiveModel { run_id: Set(run), area: Set(String::new()), job: Set("rust-flow 1/29".into()), sha: Set("a".into()), ts: Set(ts), kind: Set("rust-flow".into()), secs: Set(1), queued: Set(0), ..Default::default() };
+        ci_job::Entity::insert_many((0..runs).map(|i| job(name(i), now + i)).chain([job("outside".into(), now - 20 * 86_400)])).exec(&store.db).await.unwrap();
+        let task = ci_task::ActiveModel { run_id: Set("tasks-only".into()), area: Set(String::new()), task: Set("t".into()), hash: Set("h".into()), sha: Set("a".into()), ts: Set((now + runs) * 1000), job: Set("j".into()), outcome: Set("ran".into()), ms: Set(1), passed: Set(1), ..Default::default() };
+        ci_task::Entity::insert(task).exec(&store.db).await.unwrap();
+        let sample = |run: String| CiSample { run_id: run, job: "rust-flow 1/29".into(), t: now, cpu: 50.0, mem_used_mb: 1.0, mem_total_mb: None, iowait_pct: None, load1: None, swap_used_mb: None, psi_cpu: None, psi_mem: None, psi_io: None, procs_running: None, read_kb: None, write_kb: None };
+        store.record_samples(&(0..runs).map(name).chain(["outside".into(), "tasks-only".into()]).map(sample).collect::<Vec<_>>()).await.unwrap();
+
+        store.prune(14).await.unwrap();
+
+        let mut sampled: Vec<String> = ci_sample::Entity::find().all(&store.db).await.unwrap().into_iter().map(|s| s.run_id).collect();
+        sampled.sort();
+        let mut expected: Vec<String> = (2..runs).map(name).chain(["tasks-only".into()]).collect();
+        expected.sort();
+        assert_eq!(sampled, expected);
+        let jobs = ci_job::Entity::find().all(&store.db).await.unwrap();
+        assert_eq!((jobs.len() as i64, jobs.iter().any(|j| j.run_id == "outside")), (runs, false));
     }
 }

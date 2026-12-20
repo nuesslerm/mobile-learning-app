@@ -60,13 +60,13 @@ export function CostPanel() {
   return (
     <section className="panel">
       <div className="panel-heading">
-        <div><h2>Postgres and blob costs</h2><p>Measured usage and available bills. Expand a provider for estimates and access gaps.</p></div>
+        <div><h2>Cache storage costs</h2><p>Measured usage and available bills. Expand a provider for estimates and access gaps.</p></div>
         <span className="counter">{value?.generatedAt ? value.generatedAt.slice(0, 10) : "—"}</span>
       </div>
       {unavailable ? <p className="table-empty">{value ? "Cost refresh failed; retained data may be stale." : "Cost data is unavailable."}</p> : null}
       {nearing.length ? <p className="table-empty">Nearing the free tier: {nearing.map((p) => LABELS[p] ?? p).join(", ")}.</p> : null}
-      <section className="stats" aria-label="Postgres and blob costs">{value?.providers.map((cost) => <Card key={cost.provider} cost={cost} />)}</section>
-      {value?.placementBasis ? <details className="cost-details"><summary>Cache placement basis</summary><small>{value.placementBasis}</small></details> : null}
+      <section className="stats cost-stats" aria-label="Cache storage costs">{value?.providers.map((cost) => <Card key={cost.provider} cost={cost} />)}</section>
+      {value?.placementBasis ? <details className="cost-details cost-basis"><summary>Cache placement basis</summary><small>{value.placementBasis}</small></details> : null}
     </section>
   );
 }

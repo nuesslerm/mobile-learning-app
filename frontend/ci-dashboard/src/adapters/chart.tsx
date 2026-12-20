@@ -1,12 +1,28 @@
 import { BarChart, LineChart } from "echarts/charts";
-import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
-import { init, use } from "echarts/core";
+import { GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
+import { init, use, type EChartsCoreOption } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useReducedMotion } from "motion/react";
 import { shortDate, shortTime } from "./data";
 
-use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
+use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, CanvasRenderer]);
+
+/** A chart drawn from a memoized option: the ref callback owns the instance and React 19 calls its cleanup when the option changes. */
+export function EChart({ option, height, label }: { option: EChartsCoreOption; height: number; label: string }) {
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    const chart = init(element);
+    chart.setOption(option);
+    const observer = new ResizeObserver(() => chart.resize());
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      chart.dispose();
+    };
+  }, [option]);
+  return <div ref={attach} className="trend" style={{ height }} role="img" aria-label={label} />;
+}
 
 export function Trend({
   points,

@@ -18,6 +18,7 @@ import { lcpTrend, screenTimings, slowestCalls } from "../core/traces";
 import { CostPanel } from "./costs";
 import { CurrentPipeline } from "./current-pipeline";
 import { LanesPanel } from "./lanes";
+import { RunnersPage } from "./runners/page";
 import { installDashboardTracing } from "./tracing";
 import "./style.css";
 
@@ -707,11 +708,12 @@ function Dashboard() {
   );
 
   // Determine active view from route
-  const activeTab: "overview" | "ci" | "screens" | "runs" =
+  const activeTab: "overview" | "ci" | "screens" | "runs" | "runners" =
     location.pathname.startsWith("/ci") ? "ci"
       : location.pathname.startsWith("/screens") ? "screens"
-        : location.pathname.startsWith("/run") ? "runs"
-          : "overview";
+        : location.pathname.startsWith("/runners") ? "runners"
+          : location.pathname.startsWith("/run") ? "runs"
+            : "overview";
 
   // App Performance across ALL screens
   const periodFrames = useMemo(
@@ -821,10 +823,11 @@ function Dashboard() {
               <Link to="/ci" className={activeTab === "ci" ? "nav-active" : undefined}>CI &amp; Cache</Link>
               <Link to="/screens" className={activeTab === "screens" ? "nav-active" : undefined}>App Screens</Link>
               <Link to={inspectRunId ? `/run/${inspectRunId}` : "/runs"} className={activeTab === "runs" ? "nav-active" : undefined}>Runs &amp; Jobs</Link>
+              <Link to="/runners" className={activeTab === "runners" ? "nav-active" : undefined}>Runners</Link>
             </nav>
           </div>
           <div className="top-actions">
-            <span className="live"><i />{preview ? "Recorded preview" : runPoll.unavailable ? "Refresh delayed" : "Auto-refresh"}</span>
+            <span className="live"><i />{preview ? "Recorded preview" : import.meta.env.DEV ? "Dev server · no sign-in" : runPoll.unavailable ? "Refresh delayed" : "Auto-refresh"}</span>
             <a href={snapshotUrl} className="icon-link" aria-label="Download metrics JSON" title="Download metrics JSON"><ArrowDownToLine size={17} /></a>
             <a href={`https://github.com/${repository}/actions`} className="button top-github">GitHub Actions <ArrowUpRight size={14} /></a>
           </div>
@@ -835,16 +838,17 @@ function Dashboard() {
         <motion.section className="intro" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
           <div>
             <p className="eyebrow"><GitBranch size={14} /> MOBILE LEARNING APP <span>/</span> {sha ? `COMMIT ${sha.slice(0, 7).toUpperCase()}` : "DEV"}</p>
-            <h1>{activeTab === "ci" ? "CI Pipeline & Cache Health" : activeTab === "screens" ? "App Screen Performance" : activeTab === "runs" ? "Run & Job Inspector" : "Dev Pipeline Health"}</h1>
+            <h1>{activeTab === "ci" ? "CI Pipeline & Cache Health" : activeTab === "screens" ? "App Screen Performance" : activeTab === "runs" ? "Run & Job Inspector" : activeTab === "runners" ? "Runner report" : "Dev Pipeline Health"}</h1>
             <p>
               {sha ? <>Scoped to commit <code>{sha.slice(0, 7)}</code> · <Link className="run-link" to="/">Show all commits</Link></>
-                : "Current run status, failures, bottlenecks and cache evidence. Use App Screens for benchmarks or Runs & Jobs for run details."}
+                : activeTab === "runners" ? "What every runner did during one CI run: its budgets against the run before, where the time went, and how busy each machine was."
+                  : "Current run status, failures, bottlenecks and cache evidence. Use App Screens for benchmarks or Runs & Jobs for run details."}
             </p>
           </div>
-          {activeTab !== "overview" && activeTab !== "ci" ? <Tabs label="Date range" value={period} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setPeriod} /> : null}
+          {activeTab === "screens" || activeTab === "runs" ? <Tabs label="Date range" value={period} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setPeriod} /> : null}
         </motion.section>
 
-        {(snapshotUnavailable || runPoll.unavailable) && (
+        {(snapshotUnavailable || runPoll.unavailable) && activeTab !== "runners" && (
           <p className="notice">Some live GitHub API calls are delayed. Ledger metrics are shown below.</p>
         )}
 
@@ -1031,6 +1035,8 @@ function Dashboard() {
           </div>
         )}
 
+        {activeTab === "runners" && <RunnersPage />}
+
         {activeTab === "runs" && (
           <div className="stack">
             {inspectRunId ? <RunInspector key={inspectRunId} runId={inspectRunId} runs={allRuns} snapshot={snapshot} /> : null}
@@ -1071,6 +1077,8 @@ const router = createHashRouter([
   { path: "/screens", Component: Dashboard },
   { path: "/runs", Component: Dashboard },
   { path: "/run/:id", Component: Dashboard },
+  { path: "/runners", Component: Dashboard },
+  { path: "/runners/:runId", Component: Dashboard },
   { path: "/commit/:sha", Component: Dashboard },
 ]);
 
@@ -1103,7 +1111,8 @@ async function start() {
   installDashboardTracing();
   const root = createRoot(document.getElementById("root")!);
   const showDashboard = () => root.render(<StrictMode><RouterProvider router={router} /></StrictMode>);
-  if (preview) {
+  // `vite` dev only: import.meta.env.DEV is false in every build, so a published page always signs in
+  if (preview || import.meta.env.DEV) {
     showDashboard();
     return;
   }

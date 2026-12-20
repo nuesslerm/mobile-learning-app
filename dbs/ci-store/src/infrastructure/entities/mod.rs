@@ -14,3 +14,4 @@ pub mod wf_usage;
 pub mod health_report;
 pub mod ci_metric;
 pub mod cache_budget;
+pub mod ci_sample;

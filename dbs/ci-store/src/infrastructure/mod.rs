@@ -7,3 +7,5 @@ pub mod repo_budget;
 pub mod repo_metrics;
 pub mod repo_units;
 pub mod repo_insight;
+pub mod repo_samples;
+pub mod repo_runners;

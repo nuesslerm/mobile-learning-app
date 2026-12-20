@@ -19,6 +19,7 @@ export * from './CiReportPeriod';
 export * from './CiReportRun';
 export * from './CiReportStep';
 export * from './CiRun';
+export * from './CiSample';
 export * from './CiStep';
 export * from './CiStepAggregate';
 export * from './CiStepPoint';

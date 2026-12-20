@@ -33,6 +33,7 @@ pub struct Model {
     pub concurrent: Option<i64>,
     pub cpu_avg: Option<f64>,
     pub mem_peak_mb: Option<f64>,
+    pub shard: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -128,6 +128,10 @@ pub struct CiTask {
     pub concurrent: Option<i64>,
     pub cpu_avg: Option<f64>,
     pub mem_peak_mb: Option<f64>,
+    /// The shard job the task ran in (`rust-flow 16/29`); absent on rows stored before 0.6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub shard: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -235,6 +239,28 @@ pub struct CiConcurrency {
     pub runs_active: i64,
     pub cap: i64,
     pub headroom: i64,
+}
+
+/// One reading of a job's runner sampler (about every 5 s): `t` in epoch seconds, `cpu` and `iowait_pct` in percent, `psi_*` the pressure stall percentages.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiSample {
+    pub run_id: String,
+    /// The Actions display name of the job (`rust-flow 16/29`).
+    pub job: String,
+    pub t: i64,
+    pub cpu: f64,
+    pub mem_used_mb: f64,
+    pub mem_total_mb: Option<f64>,
+    pub iowait_pct: Option<f64>,
+    pub load1: Option<f64>,
+    pub swap_used_mb: Option<f64>,
+    pub psi_cpu: Option<f64>,
+    pub psi_mem: Option<f64>,
+    pub psi_io: Option<f64>,
+    pub procs_running: Option<i64>,
+    pub read_kb: Option<i64>,
+    pub write_kb: Option<i64>,
 }
 
 /// What the job's samples say about one task that ran; it completes the task's own row.
