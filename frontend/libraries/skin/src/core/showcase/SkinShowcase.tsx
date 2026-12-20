@@ -1,10 +1,10 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
 import { FlatList, PanResponder, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useSkin } from '../SkinContext';
 import { useSkinTheme } from '../SkinThemeContext';
 import { DESIGN_LABELS, type SkinId } from '../skinSelection';
-import { SHOWCASE_GROUPS, type ShowcaseItem } from './catalog';
+import { SHOWCASE_GROUPS, type ShowcaseGroupId, type ShowcaseItem } from './catalog';
 import { SHOWCASE_ITEMS } from './items';
 import { ScreenFrame } from './ScreenFrame';
 import { ShowcaseEnvProvider, type ShowcaseEnv } from './showcaseEnv';
@@ -59,11 +59,14 @@ export function SkinShowcase({
   const chipStrip = useRef<ComponentRef<typeof ScrollView>>(null);
   const chipBox = useRef(new Map<string, { x: number; width: number }>());
   const stripWidth = useRef(0);
-  useEffect(() => {
-    const box = activeGroup ? chipBox.current.get(activeGroup) : undefined;
+  const centeredGroup = useRef<ShowcaseGroupId | undefined>(activeGroup);
+  const centerChip = (group: ShowcaseGroupId) => {
+    if (group === centeredGroup.current) return;
+    centeredGroup.current = group;
+    const box = chipBox.current.get(group);
     if (!box) return;
     chipStrip.current?.scrollTo({ x: Math.max(0, box.x + box.width / 2 - stripWidth.current / 2), animated: true });
-  }, [activeGroup]);
+  };
 
   const jumpToIndex = useCallback((index: number, animated: boolean) => {
     list.current?.scrollToIndex({ index, animated, viewOffset: 0 });
@@ -94,7 +97,10 @@ export function SkinShowcase({
 
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: { index?: number | null; item?: ShowcaseItem | null; isViewable: boolean }[] }) => {
     const first = viewableItems.find((token) => token.isViewable && token.item);
-    if (first?.item) setActiveId(first.item.id);
+    if (first?.item) {
+      setActiveId(first.item.id);
+      centerChip(first.item.group);
+    }
     finishPending();
   }).current;
 
