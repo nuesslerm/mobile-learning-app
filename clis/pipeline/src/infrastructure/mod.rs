@@ -18,6 +18,7 @@ pub mod ci_layout;
 pub mod ci_nx_layout;
 pub mod ci_db_verb;
 pub mod ci_observatory;
+mod ci_runners;
 mod ci_dashboard_suggest;
 pub mod ci_last_run;
 pub mod ci_ledger;

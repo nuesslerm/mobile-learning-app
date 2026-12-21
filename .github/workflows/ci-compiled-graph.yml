@@ -17,6 +17,8 @@ jobs:
     name: setup
     if: "github.event_name == 'workflow_dispatch' || github.event_name == 'push'"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: setup
     outputs:
       affected: "${{ steps.plan.outputs.affected }}"
       android: "${{ steps.plan.outputs.android }}"
@@ -49,6 +51,10 @@ jobs:
         with:
           fetch-depth: 0
           clean: false
+      - uses: ./.github/actions/hosted-stats
+        with:
+          mode: start
+          job: setup
       - uses: "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1"
         with:
           run_install: false
@@ -66,6 +72,7 @@ jobs:
       - uses: ./.github/actions/setup-job
         with:
           job: setup
+          sampler: "false"
           wf-source: none
           install: "false"
           apt-packages: "build-essential musl-tools"
@@ -140,6 +147,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.android == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "Expo deploy · EAS Update"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -181,6 +190,11 @@ jobs:
           path: "${{ runner.temp }}/eas-pointer"
           retention-days: 2
           if-no-files-found: error
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: eas-android
   android:
     name: "${{ matrix.n && format('android {0}/{1}', matrix.n, matrix.of) || 'android' }}"
     needs:
@@ -213,6 +227,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.browser == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "Expo deploy · web export"
     steps:
       - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
         with:
@@ -243,6 +259,11 @@ jobs:
           path: frontend/mla-tamagui/dist
           retention-days: 2
           if-no-files-found: error
+      - uses: ./.github/actions/hosted-stats
+        if: "!cancelled()"
+        with:
+          mode: upload
+          job: web-export
   browser:
     name: "${{ matrix.n && format('browser {0}/{1}', matrix.n, matrix.of) || 'browser' }}"
     needs:
@@ -274,6 +295,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.cli_e2e_count != '0') && needs.setup.outputs.cli-e2e == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "cli-e2e ${{ matrix.n }}/${{ matrix.of }}"
     strategy:
       fail-fast: false
       matrix: "${{ fromJSON(needs.setup.outputs.cli_e2e_matrix) }}"
@@ -307,8 +330,6 @@ jobs:
           path: "${{ runner.temp }}"
       - name: cli-e2e
         run: "wf test run --lane cli-e2e --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
-        env:
-          WF_CI_JOB_NAME: "cli-e2e ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -320,6 +341,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.integration_count != '0') && needs.setup.outputs.integration == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "integration ${{ matrix.n }}/${{ matrix.of }}"
     strategy:
       fail-fast: false
       matrix: "${{ fromJSON(needs.setup.outputs.integration_matrix) }}"
@@ -365,8 +388,6 @@ jobs:
           references: "true"
       - name: integration
         run: "wf test run --lane integration --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
-        env:
-          WF_CI_JOB_NAME: "integration ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -378,6 +399,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.node_checks_count != '0') && needs.setup.outputs.node-checks == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "node-checks ${{ matrix.n }}/${{ matrix.of }}"
     strategy:
       fail-fast: false
       matrix: "${{ fromJSON(needs.setup.outputs.node_checks_matrix) }}"
@@ -410,8 +433,6 @@ jobs:
           path: "${{ runner.temp }}"
       - name: node-checks
         run: "wf test run --lane node-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
-        env:
-          WF_CI_JOB_NAME: "node-checks ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -423,6 +444,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.node_flow_count != '0') && needs.setup.outputs.node-flow == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "node-flow ${{ matrix.n }}/${{ matrix.of }}"
     strategy:
       fail-fast: false
       matrix: "${{ fromJSON(needs.setup.outputs.node_flow_matrix) }}"
@@ -455,8 +478,6 @@ jobs:
           path: "${{ runner.temp }}"
       - name: node-flow
         run: "wf test run --lane node-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
-        env:
-          WF_CI_JOB_NAME: "node-flow ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -468,6 +489,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.rust_checks_count != '0') && needs.setup.outputs.rust-checks == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "rust-checks ${{ matrix.n }}/${{ matrix.of }}"
     strategy:
       fail-fast: false
       matrix: "${{ fromJSON(needs.setup.outputs.rust_checks_matrix) }}"
@@ -512,8 +535,6 @@ jobs:
           bun: "${{ steps.needs.outputs.bun }}"
       - name: rust-checks
         run: "wf test run --lane rust-checks --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
-        env:
-          WF_CI_JOB_NAME: "rust-checks ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -525,6 +546,8 @@ jobs:
       - setup
     if: "!cancelled() && !contains(needs.*.result, 'failure') && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.setup.outputs.rust_flow_count != '0') && needs.setup.outputs.rust-flow == 'true')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: "rust-flow ${{ matrix.n }}/${{ matrix.of }}"
     strategy:
       fail-fast: false
       matrix: "${{ fromJSON(needs.setup.outputs.rust_flow_matrix) }}"
@@ -569,8 +592,6 @@ jobs:
           bun: "${{ steps.needs.outputs.bun }}"
       - name: rust-flow
         run: "wf test run --lane rust-flow --plan \"$RUNNER_TEMP/plan.json\" --shard ${{ matrix.n }}/${{ matrix.of }}"
-        env:
-          WF_CI_JOB_NAME: "rust-flow ${{ matrix.n }}/${{ matrix.of }}"
       - uses: ./.github/actions/hosted-stats
         if: "!cancelled()"
         with:
@@ -592,6 +613,8 @@ jobs:
       - rust-flow
     if: "always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')"
     runs-on: ubuntu-24.04
+    env:
+      WF_CI_JOB_NAME: ci-report
     permissions:
       actions: read
       contents: write
@@ -638,9 +661,11 @@ jobs:
           }
           failed=0
           start timings wf ci timings --send
-          start resources wf ci resources --send
           start concurrency wf ci concurrency --phase end
           start cache-misses wf ci cache-misses --send
+          finish
+          # resources joins each sampler file to the job and steps timings kept in CI_JOB and CI_STEP, so it runs once they are written
+          start resources wf ci resources --send
           finish
           # the merge folds in the rows the writers above kept in this job's own database, so it runs after them
           mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)

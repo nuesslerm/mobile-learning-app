@@ -9,7 +9,7 @@ use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
 use ci_store::domain::metrics::CiMetric;
 use ci_store::domain::rows::{HealthReport, TestResult, WfUsage};
 use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiMissReason, CiTask, CiTaskResources, CiTest, CiUnit};
-pub use ci_store::domain::records::{CiTestStep, CiTestTotal};
+pub use ci_store::domain::records::{CiSample, CiTestStep, CiTestTotal};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -97,6 +97,8 @@ pub struct LedgerTask {
     pub restored_key: Option<String>,
     pub dir_has_hash: Option<bool>,
     pub db_has_hash: Option<bool>,
+    /// The shard job that ran the task as the API names it (`rust-flow 16/29`); `gh_job` stays the lane.
+    pub shard: Option<String>,
 }
 
 /// The area whose jobs this process records: one run holds several, and a job name repeats across them.
@@ -133,6 +135,7 @@ impl From<&LedgerTask> for CiTask {
             concurrent: None,
             cpu_avg: None,
             mem_peak_mb: None,
+            shard: t.shard.clone(),
         }
     }
 }
@@ -160,6 +163,7 @@ impl From<CiTask> for LedgerTask {
             restored_key: t.restored_key,
             dir_has_hash: t.dir_has_hash.map(|v| v != 0),
             db_has_hash: t.db_has_hash.map(|v| v != 0),
+            shard: t.shard,
         }
     }
 }
@@ -864,6 +868,28 @@ pub fn steps_local(run: &str) -> Result<Vec<StepRow>, String> {
     ledger_store::with_store(&path, async |store| store.steps(run).await).map(|rows| rows.into_iter().map(StepRow::from).collect())
 }
 
+/// The jobs of `run` the job-local database holds (`CI_JOB`, kept by `wf ci timings`); empty outside a job with one.
+pub fn jobs_local(run: &str) -> Result<Vec<JobRow>, String> {
+    let Some(path) = local_path().filter(|p| p.is_file()) else { return Ok(Vec::new()) };
+    jobs_at(&path, Some(run))
+}
+
+/// Writes runner readings to `CI_SAMPLE` of the job's local database (the report job merges it); a reading stored for the same run, job and second
+/// keeps its values. `false`, and nothing written, without one.
+pub fn record_samples_local(rows: &[CiSample]) -> Result<bool, String> {
+    let Some(path) = local_path() else { return Ok(false) };
+    record_samples_at(&path, rows).map(|()| true)
+}
+
+pub fn record_samples_at(path: &Path, rows: &[CiSample]) -> Result<(), String> {
+    ledger_store::with_store(path, async |store| store.record_samples(rows).await)
+}
+
+/// The runner readings of one run in the ledger file at `path`, by job and then time.
+pub fn samples_of_run_at(path: &Path, run: &str) -> Result<Vec<CiSample>, String> {
+    ledger_store::with_store(path, async |store| store.samples_of_run(run).await)
+}
+
 /// One run's parallelism (`CI_RUN`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RunProfile {
@@ -923,19 +949,21 @@ pub fn record_concurrency_local(rows: &[ConcurrencyRow]) -> Result<bool, String>
     ledger_store::with_store(&path, async |store| store.record_concurrency(&rows).await).map(|()| true)
 }
 
-/// Copies every table of `from` into `into`, skipping rows `into` already holds (by primary key). A table `into` lacks is made with
-/// `from`'s definition.
+/// Copies the rows of every table of the stores (`ci-store`, `perf-store`: `CI_SAMPLE` and the perf runs too) from the job database at `from` into the
+/// database `into` is open on, skipping rows `into` already holds (by primary key): the first row stored wins, so merging a file twice adds nothing.
+/// `into` gets the stores' current tables first; a job file from an older `wf` lends the columns it has. Returns the rows added.
 pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
-    // a database made before a column existed gets it now, or the rows that carry it would lose it in the copy below
     ensure_ledger(into)?;
+    super::frame_history::migrate(into.path())?;
+    // raw-sql: ci-store 0.6 has no port that reads every row of a file (TEST_RESULTS, WF_USAGE, HEALTH_REPORTS have no reader), so ATTACH copies it
     into.execute("ATTACH DATABASE ?1 AS other", &[Value::from(from.to_string_lossy().into_owned())])?;
     let result = (|| {
-        let tables = into.query("SELECT name, sql FROM other.sqlite_master WHERE type = 'table'")?;
+        // raw-sql: the job file's tables; each store keeps its own migration ledger
+        let tables = into.query("SELECT name FROM other.sqlite_master WHERE type = 'table' AND name NOT LIKE '%seaql_migrations'")?;
         let mut copied = 0;
-        for table in tables {
-            let (Some(name), Some(create)) = (table["name"].as_str(), table["sql"].as_str()) else { continue };
-            into.execute_batch(&create.replacen("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))?;
+        for name in tables.iter().filter_map(|t| t["name"].as_str()) {
             let columns = |schema: &str| -> Result<Vec<String>, String> {
+                // raw-sql: the columns both files have, as ATTACH sees them
                 let rows = into.query_with("SELECT name FROM pragma_table_info(?1, ?2)", &[Value::from(name), Value::from(schema)])?;
                 Ok(rows.iter().filter_map(|r| r["name"].as_str().map(str::to_string)).collect())
             };
@@ -946,10 +974,12 @@ pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
                 continue;
             }
             let list = shared.join(", ");
+            // raw-sql: the row copy between the attached files
             copied += into.execute(&format!("INSERT OR IGNORE INTO main.\"{name}\" ({list}) SELECT {list} FROM other.\"{name}\""), &[])? as usize;
         }
         Ok(copied)
     })();
+    // raw-sql: ends the ATTACH above
     into.execute("DETACH DATABASE other", &[])?;
     result
 }
@@ -1020,7 +1050,9 @@ pub fn query_file(path: &Path, statement: &str) -> Result<Vec<Value>, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::frame_history::{self, PerfReport, PerfRun};
     use super::*;
+    use ci_store::domain::records::CiSample;
     use serde_json::json;
 
     /// `WF_CI_DB` is the process's: the tests that set it run one at a time.
@@ -1028,7 +1060,7 @@ mod tests {
 
     #[test]
     fn given_a_stored_table_with_upper_case_columns_when_a_job_database_with_lower_case_ones_is_merged_then_its_rows_are_kept() {
-        // Given the stored database made its CI_CONCURRENCY with RUN_ID and the job database made it with run_id
+        // Given the stored database made its CI_CONCURRENCY with RUN_ID and the job database made it with run_id (files of before ci-store, so no port makes them)
         let dir = tempfile::tempdir().unwrap();
         let stored = Connection::open(&dir.path().join("stored.sqlite")).unwrap();
         stored.execute_batch("CREATE TABLE CI_CONCURRENCY (RUN_ID TEXT, BUSY INTEGER);").unwrap();
@@ -1058,10 +1090,24 @@ mod tests {
         let again = record_tasks_local(&[task("h1")]).unwrap();
 
         std::env::remove_var("WF_CI_DB");
-        let conn = Connection::open(&db).unwrap();
-        let n = conn.scalar("SELECT COUNT(*) FROM CI_TASK", &[]).unwrap();
+        let mut hashes: Vec<String> = tasks_of(&db).unwrap().into_iter().map(|t| t.hash).collect();
+        hashes.sort();
         assert!(first && again);
-        assert_eq!(n, json!(2));
+        assert_eq!(hashes, ["h1", "h2"]);
+    }
+
+    #[test]
+    fn given_a_task_of_a_lane_shard_when_recorded_then_it_reads_back_naming_that_shard_beside_its_lane() {
+        // Given a task the lane matrix job `rust-flow 16/29` ran, and one with no shard
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("rows.sqlite");
+        let sharded = LedgerTask { shard: Some("rust-flow 16/29".into()), gh_job: Some("rust-flow".into()), ..task("h1") };
+        // When both are recorded
+        record_tasks_at(&db, &[sharded, task("h2")]).unwrap();
+        // Then each reads back with its own shard and the lane stays the job
+        let mut read: Vec<(String, Option<String>, Option<String>)> = tasks_of(&db).unwrap().into_iter().map(|t| (t.hash, t.shard, t.gh_job)).collect();
+        read.sort();
+        assert_eq!(read, [("h1".into(), Some("rust-flow 16/29".into()), Some("rust-flow".into())), ("h2".into(), None, None)]);
     }
 
     #[test]
@@ -1079,11 +1125,39 @@ mod tests {
         merge(&into, &a).unwrap();
         merge(&into, &b).unwrap();
 
+        // the row tables have no reader port in ci-store 0.6, so the rows are read back with SQL
         let merged = into.scalar("SELECT COUNT(*) FROM TEST_RESULTS", &[]).unwrap();
         let reports = into.scalar("SELECT COUNT(*) FROM HEALTH_REPORTS", &[]).unwrap();
         let row = into.query("SELECT VERDICT, DURATION_S, EXTRA FROM TEST_RESULTS WHERE RUN_ID = 'r1'").unwrap();
         assert_eq!((merged, reports), (json!(2), json!(1)));
         assert_eq!(row, [json!({"VERDICT": "fail", "DURATION_S": 1.5, "EXTRA": "{\"custom\":\"x\"}"})]);
+    }
+
+    #[test]
+    fn given_a_job_database_with_runner_samples_and_a_perf_run_when_merged_twice_then_the_stored_one_holds_each_once() {
+        // Given a job database that kept one sampler reading and one frame benchmark run
+        let dir = tempfile::tempdir().unwrap();
+        let (job, stored) = (dir.path().join("rows.sqlite"), dir.path().join("stored.sqlite"));
+        let sample = CiSample {
+            run_id: "9".into(), job: "rust-flow 16/29".into(), t: 100, cpu: 95.0, mem_used_mb: 2048.0, mem_total_mb: Some(16_000.0), iowait_pct: Some(1.5), load1: Some(4.0), swap_used_mb: None,
+            psi_cpu: Some(30.0), psi_mem: None, psi_io: None, procs_running: Some(5), read_kb: Some(10), write_kb: Some(20),
+        };
+        ledger_store::with_store(&job, async |s| s.record_samples(std::slice::from_ref(&sample)).await).unwrap();
+        let run = PerfRun {
+            id: "p1".into(), ci_run_id: "9".into(), job: "app-bench".into(), journey: "j".into(), platform: "android".into(), device: "d".into(), skin: None, app_sha: "a".into(), boot_ms: None,
+            outcome: "passed".into(), recorded_at: 100, journey_version: 1, source: "ci".into(), profile: "p".into(), build_id: None,
+        };
+        frame_history::write_new(&job, &[PerfReport { run, frames: None, profile: vec![], resources: None, spans: vec![] }]).unwrap();
+
+        // When it is merged into the stored database, and merged again
+        let into = open_at(&stored).unwrap();
+        let added = (merge(&into, &job).unwrap(), merge(&into, &job).unwrap());
+
+        // Then the reading and the perf run are stored, and the second merge added nothing
+        let samples = ledger_store::with_store(&stored, async |s| s.samples_of_run("9").await).unwrap();
+        assert_eq!(samples, [sample]);
+        assert!(frame_history::report(&stored, "p1").unwrap().is_some());
+        assert_eq!(added, (2, 0));
     }
 
     #[test]
@@ -1109,9 +1183,9 @@ mod tests {
         crate::infrastructure::ci_metrics::Gauges::new().set("ci.job.duration_s", "flow-tests", "1/6", 551.0).set("ci.run.wall_s", "4242", "all", 1900.0).send();
 
         std::env::remove_var("WF_CI_DB");
-        let conn = Connection::open(&db).unwrap();
-        let row = conn.query("SELECT COUNT(*) AS n, MAX(RUN_ID) AS run, MAX(VALUE) AS value FROM CI_METRIC").unwrap();
-        assert_eq!(row, [json!({"n": 2, "run": "4242", "value": 1900.0})]);
+        let mut readings: Vec<(String, f64)> = metrics_of_run(&db, "4242").unwrap().into_iter().map(|m| (m.metric, m.value)).collect();
+        readings.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(readings, [("ci.job.duration_s".to_string(), 551.0), ("ci.run.wall_s".to_string(), 1900.0)]);
     }
 
     fn job(run: &str, name: &str, secs: i64) -> JobRow {
@@ -1132,8 +1206,8 @@ mod tests {
         let into = open_at(&stored).unwrap();
         merge(&into, &local).unwrap();
 
-        let row = into.query("SELECT COUNT(*) AS n, MAX(CONCLUSION) AS conclusion, MAX(EXCERPT) AS excerpt FROM CI_JOB").unwrap();
-        assert_eq!(row, [json!({"n": 2, "conclusion": "success", "excerpt": "boom"})]);
+        let jobs: Vec<(String, Option<String>, Option<String>)> = jobs_at(&stored, None).unwrap().into_iter().map(|j| (j.run, j.conclusion, j.excerpt)).collect();
+        assert_eq!(jobs, [("1".into(), Some("success".into()), None), ("2".into(), Some("failure".into()), Some("boom".into()))]);
     }
 
     #[test]
@@ -1145,6 +1219,7 @@ mod tests {
         insert_at(&db, "WF_USAGE", &row).unwrap();
         insert_at(&db, "WF_USAGE", &row).unwrap();
 
+        // the row tables have no reader port in ci-store 0.6, so the row is read back with SQL
         let conn = Connection::open(&db).unwrap();
         let row = conn.query("SELECT COUNT(*) AS n, MAX(COMMAND) AS command, MAX(DURATION_MS) AS ms, MAX(EXTRA) AS extra FROM WF_USAGE").unwrap();
         assert_eq!(row, [json!({"n": 1, "command": "ci comment", "ms": 19927, "extra": "{\"new_field\":true}"})]);
@@ -1180,15 +1255,13 @@ mod tests {
         std::env::remove_var("WF_CI_DB");
         let into = open_at(&stored).unwrap();
         merge(&into, &db).unwrap();
-        let count = |t: &str| into.scalar(&format!("SELECT COUNT(*) FROM {t}"), &[]).unwrap().as_i64().unwrap();
-        let job_row = into.query("SELECT CPU_P95, SATURATED_S, RUNNER FROM CI_JOB").unwrap();
-        let task_row = into.query("SELECT CORES_USED, MEM_PEAK_MB FROM CI_TASK").unwrap();
-        let headroom = into.scalar("SELECT HEADROOM FROM CI_CONCURRENCY", &[]).unwrap();
+        let (jobs, tasks, steps, runs) = ledger_store::with_store(&stored, async |s| Ok((s.jobs(None).await?, s.tasks(None, None).await?, s.steps("9").await?, s.runs().await?))).unwrap();
+        let concurrency = concurrency_of(&stored).unwrap();
         assert!(matches!(first, (Ok(true), Ok(()), Ok(true), Ok(true), Ok(true))));
-        assert_eq!(["CI_JOB", "CI_TASK", "CI_STEP", "CI_RUN", "CI_CONCURRENCY"].map(count), [1, 1, 1, 1, 1]);
-        assert_eq!(job_row, [json!({"cpu_p95": 97.0, "saturated_s": 35.0, "runner": "GitHub Actions 7"})]);
-        assert_eq!(task_row, [json!({"cores_used": 2.0, "mem_peak_mb": null})]);
-        assert_eq!(headroom, json!(3));
+        assert_eq!([jobs.len(), tasks.len(), steps.len(), runs.len(), concurrency.len()], [1, 1, 1, 1, 1]);
+        assert_eq!((jobs[0].cpu_p95, jobs[0].saturated_s, jobs[0].runner.as_deref()), (Some(97.0), Some(35.0), Some("GitHub Actions 7")));
+        assert_eq!((tasks[0].cores_used, tasks[0].mem_peak_mb), (Some(2.0), None));
+        assert_eq!(concurrency[0].headroom, 3);
     }
 
     #[test]
@@ -1206,11 +1279,11 @@ mod tests {
 
         let conn = open_at(&old).unwrap();
         merge(&conn, &local).unwrap();
-
-        let row = conn.query("SELECT COUNT(*) AS n, MAX(QUEUED_S) AS queued_s, MAX(RUNNER) AS runner FROM CI_JOB").unwrap();
         drop(conn);
+
+        let jobs: Vec<(Option<i64>, Option<String>)> = jobs_at(&old, None).unwrap().into_iter().map(|j| (j.queued_s, j.runner)).collect();
         let tasks = tasks_of(&old).unwrap();
-        assert_eq!(row, [json!({"n": 2, "queued_s": 4, "runner": "GitHub Actions 3"})]);
+        assert_eq!(jobs, [(None, None), (Some(4), Some("GitHub Actions 3".into()))]);
         assert_eq!(tasks.iter().map(|t| (t.started_ms, t.ended_ms, t.cpu_s)).collect::<Vec<_>>(), [(0, 0, 0.0), (1000, 10000, 18.0)]);
     }
 
@@ -1240,7 +1313,8 @@ mod tests {
 
         let into = open_at(&stored).unwrap();
         merge(&into, &db).unwrap();
-        let row = into.query("SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMAND WHERE RUN_ID = '12'").unwrap();
-        assert_eq!(row, [json!({"command": "rustup toolchain install", "category": "setup", "subcategory": "toolchain-rust", "duration_ms": 8500})]);
+        let commands = ledger_store::with_store(&stored, async |s| s.commands("12").await).unwrap();
+        let kept: Vec<(&str, &str, &str, i64)> = commands.iter().map(|c| (c.command.as_str(), c.category.as_str(), c.subcategory.as_str(), c.duration_ms)).collect();
+        assert_eq!(kept, [("rustup toolchain install", "setup", "toolchain-rust", 8500)]);
     }
 }

@@ -20,22 +20,14 @@ pub(crate) fn stamp(job: &Value, key: &str) -> Option<i64> {
     job[key].as_str().and_then(epoch_of)
 }
 
-/// `flow-tests (3/6)` is the stage `flow-tests` and the shard `3/6`; a job with no parentheses is its own stage.
-fn split(name: &str) -> (String, String) {
-    match name.split_once(" (") {
-        Some((stage, rest)) => (stage.trim().to_string(), rest.trim_end_matches(')').to_string()),
-        None => (name.to_string(), ALL.to_string()),
-    }
-}
-
-/// The stage's name as a job names it: the part before ` / ` of a reusable workflow's `run / flow-tests (3/6)`, or its last part for a nested job.
+/// The stage of a job: `flow-tests` for `run / flow-tests (3/6)` and `rust-flow` for `rust-flow 16/29`; a job with no matrix parameters is its own stage.
 pub(crate) fn stage_name(name: &str) -> String {
-    let last = name.rsplit(" / ").next().unwrap_or(name);
-    split(last).0
+    wf_bucket::job_name::split(name).0.to_string()
 }
 
+/// The shard (`3/6`) or other matrix parameters of a job, `all` when it has none.
 pub(crate) fn shard_of(name: &str) -> String {
-    split(name.rsplit(" / ").next().unwrap_or(name)).1
+    wf_bucket::job_name::split(name).1.unwrap_or(ALL).to_string()
 }
 
 pub(crate) fn api_env(run: Option<String>) -> Result<Env, String> {

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Samples this runner every 5 s into a JSONL file (usage: sampler.sh <file>). Always: {t, cpu (percent busy over all cores), memUsedMb, memTotalMb, load1}.
 # Also: iowaitPct, swapUsedMb, procsRunning, readBytes/writeBytes (block I/O since the last sample), psiCpu/psiMem/psiIo (kernel pressure avg10, null when
-# the kernel has none); the first sample alone carries cores and runner (RUNNER_NAME, the join key to CI_JOB.RUNNER).
+# the kernel has none); the first sample alone carries cores, runner (RUNNER_NAME) and job (WF_CI_JOB_NAME, the job's display name), what `wf ci resources` joins it to CI_JOB by.
 out="$1"
 cores=$(nproc 2> /dev/null || echo 0)
-runner="${RUNNER_NAME:-}"
+quoted() { local s=${1//\\/\\\\}; printf '%s' "${s//\"/\\\"}"; }
+runner=$(quoted "${RUNNER_NAME:-}")
+job=$(quoted "${WF_CI_JOB_NAME:-}")
 read -r _ u n s i w q sq st _ < /proc/stat
 prev_total=$((u + n + s + i + w + q + sq + st))
 prev_idle=$((i + w))
@@ -46,7 +48,7 @@ while sleep 5; do
   p_io=$(psi io)
   once=""
   if [ "$first" = 1 ]; then
-    once=$(printf ',"cores":%s,"runner":"%s"' "$cores" "$runner")
+    once=$(printf ',"cores":%s,"runner":"%s","job":"%s"' "$cores" "$runner" "$job")
     first=0
   fi
   printf '{"t":%s,"cpu":%s,"memUsedMb":%s,"memTotalMb":%s,"load1":%s,"iowaitPct":%s,"swapUsedMb":%s,"procsRunning":%s,"readBytes":%s,"writeBytes":%s,"psiCpu":%s,"psiMem":%s,"psiIo":%s%s}\n' \

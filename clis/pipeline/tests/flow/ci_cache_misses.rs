@@ -242,3 +242,31 @@ fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_rec
         vec![json!({ "hash": "42", "workflow": "Pipeline", "gh_job": "core-tests", "attempt": "2", "cache_stage": "core-tests-1of3", "restored_key": "nx-typecheck-lint-unit-tests-Linux-X64-Pipeline-70-1", "dir_has_hash": 1, "db_has_hash": 0, "miss_reason": null })]
     );
 }
+
+#[test]
+fn given_a_lane_shard_job_when_its_stage_runs_then_each_task_names_the_shard_that_ran_it_beside_its_lane() {
+    // Given a workspace whose Nx stub runs app:typecheck
+    let w = crate::pipeline::Workspace::new("wf-flow-shard-");
+    w.write_checks_plan();
+    let db = w.path("rows.sqlite");
+
+    // When the stage runs in the second of two node-checks shards, a job that names itself the way the generated workflow's job env does
+    let r = w.wf(
+        &["test", "run", "--lane", "node-checks", "--plan", &w.path("checks.json")],
+        &[
+            ("WF_CI_DB", db.clone()),
+            ("GITHUB_RUN_ID", "778".to_string()),
+            ("GITHUB_SHA", "abc1234".to_string()),
+            ("GITHUB_JOB", "node-checks".to_string()),
+            ("WF_CI_JOB_NAME", "node-checks 2/2".to_string()),
+            ("WF_NX_WHY", "1".to_string()),
+        ],
+    );
+
+    // Then the task's row keeps the lane as its GitHub job and names the shard as the API lists it
+    let rows = Connection::open(Path::new(&db))
+        .unwrap()
+        .query("SELECT GH_JOB, SHARD FROM CI_TASK WHERE TASK = 'app:typecheck'")
+        .unwrap_or_else(|e| panic!("{e}: the stage wrote no CI_TASK rows; stdout {} stderr {}", r.stdout, r.stderr));
+    assert_eq!(rows, vec![json!({ "gh_job": "node-checks", "shard": "node-checks 2/2" })]);
+}

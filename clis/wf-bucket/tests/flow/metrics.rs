@@ -179,8 +179,9 @@ fn a_run_with_the_shared_cache_switched_off_says_so_in_a_line_and_a_warn_event()
 }
 
 fn metric_rows(db: &std::path::Path) -> Vec<(String, String, String)> {
-    let rows = wf_bucket::ci_db::Connection::open(db).unwrap().query("SELECT METRIC, SCOPE, NAME FROM CI_METRIC ORDER BY METRIC, NAME").unwrap();
-    rows.iter().map(|r| (r["metric"].as_str().unwrap().to_string(), r["scope"].as_str().unwrap().to_string(), r["name"].as_str().unwrap().to_string())).collect()
+    let mut rows: Vec<(String, String, String)> = wf_bucket::ci_db::metrics_of_run(db, "4242").unwrap().into_iter().map(|m| (m.metric, m.scope, m.name)).collect();
+    rows.sort_by(|a, b| (&a.0, &a.2).cmp(&(&b.0, &b.2)));
+    rows
 }
 
 #[test]

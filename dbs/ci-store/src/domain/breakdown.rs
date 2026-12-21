@@ -40,8 +40,13 @@ pub struct CiChildAggregate {
     pub change_pct: Option<f64>,
 }
 
+/// The job without its matrix parameters: `integration-tests` for `integration-tests (2/4)` and for the lane jobs' bare `rust-flow 16/29`.
 fn base(job: &str) -> &str {
-    job.split(" (").next().unwrap_or(job)
+    let shard = |s: &str| s.split_once('/').is_some_and(|(i, n)| [i, n].iter().all(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())));
+    match job.rsplit_once(' ') {
+        Some((head, last)) if shard(last) => head,
+        _ => job.split(" (").next().unwrap_or(job),
+    }
 }
 
 /// The jobs a unit row may belong to: the one it names exactly (rows written with `WF_CI_JOB_NAME`), else every job whose name without its shard

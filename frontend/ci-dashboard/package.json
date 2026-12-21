@@ -16,6 +16,9 @@
       "lint": {
         "dependsOn": [{ "projects": ["@lib/lint-rules"], "target": "build" }],
         "inputs": ["default", "archRules", "^production"]
+      },
+      "test:unit": {
+        "inputs": ["default", "^contract", "{workspaceRoot}/clis/wf-bucket/tests/fixtures/runners-golden/**"]
       }
     }
   },

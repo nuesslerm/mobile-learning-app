@@ -50,6 +50,16 @@ fn with_store<T>(path: &Path, job: impl AsyncFnOnce(&dyn PerfStore) -> Result<T,
     })
 }
 
+/// Makes the store's tables in the file at `path`.
+pub fn migrate(path: &Path) -> Result<(), String> {
+    with_store(path, async |_| Ok(()))
+}
+
+/// Drops every run recorded before `cutoff_s` (epoch seconds) with its frames, profile, resources, spans and regressions.
+pub fn prune_before(path: &Path, cutoff_s: i64) -> Result<(), String> {
+    with_store(path, async |store| store.prune_before(cutoff_s).await)
+}
+
 /// Seconds since the epoch of an ISO timestamp (`2026-12-03T19:30:00Z`; a fraction or offset is ignored).
 pub fn epoch(iso: &str) -> Option<i64> {
     let number = |range: std::ops::Range<usize>| iso.get(range).and_then(|s| s.parse::<i64>().ok());

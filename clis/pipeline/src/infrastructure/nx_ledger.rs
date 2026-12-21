@@ -208,6 +208,8 @@ fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
     let restored = wf_bucket::nx_store::restored();
     let (stage_key, restored_key) = (var(wf_bucket::nx_store::STAGE_ENV), var(wf_bucket::nx_store::KEY_ENV));
     let (workflow, gh_job, attempt) = (var("GITHUB_WORKFLOW"), var("GITHUB_JOB"), var("GITHUB_RUN_ATTEMPT"));
+    // the job's display name (`rust-flow 16/29`): `gh_job` is the lane the costs group by, this is the shard that ran the task
+    let shard = var("WF_CI_JOB_NAME");
     // A CI job writes to its own local database and the report job merges it and sends it to the shared database: a job holds no database credential.
     let local: Vec<wf_bucket::ci_db::LedgerTask> = rows
         .iter()
@@ -232,6 +234,7 @@ fn record(stage: &str, tasks: &[TaskRun], cpu_seconds: f64) {
             restored_key: restored_key.clone(),
             dir_has_hash: restored.as_ref().and_then(|r| r.has_dir(&o.hash)),
             db_has_hash: restored.as_ref().and_then(|r| r.has_db(&o.hash)),
+            shard: shard.clone(),
         })
         .collect();
     match wf_bucket::ci_db::record_tasks_local(&local) {

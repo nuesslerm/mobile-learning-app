@@ -13,7 +13,7 @@ inputs:
     description: Its secret
     default: ""
   job:
-    description: The job's name (the runner sampler's file name)
+    description: The job's name (the report job skips the live comment; setup-job has started the runner sampler under it)
     required: true
   install:
     description: Run pnpm install
@@ -70,10 +70,6 @@ runs:
         if [ -f "$RUNNER_TEMP/clis-bin/cache-usage.json" ]; then
           echo "WF_CACHE_USAGE=$RUNNER_TEMP/clis-bin/cache-usage.json" >> "$GITHUB_ENV"
         fi
-    - uses: ./.github/actions/hosted-stats
-      with:
-        mode: start
-        job: ${{ inputs.job }}
     - name: Update the live comment on the pull request
       if: ${{ inputs.job != 'report' }}
       shell: bash

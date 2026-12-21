@@ -152,7 +152,8 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
             start = start.or_else(|| rows.into_iter().find(|r| r.run == env.run && r.phase == "start" && r.workflow == crate::infrastructure::ci_concurrency::TOTAL));
         }
     }
-    t.steps = crate::infrastructure::ci_resources::step_resources(&steps, &samples);
+    let on_runner: Vec<(&str, Option<&str>)> = jobs.iter().map(|j| (j["name"].as_str().unwrap_or_default(), j["runner_name"].as_str())).collect();
+    t.steps = crate::infrastructure::ci_resources::step_resources(&steps, &crate::infrastructure::ci_resources::by_job(&samples, &on_runner));
     t.step_rows = steps;
     t.shards = std::env::var("WF_CI_TEST_PLAN").ok().filter(|path| !path.is_empty()).and_then(|path| crate::infrastructure::shard_weights::report_from_plan(&path, &env.run, &spans).ok()).unwrap_or_default();
     let end = finished.then(|| crate::infrastructure::ci_concurrency::read(env).ok()).flatten().map(|runs| crate::infrastructure::ci_concurrency::count(&runs));

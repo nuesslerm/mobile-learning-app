@@ -1,5 +1,6 @@
 //! Raw SQL over one sqlx connection, for what no store port covers: `wf ci db query` runs the caller's SQL by table name, the merge copies whatever tables
-//! a job database holds, and Nx's own databases belong to another tool. Synchronous like `ledger_store`: the connection owns a current-thread runtime.
+//! a job database holds, the seal compacts the file (`VACUUM`), and Nx's own databases belong to another tool; each CI database site is marked `raw-sql`.
+//! Synchronous like `ledger_store`: the connection owns a current-thread runtime.
 use serde_json::{Map, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
 use sqlx::{AssertSqlSafe, Column, ConnectOptions, Connection as _, Row, TypeInfo, ValueRef};

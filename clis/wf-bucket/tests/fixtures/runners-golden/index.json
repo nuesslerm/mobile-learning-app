@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "schema": "ci-runners-index/1",
+  "generatedAt": 1797800000,
+  "runs": [
+    {
+      "runId": "50400000002",
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "title": "Export the Runners page from the CI database",
+      "startedAt": 1797703600,
+      "endedAt": 1797703904,
+      "wallS": 304.0,
+      "conclusion": "failure",
+      "runnerS": 464,
+      "runners": 5,
+      "budgetsOver": 2,
+      "budgetsTotal": 8
+    },
+    {
+      "runId": "50400000001",
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "title": "Keep raw runner samples in the CI database",
+      "startedAt": 1797700000,
+      "endedAt": 1797700304,
+      "wallS": 304.0,
+      "conclusion": "success",
+      "runnerS": 424,
+      "runners": 5,
+      "budgetsOver": 2,
+      "budgetsTotal": 8
+    }
+  ]
+}

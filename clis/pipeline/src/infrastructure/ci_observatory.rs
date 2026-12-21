@@ -43,7 +43,8 @@ fn lane_of_job(job: &str) -> Option<(String, i64)> {
     None
 }
 
-fn lane_budget(lane: &str) -> (i64, i64) {
+/// A lane's (target, ceiling) for its slowest shard job, in seconds.
+pub(crate) fn lane_budget(lane: &str) -> (i64, i64) {
     match lane {
         "android" => (EXTENDED_CEILING_S, EXTENDED_CEILING_S),
         "browser" | "rust-flow" | "integration" | "cli-e2e" => (TARGET_S, EXTENDED_CEILING_S),

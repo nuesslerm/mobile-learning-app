@@ -15,6 +15,9 @@ inputs:
   job:
     description: The job's name (the runner sampler's file name)
     required: true
+  sampler:
+    description: Start the runner sampler as this action's first step (false when the job started it itself, right after its checkout)
+    default: "true"
   install:
     description: Run pnpm install
     default: "true"
@@ -36,6 +39,12 @@ inputs:
 runs:
   using: composite
   steps:
+    # first, so the samples cover the setup below too; WF_CI_JOB_NAME, when the job sets it, is the name the sampler's first line carries
+    - uses: ./.github/actions/hosted-stats
+      if: ${{ inputs.sampler == 'true' }}
+      with:
+        mode: start
+        job: ${{ inputs.job }}
     - name: The runner's environment
       shell: bash
       run: |
@@ -67,11 +76,6 @@ runs:
         clis-artifact: ${{ inputs.artifact }}
         clis-run-id: ${{ inputs.clis-run-id }}
         keep-android: ${{ inputs.keep-android }}
-    - uses: ./.github/actions/hosted-stats
-      if: ${{ inputs.wf-source == 'none' }}
-      with:
-        mode: start
-        job: ${{ inputs.job }}
     - name: Join the tailnet as tag:ci-gh-hosted
       if: ${{ inputs.wf-source == 'none' }}
       uses: tailscale/github-action@99a8333667fff04fdd6cffb46dfd409f8329a7bf # v4.3.0

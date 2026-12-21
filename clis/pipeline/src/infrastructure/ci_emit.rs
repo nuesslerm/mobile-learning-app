@@ -22,7 +22,7 @@ fn output_name(artifact: &str) -> String {
     format!("{}_cached", artifact.replace('-', "_"))
 }
 
-/// One job to emit, read from a spec file: `{id, name?, runs_on, steps, needs?, or `uses` (a reusable workflow) with `with`, `secrets`, `permissions` instead of runs_on and steps, shards?, produces?, consumes?, when?, outputs?}`.
+/// One job to emit, read from a spec file: `{id, name?, runs_on, steps, env?, needs?, or `uses` (a reusable workflow) with `with`, `secrets`, `permissions` instead of runs_on and steps, shards?, produces?, consumes?, when?, outputs?}`.
 /// An artifact declared in `artifacts` with a `key` (an expression over the inputs it is built from) is built once per key: `plan` looks the key up,
 /// its producer is skipped when the key exists, otherwise saves it, and every consumer restores it, so no workflow rebuilds what another already built.
 /// An artifact without a key travels as a run artifact.
@@ -104,6 +104,9 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value, test_plan: Option
             continue;
         }
         body.insert("runs-on".into(), job["runs_on"].clone());
+        if job["env"].as_object().is_some_and(|e| !e.is_empty()) {
+            body.insert("env".into(), job["env"].clone());
+        }
         let mut outputs = job["outputs"].as_object().cloned().unwrap_or_default();
         if id == root {
             for artifact in jobs.iter().flat_map(|j| j["produces"].as_array().into_iter().flatten()).filter_map(Value::as_str).filter(|a| keyed(a).is_some()) {
@@ -153,6 +156,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value, test_plan: Option
             "needs": all,
             "if": "always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')",
             "runs-on": "ubuntu-24.04",
+            "env": {"WF_CI_JOB_NAME": "ci-report"},
             "permissions": {"actions": "read", "contents": "write", "id-token": "write"},
             "steps": report_steps
         }),
@@ -171,7 +175,7 @@ pub fn workflow(name: &str, jobs: &[Value], artifacts: &Value, test_plan: Option
     Ok(json!({"name": name, "on": {"workflow_dispatch": {}, "push": {"branches": ["dev"]}}, "permissions": {"actions": "read", "contents": "read", "id-token": "write", "checks": "write"}, "env": {"BWS_CI_DEPLOY_ACCESS_TOKEN": "${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}"}, "jobs": out}))
 }
 
-/// The four independent report writers run side by side, then the database merge, which reads what they wrote.
+/// The independent report writers run side by side, then `resources` (it lays the samples over the jobs and steps `timings` kept), then the database merge, which reads what they wrote.
 const REPORT_SCRIPT: &str = r#"names=(); pids=()
 start() { local name=$1; shift; "$@" >"$RUNNER_TEMP/report-$name.log" 2>&1 & names+=("$name"); pids+=($!); }
 finish() {
@@ -184,9 +188,11 @@ finish() {
 }
 failed=0
 start timings wf ci timings --send
-start resources wf ci resources --send
 start concurrency wf ci concurrency --phase end
 start cache-misses wf ci cache-misses --send
+finish
+# resources joins each sampler file to the job and steps timings kept in CI_JOB and CI_STEP, so it runs once they are written
+start resources wf ci resources --send
 finish
 # the merge folds in the rows the writers above kept in this job's own database, so it runs after them
 mapfile -t files < <(find "$RUNNER_TEMP/ci-db" "$RUNNER_TEMP/wf-ci-db" -name rows.sqlite 2>/dev/null)
@@ -371,6 +377,51 @@ mod tests {
 
         // When it is emitted, then it names the artifact
         assert!(workflow("ci", &bad, &json!({}), None).unwrap_err().contains("ghost"));
+    }
+
+    #[test]
+    fn given_a_job_with_its_own_environment_when_emitted_then_the_job_carries_it_and_the_report_job_names_itself() {
+        // Given a sharded job that names itself to the steps it runs
+        let mut jobs = spec();
+        jobs[2]["env"] = json!({"WF_CI_JOB_NAME": "tests ${{ matrix.shard }}"});
+        // When the workflow is emitted
+        let w = workflow("ci", &jobs, &json!({}), None).unwrap();
+        // Then the job's env holds it, a job without one has none, and the report job's sampler names the report job
+        assert_eq!(w["jobs"]["tests"]["env"], json!({"WF_CI_JOB_NAME": "tests ${{ matrix.shard }}"}));
+        assert!(w["jobs"]["build"].get("env").is_none());
+        assert_eq!(w["jobs"]["ci-report"]["env"]["WF_CI_JOB_NAME"], json!("ci-report"));
+    }
+
+    #[test]
+    fn given_the_report_script_when_it_runs_then_resources_starts_only_after_timings_has_finished() {
+        // Given the report job's script with a `wf` that notes when each writer starts and ends, and no job database to merge
+        let dir = tempfile::tempdir().unwrap();
+        let (bin, journal) = (dir.path().join("bin"), dir.path().join("journal"));
+        std::fs::create_dir_all(&bin).unwrap();
+        let fake = format!("#!/usr/bin/env bash\necho \"$2 start\" >> '{0}'\necho \"$2 end\" >> '{0}'\n", journal.display());
+        std::fs::write(bin.join("wf"), fake).unwrap();
+        std::fs::set_permissions(bin.join("wf"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+        // When it runs
+        let mut child = std::process::Command::new("bash")
+            .args(["-c", REPORT_SCRIPT])
+            .env("PATH", path)
+            .env("RUNNER_TEMP", dir.path())
+            .env("E2E_SKIPPED", "true")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let status = waits::wait_until("the report script", std::time::Duration::from_secs(60), || child.try_wait().transpose()).unwrap_or_else(|missed| {
+            let _ = child.kill();
+            panic!("{missed}")
+        });
+        // Then every writer ran, and timings had ended before resources began
+        assert!(status.is_ok_and(|s| s.success()));
+        let lines: Vec<String> = std::fs::read_to_string(&journal).unwrap().lines().map(str::to_string).collect();
+        let at = |line: &str| lines.iter().position(|l| l == line).unwrap_or_else(|| panic!("no `{line}` in {lines:?}"));
+        assert!(at("timings end") < at("resources start"), "{lines:?}");
+        assert!(["concurrency end", "cache-misses end"].iter().all(|l| at(l) < at("resources start")), "{lines:?}");
     }
 
     #[test]

@@ -351,12 +351,12 @@ fn layout(rest: &[String]) -> Option<i32> {
                 }
                 if lane.has("android") {
                     specs.push(scoped(eas_android_job(), class_name));
-                    waits.push("eas-android".to_string());
+                    waits.push(EAS_ANDROID.to_string());
                     spec["with"]["eas_update"] = json!("${{ needs.eas-android.result }}");
                     spec["with"]["update_branch"] = json!("e2e");
                 }
                 if lane.has("browser") || lane.has("android") {
-                    for (platform, preparation) in [("browser", WEB_EXPORT), ("android", "eas-android")] {
+                    for (platform, preparation) in [("browser", WEB_EXPORT), ("android", EAS_ANDROID)] {
                         if lanes.values().any(|lane| lane.has(platform)) && !waits.iter().any(|name| name == preparation) {
                             waits.push(preparation.to_string());
                         }
@@ -423,12 +423,14 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
     let join = "source libraries/waits/sh/wait.sh\nwaits_until \"pnpm install completion\" --within 15m -- test -f \"$RUNNER_TEMP/pnpm.exit\"\ncat \"$RUNNER_TEMP/pnpm.log\"\ntest \"$(cat \"$RUNNER_TEMP/pnpm.exit\")\" = 0";
     let steps = vec![
         json!({"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}}),
+        // the sampler from the first step the checkout allows: the toolchains and the install below are what the job's runner spends most on
+        json!({"uses": "./.github/actions/hosted-stats", "with": {"mode": "start", "job": SETUP_JOB}}),
         json!({"uses": "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1", "with": {"run_install": false}}),
         json!({"uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "with": {"node-version": "22.22.0"}}),
         json!({"uses": "./.github/actions/mla-registry"}),
         json!({"id": "pnpm-packages", "uses": "./.github/actions/package-cache", "with": {"manager": "pnpm", "mode": "restore"}}),
         json!({"name": "pnpm install, beside runner preparation", "run": "( pnpm install --frozen-lockfile --prefer-offline --ignore-scripts > \"$RUNNER_TEMP/pnpm.log\" 2>&1; echo $? > \"$RUNNER_TEMP/pnpm.exit\" ) &"}),
-        json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
+        json!({"uses": "./.github/actions/setup-job", "with": {"job": SETUP_JOB, "sampler": "false", "wf-source": "none", "install": "false", "apt-packages": "build-essential musl-tools", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}}),
         json!({"id": "cargo-packages", "uses": "./.github/actions/package-cache", "with": {"manager": "cargo", "mode": "restore"}}),
         configure_nx_cache_step(),
         json!({"name": "pnpm install, joined", "run": join}),
@@ -441,38 +443,53 @@ fn setup_job(lanes: &[(String, bool)], _templates: &Value) -> Value {
         json!({"uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}/plan.json", "if-no-files-found": "error"}}),
         json!({"if": "steps.pnpm-packages.outputs.hit != 'true'", "uses": "./.github/actions/package-cache", "with": {"manager": "pnpm", "mode": "save"}}),
         json!({"if": "steps.cargo-packages.outputs.hit != 'true'", "uses": "./.github/actions/package-cache", "with": {"manager": "cargo", "mode": "save"}}),
-        json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": SETUP_JOB}}),
+        upload_stats(SETUP_JOB),
     ];
-    json!({"id": SETUP_JOB, "name": SETUP_JOB, "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "outputs": outputs, "steps": steps})
+    json!({"id": SETUP_JOB, "name": SETUP_JOB, "runs_on": "ubuntu-24.04", "env": named(SETUP_JOB), "when": GENERATED_WHEN, "outputs": outputs, "steps": steps})
+}
+
+/// The job's display name for every step and the runner sampler, so the rows a job keeps and its samples join the job the Actions API lists.
+fn named(display: &str) -> Value {
+    json!({"WF_CI_JOB_NAME": display})
 }
 
 const WEB_EXPORT: &str = "web-export";
+const WEB_EXPORT_NAME: &str = "Expo deploy · web export";
 const WEB_EXPORT_ARTIFACT: &str = "web-export-dist";
+const EAS_ANDROID: &str = "eas-android";
+const EAS_ANDROID_NAME: &str = "Expo deploy · EAS Update";
+
+/// The runner samples and the CI database rows of a job, handed to the report job when it ends however it went.
+fn upload_stats(job: &str) -> Value {
+    json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": job}})
+}
 
 /// The browser shards' web export, built once: every shard bakes the same backend urls and bearer (fixed ports), so each keeps the one this job uploads.
 fn web_export_job(_template: &Value) -> Value {
-    json!({"id": WEB_EXPORT, "name": "Expo deploy · web export", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
+    json!({"id": WEB_EXPORT, "name": WEB_EXPORT_NAME, "runs_on": "ubuntu-24.04", "env": named(WEB_EXPORT_NAME), "when": GENERATED_WHEN, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
         {"uses": "./.github/actions/setup-job", "with": {"job": "web-export", "tailnet": "false"}},
         configure_nx_cache_step(),
         {"name": "The urls the backends will have", "run": "jq -n --arg bearer e2e-loopback-bearer '{backends: [{env: {EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL: \"http://127.0.0.1:8789\", EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN: $bearer}}, {env: {EXPO_PUBLIC_AGENT_BASE_URL: \"http://127.0.0.1:8787\"}}]}' > \"$RUNNER_TEMP/backends.json\""},
         {"name": "Export the web app", "timeout-minutes": 15, "uses": "./.github/actions/web-export", "with": {"betterstack-token": "${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}", "betterstack-host": "${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}"}},
-        {"name": "Upload the web export", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": WEB_EXPORT_ARTIFACT, "path": "frontend/mla-tamagui/dist", "retention-days": 2, "if-no-files-found": "error"}}
+        {"name": "Upload the web export", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": WEB_EXPORT_ARTIFACT, "path": "frontend/mla-tamagui/dist", "retention-days": 2, "if-no-files-found": "error"}},
+        upload_stats(WEB_EXPORT)
     ]})
 }
 
 /// The EAS Update the Android e2e tests load (branch `e2e`, the backends at the emulator's 10.0.2.2), published once before the Android shards; they read its pointer from this run's artifact.
 fn eas_android_job() -> Value {
     let publish = "set -o pipefail\nwf cache nx -- wf ship eas --platform android --branch e2e --pointer --message \"$(git log -1 --format=%s \"$GITHUB_SHA\")\" | tee \"$RUNNER_TEMP/eas-e2e.log\"\nsummary=$(tail -1 \"$RUNNER_TEMP/eas-e2e.log\")\necho \"group=$(jq -er .group <<<\"$summary\")\" >> \"$GITHUB_OUTPUT\"";
-    json!({"id": "eas-android", "name": "Expo deploy · EAS Update", "runs_on": "ubuntu-24.04", "when": GENERATED_WHEN, "steps": [
+    json!({"id": EAS_ANDROID, "name": EAS_ANDROID_NAME, "runs_on": "ubuntu-24.04", "env": named(EAS_ANDROID_NAME), "when": GENERATED_WHEN, "steps": [
         {"uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "with": {"fetch-depth": 0, "clean": false}},
-        {"uses": "./.github/actions/setup-job", "with": {"job": "eas-android", "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
+        {"uses": "./.github/actions/setup-job", "with": {"job": EAS_ANDROID, "wf-source": "artifact", "ts-client-id": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}", "ts-secret": "${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}"}},
         configure_nx_cache_step(),
         {"id": "publish", "name": "Publish the EAS Update the Android e2e tests load", "env": {
             "WF_NATIVE_UPDATE_BRANCH": "e2e", "EXPO_PUBLIC_DEVICE_LAB": "1", "EXPO_PUBLIC_BUOY": "off", "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL": "http://10.0.2.2:8789", "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN": "e2e-loopback-bearer",
             "EXPO_PUBLIC_AGENT_BASE_URL": "http://10.0.2.2:8787", "EXPO_PUBLIC_VM_OPS_API_BASE_URL": "http://127.0.0.1:1",
             "WF_EAS_POINTER_DIR": "${{ runner.temp }}/eas-pointer", "WF_EAS_MAPS_DIR": "${{ runner.temp }}/eas-maps"}, "run": publish},
-        {"name": "Hand the EAS pointers to the e2e jobs", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "eas-pointer", "path": "${{ runner.temp }}/eas-pointer", "retention-days": 2, "if-no-files-found": "error"}}
+        {"name": "Hand the EAS pointers to the e2e jobs", "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "with": {"name": "eas-pointer", "path": "${{ runner.temp }}/eas-pointer", "retention-days": 2, "if-no-files-found": "error"}},
+        upload_stats(EAS_ANDROID)
     ]})
 }
 
@@ -523,14 +540,14 @@ fn lane_matrix_job(class_name: &str, template: &Value) -> Value {
         spec["with"]["shards"] = json!("${{ matrix.of }}");
         return spec;
     }
+    // the shard's display name for every step and the sampler, so CI_UNIT, CI_TEST and CI_TASK rows and the runner samples name their shard instead of the lane
+    spec["env"] = named(&format!("{class_name} ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
     let mut out: Vec<Value> = Vec::new();
     for mut step in spec["steps"].as_array().cloned().unwrap_or_default() {
         if step["name"] == "The test plan" {
             step = json!({"name": "The test plan", "uses": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", "with": {"name": TEST_PLAN_ARTIFACT, "path": "${{ runner.temp }}"}});
         } else if step["name"] == class_name {
             step["run"] = json!(format!("wf test run --lane {class_name} --plan \"$RUNNER_TEMP/plan.json\" --shard ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
-            // the job's display name, so CI_UNIT and CI_TEST rows name their shard instead of the lane
-            step["env"]["WF_CI_JOB_NAME"] = json!(format!("{class_name} ${{{{ matrix.n }}}}/${{{{ matrix.of }}}}"));
         } else if step["id"] == "needs" {
             step["env"] = json!({"LANE": class_name, "SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"});
         } else if step["with"]["job"].is_string() {
@@ -583,7 +600,7 @@ pub fn stage_spec(class_name: &str, index: usize, shards: usize, name: &str, tem
         steps.push(plan_step);
     }
     steps.push(json!({"name": class_name, "run": format!("wf test run --lane {class_name} --plan \"$RUNNER_TEMP/plan.json\" --shard {}/{shards}", index + 1)}));
-    steps.push(json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": id}}));
+    steps.push(upload_stats(&id));
     json!({"id": id, "name": format!("{class_name} {}/{shards} · {name}", index + 1), "runs_on": template["runs_on"], "when": GENERATED_WHEN, "steps": steps})
 }
 
@@ -677,6 +694,9 @@ mod tests {
         assert_eq!(upload["uses"], "./.github/actions/hosted-stats");
         assert_eq!(upload["with"], json!({"mode": "upload", "job": "setup"}));
         assert!(job.get("needs").is_none());
+        // And the runner sampler starts right after the checkout under the job's own name, so setup-job does not start a second one
+        assert_eq!((steps[1]["uses"].clone(), steps[1]["with"].clone()), (json!("./.github/actions/hosted-stats"), json!({"mode": "start", "job": "setup"})));
+        assert_eq!((job["env"]["WF_CI_JOB_NAME"].clone(), steps[prepare]["with"]["sampler"].clone()), (json!("setup"), json!("false")));
     }
 
     #[test]
@@ -738,8 +758,9 @@ mod tests {
         let deps = at(&|s| s["uses"] == "./.github/actions/install-test-deps");
         assert!(at(&|s| s["name"] == "The test plan") < needs && needs < deps);
         assert_eq!((steps[needs]["env"].clone(), steps[deps]["with"]["playwright"].clone()), (json!({"LANE": "integration", "SHARD": "${{ matrix.n }}", "COUNT": "${{ matrix.of }}"}), json!("${{ steps.needs.outputs.playwright }}")));
-        // And the test step names its rows after the shard's job, as the job's display name reads
-        assert_eq!(steps[tests]["env"]["WF_CI_JOB_NAME"], json!("integration ${{ matrix.n }}/${{ matrix.of }}"));
+        // And the whole job, its sampler included, names its rows after the shard's job, as the job's display name reads
+        assert_eq!(spec["env"]["WF_CI_JOB_NAME"], json!("integration ${{ matrix.n }}/${{ matrix.of }}"));
+        assert!(steps[tests].get("env").is_none());
     }
 
     #[test]
@@ -766,6 +787,18 @@ mod tests {
         assert!(publish["run"].as_str().unwrap().contains("wf cache nx -- wf ship eas --platform android --branch e2e --pointer"));
         assert!(steps.iter().any(|s| s["uses"] == "./.github/actions/configure-nx-cache"));
         assert!(steps.iter().any(|s| s["with"]["name"] == json!("eas-pointer")));
+    }
+
+    #[test]
+    fn given_the_expo_deploy_jobs_when_built_then_each_names_itself_to_its_sampler_and_hands_its_samples_to_the_report() {
+        // Given the two jobs that prepare the e2e lanes
+        for (job, display, key) in [(eas_android_job(), "Expo deploy · EAS Update", "eas-android"), (web_export_job(&Value::Null), "Expo deploy · web export", "web-export")] {
+            // When they are built
+            let steps = job["steps"].as_array().unwrap();
+            // Then the job's display name is its env, and its last step uploads the samples and rows under its key whatever happened before
+            assert_eq!((job["name"].clone(), job["env"]["WF_CI_JOB_NAME"].clone()), (json!(display), json!(display)));
+            assert_eq!(steps.last().unwrap(), &json!({"uses": "./.github/actions/hosted-stats", "if": "!cancelled()", "with": {"mode": "upload", "job": key}}));
+        }
     }
 
     #[test]

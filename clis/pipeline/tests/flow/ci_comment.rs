@@ -2262,7 +2262,7 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &w
 }
 
 /// Run 77 of backend_core+publish: plan for 100 s, then core-tests (1/3) from 100 s to 520 s with six steps (30 s setup, 100 s install, 60 s nx-cache, 200 s tests, 10 s and 20 s
-/// of teardown), the sampler's file for it (CPU idle but for the first 110 s of the tests and the last 90 s of them idle again; 12% I/O wait; a 45% I/O pressure peak) and
+/// of teardown) on the runner the sampler's file for it names (CPU idle but for the first 110 s of the tests and the last 90 s of them idle again; 12% I/O wait; a 45% I/O pressure peak) and
 /// its Nx ledger (four tasks: three replayed, one ran). Returns the directory holding both.
 fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     let at = |s: i64| iso(BASE + s);
@@ -2271,7 +2271,7 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     let timeline = [("Set up job", 100, 130), ("Run ./.github/actions/install-test-deps", 130, 230), ("Run ./.github/actions/nx-cache", 230, 290), ("Flow tests", 290, 490), ("Post Run ./.github/actions/nx-cache", 490, 500), ("Complete job", 500, 520)];
     let steps: Vec<Value> = if with_steps { timeline.iter().map(|(n, a, b)| json!({ "name": n, "conclusion": "success", "started_at": at(*a), "completed_at": at(*b) })).collect() } else { Vec::new() };
     let mut tests = job(501, "core-tests (1/3)", "success", &at(520), json!(steps));
-    (tests["created_at"], tests["started_at"]) = (json!(at(100)), json!(at(100)));
+    (tests["created_at"], tests["started_at"], tests["runner_name"]) = (json!(at(100)), json!(at(100)), json!("GitHub Actions 7"));
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({ "id": 77, "name": "backend_core+publish", "run_started_at": at(0), "created_at": at(0) }))));
     github.serve(&json!([plan, tests]), json!([]), created(), updated());
 

@@ -2385,10 +2385,11 @@ the same rows get, per task, seconds, its share of the stage's CPU seconds (Nx r
 milliseconds), cores_used, how many tasks ran at once, and the CPU average and memory peak the job showed meanwhile. The
 steps `wf ci timings` kept in the job-local database (CI_STEP of the run) are laid over the same samples (a sample covers
 the seconds before its timestamp): CI_STEP holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
-iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none. The job's samples are the
-file named after the job (`core-tests (1/3)` is stats-core-tests-1.jsonl). The job is the artifact's name, taken from the
-data. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
-Prints one JSON line {ok, run, sent, jobs, tasks, steps}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
+iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none, so it runs after
+`wf ci timings` has finished. A file's job is the API's (CI_JOB) name the file's first reading carries (WF_CI_JOB_NAME),
+else the job that ran on the runner it names, else only the file's name; `joined` says which. Every reading is also a
+CI_SAMPLE row. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
+Prints one JSON line {ok, run, sent, jobs, joined, tasks, steps, samples}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
 cpu_max, iowait_avg, mem_peak_mb, swap_peak_mb, psi_cpu_max, psi_mem_max, psi_io_max, idle_s, saturated_s; scope = job,
 name = workflow; and ci.step.idle_s for each step over 30 s; scope = job, name = step), best effort.
 
@@ -2829,19 +2830,20 @@ Example:
 
 The CI database (its shared copy is a sealed SQLite file on the state ref): what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--db-file <path>] ...`
+Usage: `wf ci db <merge|record|query|dashboard|report|runners|record-react|suggest> [--db-file <path>] ...`
 
 Examples:
 
 ```sh
 wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOB GROUP BY JOB"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
+wf ci db runners --out frontend/ci-dashboard/dist/ci/runners --runs 20
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--db-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|report|runners|record-react|suggest> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
@@ -2875,6 +2877,12 @@ days dropped.
                            their counts and the jobs and steps they ran in, and at most 200 tests with
                            their time per run, failure, steps, and the slowest, failing, newly failing and
                            flaky lists
+  runners --out <dir> [--runs N]
+                           write the Runners page files of the CI Observatory: index.json
+                           (ci-runners-index/1) and one <run>.json (ci-runners/1) for each of the
+                           newest N runs with runner samples (default 20): every runner's steps by
+                           phase, its samples, units and tasks, the run's budgets against the run
+                           before, and each lane's slowest shard against its ceiling
   record-react <report>    record Tamil Review commits in this job’s local database
   suggest <model>          record an OpenCode suggestion for a meaningful timing change
 

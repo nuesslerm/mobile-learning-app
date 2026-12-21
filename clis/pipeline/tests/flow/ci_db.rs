@@ -79,3 +79,35 @@ fn given_two_runs_when_each_merges_into_the_shared_database_then_the_next_reader
     let q = run_wf(&["ci", "db", "query", "SELECT COUNT(*) AS n FROM TEST_RESULTS"], &RunOpts::default().env("CI_DB_KEY", KEY).cwd(&reader).timeout(slow));
     assert_eq!(last_json(&q)["rows"], json!([{"n": 2}]), "{}{}", q.stdout, q.stderr);
 }
+
+fn sampled_run(db: &std::path::Path, run: &str, sha: &str, start: i64) {
+    use wf_bucket::ci_db::{CiSample, JobRow, StepRow};
+    let job = "rust-flow 1/1";
+    let row = JobRow { run: run.into(), sha: sha.into(), ts: start, kind: "push".into(), job: job.into(), secs: 60, queued: 0, conclusion: Some("success".into()), started: Some(start), group_key: None, step: None, excerpt: None, queued_s: Some(4), runner: None };
+    wf_bucket::ci_db::record_jobs_at(db, &[row]).unwrap();
+    let step = |no: i64, name: &str, from: i64, to: i64| StepRow { run: run.into(), job: job.into(), step_no: no, step: name.into(), started: Some(start + from), completed: Some(start + to), duration_s: Some(to - from), conclusion: Some("success".into()) };
+    wf_bucket::ci_db::record_steps_at(db, &[step(1, "Set up job", 0, 5), step(2, "rust-flow", 5, 55), step(3, "Complete job", 55, 60)]).unwrap();
+    let sample = |t: i64, cpu: f64| CiSample { run_id: run.into(), job: job.into(), t: start + t, cpu, mem_used_mb: 2000.0, mem_total_mb: Some(16000.0), iowait_pct: Some(1.0), load1: None, swap_used_mb: None, psi_cpu: Some(2.0), psi_mem: None, psi_io: None, procs_running: Some(3), read_kb: None, write_kb: None };
+    wf_bucket::ci_db::record_samples_at(db, &(0..12).map(|i| sample(i * 5, if i == 0 { 10.0 } else { 80.0 })).collect::<Vec<_>>()).unwrap();
+}
+
+#[test]
+fn given_a_sampled_run_when_the_runner_timelines_are_exported_then_the_page_files_carry_the_lane_ceiling_and_the_commit_subject() {
+    // Given a database holding one sampled run of this checkout's HEAD
+    let dir = tempfile::tempdir().unwrap();
+    let (db, out) = (dir.path().join("ci.sqlite"), dir.path().join("runners"));
+    let git_out = |args: &[&str]| String::from_utf8(std::process::Command::new("git").args(args).output().unwrap().stdout).unwrap().trim().to_string();
+    let (sha, subject) = (git_out(&["rev-parse", "HEAD"]), git_out(&["log", "-1", "--format=%s", "HEAD"]));
+    sampled_run(&db, "50500000001", &sha, 1_800_000_000);
+    // When the runner timelines are exported
+    let r = run_wf(&["ci", "db", "runners", "--db-file", &db.display().to_string(), "--out", &out.display().to_string(), "--runs", "3"], &RunOpts::default().env("CI_DB_KEY", KEY));
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    // Then the index lists the run under its schema
+    let read = |name: &str| -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(out.join(name)).unwrap()).unwrap() };
+    let index = read("index.json");
+    assert_eq!((index["schema"].clone(), index["runs"][0]["runId"].clone()), (json!("ci-runners-index/1"), json!("50500000001")));
+    // And the run file judges rust-flow against its ceiling, uses the levels the sampler's rows were stored with, and is titled by the commit subject
+    let run = read("50500000001.json");
+    let lane = run["lanes"].as_array().unwrap().iter().find(|l| l["lane"] == "rust-flow").cloned().unwrap();
+    assert_eq!((run["schema"].clone(), lane["ceilingS"].clone(), run["thresholds"]["idleCpuPct"].clone(), run["run"]["title"].clone()), (json!("ci-runners/1"), json!(600), json!(25.0), json!(subject)));
+}

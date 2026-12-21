@@ -9,10 +9,11 @@ the same rows get, per task, seconds, its share of the stage's CPU seconds (Nx r
 milliseconds), cores_used, how many tasks ran at once, and the CPU average and memory peak the job showed meanwhile. The
 steps `wf ci timings` kept in the job-local database (CI_STEP of the run) are laid over the same samples (a sample covers
 the seconds before its timestamp): CI_STEP holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
-iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none. The job's samples are the
-file named after the job (`core-tests (1/3)` is stats-core-tests-1.jsonl). The job is the artifact's name, taken from the
-data. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
-Prints one JSON line {ok, run, sent, jobs, tasks, steps}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
+iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none, so it runs after
+`wf ci timings` has finished. A file's job is the API's (CI_JOB) name the file's first reading carries (WF_CI_JOB_NAME),
+else the job that ran on the runner it names, else only the file's name; `joined` says which. Every reading is also a
+CI_SAMPLE row. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
+Prints one JSON line {ok, run, sent, jobs, joined, tasks, steps, samples}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
 cpu_max, iowait_avg, mem_peak_mb, swap_peak_mb, psi_cpu_max, psi_mem_max, psi_io_max, idle_s, saturated_s; scope = job,
 name = workflow; and ci.step.idle_s for each step over 30 s; scope = job, name = step), best effort.
 
