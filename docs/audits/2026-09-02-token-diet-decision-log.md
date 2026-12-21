@@ -6351,3 +6351,9 @@ The restored real pre-commit hook passed for the full batch on 17 Dec. Its stage
 
 - The old Azure label still appeared on the R2-only [seven-artifact replay](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50181144805/job/154754070617). The job logged `AZURE_REQUIRED=false`, skipped Azure login and restored all seven outputs from R2.
 - The one-sample workflow comparison covered nine generated and two handwritten call sites. Normalizing the name and action path reproduced the previous YAML byte for byte. The action body and all inputs stayed identical. All 36 CI dashboard unit and contract tests passed.
+
+### 2026-12-21 — Restore the reader design workflow
+
+- One clean restore with the repository installer reproduced all 45 files across 15 Matt Pocock skills byte for byte. The original eight lacked domain-modeling. Discovery now finds all eleven workflow and supporting skills, including both dependencies of grill-with-docs. Generated Claude copies match and sync:check passed.
+- Replayed seven interview rounds and the later corrections into a glossary, one reading-state decision and a local reader spec. Verified relative links. This exercises the documentation formats manually. No tracker publication or sandbox provisioning was tested.
+- Keep the existing eight plus seven additions. Omit beta skills and pr. The stock repository patch suffices for this selection.
