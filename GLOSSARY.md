@@ -4,13 +4,25 @@ The landscape reader lets learners follow an algorithm through different present
 
 ## Language
 
+**Problem**
+
+The task the learner wants to solve, including its inputs, expected result and constraints. A problem can have several **solutions**.
+
 **Solution**
 
-One implementation of an algorithm or data structure. Two approaches to the same problem are different solutions, even when they produce the same result.
+One implementation of an approach to a **problem**. Two approaches to the same problem are different solutions, even when they produce the same result.
 
 **Code view**
 
-A presentation of a **solution** in Python 3, typed Python 3 or **structured pseudocode**. An explanation accompanies a view and may describe a single step or the entire solution.
+A presentation of a **solution** in Python 3 or **structured pseudocode**. An explanation accompanies a view and may describe a single step or the entire solution.
+
+**Solution brief**
+
+An explanation of how a **solution** solves the **problem**, why its approach works and how its time and space requirements grow.
+
+**Follow-up question**
+
+A learner’s question about an existing **problem**, **solution** or **algorithm step**.
 
 **Structured pseudocode**
 
