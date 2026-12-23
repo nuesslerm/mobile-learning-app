@@ -68,6 +68,10 @@ The collection of distinct **problems** the learner can revisit, each with its o
 
 The selected **explanation entry**, **solution version**, **code view**, choice of **Focus** or **Full code**, layout and **reading anchor** a learner can return to together.
 
+**Reading preferences**
+
+The learner’s choices for the **code view**, typography, **visual indentation**, **comment density** and **column layout** of a **solution**.
+
 **Code view**
 
 A presentation of a **solution version** in Python 3 or **structured pseudocode**.
@@ -110,7 +114,11 @@ The visible spacing between levels of nesting. Changing it leaves the underlying
 
 **Minimap**
 
-An overview of the whole **solution** that marks the visible region and lets the reader jump between regions.
+A miniature overview of the selected **solution version** in its current **code view**. It locates the visible region within the code and provides a way to move the **reading anchor**.
+
+**Minimap jump**
+
+A move to a region of the current code that preserves the **explanation entry** and its **code focus**. When the region already fits on screen, the jump can simply indicate its location.
 
 **Fit Solution**
 
@@ -118,4 +126,4 @@ A temporary **column layout** for seeing the entire **solution** at once. The pr
 
 **Personal defaults**
 
-The reader’s chosen starting preferences for a **solution** they have never opened.
+The **reading preferences** a learner chooses as the starting point for each unseen **solution**.

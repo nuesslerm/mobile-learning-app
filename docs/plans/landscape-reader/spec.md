@@ -20,7 +20,7 @@ Open Explanation to compare solutions and revisit follow-ups alongside their cod
 4. As a reader, I want automatic columns and manual overrides so long expressions remain legible.
 5. As a reader, I want to fit a complete solution temporarily and return to my place.
 6. As a reader, I want a continuous single column so the next function fills available vertical space.
-7. As a reader, I want to preview typography on the current solution before closing the menu.
+7. As a reader, I want each adjustment to take effect immediately so I can try several settings without confirming each choice.
 8. As a reader, I want to move or hide the minimap and reveal the last line underneath any floating controls.
 9. As a reader using either index finger, I want every routine action available through buttons in three presses or fewer.
 10. As a returning learner, I want independent state for each implementation and personal defaults for unseen solutions.
@@ -119,13 +119,27 @@ The naive entry asks for all shortest chains between a start and end word. Each 
 
 The Figma walkthrough demonstrates prepared answers, numbering, read status and persistent highlights. It approximates scrolling with pointer and drag interactions. Verify continuous scroll behavior on a device. Live screenshot analysis, audio, inference, delivery and RCA synchronization remain implementation work.
 
+The Word Ladder II prototype supports four tap destinations on its horizontal minimap. In the Figma player, selecting the last section in a single column brought `return build(end)` into view. Selecting the first returned to the start. Changing the font size updated the code while the menu stayed open. Continuous minimap scrubbing remains planned. The four sections describe this example only.
+
 ### Reading and navigation
 
 - Keep frequent actions reachable from the bottom corners. The five reorderable controls are User Settings, Code view, Columns, Problem history and Explanation. The gear opens the sole separate preferences screen. Code view (`</>`) is the single entry point for language, font size, indentation and comment density. Place each label beside its choices in a compact row with 44 pt tap targets. Select an approach in Explanation.
 - Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press. Menu selections, dismissal and layout transitions return to an opaque toolbar. These actions never count as code touches.
-- Opening Explanation still replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible. Keep the reading position stable behind adjustment menus. Apply each change immediately. Tap outside to dismiss without a confirmation step. Full-screen User Settings has a compact close icon. Closing never commits or reverts a choice.
+- Apply each change immediately to the current solution. Keep Code view open for successive adjustments. A tap outside dismisses the menu without activating the code underneath. Full-screen User Settings uses a compact close icon. Neither action saves or cancels pending edits because each choice is already in effect. There is no Done button.
+- Opening Explanation replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible.
+
+| Action | What changes | What stays the same |
+| --- | --- | --- |
+| Adjust language, font, indentation, density or columns | Reflow the code and update the minimap | The anchored step, selected answer and personal defaults |
+| Jump with the minimap | Locate the target in the current code | The solution version, answer, mode, highlights and unread count |
+| Choose Previous or Next in Explanation | Select the adjacent entry and its code focus | The current problem |
+| Choose Older or Newer in Problem history | Restore the selected problem’s reader state | The saved state of the problem just left |
+
+### Minimap navigation
 - A single column scrolls vertically. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
-- The translucent minimap shows the whole solution and visible region. Allow broad jumps and scrubbing, slightly enlarging it while active. Default to horizontal columns of miniature code in the lower right, replacing the paging arrows. Offer vertical left and right placements and Off. A jump targets a region of the current code, preserving its explanation entry. Keep native scrolling and swiping available with the map off. No separate reading-progress indicator.
+- Float the translucent minimap in the lower right without reserving space in the code layout. Bottom shows miniature columns of upright code in reading order. Left and Right use vertical maps. Off leaves direct scrolling and swiping available. Omit paging arrows and a separate progress indicator in every placement.
+- A tap locates a region in the selected code. Scroll to it in a single column or bring the corresponding column into view in a multi-column layout. If the region is already visible, indicate it in place. Keep the destination cue distinct from the explanation’s highlights. Map interaction leaves the toolbar opaque.
+- For continuous scrubbing, enlarge the map slightly during contact and track the destination as the finger moves. Verify this on a device separately from the prototype’s tap destinations.
 - Restore the first fully visible line through the corresponding step and briefly indicate the relocated block. When that cue fades, retain the selected entry’s highlights. See the [reading-state decision](../../adr/0001-preserve-reading-position-across-code-views.md).
 
 ### Typography and layout
@@ -157,6 +171,10 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Three visible columns | Advance once | Two columns remain in view |
 | Long Union-Find expressions | Enter Fit Solution and exit | The available height is used and the previous anchor and layout return |
 | A minimized follow-up | Tap the final section of the bottom map | The reader locates the last part of the selected code without changing versions. No paging arrows appear |
+| The current solution at 11 pt | Select 12 pt and Long, tap outside, then reopen Code view | Both changes appear immediately and remain selected. Dismissal leaves the toolbar opaque and personal defaults unchanged |
+| A minimap jump followed by a change of language and column count | Locate the same algorithm step | The map matches the reflowed code and the answer number and unread count are unchanged |
+| All code already visible | Tap a map section | A destination cue appears without pushing other lines off screen or clearing the code focus |
+| Minimap set to Off | Scroll or swipe, then open Explanation | Direct navigation still works. Only Explanation has Previous and Next arrows |
 | A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map stays visible and only the toolbar dims |
 | A reader with a minimap | Scroll vertically or swipe between columns | The minimap stays visible. The toolbar becomes translucent and stays usable |
 | The last code block | Advance to the end | No text is trapped behind the controls |
@@ -194,7 +212,7 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-The initial rounds settled capture analysis and RCA forks. The subsequent landscape reviews consolidated the problem statement, approach comparisons and follow-ups into Explanation. This replaces the earlier separate brief, waiting queue, edge glow and undo menu. The latest review settled the question-first order, persistent code focus and toolbar-only dimming. It retired the summary header and the tap-to-hide gesture. Reading anchors and conversation forks still apply.
+The initial rounds settled capture analysis and RCA forks. The subsequent landscape reviews consolidated the problem statement, approach comparisons and follow-ups into Explanation. This replaces the earlier separate brief, waiting queue, edge glow and undo menu. Later reviews settled the question-first order, persistent code focus and toolbar-only dimming. The latest review removed confirmation from menus and replaced code paging arrows with the minimap. Explanation keeps its own Previous and Next actions. [ADR 0001](../../adr/0001-preserve-reading-position-across-code-views.md) records why these controls affect different parts of reader state.
 
 ## Further notes
 
