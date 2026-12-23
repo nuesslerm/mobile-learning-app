@@ -4,6 +4,8 @@ The landscape reader lets learners follow an algorithm through different present
 
 ## Language
 
+### Problems and conversations
+
 **Problem**
 
 The task the learner wants to solve, including its inputs, expected result and constraints. A problem can have several **solutions**.
@@ -22,39 +24,57 @@ The original discussion of one **problem** and all its **conversation forks**.
 
 **Conversation fork**
 
-A continuation of a discussion from an earlier answer. It shares the conversation up to that answer and keeps subsequent exchanges separate.
+A continuation of a **problem conversation** from an earlier turn. The two paths share that turn and everything before it.
 
-**Code view**
+### Solutions and explanations
 
-A presentation of a **solution** in Python 3 or **structured pseudocode**. An explanation accompanies a view and may describe a single step or the entire solution.
+**Solution version**
 
-**Solution brief**
+A particular revision of a **solution**. A rewrite creates a new revision, while a worked trace can refer to the same revision as an earlier **explanation entry**.
 
-An explanation of how a **solution** solves the **problem**, why its approach works and how its time and space requirements grow.
+**Explanation**
+
+The ordered account of a **problem**, its approaches and the answers to the learner’s **follow-up questions**.
+_Avoid_ separate solution brief, answer history
+
+**Explanation entry**
+
+One numbered position in **Explanation** on the active path. It describes a generated **solution** or answers a **follow-up question** about a particular **solution version**.
 
 **Follow-up question**
 
 A learner’s question or requested change about an existing **problem**, **solution** or **algorithm step**.
 
+**Unread answer**
+
+A completed response to a **follow-up question** whose **explanation entry** the learner has yet to open.
+_Avoid_ waiting answer
+
+**Problem history**
+
+The collection of distinct **problems** the learner can revisit, each with its own **Explanation** and **reader state**.
+
+### Reading state
+
 **Reader state**
 
-The code, explanation, layout and **reading anchor** a learner can return to together. A **follow-up question** builds on the reader state the learner is viewing when they ask it.
+The selected **explanation entry**, **solution version**, **code view**, layout and **reading anchor** a learner can return to together.
 
-**Answer history**
+**Code view**
 
-The linear sequence of **reader states** a learner can revisit with undo and redo, separate from the history of **problems**.
-
-**Waiting answer**
-
-A completed response to a **follow-up question** that the learner has yet to open.
-
-**Solution version**
-
-The original code of a **solution** or a revision produced by a requested rewrite. Several **reader states** can explain the same version.
+A presentation of a **solution version** in Python 3 or **structured pseudocode**.
 
 **Code focus**
 
-The **algorithm step** or related steps that a **follow-up question** concerns. Surrounding code is the rest of the **code view** relative to that focus.
+The **algorithm step** or related steps that explain an approach, an optimization or an answer to a **follow-up question**.
+
+**Focus**
+
+A reading mode that shows the **code focus** with enough surrounding code to interpret it.
+
+**Full code**
+
+A reading mode that shows the complete **code view** of the selected **solution version**, including the **code focus**.
 
 **Structured pseudocode**
 
