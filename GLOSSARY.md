@@ -39,7 +39,11 @@ _Avoid_ separate solution brief, answer history
 
 **Explanation entry**
 
-One numbered position in **Explanation** on the active path. It describes a generated **solution** or answers a **follow-up question** about a particular **solution version**.
+One numbered position in **Explanation** on the active path. Each entry answers a question about a generated approach or a learner’s **follow-up question** with a direct answer, a **worked example** and a **code focus** for the relevant **solution version**.
+
+**Worked example**
+
+A concrete input and the intermediate values or choices that show why the answer to an **explanation entry** holds. A worked trace follows those values through successive **algorithm steps**.
 
 **Follow-up question**
 
@@ -58,7 +62,7 @@ The collection of distinct **problems** the learner can revisit, each with its o
 
 **Reader state**
 
-The selected **explanation entry**, **solution version**, **code view**, layout and **reading anchor** a learner can return to together.
+The selected **explanation entry**, **solution version**, **code view**, choice of **Focus** or **Full code**, layout and **reading anchor** a learner can return to together.
 
 **Code view**
 
@@ -66,7 +70,7 @@ A presentation of a **solution version** in Python 3 or **structured pseudocode*
 
 **Code focus**
 
-The **algorithm step** or related steps that explain an approach, an optimization or an answer to a **follow-up question**.
+The **algorithm steps** that support the answer in one **explanation entry**. Two entries about the same **solution version** can focus on different steps.
 
 **Focus**
 
@@ -74,7 +78,7 @@ A reading mode that shows the **code focus** with enough surrounding code to int
 
 **Full code**
 
-A reading mode that shows the complete **code view** of the selected **solution version**, including the **code focus**.
+A reading mode that shows the complete **code view** of the selected **solution version**, with the **code focus** still highlighted.
 
 **Structured pseudocode**
 

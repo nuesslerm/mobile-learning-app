@@ -4,13 +4,13 @@ Design record from seven interview rounds and the subsequent prototype reviews. 
 
 ## Problem statement
 
-A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners with both index fingers. Their first priority is to understand a solution at a glance. They want to see as much code as possible, navigate without losing their place and get another presentation or explanation without leaving the code.
+A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners with both index fingers. They often look elsewhere between glances. When they look back, they need to recognize the question, see the answer and connect it to the relevant lines without hunting for their place. They want to see as much code as possible, navigate without losing their place and get another presentation or explanation without leaving the code.
 
 ## Solution
 
-Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right, the minimap floats beside it and the arrows sit at the bottom right. The question mark stays available when the rest of the controls are hidden.
+Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right, the minimap floats beside it and the arrows sit at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
 
-Open Explanation to read the simplified problem statement, compare solutions and revisit follow-ups alongside their code. One pair of arrows moves through all of them. The clock opens problem history. Only Older and Newer switch problems.
+Open Explanation to compare solutions and revisit follow-ups alongside their code. Each entry starts with the question and its answer. One pair of arrows moves through all of them. The clock opens problem history. Only Older and Newer switch problems.
 
 ## User stories
 
@@ -28,6 +28,8 @@ Open Explanation to read the simplified problem statement, compare solutions and
 12. As a learner, I want to ask a follow-up through a change in a subsequent screenshot, audio or RCA chat and read the answer alongside the relevant code.
 13. As a learner, I want the same generated material available as context in regular RCA chat so I can continue the discussion there.
 14. As a learner, I want to see exactly which question an explanation answers, identify the relevant code at a glance and move between versions without opening a menu.
+15. As a learner, I want to put the explanation away and still see the lines that answer my question.
+16. As a reader, I want to scroll the code and use a dimmed control on the first press without having to bring the controls back.
 
 ## Implementation decisions
 
@@ -52,9 +54,26 @@ The position answers “where am I in this problem?” A trace can add a positio
 
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
 2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
-3. Start the explanation pane with a compact problem title and simplified statement. Preserve access to the original problem when available. Describe the selected approach, why it works, what it improves and its time and space costs. For a follow-up, show the complete question in a distinct color beside a vertical accent, followed directly by its answer. Let long questions wrap and scroll with the answer.
-4. Keep Previous, the current position and total, Next, the code mode toggle and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to its problem summary. The arrows move one entry per press.
-5. Minimize to return to the reading layout with the selected code and anchor. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
+3. Start every entry at the question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
+4. Keep Previous, the current position and total, Next, the code mode toggle and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top of its question. The arrows move one entry per press.
+5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
+
+### Answer structure
+
+Use the same reading order in either pane position. Give the first glance to the question and answer. Keep them together above the example. Use the remaining space for the example and takeaway before the fixed controls. Let longer content scroll naturally.
+
+1. **Question.** Start directly with compact, distinct text in the accent color. For a generated approach, ask a concrete question its example answers. For a follow-up, show the complete question, wrapping as needed. Omit the breadcrumb, problem title, version heading and repeated prompt.
+2. **Direct answer.** Give the result and the reason in one or two short sentences. Use high contrast and ordinary reading size. State any assumption that changes the result here.
+3. **Worked example.** Show the decisive change in the data. Use aligned values for successive events or a branching diagram for alternative paths. Keep labels consistent with the code. Someone glancing back should be able to see what happened without tracing a paragraph.
+4. **Takeaway.** Name the operation that explains the result. Pair it with compact time and space costs for an approach or the relevant counts for a trace.
+5. **Details below.** Explain why the approach works, what each optimization changes and how to derive its costs. Keep the simplified problem statement and any available original problem link here. They remain reachable in the same scrolling pane.
+
+| Part | [Friendship](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=145-25727&scaling=scale-down&hide-ui=1), entry 2 after Next | Word Ladder II, entry 4 |
+| --- | --- | --- |
+| Question | When is everyone connected? | Why can’t I remove a word from unused as soon as I find it? If dog already found cog, what would I lose by skipping it when I get to log? |
+| Answer | At time 9. The link from 1 to 2 joins the last two groups. | You’d lose the path through log. Keep cog available until the entire round ends. |
+| Example | The rows at times 4, 7 and 9 show the group count falling from 3 to 2 to 1. Emphasize the final merge. | Show both routes from `hit` through `hot`, branching to `dot → dog` and `lot → log`, then meeting at `cog`. |
+| Takeaway | Attach the smaller tree to the larger one. O(log n) per event and O(n) space. | Remove the whole level together. Two shortest paths, four moves each. |
 
 ### Focus and Full code
 
@@ -65,7 +84,7 @@ The position answers “where am I in this problem?” A trace can add a positio
 
 ### Answer arrival and conversation history
 
-- The badge on **?** counts unread follow-up answers for the current problem on its active path. Generated approaches never contribute. Hide the badge at zero. Keep it on the icon when the other reading controls are hidden.
+- The badge on **?** counts unread follow-up answers for the current problem on its active path. Generated approaches never contribute. Hide the badge at zero. Keep the count legible on the question mark while the toolbar is translucent.
 - A completed answer adds an entry without selecting it. Leave the current layout, code, focus and both scroll positions alone, even with a menu or Explanation open. Count the answer as read only on its first visit. Opening an approach, minimizing, changing mode or revisiting a read entry cannot clear another answer.
 - Each problem has one root RCA conversation. Asking from an earlier entry forks at the corresponding completed turn with that entry’s solution version and steps. On success, keep the generated approaches and the shared follow-up prefix, then append the new answer. Only RCA chat offers the abandoned path. Pending, failed or cancelled requests leave the current sequence intact. See [ADR 0002](../../adr/0002-linear-reader-history-and-rca-forks.md).
 
@@ -82,23 +101,23 @@ The example asks for every shortest chain from `hit` to `cog`, changing one lett
 | 5 / 6 | A clarity rewrite extracts neighbor generation and makes the skip condition explicit. | 1 |
 | 6 / 6 | A trace shows how one queued word retains two parents and yields two shortest paths. | 0 |
 
-The walkthrough demonstrates prepared answers, numbering and read status. Live screenshot analysis, audio, inference, delivery and RCA synchronization remain implementation work.
+The Figma walkthrough demonstrates prepared answers, numbering, read status and persistent highlights. It approximates scrolling with pointer and drag interactions. Verify continuous scroll behavior on a device. Live screenshot analysis, audio, inference, delivery and RCA synchronization remain implementation work.
 
 ### Reading and navigation
 
 - Keep frequent actions reachable from the bottom corners. The reorderable rail offers User Settings, Aa, code view, columns, problem history and Explanation. The gear opens the sole separate preferences screen.
-- Tap code to hide or restore the reading controls except **?**. Keep the reading position stable behind adjustment menus, apply choices immediately and use Done to close them. Count any wake tap in the three-press budget for a routine action.
-
+- Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, arrows, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press.
+- Opening Explanation still replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible. Keep the reading position stable behind adjustment menus, apply choices immediately and use Done to close them.
 - A single column scrolls vertically. Its arrows move roughly 80% of a viewport. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
 - The translucent minimap shows the whole solution and visible region. Allow broad jumps and scrubbing, slightly enlarging it while active. Default to the right beside the controls. Offer left, horizontal bottom and off. No separate reading-progress indicator.
-- Restore the first fully visible line through the corresponding step and briefly highlight the relocated block. See the [reading-state decision](../../adr/0001-preserve-reading-position-across-code-views.md).
+- Restore the first fully visible line through the corresponding step and briefly indicate the relocated block. When that cue fades, retain the selected entry’s highlights. See the [reading-state decision](../../adr/0001-preserve-reading-position-across-code-views.md).
 
 ### Typography and layout
 
 - Start at 11 pt with 1.2× line height and two spaces of visual indentation. Aa changes font size and indentation, including four spaces. Copying preserves the underlying source. Temporary magnification must preserve layout and position.
 - Offer Auto and one, two or three columns. Auto favors a complete solution with the fewest wraps. Otherwise maximize visible source lines while penalizing wrapping. Prefer two columns when comparable. Auto can shrink by up to 1 pt when choosing the initial reading layout if the size is adjustable. Keep that effective size when opening Explanation.
 - Break at arguments, operators and collection boundaries. Keep short functions together, avoid stranded declarations and label continued scopes. Widths may vary roughly 20% if that materially reduces wrapping. Hold widths stable during navigation.
-- Fit Solution reflows across the available height, hides controls and restores the previous layout on exit. Avoid proportionally shrinking fixed pages into the top half of the screen.
+- Fit Solution reflows across the available height, keeps the toolbar accessible and restores the previous layout on exit. Avoid proportionally shrinking fixed pages into the top half of the screen.
 - Offer Short, Long and Hidden comments. Default to Short. Change the actual explanation length and omit hidden comments entirely. Keep step explanations in the code comments.
 
 ### Content and preferences
@@ -118,15 +137,19 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A short function followed by another | Select one column | The next function follows immediately and vertical scrolling reaches the end |
 | Three visible columns | Advance once | Two columns remain in view |
 | Long Union-Find expressions | Enter Fit Solution and exit | The available height is used and the previous anchor and layout return |
-| A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map hides and returns with the other controls |
+| A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map stays visible and only the toolbar dims |
+| A reader with a minimap and paging arrows | Scroll vertically or swipe between columns | Neither control fades or disappears. The toolbar becomes translucent and stays usable |
 | The last code block | Advance to the end | No text is trapped behind the controls |
-| Hidden reading controls and three unread answers | Press **?** | The badge is visible before opening. The naive solution opens with the simplified statement and no sidebar. All three follow-ups remain unread |
+| A translucent toolbar and three unread answers | Press **?** once | The badge is legible before the press. The naive question opens immediately without the sidebar. All three follow-ups remain unread |
+| Friendship entry 2 and Word Ladder entry 4 | Inspect each at 844 × 390 pt | Both start with the question, answer, example and takeaway in that order. No heading precedes the question. The decisive merge or both paths are visible above the controls |
 | Two generated approaches | Receive the first follow-up | It becomes entry 3 and the current position stays unchanged |
 | One of the six Word Ladder entries | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
 | Focus on entry 3 | Advance to 4, switch to Full code and go back | Entry 4 opens focused. Entry 3 returns in Full code |
 | 12 pt, four spaces, pseudocode and hidden comments | Open Explanation and switch versions | Both modes preserve those settings and keep the last line reachable |
 | A question spanning several lines | Scroll the answer, then the code | Neither pane moves the other. The controls stay reachable and the whole question is readable |
-| Entry 4 scrolled to its end | Advance to 5 | The next explanation starts at the problem summary and shows the new question |
+| Entry 4 scrolled to its end | Advance to 5 | The next explanation starts at the first line of the new question |
+| Entry 4 in Full code | Minimize, change columns and wait for the anchor cue to fade | The removal and parent-recording lines remain highlighted in the full implementation. Reopening restores entry 4 and its mode |
+| Two entries that use identical code but address different steps | Change entries and minimize | The visible highlights belong to the selected answer even though the solution version is unchanged |
 | A rewrite selected on entry 5 | Minimize and reopen | The reader retains the rewrite. Explanation returns to entry 5 |
 | Three unread answers | Visit 4 twice, then 5 and 6 | The count falls to two only once, then one, then the badge disappears |
 | Both panes scrolled | An answer arrives | The total grows without navigating or moving either pane. The unread count is visible on return to the reader |
@@ -145,7 +168,7 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-The initial rounds settled capture analysis and RCA forks. The subsequent landscape reviews consolidated the problem statement, approach comparisons and follow-ups into Explanation. This replaces the earlier separate brief, waiting queue, edge glow and undo menu. The underlying decisions about reading anchors and conversation forks still apply.
+The initial rounds settled capture analysis and RCA forks. The subsequent landscape reviews consolidated the problem statement, approach comparisons and follow-ups into Explanation. This replaces the earlier separate brief, waiting queue, edge glow and undo menu. The latest review settled the question-first order, persistent code focus and toolbar-only dimming. It retired the summary header and the tap-to-hide gesture. Reading anchors and conversation forks still apply.
 
 ## Further notes
 
