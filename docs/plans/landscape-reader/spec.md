@@ -8,7 +8,7 @@ A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners
 
 ## Solution
 
-Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right, the minimap floats beside it and the arrows sit at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
+Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right and a horizontal minimap floats at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
 
 Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. The clock opens problem history. Only Older and Newer switch problems.
 
@@ -122,10 +122,10 @@ The Figma walkthrough demonstrates prepared answers, numbering, read status and 
 ### Reading and navigation
 
 - Keep frequent actions reachable from the bottom corners. The five reorderable controls are User Settings, Code view, Columns, Problem history and Explanation. The gear opens the sole separate preferences screen. Code view (`</>`) is the single entry point for language, font size, indentation and comment density. Place each label beside its choices in a compact row with 44 pt tap targets. Select an approach in Explanation.
-- Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, arrows, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press. Menu selections, Done, dismissal and layout transitions return to an opaque toolbar. These actions never count as code touches.
-- Opening Explanation still replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible. Keep the reading position stable behind adjustment menus, apply choices immediately and use Done to close them.
-- A single column scrolls vertically. Its arrows move roughly 80% of a viewport. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
-- The translucent minimap shows the whole solution and visible region. Allow broad jumps and scrubbing, slightly enlarging it while active. Default to the right beside the controls. Offer left, horizontal bottom and off. No separate reading-progress indicator.
+- Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press. Menu selections, dismissal and layout transitions return to an opaque toolbar. These actions never count as code touches.
+- Opening Explanation still replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible. Keep the reading position stable behind adjustment menus. Apply each change immediately. Tap outside to dismiss without a confirmation step. Full-screen User Settings has a compact close icon. Closing never commits or reverts a choice.
+- A single column scrolls vertically. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
+- The translucent minimap shows the whole solution and visible region. Allow broad jumps and scrubbing, slightly enlarging it while active. Default to horizontal columns of miniature code in the lower right, replacing the paging arrows. Offer vertical left and right placements and Off. A jump targets a region of the current code, preserving its explanation entry. Keep native scrolling and swiping available with the map off. No separate reading-progress indicator.
 - Restore the first fully visible line through the corresponding step and briefly indicate the relocated block. When that cue fades, retain the selected entry’s highlights. See the [reading-state decision](../../adr/0001-preserve-reading-position-across-code-views.md).
 
 ### Typography and layout
@@ -156,17 +156,18 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A generated approach | Scroll through its explanation | The code walkthrough precedes the time and space analysis. No external problem link appears |
 | Three visible columns | Advance once | Two columns remain in view |
 | Long Union-Find expressions | Enter Fit Solution and exit | The available height is used and the previous anchor and layout return |
+| A minimized follow-up | Tap the final section of the bottom map | The reader locates the last part of the selected code without changing versions. No paging arrows appear |
 | A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map stays visible and only the toolbar dims |
-| A reader with a minimap and paging arrows | Scroll vertically or swipe between columns | Neither control fades or disappears. The toolbar becomes translucent and stays usable |
+| A reader with a minimap | Scroll vertically or swipe between columns | The minimap stays visible. The toolbar becomes translucent and stays usable |
 | The last code block | Advance to the end | No text is trapped behind the controls |
 | A translucent toolbar and three unread answers | Press **?** once | The badge is legible before the press. The condensed problem opens immediately without the sidebar. All three follow-ups remain unread |
 | Friendship entry 2 and Word Ladder entry 4 | Inspect each at 844 × 390 pt | Both start with the question, answer, example and takeaway in that order. No heading precedes the question. The decisive merge or both paths are visible above the controls |
 | Two generated approaches | Receive the first follow-up | It becomes entry 3 and the current position stays unchanged |
 | The naive entry | Open Explanation | The problem, rules and expected output precede the approach. Full code is visible and there is no Focus button |
 | Entry 2 in Focus | Go back to 1, then forward to 2 | Entry 1 shows all code. Entry 2 resumes Focus |
-| An optimized entry | Open Code view, switch to pseudocode and press Done | The sheet stays available for further changes until dismissal. Only the language changes. The toolbar returns opaque and the entry stays selected |
+| An optimized entry | Open Code view, switch to pseudocode and tap outside | The sheet stays available for further changes until dismissal. Only the language changes. The toolbar returns opaque and the entry stays selected |
 | A customized rail | Reset order | Five distinct actions return, with one Code view button and no duplicate font control |
-| Any menu | Choose an option, dismiss outside or press Done | The toolbar is opaque on return. Only code interaction dims it |
+| Any menu | Choose an option and dismiss the menu | The toolbar is opaque on return. Only code interaction dims it |
 | A short answer | Inspect the area above navigation | Supporting detail follows the example without a fixed-height blank spacer |
 | Word Ladder entry 2 through 6 | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
 | Focus on entry 3 | Advance to 4, switch to Full code and go back | Entry 4 opens focused. Entry 3 returns in Full code |
