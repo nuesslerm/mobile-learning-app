@@ -8,13 +8,13 @@ A learner looking back at a propped-up phone needs to find the answer in the sam
 
 Separate solution briefs and a queue of waiting answers made learners choose between two histories to revisit the same algorithm step. Numbering only code revisions would lose explanations and worked traces that leave the implementation unchanged.
 
-The prototype initially led with a problem summary and put follow-up questions below the diagram. That repeated context the learner already knew and made them search for the question. Keep the condensed statement at the start of the naive entry and the original source in the details. Selecting an approach belongs to Explanation. A second selector in Code view could change the implementation while leaving a different answer selected.
+The prototype initially led with a problem summary and put follow-up questions below the diagram. That repeated context the learner already knew and made them search for the question. Keep the condensed statement at the start of the naive entry and the original capture in RCA. Selecting an approach belongs to Explanation. A second selector in Code view could change the implementation while leaving a different answer selected.
 
 ## Consequences
 
 - Keep the available approaches in increasing optimization order. A successful answer from an earlier position can replace a later follow-up branch. It cannot remove a generated approach.
 - Treat the displayed number as a position. Keep the referenced solution version, algorithm steps and conversation turn separately. An approach can share a turn with another approach, and a position can refer to a different answer after a fork.
-- Select the highlighted steps by entry. A reading anchor records where the learner scrolled. It can move independently of the highlighted steps. Minimizing changes the available width and preserves both.
+- Select the highlighted steps and explanatory comments by entry. A question can change which lines need explanation without creating a new solution version. A reading anchor records where the learner scrolled. It can move independently of the highlighted steps. Minimizing changes the available width and preserves both.
 - Keep read status per follow-up. Count only unread answers on the active path. Changing the code view, focus or layout does not create an entry.
 
 The [reader plan](../plans/landscape-reader/spec.md#one-numbered-sequence) gives a six-entry example. [Reading anchors](0001-preserve-reading-position-across-code-views.md) and [conversation forks](0002-linear-reader-history-and-rca-forks.md) retain their own identities across navigation.

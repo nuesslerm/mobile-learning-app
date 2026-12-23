@@ -65,15 +65,31 @@ Use the same reading order in either pane position. Give the first glance to the
 1. **Question.** Start directly with compact, distinct text in the accent color. For the naive solution, use a condensed problem statement covering the inputs, task, rules and expected output, including any no-result case. For entry 2, label the improvement **Optimized**. Use **Further optimized** for a distinct third approach. Ask what work each saves. For a follow-up, show the complete question, wrapping as needed. Omit the breadcrumb, problem title, version heading and repeated prompt.
 2. **Direct answer.** Give the result and the reason in one or two short sentences. Use high contrast and ordinary reading size. State any assumption that changes the result here.
 3. **Worked example.** Show the decisive change in the data. Use aligned values for successive events or a branching diagram for alternative paths. Keep labels consistent with the code. Someone glancing back should be able to see what happened without tracing a paragraph.
-4. **Takeaway.** Name the operation that explains the result. Pair it with compact time and space costs for an approach or the relevant counts for a trace.
-5. **Details below.** Explain why the approach works, what each optimization changes and how to derive its costs. Include the original problem link when available. They remain reachable in the same scrolling pane.
+4. **Takeaway.** Name the operation that explains the result. Use relevant counts for a trace.
+5. **Code walkthrough.** Explain the relevant operations in execution order and how each optimization changes them. Keep the original capture in RCA. Omit external problem links and placeholder actions. A future source action would need to open the actual capture.
+6. **Time and space.** Finish the walkthrough before analyzing costs. Define the variables, identify the contributing operations and distinguish search, storage and output costs. Avoid duplicating the cost summary above the walkthrough.
 
 | Part | [Friendship](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=145-25727&scaling=scale-down&hide-ui=1), entry 2 after Next | Word Ladder II, entry 4 |
 | --- | --- | --- |
 | Question | Optimized · Can we avoid relabeling everyone? | Why can’t I remove a word from unused as soon as I find it? If dog already found cog, what would I lose by skipping it when I get to log? |
 | Answer | Merge smaller trees into larger ones. At time 9 the last two groups join. | You’d lose the path through log. Keep cog available until the entire round ends. |
 | Example | The rows at times 4, 7 and 9 show the group count falling from 3 to 2 to 1. Emphasize the final merge. | Show both routes from `hit` through `hot`, branching to `dot → dog` and `lot → log`, then meeting at `cog`. |
-| Takeaway | Attach the smaller tree to the larger one. O(log n) per event and O(n) space. | Remove the whole level together. Two shortest paths, four moves each. |
+| Takeaway | Attach the smaller tree to the larger one. | Remove the whole level together. Two shortest paths, four moves each. |
+
+### Generating comparable solutions
+
+Preserve names, helper boundaries and ordering for unchanged work across generated approaches. Extract a function when it isolates a meaningful change. In Word Ladder II, the first two approaches use the same `neighbors(word)` scan. The second replaces path copying with parent links and a reconstruction helper. The third changes neighbor discovery to one-letter substitutions and keeps reconstruction intact. Give each example complete runnable Python and corresponding pseudocode.
+
+Choose the smallest set of operations that explains the entry. Link the explanation to logical steps in both views before wrapping or splitting code into columns. A text match on a loop or variable name cannot establish relevance.
+
+| Entry | Highlight | Why |
+| --- | --- | --- |
+| Naive | Initial path, first successful depth and path copy | These show what gets copied and why only shortest paths survive |
+| Optimized | Creation of `parents`, recording each predecessor and reading those links during reconstruction | Together they explain how one queued word preserves multiple paths |
+| Further optimized | Neighbor generation and the set membership test | This is where the dictionary scan is replaced |
+| Follow-up about removal | Level retirement, membership and saved link, with a comment explaining why both parents get a turn | The code answers the question without requiring the pane to stay open |
+
+An explanatory answer can attach comments to those operations without changing the executable solution. Highlight the added comments with the relevant lines. Hidden suppresses comments while preserving code highlights. Recompute the highlighted ranges after reflow, language changes and density changes.
 
 ### Focus and Full code
 
@@ -98,14 +114,14 @@ The naive entry asks for all shortest chains between a start and end word. Each 
 | 2 / 6 | Optimized search stores parent links and reconstructs paths at the end. | 3 |
 | 3 / 6 | Further optimized search generates one-letter neighbors and checks set membership. | 3 |
 | 4 / 6 | Why would removing `cog` as soon as `dog` finds it lose the shortest path through `log`? The diagram shows both parents. | 2 |
-| 5 / 6 | A clarity rewrite extracts neighbor generation and makes the skip condition explicit. | 1 |
+| 5 / 6 | A clarity rewrite separates candidate generation from the explicit skip condition. | 1 |
 | 6 / 6 | A trace shows how one queued word retains two parents and yields two shortest paths. | 0 |
 
 The Figma walkthrough demonstrates prepared answers, numbering, read status and persistent highlights. It approximates scrolling with pointer and drag interactions. Verify continuous scroll behavior on a device. Live screenshot analysis, audio, inference, delivery and RCA synchronization remain implementation work.
 
 ### Reading and navigation
 
-- Keep frequent actions reachable from the bottom corners. The reorderable rail offers User Settings, Aa, code view, columns, problem history and Explanation. The gear opens the sole separate preferences screen. Code view offers only Python 3 and pseudocode. Select an approach in Explanation.
+- Keep frequent actions reachable from the bottom corners. The reorderable rail offers User Settings, Aa, code view, columns, problem history and Explanation. The gear opens the sole separate preferences screen. Code view and Aa open the same sheet for language, font size, indentation and comment density. Select an approach in Explanation.
 - Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, arrows, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press. Menu selections, Done, dismissal and layout transitions return to an opaque toolbar. These actions never count as code touches.
 - Opening Explanation still replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible. Keep the reading position stable behind adjustment menus, apply choices immediately and use Done to close them.
 - A single column scrolls vertically. Its arrows move roughly 80% of a viewport. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
@@ -118,7 +134,7 @@ The Figma walkthrough demonstrates prepared answers, numbering, read status and 
 - Offer Auto and one, two or three columns. Auto favors a complete solution with the fewest wraps. Otherwise maximize visible source lines while penalizing wrapping. Prefer two columns when comparable. Auto can shrink by up to 1 pt when choosing the initial reading layout if the size is adjustable. Keep that effective size when opening Explanation.
 - Break at arguments, operators and collection boundaries. Keep short functions together, avoid stranded declarations and label continued scopes. Widths may vary roughly 20% if that materially reduces wrapping. Hold widths stable during navigation.
 - Fit Solution reflows across the available height, keeps the toolbar accessible and restores the previous layout on exit. Avoid proportionally shrinking fixed pages into the top half of the screen.
-- Offer Short, Long and Hidden comments. Default to Short. Change the actual explanation length and omit hidden comments entirely. Keep step explanations in the code comments.
+- Offer Hidden, Short, Medium and Long comments. Default to Medium so each major operation explains its purpose even with Explanation minimized. Short gives brief cues and Long adds rationale and edge cases. Change the actual explanation length and omit hidden comments entirely. Keep step explanations in the code comments.
 
 ### Content and preferences
 
@@ -135,6 +151,9 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A reader at path halving in Find | Switch to pseudocode and change indentation | The same step remains visible and the source is unchanged |
 | A saved solution and an unseen implementation of the same problem | Open the alternative, then return | The alternative starts at personal defaults and a closed Explanation pane. The original restores its own state |
 | A short function followed by another | Select one column | The next function follows immediately and vertical scrolling reaches the end |
+| A minimized full follow-up | Switch through one, two, three columns and Fit Solution | The same answer visibly reflows at each width with no fixed overlay obscuring it. Its comments, selected language and code focus remain associated with the same steps |
+| Medium comments on a follow-up | Select Hidden, then Long | The explanation comments disappear and return with more detail. Highlights still match the operations |
+| A generated approach | Scroll through its explanation | The code walkthrough precedes the time and space analysis. No external problem link appears |
 | Three visible columns | Advance once | Two columns remain in view |
 | Long Union-Find expressions | Enter Fit Solution and exit | The available height is used and the previous anchor and layout return |
 | A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map stays visible and only the toolbar dims |

@@ -72,6 +72,10 @@ The selected **explanation entry**, **solution version**, **code view**, choice 
 
 A presentation of a **solution version** in Python 3 or **structured pseudocode**.
 
+**Comment density**
+
+The amount of explanation accompanying the operations of a **solution version**. A **follow-up question** can add context to an **algorithm step** while the underlying solution stays the same.
+
 **Code focus**
 
 The **algorithm steps** that support the answer in one **explanation entry**. Two entries about the same **solution version** can focus on different steps.
