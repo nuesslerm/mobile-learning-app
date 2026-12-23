@@ -61,9 +61,15 @@ Each distinct problem has one root RCA conversation. Asking from an earlier vers
 - While the solution brief or a menu is open, signal the update only with a soft glow that travels around the screen edge once and settles into a thin illuminated border. Leave the content, controls and scroll positions untouched. Clear the border when the capsule becomes available after dismissal.
 - Queue waiting answers chronologically and show their count on the capsule. Browsing the waiting questions leaves the current reader state intact. Pressing the chosen question opens its answer and focuses the code.
 
-### Next prototype
+### Word Ladder II prototype
 
-Preserve the complete reader. Simulate incoming questions on Word Ladder II. Show the original solution, a question with highlighted lines and comments, a focused explanation, a code change and a worked trace. Demonstrate undo and redo. Use the question “Why can’t we remove a candidate immediately?” to show how removing cog after visiting dog loses the path through log.
+Open the [reader walkthrough](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=69-21146&scaling=scale-down&hide-ui=1) and wait for “Why wait to remove a word?” Tap the capsule to focus the relevant lines. Show context and Refocus switch between the full example and the relevant steps. Press the question for an explanation or use the ellipsis to inspect Source details.
+
+Open the two waiting questions in either order. The rewrite extracts the neighbor generator. The trace shows why removing cog after visiting dog loses the path through log. Use undo, redo and History in the capsule to revisit answers. The toolbar clock still opens problem history.
+
+Open the [solution brief walkthrough](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=69-21182&scaling=scale-down&hide-ui=1) to see the edge notification. Close the brief with the lightbulb to reveal the waiting capsule.
+
+The walkthrough uses prepared Python states in the two-column Word Ladder II reader. Its simulated screenshot excerpt, voice transcript and chat question demonstrate the interactions. Live capture, inference and RCA synchronization remain implementation work.
 
 ### Reading and navigation
 
@@ -123,7 +129,7 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-Round 7 settled screenshot changes, reversible interpretations, secondary capture details and RCA conversation forks. Confirm the scope of the next prototype before editing Figma. Understanding code at a glance remains the priority. Use simulated incoming questions and preserve the existing reader.
+Round 7 settled screenshot changes, reversible interpretations, secondary capture details and RCA conversation forks. The learner confirmed the scope. The Word Ladder II walkthrough is ready for design review. Understanding code at a glance remains the priority.
 
 ## Further notes
 
