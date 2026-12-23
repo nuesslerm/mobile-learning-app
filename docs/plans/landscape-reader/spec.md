@@ -38,11 +38,13 @@ Use the full 844 × 390 pt landscape viewport, respecting the notch and corners.
 ### Reading an answer
 
 - Keep the presentation consistent. Automatically focus and highlight the code that answers the question, dim unrelated code slightly and use temporary explanatory comments. One control expands or collapses all surrounding code relative to that focus. No per-block folding is required.
+- Recalculate the column layout for focused code to make best use of the available space. Keep the focused lines stationary where possible when toggling surrounding code. Restore the previous layout on leaving focus.
 - Show the actual question in a small glass capsule clear of the relevant code. Tap to expand or collapse the answer. Dismiss to return to the preceding state. Provide a history action for earlier questions and versions.
-- An explanation leaves the implementation intact. A clarity rewrite preserves behavior. A requested change such as adding a cache can change behavior. Mark changed lines. Keep Python, pseudocode, comment levels, the brief and time and space analysis consistent with each revised version.
+- An explanation leaves the implementation intact. A clarity rewrite preserves behavior. A requested change such as adding a cache can change behavior. Highlight changed lines in the new version and use undo and redo for comparison. Omit a separate comparison interface. Keep Python, pseudocode, comment levels, the brief and time and space analysis consistent with each revised version.
 - Keep undo and redo near the bottom right. Each answer adds a reversible reader state. Restore code, question, comments, highlighting, layout and reading position together. Reach the original by going back through history. The clock remains dedicated to problem history.
-- A follow-up uses the currently displayed state. To ask from an earlier version, undo to that version and ask again. A new answer from there replaces the later entries in the reader’s redo stack. Keep no alternate branches in the reader.
-- If an answer arrives after the learner has moved away, keep their current position. Apply focus when they open the answer.
+- A follow-up uses the currently displayed state. To ask from an earlier version, undo to that version and ask again. Replace later redo entries only when the new answer arrives successfully. Pending, failed or cancelled requests preserve redo. Keep no alternate branches in the reader.
+- If an answer arrives after the learner has moved away, show the incoming question capsule near the bottom right. Keep the displayed code and reading position unchanged until the learner presses the capsule.
+- While the solution brief is open, signal a new answer only by highlighting the screen border. Leave both panes, their scroll positions and the controls untouched. Closing the brief reveals the waiting question capsule. Only pressing it opens the answer and focuses the code.
 
 ### Next prototype
 
@@ -87,6 +89,9 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | An answer about two related lines | Show and then hide surrounding code | Both lines stay in focus and the rest changes together |
 | An explanation followed by a cache rewrite | Undo, then redo | The code and complexity explanation return together for each version |
 | A learner who undid the cache rewrite | Ask for a different change and receive it | Redo cannot restore the abandoned cache rewrite |
+| A learner who undid the cache rewrite | Ask for another change that fails or is cancelled | Redo still restores the cache rewrite |
+| Both panes scrolled independently in the solution brief | An answer arrives | Only the screen border changes and neither pane moves |
+| An answer waiting behind the brief | Close the brief, then press the capsule | Closing reveals the question. Pressing opens the answer and focuses the relevant code |
 
 On a propped-up iPhone, count presses from idle, check reach and contrast, and record menu opening and dismissal. Compare native motion with Apple Notes [view choices](https://mobbin.com/flows/818e7fc8-d1ce-4a4d-a255-5c5e6639b825?tab=screens) and [recent notes](https://mobbin.com/flows/202f37ab-e3b4-4351-955f-e6a1f4bce6b8?tab=screens).
 
@@ -96,14 +101,13 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-The follow-up interview has completed round 3. Resume at round 4 with the reader interactions below. Understanding the code at a glance takes priority. The prototype sequence is agreed, but the interaction details are still under discussion. The earlier capture and RCA proposals remain open.
+Round 4 questions 1–6 are settled. Resume with the remaining Refocus and context decisions. Understanding the code at a glance takes priority. The earlier capture and RCA proposals remain open.
 
 ### Next decisions
 
-- Are changed-line highlights and undo/redo sufficient for comparison?
+- After scrolling away, should Refocus restore the initial focused layout or preserve expanded surroundings?
 - Should surrounding code start collapsed? How much context stays visible?
-- When does asking from an earlier state invalidate redo if a request is pending or fails?
-- How should the reader signal a waiting answer without moving the learner? What if the brief is open?
+- How long should the screen border stay highlighted while the brief is open?
 
 ### Remaining capture and chat decisions
 
