@@ -12,6 +12,10 @@ The task the learner wants to solve, including its inputs, expected result and c
 
 One implementation of an approach to a **problem**. Two approaches to the same problem are different solutions, even when they produce the same result.
 
+**Captured solution**
+
+An implementation visible in a learner’s screenshot, including an incomplete or incorrect attempt. It stays distinct from generated **solutions**.
+
 **Code view**
 
 A presentation of a **solution** in Python 3 or **structured pseudocode**. An explanation accompanies a view and may describe a single step or the entire solution.

@@ -31,6 +31,10 @@ Use the full 844 × 390 pt landscape viewport, respecting the notch and corners.
 
 ### Analysis and follow-ups
 
+- Preserve a visible implementation as a separate captured solution. Assess it for correctness and potential issues alongside generated alternatives. When only a statement is present, start with the recommended generated solution.
+- Never ask the learner to clarify a capture. The interaction must remain predictable even when several things change together or evidence is incomplete.
+- Treat questions from screenshots, audio and RCA chat identically. Associate each with the problem, solution version and relevant algorithm steps at the time of asking. Opening an answer restores that context. Undo returns to the state the learner was reading before opening it.
+- Generate the content once. The reader and regular RCA chat each present it in their own layout, including the problem, code, complexity analysis, questions, answers, changes and traces.
 - Break down the problem statement, including the inputs, expected output and constraints visible in the capture. Offer up to three distinct solutions, from brute force through standard and advanced optimizations where applicable. Explain what each optimization changes and why.
 - Provide plain Python 3 and structured pseudocode for each solution. Defer typed Python. Give each solution its own time and space complexity analysis in Big O and explain the contributing operations.
 - Show the specific question being answered alongside the relevant code. Keep that code readable while the answer is visible. All generated content must also be presentable as context in regular RCA chat.
@@ -99,6 +103,7 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | An answer waiting behind the brief | Close the brief, then press the capsule | Closing reveals the question. Pressing opens the answer and focuses the relevant code |
 | The learner is still on the same line | An answer arrives | The capsule appears and the line stays in place without automatic focus |
 | Three waiting answers | Browse the questions | The capsule shows three and the code stays unchanged until a question is opened |
+| A question asked about Python before switching solutions | Open the answer, then undo | The answer refers to the original version and steps. Undo restores the intervening reading position |
 | Surrounding code expanded and scrolled away | Press Refocus | The focused layout returns with the relevant code centered and surrounding code collapsed |
 
 On a propped-up iPhone, count presses from idle, check reach and contrast, and record menu opening and dismissal. Compare native motion with Apple Notes [view choices](https://mobbin.com/flows/818e7fc8-d1ce-4a4d-a255-5c5e6639b825?tab=screens) and [recent notes](https://mobbin.com/flows/202f37ab-e3b4-4351-955f-e6a1f4bce6b8?tab=screens).
@@ -109,14 +114,12 @@ Manual editing, caret placement, keyboard input, execution, test output, permane
 
 ## Interview checkpoint
 
-Round 5 is complete. Resume at round 6 with capture and RCA chat decisions. Understanding the code at a glance takes priority. All incoming answers wait for an explicit press.
+Round 6 settled the treatment of captured code, question context, shared content and input methods. Resume with screenshot changes and conversation forks. Understanding the code at a glance takes priority. All incoming answers wait for an explicit press.
 
 ### Remaining capture and chat decisions
 
-- What should the first useful result be when the screenshot includes a partial or incorrect attempt?
-- How should a changed screenshot distinguish a new problem, more context and a follow-up?
-- Which code should an answer refer to if the learner changes views or solutions before it arrives?
-- How should the reader and RCA chat share the discussion, including answers removed from redo?
+- Should each subsequent capture produce one waiting update, with the same controls for all kinds of changes? What should happen for duplicates, missing context or a possible change of problem?
+- Should asking from an earlier version fork the RCA conversation at the corresponding turn while the reader keeps linear undo and redo? RCA supports forking at a completed turn. The reader policy remains open.
 
 ## Further notes
 
