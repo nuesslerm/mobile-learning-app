@@ -80,7 +80,7 @@ Use the same reading order in either pane position. Give the first glance to the
 
 Preserve names, helper boundaries and ordering for unchanged work across generated approaches. Extract a function when it isolates a meaningful change. In Word Ladder II, the first two approaches use the same `neighbors(word)` scan. The second replaces path copying with parent links and a reconstruction helper. The third changes neighbor discovery to one-letter substitutions and keeps reconstruction intact. Give each example complete runnable Python and corresponding pseudocode.
 
-Choose the smallest set of operations that explains the entry. Link the explanation to logical steps in both views before wrapping or splitting code into columns. A text match on a loop or variable name cannot establish relevance.
+Choose the smallest set of operations that explains the entry. Mark decisive lines at the leading edge and give supporting context a lighter background so the reader can distinguish them at a glance. Link the explanation to logical steps in both views before wrapping or splitting code into columns. A text match on a loop or variable name cannot establish relevance.
 
 | Entry | Highlight | Why |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ The Figma walkthrough demonstrates prepared answers, numbering, read status and 
 
 ### Reading and navigation
 
-- Keep frequent actions reachable from the bottom corners. The reorderable rail offers User Settings, Aa, code view, columns, problem history and Explanation. The gear opens the sole separate preferences screen. Code view and Aa open the same sheet for language, font size, indentation and comment density. Select an approach in Explanation.
+- Keep frequent actions reachable from the bottom corners. The five reorderable controls are User Settings, Code view, Columns, Problem history and Explanation. The gear opens the sole separate preferences screen. Code view (`</>`) is the single entry point for language, font size, indentation and comment density. Place each label beside its choices in a compact row with 44 pt tap targets. Select an approach in Explanation.
 - Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, arrows, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press. Menu selections, Done, dismissal and layout transitions return to an opaque toolbar. These actions never count as code touches.
 - Opening Explanation still replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible. Keep the reading position stable behind adjustment menus, apply choices immediately and use Done to close them.
 - A single column scrolls vertically. Its arrows move roughly 80% of a viewport. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
@@ -130,7 +130,7 @@ The Figma walkthrough demonstrates prepared answers, numbering, read status and 
 
 ### Typography and layout
 
-- Start at 11 pt with 1.2× line height and two spaces of visual indentation. Aa changes font size and indentation, including four spaces. Copying preserves the underlying source. Temporary magnification must preserve layout and position.
+- Start at 11 pt with 1.2× line height and two spaces of visual indentation. Code view changes font size and indentation, including four spaces. Copying preserves the underlying source. Temporary magnification must preserve layout and position.
 - Offer Auto and one, two or three columns. Auto favors a complete solution with the fewest wraps. Otherwise maximize visible source lines while penalizing wrapping. Prefer two columns when comparable. Auto can shrink by up to 1 pt when choosing the initial reading layout if the size is adjustable. Keep that effective size when opening Explanation.
 - Break at arguments, operators and collection boundaries. Keep short functions together, avoid stranded declarations and label continued scopes. Widths may vary roughly 20% if that materially reduces wrapping. Hold widths stable during navigation.
 - Fit Solution reflows across the available height, keeps the toolbar accessible and restores the previous layout on exit. Avoid proportionally shrinking fixed pages into the top half of the screen.
@@ -164,7 +164,8 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Two generated approaches | Receive the first follow-up | It becomes entry 3 and the current position stays unchanged |
 | The naive entry | Open Explanation | The problem, rules and expected output precede the approach. Full code is visible and there is no Focus button |
 | Entry 2 in Focus | Go back to 1, then forward to 2 | Entry 1 shows all code. Entry 2 resumes Focus |
-| An optimized entry | Switch to pseudocode in Code view | Only the language changes. The toolbar returns opaque and the entry stays selected |
+| An optimized entry | Open Code view, switch to pseudocode and press Done | The sheet stays available for further changes until dismissal. Only the language changes. The toolbar returns opaque and the entry stays selected |
+| A customized rail | Reset order | Five distinct actions return, with one Code view button and no duplicate font control |
 | Any menu | Choose an option, dismiss outside or press Done | The toolbar is opaque on return. Only code interaction dims it |
 | A short answer | Inspect the area above navigation | Supporting detail follows the example without a fixed-height blank spacer |
 | Word Ladder entry 2 through 6 | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
