@@ -32,6 +32,10 @@ The code, explanation, layout and **reading anchor** a learner can return to tog
 
 The linear sequence of **reader states** a learner can revisit with undo and redo, separate from the history of **problems**.
 
+**Waiting answer**
+
+A completed response to a **follow-up question** that the learner has yet to open.
+
 **Solution version**
 
 The original code of a **solution** or a revision produced by a requested rewrite. Several **reader states** can explain the same version.
