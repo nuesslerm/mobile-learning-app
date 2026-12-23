@@ -10,7 +10,7 @@ A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners
 
 Use the full 844 × 390 pt landscape viewport, respecting the notch and corners. In the reading layout, the vertical glass toolbar sits on the right, the minimap floats beside it and the arrows sit at the bottom right. Only the toolbar dims during code interaction. Its buttons stay available.
 
-Open Explanation to compare solutions and revisit follow-ups alongside their code. Each entry starts with the question and its answer. One pair of arrows moves through all of them. The clock opens problem history. Only Older and Newer switch problems.
+Open Explanation to compare solutions and revisit follow-ups alongside their code. The naive entry establishes the problem. Later entries lead with the optimization question or the full follow-up. One pair of arrows moves through all of them. The clock opens problem history. Only Older and Newer switch problems.
 
 ## User stories
 
@@ -54,30 +54,30 @@ The position answers “where am I in this problem?” A trace can add a positio
 
 1. Tap **?** for the problem statement, solution explanations and follow-ups. On first open, show the naive solution. On return, restore the selected entry. There is no separate statement icon, lightbulb or answer options menu.
 2. Hide the sidebar and minimap. Use equal, flush panes with a square seam. Show one column of code on the left and the explanation on the right by default. Allow the preferred side in User Settings. Scroll the two panes independently.
-3. Start every entry at the question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
-4. Keep Previous, the current position and total, Next, the code mode toggle and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top of its question. The arrows move one entry per press.
+3. Start the naive entry at the condensed problem and each later entry at its question. Use the same [answer structure](#answer-structure) for generated approaches, follow-ups, rewrites and traces.
+4. Keep Previous, the current position and total, Next, the code mode toggle where available and Minimize fixed near the bottom right. Disable Previous at the first entry and Next at the last. Changing entries brings the new explanation back to the top. The arrows move one entry per press.
 5. Minimize to restore the reading layout with the selected version, mode, highlighted steps and reading anchor. Keep the highlights visible in Full code as well as Focus, including across column breaks. The same question mark reopens Explanation. Returning to a follow-up rewrite must keep the rewritten code.
 
 ### Answer structure
 
-Use the same reading order in either pane position. Give the first glance to the question and answer. Keep them together above the example. Use the remaining space for the example and takeaway before the fixed controls. Let longer content scroll naturally.
+Use the same reading order in either pane position. Give the first glance to the question and answer. Keep them together above the example. Flow the example, takeaway and supporting detail directly after the answer. Size each section to its content so the next paragraph can use any space above the fixed controls. Let longer content scroll naturally.
 
-1. **Question.** Start directly with compact, distinct text in the accent color. For a generated approach, ask a concrete question its example answers. For a follow-up, show the complete question, wrapping as needed. Omit the breadcrumb, problem title, version heading and repeated prompt.
+1. **Question.** Start directly with compact, distinct text in the accent color. For the naive solution, use a condensed problem statement covering the inputs, task, rules and expected output, including any no-result case. For entry 2, label the improvement **Optimized**. Use **Further optimized** for a distinct third approach. Ask what work each saves. For a follow-up, show the complete question, wrapping as needed. Omit the breadcrumb, problem title, version heading and repeated prompt.
 2. **Direct answer.** Give the result and the reason in one or two short sentences. Use high contrast and ordinary reading size. State any assumption that changes the result here.
 3. **Worked example.** Show the decisive change in the data. Use aligned values for successive events or a branching diagram for alternative paths. Keep labels consistent with the code. Someone glancing back should be able to see what happened without tracing a paragraph.
 4. **Takeaway.** Name the operation that explains the result. Pair it with compact time and space costs for an approach or the relevant counts for a trace.
-5. **Details below.** Explain why the approach works, what each optimization changes and how to derive its costs. Keep the simplified problem statement and any available original problem link here. They remain reachable in the same scrolling pane.
+5. **Details below.** Explain why the approach works, what each optimization changes and how to derive its costs. Include the original problem link when available. They remain reachable in the same scrolling pane.
 
 | Part | [Friendship](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=145-25727&scaling=scale-down&hide-ui=1), entry 2 after Next | Word Ladder II, entry 4 |
 | --- | --- | --- |
-| Question | When is everyone connected? | Why can’t I remove a word from unused as soon as I find it? If dog already found cog, what would I lose by skipping it when I get to log? |
-| Answer | At time 9. The link from 1 to 2 joins the last two groups. | You’d lose the path through log. Keep cog available until the entire round ends. |
+| Question | Optimized · Can we avoid relabeling everyone? | Why can’t I remove a word from unused as soon as I find it? If dog already found cog, what would I lose by skipping it when I get to log? |
+| Answer | Merge smaller trees into larger ones. At time 9 the last two groups join. | You’d lose the path through log. Keep cog available until the entire round ends. |
 | Example | The rows at times 4, 7 and 9 show the group count falling from 3 to 2 to 1. Emphasize the final merge. | Show both routes from `hit` through `hot`, branching to `dot → dog` and `lot → log`, then meeting at `cog`. |
 | Takeaway | Attach the smaller tree to the larger one. O(log n) per event and O(n) space. | Remove the whole level together. Two shortest paths, four moves each. |
 
 ### Focus and Full code
 
-- Give every approach and follow-up the same two modes. The button names the action. In Full code, press **Focus**. In Focus, press **Full code**. Carry the chosen mode across Previous and Next, including the transition from the last optimization to the first follow-up.
+- Always show the complete naive implementation. Replace its mode toggle with a passive Naive label. Remember the last mode used on other entries and restore it on leaving the baseline. Optimizations and follow-ups share two modes. The button names the action. In Full code, press **Focus**. In Focus, press **Full code**. Carry the chosen mode across Previous and Next, including the transition from the last optimization to the first follow-up.
 - Focus highlights the relevant operations, keeps useful surrounding lines and marks omitted sections with ellipses. Use the same control for all surrounding code together. Full code restores the complete implementation with the relevant lines still highlighted.
 - Reflow at the current font size, line height and visual indentation. Preserve the code view, comment length, guides and scope shading. Opening Explanation, toggling focus and changing entries must not reset preferences or shrink code to fit. Wrap at word or expression boundaries and scroll when needed.
 - Restore the corresponding algorithm step when the available width changes. Keep each solution’s anchor separate from the shared choice of mode. See [ADR 0001](../../adr/0001-preserve-reading-position-across-code-views.md).
@@ -90,13 +90,13 @@ Use the same reading order in either pane position. Give the first glance to the
 
 ### Word Ladder II prototype
 
-The example asks for every shortest chain from `hit` to `cog`, changing one letter at a time through dictionary words. The reader starts with three unread follow-ups. The example below assumes one forward pass.
+The naive entry asks for all shortest chains between a start and end word. Each move changes one letter and must produce a dictionary word. Return an empty list if no chain exists. The example uses `hit` and `cog`. The reader starts with three unread follow-ups. The example below assumes one forward pass.
 
 | Position | What to look for | Unread after opening |
 | --- | --- | --- |
 | 1 / 6 | Naive search copies complete paths and scans remaining words. | 3 |
-| 2 / 6 | Standard search stores parent links and reconstructs paths at the end. | 3 |
-| 3 / 6 | Optimized search generates one-letter neighbors and checks set membership. | 3 |
+| 2 / 6 | Optimized search stores parent links and reconstructs paths at the end. | 3 |
+| 3 / 6 | Further optimized search generates one-letter neighbors and checks set membership. | 3 |
 | 4 / 6 | Why would removing `cog` as soon as `dog` finds it lose the shortest path through `log`? The diagram shows both parents. | 2 |
 | 5 / 6 | A clarity rewrite extracts neighbor generation and makes the skip condition explicit. | 1 |
 | 6 / 6 | A trace shows how one queued word retains two parents and yields two shortest paths. | 0 |
@@ -105,8 +105,8 @@ The Figma walkthrough demonstrates prepared answers, numbering, read status and 
 
 ### Reading and navigation
 
-- Keep frequent actions reachable from the bottom corners. The reorderable rail offers User Settings, Aa, code view, columns, problem history and Explanation. The gear opens the sole separate preferences screen.
-- Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, arrows, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press.
+- Keep frequent actions reachable from the bottom corners. The reorderable rail offers User Settings, Aa, code view, columns, problem history and Explanation. The gear opens the sole separate preferences screen. Code view offers only Python 3 and pseudocode. Select an approach in Explanation.
+- Tapping, dragging or scrolling code makes only the toolbar translucent. Repeated taps never toggle control visibility. Keep the minimap, arrows, highlights and code at their existing opacity and position relative to their content. Touching the toolbar restores its opacity and performs the selected action in the same press. Menu selections, Done, dismissal and layout transitions return to an opaque toolbar. These actions never count as code touches.
 - Opening Explanation still replaces the reading controls with its own fixed navigation. Scrolling either pane leaves that navigation visible. Keep the reading position stable behind adjustment menus, apply choices immediately and use Done to close them.
 - A single column scrolls vertically. Its arrows move roughly 80% of a viewport. Multiple columns advance one column at a time, retaining overlap. Horizontal swipes over code and vertical swipes on the rail are shortcuts. Leave extra travel at the end so text clears the overlays.
 - The translucent minimap shows the whole solution and visible region. Allow broad jumps and scrubbing, slightly enlarging it while active. Default to the right beside the controls. Offer left, horizontal bottom and off. No separate reading-progress indicator.
@@ -140,10 +140,15 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map stays visible and only the toolbar dims |
 | A reader with a minimap and paging arrows | Scroll vertically or swipe between columns | Neither control fades or disappears. The toolbar becomes translucent and stays usable |
 | The last code block | Advance to the end | No text is trapped behind the controls |
-| A translucent toolbar and three unread answers | Press **?** once | The badge is legible before the press. The naive question opens immediately without the sidebar. All three follow-ups remain unread |
+| A translucent toolbar and three unread answers | Press **?** once | The badge is legible before the press. The condensed problem opens immediately without the sidebar. All three follow-ups remain unread |
 | Friendship entry 2 and Word Ladder entry 4 | Inspect each at 844 × 390 pt | Both start with the question, answer, example and takeaway in that order. No heading precedes the question. The decisive merge or both paths are visible above the controls |
 | Two generated approaches | Receive the first follow-up | It becomes entry 3 and the current position stays unchanged |
-| One of the six Word Ladder entries | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
+| The naive entry | Open Explanation | The problem, rules and expected output precede the approach. Full code is visible and there is no Focus button |
+| Entry 2 in Focus | Go back to 1, then forward to 2 | Entry 1 shows all code. Entry 2 resumes Focus |
+| An optimized entry | Switch to pseudocode in Code view | Only the language changes. The toolbar returns opaque and the entry stays selected |
+| Any menu | Choose an option, dismiss outside or press Done | The toolbar is opaque on return. Only code interaction dims it |
+| A short answer | Inspect the area above navigation | Supporting detail follows the example without a fixed-height blank spacer |
+| Word Ladder entry 2 through 6 | Toggle the mode twice | The same version and question remain selected. Only surrounding code changes |
 | Focus on entry 3 | Advance to 4, switch to Full code and go back | Entry 4 opens focused. Entry 3 returns in Full code |
 | 12 pt, four spaces, pseudocode and hidden comments | Open Explanation and switch versions | Both modes preserve those settings and keep the last line reachable |
 | A question spanning several lines | Scroll the answer, then the code | Neither pane moves the other. The controls stay reachable and the whole question is readable |

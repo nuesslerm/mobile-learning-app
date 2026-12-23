@@ -39,7 +39,11 @@ _Avoid_ separate solution brief, answer history
 
 **Explanation entry**
 
-One numbered position in **Explanation** on the active path. Each entry answers a question about a generated approach or a learner’s **follow-up question** with a direct answer, a **worked example** and a **code focus** for the relevant **solution version**.
+One numbered position in **Explanation** on the active path. It connects the **problem**, an optimization question or a **follow-up question** to an answer, a **worked example** and the **code focus** of a **solution version**.
+
+**Naive solution**
+
+The first generated **solution** to a **problem**. Its straightforward approach provides the baseline for comparing the work saved by later **solutions**.
 
 **Worked example**
 

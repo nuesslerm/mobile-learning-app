@@ -2,13 +2,13 @@
 
 Use one ordered sequence for the generated approaches and the completed follow-ups on the active path of a problem. A learner can move from a naive approach to an optimization, a question about it and a rewrite with the same Previous and Next actions. Each position identifies an explanation in that sequence, even when two adjacent explanations use identical code.
 
-A learner looking back at a propped-up phone needs to find the answer in the same place every time. Give every entry the same structure. Lead with the question and its direct answer, then show a worked example and the takeaway. Keep the code focus with the entry so the learner can put the explanation away and still see which operations support the answer.
+A learner looking back at a propped-up phone needs to find the answer in the same place every time. Give every entry the same structure. The naive entry establishes the task and its constraints alongside the complete implementation. Each later entry starts with the specific optimization question or follow-up. Follow both with a direct answer, worked example and takeaway. Keep the code focus with the entry so the learner can put the explanation away and still see which operations support the answer.
 
 ## Considered options
 
 Separate solution briefs and a queue of waiting answers made learners choose between two histories to revisit the same algorithm step. Numbering only code revisions would lose explanations and worked traces that leave the implementation unchanged.
 
-The prototype initially led with a problem summary and put follow-up questions below the diagram. That repeated context the learner already knew and made them search for the question. Keep the problem statement available in the details.
+The prototype initially led with a problem summary and put follow-up questions below the diagram. That repeated context the learner already knew and made them search for the question. Keep the condensed statement at the start of the naive entry and the original source in the details. Selecting an approach belongs to Explanation. A second selector in Code view could change the implementation while leaving a different answer selected.
 
 ## Consequences
 
