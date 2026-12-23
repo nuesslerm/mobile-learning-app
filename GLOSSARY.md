@@ -22,7 +22,23 @@ An explanation of how a **solution** solves the **problem**, why its approach wo
 
 **Follow-up question**
 
-A learner’s question about an existing **problem**, **solution** or **algorithm step**.
+A learner’s question or requested change about an existing **problem**, **solution** or **algorithm step**.
+
+**Reader state**
+
+The code, explanation, layout and **reading anchor** a learner can return to together. A **follow-up question** builds on the reader state the learner is viewing when they ask it.
+
+**Answer history**
+
+The linear sequence of **reader states** a learner can revisit with undo and redo, separate from the history of **problems**.
+
+**Solution version**
+
+The original code of a **solution** or a revision produced by a requested rewrite. Several **reader states** can explain the same version.
+
+**Code focus**
+
+The **algorithm step** or related steps that a **follow-up question** concerns. Surrounding code is the rest of the **code view** relative to that focus.
 
 **Structured pseudocode**
 

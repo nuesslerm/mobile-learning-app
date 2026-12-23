@@ -4,7 +4,7 @@ Design record from the seven interview rounds and subsequent prototype reviews. 
 
 ## Problem statement
 
-A learner props an iPhone 13 Pro sideways and approaches it from the bottom right with one index finger. They want to see as much of a solution as possible, navigate without losing their place and get another presentation or explanation without leaving the code.
+A learner props an iPhone 13 Pro sideways and approaches it from the bottom right with one index finger. Their first priority is to understand a solution at a glance. They want to see as much code as possible, navigate without losing their place and get another presentation or explanation without leaving the code.
 
 ## Solution
 
@@ -25,6 +25,7 @@ Use the full 844 × 390 pt landscape viewport, respecting the notch and corners.
 11. As a learner, I want AI to interpret a screenshot of a problem and any visible code so I can study the task and compare solutions.
 12. As a learner, I want to ask a follow-up through a change in a subsequent screenshot, audio or RCA chat and read the answer alongside the relevant code.
 13. As a learner, I want the same generated material available as context in regular RCA chat so I can continue the discussion there.
+14. As a learner, I want to see exactly which question an explanation answers, identify the relevant code at a glance and quickly undo or redo what changed.
 
 ## Implementation decisions
 
@@ -32,7 +33,20 @@ Use the full 844 × 390 pt landscape viewport, respecting the notch and corners.
 
 - Break down the problem statement, including the inputs, expected output and constraints visible in the capture. Offer up to three distinct solutions, from brute force through standard and advanced optimizations where applicable. Explain what each optimization changes and why.
 - Provide plain Python 3 and structured pseudocode for each solution. Defer typed Python. Give each solution its own time and space complexity analysis in Big O and explain the contributing operations.
-- Show a follow-up in an on-screen pop-up with the question highlighted and the answer in context. Keep the referenced code visible. All generated content must also be presentable as context in regular RCA chat.
+- Show the specific question being answered alongside the relevant code. Keep that code readable while the answer is visible. All generated content must also be presentable as context in regular RCA chat.
+
+### Reading an answer
+
+- Keep the presentation consistent. Automatically focus and highlight the code that answers the question, dim unrelated code slightly and use temporary explanatory comments. One control expands or collapses all surrounding code relative to that focus. No per-block folding is required.
+- Show the actual question in a small glass capsule clear of the relevant code. Tap to expand or collapse the answer. Dismiss to return to the preceding state. Provide a history action for earlier questions and versions.
+- An explanation leaves the implementation intact. A clarity rewrite preserves behavior. A requested change such as adding a cache can change behavior. Mark changed lines. Keep Python, pseudocode, comment levels, the brief and time and space analysis consistent with each revised version.
+- Keep undo and redo near the bottom right. Each answer adds a reversible reader state. Restore code, question, comments, highlighting, layout and reading position together. Reach the original by going back through history. The clock remains dedicated to problem history.
+- A follow-up uses the currently displayed state. To ask from an earlier version, undo to that version and ask again. A new answer from there replaces the later entries in the reader’s redo stack. Keep no alternate branches in the reader.
+- If an answer arrives after the learner has moved away, keep their current position. Apply focus when they open the answer.
+
+### Next prototype
+
+Preserve the complete reader. Simulate incoming questions on Word Ladder II. Show the original solution, a question with highlighted lines and comments, a focused explanation, a code change and a worked trace. Demonstrate undo and redo. Use the question “Why can’t we remove a candidate immediately?” to show how removing cog after visiting dog loses the path through log.
 
 ### Reading and navigation
 
@@ -70,20 +84,33 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Long Union-Find expressions | Enter Fit Solution and exit | The available height is used and the previous anchor and layout return |
 | A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map hides and returns with the other controls |
 | The last code block | Advance to the end | No text is trapped behind the controls |
+| An answer about two related lines | Show and then hide surrounding code | Both lines stay in focus and the rest changes together |
+| An explanation followed by a cache rewrite | Undo, then redo | The code and complexity explanation return together for each version |
+| A learner who undid the cache rewrite | Ask for a different change and receive it | Redo cannot restore the abandoned cache rewrite |
 
 On a propped-up iPhone, count presses from idle, check reach and contrast, and record menu opening and dismissal. Compare native motion with Apple Notes [view choices](https://mobbin.com/flows/818e7fc8-d1ce-4a4d-a255-5c5e6639b825?tab=screens) and [recent notes](https://mobbin.com/flows/202f37ab-e3b4-4351-955f-e6a1f4bce6b8?tab=screens).
 
 ## Out of scope
 
-Editing, caret placement, keyboard input, execution, test output, permanent sidebars and first-version symbol interactions.
+Manual editing, caret placement, keyboard input, execution, test output, permanent sidebars and first-version symbol interactions. A worked trace can illustrate values without executing code.
 
-## Open interview questions
+## Interview checkpoint
+
+The follow-up interview has completed round 3. Resume at round 4 with the reader interactions below. Understanding the code at a glance takes priority. The prototype sequence is agreed, but the interaction details are still under discussion. The earlier capture and RCA proposals remain open.
+
+### Next decisions
+
+- Are changed-line highlights and undo/redo sufficient for comparison?
+- Should surrounding code start collapsed? How much context stays visible?
+- When does asking from an earlier state invalidate redo if a request is pending or fails?
+- How should the reader signal a waiting answer without moving the learner? What if the brief is open?
+
+### Remaining capture and chat decisions
 
 - What should the first useful result be when the screenshot includes a partial or incorrect attempt?
 - How should a changed screenshot distinguish a new problem, more context and a follow-up?
 - Which code should an answer refer to if the learner changes views or solutions before it arrives?
-- How should incoming answers appear when the brief is already open?
-- How should the reader and RCA chat share the discussion, and what should the next prototype demonstrate?
+- How should the reader and RCA chat share the discussion, including answers removed from redo?
 
 ## Further notes
 
