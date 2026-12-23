@@ -4,7 +4,7 @@ Design record from the seven interview rounds and subsequent prototype reviews. 
 
 ## Problem statement
 
-A learner props an iPhone 13 Pro sideways and approaches it from the bottom right with one index finger. Their first priority is to understand a solution at a glance. They want to see as much code as possible, navigate without losing their place and get another presentation or explanation without leaving the code.
+A learner props an iPhone 13 Pro sideways and reaches up from the bottom corners with both index fingers. Their first priority is to understand a solution at a glance. They want to see as much code as possible, navigate without losing their place and get another presentation or explanation without leaving the code.
 
 ## Solution
 
@@ -20,7 +20,7 @@ Use the full 844 × 390 pt landscape viewport, respecting the notch and corners.
 6. As a reader, I want a continuous single column so the next function fills available vertical space.
 7. As a reader, I want to preview typography on the current solution before closing the menu.
 8. As a reader, I want to move or hide the minimap and reveal the last line underneath any floating controls.
-9. As a reader using one finger, I want every routine action available through buttons in three presses or fewer.
+9. As a reader using either index finger, I want every routine action available through buttons in three presses or fewer.
 10. As a returning learner, I want independent state for each implementation and personal defaults for unseen solutions.
 11. As a learner, I want AI to interpret a screenshot of a problem and any visible code so I can study the task and compare solutions.
 12. As a learner, I want to ask a follow-up through a change in a subsequent screenshot, audio or RCA chat and read the answer alongside the relevant code.
@@ -50,20 +50,20 @@ Each distinct problem has one root RCA conversation. Asking from an earlier vers
 - Only opening an answer applies focus. Highlight the relevant lines, dim unrelated code slightly and use temporary explanatory comments. Keep the enclosing function signature, relevant declarations and two surrounding lines visible. Show subtle ellipses for omitted sections. One control expands or collapses all surrounding code together.
 - Refocus restores the initial focused presentation in one press. Collapse surrounding code again, recalculate the layout and center the relevant code.
 - Recalculate the column layout for focused code to make best use of the available space. Keep the focused lines stationary where possible when toggling surrounding code. Restore the previous layout on leaving focus.
-- Show the actual question in a small glass capsule clear of the relevant code. Tap to expand or collapse the answer. Dismiss to return to the preceding state. Provide a history action for earlier questions and versions.
+- Keep the right rail compact. A small question bubble at the bottom right expands to reveal the exact question and temporary controls. Press the question text for the explanation. Put Minimize under the same fingertip as the bubble. It restores the full reading height while keeping the current answer and context. Dismiss to return to the preceding state. Provide a history action for earlier questions and versions.
 - An explanation leaves the implementation intact. A clarity rewrite preserves behavior. A requested change such as adding a cache can change behavior. Highlight changed lines in the new version and use undo and redo for comparison. Omit a separate comparison interface. Keep Python, pseudocode, comment levels, the brief and time and space analysis consistent with each revised version.
-- Keep undo and redo near the bottom right. Each answer adds a reversible reader state. Restore code, question, comments, highlighting, layout and reading position together. Reach the original by going back through history. The clock remains dedicated to problem history.
+- Keep undo and redo at the left end of the temporary answer controls, within reach from below. Each answer adds a reversible reader state. Restore code, question, comments, highlighting, layout and reading position together. Reach the original by going back through history. The clock remains dedicated to problem history.
 - A follow-up uses the currently displayed state. To ask from an earlier version, undo to that version and ask again. Replace later redo entries only when the new answer arrives successfully. Pending, failed or cancelled requests preserve redo. Keep no alternate branches in the reader.
 
 ### Receiving answers
 
-- Every answer waits for the learner to open it, even if the relevant code is still visible. Show the incoming question capsule near the bottom right. Arrival alone never changes the displayed code, focus, layout or reading position.
+- Every answer waits for the learner to open it, even if the relevant code is still visible. Show the incoming question bubble with an unread dot near the bottom right. Arrival alone never changes the displayed code, focus, layout or reading position.
 - While the solution brief or a menu is open, signal the update only with a soft glow that travels around the screen edge once and settles into a thin illuminated border. Leave the content, controls and scroll positions untouched. Clear the border when the capsule becomes available after dismissal.
-- Queue waiting answers chronologically and show their count on the capsule. Browsing the waiting questions leaves the current reader state intact. Pressing the chosen question opens its answer and focuses the code.
+- Queue waiting answers chronologically and show their count in the expanded controls. Browsing the waiting questions leaves the current reader state intact. Pressing the chosen question opens its answer and focuses the code.
 
 ### Word Ladder II prototype
 
-Open the [reader walkthrough](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=69-21146&scaling=scale-down&hide-ui=1) and wait for “Why wait to remove a word?” Tap the capsule to focus the relevant lines. Show context and Refocus switch between the full example and the relevant steps. Press the question for an explanation or use the ellipsis to inspect Source details.
+Open the [reader walkthrough](https://www.figma.com/proto/mCQnyUa9Fg0embQ1H1ls49/Code-in-landscape?page-id=26%3A825&node-id=69-21146&scaling=scale-down&hide-ui=1) and wait for the dotted question bubble. Tap it to reveal “Why wait to remove a word?” and focus the relevant lines. Context and Refocus switch between the full example and the relevant steps. Press the question for an explanation or use the ellipsis to inspect Source details.
 
 Open the two waiting questions in either order. The rewrite extracts the neighbor generator. The trace shows why removing cog after visiting dog loses the path through log. Use undo, redo and History in the capsule to revisit answers. The toolbar clock still opens problem history.
 
@@ -107,13 +107,14 @@ Test the visible reader and its saved state. Use the existing editor preference 
 | Long Union-Find expressions | Enter Fit Solution and exit | The available height is used and the previous anchor and layout return |
 | A visible right-hand minimap | Select Bottom, then tap code twice | The horizontal map hides and returns with the other controls |
 | The last code block | Advance to the end | No text is trapped behind the controls |
+| An expanded question | Press Minimize and press again at the same spot | The full-height code view shows only a small question bubble beside the rail. Reopening restores the same question and context |
 | An answer about two related lines | Show and then hide surrounding code | Both lines stay in focus and the rest changes together |
 | An explanation followed by a cache rewrite | Undo, then redo | The code and complexity explanation return together for each version |
 | A learner who undid the cache rewrite | Ask for a different change and receive it | Redo cannot restore the abandoned cache rewrite |
 | A learner who undid the cache rewrite | Ask for another change that fails or is cancelled | Redo still restores the cache rewrite |
 | Both panes scrolled independently in the solution brief | An answer arrives | Only the screen border changes and neither pane moves |
-| An answer waiting behind the brief | Close the brief, then press the capsule | Closing reveals the question. Pressing opens the answer and focuses the relevant code |
-| The learner is still on the same line | An answer arrives | The capsule appears and the line stays in place without automatic focus |
+| An answer waiting behind the brief | Close the brief, then press the capsule | Closing reveals the bubble. Pressing opens the answer and focuses the relevant code |
+| The learner is still on the same line | An answer arrives | The bubble appears and the line stays in place without automatic focus |
 | Three waiting answers | Browse the questions | The capsule shows three and the code stays unchanged until a question is opened |
 | A screenshot with new constraints and a code change | Receive the same capture twice | One waiting answer covers both changes without asking for clarification |
 | A cropped screenshot | Open its answer | The explanation qualifies uncertain conclusions. Viewing the screenshot and detailed interpretation takes an additional action |
